@@ -20,6 +20,7 @@ import { parseIPRCSV, parseToothMovementCSV, parseCombinedCSV, readFileAsText, r
 import IPRQuadrantDiagram, { getAllContactKeys } from '@/components/IPRQuadrantDiagram';
 import ToothMovementChart from '@/components/ToothMovementChart';
 import AudioRecorder from '@/components/AudioRecorder';
+import { resolveMediaUrl, isTemporaryUrl, ensureMediaKey, getStableStoragePath, syncMediaToAssets, softDeleteRemovedMedia } from '@/lib/media-utils';
 
 interface SectionItem {
   id?: string;
