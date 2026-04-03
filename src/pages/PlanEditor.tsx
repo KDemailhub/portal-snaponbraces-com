@@ -326,13 +326,45 @@ export default function PlanEditor() {
 
       if (!currentPlanId) throw new Error('Failed to save plan.');
 
+      // Upload media and ensure stable identity
+      const mediaKeys: string[] = [];
       for (const section of allSections) {
-        section.file_url = await uploadSectionFile(section, currentPlanId);
+        // Ensure media sections have stable keys
+        if (['image', 'video', 'audio'].includes(section.section_type)) {
+          const { data_json, media_key } = ensureMediaKey(section.data_json);
+          section.data_json = data_json;
+          mediaKeys.push(media_key);
+        }
+        const result = await uploadSectionFile(section, currentPlanId);
+        section.file_url = result.url;
+        if (result.storage_path) {
+          section.data_json = { ...(section.data_json || {}), storage_path: result.storage_path };
+        }
       }
 
       await supabase.from('plan_sections').delete().eq('plan_id', currentPlanId);
       const sectionInserts = allSections.map(s => ({ plan_id: currentPlanId, section_type: s.section_type, data_json: s.data_json, file_url: s.file_url, caption: s.caption || null, sort_order: s.sort_order }));
       if (sectionInserts.length > 0) await supabase.from('plan_sections').insert(sectionInserts);
+
+      // Sync media to assets table and soft-delete removed media
+      const { data: phaseData } = await supabase.from('phases').select('patient_id').eq('id', phaseId).single();
+      if (phaseData?.patient_id) {
+        for (const section of allSections) {
+          if (['image', 'video', 'audio'].includes(section.section_type) && section.file_url && !isTemporaryUrl(section.file_url)) {
+            await syncMediaToAssets({
+              fileUrl: section.file_url,
+              fileName: section.caption || `${section.section_type} — ${planName}`,
+              sectionType: section.section_type,
+              mediaKey: section.data_json?.media_key || '',
+              planId: currentPlanId,
+              patientId: phaseData.patient_id,
+              planName,
+            });
+          }
+        }
+        await softDeleteRemovedMedia(mediaKeys, phaseData.patient_id);
+      }
+
       toast.success('Plan saved!');
       return currentPlanId;
     } catch (err: any) {
