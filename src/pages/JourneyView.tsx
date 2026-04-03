@@ -172,7 +172,7 @@ export default function JourneyView() {
                         ))}
                         {audSecs.map((sec, idx) => (
                           <div key={idx} className="space-y-2">
-                            {sec.file_url && <audio src={sec.file_url} controls controlsList="nodownload" crossOrigin="anonymous" className="w-full">Your browser does not support audio playback.</audio>}
+                            {sec.file_url && <audio src={sec.file_url} controls controlsList="nodownload" className="w-full">Your browser does not support audio playback.</audio>}
                             {sec.data_json?.transcription && <div className="p-3 bg-muted/50 rounded-lg text-sm">{sec.data_json.transcription}</div>}
                           </div>
                         ))}
