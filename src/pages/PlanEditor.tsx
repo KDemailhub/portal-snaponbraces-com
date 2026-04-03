@@ -255,7 +255,6 @@ export default function PlanEditor() {
     setNotes(plan.notes || '');
     setPhaseId(plan.phase_id);
     setPlanStatus(plan.status || 'draft');
-    // Open in read-only mode for saved/published plans
     if (plan.status === 'published' || plan.status === 'saved') {
       setIsEditing(false);
     }
@@ -267,7 +266,9 @@ export default function PlanEditor() {
         model: SectionItem[] = [], ceph: SectionItem[] = [];
 
       sections.forEach(s => {
-        const item: SectionItem = { id: s.id, section_type: s.section_type, data_json: s.data_json, file_url: s.file_url, caption: s.caption || '', sort_order: s.sort_order };
+        // Resolve media URL from storage_path if file_url is missing/blob
+        const resolvedUrl = resolveMediaUrl(s);
+        const item: SectionItem = { id: s.id, section_type: s.section_type, data_json: s.data_json, file_url: resolvedUrl, caption: s.caption || '', sort_order: s.sort_order };
         switch (s.section_type) {
           case 'ipr': ipr.push(item); break;
           case 'movement': mov.push(item); break;
