@@ -31,13 +31,6 @@ export default function JourneyView() {
 
   const loadJourney = async (shareToken: string) => {
     try {
-      // Try edge function first (works without auth)
-      const { data: fnData, error: fnErr } = await supabase.functions.invoke('get-shared-report', {
-        body: null,
-        headers: { 'Content-Type': 'application/json' },
-      });
-
-      // Build URL manually for GET with query params
       const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
       const baseUrl = import.meta.env.VITE_SUPABASE_URL || `https://${projectId}.supabase.co`;
       const res = await fetch(`${baseUrl}/functions/v1/get-shared-report?token=${encodeURIComponent(shareToken)}&type=journey`);
@@ -170,11 +163,16 @@ export default function JourneyView() {
                         )}
 
                         {vidSecs.map((sec, idx) => (
-                          <div key={idx}>{sec.caption && <p className="text-sm text-muted-foreground mb-2">{sec.caption}</p>}<video src={sec.file_url!} controls className="w-full rounded-lg" /></div>
+                          <div key={idx}>
+                            {sec.caption && <p className="text-sm text-muted-foreground mb-2">{sec.caption}</p>}
+                            <video src={sec.file_url!} controls controlsList="nodownload" playsInline crossOrigin="anonymous" className="w-full rounded-lg">
+                              Your browser does not support video playback.
+                            </video>
+                          </div>
                         ))}
                         {audSecs.map((sec, idx) => (
                           <div key={idx} className="space-y-2">
-                            {sec.file_url && <audio src={sec.file_url} controls className="w-full" />}
+                            {sec.file_url && <audio src={sec.file_url} controls controlsList="nodownload" crossOrigin="anonymous" className="w-full">Your browser does not support audio playback.</audio>}
                             {sec.data_json?.transcription && <div className="p-3 bg-muted/50 rounded-lg text-sm">{sec.data_json.transcription}</div>}
                           </div>
                         ))}

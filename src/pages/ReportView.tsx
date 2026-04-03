@@ -284,7 +284,11 @@ export default function ReportView() {
             {videoSections.map((section, idx) => (
               <Card key={idx}>
                 <CardHeader><CardTitle className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-primary" />{section.caption || `Simulation ${videoSections.length > 1 ? `(${idx + 1})` : ''}`}</CardTitle></CardHeader>
-                <CardContent><video src={section.file_url!} controls className="w-full rounded-lg" /></CardContent>
+                <CardContent>
+                  <video src={section.file_url!} controls controlsList="nodownload" playsInline crossOrigin="anonymous" className="w-full rounded-lg">
+                    Your browser does not support video playback.
+                  </video>
+                </CardContent>
               </Card>
             ))}
           </div>
@@ -296,7 +300,7 @@ export default function ReportView() {
               <Card key={idx}>
                 <CardHeader><CardTitle className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-primary" />{section.caption || `Audio Notes ${audioSections.length > 1 ? `(${idx + 1})` : ''}`}</CardTitle></CardHeader>
                 <CardContent className="space-y-3">
-                  {section.file_url && <audio src={section.file_url} controls className="w-full" />}
+                  {section.file_url && <audio src={section.file_url} controls controlsList="nodownload" crossOrigin="anonymous" className="w-full">Your browser does not support audio playback.</audio>}
                   {section.data_json?.transcription && <div className="p-3 bg-muted/50 rounded-lg text-sm">{section.data_json.transcription}</div>}
                 </CardContent>
               </Card>
