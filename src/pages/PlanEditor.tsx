@@ -220,6 +220,24 @@ export default function PlanEditor() {
     setOpenSections(prev => ({ ...prev, [key]: !prev[key] }));
   };
 
+  const isTemporaryMediaUrl = (url: string | null | undefined) => Boolean(url?.startsWith('blob:'));
+
+  const uploadSectionFile = async (section: SectionItem, currentPlanId: string) => {
+    if (!section.file) return isTemporaryMediaUrl(section.file_url) ? null : section.file_url;
+    if (!user?.id) throw new Error('You must be signed in to upload media.');
+
+    const ext = section.file.name.split('.').pop() || 'bin';
+    const filePath = `${user.id}/${currentPlanId}/${section.section_type}_${section.sort_order}.${ext}`;
+    const { error: uploadErr } = await supabase.storage.from('case-files').upload(filePath, section.file, { upsert: true });
+
+    if (uploadErr) {
+      throw new Error(`Failed to upload ${section.caption || section.section_type}. Please try again.`);
+    }
+
+    const { data: urlData } = supabase.storage.from('case-files').getPublicUrl(filePath);
+    return urlData.publicUrl;
+  };
+
   const loadPlan = async (planId: string) => {
     const { data: plan } = await supabase.from('treatment_plans').select('*').eq('id', planId).single();
     if (!plan) { toast.error('Plan not found'); navigate('/'); return; }
@@ -272,8 +290,8 @@ export default function PlanEditor() {
     }
   };
 
-  const savePlan = async () => {
-    if (!user || !phaseId) return;
+  const savePlan = async (): Promise<string | null> => {
+    if (!user || !phaseId) return null;
     setSaving(true);
     try {
       let currentPlanId = planId;
@@ -297,45 +315,44 @@ export default function PlanEditor() {
         ...cephSections.map((s, i) => ({ ...s, sort_order: 400 + i })),
       ];
 
+      if (!currentPlanId) throw new Error('Failed to save plan.');
+
       for (const section of allSections) {
-        if (section.file && currentPlanId) {
-          const ext = section.file.name.split('.').pop() || 'bin';
-          const filePath = `${user.id}/${currentPlanId}/${section.section_type}_${section.sort_order}.${ext}`;
-          const { error: uploadErr } = await supabase.storage.from('case-files').upload(filePath, section.file, { upsert: true });
-          if (!uploadErr) {
-            const { data: urlData } = supabase.storage.from('case-files').getPublicUrl(filePath);
-            section.file_url = urlData.publicUrl;
-          }
-        }
+        section.file_url = await uploadSectionFile(section, currentPlanId);
       }
 
       await supabase.from('plan_sections').delete().eq('plan_id', currentPlanId);
-      const sectionInserts = allSections.map(s => ({ plan_id: currentPlanId!, section_type: s.section_type, data_json: s.data_json, file_url: s.file_url, caption: s.caption || null, sort_order: s.sort_order }));
+      const sectionInserts = allSections.map(s => ({ plan_id: currentPlanId, section_type: s.section_type, data_json: s.data_json, file_url: s.file_url, caption: s.caption || null, sort_order: s.sort_order }));
       if (sectionInserts.length > 0) await supabase.from('plan_sections').insert(sectionInserts);
       toast.success('Plan saved!');
-    } catch (err: any) { toast.error(err.message || 'Failed to save'); }
-    setSaving(false);
+      return currentPlanId;
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to save');
+      return null;
+    } finally {
+      setSaving(false);
+    }
   };
 
   const publishPlan = async () => {
-    await savePlan();
-    if (!planId) return;
+    const currentPlanId = await savePlan();
+    if (!currentPlanId) return;
     // Ensure share_token exists
     let shareToken: string | null = null;
-    const { data: currentPlan } = await supabase.from('treatment_plans').select('share_token').eq('id', planId).single();
+    const { data: currentPlan } = await supabase.from('treatment_plans').select('share_token').eq('id', currentPlanId).single();
     if (!currentPlan?.share_token) {
       shareToken = crypto.randomUUID();
-      await supabase.from('treatment_plans').update({ share_token: shareToken }).eq('id', planId);
+      await supabase.from('treatment_plans').update({ share_token: shareToken }).eq('id', currentPlanId);
     } else {
       shareToken = currentPlan.share_token;
     }
-    const { error } = await supabase.from('treatment_plans').update({ status: 'published' }).eq('id', planId);
+    const { error } = await supabase.from('treatment_plans').update({ status: 'published' }).eq('id', currentPlanId);
     if (error) { toast.error('Failed to publish'); } else {
       setPlanStatus('published');
       const url = `${SHARE_BASE_URL}/report/${shareToken}`;
       navigator.clipboard.writeText(url);
       toast.success('Published! Share link copied.');
-      await logAction({ action: 'Publish Plan', target_type: 'plan', target_id: planId, target_name: planName, user_id: user?.id || '', user_name: user?.email || '', details: 'Plan published and share link generated' });
+      await logAction({ action: 'Publish Plan', target_type: 'plan', target_id: currentPlanId, target_name: planName, user_id: user?.id || '', user_name: user?.email || '', details: 'Plan published and share link generated' });
     }
   };
 
