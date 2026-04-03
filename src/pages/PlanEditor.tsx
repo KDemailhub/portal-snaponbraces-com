@@ -836,10 +836,12 @@ export default function PlanEditor() {
 
     return (
       <div key={key} className="inline-flex items-center gap-0.5">
-        <Button size="sm" variant={index === activeIndex ? 'default' : 'outline'} onClick={() => setActive(index)} onDoubleClick={e => { e.stopPropagation(); startEditName(key, name); }} className="gap-1 pr-1" title="Double-click to rename">
+        <Button size="sm" variant={index === activeIndex ? 'default' : 'outline'} onClick={() => setActive(index)} className="gap-1">
           <span className="text-xs">{name}</span>
-          <Pencil className="w-3 h-3 opacity-60 hover:opacity-100 ml-0.5 cursor-pointer" onClick={e => { e.stopPropagation(); startEditName(key, name); }} />
         </Button>
+        <button type="button" className="p-1 rounded hover:bg-accent transition-colors" title="Rename section" onClick={e => { e.stopPropagation(); startEditName(key, name); }}>
+          <Pencil className="w-3.5 h-3.5 text-muted-foreground hover:text-foreground" />
+        </button>
         <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-destructive/60 hover:text-destructive hover:bg-destructive/10" onClick={(e) => { e.stopPropagation(); removeSection(type, index); }}>
           <Trash2 className="w-3 h-3" />
         </Button>
