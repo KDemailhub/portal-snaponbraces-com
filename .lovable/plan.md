@@ -1,98 +1,65 @@
 
+Fix the media flow by making current plan media the single source of truth, then syncing that state to sharing, assets, and archives.
 
-# Company-First Entity Model: Billing, Assignment & Access Refactoring
+1. Diagnose and remove the current mismatch
+- The editor, public share links, and Global Assets are not using the same recovery logic.
+- Public shares can still “repair” media from old storage files, which is why deleted images can reappear.
+- The editor/read-only plan view only trusts `plan_sections.file_url`, so legacy/broken rows show nothing even though old files still exist in storage.
 
-## Current Architecture vs. What's Needed
+2. Stabilize media identity in plans
+- In `src/pages/PlanEditor.tsx`, stop relying on `section_type + sort_order` as the effective media identity.
+- For each image/video/audio section, persist a stable media key inside `data_json` and store the exact storage path there too.
+- When saving:
+  - keep existing permanent media if unchanged
+  - upload replacements to a stable unique path
+  - update `file_url` + `data_json.storage_path`
+  - never let deleted/reordered sections accidentally reuse old storage files
 
-**Current state**: `user_assignments` maps users to entity *names* (strings like "TEZ", "Pan Dental"). There is no concept of a "primary user" within an entity. The CRM resolver (`crm-resolve.ts`) picks the *first* user assignment matching an entity name — not a designated primary contact. Billing dropdown searches by *project name*, not by Company/Entity.
+3. Make existing media visible again in edit and read-only plan views
+- Add a shared media resolver helper (new utility file) used by the editor and project pages.
+- On `loadPlan`, normalize all media sections:
+  - use valid `file_url` if present
+  - else rebuild from saved `storage_path`
+  - else use a strict legacy fallback only for that exact section
+- This will make existing images/audio/video appear again in both edit mode and normal plan visibility.
 
-**What's needed**: A "Company-First" model where:
-- Entities (Company/Clinic/Lab) are the primary data owners
-- Each entity can have a designated "Primary" user
-- Selecting an entity in billing auto-tags its primary user
-- All users linked to an entity get visibility of data tagged to that entity
-- Admin can search by Company OR Individual when creating invoices
+4. Fix public shared links so they show only current media
+- Update `supabase/functions/get-shared-report/index.ts` to resolve media from the exact current section metadata first (`storage_path` / stable media key).
+- Remove the loose “first folder with matching sort_order” behavior that can resurrect deleted files.
+- Keep legacy fallback only as a narrow compatibility path, not as the primary source.
+- `ReportView.tsx` and `JourneyView.tsx` will continue consuming the normalized payload from the function.
 
-## Implementation Strategy (Minimal Architecture Change)
+5. Sync report/plan media into Global Assets properly
+- Mirror plan media into the existing `assets` table whenever media is saved/updated, using the current project/plan context.
+- Store enough linkage with existing fields (case/project id + related plan id + stable media key) so the asset row represents the live media item.
+- Update `GlobalAssets.tsx` and the project Assets tab in `PatientDetail.tsx` to prefer these asset rows for plan media and only use direct `plan_sections` as legacy fallback.
+- Keep phase/project context badges intact so media remains traceable in the relational flow.
 
-Rather than overhauling, we extend the existing `user_assignments` table with a single new column: `is_primary`. This preserves the current many-to-many mapping while adding the "Company-First" primary user concept.
+6. Make deleted media visible in Archives and safe to restore/delete
+- When a media section is removed from a plan/report, soft-delete its mirrored asset row instead of losing all trace of it.
+- Update `AdminArchives.tsx` so removed plan/report media appears there clearly as archived assets.
+- Restore should only restore the asset record, not silently reattach deleted media back into an active report unless explicitly re-added.
+- Permanent delete should remove the archived asset record cleanly so old deleted media is not surfaced again by app logic.
 
-### Database Change
+7. Protect consistency and avoid corruption
+- Do not widen public data access; public sharing stays behind the existing backend function.
+- Preserve current `plan_sections` structure; use existing `data_json` for media metadata instead of overhauling tables.
+- Deduplicate assets by stable media identity, not only by URL, so replacements do not create confusing duplicates.
+- Ensure current media, public shares, Global Assets, and Archives all reflect the same state.
 
-**Migration**: Add `is_primary` boolean column to `user_assignments`:
-```sql
-ALTER TABLE public.user_assignments
-  ADD COLUMN is_primary boolean NOT NULL DEFAULT false;
-```
+Files to update
+- `src/pages/PlanEditor.tsx`
+- new shared media utility in `src/lib/`
+- `supabase/functions/get-shared-report/index.ts`
+- `src/pages/ReportView.tsx`
+- `src/pages/JourneyView.tsx`
+- `src/pages/GlobalAssets.tsx`
+- `src/pages/PatientDetail.tsx`
+- `src/pages/AdminArchives.tsx`
 
-No new tables needed. The existing `settings_entities` + `user_assignments` already model the many-to-many relationship between users and entities.
-
-### Step 1: Update `crm-resolve.ts` — Primary User Resolution
-
-Currently line 88-96 picks the first `user_assignments` row matching the entity. Change to:
-- Query with `ORDER BY is_primary DESC, created_at ASC`
-- This ensures the primary user is returned first
-- Also return `primaryUserEmail` by joining profiles
-
-### Step 2: Update Billing — "Smart" Entity Dropdown
-
-Replace the current project-name-only search with a **dual search** that allows searching by:
-- Entity name (Company / Clinic / Lab / Doctor)
-- Individual user (from profiles)
-
-When admin selects:
-1. **An Entity**: Auto-populate client details from `settings_entities`, auto-tag the `is_primary=true` user from `user_assignments`, populate email from their profile
-2. **An Individual user**: Populate from their profile, set them as primary user
-
-Add a new "Bill To" section before the project search:
-```
-[Bill To: Entity ▼]  →  dropdown showing all settings_entities + individual profiles
-```
-
-### Step 3: Update Billing — Shared Visibility ("Circle")
-
-When an invoice is saved with a Company/Clinic/Lab entity as the client:
-- Set `primary_user_id` to the entity's primary user
-- Auto-populate `secondary_user_ids` with ALL other users assigned to that same entity
-
-This is already partially working via the `canAccessPatient` check, but the invoice viewing in `BillingList.tsx` and `ReceiptsList.tsx` needs to also check if the current user shares an entity assignment with the invoice's entity.
-
-### Step 4: Update Team Management — Mark Primary Users
-
-In `TeamManagement.tsx`, add a star/toggle on each assignment badge to mark a user as `is_primary` for that entity. Only one user per entity should be primary.
-
-### Step 5: Update Case Submission — Collaborator Field
-
-Add a "Collaborators / Secondary Users" multi-select in the case submission form (similar to the billing one). When a case is linked to an entity, all users in that entity circle automatically get view access.
-
-### Step 6: Update `company-scope.ts` — Use Primary Flag
-
-`getCompanyPeers` already finds users sharing assignment values. No structural change needed, but it should now also expose which peer is primary for a given entity.
-
-## Files to Modify
-
-| File | Changes |
-|------|---------|
-| **Migration** | Add `is_primary` boolean to `user_assignments` |
-| `src/lib/crm-resolve.ts` | Query `is_primary DESC` for primary user resolution; return primary user email |
-| `src/pages/Billing.tsx` | Add "Bill To" entity/individual dropdown; auto-tag primary + secondary users from entity circle |
-| `src/pages/BillingList.tsx` | Filter invoices by entity-circle membership (not just primary/secondary IDs) |
-| `src/pages/TeamManagement.tsx` | Add primary user toggle on assignment badges |
-| `src/pages/CaseSubmission.tsx` | Add collaborator/secondary user multi-select field |
-| `src/components/CreateUserDialog.tsx` | Add `is_primary` checkbox when adding assignments |
-| `src/lib/company-scope.ts` | Minor: expose primary user per entity |
-| `src/hooks/useUserScope.tsx` | No structural change needed |
-
-## Key Behaviours After Implementation
-
-1. **Creating a Bill**: Admin types "TEZ" in Bill To → dropdown shows "TEZ (Clinic)" → selects it → primary user KD auto-tagged, email `kd@kdx.8shield.net` auto-filled, all other TEZ-assigned users added as secondary viewers
-2. **Creating a Case**: User with clinic=TEZ assignment sees TEZ pre-filled, can add collaborators from their circle
-3. **Viewing Bills**: Any user assigned to TEZ sees all invoices where client entity = TEZ
-4. **Team Management**: Admin marks KD as primary for TEZ clinic → star icon on badge
-
-## What Is NOT Changing
-- Database table structure (no new tables)
-- RLS policies (already permissive for authenticated)
-- Route structure
-- Existing RBAC hook architecture
-
+Expected result
+- Admin can see already attached images/video/audio again while editing.
+- Public report/journey links show only the latest current media.
+- Deleted old media no longer reappears.
+- All report/plan media shows in Global Assets with correct context.
+- Removed media becomes visible in Archives for restore/permanent delete without corrupting live plans.
