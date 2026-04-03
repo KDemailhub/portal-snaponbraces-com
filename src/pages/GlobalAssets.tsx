@@ -110,11 +110,23 @@ export default function GlobalAssets() {
       const patMap: Record<string, string> = {};
       scopedSectionPatients.forEach(p => { patMap[p.id] = p.patient_name; });
 
+      // Collect asset-tracked media keys to avoid duplicates from plan_sections
+      const assetMediaKeys = new Set<string>();
+      (assetData || []).forEach(a => {
+        if (a.related_id?.startsWith('media:')) assetMediaKeys.add(a.related_id);
+      });
+
       sections.forEach(s => {
         if (!s.file_url) return;
+        // Skip blob URLs and sections already tracked via assets table
+        if (s.file_url.startsWith('blob:') || !/^https?:\/\//i.test(s.file_url)) return;
+        // Skip if this section's media is already tracked via assets table (by media_key)
+        const sDataJson = s as any;
+        const mediaKey = sDataJson.data_json?.media_key;
+        if (mediaKey && assetMediaKeys.has(`media:${mediaKey}`)) return;
+
         const plan = planMap[s.plan_id];
         const phase = plan ? phaseMap[plan.phase_id] : null;
-        // RBAC: skip if patient not in scoped set
         if (phase && !scopedSectionPatientIds.has(phase.patient_id)) return;
         const patName = phase ? patMap[phase.patient_id] : 'Unknown';
         const ext = s.file_url.split('.').pop()?.toLowerCase() || '';
