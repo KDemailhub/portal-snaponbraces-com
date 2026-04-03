@@ -31,13 +31,6 @@ export default function JourneyView() {
 
   const loadJourney = async (shareToken: string) => {
     try {
-      // Try edge function first (works without auth)
-      const { data: fnData, error: fnErr } = await supabase.functions.invoke('get-shared-report', {
-        body: null,
-        headers: { 'Content-Type': 'application/json' },
-      });
-
-      // Build URL manually for GET with query params
       const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
       const baseUrl = import.meta.env.VITE_SUPABASE_URL || `https://${projectId}.supabase.co`;
       const res = await fetch(`${baseUrl}/functions/v1/get-shared-report?token=${encodeURIComponent(shareToken)}&type=journey`);
