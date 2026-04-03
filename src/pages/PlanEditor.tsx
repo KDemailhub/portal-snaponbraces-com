@@ -20,6 +20,7 @@ import { parseIPRCSV, parseToothMovementCSV, parseCombinedCSV, readFileAsText, r
 import IPRQuadrantDiagram, { getAllContactKeys } from '@/components/IPRQuadrantDiagram';
 import ToothMovementChart from '@/components/ToothMovementChart';
 import AudioRecorder from '@/components/AudioRecorder';
+import { resolveMediaUrl, isTemporaryUrl, ensureMediaKey, getStableStoragePath, syncMediaToAssets, softDeleteRemovedMedia } from '@/lib/media-utils';
 
 interface SectionItem {
   id?: string;
@@ -222,20 +223,27 @@ export default function PlanEditor() {
 
   const isTemporaryMediaUrl = (url: string | null | undefined) => Boolean(url?.startsWith('blob:'));
 
-  const uploadSectionFile = async (section: SectionItem, currentPlanId: string) => {
-    if (!section.file) return isTemporaryMediaUrl(section.file_url) ? null : section.file_url;
+  const uploadSectionFile = async (section: SectionItem, currentPlanId: string): Promise<{ url: string | null; storage_path: string | null }> => {
+    if (!section.file) {
+      // No new file: keep existing permanent URL, clear blob URLs
+      const existingUrl = isTemporaryUrl(section.file_url) ? null : section.file_url;
+      const existingPath = section.data_json?.storage_path || null;
+      return { url: existingUrl, storage_path: existingPath };
+    }
     if (!user?.id) throw new Error('You must be signed in to upload media.');
 
-    const ext = section.file.name.split('.').pop() || 'bin';
-    const filePath = `${user.id}/${currentPlanId}/${section.section_type}_${section.sort_order}.${ext}`;
-    const { error: uploadErr } = await supabase.storage.from('case-files').upload(filePath, section.file, { upsert: true });
+    const { data_json, media_key } = ensureMediaKey(section.data_json);
+    section.data_json = data_json;
+
+    const storagePath = getStableStoragePath(user.id, currentPlanId, section.section_type, media_key, section.file.name);
+    const { error: uploadErr } = await supabase.storage.from('case-files').upload(storagePath, section.file, { upsert: true });
 
     if (uploadErr) {
       throw new Error(`Failed to upload ${section.caption || section.section_type}. Please try again.`);
     }
 
-    const { data: urlData } = supabase.storage.from('case-files').getPublicUrl(filePath);
-    return urlData.publicUrl;
+    const { data: urlData } = supabase.storage.from('case-files').getPublicUrl(storagePath);
+    return { url: urlData.publicUrl, storage_path: storagePath };
   };
 
   const loadPlan = async (planId: string) => {
@@ -247,7 +255,6 @@ export default function PlanEditor() {
     setNotes(plan.notes || '');
     setPhaseId(plan.phase_id);
     setPlanStatus(plan.status || 'draft');
-    // Open in read-only mode for saved/published plans
     if (plan.status === 'published' || plan.status === 'saved') {
       setIsEditing(false);
     }
@@ -259,7 +266,9 @@ export default function PlanEditor() {
         model: SectionItem[] = [], ceph: SectionItem[] = [];
 
       sections.forEach(s => {
-        const item: SectionItem = { id: s.id, section_type: s.section_type, data_json: s.data_json, file_url: s.file_url, caption: s.caption || '', sort_order: s.sort_order };
+        // Resolve media URL from storage_path if file_url is missing/blob
+        const resolvedUrl = resolveMediaUrl(s);
+        const item: SectionItem = { id: s.id, section_type: s.section_type, data_json: s.data_json, file_url: resolvedUrl, caption: s.caption || '', sort_order: s.sort_order };
         switch (s.section_type) {
           case 'ipr': ipr.push(item); break;
           case 'movement': mov.push(item); break;
@@ -317,13 +326,45 @@ export default function PlanEditor() {
 
       if (!currentPlanId) throw new Error('Failed to save plan.');
 
+      // Upload media and ensure stable identity
+      const mediaKeys: string[] = [];
       for (const section of allSections) {
-        section.file_url = await uploadSectionFile(section, currentPlanId);
+        // Ensure media sections have stable keys
+        if (['image', 'video', 'audio'].includes(section.section_type)) {
+          const { data_json, media_key } = ensureMediaKey(section.data_json);
+          section.data_json = data_json;
+          mediaKeys.push(media_key);
+        }
+        const result = await uploadSectionFile(section, currentPlanId);
+        section.file_url = result.url;
+        if (result.storage_path) {
+          section.data_json = { ...(section.data_json || {}), storage_path: result.storage_path };
+        }
       }
 
       await supabase.from('plan_sections').delete().eq('plan_id', currentPlanId);
       const sectionInserts = allSections.map(s => ({ plan_id: currentPlanId, section_type: s.section_type, data_json: s.data_json, file_url: s.file_url, caption: s.caption || null, sort_order: s.sort_order }));
       if (sectionInserts.length > 0) await supabase.from('plan_sections').insert(sectionInserts);
+
+      // Sync media to assets table and soft-delete removed media
+      const { data: phaseData } = await supabase.from('phases').select('patient_id').eq('id', phaseId).single();
+      if (phaseData?.patient_id) {
+        for (const section of allSections) {
+          if (['image', 'video', 'audio'].includes(section.section_type) && section.file_url && !isTemporaryUrl(section.file_url)) {
+            await syncMediaToAssets({
+              fileUrl: section.file_url,
+              fileName: section.caption || `${section.section_type} — ${planName}`,
+              sectionType: section.section_type,
+              mediaKey: section.data_json?.media_key || '',
+              planId: currentPlanId,
+              patientId: phaseData.patient_id,
+              planName,
+            });
+          }
+        }
+        await softDeleteRemovedMedia(mediaKeys, phaseData.patient_id);
+      }
+
       toast.success('Plan saved!');
       return currentPlanId;
     } catch (err: any) {

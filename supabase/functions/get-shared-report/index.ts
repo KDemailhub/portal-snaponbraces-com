@@ -6,80 +6,128 @@ const corsHeaders = {
 };
 
 const MEDIA_SECTION_TYPES = new Set(["image", "video", "audio"]);
-let rootFolderPromise: Promise<string[]> | null = null;
-const planMediaCache = new Map<string, Promise<Map<string, string>>>();
 
-const needsResolvedMediaUrl = (section: { section_type: string; file_url?: string | null }) =>
-  MEDIA_SECTION_TYPES.has(section.section_type) &&
-  (!section.file_url || section.file_url.startsWith("blob:") || !/^https?:\/\//i.test(section.file_url));
-
-async function getRootFolders(supabase: any): Promise<string[]> {
-  if (!rootFolderPromise) {
-    rootFolderPromise = (async () => {
-      const { data, error } = await supabase.storage.from("case-files").list("", { limit: 1000 });
-      if (error || !data) return [];
-      return data
-        .map((entry: any) => entry.name)
-        .filter((name: string) => !!name && !name.includes("."));
-    })();
+/**
+ * Resolve media URL for a section using strict metadata-first approach:
+ * 1. Use file_url if it's a valid permanent URL
+ * 2. Use data_json.storage_path to rebuild the public URL
+ * 3. Legacy fallback: scan storage by sort_order (narrow, last resort)
+ */
+function resolveMediaUrlFromSection(
+  supabase: any,
+  section: { section_type: string; file_url?: string | null; data_json?: any; sort_order: number },
+): string | null {
+  // 1. Valid permanent URL already present
+  if (
+    section.file_url &&
+    !section.file_url.startsWith("blob:") &&
+    /^https?:\/\//i.test(section.file_url)
+  ) {
+    return section.file_url;
   }
 
-  return rootFolderPromise;
-}
-
-async function getPlanMediaMap(supabase: any, planId: string): Promise<Map<string, string>> {
-  if (!planMediaCache.has(planId)) {
-    planMediaCache.set(planId, (async () => {
-      const mediaMap = new Map<string, string>();
-      const rootFolders = await getRootFolders(supabase);
-
-      for (const rootFolder of rootFolders) {
-        const basePath = `${rootFolder}/${planId}`;
-        const { data: files } = await supabase.storage.from("case-files").list(basePath, { limit: 100 });
-        if (!files?.length) continue;
-
-        for (const file of files) {
-          const match = file.name.match(/^(image|video|audio)_(\d+)\./i);
-          if (!match) continue;
-          const [, type, sortOrder] = match;
-          const { data: urlData } = supabase.storage.from("case-files").getPublicUrl(`${basePath}/${file.name}`);
-          mediaMap.set(`${type.toLowerCase()}:${sortOrder}`, urlData.publicUrl);
-        }
-
-        if (mediaMap.size > 0) break;
-      }
-
-      return mediaMap;
-    })());
+  // 2. Rebuild from stored storage_path
+  const storagePath = section.data_json?.storage_path;
+  if (storagePath && typeof storagePath === "string") {
+    const { data } = supabase.storage.from("case-files").getPublicUrl(storagePath);
+    return data?.publicUrl || null;
   }
 
-  return planMediaCache.get(planId)!;
+  return null;
 }
 
-async function resolveSectionMediaUrls(
+/**
+ * Legacy fallback: scan storage folders to find media files.
+ * Only used for sections that have NO storage_path and NO valid file_url.
+ * This is a narrow compatibility path for old data.
+ */
+async function legacyResolveMediaUrls(
   supabase: any,
   sections: any[],
   getPlanId: (section: any) => string | undefined,
-) {
-  const planIds = [...new Set(
-    sections
-      .filter((section) => needsResolvedMediaUrl(section))
-      .map((section) => getPlanId(section))
-      .filter(Boolean),
-  )] as string[];
+): Promise<any[]> {
+  // Collect sections that still need resolution
+  const needsResolution = sections.filter(
+    (s) =>
+      MEDIA_SECTION_TYPES.has(s.section_type) &&
+      !s._resolved &&
+      (!s.file_url || s.file_url.startsWith("blob:") || !/^https?:\/\//i.test(s.file_url)),
+  );
+
+  if (needsResolution.length === 0) return sections;
+
+  // Get unique plan IDs for unresolved sections
+  const planIds = [...new Set(needsResolution.map((s) => getPlanId(s)).filter(Boolean))] as string[];
+  if (planIds.length === 0) return sections;
+
+  // List root folders once
+  const { data: rootData } = await supabase.storage.from("case-files").list("", { limit: 1000 });
+  const rootFolders = (rootData || [])
+    .map((entry: any) => entry.name)
+    .filter((name: string) => !!name && !name.includes("."));
 
   const mediaMaps = new Map<string, Map<string, string>>();
-  await Promise.all(planIds.map(async (planId) => {
-    mediaMaps.set(planId, await getPlanMediaMap(supabase, planId));
-  }));
+
+  for (const planId of planIds) {
+    const mediaMap = new Map<string, string>();
+    for (const rootFolder of rootFolders) {
+      const basePath = `${rootFolder}/${planId}`;
+      const { data: files } = await supabase.storage.from("case-files").list(basePath, { limit: 100 });
+      if (!files?.length) continue;
+
+      for (const file of files) {
+        const match = file.name.match(/^(image|video|audio)_(\d+)\./i);
+        if (!match) continue;
+        const [, type, sortOrder] = match;
+        const { data: urlData } = supabase.storage.from("case-files").getPublicUrl(`${basePath}/${file.name}`);
+        mediaMap.set(`${type.toLowerCase()}:${sortOrder}`, urlData.publicUrl);
+      }
+
+      if (mediaMap.size > 0) break;
+    }
+    mediaMaps.set(planId, mediaMap);
+  }
 
   return sections.map((section) => {
-    if (!needsResolvedMediaUrl(section)) return section;
+    if (section._resolved) return section;
+    if (!MEDIA_SECTION_TYPES.has(section.section_type)) return section;
+    if (section.file_url && !section.file_url.startsWith("blob:") && /^https?:\/\//i.test(section.file_url)) return section;
+
     const planId = getPlanId(section);
     if (!planId) return section;
 
     const resolvedUrl = mediaMaps.get(planId)?.get(`${section.section_type}:${section.sort_order}`);
     return resolvedUrl ? { ...section, file_url: resolvedUrl } : section;
+  });
+}
+
+/**
+ * Primary resolution: use metadata-first approach for all sections.
+ * Falls back to legacy scanning only for sections without storage_path.
+ */
+async function resolveSectionMediaUrls(
+  supabase: any,
+  sections: any[],
+  getPlanId: (section: any) => string | undefined,
+) {
+  // First pass: resolve from metadata
+  const resolved = sections.map((section) => {
+    if (!MEDIA_SECTION_TYPES.has(section.section_type)) return section;
+
+    const url = resolveMediaUrlFromSection(supabase, section);
+    if (url) {
+      return { ...section, file_url: url, _resolved: true };
+    }
+    return section;
+  });
+
+  // Second pass: legacy fallback for any still-unresolved sections
+  const finalSections = await legacyResolveMediaUrls(supabase, resolved, getPlanId);
+
+  // Clean up internal flag
+  return finalSections.map((s: any) => {
+    const { _resolved, ...rest } = s;
+    return rest;
   });
 }
 
@@ -106,7 +154,6 @@ Deno.serve(async (req) => {
     );
 
     if (type === "report") {
-      // Fetch plan by share_token, must be published
       const { data: plan, error: planErr } = await supabase
         .from("treatment_plans")
         .select("*")
@@ -155,7 +202,6 @@ Deno.serve(async (req) => {
         });
       }
 
-      // Get patient id for further queries
       const { data: patientFull } = await supabase
         .from("patients")
         .select("id")
