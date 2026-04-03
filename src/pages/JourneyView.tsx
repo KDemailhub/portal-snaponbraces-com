@@ -165,7 +165,7 @@ export default function JourneyView() {
                         {vidSecs.map((sec, idx) => (
                           <div key={idx}>
                             {sec.caption && <p className="text-sm text-muted-foreground mb-2">{sec.caption}</p>}
-                            <video src={sec.file_url!} controls controlsList="nodownload" playsInline crossOrigin="anonymous" className="w-full rounded-lg">
+                            <video src={sec.file_url!} controls controlsList="nodownload" playsInline className="w-full rounded-lg">
                               Your browser does not support video playback.
                             </video>
                           </div>
