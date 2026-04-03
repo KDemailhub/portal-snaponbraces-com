@@ -223,20 +223,27 @@ export default function PlanEditor() {
 
   const isTemporaryMediaUrl = (url: string | null | undefined) => Boolean(url?.startsWith('blob:'));
 
-  const uploadSectionFile = async (section: SectionItem, currentPlanId: string) => {
-    if (!section.file) return isTemporaryMediaUrl(section.file_url) ? null : section.file_url;
+  const uploadSectionFile = async (section: SectionItem, currentPlanId: string): Promise<{ url: string | null; storage_path: string | null }> => {
+    if (!section.file) {
+      // No new file: keep existing permanent URL, clear blob URLs
+      const existingUrl = isTemporaryUrl(section.file_url) ? null : section.file_url;
+      const existingPath = section.data_json?.storage_path || null;
+      return { url: existingUrl, storage_path: existingPath };
+    }
     if (!user?.id) throw new Error('You must be signed in to upload media.');
 
-    const ext = section.file.name.split('.').pop() || 'bin';
-    const filePath = `${user.id}/${currentPlanId}/${section.section_type}_${section.sort_order}.${ext}`;
-    const { error: uploadErr } = await supabase.storage.from('case-files').upload(filePath, section.file, { upsert: true });
+    const { data_json, media_key } = ensureMediaKey(section.data_json);
+    section.data_json = data_json;
+
+    const storagePath = getStableStoragePath(user.id, currentPlanId, section.section_type, media_key, section.file.name);
+    const { error: uploadErr } = await supabase.storage.from('case-files').upload(storagePath, section.file, { upsert: true });
 
     if (uploadErr) {
       throw new Error(`Failed to upload ${section.caption || section.section_type}. Please try again.`);
     }
 
-    const { data: urlData } = supabase.storage.from('case-files').getPublicUrl(filePath);
-    return urlData.publicUrl;
+    const { data: urlData } = supabase.storage.from('case-files').getPublicUrl(storagePath);
+    return { url: urlData.publicUrl, storage_path: storagePath };
   };
 
   const loadPlan = async (planId: string) => {
