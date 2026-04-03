@@ -187,8 +187,8 @@ export default function PatientDetail() {
   const [newTaskDue, setNewTaskDue] = useState('');
   const [showAddTask, setShowAddTask] = useState(false);
 
-  // All files across sections for Assets tab (plan_sections files)
-  const allFiles = sections.filter((s) => s.file_url).map((s) => ({
+  // All files across sections for Assets tab (plan_sections files) — exclude blob URLs
+  const allFiles = sections.filter((s) => s.file_url && !s.file_url.startsWith('blob:') && /^https?:\/\//i.test(s.file_url)).map((s) => ({
     id: s.id,
     url: s.file_url!,
     type: s.section_type,
