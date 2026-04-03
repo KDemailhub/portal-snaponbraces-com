@@ -285,7 +285,7 @@ export default function ReportView() {
               <Card key={idx}>
                 <CardHeader><CardTitle className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-primary" />{section.caption || `Simulation ${videoSections.length > 1 ? `(${idx + 1})` : ''}`}</CardTitle></CardHeader>
                 <CardContent>
-                  <video src={section.file_url!} controls controlsList="nodownload" playsInline crossOrigin="anonymous" className="w-full rounded-lg">
+                  <video src={section.file_url!} controls controlsList="nodownload" playsInline className="w-full rounded-lg">
                     Your browser does not support video playback.
                   </video>
                 </CardContent>
