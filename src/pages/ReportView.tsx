@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { format } from 'date-fns';
+import { formatDate, formatDateTime } from '@/lib/utils';
 import { Printer } from 'lucide-react';
 import IPRQuadrantDiagram from '@/components/IPRQuadrantDiagram';
 import ToothMovementChart from '@/components/ToothMovementChart';
@@ -106,7 +107,7 @@ export default function ReportView() {
           </div>
           <h1 className="text-3xl font-bold">{planData.plan_name}</h1>
           <div className="flex items-center gap-3 mt-2 text-primary-foreground/80">
-            {planData.plan_date && <span className="text-sm">{format(new Date(planData.plan_date), 'MMMM d, yyyy')}</span>}
+            {planData.plan_date && <span className="text-sm">{formatDate(planData.plan_date)}</span>}
           </div>
           {planData.notes && <p className="mt-3 text-sm text-primary-foreground/80">{planData.notes}</p>}
         </div>
@@ -117,30 +118,40 @@ export default function ReportView() {
       <main className="container mx-auto px-4 max-w-4xl py-8 space-y-8 print:py-4 print:space-y-4">
         {feasibilitySections.length > 0 && (
           <div id="feasibility" className="scroll-mt-20 space-y-6">
-            {feasibilitySections.map((section, idx) => (
-              <Card key={idx} className="print:shadow-none print:border">
-                <CardHeader><CardTitle className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-primary" />{section.caption || 'Feasibility Report'}</CardTitle></CardHeader>
-                <CardContent>
-                  {section.data_json && (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm">
-                      {renderFeasibilityField('Complexity', section.data_json.complexity)}
-                      {renderFeasibilityField('Extraction', section.data_json.extractionType, true)}
-                      {renderFeasibilityField('Upper Stages', section.data_json.upperAlignersCount)}
-                      {renderFeasibilityField('Lower Stages', section.data_json.lowerAlignersCount)}
-                      {renderFeasibilityField('Upper O/C Stages', section.data_json.upperOvercorrectionStages)}
-                      {renderFeasibilityField('Lower O/C Stages', section.data_json.lowerOvercorrectionStages)}
-                      {renderFeasibilityField('Upper Arch', section.data_json.upperArch)}
-                      {renderFeasibilityField('Lower Arch', section.data_json.lowerArch)}
-                      {renderFeasibilityField('IPR Upper', section.data_json.iprUpper)}
-                      {renderFeasibilityField('IPR Lower', section.data_json.iprLower)}
-                      {renderFeasibilityField('Attachment Upper', section.data_json.attachmentUpper)}
-                      {renderFeasibilityField('Attachment Lower', section.data_json.attachmentLower)}
-                      {section.data_json.notes && <div className="col-span-full"><span className="text-muted-foreground text-xs">Notes</span><p className="font-medium">{section.data_json.notes}</p></div>}
+            {feasibilitySections.map((section, idx) => {
+              const d = section.data_json;
+              if (!d) return null;
+              return (
+                <Card key={idx} className="print:shadow-none print:border">
+                  <CardHeader><CardTitle className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-primary" />{section.caption || 'Feasibility Report'}</CardTitle></CardHeader>
+                  <CardContent className="space-y-3">
+                    <div className="flex flex-wrap gap-2">
+                      {d.complexity && <Badge variant="secondary">{d.complexity}</Badge>}
+                      {d.extractionType && <Badge variant="outline">{d.extractionType}</Badge>}
                     </div>
-                  )}
-                </CardContent>
-              </Card>
-            ))}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <Card className="p-3 space-y-1.5 bg-muted/30 shadow-none">
+                        <p className="text-xs font-semibold text-muted-foreground uppercase">Upper Arch</p>
+                        {d.upperAlignersCount && <div className="text-xs"><span className="text-muted-foreground">Stages:</span> <span className="font-medium">{d.upperAlignersCount}</span></div>}
+                        {d.upperOvercorrectionStages && <div className="text-xs"><span className="text-muted-foreground">O/C Stages:</span> <span className="font-medium">{d.upperOvercorrectionStages}</span></div>}
+                        {d.upperArch && <div className="text-xs"><span className="text-muted-foreground">Arch:</span> <span className="font-medium">{d.upperArch}</span></div>}
+                        {d.iprUpper && <div className="text-xs"><span className="text-muted-foreground">IPR:</span> <span className="font-medium">{d.iprUpper}</span></div>}
+                        {d.attachmentUpper && <div className="text-xs"><span className="text-muted-foreground">Attachments:</span> <span className="font-medium">{d.attachmentUpper}</span></div>}
+                      </Card>
+                      <Card className="p-3 space-y-1.5 bg-muted/30 shadow-none">
+                        <p className="text-xs font-semibold text-muted-foreground uppercase">Lower Arch</p>
+                        {d.lowerAlignersCount && <div className="text-xs"><span className="text-muted-foreground">Stages:</span> <span className="font-medium">{d.lowerAlignersCount}</span></div>}
+                        {d.lowerOvercorrectionStages && <div className="text-xs"><span className="text-muted-foreground">O/C Stages:</span> <span className="font-medium">{d.lowerOvercorrectionStages}</span></div>}
+                        {d.lowerArch && <div className="text-xs"><span className="text-muted-foreground">Arch:</span> <span className="font-medium">{d.lowerArch}</span></div>}
+                        {d.iprLower && <div className="text-xs"><span className="text-muted-foreground">IPR:</span> <span className="font-medium">{d.iprLower}</span></div>}
+                        {d.attachmentLower && <div className="text-xs"><span className="text-muted-foreground">Attachments:</span> <span className="font-medium">{d.attachmentLower}</span></div>}
+                      </Card>
+                    </div>
+                    {d.notes && <div className="p-2 bg-muted/50 rounded text-sm text-muted-foreground">{d.notes}</div>}
+                  </CardContent>
+                </Card>
+              );
+            })}
           </div>
         )}
 
@@ -315,7 +326,7 @@ export default function ReportView() {
               <CardContent className="space-y-3">
                 {remarks.map((r, i) => (
                   <div key={i} className="flex items-start gap-3 text-sm">
-                    <span className="text-xs text-muted-foreground shrink-0 mt-0.5">{format(new Date(r.created_at), 'MMM d, yyyy')}</span>
+                    <span className="text-xs text-muted-foreground shrink-0 mt-0.5">{formatDateTime(r.created_at)}</span>
                     <p>{r.remark_text}</p>
                   </div>
                 ))}

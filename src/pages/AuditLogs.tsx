@@ -6,7 +6,8 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { format, subMonths } from 'date-fns';
+import { subMonths } from 'date-fns';
+import { formatDateTime } from '@/lib/utils';
 import { History, User, Tag, Activity, Archive, Search, ChevronRight } from 'lucide-react';
 import { AuditLog } from '@/types';
 
@@ -47,7 +48,7 @@ export default function AuditLogs() {
           <Badge variant="outline" className="text-[10px] uppercase">{log.target_type}</Badge>
           <span className="text-sm font-semibold">{log.action}</span>
         </div>
-        <span className="text-xs text-muted-foreground">{format(new Date(log.created_at), 'MMM d, yyyy HH:mm')}</span>
+        <span className="text-xs text-muted-foreground">{formatDateTime(log.created_at)}</span>
       </div>
       <div className="grid grid-cols-2 gap-2 mt-1">
         <div className="flex items-center gap-1.5 text-xs text-muted-foreground">

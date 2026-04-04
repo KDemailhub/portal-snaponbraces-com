@@ -6,7 +6,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from 'sonner';
-import { format } from 'date-fns';
+import { formatDate } from '@/lib/utils';
 import { RotateCcw, Trash2 } from 'lucide-react';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -112,6 +112,21 @@ export default function AdminArchives() {
   const permanentDelete = async () => {
     if (!deleteTarget || confirmText.toUpperCase() !== 'DELETE') return;
     let error;
+
+    // For assets, also remove the file from storage
+    if (deleteTarget.type === 'asset') {
+      const { data: assetRow } = await supabase.from('assets').select('file_url').eq('id', deleteTarget.id).maybeSingle();
+      if (assetRow?.file_url) {
+        try {
+          const url = new URL(assetRow.file_url);
+          const pathMatch = url.pathname.match(/\/object\/public\/case-files\/(.+)/);
+          if (pathMatch) {
+            await supabase.storage.from('case-files').remove([decodeURIComponent(pathMatch[1])]);
+          }
+        } catch { /* URL parse error — skip storage cleanup */ }
+      }
+    }
+
     switch (deleteTarget.type) {
       case 'case': ({ error } = await supabase.from('patients').delete().eq('id', deleteTarget.id)); break;
       case 'plan': ({ error } = await supabase.from('treatment_plans').delete().eq('id', deleteTarget.id)); break;
@@ -232,7 +247,7 @@ export default function AdminArchives() {
                   <span className="font-medium text-sm">{item.name}</span>
                   <div className="text-xs text-muted-foreground">
                     {item.detail && <span>{item.detail} • </span>}
-                    Archived {format(new Date(item.archived_at), 'MMM d, yyyy')}
+                    Archived {formatDate(item.archived_at)}
                   </div>
                 </div>
               </div>

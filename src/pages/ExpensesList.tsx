@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { formatDate } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
@@ -186,7 +187,7 @@ export default function ExpensesList() {
                     </div>
                     <div className="text-xs text-muted-foreground mt-0.5">
                       {exp.vendor_name && `${exp.vendor_name} • `}
-                      {format(new Date(exp.created_at), 'MMM d, yyyy')}
+                      {formatDate(exp.created_at)}
                       {exp.invoice_id && ' • Linked to invoice'}
                     </div>
                   </div>

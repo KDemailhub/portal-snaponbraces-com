@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { SHARE_BASE_URL } from '@/lib/share-utils';
 import { formatDistanceToNow } from 'date-fns';
+import { formatDate } from '@/lib/utils';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserScope } from '@/hooks/useUserScope';
@@ -137,15 +138,19 @@ export default function Dashboard() {
       return d <= weekEnd;
     }).length);
 
-    // Fetch activity timeline from audit_logs + notifications
+    // Fetch activity timeline from audit_logs + notifications (capped to 10)
+    const auditQuery = supabase.from('audit_logs').select('id, action, target_name, user_name, created_at, details, user_id').order('created_at', { ascending: false }).limit(10);
+    if (!isAdmin && user) {
+      auditQuery.eq('user_id', user.id);
+    }
     const [{ data: auditData }, { data: notifData }] = await Promise.all([
-      supabase.from('audit_logs').select('id, action, target_name, user_name, created_at, details').order('created_at', { ascending: false }).limit(20),
-      supabase.from('notifications').select('id, title, body, link, created_at').order('created_at', { ascending: false }).limit(20),
+      auditQuery,
+      supabase.from('notifications').select('id, title, body, link, created_at').order('created_at', { ascending: false }).limit(10),
     ]);
     const combined = [
-      ...(auditData || []).map(a => ({ id: a.id, action: a.action, target_name: a.target_name, user_name: a.user_name, created_at: a.created_at, details: a.details || '' })),
-      ...(notifData || []).map(n => ({ id: n.id, action: n.title?.replace(/_/g, ' ') || 'Notification', target_name: '', user_name: '', created_at: n.created_at, details: n.body || '' })),
-    ].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).slice(0, 25);
+      ...(auditData || []).map((a: any) => ({ id: a.id, action: a.action, target_name: a.target_name, user_name: a.user_name, created_at: a.created_at, details: a.details || '' })),
+      ...(notifData || []).map((n: any) => ({ id: n.id, action: n.title?.replace(/_/g, ' ') || 'Notification', target_name: '', user_name: '', created_at: n.created_at, details: n.body || '' })),
+    ].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).slice(0, 10);
     setActivityLogs(combined);
 
     setLoading(false);
@@ -296,7 +301,7 @@ export default function Dashboard() {
                         <Badge variant={plan.status === 'published' ? 'default' : 'outline'} className="text-[9px] h-4">{plan.status}</Badge>
                       </div>
                       <div className="flex items-center gap-1">
-                        {plan.plan_date && <span className="text-muted-foreground text-[10px]">{format(new Date(plan.plan_date), 'MMM d')}</span>}
+                        {plan.plan_date && <span className="text-muted-foreground text-[10px]">{formatDate(plan.plan_date)}</span>}
                         {plan.share_token && plan.status === 'published' && (
                           <>
                             <Button variant="ghost" size="icon" className="h-5 w-5" onClick={e => { e.stopPropagation(); copyLink(plan.share_token!, 'report', e); }} title="Copy report link">
@@ -376,9 +381,9 @@ export default function Dashboard() {
               )}
             </div>
           </div>
-          <p className="text-xs text-muted-foreground">{format(new Date(p.created_at), 'MMM d, yyyy')}</p>
+          <p className="text-xs text-muted-foreground">{formatDate(p.created_at)}</p>
           {isArchived && p.archived_at && (
-            <p className="text-xs text-destructive/70">Archived {format(new Date(p.archived_at), 'MMM d, yyyy')}</p>
+            <p className="text-xs text-destructive/70">Archived {formatDate(p.archived_at)}</p>
           )}
           {!isArchived && isExpanded && renderExpandedPhases(p.id)}
         </CardContent>
@@ -644,7 +649,7 @@ export default function Dashboard() {
                             <td className="py-2 px-3 text-center">
                               <Badge variant={latestStatus === 'published' ? 'default' : 'outline'} className="text-xs">{latestStatus}</Badge>
                             </td>
-                            <td className="py-2 px-3 text-right text-muted-foreground text-xs hidden sm:table-cell">{format(new Date(p.created_at), 'MMM d, yyyy')}</td>
+                            <td className="py-2 px-3 text-right text-muted-foreground text-xs hidden sm:table-cell">{formatDate(p.created_at)}</td>
                             <td className="py-2 px-2" onClick={e => e.stopPropagation()}>
                               <div className="flex items-center gap-0.5">
                                 {isArchived ? (
@@ -695,11 +700,16 @@ export default function Dashboard() {
         {/* Activity Timeline */}
         {activityLogs.length > 0 && (
           <div className="mt-6 space-y-3">
-            <h2 className="text-lg font-semibold flex items-center gap-2">
-              <HistoryIcon className="w-4 h-4" /> Recent Activity
-            </h2>
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold flex items-center gap-2">
+                <HistoryIcon className="w-4 h-4" /> Recent Activity
+              </h2>
+              <Button variant="ghost" size="sm" className="text-xs" onClick={() => navigate('/audit-logs')}>
+                View All Logs →
+              </Button>
+            </div>
             <div className="space-y-2">
-              {activityLogs.slice(0, 15).map(log => (
+              {activityLogs.slice(0, 10).map(log => (
                 <Card key={log.id} className="hover:shadow-sm transition-shadow">
                   <CardContent className="p-3 flex items-start gap-3">
                     <div className="w-2 h-2 rounded-full bg-primary mt-1.5 shrink-0" />

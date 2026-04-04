@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { formatDate } from '@/lib/utils';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
@@ -260,8 +261,8 @@ export default function BillingList() {
                       <Badge className={`text-[10px] ${statusColor(inv.status)}`}>{inv.status.replace('_', ' ')}</Badge>
                     </div>
                     <div className="text-xs text-muted-foreground mt-0.5">
-                      ₹{inv.amount_usd.toLocaleString()} • {format(new Date(inv.created_at), 'MMM d, yyyy')}
-                      {inv.due_date && ` • Due: ${format(new Date(inv.due_date), 'MMM d')}`}
+                      ₹{inv.amount_usd.toLocaleString()} • {formatDate(inv.created_at)}
+                      {inv.due_date && ` • Due: ${formatDate(inv.due_date)}`}
                       {inv.balance_due > 0 && <span className="text-destructive"> • Balance: ₹{inv.balance_due.toLocaleString()}</span>}
                     </div>
                   </div>
@@ -295,7 +296,7 @@ export default function BillingList() {
                   </div>
                   {inv.invoice_number && <p className="text-[10px] font-mono text-muted-foreground">{inv.invoice_number}</p>}
                   <p className="text-lg font-bold">₹{inv.amount_usd.toLocaleString()}</p>
-                  <p className="text-[10px] text-muted-foreground">{format(new Date(inv.created_at), 'MMM d, yyyy')}</p>
+                  <p className="text-[10px] text-muted-foreground">{formatDate(inv.created_at)}</p>
                   {inv.balance_due > 0 && <p className="text-xs text-destructive">Balance: ₹{inv.balance_due.toLocaleString()}</p>}
                   <div className="flex items-center gap-1 pt-1" onClick={e => e.stopPropagation()}>
                     <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setLedgerPatient({ name: inv.patient_name, id: inv.patient_id || '' })} title="Ledger">
@@ -329,7 +330,7 @@ export default function BillingList() {
                   <div key={i.id} className="flex items-center justify-between text-sm border rounded-md p-2 cursor-pointer hover:bg-accent" onClick={() => { setLedgerPatient(null); navigate(`/billing/${i.id}`); }}>
                     <div>
                       <p className="font-medium text-xs">{i.invoice_number || i.display_id || 'Draft'}</p>
-                      <p className="text-[10px] text-muted-foreground">{format(new Date(i.created_at), 'MMM d, yyyy')}</p>
+                      <p className="text-[10px] text-muted-foreground">{formatDate(i.created_at)}</p>
                     </div>
                     <div className="text-right">
                       <p className="font-medium text-xs">₹{i.amount_usd.toLocaleString()}</p>
