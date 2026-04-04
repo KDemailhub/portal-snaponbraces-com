@@ -137,15 +137,19 @@ export default function Dashboard() {
       return d <= weekEnd;
     }).length);
 
-    // Fetch activity timeline from audit_logs + notifications
+    // Fetch activity timeline from audit_logs + notifications (capped to 10)
+    const auditQuery = supabase.from('audit_logs').select('id, action, target_name, user_name, created_at, details, user_id').order('created_at', { ascending: false }).limit(10);
+    if (!isAdmin && user) {
+      auditQuery.eq('user_id', user.id);
+    }
     const [{ data: auditData }, { data: notifData }] = await Promise.all([
-      supabase.from('audit_logs').select('id, action, target_name, user_name, created_at, details').order('created_at', { ascending: false }).limit(20),
-      supabase.from('notifications').select('id, title, body, link, created_at').order('created_at', { ascending: false }).limit(20),
+      auditQuery,
+      supabase.from('notifications').select('id, title, body, link, created_at').order('created_at', { ascending: false }).limit(10),
     ]);
     const combined = [
-      ...(auditData || []).map(a => ({ id: a.id, action: a.action, target_name: a.target_name, user_name: a.user_name, created_at: a.created_at, details: a.details || '' })),
-      ...(notifData || []).map(n => ({ id: n.id, action: n.title?.replace(/_/g, ' ') || 'Notification', target_name: '', user_name: '', created_at: n.created_at, details: n.body || '' })),
-    ].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).slice(0, 25);
+      ...(auditData || []).map((a: any) => ({ id: a.id, action: a.action, target_name: a.target_name, user_name: a.user_name, created_at: a.created_at, details: a.details || '' })),
+      ...(notifData || []).map((n: any) => ({ id: n.id, action: n.title?.replace(/_/g, ' ') || 'Notification', target_name: '', user_name: '', created_at: n.created_at, details: n.body || '' })),
+    ].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).slice(0, 10);
     setActivityLogs(combined);
 
     setLoading(false);
