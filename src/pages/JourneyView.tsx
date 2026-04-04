@@ -121,38 +121,7 @@ export default function JourneyView() {
     setActiveTabs(prev => ({ ...prev, [planId]: tab }));
   };
 
-  const renderFeasibility = (sec: SectionInfo) => {
-    const d = sec.data_json;
-    if (!d) return null;
-    return (
-      <Card className="p-4 space-y-3">
-        <h4 className="text-sm font-semibold">{sec.caption || 'Feasibility Report'}</h4>
-        <div className="flex flex-wrap gap-2">
-          {d.complexity && <Badge variant="secondary">{d.complexity}</Badge>}
-          {d.extractionType && <Badge variant="outline">{d.extractionType}</Badge>}
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Card className="p-3 space-y-1.5 bg-muted/30">
-            <p className="text-xs font-semibold text-muted-foreground uppercase">Upper Arch</p>
-            {d.upperAlignersCount && <div className="text-xs"><span className="text-muted-foreground">Stages:</span> <span className="font-medium">{d.upperAlignersCount}</span></div>}
-            {d.upperOvercorrectionStages && <div className="text-xs"><span className="text-muted-foreground">O/C Stages:</span> <span className="font-medium">{d.upperOvercorrectionStages}</span></div>}
-            {d.upperArch && <div className="text-xs"><span className="text-muted-foreground">Arch:</span> <span className="font-medium">{d.upperArch}</span></div>}
-            {d.iprUpper && <div className="text-xs"><span className="text-muted-foreground">IPR:</span> <span className="font-medium">{d.iprUpper}</span></div>}
-            {d.attachmentUpper && <div className="text-xs"><span className="text-muted-foreground">Attachments:</span> <span className="font-medium">{d.attachmentUpper}</span></div>}
-          </Card>
-          <Card className="p-3 space-y-1.5 bg-muted/30">
-            <p className="text-xs font-semibold text-muted-foreground uppercase">Lower Arch</p>
-            {d.lowerAlignersCount && <div className="text-xs"><span className="text-muted-foreground">Stages:</span> <span className="font-medium">{d.lowerAlignersCount}</span></div>}
-            {d.lowerOvercorrectionStages && <div className="text-xs"><span className="text-muted-foreground">O/C Stages:</span> <span className="font-medium">{d.lowerOvercorrectionStages}</span></div>}
-            {d.lowerArch && <div className="text-xs"><span className="text-muted-foreground">Arch:</span> <span className="font-medium">{d.lowerArch}</span></div>}
-            {d.iprLower && <div className="text-xs"><span className="text-muted-foreground">IPR:</span> <span className="font-medium">{d.iprLower}</span></div>}
-            {d.attachmentLower && <div className="text-xs"><span className="text-muted-foreground">Attachments:</span> <span className="font-medium">{d.attachmentLower}</span></div>}
-          </Card>
-        </div>
-        {d.notes && <div className="p-2 bg-muted/50 rounded text-sm text-muted-foreground">{d.notes}</div>}
-      </Card>
-    );
-  };
+  // Feasibility rendering now uses shared FeasibilityCard component
 
   const renderPlanContent = (plan: PlanInfo) => {
     const planSections = sections.filter(s => s.plan_id === plan.id);
