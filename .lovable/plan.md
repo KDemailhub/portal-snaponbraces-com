@@ -1,76 +1,115 @@
 
 
-# Improve Feasibility Layout in Journey/Report Links + Enhancement Suggestions
+# Comprehensive Enhancement: Bulk Asset Delete, Billing Filters, CRM Module
 
-## Problem
+## What's Being Built
 
-The feasibility section in both JourneyView and ReportView currently shows a compact card with small `text-xs` labels. The user's reference image shows a cleaner, more professional table-like layout with:
-- **Header row**: "Feasibility" title, then Complexity badge + Extraction type as labeled fields (not just badges)
-- **Two-column table layout**: Upper Arch and Lower Arch side-by-side, with labels left-aligned and values right-aligned in contrasting colors (e.g., "FEASIBLE" in green, "YES/NO" in appropriate colors)
-- **Notes section** below in italic/muted text
+### Part A: Quick Fixes (3 items)
+1. **Journey link image lightbox** — Already implemented. `FilePreviewModal` is imported and wired up in `JourneyView.tsx` (line 191). No change needed.
+2. **Bulk delete for assets** — Add checkbox selection (select one, many, or all after search/filter) with a bulk permanent delete button in `GlobalAssets.tsx`. Admin-only.
+3. **Billing advanced filters** — Add filter dropdowns for clinic, lab, company, and project in `BillingList.tsx`. Fetch entity data from `settings_entities` and patient names from `invoices.client_details`.
 
-The current implementation uses generic `text-xs` spans inside small cards, which looks cramped compared to the reference.
+### Part B: CRM Hub (New Page + Route)
+A new `/crm` page accessible to admin via sidebar, combining the existing Team Management and Settings (entities) into a unified relational view.
 
-## Plan
+**Layout:**
+- Left panel: searchable list of all entities (Users, Clinics, Labs, Companies) with type filter tabs
+- Right panel: detail view of selected entity showing:
+  - **Profile card**: name, email, phone, address, GST — editable inline
+  - **Linked entities**: e.g., users assigned to this clinic, or clinics assigned to this user
+  - **Linked projects**: patients where this entity is primary/secondary user or named in clinic/lab/company fields
+  - **Linked invoices**: invoices where client/merchant matches this entity
+  - **Linked assets**: assets from linked projects
+  - **Linked case requests**: cases from linked projects
+  - **Activity timeline**: audit_logs filtered by this entity's user_id or target_name
+  - **Ledger**: sum of invoices, receipts, expenses for this entity
+  - **Chat**: communications filtered by related entity
 
-### 1. Redesign Feasibility Rendering (Both Views)
+**Admin capabilities on user-type entities:**
+- Edit display name, email, password (via existing `manage-user` edge function)
+- Add/remove entity assignments (reuse existing `user_assignments` CRUD)
+- Delete user (via existing edge function)
+- View password hint
 
-Create a shared `FeasibilityCard` component used by both `ReportView.tsx` and `JourneyView.tsx` to avoid duplication.
+**Admin capabilities on non-user entities (clinic/lab/company):**
+- Edit all fields (via existing `settings_entities` table)
+- See all linked users (from `user_assignments`)
+- See all linked projects (from `patients` where clinic_name/lab_name/company_name matches)
+- Delete entity (soft-delete via `is_deleted`)
 
-**New file: `src/components/FeasibilityCard.tsx`**
-
-Layout matching the reference image:
-- Title row: "Feasibility" heading
-- Two labeled fields in a row: `Complexity` with colored badge, `Extraction` with bold text (e.g., "NON-EXTRACTION")
-- Two-column bordered table:
-  - **UPPER ARCH** column: rows for Feasibility (value right-aligned, colored), Stages, IPR (YES/NO colored), Attachments (YES/NO colored)
-  - **LOWER ARCH** column: identical structure
-- Each row: label left, value right-aligned with `justify-between`
-- Values use semantic colors: green for FEASIBLE/YES, red for NO, neutral for numbers
-- Notes row below in muted italic text
-
-### 2. Update JourneyView.tsx
-- Replace inline `renderFeasibility` with `<FeasibilityCard data={sec.data_json} caption={sec.caption} />`
-- No other changes needed (tabs and collapse already work)
-
-### 3. Update ReportView.tsx
-- Replace the inline feasibility rendering (lines 119-155) with `<FeasibilityCard />`
-- Keep the Card/CardHeader wrapper for consistent report styling
-
-### 4. Verify Application Health
-- Check for any runtime errors or console warnings
-- Confirm all existing features remain functional
+**Each linked item is clickable** — navigates to the relevant detail page (project, invoice, case request) using existing routes.
 
 ---
 
-## Enhancement Suggestions (Safe to Add)
+## Technical Implementation
 
-Based on the full application scope, here are improvements that blend naturally without risk:
+### Step 1: Bulk Delete in GlobalAssets.tsx
+- Add `selectedIds: Set<string>` state
+- Add checkbox on each asset card/row (admin only, real assets only)
+- Add "Select All (filtered)" toggle in toolbar
+- Add "Delete Selected (N)" button that triggers AlertDialog confirmation
+- Reuse existing `permanentDeleteAsset` logic in a loop
+- Clear selection after delete
 
-1. **Print/Export button on Journey links** — ReportView has a "Print PDF" button but JourneyView does not. Adding `window.print()` with print CSS would give parity.
+### Step 2: Billing Filters in BillingList.tsx
+- Fetch `settings_entities` on mount to get clinic/lab/company lists
+- Extract unique `client_details.name` values from invoices for entity filter
+- Add filter dropdowns: Clinic, Lab, Company (from entities), Project (from unique patient_names)
+- Apply filters in the `filtered` useMemo alongside existing search/status/sort
+- Store additional metadata on InvoiceRow: `clinic_name`, `lab_name`, `company_name` (from linked patient)
 
-2. **Plan count summary badge in Journey header** — Show total plans across all phases (e.g., "12 plans across 3 phases") for quick assessment.
+### Step 3: CRM Hub Page
+**New file: `src/pages/CRMHub.tsx`**
 
-3. **Sticky tab navigation in Journey** — When scrolling within an expanded plan, the section tabs could be sticky so users don't lose context on long content.
+Data sources (all existing, no schema changes):
+- `profiles` — user info
+- `user_roles` — role
+- `user_assignments` — entity links
+- `settings_entities` — clinic/lab/company details
+- `patients` — projects (match by clinic_name, lab_name, company_name, primary_user_id, secondary_user_id)
+- `invoices` — linked billing
+- `receipts` — linked payments
+- `expenses` — linked expenses
+- `audit_logs` — activity (filter by user_id or target_name)
+- `communications` — messages
+- `assets` — files
+- `case_requests` — cases
 
-4. **Image lightbox in shared links** — Both ReportView and JourneyView show images inline but lack a click-to-zoom. The existing `FilePreviewModal` component is already imported in ReportView but not in JourneyView.
+Admin actions reuse existing:
+- `supabase.functions.invoke('manage-user', ...)` for user CRUD
+- Direct `supabase.from('user_assignments')` for assignment CRUD
+- Direct `supabase.from('settings_entities')` for entity CRUD
+- Direct `supabase.from('profiles')` for profile updates
 
-5. **Search/filter within Journey** — For patients with many plans, a simple text filter on plan names would help find specific plans quickly.
+**No new database tables or migrations needed.** All data already exists.
+
+### Step 4: Route & Navigation
+- Add route: `<Route path="crm" element={<ProtectedRoute requireAdmin><CRMHub /></ProtectedRoute>} />`
+- Add sidebar link: CRM icon in admin section (between Team and Settings, or replacing Team link)
+- Keep existing `/team` and `/settings` routes as-is for backward compatibility
+
+### Step 5: Safety & Disclaimers
+- When admin deletes a linked entity, show warning: "This entity is linked to N projects, M invoices. Deleting will remove access but not delete linked records."
+- When admin deletes assets permanently, linked reports show existing "content removed" placeholder (already implemented in `MediaMissing` component)
+- All operations use existing RLS policies — no new security surface
 
 ---
 
-## Files to Modify
+## Files to Create/Modify
 
-| File | Changes |
-|------|---------|
-| `src/components/FeasibilityCard.tsx` | **New**: Shared feasibility layout matching reference image |
-| `src/pages/JourneyView.tsx` | Replace `renderFeasibility` with `FeasibilityCard` |
-| `src/pages/ReportView.tsx` | Replace inline feasibility with `FeasibilityCard` |
+| File | Action |
+|------|--------|
+| `src/pages/GlobalAssets.tsx` | Add bulk select + bulk delete |
+| `src/pages/BillingList.tsx` | Add entity/project filter dropdowns |
+| `src/pages/CRMHub.tsx` | **New**: Full CRM hub with entity list + detail panels |
+| `src/App.tsx` | Add `/crm` route |
+| `src/components/Sidebar.tsx` | Add CRM nav link for admin |
 
 ## What Is NOT Changing
-- Tab navigation in JourneyView (already works)
-- Collapse All/Expand All (already works)
-- Media playback logic
-- Edge function / share URL domain
-- RLS policies or database schema
+- Database schema — no migrations
+- RLS policies
+- Existing Team Management and Settings pages (kept for backward compat)
+- Edge functions
+- Media integrity system
+- Share link behavior
 
