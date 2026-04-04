@@ -649,7 +649,7 @@ export default function Dashboard() {
                             <td className="py-2 px-3 text-center">
                               <Badge variant={latestStatus === 'published' ? 'default' : 'outline'} className="text-xs">{latestStatus}</Badge>
                             </td>
-                            <td className="py-2 px-3 text-right text-muted-foreground text-xs hidden sm:table-cell">{format(new Date(p.created_at), 'MMM d, yyyy')}</td>
+                            <td className="py-2 px-3 text-right text-muted-foreground text-xs hidden sm:table-cell">{formatDate(p.created_at)}</td>
                             <td className="py-2 px-2" onClick={e => e.stopPropagation()}>
                               <div className="flex items-center gap-0.5">
                                 {isArchived ? (
