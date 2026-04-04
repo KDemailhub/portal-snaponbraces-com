@@ -36,6 +36,7 @@ import Messages from "./pages/Messages";
 import GlobalAssets from "./pages/GlobalAssets";
 import ExpensesList from "./pages/ExpensesList";
 import ReceiptsList from "./pages/ReceiptsList";
+import CRMHub from "./pages/CRMHub";
 
 const queryClient = new QueryClient();
 
