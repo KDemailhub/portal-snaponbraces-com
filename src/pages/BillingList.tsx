@@ -90,6 +90,8 @@ export default function BillingList() {
           accessibleIds = new Set((patients || []).filter(p => canAccessPatient(p)).map(p => p.id));
         }
         rows = rows.filter((r: any) => {
+          // Non-admin cannot see draft invoices
+          if (r.status === 'draft') return false;
           if (r.user_id === user.id) return true;
           if (r.patient_id && accessibleIds.has(r.patient_id)) return true;
           const secIds = Array.isArray(r.secondary_user_ids) ? r.secondary_user_ids : [];
