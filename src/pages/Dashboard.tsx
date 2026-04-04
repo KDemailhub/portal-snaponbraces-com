@@ -699,11 +699,16 @@ export default function Dashboard() {
         {/* Activity Timeline */}
         {activityLogs.length > 0 && (
           <div className="mt-6 space-y-3">
-            <h2 className="text-lg font-semibold flex items-center gap-2">
-              <HistoryIcon className="w-4 h-4" /> Recent Activity
-            </h2>
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold flex items-center gap-2">
+                <HistoryIcon className="w-4 h-4" /> Recent Activity
+              </h2>
+              <Button variant="ghost" size="sm" className="text-xs" onClick={() => navigate('/audit-logs')}>
+                View All Logs →
+              </Button>
+            </div>
             <div className="space-y-2">
-              {activityLogs.slice(0, 15).map(log => (
+              {activityLogs.slice(0, 10).map(log => (
                 <Card key={log.id} className="hover:shadow-sm transition-shadow">
                   <CardContent className="p-3 flex items-start gap-3">
                     <div className="w-2 h-2 rounded-full bg-primary mt-1.5 shrink-0" />

@@ -174,27 +174,25 @@ export default function Sidebar({ patients, phases, plans, caseRequests, onClose
                     <FilePlus className="h-4 w-4" /> New Case Request
                   </Link>
 
-                  {/* Case Requests - opens slidable pane */}
-                  <button
-                    onClick={() => setRequestsPaneOpen(true)}
-                    className="flex items-center justify-between w-full p-2 rounded-md text-sm hover:bg-muted"
-                  >
-                    <span className="flex items-center gap-2">
+                  {/* Case Requests - label navigates, icon opens pane */}
+                  <div className="flex items-center justify-between w-full p-2 rounded-md text-sm hover:bg-muted">
+                    <Link to="/submitted-cases" onClick={onClose} className="flex items-center gap-2 flex-1 min-w-0">
                       <Inbox className="h-4 w-4 text-muted-foreground" /> Case Requests
-                    </span>
-                    <Badge variant="outline" className="text-[10px] h-5">{caseRequests.length}</Badge>
-                  </button>
+                    </Link>
+                    <button onClick={(e) => { e.stopPropagation(); setRequestsPaneOpen(true); }}>
+                      <Badge variant="outline" className="text-[10px] h-5 cursor-pointer hover:bg-muted">{caseRequests.length}</Badge>
+                    </button>
+                  </div>
 
-                  {/* Projects - opens slidable pane */}
-                  <button
-                    onClick={() => setProjectsPaneOpen(true)}
-                    className="flex items-center justify-between w-full p-2 rounded-md text-sm hover:bg-muted"
-                  >
-                    <span className="flex items-center gap-2">
+                  {/* Projects - label navigates, icon opens pane */}
+                  <div className="flex items-center justify-between w-full p-2 rounded-md text-sm hover:bg-muted">
+                    <Link to="/" onClick={onClose} className="flex items-center gap-2 flex-1 min-w-0">
                       <FolderOpen className="h-4 w-4 text-muted-foreground" /> Projects
-                    </span>
-                    <Badge variant="outline" className="text-[10px] h-5">{patients.length}</Badge>
-                  </button>
+                    </Link>
+                    <button onClick={(e) => { e.stopPropagation(); setProjectsPaneOpen(true); }}>
+                      <Badge variant="outline" className="text-[10px] h-5 cursor-pointer hover:bg-muted">{patients.length}</Badge>
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
