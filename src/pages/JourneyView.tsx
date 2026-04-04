@@ -11,6 +11,7 @@ import IPRQuadrantDiagram from '@/components/IPRQuadrantDiagram';
 import ToothMovementChart from '@/components/ToothMovementChart';
 import { IPRData, ToothMovementData } from '@/lib/csv-parser';
 import SnaponLogo from '@/components/SnaponLogo';
+import FeasibilityCard from '@/components/FeasibilityCard';
 
 interface PatientInfo { patient_name: string; patient_id_label: string | null; }
 interface PhaseInfo { id: string; phase_name: string; phase_order: number; }
