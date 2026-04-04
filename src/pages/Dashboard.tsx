@@ -381,9 +381,9 @@ export default function Dashboard() {
               )}
             </div>
           </div>
-          <p className="text-xs text-muted-foreground">{format(new Date(p.created_at), 'MMM d, yyyy')}</p>
+          <p className="text-xs text-muted-foreground">{formatDate(p.created_at)}</p>
           {isArchived && p.archived_at && (
-            <p className="text-xs text-destructive/70">Archived {format(new Date(p.archived_at), 'MMM d, yyyy')}</p>
+            <p className="text-xs text-destructive/70">Archived {formatDate(p.archived_at)}</p>
           )}
           {!isArchived && isExpanded && renderExpandedPhases(p.id)}
         </CardContent>
