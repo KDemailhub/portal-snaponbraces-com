@@ -931,7 +931,42 @@ export default function PatientDetail() {
                                     </div>
                                   )}
                                 </div>
-                                <div className="flex gap-1 shrink-0">
+                                <div className="flex gap-1 shrink-0 flex-wrap">
+                                  {/* Approve/Reject for non-admin users on published/ongoing plans */}
+                                  {!isAdmin && ['published', 'ongoing'].includes(plan.status) && (
+                                    <>
+                                      <Button variant="outline" size="sm" className="text-green-600 border-green-200 hover:bg-green-50 dark:hover:bg-green-900/20" onClick={async () => {
+                                        await supabase.from('treatment_plans').update({ status: 'approved' }).eq('id', plan.id);
+                                        setPlans(prev => prev.map(p => p.id === plan.id ? { ...p, status: 'approved' } : p));
+                                        toast.success('Plan approved');
+                                        if (user && patient) {
+                                          const targetUid = patient.primary_user_id || patient.user_id;
+                                          if (targetUid && targetUid !== user.id) {
+                                            await logAction({ action: 'Plan Approved', target_type: 'plan', target_id: plan.id, target_name: plan.plan_name, user_id: user.id, user_name: user.email || '', details: 'Approved by user' });
+                                          }
+                                        }
+                                      }}>
+                                        <CheckCircle className="w-3 h-3 mr-1" /> Approve
+                                      </Button>
+                                      <Button variant="outline" size="sm" className="text-red-600 border-red-200 hover:bg-red-50 dark:hover:bg-red-900/20" onClick={async () => {
+                                        await supabase.from('treatment_plans').update({ status: 'rejected' }).eq('id', plan.id);
+                                        setPlans(prev => prev.map(p => p.id === plan.id ? { ...p, status: 'rejected' } : p));
+                                        toast.success('Plan rejected');
+                                        if (user && patient) {
+                                          await logAction({ action: 'Plan Rejected', target_type: 'plan', target_id: plan.id, target_name: plan.plan_name, user_id: user.id, user_name: user.email || '', details: 'Rejected by user' });
+                                        }
+                                      }}>
+                                        <XCircle className="w-3 h-3 mr-1" /> Reject
+                                      </Button>
+                                    </>
+                                  )}
+                                  {/* Show approval status badge for already approved/rejected */}
+                                  {!isAdmin && plan.status === 'approved' && (
+                                    <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400 text-xs">✓ Approved</Badge>
+                                  )}
+                                  {!isAdmin && plan.status === 'rejected' && (
+                                    <Badge className="bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400 text-xs">✗ Rejected</Badge>
+                                  )}
                                   {isAdmin && <Button variant="outline" size="sm" onClick={() => navigate(`/plan/${plan.id}`)}><Edit className="w-3 h-3 mr-1" /> Edit</Button>}
                                   {plan.share_token && plan.status === 'published' &&
                             <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => copyShareLink(plan.share_token!, 'plan')}><Copy className="w-3 h-3" /></Button>
