@@ -153,7 +153,7 @@ export default function JourneyView() {
         )}
 
         {activeTab === 'feasibility' && planSections.filter(s => s.section_type === 'feasibility').map((sec, idx) => (
-          <div key={idx}>{renderFeasibility(sec)}</div>
+          <div key={idx}><FeasibilityCard data={sec.data_json} caption={sec.caption} /></div>
         ))}
 
         {activeTab === 'ipr' && planSections.filter(s => s.section_type === 'ipr').map((sec, idx) => (

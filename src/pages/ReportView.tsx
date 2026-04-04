@@ -12,6 +12,7 @@ import ToothMovementChart from '@/components/ToothMovementChart';
 import { IPRData, ToothMovementData } from '@/lib/csv-parser';
 import ReportNav from '@/components/ReportNav';
 import SnaponLogo from '@/components/SnaponLogo';
+import FeasibilityCard from '@/components/FeasibilityCard';
 import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 
 interface PlanData { plan_name: string; plan_date: string | null; notes: string | null; }
