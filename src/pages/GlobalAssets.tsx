@@ -10,7 +10,11 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Search, Download, FileText, ImageIcon, Film, Eye, EyeOff, LayoutGrid, List } from 'lucide-react';
+import { Search, Download, FileText, ImageIcon, Film, Eye, EyeOff, LayoutGrid, List, Trash2 } from 'lucide-react';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
 import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
@@ -42,6 +46,27 @@ export default function GlobalAssets() {
   const [filterCategory, setFilterCategory] = useState('All');
   const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [deleteTarget, setDeleteTarget] = useState<AssetRow | null>(null);
+
+  const permanentDeleteAsset = async () => {
+    if (!deleteTarget) return;
+    // Only real asset table records (not virtual section/case IDs)
+    if (!deleteTarget.id.startsWith('section-') && !deleteTarget.id.startsWith('case-')) {
+      // Remove storage file
+      try {
+        const url = new URL(deleteTarget.file_url);
+        const pathMatch = url.pathname.match(/\/object\/public\/case-files\/(.+)/);
+        if (pathMatch) {
+          await supabase.storage.from('case-files').remove([decodeURIComponent(pathMatch[1])]);
+        }
+      } catch { /* URL parse error */ }
+      // Permanent delete from DB
+      await supabase.from('assets').delete().eq('id', deleteTarget.id);
+    }
+    setAssets(prev => prev.filter(a => a.id !== deleteTarget.id));
+    setDeleteTarget(null);
+    toast.success('Asset permanently deleted. Any linked reports will show a placeholder.');
+  };
 
   useEffect(() => {
     if (!scopeLoading) fetchAssets();
@@ -298,7 +323,14 @@ export default function GlobalAssets() {
                     <Badge className={`text-[9px] ${sourceBadgeColor(asset.source)}`}>{asset.source}</Badge>
                     {asset.source_detail && <Badge variant="outline" className="text-[9px]">{asset.source_detail}</Badge>}
                   </div>
-                  <p className="text-[10px] text-muted-foreground">{formatDate(asset.created_at)}</p>
+                  <div className="flex items-center justify-between">
+                    <p className="text-[10px] text-muted-foreground">{formatDate(asset.created_at)}</p>
+                    {isAdmin && !asset.id.startsWith('section-') && !asset.id.startsWith('case-') && (
+                      <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={(e) => { e.stopPropagation(); setDeleteTarget(asset); }}>
+                        <Trash2 className="w-3 h-3" />
+                      </Button>
+                    )}
+                  </div>
                 </CardContent>
               </Card>
             ))}
@@ -333,6 +365,11 @@ export default function GlobalAssets() {
                     </div>
                   </div>
                   <Badge variant="outline" className="text-[9px] shrink-0">{asset.category}</Badge>
+                  {isAdmin && !asset.id.startsWith('section-') && !asset.id.startsWith('case-') && (
+                    <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive shrink-0" onClick={(e) => { e.stopPropagation(); setDeleteTarget(asset); }}>
+                      <Trash2 className="w-3 h-3" />
+                    </Button>
+                  )}
                 </CardContent>
               </Card>
             ))}
@@ -345,6 +382,24 @@ export default function GlobalAssets() {
         isOpen={!!previewFile}
         onClose={() => setPreviewFile(null)}
       />
+
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Permanently Delete Asset?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently remove "{deleteTarget?.original_name || deleteTarget?.category}" from storage. 
+              Any linked reports or plans will show a "content removed" placeholder instead. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={permanentDeleteAsset} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              Delete Permanently
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
