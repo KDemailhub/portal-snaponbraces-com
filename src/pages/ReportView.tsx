@@ -12,6 +12,7 @@ import ToothMovementChart from '@/components/ToothMovementChart';
 import { IPRData, ToothMovementData } from '@/lib/csv-parser';
 import ReportNav from '@/components/ReportNav';
 import SnaponLogo from '@/components/SnaponLogo';
+import FeasibilityCard from '@/components/FeasibilityCard';
 import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 
 interface PlanData { plan_name: string; plan_date: string | null; notes: string | null; }
@@ -118,40 +119,9 @@ export default function ReportView() {
       <main className="container mx-auto px-4 max-w-4xl py-8 space-y-8 print:py-4 print:space-y-4">
         {feasibilitySections.length > 0 && (
           <div id="feasibility" className="scroll-mt-20 space-y-6">
-            {feasibilitySections.map((section, idx) => {
-              const d = section.data_json;
-              if (!d) return null;
-              return (
-                <Card key={idx} className="print:shadow-none print:border">
-                  <CardHeader><CardTitle className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-primary" />{section.caption || 'Feasibility Report'}</CardTitle></CardHeader>
-                  <CardContent className="space-y-3">
-                    <div className="flex flex-wrap gap-2">
-                      {d.complexity && <Badge variant="secondary">{d.complexity}</Badge>}
-                      {d.extractionType && <Badge variant="outline">{d.extractionType}</Badge>}
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <Card className="p-3 space-y-1.5 bg-muted/30 shadow-none">
-                        <p className="text-xs font-semibold text-muted-foreground uppercase">Upper Arch</p>
-                        {d.upperAlignersCount && <div className="text-xs"><span className="text-muted-foreground">Stages:</span> <span className="font-medium">{d.upperAlignersCount}</span></div>}
-                        {d.upperOvercorrectionStages && <div className="text-xs"><span className="text-muted-foreground">O/C Stages:</span> <span className="font-medium">{d.upperOvercorrectionStages}</span></div>}
-                        {d.upperArch && <div className="text-xs"><span className="text-muted-foreground">Arch:</span> <span className="font-medium">{d.upperArch}</span></div>}
-                        {d.iprUpper && <div className="text-xs"><span className="text-muted-foreground">IPR:</span> <span className="font-medium">{d.iprUpper}</span></div>}
-                        {d.attachmentUpper && <div className="text-xs"><span className="text-muted-foreground">Attachments:</span> <span className="font-medium">{d.attachmentUpper}</span></div>}
-                      </Card>
-                      <Card className="p-3 space-y-1.5 bg-muted/30 shadow-none">
-                        <p className="text-xs font-semibold text-muted-foreground uppercase">Lower Arch</p>
-                        {d.lowerAlignersCount && <div className="text-xs"><span className="text-muted-foreground">Stages:</span> <span className="font-medium">{d.lowerAlignersCount}</span></div>}
-                        {d.lowerOvercorrectionStages && <div className="text-xs"><span className="text-muted-foreground">O/C Stages:</span> <span className="font-medium">{d.lowerOvercorrectionStages}</span></div>}
-                        {d.lowerArch && <div className="text-xs"><span className="text-muted-foreground">Arch:</span> <span className="font-medium">{d.lowerArch}</span></div>}
-                        {d.iprLower && <div className="text-xs"><span className="text-muted-foreground">IPR:</span> <span className="font-medium">{d.iprLower}</span></div>}
-                        {d.attachmentLower && <div className="text-xs"><span className="text-muted-foreground">Attachments:</span> <span className="font-medium">{d.attachmentLower}</span></div>}
-                      </Card>
-                    </div>
-                    {d.notes && <div className="p-2 bg-muted/50 rounded text-sm text-muted-foreground">{d.notes}</div>}
-                  </CardContent>
-                </Card>
-              );
-            })}
+            {feasibilitySections.map((section, idx) => (
+              <FeasibilityCard key={idx} data={section.data_json} caption={section.caption} />
+            ))}
           </div>
         )}
 
