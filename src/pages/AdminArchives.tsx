@@ -6,7 +6,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from 'sonner';
-import { format } from 'date-fns';
+import { formatDate } from '@/lib/utils';
 import { RotateCcw, Trash2 } from 'lucide-react';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -232,7 +232,7 @@ export default function AdminArchives() {
                   <span className="font-medium text-sm">{item.name}</span>
                   <div className="text-xs text-muted-foreground">
                     {item.detail && <span>{item.detail} • </span>}
-                    Archived {format(new Date(item.archived_at), 'MMM d, yyyy')}
+                    Archived {formatDate(item.archived_at)}
                   </div>
                 </div>
               </div>

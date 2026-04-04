@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { formatDate } from '@/lib/utils';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -910,7 +911,7 @@ export default function Billing() {
                       <div key={r.id} className="flex items-center justify-between text-sm border rounded-md p-2">
                         <div>
                           <p className="font-medium">{currencySymbol}{r.amount.toFixed(2)}</p>
-                          <p className="text-[10px] text-muted-foreground">{format(new Date(r.payment_date), 'MMM d, yyyy')} • {r.payment_method}</p>
+                          <p className="text-[10px] text-muted-foreground">{formatDate(r.payment_date)} • {r.payment_method}</p>
                         </div>
                         {r.reference_number && <span className="text-[10px] text-muted-foreground font-mono">{r.reference_number}</span>}
                       </div>

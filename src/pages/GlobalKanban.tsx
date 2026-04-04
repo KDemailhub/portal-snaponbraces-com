@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { formatDate } from '@/lib/utils';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
@@ -369,7 +370,7 @@ export default function GlobalKanban() {
                                         <div className="flex items-center gap-2">
                                           <span className="flex items-center gap-0.5">
                                             <Calendar className="w-3 h-3" />
-                                            {plan.plan_date ? format(new Date(plan.plan_date), 'MMM d') : 'No date'}
+                                            {plan.plan_date ? formatDate(plan.plan_date) : 'No date'}
                                           </span>
                                           {(plan.remarks_count || 0) > 0 && (
                                             <span className="flex items-center gap-0.5">
@@ -429,7 +430,7 @@ export default function GlobalKanban() {
                     </div>
                     <Badge variant="outline" className="text-[10px]">{c.status.replace('_', ' ')}</Badge>
                     <p className="text-xs text-muted-foreground">{c.request_type}</p>
-                    <p className="text-[10px] text-muted-foreground">{format(new Date(c.created_at), 'MMM d, yyyy')}</p>
+                    <p className="text-[10px] text-muted-foreground">{formatDate(c.created_at)}</p>
                     {c.doctor_name && <p className="text-[10px] text-muted-foreground">{c.doctor_name}</p>}
                     <div className="flex gap-1 flex-wrap pt-1" onClick={e => e.stopPropagation()}>
                       {isAdmin && c.status === 'pending' && (
@@ -457,7 +458,7 @@ export default function GlobalKanban() {
                         )}
                       </div>
                       <div className="text-xs text-muted-foreground mt-1">
-                        {c.request_type} • {format(new Date(c.created_at), 'MMM d, yyyy')}
+                        {c.request_type} • {formatDate(c.created_at)}
                         {c.doctor_name && ` • ${c.doctor_name}`}
                         {c.clinic_name && ` • ${c.clinic_name}`}
                       </div>

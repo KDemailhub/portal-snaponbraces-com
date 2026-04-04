@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { formatDate } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { useUserScope } from '@/hooks/useUserScope';
@@ -297,7 +298,7 @@ export default function GlobalAssets() {
                     <Badge className={`text-[9px] ${sourceBadgeColor(asset.source)}`}>{asset.source}</Badge>
                     {asset.source_detail && <Badge variant="outline" className="text-[9px]">{asset.source_detail}</Badge>}
                   </div>
-                  <p className="text-[10px] text-muted-foreground">{format(new Date(asset.created_at), 'MMM d, yyyy')}</p>
+                  <p className="text-[10px] text-muted-foreground">{formatDate(asset.created_at)}</p>
                 </CardContent>
               </Card>
             ))}
@@ -328,7 +329,7 @@ export default function GlobalAssets() {
                       <span className="text-[10px] text-muted-foreground">{asset.patient_name}</span>
                       <Badge className={`text-[9px] ${sourceBadgeColor(asset.source)}`}>{asset.source}</Badge>
                       {asset.source_detail && <Badge variant="outline" className="text-[9px]">{asset.source_detail}</Badge>}
-                      <span className="text-[10px] text-muted-foreground">{format(new Date(asset.created_at), 'MMM d, yyyy')}</span>
+                      <span className="text-[10px] text-muted-foreground">{formatDate(asset.created_at)}</span>
                     </div>
                   </div>
                   <Badge variant="outline" className="text-[9px] shrink-0">{asset.category}</Badge>

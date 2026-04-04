@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo } from 'react';
+import { formatDate } from '@/lib/utils';
 import { SHARE_BASE_URL } from '@/lib/share-utils';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
@@ -448,7 +449,7 @@ export default function ClientDashboard() {
                                       <span className="text-xs truncate">{plan.plan_name}</span>
                                     </div>
                                     <div className="flex items-center gap-1 shrink-0">
-                                      {plan.plan_date && <span className="text-[10px] text-muted-foreground">{format(new Date(plan.plan_date), 'MMM d')}</span>}
+                                      {plan.plan_date && <span className="text-[10px] text-muted-foreground">{formatDate(plan.plan_date)}</span>}
                                       {plan.remarks_count > 0 && (
                                         <Badge variant="outline" className="text-[9px] h-4 px-1"><MessageSquare className="w-2.5 h-2.5 mr-0.5" />{plan.remarks_count}</Badge>
                                       )}
@@ -534,7 +535,7 @@ export default function ClientDashboard() {
                         </Button>
                       )}
                     </div>
-                    <p className="text-xs text-muted-foreground">{format(new Date(p.created_at), 'MMM d, yyyy')}</p>
+                    <p className="text-xs text-muted-foreground">{formatDate(p.created_at)}</p>
                   </CardContent>
                 </Card>
               ))}
@@ -569,7 +570,7 @@ export default function ClientDashboard() {
                     </div>
                   </CardHeader>
                   <CardContent className="pt-0 space-y-3">
-                    {plan.plan_date && <p className="text-xs text-muted-foreground">{format(new Date(plan.plan_date), 'MMM d, yyyy')}</p>}
+                    {plan.plan_date && <p className="text-xs text-muted-foreground">{formatDate(plan.plan_date)}</p>}
                     <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                       <MessageSquare className="w-3 h-3" />
                       <span>{plan.remarks_count} remark{plan.remarks_count !== 1 ? 's' : ''}</span>

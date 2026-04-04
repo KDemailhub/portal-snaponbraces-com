@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { formatDate } from '@/lib/utils';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
@@ -226,7 +227,7 @@ export default function SubmittedCases() {
                       {(c as any).display_id && <span className="text-[10px] text-muted-foreground font-mono">{(c as any).display_id}</span>}
                     </div>
                     <div className="text-xs text-muted-foreground mt-1">
-                      {c.request_type} • {format(new Date(c.created_at), 'MMM d, yyyy')}
+                      {c.request_type} • {formatDate(c.created_at)}
                       {c.attachments && c.attachments.length > 0 && ` • ${c.attachments.length} files`}
                     </div>
                     {(c as any).patient_id && (
@@ -301,7 +302,7 @@ export default function SubmittedCases() {
                     {statusBadge(c.status)}
                   </div>
                   <p className="text-xs text-muted-foreground">{c.request_type}</p>
-                  <p className="text-[10px] text-muted-foreground">{format(new Date(c.created_at), 'MMM d, yyyy')}</p>
+                  <p className="text-[10px] text-muted-foreground">{formatDate(c.created_at)}</p>
                   {c.attachments && c.attachments.length > 0 && (
                     <p className="text-[10px] text-muted-foreground">{c.attachments.length} file{c.attachments.length !== 1 ? 's' : ''}</p>
                   )}

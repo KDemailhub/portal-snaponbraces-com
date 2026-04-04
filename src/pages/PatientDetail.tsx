@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { formatDate, formatDateTime } from '@/lib/utils';
 import { SHARE_BASE_URL } from '@/lib/share-utils';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
@@ -918,7 +919,7 @@ export default function PatientDetail() {
                                   <div className="flex items-center gap-2 flex-wrap">
                                     <span className="font-semibold text-lg">{plan.plan_name}</span>
                                     <Badge variant={plan.status === 'published' ? 'default' : 'outline'} className="text-xs">{plan.status}</Badge>
-                                    {plan.plan_date && <span className="text-xs text-muted-foreground">{format(new Date(plan.plan_date), 'MMM d, yyyy')}</span>}
+                                    {plan.plan_date && <span className="text-xs text-muted-foreground">{formatDate(plan.plan_date)}</span>}
                                     {activePhase && <Badge variant="outline" className="text-[9px]">Phase: {activePhase.phase_name}</Badge>}
                                   </div>
                                   {plan.notes && <p className="text-xs text-muted-foreground mt-1">{plan.notes}</p>}
@@ -1004,7 +1005,7 @@ export default function PatientDetail() {
                                           <div className="flex-1">
                                             <div className="flex items-center gap-2 mb-0.5">
                                               <span className="font-semibold text-foreground">{r.display_name || 'Unknown'}</span>
-                                              <span className="text-muted-foreground/60">{format(new Date(r.created_at), 'MMM d, h:mm a')}</span>
+                                              <span className="text-muted-foreground/60">{formatDateTime(r.created_at)}</span>
                                             </div>
                                             <p className="text-foreground/80">{r.remark_text}</p>
                                           </div>
@@ -1275,7 +1276,7 @@ export default function PatientDetail() {
                             {assignee && <Badge variant="outline" className="text-[9px]">{assignee.display_name || 'User'}</Badge>}
                             {task.due_date && (
                               <span className="text-[10px] text-muted-foreground flex items-center gap-0.5">
-                                <CalendarDays className="w-2.5 h-2.5" /> {format(new Date(task.due_date), 'MMM d')}
+                                <CalendarDays className="w-2.5 h-2.5" /> {formatDate(task.due_date)}
                               </span>
                             )}
                             <Badge variant={task.status === 'completed' ? 'default' : task.status === 'in_progress' ? 'secondary' : 'outline'} className="text-[9px]">
@@ -1314,7 +1315,7 @@ export default function PatientDetail() {
                 <div className="space-y-0">
                   {auditLogs.map((log, i) => {
                   const prevLog = auditLogs[i - 1];
-                  const thisDate = format(new Date(log.created_at), 'MMM d, yyyy');
+                  const thisDate = formatDate(log.created_at);
                   const prevDate = prevLog ? format(new Date(prevLog.created_at), 'MMM d, yyyy') : '';
                   const showDateSep = thisDate !== prevDate;
                   const iconColor = log.action.includes('Delete') || log.action.includes('Reject') ? 'bg-destructive' :
@@ -1336,7 +1337,7 @@ export default function PatientDetail() {
                             </div>
                             {log.details && <p className="text-xs text-muted-foreground mt-0.5">{log.details}</p>}
                             <p className="text-[10px] text-muted-foreground/60 mt-0.5">
-                              {log.user_name} · {format(new Date(log.created_at), 'h:mm a')}
+                              {log.user_name} · {formatDateTime(log.created_at)}
                             </p>
                           </div>
                         </div>
@@ -1373,7 +1374,7 @@ export default function PatientDetail() {
                           <div>
                             <span className="font-medium">₹{inv.amount_usd.toFixed(2)}</span>
                             {inv.display_id && <span className="text-[10px] text-muted-foreground ml-1 font-mono">{inv.display_id}</span>}
-                            <span className="text-xs text-muted-foreground ml-2">{format(new Date(inv.created_at), 'MMM d, yyyy')}</span>
+                            <span className="text-xs text-muted-foreground ml-2">{formatDate(inv.created_at)}</span>
                           </div>
                           <Badge variant={inv.status === 'paid' ? 'default' : 'outline'} className="text-xs">{inv.status}</Badge>
                         </div>

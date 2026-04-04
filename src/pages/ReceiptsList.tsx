@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { formatDate } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
@@ -127,7 +128,7 @@ export default function ReceiptsList() {
                       <Badge variant="outline" className="text-[10px]">{rec.payment_method.replace('_', ' ')}</Badge>
                     </div>
                     <div className="text-xs text-muted-foreground mt-0.5">
-                      {format(new Date(rec.payment_date), 'MMM d, yyyy')}
+                      {formatDate(rec.payment_date)}
                       {rec.reference_number && ` • Ref: ${rec.reference_number}`}
                     </div>
                   </div>

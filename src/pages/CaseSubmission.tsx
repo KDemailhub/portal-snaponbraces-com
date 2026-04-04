@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { formatDateTime } from '@/lib/utils';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
@@ -723,7 +724,7 @@ export default function CaseSubmission() {
                       <div className="w-2 h-2 rounded-full bg-primary mt-1.5 shrink-0" />
                       <div>
                         <p className="font-medium text-xs">{h.action}</p>
-                        <p className="text-xs text-muted-foreground">{h.user_name} • {format(new Date(h.created_at), 'MMM d, h:mm a')}</p>
+                        <p className="text-xs text-muted-foreground">{h.user_name} • {formatDateTime(h.created_at)}</p>
                       </div>
                     </div>
                   ))}

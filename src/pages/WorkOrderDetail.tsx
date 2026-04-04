@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { formatDate, formatDateTime } from '@/lib/utils';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -158,7 +159,7 @@ export default function WorkOrderDetail() {
               {daysRemaining < 0 ? (
                 <><AlertTriangle className="w-4 h-4 text-destructive" /><span className="text-sm font-medium text-destructive">OVERDUE by {Math.abs(daysRemaining)}d</span></>
               ) : (
-                <><Clock className="w-4 h-4 text-muted-foreground" /><span className="text-sm font-medium">{daysRemaining}d remaining (Due: {format(new Date(dueDate!), 'MMM d, yyyy')})</span></>
+                <><Clock className="w-4 h-4 text-muted-foreground" /><span className="text-sm font-medium">{daysRemaining}d remaining (Due: {formatDate(dueDate!)})</span></>
               )}
             </CardContent>
           </Card>
@@ -275,7 +276,7 @@ export default function WorkOrderDetail() {
                         <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${h.action.includes('completed') || h.action.includes('accepted') ? 'bg-green-500' : h.action.includes('rejected') || h.action.includes('discarded') ? 'bg-destructive' : 'bg-primary'}`} />
                         <div className="text-sm">
                           <p>{h.action}</p>
-                          <p className="text-xs text-muted-foreground">{h.user_name} • {format(new Date(h.created_at), 'MMM d, yyyy h:mm a')}</p>
+                          <p className="text-xs text-muted-foreground">{h.user_name} • {formatDateTime(h.created_at)}</p>
                         </div>
                       </div>
                     ))}

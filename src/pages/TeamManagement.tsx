@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { formatDate } from '@/lib/utils';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
@@ -193,14 +194,14 @@ export default function TeamManagement() {
                             </button>
                             <span className="text-[10px] capitalize">{a.type}:</span>
                             <span className="text-[10px]">{a.type === 'patient' ? patients.find(p => p.id === a.value)?.patient_name || a.value : a.value}</span>
-                            {a.expires_at && <span className="text-[9px] text-muted-foreground">exp:{format(new Date(a.expires_at), 'MM/dd')}</span>}
+                            {a.expires_at && <span className="text-[9px] text-muted-foreground">exp:{formatDate(a.expires_at)}</span>}
                             <button onClick={() => removeAssignment(a.id)} className="ml-0.5 hover:text-destructive"><Trash2 className="w-2.5 h-2.5" /></button>
                           </Badge>
                         ))}
                       </div>
                     </TableCell>
                     <TableCell><span className="text-xs text-muted-foreground">{member.password_hint || '—'}</span></TableCell>
-                    <TableCell className="text-right text-xs text-muted-foreground">{format(new Date(member.created_at), 'MMM d, yyyy')}</TableCell>
+                    <TableCell className="text-right text-xs text-muted-foreground">{formatDate(member.created_at)}</TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-0.5">
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEditDialog(member)} title="Edit user"><Edit className="w-3 h-3" /></Button>

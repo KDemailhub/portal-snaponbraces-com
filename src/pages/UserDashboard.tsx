@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo } from 'react';
+import { formatDate } from '@/lib/utils';
 import { SHARE_BASE_URL } from '@/lib/share-utils';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
@@ -338,7 +339,7 @@ export default function UserDashboard() {
                                     <span className="text-xs truncate">{plan.plan_name}</span>
                                   </div>
                                   <div className="flex items-center gap-1 shrink-0">
-                                    {plan.plan_date && <span className="text-[10px] text-muted-foreground">{format(new Date(plan.plan_date), 'MMM d')}</span>}
+                                    {plan.plan_date && <span className="text-[10px] text-muted-foreground">{formatDate(plan.plan_date)}</span>}
                                     {plan.status === 'published' && plan.share_token && (
                                       <Button variant="ghost" size="icon" className="h-6 w-6" onClick={e => {
                                         e.stopPropagation();
@@ -416,7 +417,7 @@ export default function UserDashboard() {
                     </div>
                   </CardHeader>
                   <CardContent className="pt-0 space-y-3">
-                    {plan.plan_date && <p className="text-xs text-muted-foreground">{format(new Date(plan.plan_date), 'MMM d, yyyy')}</p>}
+                    {plan.plan_date && <p className="text-xs text-muted-foreground">{formatDate(plan.plan_date)}</p>}
                     <div className="space-y-2">
                       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                         <MessageSquare className="w-3 h-3" />
