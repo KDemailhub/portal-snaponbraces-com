@@ -1404,7 +1404,7 @@ export default function PatientDetail() {
                   <p className="text-sm text-muted-foreground text-center py-4">No invoices for this case.</p> :
 
                   <div className="space-y-2">
-                      {invoices.map((inv) =>
+                      {invoices.filter(inv => isAdmin || inv.status !== 'draft').map((inv) =>
                     <div key={inv.id} className="flex items-center justify-between p-2 rounded-lg bg-muted/30 text-sm cursor-pointer hover:bg-muted/50" onClick={() => navigate(`/billing/${inv.id}`)}>
                           <div>
                             <span className="font-medium">₹{inv.amount_usd.toFixed(2)}</span>
