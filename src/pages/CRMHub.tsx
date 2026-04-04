@@ -174,9 +174,9 @@ export default function CRMHub() {
       const fieldMap: Record<string, string> = { clinic: 'clinic_name', lab: 'lab_name', company: 'company_name', doctor: 'doctor_name' };
       const field = fieldMap[entity.kind] || 'company_name';
 
+      const projectsQuery = supabase.from('patients').select('id, patient_name, created_at, clinic_name, lab_name, company_name, primary_user_id, secondary_user_id') as any;
       const [projects, assignments] = await Promise.all([
-        supabase.from('patients').select('id, patient_name, created_at, clinic_name, lab_name, company_name, primary_user_id, secondary_user_id')
-          .eq(field as any, entityName).order('created_at', { ascending: false }).limit(50),
+        projectsQuery.eq(field, entityName).order('created_at', { ascending: false }).limit(50),
         supabase.from('user_assignments').select('*').eq('assignment_type', entity.kind).eq('assignment_value', entityName),
       ]);
       setLinkedProjects(projects.data || []);
