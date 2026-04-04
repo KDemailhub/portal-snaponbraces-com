@@ -77,6 +77,7 @@ const App = () => (
                     <Route path="billing/expenses" element={<ExpensesList />} />
                     <Route path="billing/receipts" element={<ReceiptsList />} />
                     <Route path="notification-settings" element={<ProtectedRoute requireAdmin><NotificationSettings /></ProtectedRoute>} />
+                    <Route path="crm" element={<ProtectedRoute requireAdmin><CRMHub /></ProtectedRoute>} />
                     <Route path="notifications" element={<Notifications />} />
                   </Route>
                   <Route path="/report/:token" element={<ReportView />} />

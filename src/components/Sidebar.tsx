@@ -78,6 +78,7 @@ export default function Sidebar({ patients, phases, plans, caseRequests, onClose
   ];
 
   const adminLinks = [
+    { to: '/crm', icon: Contact, label: 'CRM Hub', show: isAdmin },
     { to: '/team', icon: UserCog, label: 'Team', show: isAdmin },
     { to: '/settings', icon: SettingsIcon, label: 'Settings', show: isAdmin },
     { to: '/archives', icon: Archive, label: 'Archives', show: isAdmin },
