@@ -4,7 +4,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Printer, Search, AlertTriangle } from 'lucide-react';
 import { formatDate, formatDateTime } from '@/lib/utils';
 import { format } from 'date-fns';
 import IPRQuadrantDiagram from '@/components/IPRQuadrantDiagram';
@@ -12,6 +13,7 @@ import ToothMovementChart from '@/components/ToothMovementChart';
 import { IPRData, ToothMovementData } from '@/lib/csv-parser';
 import SnaponLogo from '@/components/SnaponLogo';
 import FeasibilityCard from '@/components/FeasibilityCard';
+import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 
 interface PatientInfo { patient_name: string; patient_id_label: string | null; }
 interface PhaseInfo { id: string; phase_name: string; phase_order: number; }
@@ -19,7 +21,6 @@ interface PlanInfo { id: string; phase_id: string; plan_name: string; plan_date:
 interface SectionInfo { plan_id: string; section_type: string; data_json: any; file_url: string | null; caption: string | null; sort_order: number; }
 interface RemarkInfo { plan_id: string; remark_text: string; created_at: string; }
 
-const SECTION_TABS = ['feasibility', 'ipr', 'movement', 'images', 'video', 'audio', 'remarks'] as const;
 const TAB_LABELS: Record<string, string> = {
   feasibility: 'Feasibility', ipr: 'IPR', movement: 'Movement',
   images: 'Images', video: 'Video', audio: 'Audio', remarks: 'Remarks',
@@ -37,6 +38,8 @@ export default function JourneyView() {
   const [openPhases, setOpenPhases] = useState<Set<string>>(new Set());
   const [openPlans, setOpenPlans] = useState<Set<string>>(new Set());
   const [activeTabs, setActiveTabs] = useState<Record<string, string>>({});
+  const [searchQuery, setSearchQuery] = useState('');
+  const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null);
 
   useEffect(() => { if (token) loadJourney(token); }, [token]);
 
@@ -53,7 +56,6 @@ export default function JourneyView() {
         setPhases(data.phases || []);
         setOpenPhases(new Set((data.phases || []).map((p: any) => p.id)));
         setPlans(data.plans || []);
-        // Open all plans by default
         setOpenPlans(new Set((data.plans || []).map((p: any) => p.id)));
         setSections(data.sections || []);
         setRemarks(data.remarks || []);
@@ -104,6 +106,8 @@ export default function JourneyView() {
 
   const allCollapsed = openPhases.size === 0 && openPlans.size === 0;
 
+  const totalPlans = plans.length;
+
   const getPlanTabs = (planId: string) => {
     const planSections = sections.filter(s => s.plan_id === planId);
     const planRemarks = remarks.filter(r => r.plan_id === planId);
@@ -122,7 +126,12 @@ export default function JourneyView() {
     setActiveTabs(prev => ({ ...prev, [planId]: tab }));
   };
 
-  // Feasibility rendering now uses shared FeasibilityCard component
+  const MediaMissing = () => (
+    <div className="flex items-center gap-2 p-4 bg-muted/30 rounded-lg text-sm text-muted-foreground">
+      <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
+      <span>This content may have been modified or removed. Please contact the administrator if needed.</span>
+    </div>
+  );
 
   const renderPlanContent = (plan: PlanInfo) => {
     const planSections = sections.filter(s => s.plan_id === plan.id);
@@ -135,7 +144,7 @@ export default function JourneyView() {
     return (
       <div className="space-y-3">
         {tabs.length > 1 && (
-          <div className="flex items-center gap-1 overflow-x-auto pb-1">
+          <div className="flex items-center gap-1 overflow-x-auto pb-1 sticky top-0 bg-background z-10 pt-1">
             {tabs.map(tab => (
               <button
                 key={tab}
@@ -174,7 +183,16 @@ export default function JourneyView() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {planSections.filter(s => s.section_type === 'image').map((sec, idx) => (
               <div key={idx} className="space-y-1">
-                {sec.file_url && <img src={sec.file_url} alt={sec.caption || 'Illustration'} className="w-full rounded-lg object-cover" />}
+                {sec.file_url ? (
+                  <img
+                    src={sec.file_url}
+                    alt={sec.caption || 'Illustration'}
+                    className="w-full rounded-lg object-cover cursor-pointer hover:opacity-90 transition-opacity"
+                    onClick={() => setPreviewFile({ name: sec.caption || 'Image', url: sec.file_url!, type: 'image/jpeg', size: 0 })}
+                  />
+                ) : (
+                  <MediaMissing />
+                )}
                 {sec.caption && <p className="text-xs text-muted-foreground">{sec.caption}</p>}
               </div>
             ))}
@@ -184,15 +202,23 @@ export default function JourneyView() {
         {activeTab === 'video' && planSections.filter(s => s.section_type === 'video').map((sec, idx) => (
           <div key={idx}>
             {sec.caption && <p className="text-sm text-muted-foreground mb-2">{sec.caption}</p>}
-            <video src={sec.file_url!} controls controlsList="nodownload" playsInline className="w-full rounded-lg">
-              Your browser does not support video playback.
-            </video>
+            {sec.file_url ? (
+              <video src={sec.file_url} controls controlsList="nodownload" playsInline className="w-full rounded-lg">
+                Your browser does not support video playback.
+              </video>
+            ) : (
+              <MediaMissing />
+            )}
           </div>
         ))}
 
         {activeTab === 'audio' && planSections.filter(s => s.section_type === 'audio').map((sec, idx) => (
           <div key={idx} className="space-y-2">
-            {sec.file_url && <audio src={sec.file_url} controls controlsList="nodownload" className="w-full">Your browser does not support audio playback.</audio>}
+            {sec.file_url ? (
+              <audio src={sec.file_url} controls controlsList="nodownload" className="w-full">Your browser does not support audio playback.</audio>
+            ) : (
+              <MediaMissing />
+            )}
             {sec.data_json?.transcription && <div className="p-3 bg-muted/50 rounded-lg text-sm">{sec.data_json.transcription}</div>}
           </div>
         ))}
@@ -214,32 +240,69 @@ export default function JourneyView() {
   if (loading) return <div className="min-h-screen flex items-center justify-center bg-background"><div className="animate-pulse text-muted-foreground">Loading...</div></div>;
   if (error || !patient) return <div className="min-h-screen flex items-center justify-center bg-background"><Card className="max-w-md"><CardContent className="p-8 text-center"><p className="text-muted-foreground">{error || 'Not found.'}</p></CardContent></Card></div>;
 
+  const filteredPhases = searchQuery
+    ? phases.filter(phase => {
+        const phasePlans = plans.filter(p => p.phase_id === phase.id);
+        return phase.phase_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          phasePlans.some(p => p.plan_name.toLowerCase().includes(searchQuery.toLowerCase()));
+      })
+    : phases;
+
   return (
     <div className="min-h-screen bg-background">
-      <header className="dental-gradient text-primary-foreground py-8">
+      <header className="dental-gradient text-primary-foreground py-8 print:py-4 print:bg-primary">
         <div className="container mx-auto px-4 max-w-4xl">
           <div className="flex items-center justify-between">
             <SnaponLogo size={36} className="mb-4 [&_span]:text-primary-foreground" />
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-primary-foreground/80 hover:text-primary-foreground"
-              onClick={allCollapsed ? expandAll : collapseAll}
-            >
-              {allCollapsed ? <ChevronsUpDown className="w-4 h-4 mr-1" /> : <ChevronsDownUp className="w-4 h-4 mr-1" />}
-              {allCollapsed ? 'Expand All' : 'Collapse All'}
-            </Button>
+            <div className="flex items-center gap-2 print:hidden">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-primary-foreground/80 hover:text-primary-foreground"
+                onClick={() => window.print()}
+              >
+                <Printer className="w-4 h-4 mr-1" /> Print
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-primary-foreground/80 hover:text-primary-foreground"
+                onClick={allCollapsed ? expandAll : collapseAll}
+              >
+                {allCollapsed ? <ChevronsUpDown className="w-4 h-4 mr-1" /> : <ChevronsDownUp className="w-4 h-4 mr-1" />}
+                {allCollapsed ? 'Expand All' : 'Collapse All'}
+              </Button>
+            </div>
           </div>
           <h1 className="text-3xl font-bold">{patient.patient_name}</h1>
-          {patient.patient_id_label && <Badge variant="secondary" className="bg-white/20 text-white border-0 mt-2">{patient.patient_id_label}</Badge>}
-          <p className="mt-2 text-sm text-primary-foreground/70">Treatment Journey — {phases.length} phase(s)</p>
+          <div className="flex items-center gap-2 mt-2 flex-wrap">
+            {patient.patient_id_label && <Badge variant="secondary" className="bg-white/20 text-white border-0">{patient.patient_id_label}</Badge>}
+            <Badge variant="secondary" className="bg-white/15 text-white/90 border-0 text-xs">
+              {totalPlans} plan{totalPlans !== 1 ? 's' : ''} across {phases.length} phase{phases.length !== 1 ? 's' : ''}
+            </Badge>
+          </div>
+          <p className="mt-1 text-sm text-primary-foreground/70">Treatment Journey</p>
         </div>
       </header>
 
       <main className="container mx-auto px-4 max-w-4xl py-8 space-y-6">
-        {phases.map((phase, phIdx) => {
+        {/* Search bar */}
+        {totalPlans > 3 && (
+          <div className="relative max-w-sm print:hidden">
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Search plans or phases..."
+              className="pl-9"
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+            />
+          </div>
+        )}
+
+        {filteredPhases.map((phase, phIdx) => {
           const phasePlans = plans
             .filter(p => p.phase_id === phase.id)
+            .filter(p => !searchQuery || p.plan_name.toLowerCase().includes(searchQuery.toLowerCase()) || phase.phase_name.toLowerCase().includes(searchQuery.toLowerCase()))
             .sort((a, b) => {
               if (a.plan_date && b.plan_date) return new Date(b.plan_date).getTime() - new Date(a.plan_date).getTime();
               if (a.plan_date) return -1;
@@ -248,9 +311,9 @@ export default function JourneyView() {
             });
           const isOpen = openPhases.has(phase.id);
           return (
-            <Card key={phase.id} className="overflow-hidden">
+            <Card key={phase.id} className="overflow-hidden print:break-inside-avoid">
               <div className="flex items-center gap-3 px-6 py-4 cursor-pointer hover:bg-muted/30 transition-colors" onClick={() => togglePhase(phase.id)}>
-                {isOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                {isOpen ? <ChevronDown className="w-4 h-4 print:hidden" /> : <ChevronRight className="w-4 h-4 print:hidden" />}
                 <div className="w-8 h-8 rounded-full dental-gradient flex items-center justify-center text-primary-foreground text-sm font-bold">{phIdx + 1}</div>
                 <div className="flex-1">
                   <h2 className="font-semibold">{phase.phase_name}</h2>
@@ -262,12 +325,12 @@ export default function JourneyView() {
                   {phasePlans.map(plan => {
                     const isPlanOpen = openPlans.has(plan.id);
                     return (
-                      <Card key={plan.id} className="overflow-hidden border-border/50">
+                      <Card key={plan.id} className="overflow-hidden border-border/50 print:break-inside-avoid">
                         <div
                           className="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-muted/20 transition-colors"
                           onClick={() => togglePlan(plan.id)}
                         >
-                          {isPlanOpen ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
+                          {isPlanOpen ? <ChevronDown className="w-3 h-3 print:hidden" /> : <ChevronRight className="w-3 h-3 print:hidden" />}
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
                               <h3 className="font-semibold text-sm">{plan.plan_name}</h3>
@@ -294,6 +357,12 @@ export default function JourneyView() {
         })}
         <div className="text-center text-xs text-muted-foreground pt-8 border-t border-border/50">Generated with Snapon Braces • {format(new Date(), 'yyyy')}</div>
       </main>
+
+      <FilePreviewModal
+        file={previewFile}
+        isOpen={!!previewFile}
+        onClose={() => setPreviewFile(null)}
+      />
     </div>
   );
 }
