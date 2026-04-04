@@ -111,7 +111,7 @@ export default function ReportView() {
           </div>
           <h1 className="text-3xl font-bold">{planData.plan_name}</h1>
           <div className="flex items-center gap-3 mt-2 text-primary-foreground/80">
-            {planData.plan_date && <span className="text-sm">{format(new Date(planData.plan_date), 'MMMM d, yyyy')}</span>}
+            {planData.plan_date && <span className="text-sm">{formatDate(planData.plan_date)}</span>}
           </div>
           {planData.notes && <p className="mt-3 text-sm text-primary-foreground/80">{planData.notes}</p>}
         </div>
