@@ -301,7 +301,7 @@ export default function Dashboard() {
                         <Badge variant={plan.status === 'published' ? 'default' : 'outline'} className="text-[9px] h-4">{plan.status}</Badge>
                       </div>
                       <div className="flex items-center gap-1">
-                        {plan.plan_date && <span className="text-muted-foreground text-[10px]">{format(new Date(plan.plan_date), 'MMM d')}</span>}
+                        {plan.plan_date && <span className="text-muted-foreground text-[10px]">{formatDate(plan.plan_date)}</span>}
                         {plan.share_token && plan.status === 'published' && (
                           <>
                             <Button variant="ghost" size="icon" className="h-5 w-5" onClick={e => { e.stopPropagation(); copyLink(plan.share_token!, 'report', e); }} title="Copy report link">
