@@ -13,10 +13,6 @@ import { IPRData, ToothMovementData } from '@/lib/csv-parser';
 import ReportNav from '@/components/ReportNav';
 import SnaponLogo from '@/components/SnaponLogo';
 import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
-import { IPRData, ToothMovementData } from '@/lib/csv-parser';
-import ReportNav from '@/components/ReportNav';
-import SnaponLogo from '@/components/SnaponLogo';
-import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 
 interface PlanData { plan_name: string; plan_date: string | null; notes: string | null; }
 interface SectionData { section_type: string; data_json: any; caption: string | null; file_url: string | null; sort_order: number; }
