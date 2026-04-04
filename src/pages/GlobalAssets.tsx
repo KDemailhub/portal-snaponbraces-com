@@ -46,6 +46,27 @@ export default function GlobalAssets() {
   const [filterCategory, setFilterCategory] = useState('All');
   const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [deleteTarget, setDeleteTarget] = useState<AssetRow | null>(null);
+
+  const permanentDeleteAsset = async () => {
+    if (!deleteTarget) return;
+    // Only real asset table records (not virtual section/case IDs)
+    if (!deleteTarget.id.startsWith('section-') && !deleteTarget.id.startsWith('case-')) {
+      // Remove storage file
+      try {
+        const url = new URL(deleteTarget.file_url);
+        const pathMatch = url.pathname.match(/\/object\/public\/case-files\/(.+)/);
+        if (pathMatch) {
+          await supabase.storage.from('case-files').remove([decodeURIComponent(pathMatch[1])]);
+        }
+      } catch { /* URL parse error */ }
+      // Permanent delete from DB
+      await supabase.from('assets').delete().eq('id', deleteTarget.id);
+    }
+    setAssets(prev => prev.filter(a => a.id !== deleteTarget.id));
+    setDeleteTarget(null);
+    toast.success('Asset permanently deleted. Any linked reports will show a placeholder.');
+  };
 
   useEffect(() => {
     if (!scopeLoading) fetchAssets();
