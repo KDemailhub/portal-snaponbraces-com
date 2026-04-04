@@ -112,6 +112,21 @@ export default function AdminArchives() {
   const permanentDelete = async () => {
     if (!deleteTarget || confirmText.toUpperCase() !== 'DELETE') return;
     let error;
+
+    // For assets, also remove the file from storage
+    if (deleteTarget.type === 'asset') {
+      const { data: assetRow } = await supabase.from('assets').select('file_url').eq('id', deleteTarget.id).maybeSingle();
+      if (assetRow?.file_url) {
+        try {
+          const url = new URL(assetRow.file_url);
+          const pathMatch = url.pathname.match(/\/object\/public\/case-files\/(.+)/);
+          if (pathMatch) {
+            await supabase.storage.from('case-files').remove([decodeURIComponent(pathMatch[1])]);
+          }
+        } catch { /* URL parse error — skip storage cleanup */ }
+      }
+    }
+
     switch (deleteTarget.type) {
       case 'case': ({ error } = await supabase.from('patients').delete().eq('id', deleteTarget.id)); break;
       case 'plan': ({ error } = await supabase.from('treatment_plans').delete().eq('id', deleteTarget.id)); break;
