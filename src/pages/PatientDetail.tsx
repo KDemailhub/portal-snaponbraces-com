@@ -940,7 +940,7 @@ export default function PatientDetail() {
                                         setPlans(prev => prev.map(p => p.id === plan.id ? { ...p, status: 'approved' } : p));
                                         toast.success('Plan approved');
                                         if (user && patient) {
-                                          const targetUid = patient.primary_user_id || patient.user_id;
+                                          const targetUid = patient.primary_user_id;
                                           if (targetUid && targetUid !== user.id) {
                                             await logAction({ action: 'Plan Approved', target_type: 'plan', target_id: plan.id, target_name: plan.plan_name, user_id: user.id, user_name: user.email || '', details: 'Approved by user' });
                                           }
