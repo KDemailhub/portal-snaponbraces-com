@@ -323,7 +323,14 @@ export default function GlobalAssets() {
                     <Badge className={`text-[9px] ${sourceBadgeColor(asset.source)}`}>{asset.source}</Badge>
                     {asset.source_detail && <Badge variant="outline" className="text-[9px]">{asset.source_detail}</Badge>}
                   </div>
-                  <p className="text-[10px] text-muted-foreground">{formatDate(asset.created_at)}</p>
+                  <div className="flex items-center justify-between">
+                    <p className="text-[10px] text-muted-foreground">{formatDate(asset.created_at)}</p>
+                    {isAdmin && !asset.id.startsWith('section-') && !asset.id.startsWith('case-') && (
+                      <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={(e) => { e.stopPropagation(); setDeleteTarget(asset); }}>
+                        <Trash2 className="w-3 h-3" />
+                      </Button>
+                    )}
+                  </div>
                 </CardContent>
               </Card>
             ))}
