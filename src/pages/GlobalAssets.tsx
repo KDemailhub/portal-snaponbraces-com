@@ -365,6 +365,11 @@ export default function GlobalAssets() {
                     </div>
                   </div>
                   <Badge variant="outline" className="text-[9px] shrink-0">{asset.category}</Badge>
+                  {isAdmin && !asset.id.startsWith('section-') && !asset.id.startsWith('case-') && (
+                    <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive shrink-0" onClick={(e) => { e.stopPropagation(); setDeleteTarget(asset); }}>
+                      <Trash2 className="w-3 h-3" />
+                    </Button>
+                  )}
                 </CardContent>
               </Card>
             ))}
