@@ -33,6 +33,10 @@ interface InvoiceRow {
   invoice_number?: string;
   due_date?: string;
   case_request_id?: string;
+  client_entity_name?: string;
+  clinic_name?: string;
+  lab_name?: string;
+  company_name?: string;
 }
 
 export default function BillingList() {
@@ -46,8 +50,17 @@ export default function BillingList() {
   const [loading, setLoading] = useState(true);
   const [sortBy, setSortBy] = useState<SortOption>('date_desc');
   const [filterStatus, setFilterStatus] = useState('all');
+  const [filterClinic, setFilterClinic] = useState('all');
+  const [filterLab, setFilterLab] = useState('all');
+  const [filterCompany, setFilterCompany] = useState('all');
+  const [filterProject, setFilterProject] = useState('all');
   const [ledgerPatient, setLedgerPatient] = useState<{ name: string; id: string } | null>(null);
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+
+  // Entity lists for filters
+  const [clinics, setClinics] = useState<string[]>([]);
+  const [labs, setLabs] = useState<string[]>([]);
+  const [companies, setCompanies] = useState<string[]>([]);
 
   const deleteInvoice = async (id: string) => {
     if (!confirm('Delete this invoice? It will be moved to Archives.')) return;
@@ -58,30 +71,55 @@ export default function BillingList() {
 
   useEffect(() => {
     if (!user) return;
-    const fetchInvoices = async () => {
+    const fetchData = async () => {
+      // Fetch entities for filter dropdowns
+      const { data: entities } = await supabase.from('settings_entities').select('entity_type, entity_name').eq('is_deleted', false);
+      if (entities) {
+        setClinics([...new Set(entities.filter(e => e.entity_type === 'clinic').map(e => e.entity_name))]);
+        setLabs([...new Set(entities.filter(e => e.entity_type === 'lab').map(e => e.entity_name))]);
+        setCompanies([...new Set(entities.filter(e => e.entity_type === 'company').map(e => e.entity_name))]);
+      }
+
+      // Fetch invoices
       const { data } = await supabase.from('invoices').select('id, patient_name, patient_id, amount_usd, balance_due, status, created_at, type, display_id, invoice_number, due_date, case_request_id, is_deleted, user_id, secondary_user_ids, client_details')
         .eq('is_deleted', false).order('created_at', { ascending: false });
 
-      let rows = (data || []).map((d: any) => ({
-        id: d.id, patient_name: d.patient_name, patient_id: d.patient_id,
-        amount_usd: d.amount_usd, balance_due: d.balance_due || 0, status: d.status,
-        created_at: d.created_at, type: d.type || 'invoice',
-        display_id: d.display_id, invoice_number: d.invoice_number, due_date: d.due_date,
-        case_request_id: d.case_request_id, user_id: d.user_id,
-        secondary_user_ids: d.secondary_user_ids,
-        client_entity_name: d.client_details?.name || null,
-      }));
+      // Build patient lookup for entity fields
+      const patientIds = [...new Set((data || []).filter((d: any) => d.patient_id).map((d: any) => d.patient_id))];
+      let patientEntityMap: Record<string, { clinic_name?: string; lab_name?: string; company_name?: string }> = {};
+      if (patientIds.length > 0) {
+        const { data: patients } = await supabase.from('patients')
+          .select('id, clinic_name, lab_name, company_name, doctor_name, user_id, primary_user_id, secondary_user_id')
+          .in('id', patientIds);
+        (patients || []).forEach(p => {
+          patientEntityMap[p.id] = { clinic_name: p.clinic_name || undefined, lab_name: p.lab_name || undefined, company_name: p.company_name || undefined };
+        });
+      }
 
-      // RBAC: non-admin sees invoices they own, are secondary on, or share entity circle with
+      let rows: InvoiceRow[] = (data || []).map((d: any) => {
+        const pe = d.patient_id ? patientEntityMap[d.patient_id] : {};
+        return {
+          id: d.id, patient_name: d.patient_name, patient_id: d.patient_id,
+          amount_usd: d.amount_usd, balance_due: d.balance_due || 0, status: d.status,
+          created_at: d.created_at, type: d.type || 'invoice',
+          display_id: d.display_id, invoice_number: d.invoice_number, due_date: d.due_date,
+          case_request_id: d.case_request_id,
+          client_entity_name: d.client_details?.name || null,
+          clinic_name: pe?.clinic_name || d.client_details?.clinic_name || undefined,
+          lab_name: pe?.lab_name || d.client_details?.lab_name || undefined,
+          company_name: pe?.company_name || d.client_details?.company_name || undefined,
+          user_id: d.user_id,
+          secondary_user_ids: d.secondary_user_ids,
+        };
+      });
+
       if (!isAdmin) {
-        // Get user's entity assignments for circle matching
         const { data: myAssignments } = await supabase.from('user_assignments')
           .select('assignment_type, assignment_value')
           .eq('user_id', user.id);
         const myEntityValues = new Set((myAssignments || []).map(a => a.assignment_value));
 
-        const patientIds = rows.filter((r: any) => r.patient_id).map((r: any) => r.patient_id);
-        const uniqueIds = [...new Set(patientIds)];
+        const uniqueIds = [...new Set(rows.filter((r: any) => r.patient_id).map((r: any) => r.patient_id))];
         let accessibleIds = new Set<string>();
         if (uniqueIds.length > 0) {
           const { data: patients } = await supabase.from('patients')
@@ -90,13 +128,11 @@ export default function BillingList() {
           accessibleIds = new Set((patients || []).filter(p => canAccessPatient(p)).map(p => p.id));
         }
         rows = rows.filter((r: any) => {
-          // Non-admin cannot see draft invoices
           if (r.status === 'draft') return false;
           if (r.user_id === user.id) return true;
           if (r.patient_id && accessibleIds.has(r.patient_id)) return true;
           const secIds = Array.isArray(r.secondary_user_ids) ? r.secondary_user_ids : [];
           if (secIds.includes(user.id)) return true;
-          // Entity circle: if invoice client entity name matches user's assignment
           if (r.client_entity_name && myEntityValues.has(r.client_entity_name)) return true;
           return false;
         });
@@ -105,10 +141,9 @@ export default function BillingList() {
       setInvoices(rows);
       setLoading(false);
     };
-    fetchInvoices();
+    fetchData();
   }, [user, isAdmin, canAccessPatient]);
 
-  // KPIs
   const kpis = useMemo(() => {
     const now = new Date();
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -120,9 +155,16 @@ export default function BillingList() {
     return { totalBilled, collected, outstanding, overdue };
   }, [invoices]);
 
+  // Unique project names for filter
+  const projectNames = useMemo(() => [...new Set(invoices.map(i => i.patient_name))].sort(), [invoices]);
+
   const filtered = useMemo(() => {
     let result = invoices.filter(i => !search || i.patient_name.toLowerCase().includes(search.toLowerCase()) || (i.invoice_number || '').toLowerCase().includes(search.toLowerCase()));
     if (filterStatus !== 'all') result = result.filter(i => i.status === filterStatus);
+    if (filterClinic !== 'all') result = result.filter(i => i.clinic_name === filterClinic);
+    if (filterLab !== 'all') result = result.filter(i => i.lab_name === filterLab);
+    if (filterCompany !== 'all') result = result.filter(i => i.company_name === filterCompany);
+    if (filterProject !== 'all') result = result.filter(i => i.patient_name === filterProject);
     result.sort((a, b) => {
       switch (sortBy) {
         case 'amount_asc': return a.amount_usd - b.amount_usd;
@@ -134,7 +176,7 @@ export default function BillingList() {
       }
     });
     return result;
-  }, [invoices, search, sortBy, filterStatus]);
+  }, [invoices, search, sortBy, filterStatus, filterClinic, filterLab, filterCompany, filterProject]);
 
   const ledgerInvoices = ledgerPatient ? invoices.filter(i => i.patient_id === ledgerPatient.id || i.patient_name === ledgerPatient.name) : [];
 
@@ -154,6 +196,15 @@ export default function BillingList() {
     const csv = [headers, ...rows].map(r => r.join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'invoices.csv'; a.click();
+  };
+
+  const hasActiveFilters = filterClinic !== 'all' || filterLab !== 'all' || filterCompany !== 'all' || filterProject !== 'all';
+
+  const clearEntityFilters = () => {
+    setFilterClinic('all');
+    setFilterLab('all');
+    setFilterCompany('all');
+    setFilterProject('all');
   };
 
   return (
@@ -209,7 +260,7 @@ export default function BillingList() {
         </div>
 
         {/* Controls */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-4">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-2">
           <div className="relative flex-1 max-w-sm">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input placeholder="Search project or invoice #..." className="pl-9" value={search} onChange={e => setSearch(e.target.value)} />
@@ -219,7 +270,7 @@ export default function BillingList() {
               <SelectTrigger className="w-32 h-8 text-xs"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="draft">Draft</SelectItem>
+                {isAdmin && <SelectItem value="draft">Draft</SelectItem>}
                 <SelectItem value="sent">Sent</SelectItem>
                 <SelectItem value="partially_paid">Partially Paid</SelectItem>
                 <SelectItem value="paid">Paid</SelectItem>
@@ -243,6 +294,51 @@ export default function BillingList() {
             {isAdmin && <Button variant="outline" size="sm" className="h-8 text-xs" onClick={exportCSV}><Download className="w-3 h-3 mr-1" /> CSV</Button>}
             {isAdmin && <Button size="sm" className="h-8 text-xs" onClick={() => navigate('/billing/new')}><Plus className="w-3 h-3 mr-1" /> New Invoice</Button>}
           </div>
+        </div>
+
+        {/* Entity filters row */}
+        <div className="flex flex-wrap gap-2 mb-4">
+          {clinics.length > 0 && (
+            <Select value={filterClinic} onValueChange={setFilterClinic}>
+              <SelectTrigger className="w-32 h-7 text-[10px]"><SelectValue placeholder="Clinic" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Clinics</SelectItem>
+                {clinics.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          )}
+          {labs.length > 0 && (
+            <Select value={filterLab} onValueChange={setFilterLab}>
+              <SelectTrigger className="w-32 h-7 text-[10px]"><SelectValue placeholder="Lab" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Labs</SelectItem>
+                {labs.map(l => <SelectItem key={l} value={l}>{l}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          )}
+          {companies.length > 0 && (
+            <Select value={filterCompany} onValueChange={setFilterCompany}>
+              <SelectTrigger className="w-32 h-7 text-[10px]"><SelectValue placeholder="Company" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Companies</SelectItem>
+                {companies.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          )}
+          {projectNames.length > 1 && (
+            <Select value={filterProject} onValueChange={setFilterProject}>
+              <SelectTrigger className="w-36 h-7 text-[10px]"><SelectValue placeholder="Project" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Projects</SelectItem>
+                {projectNames.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          )}
+          {hasActiveFilters && (
+            <Button variant="ghost" size="sm" className="h-7 text-[10px] text-muted-foreground" onClick={clearEntityFilters}>
+              Clear filters
+            </Button>
+          )}
         </div>
 
         {/* Invoice list */}

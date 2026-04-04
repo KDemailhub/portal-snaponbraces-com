@@ -9,8 +9,9 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Search, Download, FileText, ImageIcon, Film, Eye, EyeOff, LayoutGrid, List, Trash2 } from 'lucide-react';
+import { Search, Download, FileText, ImageIcon, Film, Eye, EyeOff, LayoutGrid, List, Trash2, CheckSquare } from 'lucide-react';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -47,25 +48,55 @@ export default function GlobalAssets() {
   const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [deleteTarget, setDeleteTarget] = useState<AssetRow | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+
+  const isDeletable = (id: string) => !id.startsWith('section-') && !id.startsWith('case-');
+
+  const permanentDeleteOne = async (asset: AssetRow) => {
+    if (!isDeletable(asset.id)) return;
+    try {
+      const url = new URL(asset.file_url);
+      const pathMatch = url.pathname.match(/\/object\/public\/case-files\/(.+)/);
+      if (pathMatch) {
+        await supabase.storage.from('case-files').remove([decodeURIComponent(pathMatch[1])]);
+      }
+    } catch { /* URL parse error */ }
+    await supabase.from('assets').delete().eq('id', asset.id);
+  };
 
   const permanentDeleteAsset = async () => {
     if (!deleteTarget) return;
-    // Only real asset table records (not virtual section/case IDs)
-    if (!deleteTarget.id.startsWith('section-') && !deleteTarget.id.startsWith('case-')) {
-      // Remove storage file
-      try {
-        const url = new URL(deleteTarget.file_url);
-        const pathMatch = url.pathname.match(/\/object\/public\/case-files\/(.+)/);
-        if (pathMatch) {
-          await supabase.storage.from('case-files').remove([decodeURIComponent(pathMatch[1])]);
-        }
-      } catch { /* URL parse error */ }
-      // Permanent delete from DB
-      await supabase.from('assets').delete().eq('id', deleteTarget.id);
-    }
+    await permanentDeleteOne(deleteTarget);
     setAssets(prev => prev.filter(a => a.id !== deleteTarget.id));
+    setSelectedIds(prev => { const n = new Set(prev); n.delete(deleteTarget.id); return n; });
     setDeleteTarget(null);
     toast.success('Asset permanently deleted. Any linked reports will show a placeholder.');
+  };
+
+  const bulkDelete = async () => {
+    const toDelete = [...selectedIds].filter(isDeletable);
+    if (toDelete.length === 0) return;
+    let count = 0;
+    for (const id of toDelete) {
+      const asset = assets.find(a => a.id === id);
+      if (asset) {
+        await permanentDeleteOne(asset);
+        count++;
+      }
+    }
+    setAssets(prev => prev.filter(a => !toDelete.includes(a.id)));
+    setSelectedIds(new Set());
+    setBulkDeleteOpen(false);
+    toast.success(`${count} asset${count !== 1 ? 's' : ''} permanently deleted.`);
+  };
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds(prev => {
+      const n = new Set(prev);
+      if (n.has(id)) n.delete(id); else n.add(id);
+      return n;
+    });
   };
 
   useEffect(() => {
@@ -103,7 +134,7 @@ export default function GlobalAssets() {
           is_downloadable: a.is_downloadable ?? true,
           created_at: a.created_at,
           file_size: a.file_size || undefined,
-          patient_name: patientMap[a.case_id] || 'Unknown',
+          patient_name: patientMap[a.case_id!] || 'Unknown',
           source: 'Asset',
         });
       });
@@ -229,6 +260,18 @@ export default function GlobalAssets() {
     return result;
   }, [assets, search, filterCategory, isAdmin]);
 
+  // Selectable = only real asset rows in the filtered list
+  const selectableFiltered = useMemo(() => filtered.filter(a => isDeletable(a.id)), [filtered]);
+  const allSelectableSelected = selectableFiltered.length > 0 && selectableFiltered.every(a => selectedIds.has(a.id));
+
+  const toggleSelectAll = () => {
+    if (allSelectableSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(selectableFiltered.map(a => a.id)));
+    }
+  };
+
   const sourceBadgeColor = (source: string) => {
     if (source === 'Plan') return 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400';
     if (source === 'Case Request') return 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400';
@@ -255,9 +298,17 @@ export default function GlobalAssets() {
             <Button variant={viewMode === 'list' ? 'secondary' : 'ghost'} size="sm" className="h-8 rounded-none" onClick={() => setViewMode('list')}><List className="w-3 h-3" /></Button>
           </div>
           {isAdmin && (
-            <div className="flex gap-1">
+            <div className="flex gap-1 flex-wrap">
+              <Button variant="outline" size="sm" className="text-xs h-8" onClick={toggleSelectAll}>
+                <CheckSquare className="w-3 h-3 mr-1" /> {allSelectableSelected ? 'Deselect All' : 'Select All'}
+              </Button>
+              {selectedIds.size > 0 && (
+                <Button variant="destructive" size="sm" className="text-xs h-8" onClick={() => setBulkDeleteOpen(true)}>
+                  <Trash2 className="w-3 h-3 mr-1" /> Delete Selected ({selectedIds.size})
+                </Button>
+              )}
               <Button variant="outline" size="sm" className="text-xs h-8" onClick={async () => {
-                const ids = filtered.filter(a => a.id.startsWith('section-') || a.id.startsWith('case-') ? false : true).map(a => a.id);
+                const ids = filtered.filter(a => isDeletable(a.id)).map(a => a.id);
                 if (ids.length === 0) return;
                 await supabase.from('assets').update({ is_viewable: true }).in('id', ids);
                 setAssets(prev => prev.map(a => ids.includes(a.id) ? { ...a, is_viewable: true } : a));
@@ -266,7 +317,7 @@ export default function GlobalAssets() {
                 <Eye className="w-3 h-3 mr-1" /> All Viewable
               </Button>
               <Button variant="outline" size="sm" className="text-xs h-8" onClick={async () => {
-                const ids = filtered.filter(a => !a.id.startsWith('section-') && !a.id.startsWith('case-')).map(a => a.id);
+                const ids = filtered.filter(a => isDeletable(a.id)).map(a => a.id);
                 if (ids.length === 0) return;
                 await supabase.from('assets').update({ is_downloadable: true }).in('id', ids);
                 setAssets(prev => prev.map(a => ids.includes(a.id) ? { ...a, is_downloadable: true } : a));
@@ -278,7 +329,7 @@ export default function GlobalAssets() {
           )}
         </div>
 
-        <p className="text-sm text-muted-foreground mb-3">{filtered.length} file{filtered.length !== 1 ? 's' : ''}</p>
+        <p className="text-sm text-muted-foreground mb-3">{filtered.length} file{filtered.length !== 1 ? 's' : ''}{selectedIds.size > 0 ? ` • ${selectedIds.size} selected` : ''}</p>
 
         {loading ? (
           <p className="text-center py-10 text-muted-foreground">Loading...</p>
@@ -290,7 +341,7 @@ export default function GlobalAssets() {
         ) : viewMode === 'grid' ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {filtered.map(asset => (
-              <Card key={asset.id} className="overflow-hidden group hover:shadow-md transition-shadow">
+              <Card key={asset.id} className={`overflow-hidden group hover:shadow-md transition-shadow ${selectedIds.has(asset.id) ? 'ring-2 ring-primary' : ''}`}>
                 <div
                   className="h-40 bg-muted/30 flex items-center justify-center cursor-pointer relative"
                   onClick={() => setPreviewFile({
@@ -300,6 +351,14 @@ export default function GlobalAssets() {
                     size: asset.file_size || 0,
                   })}
                 >
+                  {isAdmin && isDeletable(asset.id) && (
+                    <div className="absolute top-2 left-2 z-10" onClick={e => e.stopPropagation()}>
+                      <Checkbox
+                        checked={selectedIds.has(asset.id)}
+                        onCheckedChange={() => toggleSelect(asset.id)}
+                      />
+                    </div>
+                  )}
                   {asset.file_type.startsWith('image') ? (
                     <img src={asset.file_url} alt={asset.original_name || ''} className="w-full h-full object-cover" />
                   ) : asset.file_type.startsWith('video') ? (
@@ -325,7 +384,7 @@ export default function GlobalAssets() {
                   </div>
                   <div className="flex items-center justify-between">
                     <p className="text-[10px] text-muted-foreground">{formatDate(asset.created_at)}</p>
-                    {isAdmin && !asset.id.startsWith('section-') && !asset.id.startsWith('case-') && (
+                    {isAdmin && isDeletable(asset.id) && (
                       <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={(e) => { e.stopPropagation(); setDeleteTarget(asset); }}>
                         <Trash2 className="w-3 h-3" />
                       </Button>
@@ -338,8 +397,15 @@ export default function GlobalAssets() {
         ) : (
           <div className="space-y-2">
             {filtered.map(asset => (
-              <Card key={asset.id} className="hover:shadow-md transition-shadow">
+              <Card key={asset.id} className={`hover:shadow-md transition-shadow ${selectedIds.has(asset.id) ? 'ring-2 ring-primary' : ''}`}>
                 <CardContent className="p-3 flex items-center gap-3">
+                  {isAdmin && isDeletable(asset.id) && (
+                    <Checkbox
+                      checked={selectedIds.has(asset.id)}
+                      onCheckedChange={() => toggleSelect(asset.id)}
+                      className="shrink-0"
+                    />
+                  )}
                   <div className="w-10 h-10 bg-muted/30 rounded flex items-center justify-center shrink-0 cursor-pointer"
                     onClick={() => setPreviewFile({
                       name: asset.original_name || asset.category,
@@ -365,7 +431,7 @@ export default function GlobalAssets() {
                     </div>
                   </div>
                   <Badge variant="outline" className="text-[9px] shrink-0">{asset.category}</Badge>
-                  {isAdmin && !asset.id.startsWith('section-') && !asset.id.startsWith('case-') && (
+                  {isAdmin && isDeletable(asset.id) && (
                     <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive shrink-0" onClick={(e) => { e.stopPropagation(); setDeleteTarget(asset); }}>
                       <Trash2 className="w-3 h-3" />
                     </Button>
@@ -383,6 +449,7 @@ export default function GlobalAssets() {
         onClose={() => setPreviewFile(null)}
       />
 
+      {/* Single delete dialog */}
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -396,6 +463,25 @@ export default function GlobalAssets() {
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={permanentDeleteAsset} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
               Delete Permanently
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Bulk delete dialog */}
+      <AlertDialog open={bulkDeleteOpen} onOpenChange={setBulkDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {selectedIds.size} Assets Permanently?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently remove {selectedIds.size} file{selectedIds.size !== 1 ? 's' : ''} from storage.
+              Any linked reports, plans, or journey links will show a "content removed" placeholder. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={bulkDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              Delete {selectedIds.size} Files
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

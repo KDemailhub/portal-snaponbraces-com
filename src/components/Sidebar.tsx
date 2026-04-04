@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Search, ChevronRight, PanelLeftClose, PanelLeftOpen, LayoutGrid, X, FilePlus, Archive, Settings as SettingsIcon, Bell, User, History, CreditCard, UserCog, Columns3, LogOut, MessageSquare, FolderOpen, Inbox, Briefcase, FileText, Receipt, DollarSign } from 'lucide-react';
+import { Search, ChevronRight, PanelLeftClose, PanelLeftOpen, LayoutGrid, X, FilePlus, Archive, Settings as SettingsIcon, Bell, User, History, CreditCard, UserCog, Columns3, LogOut, MessageSquare, FolderOpen, Inbox, Briefcase, FileText, Receipt, DollarSign, Contact } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
@@ -78,6 +78,7 @@ export default function Sidebar({ patients, phases, plans, caseRequests, onClose
   ];
 
   const adminLinks = [
+    { to: '/crm', icon: Contact, label: 'CRM Hub', show: isAdmin },
     { to: '/team', icon: UserCog, label: 'Team', show: isAdmin },
     { to: '/settings', icon: SettingsIcon, label: 'Settings', show: isAdmin },
     { to: '/archives', icon: Archive, label: 'Archives', show: isAdmin },
