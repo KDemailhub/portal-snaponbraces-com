@@ -330,7 +330,7 @@ export default function ReportView() {
               <CardContent className="space-y-3">
                 {remarks.map((r, i) => (
                   <div key={i} className="flex items-start gap-3 text-sm">
-                    <span className="text-xs text-muted-foreground shrink-0 mt-0.5">{format(new Date(r.created_at), 'MMM d, yyyy')}</span>
+                    <span className="text-xs text-muted-foreground shrink-0 mt-0.5">{formatDateTime(r.created_at)}</span>
                     <p>{r.remark_text}</p>
                   </div>
                 ))}
