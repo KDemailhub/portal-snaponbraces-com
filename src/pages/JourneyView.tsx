@@ -67,6 +67,30 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
       // Fallback to direct query
     }
 
+    // Fallback: direct Supabase query (authenticated users)
+    if (shareType === 'phase') {
+      const { data: phaseData, error: phErr } = await supabase.from('phases').select('*').eq('share_token', shareToken).single();
+      if (phErr || !phaseData) { setError('Phase not found.'); setLoading(false); return; }
+      const { data: patientData } = await supabase.from('patients').select('patient_name, patient_id_label').eq('id', phaseData.patient_id).single();
+      setPatient(patientData || { patient_name: 'Patient', patient_id_label: null });
+      setPhases([{ id: phaseData.id, phase_name: phaseData.phase_name, phase_order: phaseData.phase_order }]);
+      setOpenPhases(new Set([phaseData.id]));
+      const { data: planData } = await supabase.from('treatment_plans').select('*').eq('phase_id', phaseData.id).order('sort_order');
+      setPlans(planData || []);
+      setOpenPlans(new Set((planData || []).map(p => p.id)));
+      if (planData && planData.length > 0) {
+        const planIds = planData.map(p => p.id);
+        const [{ data: sectionData }, { data: remarkData }] = await Promise.all([
+          supabase.from('plan_sections').select('*').in('plan_id', planIds).order('sort_order'),
+          supabase.from('plan_remarks').select('*').in('plan_id', planIds).order('created_at'),
+        ]);
+        setSections(sectionData || []);
+        setRemarks(remarkData || []);
+      }
+      setLoading(false);
+      return;
+    }
+
     const { data: patientData, error: pErr } = await supabase.from('patients').select('*').eq('share_token', shareToken).single();
     if (pErr || !patientData) { setError('Patient journey not found.'); setLoading(false); return; }
     setPatient(patientData);
