@@ -215,11 +215,12 @@ export default function Dashboard() {
     });
   };
 
-  const copyLink = (token: string, type: 'journey' | 'report', e?: React.MouseEvent) => {
+  const copyLink = (token: string, type: 'journey' | 'report' | 'phase', e?: React.MouseEvent) => {
     e?.stopPropagation();
-    const path = type === 'journey' ? 'journey' : 'report';
+    const path = type === 'journey' ? 'journey' : type === 'phase' ? 'phase' : 'report';
     navigator.clipboard.writeText(`${SHARE_BASE_URL}/${path}/${token}`);
-    toast.success(`${type === 'journey' ? 'Journey' : 'Report'} link copied!`);
+    const label = type === 'journey' ? 'Journey' : type === 'phase' ? 'Phase' : 'Report';
+    toast.success(`${label} link copied!`);
   };
 
   const getPhaseCount = (patientId: string) => phases.filter(ph => ph.patient_id === patientId).length;
