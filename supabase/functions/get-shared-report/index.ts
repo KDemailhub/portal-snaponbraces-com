@@ -188,6 +188,56 @@ Deno.serve(async (req) => {
       });
     }
 
+    if (type === "phase") {
+      const { data: phase, error: phErr } = await supabase
+        .from("phases")
+        .select("id, phase_name, phase_order, patient_id")
+        .eq("share_token", token)
+        .single();
+
+      if (phErr || !phase) {
+        return new Response(JSON.stringify({ error: "Phase not found." }), {
+          status: 404,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const { data: patient } = await supabase
+        .from("patients")
+        .select("patient_name, patient_id_label")
+        .eq("id", phase.patient_id)
+        .single();
+
+      const { data: planData } = await supabase
+        .from("treatment_plans")
+        .select("id, phase_id, plan_name, plan_date, notes, status")
+        .eq("phase_id", phase.id)
+        .order("sort_order");
+      const plans = planData || [];
+
+      let sections: any[] = [];
+      let remarks: any[] = [];
+      if (plans.length > 0) {
+        const planIds = plans.map((p: any) => p.id);
+        const [{ data: secData }, { data: remData }] = await Promise.all([
+          supabase.from("plan_sections").select("plan_id, section_type, data_json, file_url, caption, sort_order").in("plan_id", planIds).order("sort_order"),
+          supabase.from("plan_remarks").select("plan_id, remark_text, created_at").in("plan_id", planIds).order("created_at"),
+        ]);
+        sections = await resolveSectionMediaUrls(supabase, secData || [], (s: any) => s.plan_id);
+        remarks = remData || [];
+      }
+
+      return new Response(JSON.stringify({
+        patient: patient ? { patient_name: patient.patient_name, patient_id_label: patient.patient_id_label } : { patient_name: "Patient", patient_id_label: null },
+        phases: [{ id: phase.id, phase_name: phase.phase_name, phase_order: phase.phase_order }],
+        plans,
+        sections,
+        remarks,
+      }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     if (type === "journey") {
       const { data: patient, error: pErr } = await supabase
         .from("patients")
