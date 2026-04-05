@@ -82,6 +82,7 @@ const App = () => (
                   </Route>
                   <Route path="/report/:token" element={<ReportView />} />
                   <Route path="/journey/:token" element={<JourneyView />} />
+                  <Route path="/phase/:token" element={<JourneyView shareType="phase" />} />
                   <Route path="*" element={<NotFound />} />
                 </Routes>
               </BrowserRouter>

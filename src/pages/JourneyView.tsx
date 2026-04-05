@@ -26,7 +26,7 @@ const TAB_LABELS: Record<string, string> = {
   images: 'Images', video: 'Video', audio: 'Audio', remarks: 'Remarks',
 };
 
-export default function JourneyView() {
+export default function JourneyView({ shareType }: { shareType?: 'journey' | 'phase' } = {}) {
   const { token } = useParams();
   const [patient, setPatient] = useState<PatientInfo | null>(null);
   const [phases, setPhases] = useState<PhaseInfo[]>([]);
@@ -41,13 +41,14 @@ export default function JourneyView() {
   const [searchQuery, setSearchQuery] = useState('');
   const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null);
 
-  useEffect(() => { if (token) loadJourney(token); }, [token]);
+  useEffect(() => { if (token) loadJourney(token); }, [token, shareType]);
 
   const loadJourney = async (shareToken: string) => {
     try {
       const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
       const baseUrl = import.meta.env.VITE_SUPABASE_URL || `https://${projectId}.supabase.co`;
-      const res = await fetch(`${baseUrl}/functions/v1/get-shared-report?token=${encodeURIComponent(shareToken)}&type=journey`);
+      const resolvedType = shareType || 'journey';
+      const res = await fetch(`${baseUrl}/functions/v1/get-shared-report?token=${encodeURIComponent(shareToken)}&type=${resolvedType}`);
       
       if (res.ok) {
         const data = await res.json();
@@ -64,6 +65,30 @@ export default function JourneyView() {
       }
     } catch {
       // Fallback to direct query
+    }
+
+    // Fallback: direct Supabase query (authenticated users)
+    if (shareType === 'phase') {
+      const { data: phaseData, error: phErr } = await supabase.from('phases').select('*').eq('share_token', shareToken).single();
+      if (phErr || !phaseData) { setError('Phase not found.'); setLoading(false); return; }
+      const { data: patientData } = await supabase.from('patients').select('patient_name, patient_id_label').eq('id', phaseData.patient_id).single();
+      setPatient(patientData || { patient_name: 'Patient', patient_id_label: null });
+      setPhases([{ id: phaseData.id, phase_name: phaseData.phase_name, phase_order: phaseData.phase_order }]);
+      setOpenPhases(new Set([phaseData.id]));
+      const { data: planData } = await supabase.from('treatment_plans').select('*').eq('phase_id', phaseData.id).order('sort_order');
+      setPlans(planData || []);
+      setOpenPlans(new Set((planData || []).map(p => p.id)));
+      if (planData && planData.length > 0) {
+        const planIds = planData.map(p => p.id);
+        const [{ data: sectionData }, { data: remarkData }] = await Promise.all([
+          supabase.from('plan_sections').select('*').in('plan_id', planIds).order('sort_order'),
+          supabase.from('plan_remarks').select('*').in('plan_id', planIds).order('created_at'),
+        ]);
+        setSections(sectionData || []);
+        setRemarks(remarkData || []);
+      }
+      setLoading(false);
+      return;
     }
 
     const { data: patientData, error: pErr } = await supabase.from('patients').select('*').eq('share_token', shareToken).single();
@@ -281,7 +306,7 @@ export default function JourneyView() {
               {totalPlans} plan{totalPlans !== 1 ? 's' : ''} across {phases.length} phase{phases.length !== 1 ? 's' : ''}
             </Badge>
           </div>
-          <p className="mt-1 text-sm text-primary-foreground/70">Treatment Journey</p>
+          <p className="mt-1 text-sm text-primary-foreground/70">{shareType === 'phase' ? `Phase: ${phases[0]?.phase_name || 'Treatment Phase'}` : 'Treatment Journey'}</p>
         </div>
       </header>
 

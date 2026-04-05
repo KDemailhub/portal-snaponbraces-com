@@ -176,11 +176,12 @@ export default function ClientDashboard() {
     });
   };
 
-  const copyLink = (token: string, type: 'journey' | 'report', e?: React.MouseEvent) => {
+  const copyLink = (token: string, type: 'journey' | 'report' | 'phase', e?: React.MouseEvent) => {
     e?.stopPropagation();
-    const path = type === 'journey' ? 'journey' : 'report';
+    const path = type === 'journey' ? 'journey' : type === 'phase' ? 'phase' : 'report';
     navigator.clipboard.writeText(`${SHARE_BASE_URL}/${path}/${token}`);
-    toast.success(`${type === 'journey' ? 'Journey' : 'Report'} link copied!`);
+    const label = type === 'journey' ? 'Journey' : type === 'phase' ? 'Phase' : 'Report';
+    toast.success(`${label} link copied!`);
   };
 
   const filteredPatients = useMemo(() => {
@@ -435,7 +436,7 @@ export default function ClientDashboard() {
                                 <div className="flex items-center justify-between">
                                   <span className="text-xs font-medium text-muted-foreground">{phase.phase_name}</span>
                                   {phase.share_token && (
-                                    <Button variant="ghost" size="icon" className="h-6 w-6" onClick={e => { e.stopPropagation(); copyLink(phase.share_token!, 'journey', e); }} title="Copy phase link">
+                                    <Button variant="ghost" size="icon" className="h-6 w-6" onClick={e => { e.stopPropagation(); copyLink(phase.share_token!, 'phase', e); }} title="Copy phase link">
                                       <Link2 className="w-3 h-3" />
                                     </Button>
                                   )}
