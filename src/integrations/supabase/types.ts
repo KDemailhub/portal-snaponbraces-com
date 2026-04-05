@@ -1026,6 +1026,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      can_access_patient: {
+        Args: { _patient_id: string; _user_id: string }
+        Returns: boolean
+      }
+      can_access_plan: {
+        Args: { _phase_id: string; _user_id: string }
+        Returns: boolean
+      }
+      can_access_plan_by_id: {
+        Args: { _plan_id: string; _user_id: string }
+        Returns: boolean
+      }
       has_role: { Args: { _role: string; _user_id: string }; Returns: boolean }
     }
     Enums: {
