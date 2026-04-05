@@ -41,7 +41,7 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
   const [searchQuery, setSearchQuery] = useState('');
   const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null);
 
-  useEffect(() => { if (token) loadJourney(token); }, [token]);
+  useEffect(() => { if (token) loadJourney(token); }, [token, shareType]);
 
   const loadJourney = async (shareToken: string) => {
     try {
