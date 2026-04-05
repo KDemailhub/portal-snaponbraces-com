@@ -26,7 +26,7 @@ const TAB_LABELS: Record<string, string> = {
   images: 'Images', video: 'Video', audio: 'Audio', remarks: 'Remarks',
 };
 
-export default function JourneyView() {
+export default function JourneyView({ shareType }: { shareType?: 'journey' | 'phase' } = {}) {
   const { token } = useParams();
   const [patient, setPatient] = useState<PatientInfo | null>(null);
   const [phases, setPhases] = useState<PhaseInfo[]>([]);
