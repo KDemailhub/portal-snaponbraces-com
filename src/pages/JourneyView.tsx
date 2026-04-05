@@ -47,7 +47,8 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
     try {
       const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
       const baseUrl = import.meta.env.VITE_SUPABASE_URL || `https://${projectId}.supabase.co`;
-      const res = await fetch(`${baseUrl}/functions/v1/get-shared-report?token=${encodeURIComponent(shareToken)}&type=journey`);
+      const resolvedType = shareType || 'journey';
+      const res = await fetch(`${baseUrl}/functions/v1/get-shared-report?token=${encodeURIComponent(shareToken)}&type=${resolvedType}`);
       
       if (res.ok) {
         const data = await res.json();
