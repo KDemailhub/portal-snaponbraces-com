@@ -288,7 +288,7 @@ export default function Dashboard() {
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium">{phase.phase_name}</span>
                 {phase.share_token && (
-                  <Button variant="ghost" size="icon" className="h-6 w-6" onClick={e => { e.stopPropagation(); copyLink(phase.share_token!, 'journey', e); }} title="Copy phase link">
+                  <Button variant="ghost" size="icon" className="h-6 w-6" onClick={e => { e.stopPropagation(); copyLink(phase.share_token!, 'phase', e); }} title="Copy phase link">
                     <Link2 className="w-3 h-3" />
                   </Button>
                 )}
