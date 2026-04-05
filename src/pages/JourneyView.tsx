@@ -306,7 +306,7 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
               {totalPlans} plan{totalPlans !== 1 ? 's' : ''} across {phases.length} phase{phases.length !== 1 ? 's' : ''}
             </Badge>
           </div>
-          <p className="mt-1 text-sm text-primary-foreground/70">Treatment Journey</p>
+          <p className="mt-1 text-sm text-primary-foreground/70">{shareType === 'phase' ? `Phase: ${phases[0]?.phase_name || 'Treatment Phase'}` : 'Treatment Journey'}</p>
         </div>
       </header>
 
