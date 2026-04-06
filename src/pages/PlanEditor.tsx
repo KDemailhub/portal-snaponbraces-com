@@ -1453,10 +1453,17 @@ export default function PlanEditor() {
         <Collapsible open={openSections.videos}>
           <Card>
             <SectionHeader sectionKey="videos" icon={<Video className="w-4 h-4 text-chart-5" />} title="Videos" count={videoSections.length}>
-              <label className="cursor-pointer">
-                <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />Upload</Badge>
-                <input type="file" accept="video/*" className="hidden" onChange={handleVideoUpload} />
-              </label>
+              <div className="flex gap-1">
+                <label className="cursor-pointer">
+                  <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />Upload</Badge>
+                  <input type="file" accept="video/*" className="hidden" onChange={handleVideoUpload} />
+                </label>
+                {isEditing && (
+                  <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent" onClick={e => { e.stopPropagation(); setAssetPickerTarget('video'); setAssetPickerOpen(true); }}>
+                    <Library className="w-3 h-3 mr-1" />Library
+                  </Badge>
+                )}
+              </div>
             </SectionHeader>
             <CollapsibleContent>
               <CardContent className="pt-0 space-y-3">
@@ -1479,11 +1486,19 @@ export default function PlanEditor() {
                   </div>
                 ))}
                 {videoSections.length === 0 && (
-                  <label className="cursor-pointer flex flex-col items-center gap-2 p-6 rounded-lg border border-dashed border-border hover:border-primary/50 transition-colors">
+                  <div className="flex flex-col items-center gap-2 p-6 rounded-lg border border-dashed border-border">
                     <Video className="w-6 h-6 text-muted-foreground" />
-                    <span className="text-xs text-muted-foreground">Click to upload video</span>
-                    <input type="file" accept="video/*" className="hidden" onChange={handleVideoUpload} />
-                  </label>
+                    <span className="text-xs text-muted-foreground">Upload video or pick from library</span>
+                    <div className="flex gap-2">
+                      <label className="cursor-pointer">
+                        <Button variant="outline" size="sm" className="text-xs" asChild><span><Upload className="w-3 h-3 mr-1" />Upload</span></Button>
+                        <input type="file" accept="video/*" className="hidden" onChange={handleVideoUpload} />
+                      </label>
+                      <Button variant="outline" size="sm" className="text-xs" onClick={() => { setAssetPickerTarget('video'); setAssetPickerOpen(true); }}>
+                        <Library className="w-3 h-3 mr-1" />Library
+                      </Button>
+                    </div>
+                  </div>
                 )}
               </CardContent>
             </CollapsibleContent>
