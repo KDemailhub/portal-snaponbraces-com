@@ -157,6 +157,8 @@ export default function PresetForms() {
   const subjectRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const [lastFocused, setLastFocused] = useState<'subject' | 'body'>('body');
+  const [emailTestTarget, setEmailTestTarget] = useState('');
+  const [sendingEmailTest, setSendingEmailTest] = useState(false);
 
   useEffect(() => {
     supabase.from('presets').select('*').order('name').then(({ data }) => {
