@@ -39,6 +39,9 @@ interface PatientRow {
   patient_age: number | null;
   patient_sex: string | null;
   archived_at: string | null;
+  primary_user_id: string | null;
+  secondary_user_id: string | null;
+  user_id: string | null;
 }
 
 interface PhaseRow {
@@ -80,6 +83,7 @@ export default function Dashboard() {
   const [outstandingInvoiceCount, setOutstandingInvoiceCount] = useState(0);
   const [dueThisWeekCount, setDueThisWeekCount] = useState(0);
   const [activityLogs, setActivityLogs] = useState<{ id: string; action: string; target_name: string; user_name: string; created_at: string; details: string }[]>([]);
+  const [profileMap, setProfileMap] = useState<Record<string, string>>({});
 
   // Delete confirmation dialog
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -87,7 +91,37 @@ export default function Dashboard() {
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [isPermanentDelete, setIsPermanentDelete] = useState(false);
 
+  // Fetch profiles for user name display
+  useEffect(() => {
+    supabase.from('profiles').select('user_id, display_name, email').then(({ data }) => {
+      if (data) {
+        const map: Record<string, string> = {};
+        data.forEach(p => { map[p.user_id] = p.display_name || p.email || ''; });
+        setProfileMap(map);
+      }
+    });
+  }, []);
+
   useEffect(() => { if (!scopeLoading) fetchData(); }, [scopeLoading, isAdmin]);
+
+  // Real-time subscriptions for dashboard auto-refresh
+  useEffect(() => {
+    if (!user) return;
+    const channel = supabase
+      .channel('dashboard-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'patients' }, () => fetchData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'phases' }, () => fetchData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'treatment_plans' }, () => fetchData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'case_requests' }, () => fetchData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'invoices' }, () => fetchData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'communications' }, () => fetchData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'plan_remarks' }, () => fetchData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, () => fetchData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'audit_logs' }, () => fetchData())
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, [user]);
 
   const fetchData = async () => {
     const { data: patientData, error } = await supabase
@@ -350,6 +384,19 @@ export default function Dashboard() {
             {p.clinic_name && <span className="bg-muted px-1.5 py-0.5 rounded">{p.clinic_name}</span>}
             {p.lab_name && <span className="bg-muted px-1.5 py-0.5 rounded">{p.lab_name}</span>}
           </div>
+          {isAdmin && (p.primary_user_id || p.secondary_user_id || p.user_id) && (
+            <div className="flex flex-wrap gap-1 text-[10px]">
+              {p.primary_user_id && profileMap[p.primary_user_id] && (
+                <span className="bg-primary/10 text-primary px-1.5 py-0.5 rounded">👤 {profileMap[p.primary_user_id]}</span>
+              )}
+              {p.secondary_user_id && profileMap[p.secondary_user_id] && p.secondary_user_id !== p.primary_user_id && (
+                <span className="bg-accent px-1.5 py-0.5 rounded">👥 {profileMap[p.secondary_user_id]}</span>
+              )}
+              {p.user_id && profileMap[p.user_id] && p.user_id !== p.primary_user_id && p.user_id !== p.secondary_user_id && (
+                <span className="bg-muted px-1.5 py-0.5 rounded">🔧 {profileMap[p.user_id]}</span>
+              )}
+            </div>
+          )}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
               <Badge variant="secondary" className="text-xs">{phaseCount} phase{phaseCount !== 1 ? 's' : ''}</Badge>
@@ -622,6 +669,7 @@ export default function Dashboard() {
                         <th className="text-left py-2 px-3 font-medium text-muted-foreground hidden md:table-cell">Doctor</th>
                         <th className="text-left py-2 px-3 font-medium text-muted-foreground hidden lg:table-cell">Clinic</th>
                         <th className="text-left py-2 px-3 font-medium text-muted-foreground hidden lg:table-cell">Lab</th>
+                        {isAdmin && <th className="text-left py-2 px-3 font-medium text-muted-foreground hidden xl:table-cell">Assigned To</th>}
                         <th className="text-center py-2 px-3 font-medium text-muted-foreground">Phases</th>
                         <th className="text-center py-2 px-3 font-medium text-muted-foreground">Status</th>
                         <th className="text-right py-2 px-3 font-medium text-muted-foreground hidden sm:table-cell">Date</th>
@@ -646,6 +694,11 @@ export default function Dashboard() {
                             <td className="py-2 px-3 text-muted-foreground hidden md:table-cell">{p.doctor_name || '—'}</td>
                             <td className="py-2 px-3 text-muted-foreground hidden lg:table-cell">{p.clinic_name || '—'}</td>
                             <td className="py-2 px-3 text-muted-foreground hidden lg:table-cell">{p.lab_name || '—'}</td>
+                            {isAdmin && (
+                              <td className="py-2 px-3 text-muted-foreground text-xs hidden xl:table-cell">
+                                {p.primary_user_id && profileMap[p.primary_user_id] ? profileMap[p.primary_user_id] : p.user_id && profileMap[p.user_id] ? profileMap[p.user_id] : '—'}
+                              </td>
+                            )}
                             <td className="py-2 px-3 text-center">{phaseCount}</td>
                             <td className="py-2 px-3 text-center">
                               <Badge variant={latestStatus === 'published' ? 'default' : 'outline'} className="text-xs">{latestStatus}</Badge>
@@ -682,7 +735,7 @@ export default function Dashboard() {
                           </tr>
                           {!isArchived && expandedCases.has(p.id) && (
                             <tr>
-                              <td colSpan={8} className="bg-muted/20 py-0">
+                              <td colSpan={isAdmin ? 10 : 8} className="bg-muted/20 py-0">
                                 {renderExpandedPhases(p.id)}
                               </td>
                             </tr>

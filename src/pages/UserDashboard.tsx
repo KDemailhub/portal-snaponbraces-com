@@ -144,6 +144,23 @@ export default function UserDashboard() {
     toast.success('Remark added');
     setNewRemarkText(prev => ({ ...prev, [planId]: '' }));
     setPlans(prev => prev.map(p => p.id === planId ? { ...p, remarks_count: (p.remarks_count || 0) + 1 } : p));
+
+    // Send notification to linked users
+    const plan = plans.find(p => p.id === planId);
+    if (plan) {
+      const { sendNotification } = await import('@/lib/notifications');
+      await sendNotification({
+        eventType: 'new_remark',
+        patientId: plan.patient_id,
+        placeholders: {
+          patient_name: plan.patient_name || '',
+          plan_name: plan.plan_name || '',
+          remark_text: text.substring(0, 100),
+          user_name: user.email || '',
+        },
+        link: `/patient/${plan.patient_id}`,
+      });
+    }
   };
 
   const handleStatusChange = (planId: string, newStatus: string) => {

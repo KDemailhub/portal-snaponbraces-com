@@ -537,6 +537,20 @@ export default function PatientDetail() {
           related_type: 'plan',
           related_id: planId
         });
+
+        // Send notification to all linked users on this patient
+        const { sendNotification } = await import('@/lib/notifications');
+        await sendNotification({
+          eventType: 'new_remark',
+          patientId: patient.id,
+          placeholders: {
+            patient_name: patient.patient_name,
+            plan_name: plan?.plan_name || '',
+            remark_text: text.substring(0, 100),
+            user_name: displayName,
+          },
+          link: `/patient/${patient.id}`,
+        });
       }
     }
   };
