@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
@@ -14,12 +14,10 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { Checkbox } from '@/components/ui/checkbox';
 import { useRelationalNav } from '@/hooks/useRelationalNav';
 import { formatDistanceToNow } from 'date-fns';
-import { MessageSquare, Search, Plus } from 'lucide-react';
+import { MessageSquare, Search, Plus, X } from 'lucide-react';
 
 interface ConversationItem {
   case_id: string | null;
@@ -32,6 +30,13 @@ interface ConversationItem {
   unread_count: number;
   subject?: string;
   isDirect?: boolean;
+}
+
+interface ProfileItem {
+  user_id: string;
+  display_name: string | null;
+  email: string | null;
+  badge?: string;
 }
 
 export default function Messages() {
@@ -51,18 +56,37 @@ export default function Messages() {
   const [newMsgOpen, setNewMsgOpen] = useState(false);
   const [newMsgSubject, setNewMsgSubject] = useState('');
   const [newMsgContent, setNewMsgContent] = useState('');
-  const [newMsgRecipients, setNewMsgRecipients] = useState<string[]>([]);
-  const [allProfiles, setAllProfiles] = useState<{ user_id: string; display_name: string | null; email: string | null }[]>([]);
+  const [newMsgRecipients, setNewMsgRecipients] = useState<ProfileItem[]>([]);
+  const [allProfiles, setAllProfiles] = useState<ProfileItem[]>([]);
+  const [recipientSearch, setRecipientSearch] = useState('');
+  const [showRecipientDropdown, setShowRecipientDropdown] = useState(false);
   const [sending, setSending] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!scopeLoading) {
       fetchConversations();
-      supabase.from('profiles').select('user_id, display_name, email').then(({ data }) => {
-        setAllProfiles((data || []).filter(p => p.user_id !== user?.id));
-      });
+      loadProfiles();
     }
   }, [scopeLoading]);
+
+  const loadProfiles = async () => {
+    const [{ data: profiles }, { data: assignments }] = await Promise.all([
+      supabase.from('profiles').select('user_id, display_name, email'),
+      supabase.from('user_assignments').select('user_id, assignment_type, assignment_value'),
+    ]);
+    const assignMap = new Map<string, string>();
+    (assignments || []).forEach(a => {
+      const existing = assignMap.get(a.user_id);
+      const badge = `${a.assignment_type}: ${a.assignment_value}`;
+      assignMap.set(a.user_id, existing ? `${existing}, ${badge}` : badge);
+    });
+    setAllProfiles(
+      (profiles || [])
+        .filter(p => p.user_id !== user?.id)
+        .map(p => ({ ...p, badge: assignMap.get(p.user_id) || '' }))
+    );
+  };
 
   const fetchConversations = async () => {
     const { data: comms } = await supabase
@@ -73,90 +97,69 @@ export default function Messages() {
 
     if (!comms) { setLoading(false); return; }
 
-    // Separate project-linked and direct messages
     const projectComms = comms.filter(c => c.case_id);
     const directComms = comms.filter(c => !c.case_id);
 
-    // Project conversations
     const caseIds = [...new Set(projectComms.map(c => c.case_id!))];
     const { data: patients } = caseIds.length > 0
       ? await supabase.from('patients').select('id, patient_name, clinic_name, doctor_name, lab_name, company_name, user_id, primary_user_id, secondary_user_id').in('id', caseIds)
       : { data: [] };
-    
+
     const scopedPatients = scopeAdmin ? (patients || []) : (patients || []).filter(p => canAccessPatient(p));
     const scopedPatientIds = new Set(scopedPatients.map(p => p.id));
     const patientMap: Record<string, string> = {};
     scopedPatients.forEach(p => { patientMap[p.id] = p.patient_name; });
-    
-    const scopedProjectComms = projectComms.filter(c => scopedPatientIds.has(c.case_id!));
 
+    const scopedProjectComms = projectComms.filter(c => scopedPatientIds.has(c.case_id!));
     const convMap = new Map<string, ConversationItem>();
 
-    // Build project conversations
     scopedProjectComms.forEach(c => {
       const key = `${c.case_id}-${c.related_id || 'case'}`;
       if (!convMap.has(key)) {
         convMap.set(key, {
-          case_id: c.case_id,
-          patient_name: patientMap[c.case_id!] || 'Unknown',
-          related_type: c.related_type || 'case',
-          related_id: c.related_id || c.case_id!,
-          last_message: c.content || '',
-          last_at: c.created_at,
-          unread: false,
-          unread_count: 0,
+          case_id: c.case_id, patient_name: patientMap[c.case_id!] || 'Unknown',
+          related_type: c.related_type || 'case', related_id: c.related_id || c.case_id!,
+          last_message: c.content || '', last_at: c.created_at, unread: false, unread_count: 0,
         });
       }
     });
 
-    // Build direct conversations (grouped by subject)
     const directMap = new Map<string, ConversationItem>();
     directComms.forEach(c => {
       const key = `direct-${c.subject || 'no-subject'}-${c.created_at.slice(0, 10)}`;
       if (!directMap.has(key)) {
         directMap.set(key, {
-          case_id: null,
-          patient_name: c.subject || 'Direct Message',
-          related_type: 'direct',
-          related_id: key,
-          last_message: c.content || '',
-          last_at: c.created_at,
-          unread: false,
-          unread_count: 0,
-          subject: c.subject || '',
-          isDirect: true,
+          case_id: null, patient_name: c.subject || 'Direct Message',
+          related_type: 'direct', related_id: key,
+          last_message: c.content || '', last_at: c.created_at,
+          unread: false, unread_count: 0, subject: c.subject || '', isDirect: true,
         });
       }
     });
 
-    // Load read state
     const allConvs = [...convMap.values()];
-    const directConvs = [...directMap.values()];
+    const directConvsList = [...directMap.values()];
     try {
       const stored = localStorage.getItem(`msg_read_${user?.id}`);
       if (stored) {
         const parsed = JSON.parse(stored) as Record<string, string>;
-        const markUnread = (conv: ConversationItem, key: string, commsForKey: any[]) => {
+        allConvs.forEach(conv => {
+          const key = `${conv.case_id}-${conv.related_id}`;
+          const commsForKey = scopedProjectComms.filter(c => `${c.case_id}-${c.related_id || 'case'}` === key);
           if (parsed[key]) {
             const unreadMsgs = commsForKey.filter(c => new Date(c.created_at) > new Date(parsed[key]));
             conv.unread_count = unreadMsgs.length;
             conv.unread = unreadMsgs.length > 0;
           } else {
-            conv.unread = true;
-            conv.unread_count = commsForKey.length;
+            conv.unread = true; conv.unread_count = commsForKey.length;
           }
-        };
-        allConvs.forEach(conv => {
-          const key = `${conv.case_id}-${conv.related_id}`;
-          const commsForKey = scopedProjectComms.filter(c => `${c.case_id}-${c.related_id || 'case'}` === key);
-          markUnread(conv, key, commsForKey);
         });
       } else {
         allConvs.forEach(conv => { conv.unread = true; conv.unread_count = 1; });
       }
     } catch { /* ignore */ }
-    
-    setConversations([...allConvs, ...directConvs]);
+
+    setConversations([...allConvs, ...directConvsList]);
     setLoading(false);
   };
 
@@ -168,8 +171,8 @@ export default function Messages() {
       parsed[key] = new Date().toISOString();
       localStorage.setItem(`msg_read_${user?.id}`, JSON.stringify(parsed));
     } catch { /* ignore */ }
-    setConversations(prev => prev.map(c => 
-      c.case_id === conv.case_id && c.related_id === conv.related_id 
+    setConversations(prev => prev.map(c =>
+      c.case_id === conv.case_id && c.related_id === conv.related_id
         ? { ...c, unread: false, unread_count: 0 } : c
     ));
   };
@@ -179,36 +182,38 @@ export default function Messages() {
     setSending(true);
     try {
       await supabase.from('communications').insert({
-        case_id: null,
-        sender_id: user.id,
-        content: newMsgContent.trim(),
-        type: 'external',
-        subject: newMsgSubject.trim(),
-        recipient_ids: newMsgRecipients as any,
-        related_type: 'direct',
-        related_id: null,
+        case_id: null, sender_id: user.id, content: newMsgContent.trim(),
+        type: 'external', subject: newMsgSubject.trim(),
+        recipient_ids: newMsgRecipients.map(r => r.user_id) as any,
+        related_type: 'direct', related_id: null,
       });
       toast.success('Message sent');
-      setNewMsgOpen(false);
-      setNewMsgSubject('');
-      setNewMsgContent('');
-      setNewMsgRecipients([]);
+      setNewMsgOpen(false); setNewMsgSubject(''); setNewMsgContent('');
+      setNewMsgRecipients([]); setRecipientSearch('');
       fetchConversations();
-    } catch {
-      toast.error('Failed to send');
-    } finally {
-      setSending(false);
+    } catch { toast.error('Failed to send'); }
+    finally { setSending(false); }
+  };
+
+  const addRecipient = (profile: ProfileItem) => {
+    if (!newMsgRecipients.find(r => r.user_id === profile.user_id)) {
+      setNewMsgRecipients(prev => [...prev, profile]);
     }
+    setRecipientSearch('');
+    setShowRecipientDropdown(false);
+    searchInputRef.current?.focus();
   };
 
-  const toggleRecipient = (id: string) => {
-    setNewMsgRecipients(prev => prev.includes(id) ? prev.filter(r => r !== id) : [...prev, id]);
+  const removeRecipient = (userId: string) => {
+    setNewMsgRecipients(prev => prev.filter(r => r.user_id !== userId));
   };
 
-  // Filter recipients: non-admin can only message admin users
-  const availableRecipients = isAdmin
-    ? allProfiles
-    : allProfiles; // RLS will handle access; we show all profiles for selection
+  const filteredProfiles = allProfiles.filter(p => {
+    if (newMsgRecipients.find(r => r.user_id === p.user_id)) return false;
+    if (!recipientSearch) return true;
+    const q = recipientSearch.toLowerCase();
+    return (p.display_name?.toLowerCase().includes(q) || p.email?.toLowerCase().includes(q) || p.badge?.toLowerCase().includes(q));
+  });
 
   const projectConvs = conversations.filter(c => !c.isDirect);
   const directConvs = conversations.filter(c => c.isDirect);
@@ -231,12 +236,8 @@ export default function Messages() {
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-4">
           <Tabs value={activeTab} onValueChange={setActiveTab}>
             <TabsList>
-              <TabsTrigger value="project" className="text-xs">
-                Project ({projectConvs.length})
-              </TabsTrigger>
-              <TabsTrigger value="direct" className="text-xs">
-                Direct ({directConvs.length})
-              </TabsTrigger>
+              <TabsTrigger value="project" className="text-xs">Project ({projectConvs.length})</TabsTrigger>
+              <TabsTrigger value="direct" className="text-xs">Direct ({directConvs.length})</TabsTrigger>
             </TabsList>
           </Tabs>
           <Tabs value={filter} onValueChange={setFilter}>
@@ -263,23 +264,14 @@ export default function Messages() {
             {loading ? (
               <p className="text-sm text-muted-foreground text-center py-10">Loading...</p>
             ) : filteredConversations.length === 0 ? (
-              <Card>
-                <CardContent className="p-8 text-center">
-                  <MessageSquare className="w-10 h-10 text-muted-foreground mx-auto mb-2" />
-                  <p className="text-sm text-muted-foreground">No messages yet</p>
-                </CardContent>
-              </Card>
+              <Card><CardContent className="p-8 text-center">
+                <MessageSquare className="w-10 h-10 text-muted-foreground mx-auto mb-2" />
+                <p className="text-sm text-muted-foreground">No messages yet</p>
+              </CardContent></Card>
             ) : (
               filteredConversations.map((conv, i) => (
                 <Card key={i} className={`cursor-pointer hover:shadow-md transition-shadow ${selected?.related_id === conv.related_id ? 'ring-2 ring-primary' : ''} ${conv.unread ? 'border-primary/40' : ''}`}
-                  onClick={() => {
-                    markAsRead(conv);
-                    if (isMobile && conv.case_id) {
-                      navigate(`/patient/${conv.case_id}`);
-                    } else {
-                      setSelected(conv);
-                    }
-                  }}>
+                  onClick={() => { markAsRead(conv); if (isMobile && conv.case_id) navigate(`/patient/${conv.case_id}`); else setSelected(conv); }}>
                   <CardContent className="p-3">
                     <div className="flex items-center justify-between">
                       <div className="min-w-0 flex-1">
@@ -287,9 +279,7 @@ export default function Messages() {
                           {conv.unread && <span className="w-2 h-2 rounded-full bg-primary shrink-0" />}
                           <span className={`text-sm truncate ${conv.unread ? 'font-bold' : 'font-medium'}`}>{conv.patient_name}</span>
                           <Badge variant="outline" className="text-[9px] shrink-0">{conv.isDirect ? 'Direct' : conv.related_type}</Badge>
-                          {conv.unread_count > 0 && (
-                            <span className="bg-destructive text-destructive-foreground text-[9px] rounded-full px-1.5 shrink-0">{conv.unread_count}</span>
-                          )}
+                          {conv.unread_count > 0 && <span className="bg-destructive text-destructive-foreground text-[9px] rounded-full px-1.5 shrink-0">{conv.unread_count}</span>}
                         </div>
                         {conv.subject && <p className="text-[10px] text-muted-foreground truncate">📌 {conv.subject}</p>}
                         <p className={`text-xs truncate mt-0.5 ${conv.unread ? 'text-foreground' : 'text-muted-foreground'}`}>{conv.last_message}</p>
@@ -306,30 +296,28 @@ export default function Messages() {
 
           {selected && (
             <div className={`${isMobile ? 'col-span-1' : 'md:col-span-2'}`}>
-              <Card>
-                <CardContent className="p-0">
-                  <div className="p-3 border-b border-border/50 flex items-center justify-between">
-                    {selected.case_id ? (
-                      <Badge variant="outline" className="cursor-pointer hover:bg-accent" onClick={() => openPreview('patient', selected.case_id!)}>
-                        👤 {selected.patient_name}
-                      </Badge>
-                    ) : (
-                      <Badge variant="secondary">📌 {selected.subject || 'Direct Message'}</Badge>
-                    )}
-                    <button className="text-xs text-muted-foreground md:hidden" onClick={() => setSelected(null)}>← Back</button>
-                  </div>
+              <Card><CardContent className="p-0">
+                <div className="p-3 border-b border-border/50 flex items-center justify-between">
                   {selected.case_id ? (
-                    <CommunicationHub caseId={selected.case_id} relatedType={selected.related_type as any} relatedId={selected.related_id} />
+                    <Badge variant="outline" className="cursor-pointer hover:bg-accent" onClick={() => openPreview('patient', selected.case_id!)}>
+                      👤 {selected.patient_name}
+                    </Badge>
                   ) : (
-                    <CommunicationHub caseId="" relatedType="direct" relatedId={selected.related_id} subject={selected.subject} />
+                    <Badge variant="secondary">📌 {selected.subject || 'Direct Message'}</Badge>
                   )}
-                </CardContent>
-              </Card>
+                  <button className="text-xs text-muted-foreground md:hidden" onClick={() => setSelected(null)}>← Back</button>
+                </div>
+                {selected.case_id ? (
+                  <CommunicationHub caseId={selected.case_id} relatedType={selected.related_type as any} relatedId={selected.related_id} />
+                ) : (
+                  <CommunicationHub caseId="" relatedType="direct" relatedId={selected.related_id} subject={selected.subject} />
+                )}
+              </CardContent></Card>
             </div>
           )}
         </div>
 
-        {/* New Message Dialog */}
+        {/* New Message Dialog with Live Search */}
         <Dialog open={newMsgOpen} onOpenChange={setNewMsgOpen}>
           <DialogContent className="max-w-md">
             <DialogHeader><DialogTitle className="text-sm">New Direct Message</DialogTitle></DialogHeader>
@@ -340,16 +328,46 @@ export default function Messages() {
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">Recipients</Label>
-                <div className="max-h-32 overflow-y-auto border rounded-md p-2 space-y-1">
-                  {availableRecipients.map(p => (
-                    <label key={p.user_id} className="flex items-center gap-2 text-xs cursor-pointer hover:bg-accent/50 p-1 rounded">
-                      <Checkbox
-                        checked={newMsgRecipients.includes(p.user_id)}
-                        onCheckedChange={() => toggleRecipient(p.user_id)}
-                      />
-                      <span>{p.display_name || p.email || p.user_id.slice(0, 8)}</span>
-                    </label>
-                  ))}
+                {/* Selected chips */}
+                {newMsgRecipients.length > 0 && (
+                  <div className="flex flex-wrap gap-1 mb-1">
+                    {newMsgRecipients.map(r => (
+                      <Badge key={r.user_id} variant="secondary" className="gap-1 pr-1 text-xs">
+                        {r.display_name || r.email || r.user_id.slice(0, 8)}
+                        <button onClick={() => removeRecipient(r.user_id)} className="hover:text-destructive ml-0.5">
+                          <X className="w-3 h-3" />
+                        </button>
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+                {/* Search input */}
+                <div className="relative">
+                  <Input
+                    ref={searchInputRef}
+                    value={recipientSearch}
+                    onChange={e => { setRecipientSearch(e.target.value); setShowRecipientDropdown(true); }}
+                    onFocus={() => setShowRecipientDropdown(true)}
+                    placeholder="Search by name, email, company..."
+                    className="h-8 text-xs"
+                  />
+                  {showRecipientDropdown && filteredProfiles.length > 0 && (
+                    <div className="absolute z-50 w-full mt-1 bg-popover border border-border rounded-md shadow-lg max-h-40 overflow-y-auto">
+                      {filteredProfiles.map(p => (
+                        <button
+                          key={p.user_id}
+                          className="w-full text-left px-3 py-2 hover:bg-accent/50 text-xs flex items-center justify-between gap-2"
+                          onClick={() => addRecipient(p)}
+                        >
+                          <div className="min-w-0">
+                            <div className="font-medium truncate">{p.display_name || p.email || p.user_id.slice(0, 8)}</div>
+                            {p.email && <div className="text-muted-foreground text-[10px] truncate">{p.email}</div>}
+                          </div>
+                          {p.badge && <Badge variant="outline" className="text-[9px] shrink-0 capitalize">{p.badge}</Badge>}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
               <div className="space-y-1">
