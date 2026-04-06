@@ -1094,6 +1094,13 @@ export default function PlanEditor() {
                     <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />Combined CSV</Badge>
                     <input type="file" accept=".csv,.txt" className="hidden" onChange={handleCombinedCSVUpload} />
                   </label>
+                  <label className="cursor-pointer">
+                    <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent border-primary/40 text-primary">
+                      {aiParsing ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Sparkles className="w-3 h-3 mr-1" />}
+                      {aiParsing ? 'Parsing...' : 'AI Parse'}
+                    </Badge>
+                    <input type="file" accept="image/*,.pdf" className="hidden" onChange={handleAiParse} disabled={aiParsing} />
+                  </label>
                   <span className="text-xs text-muted-foreground">or upload individual CSVs below</span>
                 </div>
               </div>

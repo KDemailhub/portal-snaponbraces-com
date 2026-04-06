@@ -295,6 +295,18 @@ export default function PresetForms() {
         { name: 'Crown Zirconia', category: 'item', ...base, fee_usd: 6000, unit_price: 6000, unit: 'per tooth' },
         { name: 'Implant Guide', category: 'item', ...base, fee_usd: 8000, unit_price: 8000, unit: 'per guide' },
         { name: 'Splint / Night Guard', category: 'item', ...base, fee_usd: 4000, unit_price: 4000, unit: 'per unit' },
+        { name: 'Refinement Fee', category: 'fee', ...base, fee_usd: 5000, unit_price: 5000, unit: 'per refinement' },
+        { name: 'Rush / Priority Fee', category: 'fee', ...base, fee_usd: 3000, unit_price: 3000, unit: 'per case' },
+        { name: 'Shipping (Domestic)', category: 'fee', ...base, fee_usd: 500, unit_price: 500, unit: 'per shipment' },
+        { name: 'Shipping (International)', category: 'fee', ...base, fee_usd: 2500, unit_price: 2500, unit: 'per shipment' },
+        { name: 'Design Fee', category: 'fee', ...base, fee_usd: 2000, unit_price: 2000, unit: 'per case' },
+        { name: 'Remake Fee', category: 'fee', ...base, fee_usd: 3000, unit_price: 3000, unit: 'per unit' },
+        { name: 'Denture (Full)', category: 'item', ...base, fee_usd: 15000, unit_price: 15000, unit: 'per arch' },
+        { name: 'Denture (Partial)', category: 'item', ...base, fee_usd: 8000, unit_price: 8000, unit: 'per arch' },
+        { name: 'Veneer (Porcelain)', category: 'item', ...base, fee_usd: 7000, unit_price: 7000, unit: 'per tooth' },
+        { name: 'Nightguard / TMJ Splint', category: 'item', ...base, fee_usd: 5000, unit_price: 5000, unit: 'per unit' },
+        { name: 'Model Trimming', category: 'item', ...base, fee_usd: 1000, unit_price: 1000, unit: 'per model' },
+        { name: 'Wax-up / Mock-up', category: 'item', ...base, fee_usd: 3000, unit_price: 3000, unit: 'per case' },
       ];
 
       await supabase.from('presets').insert(feePresets as any);
@@ -302,13 +314,20 @@ export default function PresetForms() {
       // 5. Tax & Discount Presets
       const taxPresets = [
         { name: 'GST 18% (Cosmetic)', category: 'tax', ...base, tax_rate: 18 },
+        { name: 'GST 12% (Medical Devices)', category: 'tax', ...base, tax_rate: 12 },
         { name: 'GST 5% (Prosthetics)', category: 'tax', ...base, tax_rate: 5 },
         { name: 'GST 0% (Basic Dental)', category: 'tax', ...base, tax_rate: 0 },
+        { name: 'IGST 18%', category: 'tax', ...base, tax_rate: 18, description: 'Inter-state GST' },
+        { name: 'IGST 12%', category: 'tax', ...base, tax_rate: 12, description: 'Inter-state GST' },
+        { name: 'IGST 5%', category: 'tax', ...base, tax_rate: 5, description: 'Inter-state GST' },
       ];
       const discountPresets = [
         { name: 'Loyalty Discount 10%', category: 'discount', ...base, discount_type: 'percentage', discount_value: 10 },
         { name: 'Referral Discount 5%', category: 'discount', ...base, discount_type: 'percentage', discount_value: 5 },
         { name: 'Flat ₹500 Off', category: 'discount', ...base, discount_type: 'fixed', discount_value: 500 },
+        { name: 'Bulk Order 15%', category: 'discount', ...base, discount_type: 'percentage', discount_value: 15 },
+        { name: 'New Client 10%', category: 'discount', ...base, discount_type: 'percentage', discount_value: 10 },
+        { name: 'Annual Contract 20%', category: 'discount', ...base, discount_type: 'percentage', discount_value: 20 },
       ];
 
       await Promise.all([
