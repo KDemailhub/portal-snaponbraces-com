@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { formatDate } from '@/lib/utils';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
+import { useImpersonation } from '@/hooks/useImpersonation';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
@@ -10,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { ArrowLeft, Trash2, UserCog, Edit, KeyRound, Star } from 'lucide-react';
+import { ArrowLeft, Trash2, UserCog, Edit, KeyRound, Star, Eye } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import SnaponLogo from '@/components/SnaponLogo';
@@ -29,6 +30,7 @@ interface TeamMember {
 export default function TeamManagement() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const { startImpersonation } = useImpersonation();
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [patients, setPatients] = useState<{ id: string; patient_name: string }[]>([]);
   const [loading, setLoading] = useState(true);
@@ -204,6 +206,13 @@ export default function TeamManagement() {
                     <TableCell className="text-right text-xs text-muted-foreground">{formatDate(member.created_at)}</TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-0.5">
+                        {member.user_id !== user?.id && member.role !== 'admin' && (
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-primary" onClick={() => {
+                            startImpersonation(member.user_id, member.display_name, member.role);
+                            navigate('/');
+                            toast.success(`Now viewing as ${member.display_name}`);
+                          }} title="View as this user"><Eye className="w-3 h-3" /></Button>
+                        )}
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEditDialog(member)} title="Edit user"><Edit className="w-3 h-3" /></Button>
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openPasswordDialog(member)} title="Change password"><KeyRound className="w-3 h-3" /></Button>
                         {member.user_id !== user?.id && (

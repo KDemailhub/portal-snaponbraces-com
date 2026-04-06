@@ -220,6 +220,37 @@ export default function PresetForms() {
           { id: crypto.randomUUID(), label: 'Guide Material', type: 'dropdown', options: ['Resin Printed','Metal Reinforced','Autoclavable'], required: true },
           { id: crypto.randomUUID(), label: 'Special Instructions', type: 'textarea', required: false },
         ] },
+        { name: 'Denture', category: 'work_order', ...base, fields: [
+          { id: crypto.randomUUID(), label: 'Arch Selection', type: 'radio', options: ['Upper Only','Lower Only','Both Arches'], required: true },
+          { id: crypto.randomUUID(), label: 'Denture Type', type: 'dropdown', options: ['Complete Denture','Partial Denture','Immediate Denture','Overdenture'], required: true },
+          { id: crypto.randomUUID(), label: 'Material', type: 'dropdown', options: ['Acrylic','Flexible Nylon','Chrome Cobalt','BPS'], required: true },
+          { id: crypto.randomUUID(), label: 'Shade', type: 'text', required: true },
+          { id: crypto.randomUUID(), label: 'Special Instructions', type: 'textarea', required: false },
+        ] },
+        { name: 'Veneer', category: 'work_order', ...base, fields: [
+          { id: crypto.randomUUID(), label: 'Tooth Chart', type: 'tooth_chart', required: true },
+          { id: crypto.randomUUID(), label: 'Material', type: 'dropdown', options: ['Porcelain','E-max','Composite','Zirconia'], required: true },
+          { id: crypto.randomUUID(), label: 'Shade', type: 'text', required: true },
+          { id: crypto.randomUUID(), label: 'Preparation Type', type: 'dropdown', options: ['No-prep','Minimal Prep','Traditional'], required: true },
+          { id: crypto.randomUUID(), label: 'Special Instructions', type: 'textarea', required: false },
+        ] },
+        { name: 'Nightguard / TMJ', category: 'work_order', ...base, fields: [
+          { id: crypto.randomUUID(), label: 'Arch Selection', type: 'radio', options: ['Upper Only','Lower Only','Both Arches'], required: true },
+          { id: crypto.randomUUID(), label: 'Guard Type', type: 'dropdown', options: ['Hard Night Guard','Soft Night Guard','Dual Laminate','Michigan Splint','NTI'], required: true },
+          { id: crypto.randomUUID(), label: 'Material Thickness', type: 'dropdown', options: ['1.5mm','2.0mm','3.0mm','Custom'], required: true },
+          { id: crypto.randomUUID(), label: 'Special Instructions', type: 'textarea', required: false },
+        ] },
+        { name: 'Model Trimming', category: 'work_order', ...base, fields: [
+          { id: crypto.randomUUID(), label: 'Model Type', type: 'dropdown', options: ['Study Model','Working Model','Articulated Model','Digital Model'], required: true },
+          { id: crypto.randomUUID(), label: 'Trimming Style', type: 'dropdown', options: ['ABO Standard','Orthodontic','Prosthodontic','Custom'], required: true },
+          { id: crypto.randomUUID(), label: 'Special Instructions', type: 'textarea', required: false },
+        ] },
+        { name: 'Wax-up / Mock-up', category: 'work_order', ...base, fields: [
+          { id: crypto.randomUUID(), label: 'Tooth Chart', type: 'tooth_chart', required: true },
+          { id: crypto.randomUUID(), label: 'Type', type: 'dropdown', options: ['Diagnostic Wax-up','Direct Mock-up','Indirect Mock-up','Digital Wax-up'], required: true },
+          { id: crypto.randomUUID(), label: 'Material', type: 'dropdown', options: ['Wax','Composite','Bis-acryl','PMMA'], required: false },
+          { id: crypto.randomUUID(), label: 'Special Instructions', type: 'textarea', required: false },
+        ] },
       ];
 
       const { data: woData } = await supabase.from('presets').insert(woPresets as any).select();
@@ -295,6 +326,18 @@ export default function PresetForms() {
         { name: 'Crown Zirconia', category: 'item', ...base, fee_usd: 6000, unit_price: 6000, unit: 'per tooth' },
         { name: 'Implant Guide', category: 'item', ...base, fee_usd: 8000, unit_price: 8000, unit: 'per guide' },
         { name: 'Splint / Night Guard', category: 'item', ...base, fee_usd: 4000, unit_price: 4000, unit: 'per unit' },
+        { name: 'Refinement Fee', category: 'fee', ...base, fee_usd: 5000, unit_price: 5000, unit: 'per refinement' },
+        { name: 'Rush / Priority Fee', category: 'fee', ...base, fee_usd: 3000, unit_price: 3000, unit: 'per case' },
+        { name: 'Shipping (Domestic)', category: 'fee', ...base, fee_usd: 500, unit_price: 500, unit: 'per shipment' },
+        { name: 'Shipping (International)', category: 'fee', ...base, fee_usd: 2500, unit_price: 2500, unit: 'per shipment' },
+        { name: 'Design Fee', category: 'fee', ...base, fee_usd: 2000, unit_price: 2000, unit: 'per case' },
+        { name: 'Remake Fee', category: 'fee', ...base, fee_usd: 3000, unit_price: 3000, unit: 'per unit' },
+        { name: 'Denture (Full)', category: 'item', ...base, fee_usd: 15000, unit_price: 15000, unit: 'per arch' },
+        { name: 'Denture (Partial)', category: 'item', ...base, fee_usd: 8000, unit_price: 8000, unit: 'per arch' },
+        { name: 'Veneer (Porcelain)', category: 'item', ...base, fee_usd: 7000, unit_price: 7000, unit: 'per tooth' },
+        { name: 'Nightguard / TMJ Splint', category: 'item', ...base, fee_usd: 5000, unit_price: 5000, unit: 'per unit' },
+        { name: 'Model Trimming', category: 'item', ...base, fee_usd: 1000, unit_price: 1000, unit: 'per model' },
+        { name: 'Wax-up / Mock-up', category: 'item', ...base, fee_usd: 3000, unit_price: 3000, unit: 'per case' },
       ];
 
       await supabase.from('presets').insert(feePresets as any);
@@ -302,13 +345,20 @@ export default function PresetForms() {
       // 5. Tax & Discount Presets
       const taxPresets = [
         { name: 'GST 18% (Cosmetic)', category: 'tax', ...base, tax_rate: 18 },
+        { name: 'GST 12% (Medical Devices)', category: 'tax', ...base, tax_rate: 12 },
         { name: 'GST 5% (Prosthetics)', category: 'tax', ...base, tax_rate: 5 },
         { name: 'GST 0% (Basic Dental)', category: 'tax', ...base, tax_rate: 0 },
+        { name: 'IGST 18%', category: 'tax', ...base, tax_rate: 18, description: 'Inter-state GST' },
+        { name: 'IGST 12%', category: 'tax', ...base, tax_rate: 12, description: 'Inter-state GST' },
+        { name: 'IGST 5%', category: 'tax', ...base, tax_rate: 5, description: 'Inter-state GST' },
       ];
       const discountPresets = [
         { name: 'Loyalty Discount 10%', category: 'discount', ...base, discount_type: 'percentage', discount_value: 10 },
         { name: 'Referral Discount 5%', category: 'discount', ...base, discount_type: 'percentage', discount_value: 5 },
         { name: 'Flat ₹500 Off', category: 'discount', ...base, discount_type: 'fixed', discount_value: 500 },
+        { name: 'Bulk Order 15%', category: 'discount', ...base, discount_type: 'percentage', discount_value: 15 },
+        { name: 'New Client 10%', category: 'discount', ...base, discount_type: 'percentage', discount_value: 10 },
+        { name: 'Annual Contract 20%', category: 'discount', ...base, discount_type: 'percentage', discount_value: 20 },
       ];
 
       await Promise.all([

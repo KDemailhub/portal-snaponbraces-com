@@ -13,7 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { toast } from 'sonner';
-import { ArrowLeft, Save, Upload, Eye, Trash2, FileText, Image, Pencil, ChevronDown, ChevronRight, Mic, Video, Plus, MousePointerClick, FlaskConical, Scan, Undo2, BookTemplate, Library } from 'lucide-react';
+import { ArrowLeft, Save, Upload, Eye, Trash2, FileText, Image, Pencil, ChevronDown, ChevronRight, Mic, Video, Plus, MousePointerClick, FlaskConical, Scan, Undo2, BookTemplate, Library, Sparkles, Loader2 } from 'lucide-react';
 import { logAction } from '@/lib/audit';
 import SnaponLogo from '@/components/SnaponLogo';
 import { parseIPRCSV, parseToothMovementCSV, parseCombinedCSV, readFileAsText, readFileAsTextUTF8, IPRData, ToothMovementData } from '@/lib/csv-parser';
@@ -107,6 +107,9 @@ export default function PlanEditor() {
   // Asset picker
   const [assetPickerOpen, setAssetPickerOpen] = useState(false);
   const [assetPickerTarget, setAssetPickerTarget] = useState<'image' | 'video' | 'audio' | null>(null);
+
+  // AI Parse state
+  const [aiParsing, setAiParsing] = useState(false);
 
   // IPR stage assignment via selection
   const [iprSelectMode, setIprSelectMode] = useState(false);
@@ -557,6 +560,68 @@ export default function PlanEditor() {
       toast.success('PDF analyzed! All sections populated.');
     } catch (err: any) { toast.error(err.message || 'Failed to analyze PDF'); }
     setUploadingPdf(false);
+  };
+
+  // AI Parse: Upload image/PDF and use AI to extract clinical content
+  const handleAiParse = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]; if (!file) return;
+    if (!user) return;
+    setAiParsing(true);
+    try {
+      // Upload file to storage first
+      const storagePath = `${user.id}/ai-parse/${Date.now()}-${file.name}`;
+      const { error: uploadErr } = await supabase.storage.from('case-files').upload(storagePath, file, { upsert: true });
+      if (uploadErr) throw new Error('Failed to upload file');
+      const { data: urlData } = supabase.storage.from('case-files').getPublicUrl(storagePath);
+      const fileUrl = urlData.publicUrl;
+
+      // Call parse-document edge function
+      const { data, error } = await supabase.functions.invoke('parse-document', {
+        body: { fileUrl, fileName: file.name, fileType: file.type },
+      });
+      if (error) throw error;
+
+      // Auto-populate sections with parsed data
+      if (data?.extracted_text) {
+        setNotes(prev => prev ? `${prev}\n\n--- AI Parsed ---\n${data.extracted_text}` : data.extracted_text);
+      }
+      if (data?.suggested_instructions) {
+        setNotes(prev => prev ? `${prev}\n\nInstructions: ${data.suggested_instructions}` : `Instructions: ${data.suggested_instructions}`);
+      }
+
+      // Add as image section if it's an image
+      if (file.type.startsWith('image/')) {
+        setImageSections(prev => [...prev, {
+          section_type: 'image',
+          data_json: { ai_parsed: true, clinical_notes: data?.clinical_notes || '' },
+          file_url: fileUrl,
+          caption: data?.suggested_instructions?.substring(0, 60) || `AI Parsed: ${file.name}`,
+          sort_order: prev.length,
+        }]);
+        setOpenSections(prev => ({ ...prev, images: true }));
+      }
+
+      // Save as asset if we have a plan and patient
+      if (planId && phaseId) {
+        const { data: phaseData } = await supabase.from('phases').select('patient_id').eq('id', phaseId).single();
+        if (phaseData?.patient_id) {
+          await supabase.from('assets').insert({
+            file_url: fileUrl,
+            file_type: file.type,
+            file_size: file.size,
+            original_name: file.name,
+            category: 'AI Parsed',
+            case_id: phaseData.patient_id,
+            tags: ['ai-parsed', 'clinical'],
+          });
+        }
+      }
+
+      toast.success('AI analysis complete! Content auto-populated.');
+    } catch (err: any) {
+      toast.error(err.message || 'AI parse failed');
+    }
+    setAiParsing(false);
   };
 
   // Model Analysis - manual entry
@@ -1028,6 +1093,13 @@ export default function PlanEditor() {
                   <label className="cursor-pointer">
                     <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />Combined CSV</Badge>
                     <input type="file" accept=".csv,.txt" className="hidden" onChange={handleCombinedCSVUpload} />
+                  </label>
+                  <label className="cursor-pointer">
+                    <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent border-primary/40 text-primary">
+                      {aiParsing ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Sparkles className="w-3 h-3 mr-1" />}
+                      {aiParsing ? 'Parsing...' : 'AI Parse'}
+                    </Badge>
+                    <input type="file" accept="image/*,.pdf" className="hidden" onChange={handleAiParse} disabled={aiParsing} />
                   </label>
                   <span className="text-xs text-muted-foreground">or upload individual CSVs below</span>
                 </div>

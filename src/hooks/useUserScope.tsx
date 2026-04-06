@@ -2,26 +2,31 @@ import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 import { useRole } from './useRole';
+import { useImpersonation } from './useImpersonation';
 import { checkAccess, getUserAssignments, UserAssignment } from '@/lib/access-control';
 
 export function useUserScope() {
   const { user } = useAuth();
   const { isAdmin, loading: roleLoading } = useRole();
+  const { impersonatedUserId, isImpersonating } = useImpersonation();
   const [assignments, setAssignments] = useState<UserAssignment[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // Use impersonated user ID when active, otherwise real user
+  const effectiveUserId = isImpersonating ? impersonatedUserId : user?.id;
+
   useEffect(() => {
     if (roleLoading) return;
-    if (!user || isAdmin) {
+    if (!effectiveUserId || isAdmin) {
       setAssignments([]);
       setLoading(false);
       return;
     }
-    getUserAssignments(user.id).then(a => {
+    getUserAssignments(effectiveUserId).then(a => {
       setAssignments(a);
       setLoading(false);
     });
-  }, [user, isAdmin, roleLoading]);
+  }, [effectiveUserId, isAdmin, roleLoading]);
 
   // Returns null for admin (no filtering), or string[] for scoped users
   const allowedClinics: string[] | null = isAdmin ? null :
