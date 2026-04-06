@@ -373,6 +373,9 @@ export default function CommunicationHub({ caseId, relatedType, relatedId }: Com
           <Button variant="ghost" size="icon" className="shrink-0 h-9 w-9" onClick={() => fileInputRef.current?.click()}>
             <Paperclip className="w-4 h-4" />
           </Button>
+          <Button variant="ghost" size="icon" className="shrink-0 h-9 w-9" title="Pick from Library" onClick={() => setAssetPickerOpen(true)}>
+            <Library className="w-4 h-4" />
+          </Button>
           <input ref={fileInputRef} type="file" multiple className="hidden" onChange={(e) => {if (e.target.files) setPendingFiles((prev) => [...prev, ...Array.from(e.target.files!)]);e.target.value = '';}} />
           <Input value={newMessage} onChange={(e) => handleMessageInput(e.target.value)} placeholder="Type a message... use @ to mention" className="text-sm"
           onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && sendMessage()} />
@@ -386,6 +389,46 @@ export default function CommunicationHub({ caseId, relatedType, relatedId }: Com
         file={chatPreviewFile}
         isOpen={!!chatPreviewFile}
         onClose={() => setChatPreviewFile(null)} />
+
+      <AssetPickerDialog
+        open={assetPickerOpen}
+        onClose={() => setAssetPickerOpen(false)}
+        multiSelect
+        onSelect={(picked) => {
+          // Add picked assets as pending "already-uploaded" attachments in the message
+          const attachmentData = picked.map(p => ({
+            name: p.name,
+            url: p.url,
+            type: p.type,
+            size: p.size || 0,
+          }));
+          // We'll store these as already-uploaded URLs; send them directly with the message
+          if (attachmentData.length > 0) {
+            // Create synthetic File objects that won't need re-upload
+            // Instead, store the URLs directly and skip re-upload for them
+            setPendingFiles(prev => [...prev]); // keep existing
+            // Send message with these attachments directly
+            const sendWithLibraryAttachments = async () => {
+              if (!user) return;
+              setUploading(true);
+              try {
+                const existingAttachments = pendingFiles.length > 0 ? await uploadFiles() : [];
+                const allAttachments = [...existingAttachments, ...attachmentData];
+                await supabase.from('communications').insert({
+                  case_id: caseId, sender_id: user.id,
+                  content: newMessage.trim() || `Shared ${attachmentData.length} file(s) from library`,
+                  type: isInternal ? 'internal' : 'external',
+                  related_type: relatedType || 'case', related_id: relatedId || caseId,
+                  attachments: allAttachments as any,
+                });
+                setNewMessage(''); setPendingFiles([]);
+                toast.success(`${attachmentData.length} file(s) shared from library`);
+              } finally { setUploading(false); }
+            };
+            sendWithLibraryAttachments();
+          }
+        }}
+      />
       
     </div>);
 

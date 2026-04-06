@@ -1584,6 +1584,41 @@ export default function PlanEditor() {
           )}
         </div>
       </div>
+
+      {/* Asset Picker Dialog */}
+      <AssetPickerDialog
+        open={assetPickerOpen}
+        onClose={() => { setAssetPickerOpen(false); setAssetPickerTarget(null); }}
+        multiSelect={assetPickerTarget === 'image'}
+        filterTypes={assetPickerTarget ? [assetPickerTarget] : undefined}
+        onSelect={(picked) => {
+          if (!assetPickerTarget) return;
+          picked.forEach(p => {
+            const section: SectionItem = {
+              section_type: assetPickerTarget,
+              data_json: null,
+              file_url: p.url,
+              caption: p.name || `${assetPickerTarget} from library`,
+              sort_order: 0,
+            };
+            switch (assetPickerTarget) {
+              case 'image':
+                setImageSections(prev => [...prev, { ...section, sort_order: prev.length }]);
+                setOpenSections(prev => ({ ...prev, images: true }));
+                break;
+              case 'video':
+                setVideoSections(prev => [...prev, { ...section, sort_order: prev.length }]);
+                setOpenSections(prev => ({ ...prev, videos: true }));
+                break;
+              case 'audio':
+                setAudioSections(prev => [...prev, { ...section, sort_order: prev.length }]);
+                setOpenSections(prev => ({ ...prev, audio: true }));
+                break;
+            }
+          });
+          toast.success(`${picked.length} file${picked.length !== 1 ? 's' : ''} added from library`);
+        }}
+      />
     </div>
   );
 }
