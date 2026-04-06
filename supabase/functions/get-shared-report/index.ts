@@ -7,17 +7,10 @@ const corsHeaders = {
 
 const MEDIA_SECTION_TYPES = new Set(["image", "video", "audio"]);
 
-/**
- * Resolve media URL for a section using strict metadata-first approach:
- * 1. Use file_url if it's a valid permanent URL
- * 2. Use data_json.storage_path to rebuild the public URL
- * 3. Legacy fallback: scan storage by sort_order (narrow, last resort)
- */
 function resolveMediaUrlFromSection(
   supabase: any,
   section: { section_type: string; file_url?: string | null; data_json?: any; sort_order: number },
 ): string | null {
-  // 1. Valid permanent URL already present
   if (
     section.file_url &&
     !section.file_url.startsWith("blob:") &&
@@ -25,42 +18,30 @@ function resolveMediaUrlFromSection(
   ) {
     return section.file_url;
   }
-
-  // 2. Rebuild from stored storage_path
   const storagePath = section.data_json?.storage_path;
   if (storagePath && typeof storagePath === "string") {
     const { data } = supabase.storage.from("case-files").getPublicUrl(storagePath);
     return data?.publicUrl || null;
   }
-
   return null;
 }
 
-/**
- * Legacy fallback: scan storage folders to find media files.
- * Only used for sections that have NO storage_path and NO valid file_url.
- * This is a narrow compatibility path for old data.
- */
 async function legacyResolveMediaUrls(
   supabase: any,
   sections: any[],
   getPlanId: (section: any) => string | undefined,
 ): Promise<any[]> {
-  // Collect sections that still need resolution
   const needsResolution = sections.filter(
     (s) =>
       MEDIA_SECTION_TYPES.has(s.section_type) &&
       !s._resolved &&
       (!s.file_url || s.file_url.startsWith("blob:") || !/^https?:\/\//i.test(s.file_url)),
   );
-
   if (needsResolution.length === 0) return sections;
 
-  // Get unique plan IDs for unresolved sections
   const planIds = [...new Set(needsResolution.map((s) => getPlanId(s)).filter(Boolean))] as string[];
   if (planIds.length === 0) return sections;
 
-  // List root folders once
   const { data: rootData } = await supabase.storage.from("case-files").list("", { limit: 1000 });
   const rootFolders = (rootData || [])
     .map((entry: any) => entry.name)
@@ -74,7 +55,6 @@ async function legacyResolveMediaUrls(
       const basePath = `${rootFolder}/${planId}`;
       const { data: files } = await supabase.storage.from("case-files").list(basePath, { limit: 100 });
       if (!files?.length) continue;
-
       for (const file of files) {
         const match = file.name.match(/^(image|video|audio)_(\d+)\./i);
         if (!match) continue;
@@ -82,7 +62,6 @@ async function legacyResolveMediaUrls(
         const { data: urlData } = supabase.storage.from("case-files").getPublicUrl(`${basePath}/${file.name}`);
         mediaMap.set(`${type.toLowerCase()}:${sortOrder}`, urlData.publicUrl);
       }
-
       if (mediaMap.size > 0) break;
     }
     mediaMaps.set(planId, mediaMap);
@@ -92,43 +71,37 @@ async function legacyResolveMediaUrls(
     if (section._resolved) return section;
     if (!MEDIA_SECTION_TYPES.has(section.section_type)) return section;
     if (section.file_url && !section.file_url.startsWith("blob:") && /^https?:\/\//i.test(section.file_url)) return section;
-
     const planId = getPlanId(section);
     if (!planId) return section;
-
     const resolvedUrl = mediaMaps.get(planId)?.get(`${section.section_type}:${section.sort_order}`);
     return resolvedUrl ? { ...section, file_url: resolvedUrl } : section;
   });
 }
 
-/**
- * Primary resolution: use metadata-first approach for all sections.
- * Falls back to legacy scanning only for sections without storage_path.
- */
 async function resolveSectionMediaUrls(
   supabase: any,
   sections: any[],
   getPlanId: (section: any) => string | undefined,
 ) {
-  // First pass: resolve from metadata
   const resolved = sections.map((section) => {
     if (!MEDIA_SECTION_TYPES.has(section.section_type)) return section;
-
     const url = resolveMediaUrlFromSection(supabase, section);
-    if (url) {
-      return { ...section, file_url: url, _resolved: true };
-    }
+    if (url) return { ...section, file_url: url, _resolved: true };
     return section;
   });
-
-  // Second pass: legacy fallback for any still-unresolved sections
   const finalSections = await legacyResolveMediaUrls(supabase, resolved, getPlanId);
-
-  // Clean up internal flag
   return finalSections.map((s: any) => {
     const { _resolved, ...rest } = s;
     return rest;
   });
+}
+
+/** Sanitize notes: omit raw JSON metadata strings */
+function sanitizeNotes(notes: string | null | undefined): string | null {
+  if (!notes) return null;
+  const trimmed = notes.trim();
+  if (trimmed.startsWith("{") || trimmed.startsWith("[")) return null;
+  return notes;
 }
 
 Deno.serve(async (req) => {
@@ -139,7 +112,7 @@ Deno.serve(async (req) => {
   try {
     const url = new URL(req.url);
     const token = url.searchParams.get("token");
-    const type = url.searchParams.get("type"); // 'journey' or 'report'
+    const type = url.searchParams.get("type");
 
     if (!token || !type) {
       return new Response(JSON.stringify({ error: "Missing token or type" }), {
@@ -158,7 +131,8 @@ Deno.serve(async (req) => {
         .from("treatment_plans")
         .select("*")
         .eq("share_token", token)
-        .eq("status", "published")
+        .or("is_deleted.is.null,is_deleted.eq.false")
+        .in("status", ["published", "ongoing", "approved"])
         .single();
 
       if (planErr || !plan) {
@@ -166,6 +140,22 @@ Deno.serve(async (req) => {
           status: 404,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
+      }
+
+      // Resolve patient info through phases → patients
+      let patientInfo: { patient_name: string; patient_id_label: string | null } | null = null;
+      const { data: phase } = await supabase
+        .from("phases")
+        .select("patient_id")
+        .eq("id", plan.phase_id)
+        .single();
+      if (phase) {
+        const { data: pat } = await supabase
+          .from("patients")
+          .select("patient_name, patient_id_label")
+          .eq("id", phase.patient_id)
+          .single();
+        if (pat) patientInfo = pat;
       }
 
       const [{ data: sections }, { data: remarks }] = await Promise.all([
@@ -180,7 +170,8 @@ Deno.serve(async (req) => {
       );
 
       return new Response(JSON.stringify({
-        plan: { plan_name: plan.plan_name, plan_date: plan.plan_date, notes: plan.notes },
+        patient: patientInfo || { patient_name: "Patient", patient_id_label: null },
+        plan: { plan_name: plan.plan_name, plan_date: plan.plan_date, notes: sanitizeNotes(plan.notes) },
         sections: resolvedSections,
         remarks: (remarks || []).map((r: any) => ({ remark_text: r.remark_text, created_at: r.created_at })),
       }), {
@@ -193,6 +184,7 @@ Deno.serve(async (req) => {
         .from("phases")
         .select("id, phase_name, phase_order, patient_id")
         .eq("share_token", token)
+        .or("is_deleted.is.null,is_deleted.eq.false")
         .single();
 
       if (phErr || !phase) {
@@ -212,8 +204,9 @@ Deno.serve(async (req) => {
         .from("treatment_plans")
         .select("id, phase_id, plan_name, plan_date, notes, status")
         .eq("phase_id", phase.id)
+        .or("is_deleted.is.null,is_deleted.eq.false")
         .order("sort_order");
-      const plans = planData || [];
+      const plans = (planData || []).map((p: any) => ({ ...p, notes: sanitizeNotes(p.notes) }));
 
       let sections: any[] = [];
       let remarks: any[] = [];
@@ -241,7 +234,7 @@ Deno.serve(async (req) => {
     if (type === "journey") {
       const { data: patient, error: pErr } = await supabase
         .from("patients")
-        .select("patient_name, patient_id_label")
+        .select("id, patient_name, patient_id_label")
         .eq("share_token", token)
         .single();
 
@@ -252,18 +245,11 @@ Deno.serve(async (req) => {
         });
       }
 
-      const { data: patientFull } = await supabase
-        .from("patients")
-        .select("id")
-        .eq("share_token", token)
-        .single();
-
-      const patientId = patientFull!.id;
-
       const { data: phases } = await supabase
         .from("phases")
         .select("id, phase_name, phase_order")
-        .eq("patient_id", patientId)
+        .eq("patient_id", patient.id)
+        .or("is_deleted.is.null,is_deleted.eq.false")
         .order("phase_order");
 
       let plans: any[] = [];
@@ -276,8 +262,9 @@ Deno.serve(async (req) => {
           .from("treatment_plans")
           .select("id, phase_id, plan_name, plan_date, notes, status")
           .in("phase_id", phaseIds)
+          .or("is_deleted.is.null,is_deleted.eq.false")
           .order("sort_order");
-        plans = planData || [];
+        plans = (planData || []).map((p: any) => ({ ...p, notes: sanitizeNotes(p.notes) }));
 
         if (plans.length > 0) {
           const planIds = plans.map((p: any) => p.id);
