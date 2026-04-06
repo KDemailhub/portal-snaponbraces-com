@@ -51,6 +51,12 @@ export default function GlobalAssets() {
   const [deleteTarget, setDeleteTarget] = useState<AssetRow | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [filterTag, setFilterTag] = useState('All');
+  const [editingTagId, setEditingTagId] = useState<string | null>(null);
+  const [tagInput, setTagInput] = useState('');
+  const [bulkTagOpen, setBulkTagOpen] = useState(false);
+  const [bulkTagInput, setBulkTagInput] = useState('');
+  const [allTags, setAllTags] = useState<string[]>([]);
 
   const isDeletable = (id: string) => !id.startsWith('section-') && !id.startsWith('case-');
 
