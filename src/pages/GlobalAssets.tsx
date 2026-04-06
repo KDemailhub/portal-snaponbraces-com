@@ -33,6 +33,7 @@ interface AssetRow {
   patient_name?: string;
   source: string;
   source_detail?: string;
+  tags?: string[];
 }
 
 const CATEGORIES = ['All', 'Photo', 'X-Ray', 'STL', 'Video', 'Document', 'Audio', 'Other', 'Plan Section', 'Case Attachment'];
@@ -50,6 +51,12 @@ export default function GlobalAssets() {
   const [deleteTarget, setDeleteTarget] = useState<AssetRow | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [filterTag, setFilterTag] = useState('All');
+  const [editingTagId, setEditingTagId] = useState<string | null>(null);
+  const [tagInput, setTagInput] = useState('');
+  const [bulkTagOpen, setBulkTagOpen] = useState(false);
+  const [bulkTagInput, setBulkTagInput] = useState('');
+  const [allTags, setAllTags] = useState<string[]>([]);
 
   const isDeletable = (id: string) => !id.startsWith('section-') && !id.startsWith('case-');
 
@@ -124,6 +131,7 @@ export default function GlobalAssets() {
       }
       const scopedAssetData = isAdmin ? assetData : assetData.filter(a => !a.case_id || scopedCaseIds.has(a.case_id));
       scopedAssetData.forEach(a => {
+        const assetTags = (a as any).tags || [];
         allAssets.push({
           id: a.id,
           file_url: a.file_url,
@@ -136,6 +144,7 @@ export default function GlobalAssets() {
           file_size: a.file_size || undefined,
           patient_name: patientMap[a.case_id!] || 'Unknown',
           source: 'Asset',
+          tags: assetTags,
         });
       });
     }
@@ -241,6 +250,10 @@ export default function GlobalAssets() {
 
     // Sort all by date desc
     allAssets.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    // Build distinct tags list
+    const tagSet = new Set<string>();
+    allAssets.forEach(a => (a.tags || []).forEach(t => tagSet.add(t)));
+    setAllTags([...tagSet].sort());
     setAssets(allAssets);
     setLoading(false);
   };
@@ -253,12 +266,14 @@ export default function GlobalAssets() {
         (a.original_name || '').toLowerCase().includes(q) ||
         (a.patient_name || '').toLowerCase().includes(q) ||
         a.category.toLowerCase().includes(q) ||
-        (a.source_detail || '').toLowerCase().includes(q)
+        (a.source_detail || '').toLowerCase().includes(q) ||
+        (a.tags || []).some(t => t.toLowerCase().includes(q))
       );
     }
     if (filterCategory !== 'All') result = result.filter(a => a.category === filterCategory);
+    if (filterTag !== 'All') result = result.filter(a => (a.tags || []).includes(filterTag));
     return result;
-  }, [assets, search, filterCategory, isAdmin]);
+  }, [assets, search, filterCategory, filterTag, isAdmin]);
 
   // Selectable = only real asset rows in the filtered list
   const selectableFiltered = useMemo(() => filtered.filter(a => isDeletable(a.id)), [filtered]);
@@ -293,6 +308,15 @@ export default function GlobalAssets() {
               {CATEGORIES.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
             </SelectContent>
           </Select>
+          {allTags.length > 0 && (
+            <Select value={filterTag} onValueChange={setFilterTag}>
+              <SelectTrigger className="w-32 h-9 text-xs"><SelectValue placeholder="Tag" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="All">All Tags</SelectItem>
+                {allTags.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          )}
           <div className="flex items-center border rounded-md overflow-hidden">
             <Button variant={viewMode === 'grid' ? 'secondary' : 'ghost'} size="sm" className="h-8 rounded-none" onClick={() => setViewMode('grid')}><LayoutGrid className="w-3 h-3" /></Button>
             <Button variant={viewMode === 'list' ? 'secondary' : 'ghost'} size="sm" className="h-8 rounded-none" onClick={() => setViewMode('list')}><List className="w-3 h-3" /></Button>
@@ -303,9 +327,14 @@ export default function GlobalAssets() {
                 <CheckSquare className="w-3 h-3 mr-1" /> {allSelectableSelected ? 'Deselect All' : 'Select All'}
               </Button>
               {selectedIds.size > 0 && (
-                <Button variant="destructive" size="sm" className="text-xs h-8" onClick={() => setBulkDeleteOpen(true)}>
-                  <Trash2 className="w-3 h-3 mr-1" /> Delete Selected ({selectedIds.size})
-                </Button>
+                <>
+                  <Button variant="destructive" size="sm" className="text-xs h-8" onClick={() => setBulkDeleteOpen(true)}>
+                    <Trash2 className="w-3 h-3 mr-1" /> Delete Selected ({selectedIds.size})
+                  </Button>
+                  <Button variant="outline" size="sm" className="text-xs h-8" onClick={() => setBulkTagOpen(true)}>
+                    Add Tag ({selectedIds.size})
+                  </Button>
+                </>
               )}
               <Button variant="outline" size="sm" className="text-xs h-8" onClick={async () => {
                 const ids = filtered.filter(a => isDeletable(a.id)).map(a => a.id);
@@ -382,6 +411,33 @@ export default function GlobalAssets() {
                     <Badge className={`text-[9px] ${sourceBadgeColor(asset.source)}`}>{asset.source}</Badge>
                     {asset.source_detail && <Badge variant="outline" className="text-[9px]">{asset.source_detail}</Badge>}
                   </div>
+                  {/* Tags */}
+                  {isDeletable(asset.id) && (
+                    <div className="flex flex-wrap gap-0.5 items-center" onClick={e => e.stopPropagation()}>
+                      {(asset.tags || []).map(t => (
+                        <Badge key={t} variant="secondary" className="text-[8px] h-4 px-1">{t}</Badge>
+                      ))}
+                      {editingTagId === asset.id ? (
+                        <Input
+                          value={tagInput}
+                          onChange={e => setTagInput(e.target.value)}
+                          onKeyDown={async e => {
+                            if (e.key === 'Enter' && tagInput.trim()) {
+                              const newTags = [...new Set([...(asset.tags || []), ...tagInput.split(',').map(t => t.trim()).filter(Boolean)])];
+                              await supabase.from('assets').update({ tags: newTags } as any).eq('id', asset.id);
+                              setAssets(prev => prev.map(a => a.id === asset.id ? { ...a, tags: newTags } : a));
+                              setEditingTagId(null); setTagInput('');
+                            }
+                            if (e.key === 'Escape') { setEditingTagId(null); setTagInput(''); }
+                          }}
+                          onBlur={() => { setEditingTagId(null); setTagInput(''); }}
+                          className="h-4 w-20 text-[9px] px-1" placeholder="tag, tag" autoFocus
+                        />
+                      ) : (
+                        <button className="text-[9px] text-muted-foreground hover:text-foreground px-1" onClick={() => { setEditingTagId(asset.id); setTagInput(''); }}>+ tag</button>
+                      )}
+                    </div>
+                  )}
                   <div className="flex items-center justify-between">
                     <p className="text-[10px] text-muted-foreground">{formatDate(asset.created_at)}</p>
                     {isAdmin && isDeletable(asset.id) && (
@@ -427,6 +483,7 @@ export default function GlobalAssets() {
                       <span className="text-[10px] text-muted-foreground">{asset.patient_name}</span>
                       <Badge className={`text-[9px] ${sourceBadgeColor(asset.source)}`}>{asset.source}</Badge>
                       {asset.source_detail && <Badge variant="outline" className="text-[9px]">{asset.source_detail}</Badge>}
+                      {(asset.tags || []).map(t => <Badge key={t} variant="secondary" className="text-[8px] h-4 px-1">{t}</Badge>)}
                       <span className="text-[10px] text-muted-foreground">{formatDate(asset.created_at)}</span>
                     </div>
                   </div>
@@ -482,6 +539,40 @@ export default function GlobalAssets() {
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={bulkDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
               Delete {selectedIds.size} Files
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Bulk tag dialog */}
+      <AlertDialog open={bulkTagOpen} onOpenChange={setBulkTagOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Add Tag to {selectedIds.size} Assets</AlertDialogTitle>
+            <AlertDialogDescription>
+              Enter one or more tags (comma-separated) to add to the selected assets.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <Input value={bulkTagInput} onChange={e => setBulkTagInput(e.target.value)} placeholder="tag1, tag2" className="mt-2" />
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction disabled={!bulkTagInput.trim()} onClick={async () => {
+              const newTags = bulkTagInput.split(',').map(t => t.trim()).filter(Boolean);
+              if (newTags.length === 0) return;
+              const toUpdate = [...selectedIds].filter(isDeletable);
+              for (const id of toUpdate) {
+                const asset = assets.find(a => a.id === id);
+                if (asset) {
+                  const merged = [...new Set([...(asset.tags || []), ...newTags])];
+                  await supabase.from('assets').update({ tags: merged } as any).eq('id', id);
+                }
+              }
+              setAssets(prev => prev.map(a => toUpdate.includes(a.id) ? { ...a, tags: [...new Set([...(a.tags || []), ...newTags])] } : a));
+              setBulkTagOpen(false);
+              setBulkTagInput('');
+              toast.success(`Tags added to ${toUpdate.length} assets`);
+            }}>
+              Add Tags
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

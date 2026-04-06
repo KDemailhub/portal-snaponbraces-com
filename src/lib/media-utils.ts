@@ -79,8 +79,9 @@ export async function syncMediaToAssets(params: {
   planId: string;
   patientId: string;
   planName: string;
+  tags?: string[];
 }) {
-  const { fileUrl, fileName, sectionType, mediaKey, planId, patientId, planName } = params;
+  const { fileUrl, fileName, sectionType, mediaKey, planId, patientId, planName, tags } = params;
   if (isTemporaryUrl(fileUrl)) return;
 
   const ext = fileUrl.split('.').pop()?.toLowerCase() || '';
@@ -88,6 +89,12 @@ export async function syncMediaToAssets(params: {
     : ['mp4', 'mov', 'webm'].includes(ext) ? `video/${ext}`
     : ['mp3', 'wav', 'ogg', 'webm'].includes(ext) ? `audio/${ext}`
     : 'application/octet-stream';
+
+  // Auto-generate context tags
+  const autoTags = new Set<string>(tags || []);
+  if (planName) autoTags.add(planName);
+  if (sectionType) autoTags.add(sectionType);
+  const tagArray = [...autoTags].filter(Boolean);
 
   // Upsert: check if asset with this media_key already exists
   const { data: existing } = await supabase
@@ -102,7 +109,8 @@ export async function syncMediaToAssets(params: {
       file_url: fileUrl,
       original_name: fileName || `${sectionType} — ${planName}`,
       is_deleted: false,
-    }).eq('id', existing.id);
+      tags: tagArray,
+    } as any).eq('id', existing.id);
   } else {
     await supabase.from('assets').insert({
       file_url: fileUrl,
@@ -112,7 +120,8 @@ export async function syncMediaToAssets(params: {
       case_id: patientId,
       related_id: `media:${mediaKey}`,
       is_deleted: false,
-    });
+      tags: tagArray,
+    } as any);
   }
 }
 

@@ -13,7 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { toast } from 'sonner';
-import { ArrowLeft, Save, Upload, Eye, Trash2, FileText, Image, Pencil, ChevronDown, ChevronRight, Mic, Video, Plus, MousePointerClick, FlaskConical, Scan, Undo2, BookTemplate } from 'lucide-react';
+import { ArrowLeft, Save, Upload, Eye, Trash2, FileText, Image, Pencil, ChevronDown, ChevronRight, Mic, Video, Plus, MousePointerClick, FlaskConical, Scan, Undo2, BookTemplate, Library } from 'lucide-react';
 import { logAction } from '@/lib/audit';
 import SnaponLogo from '@/components/SnaponLogo';
 import { parseIPRCSV, parseToothMovementCSV, parseCombinedCSV, readFileAsText, readFileAsTextUTF8, IPRData, ToothMovementData } from '@/lib/csv-parser';
@@ -21,6 +21,7 @@ import IPRQuadrantDiagram, { getAllContactKeys } from '@/components/IPRQuadrantD
 import ToothMovementChart from '@/components/ToothMovementChart';
 import AudioRecorder from '@/components/AudioRecorder';
 import { resolveMediaUrl, isTemporaryUrl, ensureMediaKey, getStableStoragePath, syncMediaToAssets, softDeleteRemovedMedia } from '@/lib/media-utils';
+import AssetPickerDialog from '@/components/AssetPickerDialog';
 
 interface SectionItem {
   id?: string;
@@ -102,6 +103,10 @@ export default function PlanEditor() {
   // Editing section name
   const [editingSectionName, setEditingSectionName] = useState<string | null>(null);
   const [editNameValue, setEditNameValue] = useState('');
+
+  // Asset picker
+  const [assetPickerOpen, setAssetPickerOpen] = useState(false);
+  const [assetPickerTarget, setAssetPickerTarget] = useState<'image' | 'video' | 'audio' | null>(null);
 
   // IPR stage assignment via selection
   const [iprSelectMode, setIprSelectMode] = useState(false);
@@ -1400,10 +1405,17 @@ export default function PlanEditor() {
         <Collapsible open={openSections.images}>
           <Card>
             <SectionHeader sectionKey="images" icon={<Image className="w-4 h-4 text-chart-4" />} title="Images" count={imageSections.length}>
-              <label className="cursor-pointer">
-                <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />Upload</Badge>
-                <input type="file" accept="image/*" multiple className="hidden" onChange={handleImageUpload} />
-              </label>
+              <div className="flex gap-1">
+                <label className="cursor-pointer">
+                  <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />Upload</Badge>
+                  <input type="file" accept="image/*" multiple className="hidden" onChange={handleImageUpload} />
+                </label>
+                {isEditing && (
+                  <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent" onClick={e => { e.stopPropagation(); setAssetPickerTarget('image'); setAssetPickerOpen(true); }}>
+                    <Library className="w-3 h-3 mr-1" />Library
+                  </Badge>
+                )}
+              </div>
             </SectionHeader>
             <CollapsibleContent>
               <CardContent className="pt-0">
@@ -1418,11 +1430,19 @@ export default function PlanEditor() {
                     ))}
                   </div>
                 ) : (
-                  <label className="cursor-pointer flex flex-col items-center gap-2 p-6 rounded-lg border border-dashed border-border hover:border-primary/50 transition-colors">
+                  <div className="flex flex-col items-center gap-2 p-6 rounded-lg border border-dashed border-border">
                     <Image className="w-6 h-6 text-muted-foreground" />
-                    <span className="text-xs text-muted-foreground">Click to upload images</span>
-                    <input type="file" accept="image/*" multiple className="hidden" onChange={handleImageUpload} />
-                  </label>
+                    <span className="text-xs text-muted-foreground">Upload images or pick from library</span>
+                    <div className="flex gap-2">
+                      <label className="cursor-pointer">
+                        <Button variant="outline" size="sm" className="text-xs" asChild><span><Upload className="w-3 h-3 mr-1" />Upload</span></Button>
+                        <input type="file" accept="image/*" multiple className="hidden" onChange={handleImageUpload} />
+                      </label>
+                      <Button variant="outline" size="sm" className="text-xs" onClick={() => { setAssetPickerTarget('image'); setAssetPickerOpen(true); }}>
+                        <Library className="w-3 h-3 mr-1" />Library
+                      </Button>
+                    </div>
+                  </div>
                 )}
               </CardContent>
             </CollapsibleContent>
@@ -1433,10 +1453,17 @@ export default function PlanEditor() {
         <Collapsible open={openSections.videos}>
           <Card>
             <SectionHeader sectionKey="videos" icon={<Video className="w-4 h-4 text-chart-5" />} title="Videos" count={videoSections.length}>
-              <label className="cursor-pointer">
-                <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />Upload</Badge>
-                <input type="file" accept="video/*" className="hidden" onChange={handleVideoUpload} />
-              </label>
+              <div className="flex gap-1">
+                <label className="cursor-pointer">
+                  <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />Upload</Badge>
+                  <input type="file" accept="video/*" className="hidden" onChange={handleVideoUpload} />
+                </label>
+                {isEditing && (
+                  <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent" onClick={e => { e.stopPropagation(); setAssetPickerTarget('video'); setAssetPickerOpen(true); }}>
+                    <Library className="w-3 h-3 mr-1" />Library
+                  </Badge>
+                )}
+              </div>
             </SectionHeader>
             <CollapsibleContent>
               <CardContent className="pt-0 space-y-3">
@@ -1459,11 +1486,19 @@ export default function PlanEditor() {
                   </div>
                 ))}
                 {videoSections.length === 0 && (
-                  <label className="cursor-pointer flex flex-col items-center gap-2 p-6 rounded-lg border border-dashed border-border hover:border-primary/50 transition-colors">
+                  <div className="flex flex-col items-center gap-2 p-6 rounded-lg border border-dashed border-border">
                     <Video className="w-6 h-6 text-muted-foreground" />
-                    <span className="text-xs text-muted-foreground">Click to upload video</span>
-                    <input type="file" accept="video/*" className="hidden" onChange={handleVideoUpload} />
-                  </label>
+                    <span className="text-xs text-muted-foreground">Upload video or pick from library</span>
+                    <div className="flex gap-2">
+                      <label className="cursor-pointer">
+                        <Button variant="outline" size="sm" className="text-xs" asChild><span><Upload className="w-3 h-3 mr-1" />Upload</span></Button>
+                        <input type="file" accept="video/*" className="hidden" onChange={handleVideoUpload} />
+                      </label>
+                      <Button variant="outline" size="sm" className="text-xs" onClick={() => { setAssetPickerTarget('video'); setAssetPickerOpen(true); }}>
+                        <Library className="w-3 h-3 mr-1" />Library
+                      </Button>
+                    </div>
+                  </div>
                 )}
               </CardContent>
             </CollapsibleContent>
@@ -1474,10 +1509,17 @@ export default function PlanEditor() {
         <Collapsible open={openSections.audio}>
           <Card>
             <SectionHeader sectionKey="audio" icon={<Mic className="w-4 h-4 text-chart-2" />} title="Audio Notes" count={audioSections.length}>
-              <label className="cursor-pointer">
-                <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />File</Badge>
-                <input type="file" accept="audio/*" className="hidden" onChange={handleAudioFileUpload} />
-              </label>
+              <div className="flex gap-1">
+                <label className="cursor-pointer">
+                  <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />File</Badge>
+                  <input type="file" accept="audio/*" className="hidden" onChange={handleAudioFileUpload} />
+                </label>
+                {isEditing && (
+                  <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent" onClick={e => { e.stopPropagation(); setAssetPickerTarget('audio'); setAssetPickerOpen(true); }}>
+                    <Library className="w-3 h-3 mr-1" />Library
+                  </Badge>
+                )}
+              </div>
             </SectionHeader>
             <CollapsibleContent>
               <CardContent className="pt-0 space-y-4">
@@ -1542,6 +1584,41 @@ export default function PlanEditor() {
           )}
         </div>
       </div>
+
+      {/* Asset Picker Dialog */}
+      <AssetPickerDialog
+        open={assetPickerOpen}
+        onClose={() => { setAssetPickerOpen(false); setAssetPickerTarget(null); }}
+        multiSelect={assetPickerTarget === 'image'}
+        filterTypes={assetPickerTarget ? [assetPickerTarget] : undefined}
+        onSelect={(picked) => {
+          if (!assetPickerTarget) return;
+          picked.forEach(p => {
+            const section: SectionItem = {
+              section_type: assetPickerTarget,
+              data_json: null,
+              file_url: p.url,
+              caption: p.name || `${assetPickerTarget} from library`,
+              sort_order: 0,
+            };
+            switch (assetPickerTarget) {
+              case 'image':
+                setImageSections(prev => [...prev, { ...section, sort_order: prev.length }]);
+                setOpenSections(prev => ({ ...prev, images: true }));
+                break;
+              case 'video':
+                setVideoSections(prev => [...prev, { ...section, sort_order: prev.length }]);
+                setOpenSections(prev => ({ ...prev, videos: true }));
+                break;
+              case 'audio':
+                setAudioSections(prev => [...prev, { ...section, sort_order: prev.length }]);
+                setOpenSections(prev => ({ ...prev, audio: true }));
+                break;
+            }
+          });
+          toast.success(`${picked.length} file${picked.length !== 1 ? 's' : ''} added from library`);
+        }}
+      />
     </div>
   );
 }
