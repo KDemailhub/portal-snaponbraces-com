@@ -1,115 +1,79 @@
 
 
-# Comprehensive Enhancement: Bulk Asset Delete, Billing Filters, CRM Module
+# Fix Share Links + Restoration Visibility + Enhancements
 
-## What's Being Built
+## Issues Found
 
-### Part A: Quick Fixes (3 items)
-1. **Journey link image lightbox** — Already implemented. `FilePreviewModal` is imported and wired up in `JourneyView.tsx` (line 191). No change needed.
-2. **Bulk delete for assets** — Add checkbox selection (select one, many, or all after search/filter) with a bulk permanent delete button in `GlobalAssets.tsx`. Admin-only.
-3. **Billing advanced filters** — Add filter dropdowns for clinic, lab, company, and project in `BillingList.tsx`. Fetch entity data from `settings_entities` and patient names from `invoices.client_details`.
+### 1. Report Link Missing Patient/Project Details
+The edge function's `report` type only returns `{ plan_name, plan_date, notes }`. Unlike the Journey link (which shows patient name, ID label, plan count badge — as in the user's reference image), the Report link header only shows the plan name. No patient context.
 
-### Part B: CRM Hub (New Page + Route)
-A new `/crm` page accessible to admin via sidebar, combining the existing Team Management and Settings (entities) into a unified relational view.
+**Root cause**: Edge function line 183 returns only plan fields. `ReportView.tsx` header (lines 99-115) renders only `planData.plan_name` with no patient info.
 
-**Layout:**
-- Left panel: searchable list of all entities (Users, Clinics, Labs, Companies) with type filter tabs
-- Right panel: detail view of selected entity showing:
-  - **Profile card**: name, email, phone, address, GST — editable inline
-  - **Linked entities**: e.g., users assigned to this clinic, or clinics assigned to this user
-  - **Linked projects**: patients where this entity is primary/secondary user or named in clinic/lab/company fields
-  - **Linked invoices**: invoices where client/merchant matches this entity
-  - **Linked assets**: assets from linked projects
-  - **Linked case requests**: cases from linked projects
-  - **Activity timeline**: audit_logs filtered by this entity's user_id or target_name
-  - **Ledger**: sum of invoices, receipts, expenses for this entity
-  - **Chat**: communications filtered by related entity
+**Fix**: 
+- Edge function `report` handler: join through `phases` → `patients` to also return `patient: { patient_name, patient_id_label }` alongside the plan data
+- `ReportView.tsx`: Add patient name and ID label to the header, matching the Journey layout style
 
-**Admin capabilities on user-type entities:**
-- Edit display name, email, password (via existing `manage-user` edge function)
-- Add/remove entity assignments (reuse existing `user_assignments` CRUD)
-- Delete user (via existing edge function)
-- View password hint
+### 2. Phase Link Shows Error
+The edge function returns 200 with valid data (confirmed by curl test). The error is on the frontend. Two potential causes:
+- The `plan.notes` field contains raw JSON string (`{"source":"case_request",...}`) which would render as ugly JSON text in the plan card (line 366). This isn't an "error" per se but may look broken.
+- The `JourneyView` component's default prop syntax `{ shareType }: { shareType?: 'journey' | 'phase' } = {}` may not receive the prop correctly from the route definition. Need to verify the prop is actually passed.
 
-**Admin capabilities on non-user entities (clinic/lab/company):**
-- Edit all fields (via existing `settings_entities` table)
-- See all linked users (from `user_assignments`)
-- See all linked projects (from `patients` where clinic_name/lab_name/company_name matches)
-- Delete entity (soft-delete via `is_deleted`)
+**Fix**: 
+- Check and fix prop passing for `shareType` on the `/phase/:token` route (currently `<JourneyView shareType="phase" />` — this looks correct)
+- Filter out JSON-formatted notes from display (if `notes` starts with `{`, don't render it)
+- Add `is_deleted = false` filter on edge function queries for phases and plans to prevent deleted items from appearing
 
-**Each linked item is clickable** — navigates to the relevant detail page (project, invoice, case request) using existing routes.
+### 3. Restored Items Not Visible in Share Links
+When items are restored from archives, the edge function queries may still exclude them:
+- `report` type filters `status = 'published'` — if a plan's status was changed during archival, restored plan won't show
+- No `is_deleted = false` filter on plan/phase queries in the edge function — deleted items could appear, and restored items should definitely appear
 
----
+**Fix**:
+- Add `is_deleted = false` (or `is_deleted IS DISTINCT FROM true`) filters to all edge function queries for plans and phases
+- For report type: also accept `status IN ('published', 'ongoing', 'approved')` so restored plans with different statuses remain accessible
 
-## Technical Implementation
+### 4. Media Persistence After Restoration
+Restoration only sets `is_deleted = false` — it doesn't re-validate media URLs. Media stored in Supabase storage persists (soft-delete doesn't remove files), so URLs should still work. No code change needed unless permanent delete was performed on the asset.
 
-### Step 1: Bulk Delete in GlobalAssets.tsx
-- Add `selectedIds: Set<string>` state
-- Add checkbox on each asset card/row (admin only, real assets only)
-- Add "Select All (filtered)" toggle in toolbar
-- Add "Delete Selected (N)" button that triggers AlertDialog confirmation
-- Reuse existing `permanentDeleteAsset` logic in a loop
-- Clear selection after delete
+## Implementation Plan
 
-### Step 2: Billing Filters in BillingList.tsx
-- Fetch `settings_entities` on mount to get clinic/lab/company lists
-- Extract unique `client_details.name` values from invoices for entity filter
-- Add filter dropdowns: Clinic, Lab, Company (from entities), Project (from unique patient_names)
-- Apply filters in the `filtered` useMemo alongside existing search/status/sort
-- Store additional metadata on InvoiceRow: `clinic_name`, `lab_name`, `company_name` (from linked patient)
+### Step 1: Update Edge Function (`get-shared-report`)
+- **Report handler**: Add patient info lookup (join phases → patients) and include in response
+- **All handlers**: Add `is_deleted = false` or `.neq('is_deleted', true)` filters on phases and treatment_plans queries
+- **Report handler**: Broaden status filter to accept published/ongoing/approved plans
+- **Notes sanitization**: Don't return raw JSON notes to the client; parse or omit them
 
-### Step 3: CRM Hub Page
-**New file: `src/pages/CRMHub.tsx`**
+### Step 2: Update ReportView.tsx
+- Add patient info state and render in header (patient name large, ID label badge, plan count badge)
+- Match the Journey link header style: Snapon logo, patient name, badges, "Treatment Plan Report" subtitle
 
-Data sources (all existing, no schema changes):
-- `profiles` — user info
-- `user_roles` — role
-- `user_assignments` — entity links
-- `settings_entities` — clinic/lab/company details
-- `patients` — projects (match by clinic_name, lab_name, company_name, primary_user_id, secondary_user_id)
-- `invoices` — linked billing
-- `receipts` — linked payments
-- `expenses` — linked expenses
-- `audit_logs` — activity (filter by user_id or target_name)
-- `communications` — messages
-- `assets` — files
-- `case_requests` — cases
+### Step 3: Fix JourneyView.tsx Notes Display
+- Skip rendering `plan.notes` if it starts with `{` (JSON metadata, not human-readable notes)
 
-Admin actions reuse existing:
-- `supabase.functions.invoke('manage-user', ...)` for user CRUD
-- Direct `supabase.from('user_assignments')` for assignment CRUD
-- Direct `supabase.from('settings_entities')` for entity CRUD
-- Direct `supabase.from('profiles')` for profile updates
+### Step 4: Verify Phase Link Works End-to-End
+- Deploy edge function
+- Test phase link rendering
 
-**No new database tables or migrations needed.** All data already exists.
+## Enhancement Suggestions (Safe to Add)
 
-### Step 4: Route & Navigation
-- Add route: `<Route path="crm" element={<ProtectedRoute requireAdmin><CRMHub /></ProtectedRoute>} />`
-- Add sidebar link: CRM icon in admin section (between Team and Settings, or replacing Team link)
-- Keep existing `/team` and `/settings` routes as-is for backward compatibility
+1. **Dark mode support for shared links** — Currently shared links inherit theme but external users have no toggle. Add a small theme toggle in the header.
+2. **QR code generation for share links** — Admin can generate a QR code alongside the copy-link button for easy physical sharing in clinic settings.
+3. **Share link expiry** — Optional expiry date on share tokens so links auto-expire after a configurable period.
+4. **Watermark on shared media** — Light watermark overlay on images in shared links to discourage unauthorized redistribution.
+5. **Share link analytics** — Track view count and last accessed timestamp for share links so admin knows engagement.
 
-### Step 5: Safety & Disclaimers
-- When admin deletes a linked entity, show warning: "This entity is linked to N projects, M invoices. Deleting will remove access but not delete linked records."
-- When admin deletes assets permanently, linked reports show existing "content removed" placeholder (already implemented in `MediaMissing` component)
-- All operations use existing RLS policies — no new security surface
+## Files to Modify
 
----
-
-## Files to Create/Modify
-
-| File | Action |
-|------|--------|
-| `src/pages/GlobalAssets.tsx` | Add bulk select + bulk delete |
-| `src/pages/BillingList.tsx` | Add entity/project filter dropdowns |
-| `src/pages/CRMHub.tsx` | **New**: Full CRM hub with entity list + detail panels |
-| `src/App.tsx` | Add `/crm` route |
-| `src/components/Sidebar.tsx` | Add CRM nav link for admin |
+| File | Changes |
+|------|---------|
+| `supabase/functions/get-shared-report/index.ts` | Add patient info to report response; add is_deleted filters; broaden status filter; sanitize notes |
+| `src/pages/ReportView.tsx` | Add patient header matching Journey style |
+| `src/pages/JourneyView.tsx` | Filter JSON notes from display |
 
 ## What Is NOT Changing
-- Database schema — no migrations
+- Database schema (no migrations)
 - RLS policies
-- Existing Team Management and Settings pages (kept for backward compat)
-- Edge functions
-- Media integrity system
-- Share link behavior
+- Media persistence logic
+- Route structure
+- Archive/restore logic
 
