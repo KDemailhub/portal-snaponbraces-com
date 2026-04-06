@@ -29,6 +29,7 @@ export type Database = {
           is_viewable: boolean | null
           original_name: string | null
           related_id: string | null
+          tags: string[] | null
         }
         Insert: {
           case_id?: string | null
@@ -44,6 +45,7 @@ export type Database = {
           is_viewable?: boolean | null
           original_name?: string | null
           related_id?: string | null
+          tags?: string[] | null
         }
         Update: {
           case_id?: string | null
@@ -59,6 +61,7 @@ export type Database = {
           is_viewable?: boolean | null
           original_name?: string | null
           related_id?: string | null
+          tags?: string[] | null
         }
         Relationships: []
       }
