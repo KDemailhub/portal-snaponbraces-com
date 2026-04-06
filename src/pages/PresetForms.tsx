@@ -493,7 +493,10 @@ export default function PresetForms() {
     if (!editTemplate.name || !editTemplate.trigger_event) { toast.error('Name and trigger required'); return; }
     const payload = {
       name: editTemplate.name!, trigger_event: editTemplate.trigger_event!,
+      event_type: editTemplate.trigger_event!,
       subject: editTemplate.subject || '', body: editTemplate.body || '',
+      subject_template: editTemplate.subject || '',
+      body_template: editTemplate.body || '',
       is_active: editTemplate.is_active ?? true,
     };
     if (selectedTemplate) {

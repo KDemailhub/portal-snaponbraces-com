@@ -17,6 +17,7 @@ import { template as paymentRecorded } from './payment-recorded.tsx'
 import { template as newRemark } from './new-remark.tsx'
 import { template as newMessage } from './new-message.tsx'
 import { template as welcomeUser } from './welcome-user.tsx'
+import { template as notificationTest } from './notification-test.tsx'
 
 export const TEMPLATES: Record<string, TemplateEntry> = {
   'case-submitted': caseSubmitted,
@@ -27,4 +28,5 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   'new-remark': newRemark,
   'new-message': newMessage,
   'welcome-user': welcomeUser,
+  'notification-test': notificationTest,
 }
