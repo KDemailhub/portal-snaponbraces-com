@@ -1,79 +1,96 @@
 
 
-# Fix Share Links + Restoration Visibility + Enhancements
+# Asset Tagging, Picker & Enhanced Search System
 
-## Issues Found
+## What's Being Built
 
-### 1. Report Link Missing Patient/Project Details
-The edge function's `report` type only returns `{ plan_name, plan_date, notes }`. Unlike the Journey link (which shows patient name, ID label, plan count badge — as in the user's reference image), the Report link header only shows the plan name. No patient context.
+### 1. Tags Column on Assets Table
+Add a `tags text[] DEFAULT '{}'` column to the `assets` table. This allows users and admins to tag assets with searchable keywords.
 
-**Root cause**: Edge function line 183 returns only plan fields. `ReportView.tsx` header (lines 99-115) renders only `planData.plan_name` with no patient info.
+### 2. Tag Management in Global Assets
+- Each asset card/row shows its tags as small badges
+- Click to add/edit tags: inline tag input with autocomplete from existing tags
+- Admin can tag ANY asset; non-admin users can tag assets they have access to
+- Bulk tag: select multiple assets → "Add Tag" button applies a tag to all selected
+- Search includes tag matching (partial + complete)
+- New filter dropdown: filter by tag
 
-**Fix**: 
-- Edge function `report` handler: join through `phases` → `patients` to also return `patient: { patient_name, patient_id_label }` alongside the plan data
-- `ReportView.tsx`: Add patient name and ID label to the header, matching the Journey layout style
+### 3. Reusable Asset Picker Dialog (`AssetPickerDialog.tsx`)
+A new shared component that can be invoked from anywhere in the app:
+- Opens as a dialog showing all accessible assets (scoped by RBAC)
+- Live search, category filter, tag filter, sort by date/name
+- Grid/list view toggle
+- User selects one or many assets → returns selected file URLs
+- Used in: PlanEditor (image/video/audio sections), CommunicationHub (chat attachments), CaseSubmission (attachments)
+- Each upload button becomes a split choice: "Upload from device" or "Pick from library"
 
-### 2. Phase Link Shows Error
-The edge function returns 200 with valid data (confirmed by curl test). The error is on the frontend. Two potential causes:
-- The `plan.notes` field contains raw JSON string (`{"source":"case_request",...}`) which would render as ugly JSON text in the plan card (line 366). This isn't an "error" per se but may look broken.
-- The `JourneyView` component's default prop syntax `{ shareType }: { shareType?: 'journey' | 'phase' } = {}` may not receive the prop correctly from the route definition. Need to verify the prop is actually passed.
+### 4. Restored Media Fix
+The current soft-delete restoration sets `is_deleted = false` on the asset row, but the plan section's `file_url` may still point to the correct storage URL. The issue is the `softDeleteRemovedMedia` function: when a plan is re-saved, it compares current media keys and soft-deletes anything not in the current set. If a plan was loaded without its media (due to blob URL loss), re-saving would soft-delete the asset.
 
-**Fix**: 
-- Check and fix prop passing for `shareType` on the `/phase/:token` route (currently `<JourneyView shareType="phase" />` — this looks correct)
-- Filter out JSON-formatted notes from display (if `notes` starts with `{`, don't render it)
-- Add `is_deleted = false` filter on edge function queries for phases and plans to prevent deleted items from appearing
+**Fix**: When loading existing plan sections in PlanEditor, skip sections where `file_url` is a blob URL and instead resolve from `data_json.storage_path` using `resolveMediaUrl`. This is already implemented but may not trigger for restored items if `is_deleted` was toggled back. The real fix: ensure `fetchPlan` in PlanEditor uses `resolveMediaUrl` for all media sections on load.
 
-### 3. Restored Items Not Visible in Share Links
-When items are restored from archives, the edge function queries may still exclude them:
-- `report` type filters `status = 'published'` — if a plan's status was changed during archival, restored plan won't show
-- No `is_deleted = false` filter on plan/phase queries in the edge function — deleted items could appear, and restored items should definitely appear
+### 5. Auto-Tagging on Asset Creation
+When `syncMediaToAssets` creates/updates an asset, automatically add context tags:
+- Source plan name, phase name, project name as tags
+- Case request attachments get tagged with request type + patient name
 
-**Fix**:
-- Add `is_deleted = false` (or `is_deleted IS DISTINCT FROM true`) filters to all edge function queries for plans and phases
-- For report type: also accept `status IN ('published', 'ongoing', 'approved')` so restored plans with different statuses remain accessible
+---
 
-### 4. Media Persistence After Restoration
-Restoration only sets `is_deleted = false` — it doesn't re-validate media URLs. Media stored in Supabase storage persists (soft-delete doesn't remove files), so URLs should still work. No code change needed unless permanent delete was performed on the asset.
+## Database Migration
 
-## Implementation Plan
+```sql
+ALTER TABLE public.assets ADD COLUMN IF NOT EXISTS tags text[] DEFAULT '{}';
+```
 
-### Step 1: Update Edge Function (`get-shared-report`)
-- **Report handler**: Add patient info lookup (join phases → patients) and include in response
-- **All handlers**: Add `is_deleted = false` or `.neq('is_deleted', true)` filters on phases and treatment_plans queries
-- **Report handler**: Broaden status filter to accept published/ongoing/approved plans
-- **Notes sanitization**: Don't return raw JSON notes to the client; parse or omit them
+No RLS changes needed — existing asset policies already control access. The `tags` column is just metadata on the same rows.
 
-### Step 2: Update ReportView.tsx
-- Add patient info state and render in header (patient name large, ID label badge, plan count badge)
-- Match the Journey link header style: Snapon logo, patient name, badges, "Treatment Plan Report" subtitle
+---
 
-### Step 3: Fix JourneyView.tsx Notes Display
-- Skip rendering `plan.notes` if it starts with `{` (JSON metadata, not human-readable notes)
+## Technical Implementation
 
-### Step 4: Verify Phase Link Works End-to-End
-- Deploy edge function
-- Test phase link rendering
+### New Component: `src/components/AssetPickerDialog.tsx`
+- Props: `open`, `onClose`, `onSelect(files: {url, name, type}[])`, `multiSelect?`, `filterTypes?` (e.g. `['image']`)
+- Fetches assets from `assets` table + `plan_sections` (same logic as GlobalAssets `fetchAssets` but lighter)
+- Applies RBAC via `useUserScope().canAccessPatient`
+- Search across `original_name`, `tags`, `patient_name`, `category`
+- Returns selected assets as `{url, name, type, size}[]`
 
-## Enhancement Suggestions (Safe to Add)
+### Modified: `src/pages/PlanEditor.tsx`
+- Image/video/audio upload buttons: add secondary "Pick from Library" option
+- When user picks from library, insert the selected file URL directly (no re-upload needed)
+- On load, ensure `resolveMediaUrl` is used for all media sections
 
-1. **Dark mode support for shared links** — Currently shared links inherit theme but external users have no toggle. Add a small theme toggle in the header.
-2. **QR code generation for share links** — Admin can generate a QR code alongside the copy-link button for easy physical sharing in clinic settings.
-3. **Share link expiry** — Optional expiry date on share tokens so links auto-expire after a configurable period.
-4. **Watermark on shared media** — Light watermark overlay on images in shared links to discourage unauthorized redistribution.
-5. **Share link analytics** — Track view count and last accessed timestamp for share links so admin knows engagement.
+### Modified: `src/components/CommunicationHub.tsx`
+- Add "Pick from Library" button next to the attachment paperclip
+- Selected assets added to `pendingFiles` display as already-uploaded URLs
 
-## Files to Modify
+### Modified: `src/pages/GlobalAssets.tsx`
+- Add tags display on each card/row
+- Add inline tag editor (click tags area → input with comma-separated entry)
+- Add tag filter dropdown (populated from distinct tags across assets)
+- Search includes tag matching
+- Bulk "Add Tag" button when items selected (admin only)
 
-| File | Changes |
-|------|---------|
-| `supabase/functions/get-shared-report/index.ts` | Add patient info to report response; add is_deleted filters; broaden status filter; sanitize notes |
-| `src/pages/ReportView.tsx` | Add patient header matching Journey style |
-| `src/pages/JourneyView.tsx` | Filter JSON notes from display |
+### Modified: `src/lib/media-utils.ts`
+- `syncMediaToAssets`: accept optional `tags` parameter, merge with existing tags on upsert
+
+---
+
+## Files to Create/Modify
+
+| File | Action |
+|------|--------|
+| `supabase/migrations/...` | Add `tags text[]` column to assets |
+| `src/components/AssetPickerDialog.tsx` | **New**: Reusable asset picker with search/filter |
+| `src/pages/GlobalAssets.tsx` | Add tag display, editing, filtering, bulk tagging |
+| `src/pages/PlanEditor.tsx` | Add "Pick from Library" option for media sections |
+| `src/components/CommunicationHub.tsx` | Add "Pick from Library" for chat attachments |
+| `src/lib/media-utils.ts` | Add tags support to syncMediaToAssets |
 
 ## What Is NOT Changing
-- Database schema (no migrations)
-- RLS policies
-- Media persistence logic
+- RLS policies (tags is just a column on existing table)
 - Route structure
-- Archive/restore logic
+- Share link behavior
+- Media persistence core logic
+- Edge functions
 
