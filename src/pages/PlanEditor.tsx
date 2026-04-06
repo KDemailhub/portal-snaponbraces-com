@@ -104,6 +104,10 @@ export default function PlanEditor() {
   const [editingSectionName, setEditingSectionName] = useState<string | null>(null);
   const [editNameValue, setEditNameValue] = useState('');
 
+  // Asset picker
+  const [assetPickerOpen, setAssetPickerOpen] = useState(false);
+  const [assetPickerTarget, setAssetPickerTarget] = useState<'image' | 'video' | 'audio' | null>(null);
+
   // IPR stage assignment via selection
   const [iprSelectMode, setIprSelectMode] = useState(false);
   const [selectedIPRContacts, setSelectedIPRContacts] = useState<Set<string>>(new Set());
