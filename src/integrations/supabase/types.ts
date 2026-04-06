@@ -197,41 +197,47 @@ export type Database = {
       communications: {
         Row: {
           attachments: Json | null
-          case_id: string
+          case_id: string | null
           content: string | null
           created_at: string
           id: string
           message: string | null
+          recipient_ids: Json | null
           related_id: string | null
           related_type: string | null
           sender_id: string
           sender_name: string | null
+          subject: string | null
           type: string | null
         }
         Insert: {
           attachments?: Json | null
-          case_id: string
+          case_id?: string | null
           content?: string | null
           created_at?: string
           id?: string
           message?: string | null
+          recipient_ids?: Json | null
           related_id?: string | null
           related_type?: string | null
           sender_id: string
           sender_name?: string | null
+          subject?: string | null
           type?: string | null
         }
         Update: {
           attachments?: Json | null
-          case_id?: string
+          case_id?: string | null
           content?: string | null
           created_at?: string
           id?: string
           message?: string | null
+          recipient_ids?: Json | null
           related_id?: string | null
           related_type?: string | null
           sender_id?: string
           sender_name?: string | null
+          subject?: string | null
           type?: string | null
         }
         Relationships: []
