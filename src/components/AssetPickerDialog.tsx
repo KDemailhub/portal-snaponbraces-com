@@ -100,8 +100,11 @@ export default function AssetPickerDialog({ open, onClose, onSelect, multiSelect
       tags: (a as any).tags || [],
       file_size: a.file_size || undefined,
     })));
+    // Build tag list
+    const tagSet = new Set<string>();
+    scopedAssets.forEach(a => ((a as any).tags || []).forEach((t: string) => tagSet.add(t)));
+    setAllTags([...tagSet].sort());
     setLoading(false);
-  };
 
   const filtered = useMemo(() => {
     let result = assets;
