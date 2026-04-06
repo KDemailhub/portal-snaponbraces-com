@@ -131,6 +131,7 @@ export default function GlobalAssets() {
       }
       const scopedAssetData = isAdmin ? assetData : assetData.filter(a => !a.case_id || scopedCaseIds.has(a.case_id));
       scopedAssetData.forEach(a => {
+        const assetTags = (a as any).tags || [];
         allAssets.push({
           id: a.id,
           file_url: a.file_url,
@@ -143,6 +144,7 @@ export default function GlobalAssets() {
           file_size: a.file_size || undefined,
           patient_name: patientMap[a.case_id!] || 'Unknown',
           source: 'Asset',
+          tags: assetTags,
         });
       });
     }
