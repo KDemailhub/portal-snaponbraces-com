@@ -30,6 +30,7 @@ interface TeamMember {
 export default function TeamManagement() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const { startImpersonation } = useImpersonation();
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [patients, setPatients] = useState<{ id: string; patient_name: string }[]>([]);
   const [loading, setLoading] = useState(true);
