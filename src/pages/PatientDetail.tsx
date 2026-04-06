@@ -44,6 +44,7 @@ interface Phase {
   phase_order: number;
   status: string;
   created_at: string;
+  share_token: string | null;
 }
 
 interface Plan {
