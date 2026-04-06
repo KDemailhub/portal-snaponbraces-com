@@ -1143,13 +1143,19 @@ export default function CaseSubmission() {
             {/* File Upload */}
             <div className="space-y-2">
               <Label>Attachments</Label>
-              <label className="flex flex-col items-center justify-center w-full h-24 border-2 border-dashed rounded-lg cursor-pointer hover:bg-accent/50 transition-colors">
-                <FileUp className="w-6 h-6 text-muted-foreground mb-1" />
-                <span className="text-xs text-muted-foreground">Drop files or click to upload</span>
-                <input type="file" className="hidden" multiple onChange={e => {
-                  if (e.target.files) setFiles(prev => [...prev, ...Array.from(e.target.files!)]);
-                }} />
-              </label>
+              <div className="flex gap-2">
+                <label className="flex-1 flex flex-col items-center justify-center h-24 border-2 border-dashed rounded-lg cursor-pointer hover:bg-accent/50 transition-colors">
+                  <FileUp className="w-6 h-6 text-muted-foreground mb-1" />
+                  <span className="text-xs text-muted-foreground">Drop files or click to upload</span>
+                  <input type="file" className="hidden" multiple onChange={e => {
+                    if (e.target.files) setFiles(prev => [...prev, ...Array.from(e.target.files!)]);
+                  }} />
+                </label>
+                <Button type="button" variant="outline" className="h-24 w-24 flex-col gap-1" onClick={() => setAssetPickerOpen(true)}>
+                  <Library className="w-5 h-5" />
+                  <span className="text-[10px]">Library</span>
+                </Button>
+              </div>
               {(files.length > 0 || existingAttachments.length > 0) && (
                 <div className="space-y-1 mt-2">
                   {existingAttachments.map((f, i) => (
@@ -1169,6 +1175,9 @@ export default function CaseSubmission() {
                     </div>
                   ))}
                 </div>
+              )}
+              {(files.length > 0 || existingAttachments.length > 0) && (
+                <TagSelector selectedTags={attachmentTags} onChange={setAttachmentTags} compact />
               )}
             </div>
 
