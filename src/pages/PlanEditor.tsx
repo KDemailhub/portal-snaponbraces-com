@@ -108,6 +108,9 @@ export default function PlanEditor() {
   const [assetPickerOpen, setAssetPickerOpen] = useState(false);
   const [assetPickerTarget, setAssetPickerTarget] = useState<'image' | 'video' | 'audio' | null>(null);
 
+  // AI Parse state
+  const [aiParsing, setAiParsing] = useState(false);
+
   // IPR stage assignment via selection
   const [iprSelectMode, setIprSelectMode] = useState(false);
   const [selectedIPRContacts, setSelectedIPRContacts] = useState<Set<string>>(new Set());
