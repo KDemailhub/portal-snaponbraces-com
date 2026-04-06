@@ -49,6 +49,8 @@ export default function AssetPickerDialog({ open, onClose, onSelect, multiSelect
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [filterCategory, setFilterCategory] = useState('All');
+  const [filterTag, setFilterTag] = useState('All');
+  const [allTags, setAllTags] = useState<string[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
 
