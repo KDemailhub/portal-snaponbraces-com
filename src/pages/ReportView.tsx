@@ -15,12 +15,14 @@ import SnaponLogo from '@/components/SnaponLogo';
 import FeasibilityCard from '@/components/FeasibilityCard';
 import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 
+interface PatientInfo { patient_name: string; patient_id_label: string | null; }
 interface PlanData { plan_name: string; plan_date: string | null; notes: string | null; }
 interface SectionData { section_type: string; data_json: any; caption: string | null; file_url: string | null; sort_order: number; }
 interface RemarkData { remark_text: string; created_at: string; user_id?: string; }
 
 export default function ReportView() {
   const { token } = useParams();
+  const [patientInfo, setPatientInfo] = useState<PatientInfo | null>(null);
   const [planData, setPlanData] = useState<PlanData | null>(null);
   const [sections, setSections] = useState<SectionData[]>([]);
   const [remarks, setRemarks] = useState<RemarkData[]>([]);
