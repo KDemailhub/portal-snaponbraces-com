@@ -88,7 +88,12 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
   }, [messages]);
 
   const fetchMessages = async () => {
-    let query = supabase.from('communications').select('*').eq('case_id', caseId).order('created_at', { ascending: true });
+    let query = supabase.from('communications').select('*').order('created_at', { ascending: true });
+    if (caseId) {
+      query = query.eq('case_id', caseId);
+    } else {
+      query = query.is('case_id', null);
+    }
     if (relatedType && relatedId) {
       query = query.eq('related_type', relatedType).eq('related_id', relatedId);
     }
