@@ -411,6 +411,33 @@ export default function GlobalAssets() {
                     <Badge className={`text-[9px] ${sourceBadgeColor(asset.source)}`}>{asset.source}</Badge>
                     {asset.source_detail && <Badge variant="outline" className="text-[9px]">{asset.source_detail}</Badge>}
                   </div>
+                  {/* Tags */}
+                  {isDeletable(asset.id) && (
+                    <div className="flex flex-wrap gap-0.5 items-center" onClick={e => e.stopPropagation()}>
+                      {(asset.tags || []).map(t => (
+                        <Badge key={t} variant="secondary" className="text-[8px] h-4 px-1">{t}</Badge>
+                      ))}
+                      {editingTagId === asset.id ? (
+                        <Input
+                          value={tagInput}
+                          onChange={e => setTagInput(e.target.value)}
+                          onKeyDown={async e => {
+                            if (e.key === 'Enter' && tagInput.trim()) {
+                              const newTags = [...new Set([...(asset.tags || []), ...tagInput.split(',').map(t => t.trim()).filter(Boolean)])];
+                              await supabase.from('assets').update({ tags: newTags } as any).eq('id', asset.id);
+                              setAssets(prev => prev.map(a => a.id === asset.id ? { ...a, tags: newTags } : a));
+                              setEditingTagId(null); setTagInput('');
+                            }
+                            if (e.key === 'Escape') { setEditingTagId(null); setTagInput(''); }
+                          }}
+                          onBlur={() => { setEditingTagId(null); setTagInput(''); }}
+                          className="h-4 w-20 text-[9px] px-1" placeholder="tag, tag" autoFocus
+                        />
+                      ) : (
+                        <button className="text-[9px] text-muted-foreground hover:text-foreground px-1" onClick={() => { setEditingTagId(asset.id); setTagInput(''); }}>+ tag</button>
+                      )}
+                    </div>
+                  )}
                   <div className="flex items-center justify-between">
                     <p className="text-[10px] text-muted-foreground">{formatDate(asset.created_at)}</p>
                     {isAdmin && isDeletable(asset.id) && (
