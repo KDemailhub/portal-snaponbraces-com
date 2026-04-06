@@ -509,8 +509,8 @@ export default function PatientDetail() {
     setDeleteDialogOpen(false);
   };
 
-  const copyShareLink = (shareToken: string, type: 'plan' | 'journey') => {
-    const path = type === 'journey' ? 'journey' : 'report';
+  const copyShareLink = (shareToken: string, type: 'plan' | 'journey' | 'phase') => {
+    const path = type === 'journey' ? 'journey' : type === 'phase' ? 'phase' : 'report';
     navigator.clipboard.writeText(`${SHARE_BASE_URL}/${path}/${shareToken}`);
     toast.success('Share link copied!');
   };
