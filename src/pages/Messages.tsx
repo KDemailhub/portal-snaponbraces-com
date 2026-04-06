@@ -223,8 +223,6 @@ export default function Messages() {
 
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
 
-  const toast = (await import('sonner')).toast;
-
   return (
     <div className="min-h-screen bg-background">
       <Header title="Messages" />
