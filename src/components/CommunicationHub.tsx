@@ -35,11 +35,12 @@ interface Message {
 
 interface CommunicationHubProps {
   caseId: string;
-  relatedType?: 'case' | 'phase' | 'plan';
+  relatedType?: 'case' | 'phase' | 'plan' | 'direct';
   relatedId?: string;
+  subject?: string;
 }
 
-export default function CommunicationHub({ caseId, relatedType, relatedId }: CommunicationHubProps) {
+export default function CommunicationHub({ caseId, relatedType, relatedId, subject }: CommunicationHubProps) {
   const { user } = useAuth();
   const { isAdmin } = useRole();
   const [messages, setMessages] = useState<Message[]>([]);
@@ -87,7 +88,12 @@ export default function CommunicationHub({ caseId, relatedType, relatedId }: Com
   }, [messages]);
 
   const fetchMessages = async () => {
-    let query = supabase.from('communications').select('*').eq('case_id', caseId).order('created_at', { ascending: true });
+    let query = supabase.from('communications').select('*').order('created_at', { ascending: true });
+    if (caseId) {
+      query = query.eq('case_id', caseId);
+    } else {
+      query = query.is('case_id', null);
+    }
     if (relatedType && relatedId) {
       query = query.eq('related_type', relatedType).eq('related_id', relatedId);
     }
@@ -142,10 +148,11 @@ export default function CommunicationHub({ caseId, relatedType, relatedId }: Com
     try {
       const attachments = pendingFiles.length > 0 ? await uploadFiles() : [];
       const { error } = await supabase.from('communications').insert({
-        case_id: caseId, sender_id: user.id,
+        case_id: caseId || null, sender_id: user.id,
         content: newMessage.trim(), type: isInternal ? 'internal' : 'external',
-        related_type: relatedType || 'case', related_id: relatedId || caseId,
-        attachments: attachments as any
+        related_type: relatedType || 'case', related_id: relatedId || caseId || null,
+        attachments: attachments as any,
+        subject: subject || null,
       });
       if (error) {toast.error('Failed to send message');return;}
 

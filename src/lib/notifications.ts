@@ -1,13 +1,18 @@
 import { supabase } from '@/integrations/supabase/client';
 
 interface NotificationParams {
-  userId: string;
+  userId?: string;
   eventType: string;
   placeholders: Record<string, string>;
   link?: string;
+  patientId?: string;
 }
 
-export async function sendNotification({ userId, eventType, placeholders, link }: NotificationParams) {
+/**
+ * Send notification to a specific user, or to all users linked to a patient/project.
+ * Also triggers email if the template has is_email_enabled.
+ */
+export async function sendNotification({ userId, eventType, placeholders, link, patientId }: NotificationParams) {
   try {
     // Fetch template
     const { data: templates } = await supabase
@@ -16,28 +21,96 @@ export async function sendNotification({ userId, eventType, placeholders, link }
       .eq('event_type', eventType)
       .limit(1);
 
-    let title = eventType;
-    let body = 'An event has occurred.';
+    let titleTemplate = eventType;
+    let bodyTemplate = 'An event has occurred.';
+    let isEmailEnabled = false;
 
     if (templates && templates.length > 0) {
       const template = templates[0];
-      title = template.title_template;
-      body = template.body_template;
-
-      Object.entries(placeholders).forEach(([key, value]) => {
-        const regex = new RegExp(`{{${key}}}`, 'g');
-        title = title.replace(regex, value || '');
-        body = body.replace(regex, value || '');
-      });
+      titleTemplate = template.title_template;
+      bodyTemplate = template.body_template;
+      isEmailEnabled = template.is_email_enabled ?? false;
     }
 
-    await supabase.from('notifications').insert({
-      user_id: userId,
-      title,
-      body,
-      is_read: false,
-      link: link || '',
-    });
+    const applyPlaceholders = (text: string) => {
+      let result = text;
+      Object.entries(placeholders).forEach(([key, value]) => {
+        const regex = new RegExp(`{{${key}}}`, 'g');
+        result = result.replace(regex, value || '');
+      });
+      return result;
+    };
+
+    // Determine recipients
+    const recipientIds: string[] = [];
+
+    if (userId) {
+      recipientIds.push(userId);
+    }
+
+    // If patientId provided, also notify all linked users
+    if (patientId) {
+      const { data: patient } = await supabase
+        .from('patients')
+        .select('user_id, primary_user_id, secondary_user_id')
+        .eq('id', patientId)
+        .maybeSingle();
+
+      if (patient) {
+        [patient.user_id, patient.primary_user_id, patient.secondary_user_id]
+          .filter((id): id is string => !!id && !recipientIds.includes(id))
+          .forEach(id => recipientIds.push(id));
+      }
+    }
+
+    // Deduplicate
+    const uniqueRecipients = [...new Set(recipientIds)];
+
+    // Send in-app notification to each recipient
+    for (const recipientId of uniqueRecipients) {
+      const title = applyPlaceholders(titleTemplate);
+      const body = applyPlaceholders(bodyTemplate);
+
+      await supabase.from('notifications').insert({
+        user_id: recipientId,
+        title,
+        body,
+        is_read: false,
+        link: link || '',
+      });
+
+      // If email enabled, also send transactional email
+      if (isEmailEnabled) {
+        try {
+          // Look up user's email
+          const { data: profile } = await supabase
+            .from('profiles')
+            .select('email, display_name')
+            .eq('user_id', recipientId)
+            .maybeSingle();
+
+          if (profile?.email) {
+            await supabase.functions.invoke('send-transactional-email', {
+              body: {
+                templateName: 'notification-alert',
+                recipientEmail: profile.email,
+                idempotencyKey: `notif-${eventType}-${recipientId}-${Date.now()}`,
+                templateData: {
+                  title,
+                  body,
+                  event_type: eventType,
+                  recipient_name: profile.display_name || '',
+                  link: link || '',
+                },
+              },
+            });
+          }
+        } catch {
+          // Email send failure shouldn't block notification
+          console.warn('Email notification failed for', recipientId);
+        }
+      }
+    }
   } catch (error) {
     console.error('Error sending notification:', error);
   }
