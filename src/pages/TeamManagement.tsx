@@ -206,6 +206,13 @@ export default function TeamManagement() {
                     <TableCell className="text-right text-xs text-muted-foreground">{formatDate(member.created_at)}</TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-0.5">
+                        {member.user_id !== user?.id && member.role !== 'admin' && (
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-primary" onClick={() => {
+                            startImpersonation(member.user_id, member.display_name, member.role);
+                            navigate('/');
+                            toast.success(`Now viewing as ${member.display_name}`);
+                          }} title="View as this user"><Eye className="w-3 h-3" /></Button>
+                        )}
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEditDialog(member)} title="Edit user"><Edit className="w-3 h-3" /></Button>
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openPasswordDialog(member)} title="Change password"><KeyRound className="w-3 h-3" /></Button>
                         {member.user_id !== user?.id && (
