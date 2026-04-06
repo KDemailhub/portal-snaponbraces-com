@@ -1196,6 +1196,21 @@ export default function CaseSubmission() {
       {previewFile && (
         <FilePreviewModal isOpen={!!previewFile} onClose={() => setPreviewFile(null)} file={previewFile} />
       )}
+
+      <AssetPickerDialog
+        open={assetPickerOpen}
+        onClose={() => setAssetPickerOpen(false)}
+        multiSelect
+        onSelect={(picked) => {
+          const newAttachments: FileAttachment[] = picked.map(p => ({
+            name: p.name,
+            url: p.url,
+            type: p.type,
+            size: p.size || 0,
+          }));
+          setExistingAttachments(prev => [...prev, ...newAttachments]);
+        }}
+      />
     </div>
   );
 }
