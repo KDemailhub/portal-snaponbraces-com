@@ -250,6 +250,10 @@ export default function GlobalAssets() {
 
     // Sort all by date desc
     allAssets.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    // Build distinct tags list
+    const tagSet = new Set<string>();
+    allAssets.forEach(a => (a.tags || []).forEach(t => tagSet.add(t)));
+    setAllTags([...tagSet].sort());
     setAssets(allAssets);
     setLoading(false);
   };
