@@ -41,6 +41,7 @@ export default function ReportView() {
       if (res.ok) {
         const data = await res.json();
         if (data.error) { setError(data.error); setLoading(false); return; }
+        setPatientInfo(data.patient || null);
         setPlanData(data.plan);
         setSections(data.sections || []);
         setRemarks(data.remarks || []);
