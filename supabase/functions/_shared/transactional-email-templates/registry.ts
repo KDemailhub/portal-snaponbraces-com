@@ -1,0 +1,30 @@
+/// <reference types="npm:@types/react@18.3.1" />
+import * as React from 'npm:react@18.3.1'
+
+export interface TemplateEntry {
+  component: React.ComponentType<any>
+  subject: string | ((data: Record<string, any>) => string)
+  to?: string
+  displayName?: string
+  previewData?: Record<string, any>
+}
+
+import { template as caseSubmitted } from './case-submitted.tsx'
+import { template as caseConverted } from './case-converted.tsx'
+import { template as planPublished } from './plan-published.tsx'
+import { template as invoiceCreated } from './invoice-created.tsx'
+import { template as paymentRecorded } from './payment-recorded.tsx'
+import { template as newRemark } from './new-remark.tsx'
+import { template as newMessage } from './new-message.tsx'
+import { template as welcomeUser } from './welcome-user.tsx'
+
+export const TEMPLATES: Record<string, TemplateEntry> = {
+  'case-submitted': caseSubmitted,
+  'case-converted': caseConverted,
+  'plan-published': planPublished,
+  'invoice-created': invoiceCreated,
+  'payment-recorded': paymentRecorded,
+  'new-remark': newRemark,
+  'new-message': newMessage,
+  'welcome-user': welcomeUser,
+}
