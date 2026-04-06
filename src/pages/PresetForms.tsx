@@ -220,6 +220,37 @@ export default function PresetForms() {
           { id: crypto.randomUUID(), label: 'Guide Material', type: 'dropdown', options: ['Resin Printed','Metal Reinforced','Autoclavable'], required: true },
           { id: crypto.randomUUID(), label: 'Special Instructions', type: 'textarea', required: false },
         ] },
+        { name: 'Denture', category: 'work_order', ...base, fields: [
+          { id: crypto.randomUUID(), label: 'Arch Selection', type: 'radio', options: ['Upper Only','Lower Only','Both Arches'], required: true },
+          { id: crypto.randomUUID(), label: 'Denture Type', type: 'dropdown', options: ['Complete Denture','Partial Denture','Immediate Denture','Overdenture'], required: true },
+          { id: crypto.randomUUID(), label: 'Material', type: 'dropdown', options: ['Acrylic','Flexible Nylon','Chrome Cobalt','BPS'], required: true },
+          { id: crypto.randomUUID(), label: 'Shade', type: 'text', required: true },
+          { id: crypto.randomUUID(), label: 'Special Instructions', type: 'textarea', required: false },
+        ] },
+        { name: 'Veneer', category: 'work_order', ...base, fields: [
+          { id: crypto.randomUUID(), label: 'Tooth Chart', type: 'tooth_chart', required: true },
+          { id: crypto.randomUUID(), label: 'Material', type: 'dropdown', options: ['Porcelain','E-max','Composite','Zirconia'], required: true },
+          { id: crypto.randomUUID(), label: 'Shade', type: 'text', required: true },
+          { id: crypto.randomUUID(), label: 'Preparation Type', type: 'dropdown', options: ['No-prep','Minimal Prep','Traditional'], required: true },
+          { id: crypto.randomUUID(), label: 'Special Instructions', type: 'textarea', required: false },
+        ] },
+        { name: 'Nightguard / TMJ', category: 'work_order', ...base, fields: [
+          { id: crypto.randomUUID(), label: 'Arch Selection', type: 'radio', options: ['Upper Only','Lower Only','Both Arches'], required: true },
+          { id: crypto.randomUUID(), label: 'Guard Type', type: 'dropdown', options: ['Hard Night Guard','Soft Night Guard','Dual Laminate','Michigan Splint','NTI'], required: true },
+          { id: crypto.randomUUID(), label: 'Material Thickness', type: 'dropdown', options: ['1.5mm','2.0mm','3.0mm','Custom'], required: true },
+          { id: crypto.randomUUID(), label: 'Special Instructions', type: 'textarea', required: false },
+        ] },
+        { name: 'Model Trimming', category: 'work_order', ...base, fields: [
+          { id: crypto.randomUUID(), label: 'Model Type', type: 'dropdown', options: ['Study Model','Working Model','Articulated Model','Digital Model'], required: true },
+          { id: crypto.randomUUID(), label: 'Trimming Style', type: 'dropdown', options: ['ABO Standard','Orthodontic','Prosthodontic','Custom'], required: true },
+          { id: crypto.randomUUID(), label: 'Special Instructions', type: 'textarea', required: false },
+        ] },
+        { name: 'Wax-up / Mock-up', category: 'work_order', ...base, fields: [
+          { id: crypto.randomUUID(), label: 'Tooth Chart', type: 'tooth_chart', required: true },
+          { id: crypto.randomUUID(), label: 'Type', type: 'dropdown', options: ['Diagnostic Wax-up','Direct Mock-up','Indirect Mock-up','Digital Wax-up'], required: true },
+          { id: crypto.randomUUID(), label: 'Material', type: 'dropdown', options: ['Wax','Composite','Bis-acryl','PMMA'], required: false },
+          { id: crypto.randomUUID(), label: 'Special Instructions', type: 'textarea', required: false },
+        ] },
       ];
 
       const { data: woData } = await supabase.from('presets').insert(woPresets as any).select();
