@@ -40,7 +40,7 @@ interface CommunicationHubProps {
   subject?: string;
 }
 
-export default function CommunicationHub({ caseId, relatedType, relatedId }: CommunicationHubProps) {
+export default function CommunicationHub({ caseId, relatedType, relatedId, subject }: CommunicationHubProps) {
   const { user } = useAuth();
   const { isAdmin } = useRole();
   const [messages, setMessages] = useState<Message[]>([]);
