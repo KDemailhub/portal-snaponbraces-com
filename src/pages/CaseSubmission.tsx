@@ -50,6 +50,8 @@ export default function CaseSubmission() {
   const [existingAttachments, setExistingAttachments] = useState<FileAttachment[]>([]);
   const [files, setFiles] = useState<File[]>([]);
   const [previewFile, setPreviewFile] = useState<{ name: string; url: string; type: string; size: number } | null>(null);
+  const [assetPickerOpen, setAssetPickerOpen] = useState(false);
+  const [attachmentTags, setAttachmentTags] = useState<string[]>([]);
 
   // Multi-request type support
   const [selectedRequestTypes, setSelectedRequestTypes] = useState<{ id: string; presetId: string; name: string; qty: number; fee: number }[]>([]);
