@@ -543,6 +543,40 @@ export default function GlobalAssets() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Bulk tag dialog */}
+      <AlertDialog open={bulkTagOpen} onOpenChange={setBulkTagOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Add Tag to {selectedIds.size} Assets</AlertDialogTitle>
+            <AlertDialogDescription>
+              Enter one or more tags (comma-separated) to add to the selected assets.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <Input value={bulkTagInput} onChange={e => setBulkTagInput(e.target.value)} placeholder="tag1, tag2" className="mt-2" />
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction disabled={!bulkTagInput.trim()} onClick={async () => {
+              const newTags = bulkTagInput.split(',').map(t => t.trim()).filter(Boolean);
+              if (newTags.length === 0) return;
+              const toUpdate = [...selectedIds].filter(isDeletable);
+              for (const id of toUpdate) {
+                const asset = assets.find(a => a.id === id);
+                if (asset) {
+                  const merged = [...new Set([...(asset.tags || []), ...newTags])];
+                  await supabase.from('assets').update({ tags: merged } as any).eq('id', id);
+                }
+              }
+              setAssets(prev => prev.map(a => toUpdate.includes(a.id) ? { ...a, tags: [...new Set([...(a.tags || []), ...newTags])] } : a));
+              setBulkTagOpen(false);
+              setBulkTagInput('');
+              toast.success(`Tags added to ${toUpdate.length} assets`);
+            }}>
+              Add Tags
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
