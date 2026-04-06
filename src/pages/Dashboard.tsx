@@ -669,6 +669,7 @@ export default function Dashboard() {
                         <th className="text-left py-2 px-3 font-medium text-muted-foreground hidden md:table-cell">Doctor</th>
                         <th className="text-left py-2 px-3 font-medium text-muted-foreground hidden lg:table-cell">Clinic</th>
                         <th className="text-left py-2 px-3 font-medium text-muted-foreground hidden lg:table-cell">Lab</th>
+                        {isAdmin && <th className="text-left py-2 px-3 font-medium text-muted-foreground hidden xl:table-cell">Assigned To</th>}
                         <th className="text-center py-2 px-3 font-medium text-muted-foreground">Phases</th>
                         <th className="text-center py-2 px-3 font-medium text-muted-foreground">Status</th>
                         <th className="text-right py-2 px-3 font-medium text-muted-foreground hidden sm:table-cell">Date</th>
