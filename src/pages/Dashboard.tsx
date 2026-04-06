@@ -83,6 +83,7 @@ export default function Dashboard() {
   const [outstandingInvoiceCount, setOutstandingInvoiceCount] = useState(0);
   const [dueThisWeekCount, setDueThisWeekCount] = useState(0);
   const [activityLogs, setActivityLogs] = useState<{ id: string; action: string; target_name: string; user_name: string; created_at: string; details: string }[]>([]);
+  const [profileMap, setProfileMap] = useState<Record<string, string>>({});
 
   // Delete confirmation dialog
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -90,7 +91,37 @@ export default function Dashboard() {
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [isPermanentDelete, setIsPermanentDelete] = useState(false);
 
+  // Fetch profiles for user name display
+  useEffect(() => {
+    supabase.from('profiles').select('user_id, display_name, email').then(({ data }) => {
+      if (data) {
+        const map: Record<string, string> = {};
+        data.forEach(p => { map[p.user_id] = p.display_name || p.email || ''; });
+        setProfileMap(map);
+      }
+    });
+  }, []);
+
   useEffect(() => { if (!scopeLoading) fetchData(); }, [scopeLoading, isAdmin]);
+
+  // Real-time subscriptions for dashboard auto-refresh
+  useEffect(() => {
+    if (!user) return;
+    const channel = supabase
+      .channel('dashboard-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'patients' }, () => fetchData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'phases' }, () => fetchData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'treatment_plans' }, () => fetchData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'case_requests' }, () => fetchData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'invoices' }, () => fetchData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'communications' }, () => fetchData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'plan_remarks' }, () => fetchData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, () => fetchData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'audit_logs' }, () => fetchData())
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, [user]);
 
   const fetchData = async () => {
     const { data: patientData, error } = await supabase
