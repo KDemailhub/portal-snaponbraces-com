@@ -255,6 +255,9 @@ export default function NotificationSettings() {
               <Textarea value={newTemplate.body_template} onChange={e => setNewTemplate(p => ({ ...p, body_template: e.target.value }))} rows={2} className="text-xs" />
             </div>
             <Button onClick={addTemplate} size="sm" className="gap-1"><Plus className="w-3 h-3" /> Add</Button>
+            <Button onClick={seedDefaultTemplates} size="sm" variant="outline" disabled={seeding} className="gap-1 ml-2">
+              {seeding ? 'Seeding...' : '🌱 Seed All Defaults'}
+            </Button>
           </CardContent>
         </Card>
 
