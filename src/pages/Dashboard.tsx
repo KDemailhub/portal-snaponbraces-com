@@ -384,6 +384,19 @@ export default function Dashboard() {
             {p.clinic_name && <span className="bg-muted px-1.5 py-0.5 rounded">{p.clinic_name}</span>}
             {p.lab_name && <span className="bg-muted px-1.5 py-0.5 rounded">{p.lab_name}</span>}
           </div>
+          {isAdmin && (p.primary_user_id || p.secondary_user_id || p.user_id) && (
+            <div className="flex flex-wrap gap-1 text-[10px]">
+              {p.primary_user_id && profileMap[p.primary_user_id] && (
+                <span className="bg-primary/10 text-primary px-1.5 py-0.5 rounded">👤 {profileMap[p.primary_user_id]}</span>
+              )}
+              {p.secondary_user_id && profileMap[p.secondary_user_id] && p.secondary_user_id !== p.primary_user_id && (
+                <span className="bg-accent px-1.5 py-0.5 rounded">👥 {profileMap[p.secondary_user_id]}</span>
+              )}
+              {p.user_id && profileMap[p.user_id] && p.user_id !== p.primary_user_id && p.user_id !== p.secondary_user_id && (
+                <span className="bg-muted px-1.5 py-0.5 rounded">🔧 {profileMap[p.user_id]}</span>
+              )}
+            </div>
+          )}
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
               <Badge variant="secondary" className="text-xs">{phaseCount} phase{phaseCount !== 1 ? 's' : ''}</Badge>
