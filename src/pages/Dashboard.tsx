@@ -39,6 +39,9 @@ interface PatientRow {
   patient_age: number | null;
   patient_sex: string | null;
   archived_at: string | null;
+  primary_user_id: string | null;
+  secondary_user_id: string | null;
+  user_id: string | null;
 }
 
 interface PhaseRow {
