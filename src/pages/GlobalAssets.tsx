@@ -33,6 +33,7 @@ interface AssetRow {
   patient_name?: string;
   source: string;
   source_detail?: string;
+  tags?: string[];
 }
 
 const CATEGORIES = ['All', 'Photo', 'X-Ray', 'STL', 'Video', 'Document', 'Audio', 'Other', 'Plan Section', 'Case Attachment'];
