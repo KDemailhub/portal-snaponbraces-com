@@ -735,7 +735,7 @@ export default function Dashboard() {
                           </tr>
                           {!isArchived && expandedCases.has(p.id) && (
                             <tr>
-                              <td colSpan={8} className="bg-muted/20 py-0">
+                              <td colSpan={isAdmin ? 10 : 8} className="bg-muted/20 py-0">
                                 {renderExpandedPhases(p.id)}
                               </td>
                             </tr>
