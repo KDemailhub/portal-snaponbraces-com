@@ -148,10 +148,11 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
     try {
       const attachments = pendingFiles.length > 0 ? await uploadFiles() : [];
       const { error } = await supabase.from('communications').insert({
-        case_id: caseId, sender_id: user.id,
+        case_id: caseId || null, sender_id: user.id,
         content: newMessage.trim(), type: isInternal ? 'internal' : 'external',
-        related_type: relatedType || 'case', related_id: relatedId || caseId,
-        attachments: attachments as any
+        related_type: relatedType || 'case', related_id: relatedId || caseId || null,
+        attachments: attachments as any,
+        subject: subject || null,
       });
       if (error) {toast.error('Failed to send message');return;}
 
