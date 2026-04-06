@@ -124,8 +124,9 @@ export default function AssetPickerDialog({ open, onClose, onSelect, multiSelect
       );
     }
     if (filterCategory !== 'All') result = result.filter(a => a.category === filterCategory);
+    if (filterTag !== 'All') result = result.filter(a => (a.tags || []).includes(filterTag));
     return result;
-  }, [assets, search, filterCategory, filterTypes]);
+  }, [assets, search, filterCategory, filterTag, filterTypes]);
 
   const toggleSelect = (id: string) => {
     if (!multiSelect) {
