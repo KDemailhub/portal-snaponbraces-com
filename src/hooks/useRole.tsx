@@ -1,19 +1,33 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
+import { useImpersonation } from './useImpersonation';
 
 export type AppRole = 'admin' | 'user' | 'lab' | 'clinic' | 'doctor';
 
 export function useRole() {
   const { user } = useAuth();
+  const { impersonatedUserId, impersonatedRole, isImpersonating } = useImpersonation();
   const [role, setRole] = useState<AppRole | null>(null);
   const [loading, setLoading] = useState(true);
   const [expired, setExpired] = useState(false);
   const [expiresAt, setExpiresAt] = useState<string | null>(null);
 
+  // The effective user ID for role resolution
+  const effectiveUserId = isImpersonating ? impersonatedUserId : user?.id;
+
   useEffect(() => {
     if (!user) {
       setRole(null);
+      setLoading(false);
+      setExpired(false);
+      setExpiresAt(null);
+      return;
+    }
+
+    // If impersonating, use the impersonated role directly
+    if (isImpersonating && impersonatedRole) {
+      setRole(impersonatedRole as AppRole);
       setLoading(false);
       setExpired(false);
       setExpiresAt(null);
@@ -61,7 +75,7 @@ export function useRole() {
     };
 
     fetchRole();
-  }, [user]);
+  }, [user, isImpersonating, impersonatedRole]);
 
   return {
     role,

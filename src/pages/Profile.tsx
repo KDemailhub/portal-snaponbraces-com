@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
+import { useRole } from '@/hooks/useRole';
 import { supabase } from '@/integrations/supabase/client';
 import Header from '@/components/Header';
 import { Button } from '@/components/ui/button';
@@ -8,13 +9,23 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { toast } from 'sonner';
-import { Save, User } from 'lucide-react';
+import { Save, User, ShieldCheck, Loader2 } from 'lucide-react';
 
 export default function Profile() {
   const { user } = useAuth();
+  const { isAdmin } = useRole();
   const [displayName, setDisplayName] = useState('');
   const [clinicName, setClinicName] = useState('');
   const [saving, setSaving] = useState(false);
+
+  // MFA state
+  const [mfaEnrolled, setMfaEnrolled] = useState(false);
+  const [mfaLoading, setMfaLoading] = useState(false);
+  const [enrolling, setEnrolling] = useState(false);
+  const [qrCode, setQrCode] = useState<string | null>(null);
+  const [factorId, setFactorId] = useState<string | null>(null);
+  const [verifyCode, setVerifyCode] = useState('');
+  const [verifying, setVerifying] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -24,7 +35,17 @@ export default function Profile() {
         setClinicName(data.clinic_name || '');
       }
     });
-  }, [user]);
+
+    // Check MFA status
+    if (isAdmin) {
+      setMfaLoading(true);
+      supabase.auth.mfa.listFactors().then(({ data }) => {
+        const totp = data?.totp || [];
+        setMfaEnrolled(totp.some(f => f.status === 'verified'));
+        setMfaLoading(false);
+      });
+    }
+  }, [user, isAdmin]);
 
   const save = async () => {
     if (!user) return;
@@ -35,10 +56,58 @@ export default function Profile() {
     setSaving(false);
   };
 
+  const startMfaEnroll = async () => {
+    setEnrolling(true);
+    try {
+      const { data, error } = await supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Authenticator App' });
+      if (error) throw error;
+      setQrCode(data.totp.qr_code);
+      setFactorId(data.id);
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to start MFA enrollment');
+    }
+    setEnrolling(false);
+  };
+
+  const verifyMfa = async () => {
+    if (!factorId || !verifyCode) return;
+    setVerifying(true);
+    try {
+      const { data: challenge, error: challengeErr } = await supabase.auth.mfa.challenge({ factorId });
+      if (challengeErr) throw challengeErr;
+      const { error: verifyErr } = await supabase.auth.mfa.verify({ factorId, challengeId: challenge.id, code: verifyCode });
+      if (verifyErr) throw verifyErr;
+      setMfaEnrolled(true);
+      setQrCode(null);
+      setFactorId(null);
+      setVerifyCode('');
+      toast.success('Two-factor authentication enabled!');
+    } catch (err: any) {
+      toast.error(err.message || 'Verification failed. Please try again.');
+    }
+    setVerifying(false);
+  };
+
+  const unenrollMfa = async () => {
+    if (!confirm('Disable two-factor authentication? This reduces account security.')) return;
+    try {
+      const { data } = await supabase.auth.mfa.listFactors();
+      const verifiedFactor = data?.totp?.find(f => f.status === 'verified');
+      if (verifiedFactor) {
+        const { error } = await supabase.auth.mfa.unenroll({ factorId: verifiedFactor.id });
+        if (error) throw error;
+        setMfaEnrolled(false);
+        toast.success('Two-factor authentication disabled');
+      }
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to disable MFA');
+    }
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <Header title="My Profile" />
-      <main className="container mx-auto px-4 py-6 max-w-lg">
+      <main className="container mx-auto px-4 py-6 max-w-lg space-y-6">
         <Card>
           <CardHeader className="items-center">
             <Avatar className="w-16 h-16">
@@ -53,6 +122,69 @@ export default function Profile() {
             <Button onClick={save} disabled={saving} className="w-full gap-2"><Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save'}</Button>
           </CardContent>
         </Card>
+
+        {/* MFA Section - Admin Only */}
+        {isAdmin && (
+          <Card>
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-5 h-5 text-primary" />
+                <CardTitle className="text-base">Two-Factor Authentication</CardTitle>
+              </div>
+              <CardDescription>
+                Add an extra layer of security to your admin account using an authenticator app.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {mfaLoading ? (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Loader2 className="w-4 h-4 animate-spin" /> Checking MFA status...
+                </div>
+              ) : mfaEnrolled ? (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2 text-sm text-green-600">
+                    <ShieldCheck className="w-4 h-4" /> Two-factor authentication is enabled
+                  </div>
+                  <Button variant="outline" size="sm" className="text-destructive" onClick={unenrollMfa}>
+                    Disable 2FA
+                  </Button>
+                </div>
+              ) : qrCode ? (
+                <div className="space-y-4">
+                  <p className="text-sm text-muted-foreground">
+                    Scan this QR code with your authenticator app (Google Authenticator, Authy, etc.):
+                  </p>
+                  <div className="flex justify-center">
+                    <img src={qrCode} alt="MFA QR Code" className="w-48 h-48 rounded-lg border" />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Enter 6-digit verification code</Label>
+                    <Input
+                      value={verifyCode}
+                      onChange={e => setVerifyCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="000000"
+                      maxLength={6}
+                      className="text-center text-lg tracking-widest"
+                    />
+                  </div>
+                  <div className="flex gap-2">
+                    <Button onClick={verifyMfa} disabled={verifying || verifyCode.length !== 6} className="flex-1">
+                      {verifying ? 'Verifying...' : 'Verify & Enable'}
+                    </Button>
+                    <Button variant="ghost" onClick={() => { setQrCode(null); setFactorId(null); setVerifyCode(''); }}>
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <Button onClick={startMfaEnroll} disabled={enrolling} variant="outline" className="gap-2">
+                  <ShieldCheck className="w-4 h-4" />
+                  {enrolling ? 'Setting up...' : 'Enable Two-Factor Authentication'}
+                </Button>
+              )}
+            </CardContent>
+          </Card>
+        )}
       </main>
     </div>
   );
