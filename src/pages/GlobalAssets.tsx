@@ -57,6 +57,8 @@ export default function GlobalAssets() {
   const [bulkTagOpen, setBulkTagOpen] = useState(false);
   const [bulkTagInput, setBulkTagInput] = useState('');
   const [allTags, setAllTags] = useState<string[]>([]);
+  const [renameTagOld, setRenameTagOld] = useState<string | null>(null);
+  const [renameTagNew, setRenameTagNew] = useState('');
 
   const isDeletable = (id: string) => !id.startsWith('section-') && !id.startsWith('case-');
 
