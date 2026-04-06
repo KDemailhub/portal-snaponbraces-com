@@ -694,6 +694,11 @@ export default function Dashboard() {
                             <td className="py-2 px-3 text-muted-foreground hidden md:table-cell">{p.doctor_name || '—'}</td>
                             <td className="py-2 px-3 text-muted-foreground hidden lg:table-cell">{p.clinic_name || '—'}</td>
                             <td className="py-2 px-3 text-muted-foreground hidden lg:table-cell">{p.lab_name || '—'}</td>
+                            {isAdmin && (
+                              <td className="py-2 px-3 text-muted-foreground text-xs hidden xl:table-cell">
+                                {p.primary_user_id && profileMap[p.primary_user_id] ? profileMap[p.primary_user_id] : p.user_id && profileMap[p.user_id] ? profileMap[p.user_id] : '—'}
+                              </td>
+                            )}
                             <td className="py-2 px-3 text-center">{phaseCount}</td>
                             <td className="py-2 px-3 text-center">
                               <Badge variant={latestStatus === 'published' ? 'default' : 'outline'} className="text-xs">{latestStatus}</Badge>
