@@ -483,6 +483,7 @@ export default function GlobalAssets() {
                       <span className="text-[10px] text-muted-foreground">{asset.patient_name}</span>
                       <Badge className={`text-[9px] ${sourceBadgeColor(asset.source)}`}>{asset.source}</Badge>
                       {asset.source_detail && <Badge variant="outline" className="text-[9px]">{asset.source_detail}</Badge>}
+                      {(asset.tags || []).map(t => <Badge key={t} variant="secondary" className="text-[8px] h-4 px-1">{t}</Badge>)}
                       <span className="text-[10px] text-muted-foreground">{formatDate(asset.created_at)}</span>
                     </div>
                   </div>
