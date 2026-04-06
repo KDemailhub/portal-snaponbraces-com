@@ -57,6 +57,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId }: Com
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [chatPreviewFile, setChatPreviewFile] = useState<PreviewFile | null>(null);
+  const [assetPickerOpen, setAssetPickerOpen] = useState(false);
 
   const REACTION_EMOJIS = ['👍', '✅', '❓', '🔄'];
 
