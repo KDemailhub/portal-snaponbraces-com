@@ -35,8 +35,9 @@ interface Message {
 
 interface CommunicationHubProps {
   caseId: string;
-  relatedType?: 'case' | 'phase' | 'plan';
+  relatedType?: 'case' | 'phase' | 'plan' | 'direct';
   relatedId?: string;
+  subject?: string;
 }
 
 export default function CommunicationHub({ caseId, relatedType, relatedId }: CommunicationHubProps) {
