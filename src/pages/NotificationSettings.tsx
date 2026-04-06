@@ -7,8 +7,11 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
-import { Plus, Trash2, Save } from 'lucide-react';
+import { Plus, Trash2, Save, Send, Info } from 'lucide-react';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 
 interface Template {
   id: string;
@@ -18,9 +21,48 @@ interface Template {
   is_email_enabled: boolean;
 }
 
+const EVENT_TYPES = [
+  { value: 'new_case', label: 'New Case Submitted' },
+  { value: 'case_accepted', label: 'Case Accepted' },
+  { value: 'case_rejected', label: 'Case Rejected' },
+  { value: 'case_converted', label: 'Case Converted to Project' },
+  { value: 'plan_published', label: 'Plan Published' },
+  { value: 'plan_approved', label: 'Plan Approved' },
+  { value: 'plan_rejected', label: 'Plan Rejected' },
+  { value: 'invoice_created', label: 'Invoice Created' },
+  { value: 'invoice_paid', label: 'Invoice Paid' },
+  { value: 'payment_recorded', label: 'Payment Recorded' },
+  { value: 'new_remark', label: 'New Remark / Comment' },
+  { value: 'new_message', label: 'New Message' },
+  { value: 'asset_uploaded', label: 'Asset Uploaded' },
+  { value: 'user_registered', label: 'User Registered' },
+  { value: 'phase_created', label: 'Phase Created' },
+];
+
+const PLACEHOLDER_MAP: Record<string, string[]> = {
+  new_case: ['patient_name', 'request_type', 'user_name', 'clinic_name', 'doctor_name', 'lab_name'],
+  case_accepted: ['patient_name', 'case_status', 'user_name', 'clinic_name'],
+  case_rejected: ['patient_name', 'case_status', 'user_name', 'clinic_name'],
+  case_converted: ['patient_name', 'project_name', 'user_name', 'clinic_name'],
+  plan_published: ['patient_name', 'plan_name', 'phase_name', 'project_name', 'user_name'],
+  plan_approved: ['patient_name', 'plan_name', 'phase_name', 'user_name'],
+  plan_rejected: ['patient_name', 'plan_name', 'phase_name', 'user_name'],
+  invoice_created: ['patient_name', 'invoice_number', 'amount', 'user_name', 'clinic_name'],
+  invoice_paid: ['patient_name', 'invoice_number', 'amount', 'user_name'],
+  payment_recorded: ['patient_name', 'invoice_number', 'amount', 'payment_method', 'user_name'],
+  new_remark: ['patient_name', 'plan_name', 'remark_text', 'user_name'],
+  new_message: ['patient_name', 'message_text', 'sender_name'],
+  asset_uploaded: ['patient_name', 'file_name', 'category', 'user_name'],
+  user_registered: ['display_name', 'email', 'user_id'],
+  phase_created: ['patient_name', 'phase_name', 'user_name'],
+};
+
 export default function NotificationSettings() {
   const [templates, setTemplates] = useState<Template[]>([]);
   const [newTemplate, setNewTemplate] = useState({ event_type: '', title_template: '', body_template: '', is_email_enabled: true });
+  const [editDrafts, setEditDrafts] = useState<Record<string, Partial<Template>>>({});
+  const [testEmailTarget, setTestEmailTarget] = useState('');
+  const [sendingTest, setSendingTest] = useState<string | null>(null);
 
   useEffect(() => {
     supabase.from('notification_templates').select('*').order('event_type').then(({ data }) => {
@@ -35,54 +77,218 @@ export default function NotificationSettings() {
       setTemplates(prev => [...prev, data as Template]);
       setNewTemplate({ event_type: '', title_template: '', body_template: '', is_email_enabled: true });
       toast.success('Template added');
+    } else {
+      toast.error('Failed to add template');
     }
   };
 
-  const updateTemplate = async (id: string, updates: Partial<Template>) => {
-    await supabase.from('notification_templates').update(updates).eq('id', id);
-    setTemplates(prev => prev.map(t => t.id === id ? { ...t, ...updates } : t));
+  const updateDraft = (id: string, field: string, value: any) => {
+    setEditDrafts(prev => ({
+      ...prev,
+      [id]: { ...(prev[id] || {}), [field]: value },
+    }));
+  };
+
+  const saveTemplate = async (id: string) => {
+    const draft = editDrafts[id];
+    if (!draft) return;
+    const { error } = await supabase.from('notification_templates').update(draft).eq('id', id);
+    if (!error) {
+      setTemplates(prev => prev.map(t => t.id === id ? { ...t, ...draft } : t));
+      setEditDrafts(prev => { const n = { ...prev }; delete n[id]; return n; });
+      toast.success('Template saved');
+    } else {
+      toast.error('Failed to save');
+    }
   };
 
   const deleteTemplate = async (id: string) => {
-    await supabase.from('notification_templates').delete().eq('id', id);
-    setTemplates(prev => prev.filter(t => t.id !== id));
-    toast.success('Template deleted');
+    const { error } = await supabase.from('notification_templates').delete().eq('id', id);
+    if (!error) {
+      setTemplates(prev => prev.filter(t => t.id !== id));
+      toast.success('Template deleted');
+    }
   };
+
+  const toggleEmailEnabled = async (id: string, value: boolean) => {
+    await supabase.from('notification_templates').update({ is_email_enabled: value }).eq('id', id);
+    setTemplates(prev => prev.map(t => t.id === id ? { ...t, is_email_enabled: value } : t));
+  };
+
+  const sendTestEmail = async (template: Template) => {
+    if (!testEmailTarget) { toast.error('Enter a test email address'); return; }
+    setSendingTest(template.id);
+    try {
+      // Build sample placeholders
+      const placeholders = PLACEHOLDER_MAP[template.event_type] || [];
+      const sampleData: Record<string, string> = {};
+      placeholders.forEach(p => { sampleData[p] = `[Sample ${p.replace(/_/g, ' ')}]`; });
+
+      // Replace placeholders in title and body
+      let title = template.title_template;
+      let body = template.body_template;
+      Object.entries(sampleData).forEach(([key, value]) => {
+        const regex = new RegExp(`\\{\\{${key}\\}\\}`, 'g');
+        title = title.replace(regex, value);
+        body = body.replace(regex, value);
+      });
+
+      // Send via transactional email edge function
+      const { error } = await supabase.functions.invoke('send-transactional-email', {
+        body: {
+          templateName: 'notification-test',
+          recipientEmail: testEmailTarget,
+          idempotencyKey: `test-${template.id}-${Date.now()}`,
+          templateData: { title, body, event_type: template.event_type },
+        },
+      });
+
+      if (error) {
+        toast.error('Failed to send test email (email service may not be configured yet)');
+      } else {
+        toast.success(`Test email sent to ${testEmailTarget}`);
+      }
+    } catch {
+      toast.error('Failed to send test email');
+    } finally {
+      setSendingTest(null);
+    }
+  };
+
+  const getPlaceholdersForType = (eventType: string) => PLACEHOLDER_MAP[eventType] || [];
 
   return (
     <div className="min-h-screen bg-background">
       <Header title="Notification Templates" />
       <main className="container mx-auto px-4 py-6 max-w-2xl space-y-6">
+        {/* Test email target */}
+        <div className="flex items-center gap-2">
+          <Label className="text-xs whitespace-nowrap">Test Email To:</Label>
+          <Input
+            value={testEmailTarget}
+            onChange={e => setTestEmailTarget(e.target.value)}
+            placeholder="admin@example.com"
+            className="h-8 text-xs max-w-xs"
+            type="email"
+          />
+        </div>
+
+        {/* Add Template */}
         <Card>
-          <CardHeader><CardTitle>Add Template</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-sm">Add New Template</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1"><Label className="text-xs">Event Type</Label><Input value={newTemplate.event_type} onChange={e => setNewTemplate(p => ({ ...p, event_type: e.target.value }))} placeholder="e.g. new_case" /></div>
-              <div className="space-y-1"><Label className="text-xs">Title Template</Label><Input value={newTemplate.title_template} onChange={e => setNewTemplate(p => ({ ...p, title_template: e.target.value }))} placeholder="New case: {{patient_name}}" /></div>
+              <div className="space-y-1">
+                <Label className="text-xs">Event Type</Label>
+                <Select value={newTemplate.event_type} onValueChange={v => setNewTemplate(p => ({ ...p, event_type: v }))}>
+                  <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select event..." /></SelectTrigger>
+                  <SelectContent>
+                    {EVENT_TYPES.map(et => (
+                      <SelectItem key={et.value} value={et.value}>{et.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Title Template</Label>
+                <Input value={newTemplate.title_template} onChange={e => setNewTemplate(p => ({ ...p, title_template: e.target.value }))} placeholder="New case: {{patient_name}}" className="h-8 text-xs" />
+              </div>
             </div>
-            <div className="space-y-1"><Label className="text-xs">Body Template</Label><Textarea value={newTemplate.body_template} onChange={e => setNewTemplate(p => ({ ...p, body_template: e.target.value }))} rows={2} /></div>
+            {newTemplate.event_type && (
+              <div className="flex flex-wrap gap-1">
+                <span className="text-[10px] text-muted-foreground">Placeholders:</span>
+                {getPlaceholdersForType(newTemplate.event_type).map(p => (
+                  <Badge key={p} variant="outline" className="text-[9px] h-4 cursor-pointer hover:bg-accent"
+                    onClick={() => setNewTemplate(prev => ({ ...prev, body_template: prev.body_template + `{{${p}}}` }))}>
+                    {`{{${p}}}`}
+                  </Badge>
+                ))}
+              </div>
+            )}
+            <div className="space-y-1">
+              <Label className="text-xs">Body Template</Label>
+              <Textarea value={newTemplate.body_template} onChange={e => setNewTemplate(p => ({ ...p, body_template: e.target.value }))} rows={2} className="text-xs" />
+            </div>
             <Button onClick={addTemplate} size="sm" className="gap-1"><Plus className="w-3 h-3" /> Add</Button>
           </CardContent>
         </Card>
 
-        {templates.map(t => (
-          <Card key={t.id}>
-            <CardContent className="p-4 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-sm font-medium">{t.event_type}</span>
-                <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-1 text-xs">
-                    <span>Email</span>
-                    <Switch checked={t.is_email_enabled} onCheckedChange={v => updateTemplate(t.id, { is_email_enabled: v })} />
+        {/* Existing Templates */}
+        {templates.map(t => {
+          const draft = editDrafts[t.id] || {};
+          const currentTitle = draft.title_template ?? t.title_template;
+          const currentBody = draft.body_template ?? t.body_template;
+          const hasDraft = Object.keys(draft).length > 0;
+          const eventLabel = EVENT_TYPES.find(et => et.value === t.event_type)?.label || t.event_type;
+
+          return (
+            <Card key={t.id}>
+              <CardContent className="p-4 space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs font-medium">{eventLabel}</span>
+                    <Badge variant="secondary" className="text-[9px]">{t.event_type}</Badge>
                   </div>
-                  <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => deleteTemplate(t.id)}><Trash2 className="w-3 h-3" /></Button>
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1 text-xs">
+                      <span>Email</span>
+                      <Switch checked={t.is_email_enabled} onCheckedChange={v => toggleEmailEnabled(t.id, v)} />
+                    </div>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => deleteTemplate(t.id)}><Trash2 className="w-3 h-3" /></Button>
+                  </div>
                 </div>
-              </div>
-              <Input value={t.title_template} onChange={e => updateTemplate(t.id, { title_template: e.target.value })} className="text-xs h-8" />
-              <Textarea value={t.body_template} onChange={e => updateTemplate(t.id, { body_template: e.target.value })} className="text-xs" rows={2} />
-            </CardContent>
-          </Card>
-        ))}
+
+                {/* Placeholder hints */}
+                <Collapsible>
+                  <CollapsibleTrigger className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground">
+                    <Info className="w-3 h-3" /> Available placeholders
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <div className="flex flex-wrap gap-1 mt-1">
+                      {getPlaceholdersForType(t.event_type).map(p => (
+                        <Badge key={p} variant="outline" className="text-[9px] h-4 cursor-pointer hover:bg-accent"
+                          onClick={() => updateDraft(t.id, 'body_template', (currentBody || '') + `{{${p}}}`)}>
+                          {`{{${p}}}`}
+                        </Badge>
+                      ))}
+                    </div>
+                  </CollapsibleContent>
+                </Collapsible>
+
+                <Input
+                  value={currentTitle}
+                  onChange={e => updateDraft(t.id, 'title_template', e.target.value)}
+                  className="text-xs h-8"
+                  placeholder="Title template"
+                />
+                <Textarea
+                  value={currentBody}
+                  onChange={e => updateDraft(t.id, 'body_template', e.target.value)}
+                  className="text-xs"
+                  rows={2}
+                  placeholder="Body template"
+                />
+
+                <div className="flex items-center gap-2">
+                  {hasDraft && (
+                    <Button size="sm" className="gap-1 h-7 text-xs" onClick={() => saveTemplate(t.id)}>
+                      <Save className="w-3 h-3" /> Save
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="gap-1 h-7 text-xs"
+                    onClick={() => sendTestEmail(t)}
+                    disabled={sendingTest === t.id || !testEmailTarget}
+                  >
+                    <Send className="w-3 h-3" /> {sendingTest === t.id ? 'Sending...' : 'Send Test'}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          );
+        })}
       </main>
     </div>
   );
