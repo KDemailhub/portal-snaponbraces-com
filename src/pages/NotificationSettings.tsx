@@ -206,17 +206,23 @@ export default function NotificationSettings() {
     <div className="min-h-screen bg-background">
       <Header title="Notification Templates" />
       <main className="container mx-auto px-4 py-6 max-w-2xl space-y-6">
-        {/* Test email target */}
-        <div className="flex items-center gap-2">
-          <Label className="text-xs whitespace-nowrap">Test Email To:</Label>
-          <Input
-            value={testEmailTarget}
-            onChange={e => setTestEmailTarget(e.target.value)}
-            placeholder="admin@example.com"
-            className="h-8 text-xs max-w-xs"
-            type="email"
-          />
-        </div>
+        {/* Test email target - prominent */}
+        <Card className="border-primary/30 bg-primary/5">
+          <CardContent className="p-3 flex items-center gap-3">
+            <Send className="w-4 h-4 text-primary shrink-0" />
+            <div className="flex-1">
+              <Label className="text-xs font-semibold">Test Email Recipient</Label>
+              <p className="text-[10px] text-muted-foreground">Enter your email below to enable "Send Test" buttons on each template</p>
+            </div>
+            <Input
+              value={testEmailTarget}
+              onChange={e => setTestEmailTarget(e.target.value)}
+              placeholder="your-email@example.com"
+              className="h-8 text-xs max-w-xs"
+              type="email"
+            />
+          </CardContent>
+        </Card>
 
         {/* Add Template */}
         <Card>
