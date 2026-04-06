@@ -266,12 +266,14 @@ export default function GlobalAssets() {
         (a.original_name || '').toLowerCase().includes(q) ||
         (a.patient_name || '').toLowerCase().includes(q) ||
         a.category.toLowerCase().includes(q) ||
-        (a.source_detail || '').toLowerCase().includes(q)
+        (a.source_detail || '').toLowerCase().includes(q) ||
+        (a.tags || []).some(t => t.toLowerCase().includes(q))
       );
     }
     if (filterCategory !== 'All') result = result.filter(a => a.category === filterCategory);
+    if (filterTag !== 'All') result = result.filter(a => (a.tags || []).includes(filterTag));
     return result;
-  }, [assets, search, filterCategory, isAdmin]);
+  }, [assets, search, filterCategory, filterTag, isAdmin]);
 
   // Selectable = only real asset rows in the filtered list
   const selectableFiltered = useMemo(() => filtered.filter(a => isDeletable(a.id)), [filtered]);
