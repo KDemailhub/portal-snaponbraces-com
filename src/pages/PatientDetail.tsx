@@ -857,6 +857,11 @@ export default function PatientDetail() {
                             <Trash2 className="w-3 h-3 mr-1" /> Delete Phase
                           </Button>
                   }
+                        {activePhase.share_token &&
+                  <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => copyShareLink(activePhase.share_token!, 'phase')}>
+                            <Share2 className="w-3 h-3 mr-1" /> Phase Link
+                          </Button>
+                  }
                       </div>
                 }
 
