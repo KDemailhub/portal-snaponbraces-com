@@ -363,7 +363,7 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
                             </div>
                             <div className="flex items-center gap-2 mt-0.5">
                               {plan.plan_date && <span className="text-[10px] text-muted-foreground">{formatDate(plan.plan_date)}</span>}
-                              {plan.notes && <span className="text-[10px] text-muted-foreground truncate max-w-[200px]">• {plan.notes}</span>}
+                              {plan.notes && !plan.notes.trim().startsWith('{') && !plan.notes.trim().startsWith('[') && <span className="text-[10px] text-muted-foreground truncate max-w-[200px]">• {plan.notes}</span>}
                             </div>
                           </div>
                         </div>

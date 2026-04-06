@@ -109,11 +109,20 @@ export default function ReportView() {
               <Printer className="w-4 h-4 mr-1" /> Export PDF
             </Button>
           </div>
-          <h1 className="text-3xl font-bold">{planData.plan_name}</h1>
-          <div className="flex items-center gap-3 mt-2 text-primary-foreground/80">
+          {patientInfo && (
+            <>
+              <h1 className="text-3xl font-bold">{patientInfo.patient_name}</h1>
+              <div className="flex items-center gap-2 mt-2 flex-wrap">
+                {patientInfo.patient_id_label && <Badge variant="secondary" className="bg-white/20 text-white border-0">{patientInfo.patient_id_label}</Badge>}
+                <Badge variant="secondary" className="bg-white/15 text-white/90 border-0 text-xs">Treatment Plan Report</Badge>
+              </div>
+            </>
+          )}
+          <h2 className={`font-semibold ${patientInfo ? 'text-xl mt-3' : 'text-3xl'}`}>{planData.plan_name}</h2>
+          <div className="flex items-center gap-3 mt-1 text-primary-foreground/80">
             {planData.plan_date && <span className="text-sm">{formatDate(planData.plan_date)}</span>}
           </div>
-          {planData.notes && <p className="mt-3 text-sm text-primary-foreground/80">{planData.notes}</p>}
+          {planData.notes && <p className="mt-2 text-sm text-primary-foreground/80">{planData.notes}</p>}
         </div>
       </header>
 
