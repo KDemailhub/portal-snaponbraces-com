@@ -988,9 +988,45 @@ export default function PresetForms() {
                         </CollapsibleContent>
                       </Collapsible>
 
-                      <div className="flex gap-2">
+                      <div className="flex gap-2 flex-wrap items-end">
                         <Button size="sm" onClick={saveEmailTemplate}><Save className="w-3 h-3 mr-1" /> Save Template</Button>
                         <Button size="sm" variant="outline" onClick={() => setShowPreview(true)}><Eye className="w-3 h-3 mr-1" /> Preview</Button>
+                        <div className="flex items-center gap-1">
+                          <Input
+                            value={emailTestTarget}
+                            onChange={e => setEmailTestTarget(e.target.value)}
+                            placeholder="test@email.com"
+                            className="h-8 text-xs w-40"
+                            type="email"
+                          />
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={!emailTestTarget || sendingEmailTest || !editTemplate.subject}
+                            onClick={async () => {
+                              setSendingEmailTest(true);
+                              try {
+                                const { error } = await supabase.functions.invoke('send-transactional-email', {
+                                  body: {
+                                    templateName: 'notification-test',
+                                    recipientEmail: emailTestTarget,
+                                    idempotencyKey: `email-tpl-test-${Date.now()}`,
+                                    templateData: {
+                                      title: getPreviewText(editTemplate.subject || ''),
+                                      body: getPreviewText(editTemplate.body || ''),
+                                      event_type: editTemplate.trigger_event || 'test',
+                                    },
+                                  },
+                                });
+                                if (error) toast.error('Send failed');
+                                else toast.success(`Test sent to ${emailTestTarget}`);
+                              } catch { toast.error('Send failed'); }
+                              setSendingEmailTest(false);
+                            }}
+                          >
+                            <Send className="w-3 h-3 mr-1" /> {sendingEmailTest ? 'Sending...' : 'Send Test'}
+                          </Button>
+                        </div>
                       </div>
                     </>
                   ) : (
