@@ -1405,10 +1405,17 @@ export default function PlanEditor() {
         <Collapsible open={openSections.images}>
           <Card>
             <SectionHeader sectionKey="images" icon={<Image className="w-4 h-4 text-chart-4" />} title="Images" count={imageSections.length}>
-              <label className="cursor-pointer">
-                <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />Upload</Badge>
-                <input type="file" accept="image/*" multiple className="hidden" onChange={handleImageUpload} />
-              </label>
+              <div className="flex gap-1">
+                <label className="cursor-pointer">
+                  <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />Upload</Badge>
+                  <input type="file" accept="image/*" multiple className="hidden" onChange={handleImageUpload} />
+                </label>
+                {isEditing && (
+                  <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent" onClick={e => { e.stopPropagation(); setAssetPickerTarget('image'); setAssetPickerOpen(true); }}>
+                    <Library className="w-3 h-3 mr-1" />Library
+                  </Badge>
+                )}
+              </div>
             </SectionHeader>
             <CollapsibleContent>
               <CardContent className="pt-0">
@@ -1423,11 +1430,19 @@ export default function PlanEditor() {
                     ))}
                   </div>
                 ) : (
-                  <label className="cursor-pointer flex flex-col items-center gap-2 p-6 rounded-lg border border-dashed border-border hover:border-primary/50 transition-colors">
+                  <div className="flex flex-col items-center gap-2 p-6 rounded-lg border border-dashed border-border">
                     <Image className="w-6 h-6 text-muted-foreground" />
-                    <span className="text-xs text-muted-foreground">Click to upload images</span>
-                    <input type="file" accept="image/*" multiple className="hidden" onChange={handleImageUpload} />
-                  </label>
+                    <span className="text-xs text-muted-foreground">Upload images or pick from library</span>
+                    <div className="flex gap-2">
+                      <label className="cursor-pointer">
+                        <Button variant="outline" size="sm" className="text-xs" asChild><span><Upload className="w-3 h-3 mr-1" />Upload</span></Button>
+                        <input type="file" accept="image/*" multiple className="hidden" onChange={handleImageUpload} />
+                      </label>
+                      <Button variant="outline" size="sm" className="text-xs" onClick={() => { setAssetPickerTarget('image'); setAssetPickerOpen(true); }}>
+                        <Library className="w-3 h-3 mr-1" />Library
+                      </Button>
+                    </div>
+                  </div>
                 )}
               </CardContent>
             </CollapsibleContent>
