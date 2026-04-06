@@ -327,9 +327,14 @@ export default function GlobalAssets() {
                 <CheckSquare className="w-3 h-3 mr-1" /> {allSelectableSelected ? 'Deselect All' : 'Select All'}
               </Button>
               {selectedIds.size > 0 && (
-                <Button variant="destructive" size="sm" className="text-xs h-8" onClick={() => setBulkDeleteOpen(true)}>
-                  <Trash2 className="w-3 h-3 mr-1" /> Delete Selected ({selectedIds.size})
-                </Button>
+                <>
+                  <Button variant="destructive" size="sm" className="text-xs h-8" onClick={() => setBulkDeleteOpen(true)}>
+                    <Trash2 className="w-3 h-3 mr-1" /> Delete Selected ({selectedIds.size})
+                  </Button>
+                  <Button variant="outline" size="sm" className="text-xs h-8" onClick={() => setBulkTagOpen(true)}>
+                    Add Tag ({selectedIds.size})
+                  </Button>
+                </>
               )}
               <Button variant="outline" size="sm" className="text-xs h-8" onClick={async () => {
                 const ids = filtered.filter(a => isDeletable(a.id)).map(a => a.id);
