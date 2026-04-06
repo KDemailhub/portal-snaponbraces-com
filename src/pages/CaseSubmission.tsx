@@ -28,6 +28,8 @@ import { resolveCrmContacts } from '@/lib/crm-resolve';
 import { mergeUserIds, parseAssignmentSelection } from '@/lib/case-assignment';
 import { AssigneeOption, formatAssigneeLabel, loadAssignableProfiles } from '@/lib/assignee-options';
 import { format, formatDistanceToNow } from 'date-fns';
+import AssetPickerDialog from '@/components/AssetPickerDialog';
+import TagSelector from '@/components/TagSelector';
 
 export default function CaseSubmission() {
   const { id } = useParams();
