@@ -44,6 +44,7 @@ interface Phase {
   phase_order: number;
   status: string;
   created_at: string;
+  share_token: string | null;
 }
 
 interface Plan {
@@ -508,8 +509,8 @@ export default function PatientDetail() {
     setDeleteDialogOpen(false);
   };
 
-  const copyShareLink = (shareToken: string, type: 'plan' | 'journey') => {
-    const path = type === 'journey' ? 'journey' : 'report';
+  const copyShareLink = (shareToken: string, type: 'plan' | 'journey' | 'phase') => {
+    const path = type === 'journey' ? 'journey' : type === 'phase' ? 'phase' : 'report';
     navigator.clipboard.writeText(`${SHARE_BASE_URL}/${path}/${shareToken}`);
     toast.success('Share link copied!');
   };
@@ -854,6 +855,11 @@ export default function PatientDetail() {
                         {phases.length > 1 &&
                   <Button variant="ghost" size="sm" className="h-7 text-xs text-destructive" onClick={() => confirmDeletePhase(activePhase.id, activePhase.phase_name)}>
                             <Trash2 className="w-3 h-3 mr-1" /> Delete Phase
+                          </Button>
+                  }
+                        {activePhase.share_token &&
+                  <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => copyShareLink(activePhase.share_token!, 'phase')}>
+                            <Share2 className="w-3 h-3 mr-1" /> Phase Link
                           </Button>
                   }
                       </div>
