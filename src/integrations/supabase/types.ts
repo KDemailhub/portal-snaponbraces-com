@@ -826,6 +826,143 @@ export type Database = {
         }
         Relationships: []
       }
+      production_jobs: {
+        Row: {
+          actual_ship_date: string | null
+          arch: string
+          assigned_designer: string | null
+          assigned_technician: string | null
+          batch_id: string | null
+          case_request_id: string | null
+          created_at: string
+          created_by: string | null
+          current_stage: string | null
+          display_id: string | null
+          expected_ship_date: string | null
+          id: string
+          is_deleted: boolean | null
+          job_type: string
+          material: string | null
+          notes: string | null
+          patient_id: string | null
+          priority: string
+          stage_count: number
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          actual_ship_date?: string | null
+          arch?: string
+          assigned_designer?: string | null
+          assigned_technician?: string | null
+          batch_id?: string | null
+          case_request_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          current_stage?: string | null
+          display_id?: string | null
+          expected_ship_date?: string | null
+          id?: string
+          is_deleted?: boolean | null
+          job_type?: string
+          material?: string | null
+          notes?: string | null
+          patient_id?: string | null
+          priority?: string
+          stage_count?: number
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          actual_ship_date?: string | null
+          arch?: string
+          assigned_designer?: string | null
+          assigned_technician?: string | null
+          batch_id?: string | null
+          case_request_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          current_stage?: string | null
+          display_id?: string | null
+          expected_ship_date?: string | null
+          id?: string
+          is_deleted?: boolean | null
+          job_type?: string
+          material?: string | null
+          notes?: string | null
+          patient_id?: string | null
+          priority?: string
+          stage_count?: number
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "production_jobs_case_request_id_fkey"
+            columns: ["case_request_id"]
+            isOneToOne: false
+            referencedRelation: "case_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_jobs_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      production_stages: {
+        Row: {
+          completed_at: string | null
+          completed_by: string | null
+          created_at: string
+          id: string
+          job_id: string
+          notes: string | null
+          qc_status: string | null
+          stage_name: string
+          stage_order: number
+          started_at: string | null
+          status: string
+        }
+        Insert: {
+          completed_at?: string | null
+          completed_by?: string | null
+          created_at?: string
+          id?: string
+          job_id: string
+          notes?: string | null
+          qc_status?: string | null
+          stage_name: string
+          stage_order?: number
+          started_at?: string | null
+          status?: string
+        }
+        Update: {
+          completed_at?: string | null
+          completed_by?: string | null
+          created_at?: string
+          id?: string
+          job_id?: string
+          notes?: string | null
+          qc_status?: string | null
+          stage_name?: string
+          stage_order?: number
+          started_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "production_stages_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "production_jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           clinic_name: string | null
@@ -969,6 +1106,60 @@ export type Database = {
           notes?: string | null
           phone?: string | null
           state?: string | null
+        }
+        Relationships: []
+      }
+      shipments: {
+        Row: {
+          courier_name: string | null
+          created_at: string
+          created_by: string | null
+          delivery_date: string | null
+          destination_address: string | null
+          id: string
+          is_deleted: boolean | null
+          job_ids: string[]
+          notes: string | null
+          recipient_name: string | null
+          recipient_phone: string | null
+          ship_date: string | null
+          status: string
+          tracking_number: string | null
+          updated_at: string
+        }
+        Insert: {
+          courier_name?: string | null
+          created_at?: string
+          created_by?: string | null
+          delivery_date?: string | null
+          destination_address?: string | null
+          id?: string
+          is_deleted?: boolean | null
+          job_ids?: string[]
+          notes?: string | null
+          recipient_name?: string | null
+          recipient_phone?: string | null
+          ship_date?: string | null
+          status?: string
+          tracking_number?: string | null
+          updated_at?: string
+        }
+        Update: {
+          courier_name?: string | null
+          created_at?: string
+          created_by?: string | null
+          delivery_date?: string | null
+          destination_address?: string | null
+          id?: string
+          is_deleted?: boolean | null
+          job_ids?: string[]
+          notes?: string | null
+          recipient_name?: string | null
+          recipient_phone?: string | null
+          ship_date?: string | null
+          status?: string
+          tracking_number?: string | null
+          updated_at?: string
         }
         Relationships: []
       }
@@ -1172,6 +1363,10 @@ export type Database = {
       }
     }
     Functions: {
+      can_access_job: {
+        Args: { _job_id: string; _user_id: string }
+        Returns: boolean
+      }
       can_access_patient: {
         Args: { _patient_id: string; _user_id: string }
         Returns: boolean
