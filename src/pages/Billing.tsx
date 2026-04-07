@@ -1010,6 +1010,23 @@ export default function Billing() {
 
                       {showExpenseForm && (
                         <div className="space-y-2 border rounded-lg p-3">
+                          {expensePresets.length > 0 && (
+                            <div>
+                              <Label className="text-xs">Apply Preset</Label>
+                              <Select onValueChange={v => {
+                                const p = expensePresets.find(x => x.id === v);
+                                if (p) {
+                                  setExpVendor((p as any).description?.includes('vendor:') ? '' : (p.description || ''));
+                                  setExpDesc(p.name);
+                                  setExpAmount(String(p.unit_price || p.fee_usd || 0));
+                                  setExpCategory((p as any).fields?.[0]?.value || p.category || 'general');
+                                }
+                              }}>
+                                <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select preset..." /></SelectTrigger>
+                                <SelectContent>{expensePresets.map(p => <SelectItem key={p.id} value={p.id}>{p.name} — {currencySymbol}{p.unit_price || p.fee_usd || 0}</SelectItem>)}</SelectContent>
+                              </Select>
+                            </div>
+                          )}
                           <div><Label className="text-xs">Vendor</Label><Input value={expVendor} onChange={e => setExpVendor(e.target.value)} placeholder="Vendor name" /></div>
                           <div><Label className="text-xs">Description *</Label><Input value={expDesc} onChange={e => setExpDesc(e.target.value)} /></div>
                           <div><Label className="text-xs">Amount</Label><Input type="number" value={expAmount} onChange={e => setExpAmount(e.target.value)} /></div>
