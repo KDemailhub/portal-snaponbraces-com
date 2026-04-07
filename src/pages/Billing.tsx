@@ -97,6 +97,8 @@ export default function Billing() {
   const [showExpenseForm, setShowExpenseForm] = useState(false);
   const [isLocked, setIsLocked] = useState(false);
   const [rightTab, setRightTab] = useState('payments');
+  const viewOnly = searchParams.get('view') === 'true';
+  const [forceView, setForceView] = useState(viewOnly);
 
   // Invoice state
   const [status, setStatus] = useState<string>('draft');
@@ -589,8 +591,6 @@ export default function Billing() {
 
   if (loading) return <div className="min-h-screen flex items-center justify-center"><p className="text-muted-foreground">Loading...</p></div>;
 
-  const viewOnly = searchParams.get('view') === 'true';
-  const [forceView, setForceView] = useState(viewOnly);
   const isEditable = !forceView && !isLocked && (isAdmin || (status === 'draft'));
 
   return (
