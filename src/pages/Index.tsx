@@ -6,7 +6,7 @@ import ClientDashboard from './ClientDashboard';
 
 const Index = () => {
   const { user, loading: authLoading } = useAuth();
-  const { role, loading: roleLoading, isAdmin, isClient } = useRole();
+  const { role, loading: roleLoading, isAdmin, isClient, isProduction, isCoordinator, isDispatch, isDesigner, isAccounts, isCustomerAgent, isSales } = useRole();
 
   if (authLoading || roleLoading) {
     return (
@@ -18,6 +18,26 @@ const Index = () => {
 
   if (!user) {
     return <Navigate to="/auth" replace />;
+  }
+
+  // Production roles → Production Dashboard
+  if (isProduction || isCoordinator || isDesigner) {
+    return <Navigate to="/production" replace />;
+  }
+
+  // Dispatch role → Dispatch Dashboard
+  if (isDispatch) {
+    return <Navigate to="/dispatch" replace />;
+  }
+
+  // Accounts role → Billing
+  if (isAccounts) {
+    return <Navigate to="/billing" replace />;
+  }
+
+  // Customer agent / Sales → Submitted Cases
+  if (isCustomerAgent || isSales) {
+    return <Navigate to="/submitted-cases" replace />;
   }
 
   // Clients (lab, clinic, doctor, user) see ClientDashboard

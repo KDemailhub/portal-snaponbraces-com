@@ -153,7 +153,7 @@ export default function ProductionPipeline() {
       </div>
 
       {/* Pipeline Columns */}
-      <ScrollArea className="w-full" orientation="horizontal">
+      <ScrollArea className="w-full">
         <div className="flex gap-3 min-w-max pb-4">
           {PIPELINE_STAGES.map(stage => {
             const stageJobs = filteredJobs.filter(j => j.current_stage === stage.key);

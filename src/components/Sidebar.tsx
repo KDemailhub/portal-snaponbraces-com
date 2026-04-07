@@ -68,13 +68,19 @@ export default function Sidebar({ patients, phases, plans, caseRequests, onClose
   // Core navigation links
   const coreLinks = [
     { to: '/', icon: LayoutGrid, label: 'Dashboard', show: true },
-    { to: '/kanban', icon: Columns3, label: 'Kanban Board', show: true },
+    { to: '/kanban', icon: Columns3, label: 'Kanban Board', show: isAdmin || isCoordinator || isCustomerAgent },
     { to: '/messages', icon: MessageSquare, label: 'Messages', show: true },
     { to: '/notifications', icon: Bell, label: 'Notifications', show: true },
     { to: '/profile', icon: User, label: 'My Profile', show: true },
-    
-    { to: '/assets', icon: FolderOpen, label: 'Global Assets', show: true },
-    { to: '/audit-logs', icon: History, label: 'Activity Logs', show: true },
+    { to: '/assets', icon: FolderOpen, label: 'Global Assets', show: isAdmin || isDesigner || isCoordinator },
+    { to: '/audit-logs', icon: History, label: 'Activity Logs', show: isAdmin },
+  ];
+
+  // Production links
+  const productionLinks = [
+    { to: '/production', icon: Factory, label: 'Production Board', show: isAdmin || isProduction || isCoordinator || isDesigner },
+    { to: '/production/pipeline', icon: Columns3, label: 'Pipeline', show: isAdmin || isProduction || isCoordinator },
+    { to: '/dispatch', icon: Truck, label: 'Dispatch', show: isAdmin || isDispatch || isCoordinator },
   ];
 
   const adminLinks = [
