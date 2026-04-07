@@ -1,16 +1,17 @@
 import { ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
-import { useRole } from '@/hooks/useRole';
+import { useRole, AppRole } from '@/hooks/useRole';
 
 interface Props {
   children: ReactNode;
   requireAdmin?: boolean;
+  allowedRoles?: AppRole[];
 }
 
-export default function ProtectedRoute({ children, requireAdmin }: Props) {
+export default function ProtectedRoute({ children, requireAdmin, allowedRoles }: Props) {
   const { user, loading: authLoading } = useAuth();
-  const { isAdmin, loading: roleLoading } = useRole();
+  const { isAdmin, role, loading: roleLoading } = useRole();
 
   if (authLoading || roleLoading) {
     return (
@@ -22,6 +23,7 @@ export default function ProtectedRoute({ children, requireAdmin }: Props) {
 
   if (!user) return <Navigate to="/auth" replace />;
   if (requireAdmin && !isAdmin) return <Navigate to="/" replace />;
+  if (allowedRoles && role && !allowedRoles.includes(role) && !isAdmin) return <Navigate to="/" replace />;
 
   return <>{children}</>;
 }

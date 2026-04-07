@@ -41,6 +41,10 @@ import GlobalAssets from "./pages/GlobalAssets";
 import ExpensesList from "./pages/ExpensesList";
 import ReceiptsList from "./pages/ReceiptsList";
 import CRMHub from "./pages/CRMHub";
+import ProductionDashboard from "./pages/ProductionDashboard";
+import ProductionPipeline from "./pages/ProductionPipeline";
+import ProductionJobEntry from "./pages/ProductionJobEntry";
+import DispatchDashboard from "./pages/DispatchDashboard";
 
 const queryClient = new QueryClient();
 
@@ -86,6 +90,11 @@ const App = () => (
                       <Route path="billing/receipts" element={<ReceiptsList />} />
                       <Route path="notification-settings" element={<ProtectedRoute requireAdmin><NotificationSettings /></ProtectedRoute>} />
                       <Route path="crm" element={<ProtectedRoute requireAdmin><CRMHub /></ProtectedRoute>} />
+                      <Route path="production" element={<ProtectedRoute allowedRoles={['admin', 'production', 'coordinator', 'designer']}><ProductionDashboard /></ProtectedRoute>} />
+                      <Route path="production/pipeline" element={<ProtectedRoute allowedRoles={['admin', 'production', 'coordinator', 'designer']}><ProductionPipeline /></ProtectedRoute>} />
+                      <Route path="production/new" element={<ProtectedRoute allowedRoles={['admin', 'production', 'coordinator', 'customer_agent']}><ProductionJobEntry /></ProtectedRoute>} />
+                      <Route path="production/:id" element={<ProtectedRoute allowedRoles={['admin', 'production', 'coordinator', 'designer']}><ProductionJobEntry /></ProtectedRoute>} />
+                      <Route path="dispatch" element={<ProtectedRoute allowedRoles={['admin', 'dispatch', 'coordinator', 'production']}><DispatchDashboard /></ProtectedRoute>} />
                       <Route path="notifications" element={<Notifications />} />
                     </Route>
                     <Route path="/report/:token" element={<ReportView />} />
