@@ -171,10 +171,7 @@
     page-break-inside: avoid;
   }
 
-  /* Hide interactive elements */
-  button, input, select, textarea {
-    display: none !important;
-  }
+  /* Interactive elements hidden via print:hidden class on containers instead of blanket rule */
 
   /* But show static content in print */
   .print\\:block { display: block !important; }

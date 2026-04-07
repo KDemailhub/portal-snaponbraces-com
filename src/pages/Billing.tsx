@@ -91,6 +91,7 @@ export default function Billing() {
   const [saving, setSaving] = useState(false);
   const [presets, setPresets] = useState<Preset[]>([]);
   const [allPresets, setAllPresets] = useState<Preset[]>([]);
+  const [expensePresets, setExpensePresets] = useState<Preset[]>([]);
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [showReceiptForm, setShowReceiptForm] = useState(false);
@@ -165,6 +166,7 @@ export default function Billing() {
       const all = (data || []) as unknown as Preset[];
       setAllPresets(all);
       setPresets(all.filter(p => p.category === 'fee' || p.category === 'item' || p.category === 'fee_item'));
+      setExpensePresets(all.filter(p => p.category === 'expense_item'));
     });
 
     // Pre-fill from query params (bill from phase/plan)
@@ -598,7 +600,7 @@ export default function Billing() {
       <Header title={isNew ? 'New Invoice' : `Invoice ${invoiceNumber}`} leftActions={
         <Button variant="ghost" size="icon" onClick={() => navigate('/billing')}><ArrowLeft className="w-4 h-4" /></Button>
       } />
-      <main className="container mx-auto px-4 py-6">
+      <main className="container mx-auto px-4 py-6 print:hidden">
         {/* Lock banner */}
         {isLocked && (
           <div className="flex items-center gap-2 p-3 mb-4 rounded-lg bg-yellow-100 dark:bg-yellow-900/20 border border-yellow-300 dark:border-yellow-700 text-sm">
@@ -1008,6 +1010,23 @@ export default function Billing() {
 
                       {showExpenseForm && (
                         <div className="space-y-2 border rounded-lg p-3">
+                          {expensePresets.length > 0 && (
+                            <div>
+                              <Label className="text-xs">Apply Preset</Label>
+                              <Select onValueChange={v => {
+                                const p = expensePresets.find(x => x.id === v);
+                                if (p) {
+                                  setExpVendor((p as any).description?.includes('vendor:') ? '' : (p.description || ''));
+                                  setExpDesc(p.name);
+                                  setExpAmount(String(p.unit_price || p.fee_usd || 0));
+                                  setExpCategory((p as any).fields?.[0]?.value || p.category || 'general');
+                                }
+                              }}>
+                                <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select preset..." /></SelectTrigger>
+                                <SelectContent>{expensePresets.map(p => <SelectItem key={p.id} value={p.id}>{p.name} — {currencySymbol}{p.unit_price || p.fee_usd || 0}</SelectItem>)}</SelectContent>
+                              </Select>
+                            </div>
+                          )}
                           <div><Label className="text-xs">Vendor</Label><Input value={expVendor} onChange={e => setExpVendor(e.target.value)} placeholder="Vendor name" /></div>
                           <div><Label className="text-xs">Description *</Label><Input value={expDesc} onChange={e => setExpDesc(e.target.value)} /></div>
                           <div><Label className="text-xs">Amount</Label><Input type="number" value={expAmount} onChange={e => setExpAmount(e.target.value)} /></div>
@@ -1053,6 +1072,131 @@ export default function Billing() {
           </div>
         </div>
       </main>
+
+      {/* Print-friendly invoice layout */}
+      <div className="hidden print:block p-0 m-0">
+        {/* Merchant header */}
+        <div className="text-center mb-6 border-b-2 border-foreground pb-4">
+          <h1 className="text-xl font-bold">{merchantDetails.name || 'Company Name'}</h1>
+          {merchantDetails.address && <p className="text-sm">{merchantDetails.address}</p>}
+          {gstNumber && <p className="text-sm">GSTIN: {gstNumber}</p>}
+        </div>
+
+        {/* Invoice title + number */}
+        <div className="flex justify-between items-start mb-4">
+          <div>
+            <h2 className="text-lg font-bold">TAX INVOICE</h2>
+            <p className="text-sm"><strong>Invoice #:</strong> {invoiceNumber || '—'}</p>
+            <p className="text-sm"><strong>Date:</strong> {invoiceDate ? format(new Date(invoiceDate), 'dd MMM yyyy') : '—'}</p>
+            {dueDate && <p className="text-sm"><strong>Due Date:</strong> {format(new Date(dueDate), 'dd MMM yyyy')}</p>}
+            {placeOfSupply && <p className="text-sm"><strong>Place of Supply:</strong> {placeOfSupply}</p>}
+          </div>
+          <div className="text-right">
+            <p className="text-sm font-semibold">Bill To:</p>
+            <p className="text-sm font-bold">{clientDetails.name || patientName}</p>
+            {clientDetails.email && <p className="text-sm">{clientDetails.email}</p>}
+            {clientDetails.address && <p className="text-sm">{clientDetails.address}</p>}
+          </div>
+        </div>
+
+        {/* Line items table */}
+        <table className="w-full border-collapse mb-4" style={{ fontSize: '10pt' }}>
+          <thead>
+            <tr className="border-b-2 border-foreground">
+              <th className="text-left py-2 px-1">#</th>
+              <th className="text-left py-2 px-1">Description</th>
+              <th className="text-center py-2 px-1">HSN</th>
+              <th className="text-center py-2 px-1">Qty</th>
+              <th className="text-right py-2 px-1">Rate</th>
+              <th className="text-center py-2 px-1">Disc%</th>
+              <th className="text-center py-2 px-1">GST%</th>
+              <th className="text-right py-2 px-1">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((item, i) => {
+              const lineAmt = item.qty * item.rate;
+              const disc = lineAmt * (item.disc_pct / 100);
+              const taxableAmt = lineAmt - disc;
+              return (
+                <tr key={i} className="border-b border-muted">
+                  <td className="py-1.5 px-1">{i + 1}</td>
+                  <td className="py-1.5 px-1">{item.description}</td>
+                  <td className="py-1.5 px-1 text-center">{item.hsn}</td>
+                  <td className="py-1.5 px-1 text-center">{item.qty}</td>
+                  <td className="py-1.5 px-1 text-right">{currencySymbol}{item.rate.toFixed(2)}</td>
+                  <td className="py-1.5 px-1 text-center">{item.disc_pct > 0 ? `${item.disc_pct}%` : '—'}</td>
+                  <td className="py-1.5 px-1 text-center">{item.gst_pct}%</td>
+                  <td className="py-1.5 px-1 text-right">{currencySymbol}{taxableAmt.toFixed(2)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+
+        {/* Totals */}
+        <div className="flex justify-end mb-4">
+          <div className="w-64 space-y-1" style={{ fontSize: '10pt' }}>
+            <div className="flex justify-between"><span>Subtotal</span><span>{currencySymbol}{totals.subtotal.toFixed(2)}</span></div>
+            {totals.totalDiscount > 0 && <div className="flex justify-between"><span>Discount</span><span>-{currencySymbol}{totals.totalDiscount.toFixed(2)}</span></div>}
+            <div className="flex justify-between"><span>Taxable Amount</span><span>{currencySymbol}{totals.taxableAmount.toFixed(2)}</span></div>
+            <div className="flex justify-between"><span>GST</span><span>{currencySymbol}{totals.totalTax.toFixed(2)}</span></div>
+            <div className="flex justify-between border-t-2 border-foreground pt-1 font-bold text-base"><span>Grand Total</span><span>{currencySymbol}{totals.grandTotal.toFixed(2)}</span></div>
+          </div>
+        </div>
+
+        {/* Amount in words */}
+        {currency === 'INR' && (
+          <p className="text-sm italic mb-4"><strong>Amount in words:</strong> {numberToWords(totals.grandTotal)}</p>
+        )}
+
+        {/* Payment history */}
+        {receipts.length > 0 && (
+          <div className="mb-4">
+            <h3 className="text-sm font-bold mb-2 border-b border-foreground pb-1">Payment History</h3>
+            <table className="w-full" style={{ fontSize: '9pt' }}>
+              <thead>
+                <tr className="border-b">
+                  <th className="text-left py-1">Date</th>
+                  <th className="text-left py-1">Method</th>
+                  <th className="text-left py-1">Reference</th>
+                  <th className="text-right py-1">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {receipts.map(r => (
+                  <tr key={r.id} className="border-b border-muted">
+                    <td className="py-1">{formatDate(r.payment_date)}</td>
+                    <td className="py-1">{r.payment_method}</td>
+                    <td className="py-1">{r.reference_number || '—'}</td>
+                    <td className="py-1 text-right">{currencySymbol}{r.amount.toFixed(2)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* Balance */}
+        <div className="border-t-2 border-foreground pt-2 flex justify-end">
+          <div className="text-right">
+            <p className="text-sm"><strong>{balanceDue < 0 ? 'Credit Balance' : 'Balance Due'}:</strong></p>
+            <p className="text-lg font-bold">{balanceDue < 0 ? `${currencySymbol}${Math.abs(balanceDue).toFixed(2)} (Credit)` : `${currencySymbol}${balanceDue.toFixed(2)}`}</p>
+          </div>
+        </div>
+
+        {/* Bank details */}
+        {merchantDetails.bank_details && (
+          <div className="mt-6 pt-4 border-t">
+            <p className="text-sm font-bold">Bank Details / Payment Instructions:</p>
+            <p className="text-sm whitespace-pre-wrap">{merchantDetails.bank_details}</p>
+          </div>
+        )}
+
+        <div className="mt-8 text-center text-xs text-muted-foreground">
+          <p>This is a computer-generated invoice.</p>
+        </div>
+      </div>
     </div>
   );
 }
