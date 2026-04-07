@@ -88,7 +88,7 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
             .from('public_profiles' as any)
             .select('email, display_name')
             .eq('user_id', recipientId)
-            .maybeSingle();
+            .maybeSingle() as { data: { email: string | null; display_name: string | null } | null };
 
           if (profile?.email) {
             await supabase.functions.invoke('send-transactional-email', {
