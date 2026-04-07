@@ -1,0 +1,211 @@
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { supabase } from '@/integrations/supabase/client';
+import { format } from 'date-fns';
+import { Factory, Clock, AlertTriangle, CheckCircle, Package, Plus } from 'lucide-react';
+
+interface ProductionJob {
+  id: string;
+  job_type: string;
+  arch: string;
+  stage_count: number;
+  current_stage: string;
+  priority: string;
+  status: string;
+  expected_ship_date: string | null;
+  patient_id: string | null;
+  display_id: string | null;
+  notes: string | null;
+  created_at: string;
+  material: string | null;
+  case_requests?: { patient_name: string } | null;
+}
+
+const STAGE_LABELS: Record<string, string> = {
+  scan_received: 'Scan Received',
+  design: 'Design',
+  design_approval: 'Design Approval',
+  printing: 'Printing',
+  thermoforming: 'Thermoforming',
+  trimming: 'Trimming',
+  qc: 'Quality Check',
+  packing: 'Packing',
+  ready_dispatch: 'Ready for Dispatch',
+  dispatched: 'Dispatched',
+};
+
+const PRIORITY_COLORS: Record<string, string> = {
+  normal: 'bg-muted text-muted-foreground',
+  rush: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400',
+  urgent: 'bg-destructive/10 text-destructive',
+};
+
+export default function ProductionDashboard() {
+  const navigate = useNavigate();
+  const [jobs, setJobs] = useState<ProductionJob[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchJobs = async () => {
+      const { data } = await supabase
+        .from('production_jobs')
+        .select('*, case_requests(patient_name)')
+        .eq('is_deleted', false)
+        .order('created_at', { ascending: false })
+        .limit(200);
+      setJobs((data as any) || []);
+      setLoading(false);
+    };
+    fetchJobs();
+  }, []);
+
+  const activeJobs = jobs.filter(j => !['completed', 'cancelled'].includes(j.status));
+  const overdueJobs = activeJobs.filter(j => j.expected_ship_date && new Date(j.expected_ship_date) < new Date());
+  const urgentJobs = activeJobs.filter(j => j.priority === 'urgent');
+  const completedToday = jobs.filter(j => j.status === 'completed' && format(new Date(j.created_at), 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd'));
+
+  const stageCounts = activeJobs.reduce((acc, j) => {
+    acc[j.current_stage] = (acc[j.current_stage] || 0) + 1;
+    return acc;
+  }, {} as Record<string, number>);
+
+  if (loading) {
+    return (
+      <div className="p-6 flex items-center justify-center min-h-[50vh]">
+        <div className="animate-pulse text-muted-foreground">Loading production data...</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-4 md:p-6 space-y-6 max-w-7xl mx-auto">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">Production Dashboard</h1>
+          <p className="text-sm text-muted-foreground">Overview of all production jobs and pipeline status</p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => navigate('/production/pipeline')}>
+            <Factory className="h-4 w-4 mr-2" /> Pipeline View
+          </Button>
+          <Button onClick={() => navigate('/production/new')}>
+            <Plus className="h-4 w-4 mr-2" /> New Job
+          </Button>
+        </div>
+      </div>
+
+      {/* Stats Cards */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <Card>
+          <CardContent className="p-4 flex items-center gap-3">
+            <div className="p-2 rounded-lg bg-primary/10">
+              <Factory className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold">{activeJobs.length}</p>
+              <p className="text-xs text-muted-foreground">Active Jobs</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4 flex items-center gap-3">
+            <div className="p-2 rounded-lg bg-destructive/10">
+              <AlertTriangle className="h-5 w-5 text-destructive" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold">{overdueJobs.length}</p>
+              <p className="text-xs text-muted-foreground">Overdue</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4 flex items-center gap-3">
+            <div className="p-2 rounded-lg bg-orange-100 dark:bg-orange-900/20">
+              <Clock className="h-5 w-5 text-orange-600" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold">{urgentJobs.length}</p>
+              <p className="text-xs text-muted-foreground">Urgent</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4 flex items-center gap-3">
+            <div className="p-2 rounded-lg bg-green-100 dark:bg-green-900/20">
+              <CheckCircle className="h-5 w-5 text-green-600" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold">{completedToday.length}</p>
+              <p className="text-xs text-muted-foreground">Completed Today</p>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Pipeline Stage Summary */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Pipeline Stages</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
+            {Object.entries(STAGE_LABELS).map(([key, label]) => (
+              <div key={key} className="flex items-center justify-between p-3 rounded-lg border bg-card hover:bg-muted/50 transition-colors cursor-pointer"
+                onClick={() => navigate('/production/pipeline')}>
+                <span className="text-xs font-medium">{label}</span>
+                <Badge variant="secondary" className="text-xs">{stageCounts[key] || 0}</Badge>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Recent Jobs */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Recent Jobs</CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          <div className="divide-y">
+            {jobs.slice(0, 20).map(job => (
+              <div key={job.id} className="flex items-center gap-3 p-4 hover:bg-muted/50 cursor-pointer transition-colors"
+                onClick={() => navigate(`/production/${job.id}`)}>
+                <Package className="h-4 w-4 text-muted-foreground shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium truncate">
+                      {(job as any).case_requests?.patient_name || job.display_id || 'Unnamed Job'}
+                    </span>
+                    <Badge variant="outline" className="text-[10px] shrink-0">{job.job_type}</Badge>
+                    <Badge className={`text-[10px] shrink-0 ${PRIORITY_COLORS[job.priority]}`}>{job.priority}</Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {job.arch} arch · {job.stage_count} stages · {STAGE_LABELS[job.current_stage] || job.current_stage}
+                  </p>
+                </div>
+                <div className="text-right shrink-0">
+                  <Badge variant={job.status === 'completed' ? 'default' : job.status === 'cancelled' ? 'destructive' : 'secondary'} className="text-[10px]">
+                    {job.status}
+                  </Badge>
+                  {job.expected_ship_date && (
+                    <p className={`text-[10px] mt-1 ${new Date(job.expected_ship_date) < new Date() ? 'text-destructive font-medium' : 'text-muted-foreground'}`}>
+                      Ship: {format(new Date(job.expected_ship_date), 'dd/MM/yyyy')}
+                    </p>
+                  )}
+                </div>
+              </div>
+            ))}
+            {jobs.length === 0 && (
+              <div className="p-8 text-center text-sm text-muted-foreground">
+                No production jobs yet. Create your first job to get started.
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
