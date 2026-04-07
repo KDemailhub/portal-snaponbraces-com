@@ -854,6 +854,13 @@ export default function PatientDetail() {
                 {activePhase &&
               <div className="space-y-4">
                     {/* Phase actions */}
+                    {/* Phase share link - visible to all users */}
+                    {activePhase.share_token &&
+                <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => copyShareLink(activePhase.share_token!, 'phase')}>
+                          <Share2 className="w-3 h-3 mr-1" /> Phase Link
+                        </Button>
+                }
+                    {/* Admin-only phase actions */}
                     {isAdmin &&
                 <div className="flex items-center gap-2">
                         {editingPhase === activePhase.id ?
@@ -869,11 +876,6 @@ export default function PatientDetail() {
                         {phases.length > 1 &&
                   <Button variant="ghost" size="sm" className="h-7 text-xs text-destructive" onClick={() => confirmDeletePhase(activePhase.id, activePhase.phase_name)}>
                             <Trash2 className="w-3 h-3 mr-1" /> Delete Phase
-                          </Button>
-                  }
-                        {activePhase.share_token &&
-                  <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => copyShareLink(activePhase.share_token!, 'phase')}>
-                            <Share2 className="w-3 h-3 mr-1" /> Phase Link
                           </Button>
                   }
                       </div>
