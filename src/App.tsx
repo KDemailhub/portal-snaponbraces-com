@@ -41,6 +41,10 @@ import GlobalAssets from "./pages/GlobalAssets";
 import ExpensesList from "./pages/ExpensesList";
 import ReceiptsList from "./pages/ReceiptsList";
 import CRMHub from "./pages/CRMHub";
+import ProductionDashboard from "./pages/ProductionDashboard";
+import ProductionPipeline from "./pages/ProductionPipeline";
+import ProductionJobEntry from "./pages/ProductionJobEntry";
+import DispatchDashboard from "./pages/DispatchDashboard";
 
 const queryClient = new QueryClient();
 
