@@ -119,7 +119,7 @@ export default function ReceiptsList() {
         ) : (
           <div className="space-y-2">
             {filtered.map(rec => (
-              <Card key={rec.id} className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => navigate(`/billing/${rec.invoice_id}`)}>
+              <Card key={rec.id} className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => navigate(`/billing/${rec.invoice_id}?view=true`)}>
                 <CardContent className="p-3 flex items-center justify-between gap-3">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">

@@ -371,6 +371,7 @@ export type Database = {
       expenses: {
         Row: {
           amount: number
+          assigned_user_id: string | null
           category: string | null
           created_at: string
           currency: string | null
@@ -383,9 +384,11 @@ export type Database = {
           patient_id: string | null
           user_id: string | null
           vendor_name: string | null
+          visible_to_client: boolean | null
         }
         Insert: {
           amount?: number
+          assigned_user_id?: string | null
           category?: string | null
           created_at?: string
           currency?: string | null
@@ -398,9 +401,11 @@ export type Database = {
           patient_id?: string | null
           user_id?: string | null
           vendor_name?: string | null
+          visible_to_client?: boolean | null
         }
         Update: {
           amount?: number
+          assigned_user_id?: string | null
           category?: string | null
           created_at?: string
           currency?: string | null
@@ -413,6 +418,7 @@ export type Database = {
           patient_id?: string | null
           user_id?: string | null
           vendor_name?: string | null
+          visible_to_client?: boolean | null
         }
         Relationships: [
           {

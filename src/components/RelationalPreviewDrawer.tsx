@@ -54,6 +54,9 @@ export default function RelationalPreviewDrawer() {
       } else if (entityType === 'plan') {
         const { data: pl } = await supabase.from('treatment_plans').select('*, phases(phase_name, patient_id, patients(patient_name))').eq('id', entityId).single();
         result = pl;
+      } else if (entityType === 'remark') {
+        const { data: rm } = await supabase.from('plan_remarks').select('*, treatment_plans(plan_name, phase_id, phases(phase_name, patient_id, patients(patient_name)))').eq('id', entityId).single();
+        result = rm;
       }
 
       setData(result);
@@ -214,6 +217,31 @@ export default function RelationalPreviewDrawer() {
               <Button className="w-full" onClick={() => { closePreview(); navigate(`/plan/${data.id}`); }}>
                 Open Plan Editor <ExternalLink className="h-3 w-3 ml-2" />
               </Button>
+            </>
+          )}
+
+          {/* REMARK */}
+          {!loading && data && previewState.entityType === 'remark' && (
+            <>
+              <div>
+                <h2 className="text-lg font-semibold">Remark</h2>
+                <p className="text-sm mt-1 line-clamp-4">{data.remark_text}</p>
+                {data.treatment_plans && (
+                  <div className="flex flex-wrap gap-1 mt-2">
+                    <Badge variant="outline" className="cursor-pointer text-xs" onClick={() => openPreview('plan', data.plan_id)}>
+                      📄 {data.treatment_plans.plan_name}
+                    </Badge>
+                    {data.treatment_plans.phases?.patients && (
+                      <Badge variant="outline" className="cursor-pointer text-xs" onClick={() => openPreview('patient', data.treatment_plans.phases.patient_id)}>
+                        👤 {data.treatment_plans.phases.patients.patient_name}
+                      </Badge>
+                    )}
+                  </div>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Created {formatDistanceToNow(new Date(data.created_at), { addSuffix: true })}
+              </p>
             </>
           )}
         </div>

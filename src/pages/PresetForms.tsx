@@ -419,6 +419,14 @@ export default function PresetForms() {
       payload.unit_price = parseFloat(newUnitPrice) || 0;
       payload.unit = newUnit || null;
     }
+    if (activeTab === 'expense_item') {
+      payload.unit_price = parseFloat(newUnitPrice) || 0;
+      payload.unit = newUnit || null; // vendor name stored in unit
+      payload.discount_type = newDiscountType || 'general'; // category stored in discount_type
+    }
+    if (activeTab === 'tag') {
+      // Tag presets: name is the tag, description is the group
+    }
     if (activeTab === 'discount') {
       payload.discount_type = newDiscountType;
       payload.discount_value = parseFloat(newDiscountValue) || 0;
@@ -434,12 +442,11 @@ export default function PresetForms() {
       payload.unit = newUnit && newUnit !== '__none__' ? newUnit : null;
     }
     if (activeTab === 'request_type') {
-      payload.unit = newUnit || null; // linked work order id
-      payload.description = newDescription && newDescription !== '__none__' ? newDescription : null; // linked plan preset id
+      payload.unit = newUnit || null;
+      payload.description = newDescription && newDescription !== '__none__' ? newDescription : null;
     }
 
     if (editingPresetId) {
-      // Update existing
       const { error } = await supabase.from('presets').update(payload).eq('id', editingPresetId);
       if (!error) {
         setPresets(prev => prev.map(p => p.id === editingPresetId ? { ...p, ...payload, fields: payload.fields || p.fields } : p));
@@ -553,6 +560,8 @@ export default function PresetForms() {
             <TabsTrigger value="request_type" className="text-xs">Request Types</TabsTrigger>
             <TabsTrigger value="fee" className="text-xs">Fees</TabsTrigger>
             <TabsTrigger value="item" className="text-xs">Items</TabsTrigger>
+            <TabsTrigger value="expense_item" className="text-xs">Expense Presets</TabsTrigger>
+            <TabsTrigger value="tag" className="text-xs">Tags</TabsTrigger>
             <TabsTrigger value="discount" className="text-xs">Discounts</TabsTrigger>
             <TabsTrigger value="tax" className="text-xs">Taxes</TabsTrigger>
             <TabsTrigger value="email_templates" className="text-xs"><Mail className="w-3 h-3 mr-1" />Email</TabsTrigger>
@@ -882,6 +891,59 @@ export default function PresetForms() {
                   <div className="space-y-1"><Label className="text-xs">Rate (%)</Label><Input type="number" value={newTaxRate} onChange={e => setNewTaxRate(e.target.value)} /></div>
                 </div>
                 <Button onClick={addPreset} size="sm"><Plus className="w-3 h-3 mr-1" /> Add</Button>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Expense Item Presets */}
+          <TabsContent value="expense_item">
+            <Card>
+              <CardHeader><CardTitle className="text-base">Expense Presets</CardTitle>
+                <p className="text-xs text-muted-foreground">Create reusable expense templates with vendor, category, and default amounts.</p>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1"><Label className="text-xs">Name *</Label><Input value={newName} onChange={e => setNewName(e.target.value)} placeholder="e.g. Courier Shipping" /></div>
+                  <div className="space-y-1"><Label className="text-xs">Default Amount</Label><Input type="number" value={newUnitPrice} onChange={e => setNewUnitPrice(e.target.value)} placeholder="0" /></div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1"><Label className="text-xs">Vendor</Label><Input value={newUnit} onChange={e => setNewUnit(e.target.value)} placeholder="Vendor name" /></div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Category</Label>
+                    <Select value={newDiscountType} onValueChange={setNewDiscountType}>
+                      <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="general">General</SelectItem>
+                        <SelectItem value="material">Material</SelectItem>
+                        <SelectItem value="shipping">Shipping</SelectItem>
+                        <SelectItem value="outsource">Outsource</SelectItem>
+                        <SelectItem value="equipment">Equipment</SelectItem>
+                        <SelectItem value="overhead">Overhead</SelectItem>
+                        <SelectItem value="other">Other</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="space-y-1"><Label className="text-xs">Description</Label><Input value={newDescription} onChange={e => setNewDescription(e.target.value)} placeholder="Description..." /></div>
+                <Button onClick={addPreset} size="sm"><Plus className="w-3 h-3 mr-1" /> {editingPresetId ? 'Update' : 'Add Expense Preset'}</Button>
+                {editingPresetId && <Button variant="ghost" size="sm" onClick={resetForm} className="text-xs">Cancel Edit</Button>}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Tag Presets */}
+          <TabsContent value="tag">
+            <Card>
+              <CardHeader><CardTitle className="text-base">Tag Presets</CardTitle>
+                <p className="text-xs text-muted-foreground">Add custom tags that appear alongside clinical tag presets in file tagging workflows.</p>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1"><Label className="text-xs">Tag Name *</Label><Input value={newName} onChange={e => setNewName(e.target.value)} placeholder="e.g. Pre-Treatment" /></div>
+                  <div className="space-y-1"><Label className="text-xs">Group / Category</Label><Input value={newDescription} onChange={e => setNewDescription(e.target.value)} placeholder="e.g. Custom, Clinical" /></div>
+                </div>
+                <Button onClick={addPreset} size="sm"><Plus className="w-3 h-3 mr-1" /> {editingPresetId ? 'Update Tag' : 'Add Tag'}</Button>
+                {editingPresetId && <Button variant="ghost" size="sm" onClick={resetForm} className="text-xs">Cancel Edit</Button>}
               </CardContent>
             </Card>
           </TabsContent>
