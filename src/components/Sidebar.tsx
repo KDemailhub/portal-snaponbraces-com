@@ -134,6 +134,16 @@ export default function Sidebar({ patients, phases, plans, caseRequests, onClose
             {/* Core Links */}
             {coreLinks.filter(l => l.show).map(renderNavLink)}
 
+            {/* Production Links */}
+            {productionLinks.filter(l => l.show).length > 0 && (
+              <div className="pt-2 border-t border-border/30 mt-2">
+                <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider px-2">Production</span>
+                <div className="mt-1 space-y-0.5">
+                  {productionLinks.filter(l => l.show).map(renderNavLink)}
+                </div>
+              </div>
+            )}
+
             {/* Billing expandable section */}
             <div className="pt-1">
               <button
