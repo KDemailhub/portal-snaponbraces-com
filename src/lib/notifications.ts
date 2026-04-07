@@ -83,6 +83,7 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
       if (isEmailEnabled) {
         try {
           // Look up user's email
+          // Look up user's email
           const { data: profile } = await supabase
             .from('profiles')
             .select('email, display_name')

@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { toast } from 'sonner';
-import { Save, User, ShieldCheck, Loader2 } from 'lucide-react';
+import { Save, User, ShieldCheck, Loader2, KeyRound, Mail } from 'lucide-react';
 
 export default function Profile() {
   const { user } = useAuth();
@@ -26,6 +26,12 @@ export default function Profile() {
   const [factorId, setFactorId] = useState<string | null>(null);
   const [verifyCode, setVerifyCode] = useState('');
   const [verifying, setVerifying] = useState(false);
+
+  // Password change state
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [sendingReset, setSendingReset] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -54,6 +60,46 @@ export default function Profile() {
     if (!error) toast.success('Profile updated');
     else toast.error('Failed to update profile');
     setSaving(false);
+  };
+
+  const changePassword = async () => {
+    if (!newPassword || newPassword.length < 6) {
+      toast.error('Password must be at least 6 characters');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      toast.error('Passwords do not match');
+      return;
+    }
+    setChangingPassword(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      toast.success('Password updated successfully');
+      setNewPassword('');
+      setConfirmPassword('');
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to change password');
+    }
+    setChangingPassword(false);
+  };
+
+  const requestResetLink = async () => {
+    if (!user?.email) {
+      toast.error('No email associated with this account');
+      return;
+    }
+    setSendingReset(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(user.email, {
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      if (error) throw error;
+      toast.success('Password reset link sent to your email');
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to send reset link');
+    }
+    setSendingReset(false);
   };
 
   const startMfaEnroll = async () => {
@@ -120,6 +166,51 @@ export default function Profile() {
             <div className="space-y-2"><Label>Display Name</Label><Input value={displayName} onChange={e => setDisplayName(e.target.value)} /></div>
             <div className="space-y-2"><Label>Clinic Name</Label><Input value={clinicName} onChange={e => setClinicName(e.target.value)} /></div>
             <Button onClick={save} disabled={saving} className="w-full gap-2"><Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save'}</Button>
+          </CardContent>
+        </Card>
+
+        {/* Password Management - All Users */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <KeyRound className="w-5 h-5 text-primary" />
+              <CardTitle className="text-base">Password</CardTitle>
+            </div>
+            <CardDescription>
+              Change your password or request a reset link via email.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label>New Password</Label>
+              <Input
+                type="password"
+                value={newPassword}
+                onChange={e => setNewPassword(e.target.value)}
+                placeholder="Enter new password (min 6 chars)"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Confirm New Password</Label>
+              <Input
+                type="password"
+                value={confirmPassword}
+                onChange={e => setConfirmPassword(e.target.value)}
+                placeholder="Confirm new password"
+              />
+            </div>
+            <Button onClick={changePassword} disabled={changingPassword || !newPassword} className="w-full gap-2">
+              <KeyRound className="w-4 h-4" />
+              {changingPassword ? 'Changing...' : 'Change Password'}
+            </Button>
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center"><span className="w-full border-t" /></div>
+              <div className="relative flex justify-center text-xs uppercase"><span className="bg-card px-2 text-muted-foreground">or</span></div>
+            </div>
+            <Button variant="outline" onClick={requestResetLink} disabled={sendingReset} className="w-full gap-2">
+              <Mail className="w-4 h-4" />
+              {sendingReset ? 'Sending...' : 'Send Reset Link to My Email'}
+            </Button>
           </CardContent>
         </Card>
 

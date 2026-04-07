@@ -278,7 +278,16 @@ export default function Dashboard() {
   const filtered = useMemo(() => {
     let result = currentPatients.filter(p => {
       const q = search.toLowerCase();
-      const matchSearch = !q || [p.patient_name, p.patient_id_label, p.doctor_name, p.clinic_name, p.lab_name, p.country, p.contact_email].some(f => f?.toLowerCase().includes(q));
+      if (!q) return true;
+      // Match patient fields
+      const matchPatient = [p.patient_name, p.patient_id_label, p.doctor_name, p.clinic_name, p.lab_name, p.country, p.contact_email].some(f => f?.toLowerCase().includes(q));
+      // Match phase names
+      const patientPhases = phases.filter(ph => ph.patient_id === p.id);
+      const matchPhase = patientPhases.some(ph => ph.phase_name.toLowerCase().includes(q));
+      // Match plan names
+      const phaseIds = patientPhases.map(ph => ph.id);
+      const matchPlan = plans.filter(pl => phaseIds.includes(pl.phase_id)).some(pl => pl.plan_name.toLowerCase().includes(q));
+      const matchSearch = matchPatient || matchPhase || matchPlan;
       const matchDoctor = filterDoctor === 'all' || p.doctor_name === filterDoctor;
       const matchClinic = filterClinic === 'all' || p.clinic_name === filterClinic;
       const matchLab = filterLab === 'all' || p.lab_name === filterLab;
@@ -295,7 +304,7 @@ export default function Dashboard() {
     });
 
     return result;
-  }, [currentPatients, search, filterDoctor, filterClinic, filterLab, sortBy]);
+  }, [currentPatients, search, filterDoctor, filterClinic, filterLab, sortBy, phases, plans]);
 
   const grouped = useMemo(() => {
     if (groupBy === 'none') return { 'All Projects': filtered };
