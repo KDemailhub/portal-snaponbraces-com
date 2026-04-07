@@ -589,7 +589,9 @@ export default function Billing() {
 
   if (loading) return <div className="min-h-screen flex items-center justify-center"><p className="text-muted-foreground">Loading...</p></div>;
 
-  const isEditable = !isLocked && (isAdmin || (status === 'draft'));
+  const viewOnly = searchParams.get('view') === 'true';
+  const [forceView, setForceView] = useState(viewOnly);
+  const isEditable = !forceView && !isLocked && (isAdmin || (status === 'draft'));
 
   return (
     <div className="min-h-screen bg-background">
@@ -608,6 +610,13 @@ export default function Billing() {
           <div className="flex items-center gap-2 p-3 mb-4 rounded-lg bg-blue-100 dark:bg-blue-900/20 border border-blue-300 dark:border-blue-700 text-sm">
             <AlertTriangle className="w-4 h-4 text-blue-600" />
             <span className="text-blue-800 dark:text-blue-400 font-medium">View Only — This invoice is not in draft status. Contact an admin to make changes.</span>
+          </div>
+        )}
+
+        {forceView && isAdmin && !isLocked && (
+          <div className="flex items-center gap-2 p-3 mb-4 rounded-lg bg-muted border text-sm">
+            <span className="text-muted-foreground">Viewing in read-only mode.</span>
+            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setForceView(false)}>Switch to Edit</Button>
           </div>
         )}
 
@@ -633,6 +642,21 @@ export default function Billing() {
             {patientId && (
               <Badge variant="outline" className="cursor-pointer hover:bg-accent" onClick={() => openPreview('patient', patientId!)}>
                 👤 {patientName}
+              </Badge>
+            )}
+            {caseRequestId && (
+              <Badge variant="outline" className="cursor-pointer hover:bg-accent text-[10px]" onClick={() => openPreview('case', caseRequestId!)}>
+                📋 Case
+              </Badge>
+            )}
+            {phaseId && (
+              <Badge variant="outline" className="text-[10px]">
+                📁 {patientPhases.find(p => p.id === phaseId)?.phase_name || 'Phase'}
+              </Badge>
+            )}
+            {primaryUserId && (
+              <Badge variant="secondary" className="text-[10px]">
+                👤 {allProfiles.find(p => p.user_id === primaryUserId)?.display_name || 'User'}
               </Badge>
             )}
             {isLocked && <Lock className="w-4 h-4 text-yellow-500" />}
@@ -769,7 +793,7 @@ export default function Billing() {
 
             {/* Invoice meta */}
             <Card>
-              <CardContent className="p-4 grid grid-cols-2 sm:grid-cols-5 gap-3">
+              <CardContent className="p-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                 <div><Label className="text-xs">Invoice Date</Label><Input type="date" value={invoiceDate} onChange={e => setInvoiceDate(e.target.value)} disabled={!isEditable} /></div>
                 <div><Label className="text-xs">Due Date</Label><Input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} disabled={!isEditable} /></div>
                 <div>

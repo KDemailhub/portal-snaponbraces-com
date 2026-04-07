@@ -357,11 +357,13 @@ export default function BillingList() {
                       <span className="font-medium text-sm">{inv.patient_name}</span>
                       {inv.invoice_number && <span className="text-[10px] font-mono text-muted-foreground">{inv.invoice_number}</span>}
                       <Badge className={`text-[10px] ${statusColor(inv.status)}`}>{inv.status.replace('_', ' ')}</Badge>
+                      {(inv.balance_due || 0) < 0 && <Badge className="text-[10px] bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400">Credit</Badge>}
                     </div>
                     <div className="text-xs text-muted-foreground mt-0.5">
                       ₹{inv.amount_usd.toLocaleString()} • {formatDate(inv.created_at)}
                       {inv.due_date && ` • Due: ${formatDate(inv.due_date)}`}
                       {inv.balance_due > 0 && <span className="text-destructive"> • Balance: ₹{inv.balance_due.toLocaleString()}</span>}
+                      {(inv.balance_due || 0) < 0 && <span className="text-blue-600"> • Credit: ₹{Math.abs(inv.balance_due).toLocaleString()}</span>}
                     </div>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
