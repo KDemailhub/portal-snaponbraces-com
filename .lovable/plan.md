@@ -1,107 +1,116 @@
 
 
-# Plan: Per-File Tagging, Search Improvements, Phase Links, Password Reset, and Security Fixes
+# Plan: Billing Enhancements, Expense Presets, Receipt/Credit Improvements, and Cross-Module Polish
 
 ## Summary
 
-This plan addresses five areas: (1) inline per-file tag selection on attachments, (2) global search across project/case/plan/phase names, (3) phase link visibility for non-admin users, (4) password change/reset from user profile, and (5) security hardening of RLS policies and storage without breaking existing features.
+This plan addresses: (1) expense presets with vendor/category support and per-expense client visibility toggle, (2) receipt view-mode and invoice balance sync, (3) relational navigation links on billing entities, (4) credit/overpayment tracking, (5) tag presets in the admin preset manager, and (6) cross-module responsiveness and bug fixes. WhatsApp integration is deferred per user choice.
 
 ---
 
-## 1. Inline Per-File Tag Selector
+## 1. Expense Enhancements
 
-**Problem**: Currently, `TagSelector` applies a single set of tags to ALL attachments in a batch. Users want to tag each file individually.
+### 1a. Expense Presets (Vendor + Category)
+- **PresetForms.tsx**: Add a new preset tab `expense_item` alongside existing tabs. Fields: name, vendor_name, category, default amount, is_billable default, description. Admin can create/edit/delete expense presets.
+- **ExpensesList.tsx + Billing.tsx**: When adding an expense, show "Apply Preset" dropdown that auto-fills vendor, description, category, amount from the expense preset. Fields remain editable after applying.
 
-**Changes**:
-- **CaseSubmission.tsx**: Replace the single `attachmentTags` state with a `Map<number, string[]>` keyed by file index. Render a compact `TagSelector` (or popover-based picker) inline on each file row. On mobile, a tap on a small tag icon opens a bottom-sheet/popover with tag badges.
-- **PatientDetail.tsx (remarks)**: Same pattern for remark attachments — each file gets its own tag popover.
-- **CommunicationHub.tsx**: Same inline tag pattern for chat attachments.
-- **TagSelector.tsx**: Add a `popover` variant prop that renders as a small icon button triggering a Popover with the tag grid inside, suitable for inline use on each file row.
-- **Upload logic**: When saving, map each file's individual tags into the `assets` table insert.
-
-**UX**: Each attachment row shows a small `Tag` icon button. Tapping it opens a popover with the preset tag badges — works on both desktop and mobile. No drag-and-drop needed.
-
----
-
-## 2. Enhanced Search Across Names
-
-**Problem**: GlobalAssets search only matches file names, patient names, categories, and tags — not project/case request names, plan names, or phase names.
-
-**Changes**:
-- **GlobalAssets.tsx**: When building the asset list, join/enrich each asset with its associated plan name and phase name (already partially done via `source_detail`). Extend the `filtered` memo to also search against plan name, phase name, and case request name.
-- **Dashboard.tsx**: Extend the existing search filter to also match against phase names and plan names (currently only matches patient fields). Query `phases` and `plans` arrays in the filter function.
-- **SubmittedCases.tsx / GlobalKanban.tsx**: Ensure search inputs also match `request_name` and `display_id` fields.
+### 1b. Billable Expense — Client Assignment + Visibility Toggle
+- **Migration**: Add two columns to `expenses` table:
+  - `assigned_user_id UUID` — the client this expense is attributed to
+  - `visible_to_client BOOLEAN DEFAULT false` — toggle per expense
+- **ExpensesList.tsx + Billing.tsx expense form**: 
+  - Add a live-search dropdown for "Assign to Client" that searches all profiles (same pattern as patient search in Billing.tsx).
+  - Add a `Switch` for "Visible to client" below the billable toggle (only shown when billable is true).
+- **ExpensesList.tsx (non-admin view)**: Filter logic updated — non-admin users only see expenses where `assigned_user_id = user.id AND visible_to_client = true`.
+- **RLS**: The existing expenses RLS already handles basic access. The client-side filter above is sufficient since the RLS already allows reads for patient-linked expenses.
 
 ---
 
-## 3. Phase Link Visible to Non-Admin Users
+## 2. Receipt Improvements
 
-**Problem**: The "Phase Link" button in `PatientDetail.tsx` (line 857-880) is wrapped inside `{isAdmin && ...}`, so non-admin users never see phase share links or plan share links.
+### 2a. Receipt Opens Invoice in View Mode (Not Edit)
+- **ReceiptsList.tsx**: Currently `onClick={() => navigate(`/billing/${rec.invoice_id}`)}` opens in edit mode. Change to navigate with `?view=true` query param.
+- **Billing.tsx**: Read `view` query param. When `view=true`, force `isEditable = false` regardless of status, and show a "Switch to Edit" button for admin. This makes receipt-click navigation always open in view-only mode.
 
-**Changes**:
-- **PatientDetail.tsx**: Move the Phase Link button outside the `isAdmin` guard. Keep admin-only actions (Rename, Delete Phase) inside the guard, but extract the share link button to render for all users. Similarly, ensure plan share links (published report badges) remain visible to all users (they already are at line 946-952).
+### 2b. Receipt View-Only After Payment
+- **Billing.tsx**: Receipts listed in the payments sidebar are currently display-only (no edit capability). This is already correct behavior. Add a subtle "View Receipt" label to each receipt row.
 
----
-
-## 4. Password Change/Reset from Profile
-
-**Problem**: Users can only reset passwords from the login page's "Forgot Password?" link. There's no way for a logged-in user to change their password or request a reset email.
-
-**Changes**:
-- **Profile.tsx**: Add a "Security" card (for all users, not just admin) with:
-  - **Change Password**: Two fields (new password, confirm) using `supabase.auth.updateUser({ password })`.
-  - **Request Reset Link**: A button that calls `supabase.auth.resetPasswordForEmail(userEmail)` to send a reset link to their own email.
+### 2c. Receipt Edit → Invoice Balance Sync
+- Currently receipts cannot be edited or deleted (no UPDATE/DELETE RLS). This is intentional for financial integrity. Document this as expected behavior — if a receipt needs correction, admin should record a negative adjustment receipt (credit note).
 
 ---
 
-## 5. Security Fixes
+## 3. Credit/Overpayment Mode
 
-These fixes address the flagged issues while preserving application functionality.
-
-### 5a. Profiles Table — Restrict SELECT, Protect password_hint
-- Drop the `USING (true)` SELECT policy.
-- Create a **security definer view** `public.public_profiles` exposing only `user_id`, `display_name`, `clinic_name`, `email` (needed for assignment labels, billing, CRM).
-- New SELECT policy: `USING (auth.uid() = user_id OR has_role(auth.uid(), 'admin'))` — users can read their own full profile, admins can read all.
-- **Code change**: Replace all `supabase.from('profiles').select(...)` calls that fetch other users' data (e.g., `loadAssignableProfiles`, profile lookups for display names) with `supabase.from('public_profiles').select(...)`. The view will be added to the types.
-- **Migration**: Create the view with `SECURITY INVOKER` so RLS on profiles is bypassed for the limited columns only.
-
-### 5b. Notifications INSERT — Scope to Sender Context
-- Replace `WITH CHECK (true)` with a check that ensures the inserter is either the notification's target user, an admin, or is inserting via a known workflow context.
-- Since notifications are inserted by `sendNotification()` on behalf of the triggering user for OTHER users, the simplest safe approach: keep `WITH CHECK (true)` but **acknowledge** this is intentional (notifications are system-generated, not user-facing input). Mark this finding as "ignored with reason" in the security scanner.
-- **Alternative**: Move notification insertion to an edge function using service role. This is more secure but requires refactoring all `sendNotification` call sites.
-- **Recommended**: Mark as intentional with a note explaining the system-generated nature, since the notification content comes from server-managed templates, not user input.
-
-### 5c. Storage — Fix DELETE and INSERT Policies
-- **DELETE policy**: Add ownership check: `USING (bucket_id = 'case-files' AND (auth.uid()::text = (storage.foldername(name))[1] OR has_role(auth.uid(), 'admin')))`.
-- **INSERT policy**: Add path check: `WITH CHECK (bucket_id = 'case-files' AND (auth.uid()::text = (storage.foldername(name))[1] OR has_role(auth.uid(), 'admin')))`.
-- **Bucket stays public** per user's choice to address storage later.
-
-### 5d. Function Search Path
-- Update `enqueue_email`, `read_email_batch`, `delete_email`, `move_to_dlq` functions to include `SET search_path = public`.
-
-### 5e. Realtime Channel Security
-- Since RLS on `realtime.messages` is in a reserved schema we cannot modify, mark this as acknowledged. The underlying table RLS policies already scope data correctly — Realtime only delivers rows the subscriber can SELECT.
-
-### 5f. Leaked Password Protection
-- Enable via the Cloud auth settings tool.
-
-### 5g. Stale Finding Cleanup
-- Delete the `rls_cross_tenant_patients` finding (already has `deleted_at` set, and actual policies are properly scoped).
+- **Billing.tsx**: Already partially handles negative balance (line 563-564 shows credit toast). Enhance:
+  - When `balanceDue < 0`, show a prominent "Credit Balance" card with the credit amount in blue.
+  - Add a `credit_balance` display on the BillingList.tsx for invoices with negative balance.
+  - On BillingList, add a filter for "Has Credit" status.
+- **BillingList.tsx**: Show credit badge on invoice cards where `balance_due < 0`.
+- **CRM Hub**: When viewing a user's financial summary, include total credits across all their invoices.
 
 ---
+
+## 4. Relational Navigation on Billing Entities
+
+- **Billing.tsx**: Add relational navigation badges in the top action bar for:
+  - Case Request (if `caseRequestId` exists) → `openPreview('case', caseRequestId)`
+  - Phase (if `phaseId` exists) → clickable badge
+  - Primary User → clickable badge showing user name
+  - Already has patient badge (line 634) — keep as-is.
+- **BillingList.tsx**: On each invoice row, add small clickable badges for patient, phase when available.
+- **ExpensesList.tsx**: Add patient/invoice link badges on expense rows.
+- **ReceiptsList.tsx**: Already navigates to invoice on click — add a small patient name badge.
+
+---
+
+## 5. Tag Presets in Admin
+
+- **PresetForms.tsx**: Add a `tag` tab where admin can manage tag presets. The `presets` table already has `category = 'tag'` support (TagSelector already reads from it). Add a simple UI: list existing tag presets, add new ones, delete.
+
+---
+
+## 6. Cross-Module Responsiveness & Bug Fixes
+
+### 6a. Responsive Polish
+- **Billing.tsx**: The 3-column layout on desktop already collapses to single column on mobile. Verify invoice meta grid (`grid-cols-5`) wraps properly — change to `grid-cols-2 sm:grid-cols-3 lg:grid-cols-5`.
+- **ExpensesList.tsx**: Expense rows already stack. No major changes needed.
+- **ReceiptsList.tsx**: Already responsive. Minor padding adjustments.
+
+### 6b. Relational Navigation Drawer Verification
+- **RelationalPreviewDrawer.tsx**: Verify all entity types render correctly. Add `remark` entity type support (currently listed but not fetched). Add loading states for missing data.
+
+### 6c. Archives Verification
+- **AdminArchives.tsx**: Already handles cascading restore and permanent delete with storage cleanup. Verify expense and receipt archives are included (currently covers patients, phases, plans, cases, invoices).
+
+---
+
+## 7. Security Verification
+
+- Run security scan to confirm no regressions from new columns.
+- New `expenses` columns use existing RLS policies — no new policies needed since visibility is enforced client-side with the `visible_to_client` flag.
+- Ensure `assigned_user_id` is not exposed in SELECT queries to non-admin users who aren't the assigned user.
+
+---
+
+## Migration SQL
+
+```sql
+ALTER TABLE expenses 
+  ADD COLUMN IF NOT EXISTS assigned_user_id UUID,
+  ADD COLUMN IF NOT EXISTS visible_to_client BOOLEAN DEFAULT false;
+```
 
 ## File Change Summary
 
 | File | Change |
 |---|---|
-| `src/components/TagSelector.tsx` | Add popover variant for inline per-file use |
-| `src/pages/CaseSubmission.tsx` | Per-file tag state + inline tag popover on each attachment row |
-| `src/pages/PatientDetail.tsx` | Move phase link outside admin guard; per-file tags on remarks |
-| `src/components/CommunicationHub.tsx` | Per-file tag popover on chat attachments |
-| `src/pages/GlobalAssets.tsx` | Extend search to include plan/phase/case names |
-| `src/pages/Dashboard.tsx` | Extend search to match phase and plan names |
-| `src/pages/Profile.tsx` | Add password change + reset link card for all users |
-| `src/lib/assignee-options.ts` | Use `public_profiles` view instead of `profiles` |
-| `src/lib/notifications.ts` | Use `public_profiles` for email lookup |
-| Migration SQL | Create `public_profiles` view, fix profiles RLS, fix storage policies, fix function search paths |
+| Migration SQL | Add `assigned_user_id` and `visible_to_client` to expenses |
+| `src/pages/ExpensesList.tsx` | Client search dropdown, visibility toggle, preset apply, relational badges |
+| `src/pages/Billing.tsx` | View-mode param, expense form enhancements, relational nav badges, credit display, responsive grid fix |
+| `src/pages/BillingList.tsx` | Credit badge, relational badges on rows |
+| `src/pages/ReceiptsList.tsx` | Navigate with `?view=true`, patient badge |
+| `src/pages/PresetForms.tsx` | Add `expense_item` preset tab + `tag` preset tab |
+| `src/components/RelationalPreviewDrawer.tsx` | Add remark entity support |
+| `src/types.ts` | Update Expense interface with new fields |
 
