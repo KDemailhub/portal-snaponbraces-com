@@ -1143,7 +1143,27 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      public_profiles: {
+        Row: {
+          clinic_name: string | null
+          display_name: string | null
+          email: string | null
+          user_id: string | null
+        }
+        Insert: {
+          clinic_name?: string | null
+          display_name?: string | null
+          email?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          clinic_name?: string | null
+          display_name?: string | null
+          email?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       can_access_patient: {
