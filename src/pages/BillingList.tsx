@@ -352,7 +352,7 @@ export default function BillingList() {
             {filtered.map(inv => (
               <Card key={inv.id} className="hover:shadow-md transition-shadow">
                 <CardContent className="p-3 flex items-center justify-between gap-3">
-                  <div className="flex-1 min-w-0 cursor-pointer" onClick={() => navigate(`/billing/${inv.id}`)}>
+                  <div className="flex-1 min-w-0 cursor-pointer" onClick={() => navigate(`/billing/${inv.id}?view=true`)}>
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-medium text-sm">{inv.patient_name}</span>
                       {inv.invoice_number && <span className="text-[10px] font-mono text-muted-foreground">{inv.invoice_number}</span>}
@@ -388,7 +388,7 @@ export default function BillingList() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {filtered.map(inv => (
-              <Card key={inv.id} className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => navigate(`/billing/${inv.id}`)}>
+              <Card key={inv.id} className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => navigate(`/billing/${inv.id}?view=true`)}>
                 <CardContent className="p-4 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="font-medium text-sm truncate">{inv.patient_name}</span>
@@ -427,7 +427,7 @@ export default function BillingList() {
             ) : (
               <>
                 {ledgerInvoices.map(i => (
-                  <div key={i.id} className="flex items-center justify-between text-sm border rounded-md p-2 cursor-pointer hover:bg-accent" onClick={() => { setLedgerPatient(null); navigate(`/billing/${i.id}`); }}>
+                  <div key={i.id} className="flex items-center justify-between text-sm border rounded-md p-2 cursor-pointer hover:bg-accent" onClick={() => { setLedgerPatient(null); navigate(`/billing/${i.id}?view=true`); }}>
                     <div>
                       <p className="font-medium text-xs">{i.invoice_number || i.display_id || 'Draft'}</p>
                       <p className="text-[10px] text-muted-foreground">{formatDate(i.created_at)}</p>
