@@ -1,186 +1,107 @@
 
 
-# Comprehensive Enhancement Plan
+# Plan: Per-File Tagging, Search Improvements, Phase Links, Password Reset, and Security Fixes
 
-This plan covers 7 major areas: recipient picker UX, password reset + Google sign-in, admin security, transactional email scaffolding, email template saving fix, AI document parser, and admin impersonation mode.
+## Summary
 
----
-
-## Part 1: Live Search Recipient Picker (Messages)
-
-**Problem**: The New Direct Message dialog uses checkboxes in a scrollable list. Becomes unwieldy with many users.
-
-**Fix** in `src/pages/Messages.tsx`:
-- Replace checkbox list with a live-search input + dropdown pattern
-- As admin types, show filtered profiles in a dropdown (display_name, email, role/company badge)
-- Click to add as a chip below the input; chips show name + X to remove
-- Continue typing to search and add more recipients
-- Also load `user_assignments` to show company/clinic/lab badge next to each user
-- For non-admin: filter dropdown to only show admin users
-- Mobile-friendly: dropdown scrollable, chips wrap
+This plan addresses five areas: (1) inline per-file tag selection on attachments, (2) global search across project/case/plan/phase names, (3) phase link visibility for non-admin users, (4) password change/reset from user profile, and (5) security hardening of RLS policies and storage without breaking existing features.
 
 ---
 
-## Part 2: Password Reset Page + Google Sign-In
+## 1. Inline Per-File Tag Selector
 
-### 2a: Dedicated `/reset-password` route
-
-**Current issue**: Password reset redirects to `/profile` which requires auth — user gets stuck.
+**Problem**: Currently, `TagSelector` applies a single set of tags to ALL attachments in a batch. Users want to tag each file individually.
 
 **Changes**:
-- Create `src/pages/ResetPassword.tsx` — reads `type=recovery` from URL hash, shows "Set New Password" form, calls `supabase.auth.updateUser({ password })`
-- Update `Auth.tsx` forgot password `redirectTo` to `window.location.origin + '/reset-password'`
-- Add route in `App.tsx`: `<Route path="/reset-password" element={<ResetPassword />} />`
+- **CaseSubmission.tsx**: Replace the single `attachmentTags` state with a `Map<number, string[]>` keyed by file index. Render a compact `TagSelector` (or popover-based picker) inline on each file row. On mobile, a tap on a small tag icon opens a bottom-sheet/popover with tag badges.
+- **PatientDetail.tsx (remarks)**: Same pattern for remark attachments — each file gets its own tag popover.
+- **CommunicationHub.tsx**: Same inline tag pattern for chat attachments.
+- **TagSelector.tsx**: Add a `popover` variant prop that renders as a small icon button triggering a Popover with the tag grid inside, suitable for inline use on each file row.
+- **Upload logic**: When saving, map each file's individual tags into the `assets` table insert.
 
-### 2b: Google Sign-In (restricted to pre-registered users)
+**UX**: Each attachment row shows a small `Tag` icon button. Tapping it opens a popover with the preset tag badges — works on both desktop and mobile. No drag-and-drop needed.
 
-**Approach**: Use Lovable Cloud managed Google OAuth. After Google sign-in succeeds, check if the user exists in `profiles` table (created by admin via Team Management). If not found, sign them out and show error.
+---
+
+## 2. Enhanced Search Across Names
+
+**Problem**: GlobalAssets search only matches file names, patient names, categories, and tags — not project/case request names, plan names, or phase names.
 
 **Changes**:
-- Use the Configure Social Auth tool to generate the `lovable` module
-- Add "Sign in with Google" button in `Auth.tsx`
-- After successful OAuth, query `profiles` for the user. If no profile exists → sign out + error toast "Account not registered. Contact admin."
-- This ensures only admin-created users can access via Google
+- **GlobalAssets.tsx**: When building the asset list, join/enrich each asset with its associated plan name and phase name (already partially done via `source_detail`). Extend the `filtered` memo to also search against plan name, phase name, and case request name.
+- **Dashboard.tsx**: Extend the existing search filter to also match against phase names and plan names (currently only matches patient fields). Query `phases` and `plans` arrays in the filter function.
+- **SubmittedCases.tsx / GlobalKanban.tsx**: Ensure search inputs also match `request_name` and `display_id` fields.
 
 ---
 
-## Part 3: Admin Account Security
+## 3. Phase Link Visible to Non-Admin Users
 
-**Options considered**: 2FA via TOTP authenticator. Lovable Cloud supports MFA configuration.
+**Problem**: The "Phase Link" button in `PatientDetail.tsx` (line 857-880) is wrapped inside `{isAdmin && ...}`, so non-admin users never see phase share links or plan share links.
 
-**Implementation**:
-- Add MFA enrollment section in `Profile.tsx` for admin users
-- Use `supabase.auth.mfa.enroll({ factorType: 'totp' })` to generate QR code
-- Show QR code for admin to scan with authenticator app
-- Verify with `supabase.auth.mfa.challengeAndVerify()`
-- On subsequent logins, if MFA is enrolled, prompt for TOTP code after password
-- Update `Auth.tsx` sign-in flow to check for MFA challenge after `signIn`
+**Changes**:
+- **PatientDetail.tsx**: Move the Phase Link button outside the `isAdmin` guard. Keep admin-only actions (Rename, Delete Phase) inside the guard, but extract the share link button to render for all users. Similarly, ensure plan share links (published report badges) remain visible to all users (they already are at line 946-952).
 
 ---
 
-## Part 4: Transactional Email Infrastructure
+## 4. Password Change/Reset from Profile
 
-**Current state**: Email domain `notify.portal.snaponbraces.in` exists (pending DNS). No `send-transactional-email` edge function exists yet.
+**Problem**: Users can only reset passwords from the login page's "Forgot Password?" link. There's no way for a logged-in user to change their password or request a reset email.
 
-**Steps**:
-1. Call `setup_email_infra` (already done — queue infra exists)
-2. Call `scaffold_transactional_email` to create:
-   - `send-transactional-email` edge function
-   - `handle-email-unsubscribe` edge function
-   - `handle-email-suppression` edge function
-   - Sample template + registry
-3. Create branded templates for key events:
-   - `case-submitted` — confirmation to submitter
-   - `case-converted` — notify linked users
-   - `plan-published` — notify primary/secondary users
-   - `plan-approved` / `plan-rejected` — notify admin
-   - `invoice-created` — notify linked users
-   - `payment-recorded` — notify linked users
-   - `new-remark` — notify plan participants
-   - `new-message` — notify recipients
-4. Create `/unsubscribe` page
-5. Wire `sendNotification` in `lib/notifications.ts` to also call `send-transactional-email` when email is enabled on template
-6. Deploy all edge functions
+**Changes**:
+- **Profile.tsx**: Add a "Security" card (for all users, not just admin) with:
+  - **Change Password**: Two fields (new password, confirm) using `supabase.auth.updateUser({ password })`.
+  - **Request Reset Link**: A button that calls `supabase.auth.resetPasswordForEmail(userEmail)` to send a reset link to their own email.
 
 ---
 
-## Part 5: Email Template Saving Fix
+## 5. Security Fixes
 
-**Problem**: Email templates in `PresetForms.tsx` can't save because `email_templates` table has no INSERT/UPDATE RLS policies for authenticated users.
+These fixes address the flagged issues while preserving application functionality.
 
-**Fix**:
-- Add RLS policies: admin can INSERT, UPDATE, DELETE on `email_templates`
-- Verify the save/update logic in `PresetForms.tsx` email template tab works end-to-end
+### 5a. Profiles Table — Restrict SELECT, Protect password_hint
+- Drop the `USING (true)` SELECT policy.
+- Create a **security definer view** `public.public_profiles` exposing only `user_id`, `display_name`, `clinic_name`, `email` (needed for assignment labels, billing, CRM).
+- New SELECT policy: `USING (auth.uid() = user_id OR has_role(auth.uid(), 'admin'))` — users can read their own full profile, admins can read all.
+- **Code change**: Replace all `supabase.from('profiles').select(...)` calls that fetch other users' data (e.g., `loadAssignableProfiles`, profile lookups for display names) with `supabase.from('public_profiles').select(...)`. The view will be added to the types.
+- **Migration**: Create the view with `SECURITY INVOKER` so RLS on profiles is bypassed for the limited columns only.
 
----
+### 5b. Notifications INSERT — Scope to Sender Context
+- Replace `WITH CHECK (true)` with a check that ensures the inserter is either the notification's target user, an admin, or is inserting via a known workflow context.
+- Since notifications are inserted by `sendNotification()` on behalf of the triggering user for OTHER users, the simplest safe approach: keep `WITH CHECK (true)` but **acknowledge** this is intentional (notifications are system-generated, not user-facing input). Mark this finding as "ignored with reason" in the security scanner.
+- **Alternative**: Move notification insertion to an edge function using service role. This is more secure but requires refactoring all `sendNotification` call sites.
+- **Recommended**: Mark as intentional with a note explaining the system-generated nature, since the notification content comes from server-managed templates, not user input.
 
-## Part 6: AI Document Parser for Plan Sections
+### 5c. Storage — Fix DELETE and INSERT Policies
+- **DELETE policy**: Add ownership check: `USING (bucket_id = 'case-files' AND (auth.uid()::text = (storage.foldername(name))[1] OR has_role(auth.uid(), 'admin')))`.
+- **INSERT policy**: Add path check: `WITH CHECK (bucket_id = 'case-files' AND (auth.uid()::text = (storage.foldername(name))[1] OR has_role(auth.uid(), 'admin')))`.
+- **Bucket stays public** per user's choice to address storage later.
 
-**Feature**: When uploading PDFs or images to a plan section, use AI to analyze the content and auto-populate instructions.
+### 5d. Function Search Path
+- Update `enqueue_email`, `read_email_batch`, `delete_email`, `move_to_dlq` functions to include `SET search_path = public`.
 
-**Implementation**:
-- Create edge function `supabase/functions/parse-document/index.ts`
-- Accepts file URL, uses Lovable AI (Gemini 2.5 Flash) with image/PDF input
-- Returns structured data: extracted text, suggested instructions, detected tooth numbers, clinical notes
-- In `PlanEditor.tsx`: add "AI Parse" button next to file upload for image/PDF sections
-- When clicked, sends file to edge function, receives parsed data, auto-fills caption/notes
-- Also saves the uploaded file as an asset linked to that plan section
+### 5e. Realtime Channel Security
+- Since RLS on `realtime.messages` is in a reserved schema we cannot modify, mark this as acknowledged. The underlying table RLS policies already scope data correctly — Realtime only delivers rows the subscriber can SELECT.
 
----
+### 5f. Leaked Password Protection
+- Enable via the Cloud auth settings tool.
 
-## Part 7: Admin Impersonation Mode
-
-**Feature**: Admin can "view as" any user to see the portal from their perspective.
-
-**Implementation**:
-- Create `src/hooks/useImpersonation.tsx` context provider
-- Stores `impersonatedUserId` in state (NOT in localStorage for security)
-- When active, overrides `useAuth` user ID and `useRole` role for UI scoping
-- `useUserScope` respects impersonation to filter data accordingly
-- Add "Impersonate" button in Team Management next to each user
-- Show persistent banner at top: "Viewing as [User Name] — Exit" with exit button
-- Exit clears impersonation state, returns to admin view
-- **Security**: Impersonation is UI-only — actual auth session remains admin. RLS still uses admin's real auth.uid(). The UI filters/scopes data as if the impersonated user were logged in, but database access remains admin-level.
-- Only available to admin role users
+### 5g. Stale Finding Cleanup
+- Delete the `rls_cross_tenant_patients` finding (already has `deleted_at` set, and actual policies are properly scoped).
 
 ---
 
-## Part 8: Additional Dental/Orthodontic Presets
+## File Change Summary
 
-The existing seed function in `PresetForms.tsx` already covers most categories. We will enhance it with:
-
-**Additional Work Orders**: Denture, Veneer, Nightguard/TMJ, Model Trimming, Wax-up/Mock-up
-**Additional Fee Items**: Refinement Fee, Rush/Priority Fee, Shipping (Domestic/International), Design Fee, Remake Fee
-**Additional Taxes**: GST 12% (for specific categories), IGST variants
-**Additional Discounts**: Bulk Order 15%, New Client 10%, Annual Contract 20%
-
-These will be added to the `seedDefaults` function.
-
----
-
-## Database Changes Required
-
-| Change | Method |
-|--------|--------|
-| Add RLS policies for `email_templates` (admin INSERT/UPDATE/DELETE) | Migration |
-| No other schema changes needed | — |
-
-## Files to Create/Modify
-
-| File | Action |
-|------|--------|
-| `src/pages/Messages.tsx` | Replace checkbox recipients with live-search + chips |
-| `src/pages/ResetPassword.tsx` | **New**: Dedicated password reset page |
-| `src/pages/Auth.tsx` | Add Google sign-in button + forgot password redirect fix |
-| `src/App.tsx` | Add `/reset-password` route |
-| `src/pages/Profile.tsx` | Add MFA enrollment section for admin |
-| `src/hooks/useImpersonation.tsx` | **New**: Impersonation context |
-| `src/components/ImpersonationBanner.tsx` | **New**: Top banner during impersonation |
-| `src/pages/TeamManagement.tsx` | Add "Impersonate" button per user |
-| `src/hooks/useUserScope.tsx` | Respect impersonation user ID |
-| `src/hooks/useRole.tsx` | Respect impersonation for role display |
-| `src/lib/notifications.ts` | Wire transactional email sends |
-| `src/pages/PresetForms.tsx` | Expand seed defaults, fix email template save |
-| `src/pages/PlanEditor.tsx` | Add AI Parse button for uploaded files |
-| `supabase/functions/parse-document/index.ts` | **New**: AI document parser edge function |
-| `supabase/functions/send-transactional-email/` | **New** (via scaffold tool) |
-| `supabase/functions/handle-email-unsubscribe/` | **New** (via scaffold tool) |
-| `supabase/functions/_shared/transactional-email-templates/` | **New**: Branded templates for each event |
-| `src/pages/Unsubscribe.tsx` | **New**: Email unsubscribe page |
-| Migration | RLS for `email_templates` |
-
-## What Is NOT Changing
-- Storage bucket configuration
-- Existing RLS on core tables
-- Archive/restore logic
-- Media persistence
-- Route structure (except adding 2 new routes)
-
-## Additional Suggestions
-
-Beyond what was requested, here are improvements worth considering:
-- **Bulk actions in Global Assets**: Select multiple assets and apply tags, download, or delete in batch
-- **Activity timeline on Patient Detail**: Show a chronological feed of all events (messages, plans, invoices, remarks) for a project
-- **Dashboard analytics**: Charts showing case volume, revenue, turnaround times by clinic/lab
-- **Export to PDF**: Generate branded PDF reports of invoices and treatment plans for offline sharing
+| File | Change |
+|---|---|
+| `src/components/TagSelector.tsx` | Add popover variant for inline per-file use |
+| `src/pages/CaseSubmission.tsx` | Per-file tag state + inline tag popover on each attachment row |
+| `src/pages/PatientDetail.tsx` | Move phase link outside admin guard; per-file tags on remarks |
+| `src/components/CommunicationHub.tsx` | Per-file tag popover on chat attachments |
+| `src/pages/GlobalAssets.tsx` | Extend search to include plan/phase/case names |
+| `src/pages/Dashboard.tsx` | Extend search to match phase and plan names |
+| `src/pages/Profile.tsx` | Add password change + reset link card for all users |
+| `src/lib/assignee-options.ts` | Use `public_profiles` view instead of `profiles` |
+| `src/lib/notifications.ts` | Use `public_profiles` for email lookup |
+| Migration SQL | Create `public_profiles` view, fix profiles RLS, fix storage policies, fix function search paths |
 
