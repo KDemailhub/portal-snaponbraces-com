@@ -92,7 +92,7 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
           if (profile?.email) {
             await supabase.functions.invoke('send-transactional-email', {
               body: {
-                templateName: 'notification-alert',
+                templateName: 'notification-test',
                 recipientEmail: profile.email,
                 idempotencyKey: `notif-${eventType}-${recipientId}-${Date.now()}`,
                 templateData: {
