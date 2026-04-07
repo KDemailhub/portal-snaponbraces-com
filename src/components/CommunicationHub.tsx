@@ -356,7 +356,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
             {pendingFiles.map((f, i) =>
           <div key={i} className="flex items-center gap-1 bg-muted px-2 py-0.5 rounded text-xs">
                 {f.name}
-                <button onClick={() => setPendingFiles((prev) => prev.filter((_, j) => j !== i))}><X className="w-3 h-3" /></button>
+                <button onClick={() => setPendingFiles((prev) => prev.filter((_, j) => j !== i))} className="hover:text-destructive"><X className="w-3 h-3" /></button>
               </div>
           )}
           </div>
