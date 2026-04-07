@@ -40,7 +40,7 @@ interface SidebarProps {
 }
 
 export default function Sidebar({ patients, phases, plans, caseRequests, onClose }: SidebarProps) {
-  const { isAdmin } = useRole();
+  const { isAdmin, isProduction, isCoordinator, isDispatch, isDesigner, isAccounts, isCustomerAgent, isSales, isStaff } = useRole();
   const { signOut } = useAuth();
   const location = useLocation();
   const [isCollapsed, setIsCollapsed] = useState(false);
