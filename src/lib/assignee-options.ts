@@ -31,8 +31,11 @@ export const formatAssigneeLabel = (profile: Pick<AssigneeOption, 'user_id' | 'd
 );
 
 export async function loadAssignableProfiles(currentUserId: string | null | undefined, isAdmin: boolean): Promise<AssigneeOption[]> {
-  const { data: profiles } = await supabase.from('profiles').select('user_id, display_name, email');
-  const baseProfiles = profiles || [];
+  // Use limited view for non-admin to avoid RLS restriction on full profiles table
+  const { data: profiles } = isAdmin
+    ? await supabase.from('profiles').select('user_id, display_name, email')
+    : await supabase.from('public_profiles' as any).select('user_id, display_name, email');
+  const baseProfiles = (profiles || []) as { user_id: string; display_name: string | null; email: string | null }[];
 
   if (isAdmin) {
     const { data: assignments } = await supabase

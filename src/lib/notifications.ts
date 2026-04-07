@@ -83,8 +83,9 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
       if (isEmailEnabled) {
         try {
           // Look up user's email
+          // Use public_profiles view to avoid RLS restrictions for cross-user email lookup
           const { data: profile } = await supabase
-            .from('profiles')
+            .from('public_profiles' as any)
             .select('email, display_name')
             .eq('user_id', recipientId)
             .maybeSingle();
