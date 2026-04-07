@@ -91,6 +91,7 @@ export default function Billing() {
   const [saving, setSaving] = useState(false);
   const [presets, setPresets] = useState<Preset[]>([]);
   const [allPresets, setAllPresets] = useState<Preset[]>([]);
+  const [expensePresets, setExpensePresets] = useState<Preset[]>([]);
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [showReceiptForm, setShowReceiptForm] = useState(false);
@@ -165,6 +166,7 @@ export default function Billing() {
       const all = (data || []) as unknown as Preset[];
       setAllPresets(all);
       setPresets(all.filter(p => p.category === 'fee' || p.category === 'item' || p.category === 'fee_item'));
+      setExpensePresets(all.filter(p => p.category === 'expense_item'));
     });
 
     // Pre-fill from query params (bill from phase/plan)
