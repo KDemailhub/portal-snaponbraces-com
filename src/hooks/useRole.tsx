@@ -77,6 +77,8 @@ export function useRole() {
     fetchRole();
   }, [user, isImpersonating, impersonatedRole]);
 
+  const isStaff = role === 'customer_agent' || role === 'coordinator' || role === 'accounts' || role === 'sales' || role === 'production' || role === 'dispatch' || role === 'designer';
+
   return {
     role,
     loading,
@@ -86,6 +88,14 @@ export function useRole() {
     isClinic: role === 'clinic',
     isDoctor: role === 'doctor',
     isClient: role === 'lab' || role === 'clinic' || role === 'doctor' || role === 'user',
+    isCustomerAgent: role === 'customer_agent',
+    isCoordinator: role === 'coordinator',
+    isAccounts: role === 'accounts',
+    isSales: role === 'sales',
+    isProduction: role === 'production',
+    isDispatch: role === 'dispatch',
+    isDesigner: role === 'designer',
+    isStaff,
     expired,
     expiresAt,
   };
