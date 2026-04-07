@@ -51,7 +51,7 @@ export default function CaseSubmission() {
   const [files, setFiles] = useState<File[]>([]);
   const [previewFile, setPreviewFile] = useState<{ name: string; url: string; type: string; size: number } | null>(null);
   const [assetPickerOpen, setAssetPickerOpen] = useState(false);
-  const [attachmentTags, setAttachmentTags] = useState<string[]>([]);
+  const [fileTags, setFileTags] = useState<Map<number, string[]>>(new Map());
 
   // Multi-request type support
   const [selectedRequestTypes, setSelectedRequestTypes] = useState<{ id: string; presetId: string; name: string; qty: number; fee: number }[]>([]);
@@ -1163,6 +1163,11 @@ export default function CaseSubmission() {
                       {getFileIcon(f.type)}
                       <span className="flex-1 truncate text-xs">{f.name}</span>
                       <span className="text-[10px] text-muted-foreground">{formatSize(f.size)}</span>
+                      <TagSelector
+                        popover
+                        selectedTags={fileTags.get(-(i + 1)) || []}
+                        onChange={tags => setFileTags(prev => new Map(prev).set(-(i + 1), tags))}
+                      />
                       <Button variant="ghost" size="icon" className="h-6 w-6" onClick={e => { e.stopPropagation(); setExistingAttachments(prev => prev.filter((_, j) => j !== i)); }}><X className="w-3 h-3" /></Button>
                     </div>
                   ))}
@@ -1171,13 +1176,15 @@ export default function CaseSubmission() {
                       {getFileIcon(f.type)}
                       <span className="flex-1 truncate text-xs">{f.name}</span>
                       <span className="text-[10px] text-muted-foreground">{formatSize(f.size)}</span>
+                      <TagSelector
+                        popover
+                        selectedTags={fileTags.get(i) || []}
+                        onChange={tags => setFileTags(prev => new Map(prev).set(i, tags))}
+                      />
                       <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setFiles(prev => prev.filter((_, j) => j !== i))}><X className="w-3 h-3" /></Button>
                     </div>
                   ))}
                 </div>
-              )}
-              {(files.length > 0 || existingAttachments.length > 0) && (
-                <TagSelector selectedTags={attachmentTags} onChange={setAttachmentTags} compact />
               )}
             </div>
 
