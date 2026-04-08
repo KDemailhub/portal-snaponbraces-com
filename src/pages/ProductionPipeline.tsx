@@ -6,9 +6,13 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/hooks/useAuth';
 import { format } from 'date-fns';
 import { ArrowLeft, Package, Clock, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
+import { logAction } from '@/lib/audit';
+import StageTransitionDialog from '@/components/StageTransitionDialog';
+import ReAuthDialog, { requiresReAuth } from '@/components/ReAuthDialog';
 
 interface ProductionJob {
   id: string;
@@ -49,10 +53,34 @@ const PRIORITY_COLORS: Record<string, string> = {
 
 export default function ProductionPipeline() {
   const navigate = useNavigate();
+  const { user, session } = useAuth();
   const [jobs, setJobs] = useState<ProductionJob[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterPriority, setFilterPriority] = useState<string>('all');
   const [filterType, setFilterType] = useState<string>('all');
+
+  // Transition dialog state
+  const [transitionDialog, setTransitionDialog] = useState<{
+    open: boolean;
+    job: ProductionJob | null;
+    fromStage: string;
+    toStage: string;
+    direction: 'forward' | 'backward';
+  }>({ open: false, job: null, fromStage: '', toStage: '', direction: 'forward' });
+
+  // Re-auth state
+  const [reAuthDialog, setReAuthDialog] = useState<{ open: boolean; pendingAction: (() => void) | null }>({ open: false, pendingAction: null });
+
+  // Profile for user name
+  const [userName, setUserName] = useState('');
+
+  useEffect(() => {
+    if (user?.id) {
+      supabase.from('profiles').select('display_name').eq('user_id', user.id).single().then(({ data }) => {
+        setUserName(data?.display_name || user.email || '');
+      });
+    }
+  }, [user]);
 
   const fetchJobs = async () => {
     const { data } = await supabase
@@ -68,7 +96,6 @@ export default function ProductionPipeline() {
 
   useEffect(() => { fetchJobs(); }, []);
 
-  // Realtime subscription
   useEffect(() => {
     const channel = supabase
       .channel('production-pipeline')
@@ -77,31 +104,77 @@ export default function ProductionPipeline() {
     return () => { supabase.removeChannel(channel); };
   }, []);
 
-  const moveToNextStage = async (job: ProductionJob) => {
+  const getJobDisplayName = (job: ProductionJob) =>
+    (job as any).patients?.patient_name || (job as any).case_requests?.patient_name || job.display_id || 'Job';
+
+  const openTransition = (job: ProductionJob, direction: 'forward' | 'backward') => {
     const stageKeys = PIPELINE_STAGES.map(s => s.key);
     const currentIdx = stageKeys.indexOf(job.current_stage);
-    if (currentIdx < 0 || currentIdx >= stageKeys.length - 1) return;
+    if (direction === 'forward' && (currentIdx < 0 || currentIdx >= stageKeys.length - 1)) return;
+    if (direction === 'backward' && currentIdx <= 0) return;
 
-    const nextStage = stageKeys[currentIdx + 1];
+    const targetIdx = direction === 'forward' ? currentIdx + 1 : currentIdx - 1;
+    const toStage = stageKeys[targetIdx];
+
+    if (direction === 'backward' && requiresReAuth(session)) {
+      // Need re-auth first
+      setReAuthDialog({
+        open: true,
+        pendingAction: () => setTransitionDialog({ open: true, job, fromStage: job.current_stage, toStage, direction }),
+      });
+    } else {
+      setTransitionDialog({ open: true, job, fromStage: job.current_stage, toStage, direction });
+    }
+  };
+
+  const handleTransitionConfirm = async (comment: string) => {
+    const { job, toStage, direction } = transitionDialog;
+    if (!job || !user) return;
+
+    const stageKeys = PIPELINE_STAGES.map(s => s.key);
+    const targetIdx = stageKeys.indexOf(toStage);
+
     const { error } = await supabase
       .from('production_jobs')
-      .update({ current_stage: nextStage, updated_at: new Date().toISOString() })
+      .update({ current_stage: toStage, updated_at: new Date().toISOString() })
       .eq('id', job.id);
 
     if (error) {
       toast.error('Failed to move job');
-    } else {
-      toast.success(`Moved to ${PIPELINE_STAGES[currentIdx + 1].label}`);
-      // Also create a stage record
-      await supabase.from('production_stages').insert({
-        job_id: job.id,
-        stage_name: nextStage,
-        stage_order: currentIdx + 1,
-        status: 'in_progress',
-        started_at: new Date().toISOString(),
-      });
-      fetchJobs();
+      return;
     }
+
+    // Create stage record with comment
+    await supabase.from('production_stages').insert({
+      job_id: job.id,
+      stage_name: toStage,
+      stage_order: targetIdx,
+      status: 'in_progress',
+      started_at: new Date().toISOString(),
+      notes: comment,
+      completed_by: user.id,
+    });
+
+    const jobName = getJobDisplayName(job);
+    const stageLabel = PIPELINE_STAGES[targetIdx]?.label || toStage;
+    const isCritical = direction === 'backward';
+
+    // Audit log
+    await logAction({
+      action: isCritical ? 'Pipeline Rollback' : 'Stage Advanced',
+      target_type: 'production_job',
+      target_id: job.id,
+      target_name: jobName,
+      user_id: user.id,
+      user_name: userName,
+      details: comment,
+      old_value: job.current_stage,
+      new_value: toStage,
+      severity: isCritical ? 'critical' : 'normal',
+    });
+
+    toast.success(`${isCritical ? 'Sent back' : 'Moved'} to ${stageLabel}`);
+    fetchJobs();
   };
 
   const filteredJobs = jobs.filter(j => {
@@ -130,9 +203,7 @@ export default function ProductionPipeline() {
         </div>
         <div className="flex gap-2">
           <Select value={filterPriority} onValueChange={setFilterPriority}>
-            <SelectTrigger className="w-32 h-8 text-xs">
-              <SelectValue placeholder="Priority" />
-            </SelectTrigger>
+            <SelectTrigger className="w-32 h-8 text-xs"><SelectValue placeholder="Priority" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Priority</SelectItem>
               <SelectItem value="urgent">Urgent</SelectItem>
@@ -141,9 +212,7 @@ export default function ProductionPipeline() {
             </SelectContent>
           </Select>
           <Select value={filterType} onValueChange={setFilterType}>
-            <SelectTrigger className="w-32 h-8 text-xs">
-              <SelectValue placeholder="Type" />
-            </SelectTrigger>
+            <SelectTrigger className="w-32 h-8 text-xs"><SelectValue placeholder="Type" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Types</SelectItem>
               <SelectItem value="aligner">Aligner</SelectItem>
@@ -155,10 +224,9 @@ export default function ProductionPipeline() {
         </div>
       </div>
 
-      {/* Pipeline Columns */}
       <ScrollArea className="w-full">
         <div className="flex gap-3 min-w-max pb-4">
-          {PIPELINE_STAGES.map(stage => {
+          {PIPELINE_STAGES.map((stage, stageIdx) => {
             const stageJobs = filteredJobs.filter(j => j.current_stage === stage.key);
             return (
               <div key={stage.key} className={`w-64 shrink-0 rounded-lg ${stage.color} border`}>
@@ -169,13 +237,13 @@ export default function ProductionPipeline() {
                 <div className="p-2 space-y-2 min-h-[200px] max-h-[70vh] overflow-y-auto">
                   {stageJobs.map(job => {
                     const isOverdue = job.expected_ship_date && new Date(job.expected_ship_date) < new Date();
+                    const isFirstStage = stageIdx === 0;
+                    const isLastStage = stageIdx === PIPELINE_STAGES.length - 1;
                     return (
                       <Card key={job.id} className={`border-l-4 ${PRIORITY_COLORS[job.priority]} cursor-pointer hover:shadow-md transition-shadow`}>
                         <CardContent className="p-3 space-y-2">
                           <div className="flex items-start justify-between">
-                            <span className="text-xs font-medium truncate flex-1">
-                              {(job as any).patients?.patient_name || (job as any).case_requests?.patient_name || job.display_id || 'Job'}
-                            </span>
+                            <span className="text-xs font-medium truncate flex-1">{getJobDisplayName(job)}</span>
                             {isOverdue && <AlertTriangle className="h-3 w-3 text-destructive shrink-0" />}
                           </div>
                           <div className="flex flex-wrap gap-1">
@@ -190,14 +258,28 @@ export default function ProductionPipeline() {
                                 {format(new Date(job.expected_ship_date), 'dd MMM')}
                               </span>
                             )}
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-6 text-[10px] px-2 ml-auto"
-                              onClick={(e) => { e.stopPropagation(); moveToNextStage(job); }}
-                            >
-                              Next →
-                            </Button>
+                            <div className="flex gap-1 ml-auto">
+                              {!isFirstStage && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-6 text-[10px] px-2 text-destructive hover:text-destructive"
+                                  onClick={(e) => { e.stopPropagation(); openTransition(job, 'backward'); }}
+                                >
+                                  ← Back
+                                </Button>
+                              )}
+                              {!isLastStage && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-6 text-[10px] px-2"
+                                  onClick={(e) => { e.stopPropagation(); openTransition(job, 'forward'); }}
+                                >
+                                  Next →
+                                </Button>
+                              )}
+                            </div>
                           </div>
                         </CardContent>
                       </Card>
@@ -212,6 +294,28 @@ export default function ProductionPipeline() {
           })}
         </div>
       </ScrollArea>
+
+      {/* Stage Transition Dialog */}
+      {transitionDialog.job && (
+        <StageTransitionDialog
+          open={transitionDialog.open}
+          onOpenChange={(open) => setTransitionDialog(prev => ({ ...prev, open }))}
+          fromStage={transitionDialog.fromStage}
+          toStage={transitionDialog.toStage}
+          direction={transitionDialog.direction}
+          jobDisplayId={getJobDisplayName(transitionDialog.job)}
+          onConfirm={handleTransitionConfirm}
+        />
+      )}
+
+      {/* Re-Auth Dialog for backward moves */}
+      <ReAuthDialog
+        open={reAuthDialog.open}
+        onOpenChange={(open) => setReAuthDialog(prev => ({ ...prev, open }))}
+        onConfirmed={() => { reAuthDialog.pendingAction?.(); }}
+        actionLabel="Confirm & Continue"
+        description="Sending a job backward is a critical action. Please re-authenticate to continue."
+      />
     </div>
   );
 }
