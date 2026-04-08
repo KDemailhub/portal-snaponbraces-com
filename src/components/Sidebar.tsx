@@ -81,6 +81,7 @@ export default function Sidebar({ patients, phases, plans, caseRequests, onClose
     { to: '/production', icon: Factory, label: 'Production Board', show: isAdmin || isProduction || isCoordinator || isDesigner },
     { to: '/production/pipeline', icon: Columns3, label: 'Pipeline', show: isAdmin || isProduction || isCoordinator },
     { to: '/dispatch', icon: Truck, label: 'Dispatch', show: isAdmin || isDispatch || isCoordinator },
+    { to: '/inventory', icon: Package, label: 'Inventory', show: isAdmin || isProduction || isCoordinator || isAccounts },
   ];
 
   const adminLinks = [

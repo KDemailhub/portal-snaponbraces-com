@@ -96,6 +96,7 @@ const App = () => (
                       <Route path="production/new" element={<ProtectedRoute allowedRoles={['admin', 'production', 'coordinator', 'customer_agent']}><ProductionJobEntry /></ProtectedRoute>} />
                       <Route path="production/:id" element={<ProtectedRoute allowedRoles={['admin', 'production', 'coordinator', 'designer']}><ProductionJobEntry /></ProtectedRoute>} />
                       <Route path="dispatch" element={<ProtectedRoute allowedRoles={['admin', 'dispatch', 'coordinator', 'production']}><DispatchDashboard /></ProtectedRoute>} />
+                      <Route path="inventory" element={<ProtectedRoute allowedRoles={['admin', 'production', 'coordinator', 'accounts']}><Inventory /></ProtectedRoute>} />
                       <Route path="notifications" element={<Notifications />} />
                     </Route>
                     <Route path="/report/:token" element={<ReportView />} />

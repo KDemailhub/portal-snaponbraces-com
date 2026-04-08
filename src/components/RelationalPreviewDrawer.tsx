@@ -249,6 +249,42 @@ export default function RelationalPreviewDrawer() {
               </p>
             </>
           )}
+
+          {/* PRODUCTION JOB */}
+          {!loading && data && previewState.entityType === 'production_job' && (
+            <>
+              <div>
+                <h2 className="text-lg font-semibold">{data.display_id || 'Production Job'}</h2>
+                <div className="flex gap-2 mt-1 flex-wrap">
+                  <Badge variant="outline" className="text-xs capitalize">{data.job_type}</Badge>
+                  <Badge variant="secondary" className="text-xs capitalize">{data.status}</Badge>
+                  <Badge variant="outline" className="text-xs capitalize">{data.priority}</Badge>
+                </div>
+              </div>
+
+              {data.patients?.patient_name && (
+                <Badge variant="outline" className="cursor-pointer" onClick={() => data.patient_id && openPreview('patient', data.patient_id)}>
+                  👤 {data.patients.patient_name}
+                </Badge>
+              )}
+              {data.case_requests?.display_id && (
+                <Badge variant="outline" className="cursor-pointer" onClick={() => data.case_request_id && openPreview('case', data.case_request_id)}>
+                  📋 {data.case_requests.display_id}
+                </Badge>
+              )}
+
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div><span className="text-muted-foreground">Arch</span><p className="font-medium capitalize">{data.arch}</p></div>
+                <div><span className="text-muted-foreground">Stages</span><p className="font-medium">{data.stage_count}</p></div>
+                <div><span className="text-muted-foreground">Current</span><p className="font-medium capitalize">{data.current_stage?.replace(/_/g, ' ')}</p></div>
+                {data.material && <div><span className="text-muted-foreground">Material</span><p className="font-medium">{data.material}</p></div>}
+              </div>
+
+              <Button className="w-full" onClick={() => { closePreview(); navigate(`/production/${data.id}`); }}>
+                Open Job <ExternalLink className="h-3 w-3 ml-2" />
+              </Button>
+            </>
+          )}
         </div>
       </SheetContent>
     </Sheet>
