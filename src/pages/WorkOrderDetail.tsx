@@ -16,7 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { format, formatDistanceToNow, differenceInDays } from 'date-fns';
-import { ArrowLeft, User, Receipt, FileText, Clock, AlertTriangle, Image, Film, Music, Box, ExternalLink } from 'lucide-react';
+import { ArrowLeft, User, Receipt, FileText, Clock, AlertTriangle, Image, Film, Music, Box, ExternalLink, Factory } from 'lucide-react';
 import { CaseRequest, FileAttachment } from '@/types';
 
 export default function WorkOrderDetail() {
