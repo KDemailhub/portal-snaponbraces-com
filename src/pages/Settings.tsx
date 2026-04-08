@@ -88,10 +88,12 @@ export default function Settings() {
     if (editingId) {
       const { error } = await supabase.from('settings_entities').update(payload).eq('id', editingId);
       if (error) { toast.error('Failed to update'); return; }
+      if (user) await logAction({ action: 'Entity Updated', target_type: 'settings_entity', target_id: editingId, target_name: payload.entity_name, user_id: user.id, user_name: user.email || '', details: `Updated ${activeTab}: ${payload.entity_name}` });
       toast.success('Updated');
     } else {
       const { error } = await supabase.from('settings_entities').insert(payload);
       if (error) { toast.error('Failed to add'); return; }
+      if (user) await logAction({ action: 'Entity Created', target_type: 'settings_entity', target_id: '', target_name: payload.entity_name, user_id: user.id, user_name: user.email || '', details: `Added ${activeTab}: ${payload.entity_name}` });
       toast.success('Added');
     }
     resetForm();
