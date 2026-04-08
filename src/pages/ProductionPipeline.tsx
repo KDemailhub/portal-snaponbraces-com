@@ -57,7 +57,7 @@ export default function ProductionPipeline() {
   const fetchJobs = async () => {
     const { data } = await supabase
       .from('production_jobs')
-      .select('*, case_requests(patient_name)')
+      .select('*, case_requests(patient_name), patients(patient_name)')
       .eq('is_deleted', false)
       .not('status', 'in', '("completed","cancelled")')
       .order('priority', { ascending: true })
