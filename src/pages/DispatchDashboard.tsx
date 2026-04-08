@@ -113,7 +113,7 @@ export default function DispatchDashboard() {
         updated_at: new Date().toISOString(),
       }).eq('id', jobId);
     }
-
+    if (user) await logAction({ action: 'Shipment Created', target_type: 'shipment', target_id: '', target_name: newShipment.recipient_name || 'Shipment', user_id: user.id, user_name: user.email || '', details: `Created shipment for ${newShipment.selected_jobs.length} jobs to ${newShipment.recipient_name}` });
     toast.success('Shipment created');
     setCreateOpen(false);
     setNewShipment({ courier_name: '', tracking_number: '', destination_address: '', recipient_name: '', recipient_phone: '', notes: '', selected_jobs: [] });
