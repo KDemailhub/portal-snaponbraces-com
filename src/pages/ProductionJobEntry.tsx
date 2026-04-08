@@ -95,12 +95,31 @@ export default function ProductionJobEntry() {
 
   return (
     <div className="p-4 md:p-6 max-w-2xl mx-auto space-y-6">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 flex-wrap">
         <Button variant="ghost" size="icon" onClick={() => navigate('/production')}>
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <h1 className="text-xl font-bold">{isEdit ? 'Edit Production Job' : 'New Production Job'}</h1>
       </div>
+
+      {/* Relational context badges */}
+      {isEdit && (patientName || caseDisplayId) && (
+        <div className="flex gap-2 flex-wrap">
+          {patientName && (
+            <Badge variant="outline" className="text-xs cursor-pointer hover:bg-accent" onClick={() => {
+              const pid = form.case_request_id;
+              if (pid) navigate(`/work-order/${pid}`);
+            }}>
+              👤 {patientName}
+            </Badge>
+          )}
+          {caseDisplayId && (
+            <Badge variant="outline" className="text-xs cursor-pointer hover:bg-accent" onClick={() => navigate(`/work-order/${form.case_request_id}`)}>
+              📋 {caseDisplayId}
+            </Badge>
+          )}
+        </div>
+      )}
 
       <Card>
         <CardHeader>

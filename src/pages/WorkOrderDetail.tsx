@@ -153,6 +153,11 @@ export default function WorkOrderDetail() {
               <Receipt className="w-3 h-3 mr-1" /> Generate Invoice
             </Button>
           )}
+          {linkedJob ? (
+            <Badge variant="outline" className="cursor-pointer hover:bg-accent gap-1" onClick={() => navigate(`/production/${linkedJob.id}`)}>
+              <Factory className="w-3 h-3" /> {linkedJob.display_id || 'Production Job'} ({linkedJob.status})
+            </Badge>
+          ) : null}
         </div>
 
         {/* SLA Timer */}
