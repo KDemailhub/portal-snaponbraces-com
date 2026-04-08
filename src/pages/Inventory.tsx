@@ -88,10 +88,12 @@ export default function Inventory() {
     if (editItem) {
       const { error } = await supabase.from('inventory_items').update(payload).eq('id', editItem.id);
       if (error) { toast.error('Failed to update'); return; }
+      if (user) await logAction({ action: 'Inventory Item Updated', target_type: 'inventory_item', target_id: editItem.id, target_name: form.name, user_id: user.id, user_name: user.email || '', details: `Updated inventory item: ${form.name}` });
       toast.success('Item updated');
     } else {
       const { error } = await supabase.from('inventory_items').insert(payload);
       if (error) { toast.error('Failed to create: ' + error.message); return; }
+      if (user) await logAction({ action: 'Inventory Item Created', target_type: 'inventory_item', target_id: '', target_name: form.name, user_id: user.id, user_name: user.email || '', details: `Created inventory item: ${form.name}` });
       toast.success('Item created');
     }
     setDialogOpen(false);
