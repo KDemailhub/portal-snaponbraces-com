@@ -74,6 +74,7 @@ export type Database = {
           is_archived: boolean | null
           new_value: string | null
           old_value: string | null
+          severity: string | null
           target_id: string
           target_name: string | null
           target_type: string
@@ -88,6 +89,7 @@ export type Database = {
           is_archived?: boolean | null
           new_value?: string | null
           old_value?: string | null
+          severity?: string | null
           target_id: string
           target_name?: string | null
           target_type: string
@@ -102,6 +104,7 @@ export type Database = {
           is_archived?: boolean | null
           new_value?: string | null
           old_value?: string | null
+          severity?: string | null
           target_id?: string
           target_name?: string | null
           target_type?: string
