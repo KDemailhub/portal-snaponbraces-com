@@ -36,9 +36,11 @@ export default function WorkOrderDetail() {
     Promise.all([
       supabase.from('case_requests').select('*').eq('id', id).single(),
       supabase.from('invoices').select('id, invoice_number, status, amount_usd, balance_due').eq('case_request_id', id).limit(1),
-    ]).then(([{ data: cr }, { data: invs }]) => {
+      supabase.from('production_jobs').select('id, display_id, status, current_stage').eq('case_request_id', id).eq('is_deleted', false).limit(1),
+    ]).then(([{ data: cr }, { data: invs }, { data: jobsData }]) => {
       if (cr) setCaseData(cr as unknown as CaseRequest);
       if (invs && invs.length > 0) setLinkedInvoice(invs[0] as any);
+      if (jobsData && jobsData.length > 0) setLinkedJob(jobsData[0] as any);
       setLoading(false);
     });
   }, [id]);
