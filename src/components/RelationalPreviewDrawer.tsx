@@ -12,11 +12,13 @@ import { formatDistanceToNow } from 'date-fns';
 const entityLabels: Record<EntityType, string> = {
   patient: 'Patient', invoice: 'Invoice', case: 'Case',
   plan: 'Plan', workorder: 'Work Order', remark: 'Remark',
+  production_job: 'Production Job',
 };
 
 const entityIcons: Record<EntityType, typeof User> = {
   patient: User, invoice: Receipt, case: ClipboardList,
   plan: FileText, workorder: ClipboardList, remark: FileText,
+  production_job: Factory,
 };
 
 export default function RelationalPreviewDrawer() {
