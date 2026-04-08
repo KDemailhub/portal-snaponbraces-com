@@ -176,7 +176,6 @@ export default function ProductionPipeline() {
                             <span className="text-xs font-medium truncate flex-1">
                               {(job as any).patients?.patient_name || (job as any).case_requests?.patient_name || job.display_id || 'Job'}
                             </span>
-                            </span>
                             {isOverdue && <AlertTriangle className="h-3 w-3 text-destructive shrink-0" />}
                           </div>
                           <div className="flex flex-wrap gap-1">
