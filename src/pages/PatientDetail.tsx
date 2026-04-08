@@ -1472,6 +1472,11 @@ export default function PatientDetail() {
             </div>
           </TabsContent>
 
+          {/* ===== TAB: PRODUCTION ===== */}
+          <TabsContent value="production" className="space-y-6">
+            <ProductionJobsTab patientId={id!} navigate={navigate} />
+          </TabsContent>
+
         </Tabs>
       </main>
 
