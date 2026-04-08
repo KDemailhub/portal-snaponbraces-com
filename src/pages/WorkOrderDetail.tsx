@@ -28,6 +28,7 @@ export default function WorkOrderDetail() {
   const [caseData, setCaseData] = useState<CaseRequest | null>(null);
   const [loading, setLoading] = useState(true);
   const [linkedInvoice, setLinkedInvoice] = useState<{ id: string; invoice_number: string; status: string; amount_usd: number; balance_due: number } | null>(null);
+  const [linkedJob, setLinkedJob] = useState<{ id: string; display_id: string | null; status: string; current_stage: string | null } | null>(null);
   const [previewFile, setPreviewFile] = useState<{ name: string; url: string; type: string; size: number } | null>(null);
 
   useEffect(() => {
