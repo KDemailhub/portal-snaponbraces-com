@@ -161,6 +161,7 @@ export default function ExpensesList() {
     setVendor(''); setDesc(''); setAmount(''); setNotes(''); setAssignedUserId(null); setSelectedClientName(''); setVisibleToClient(false); setBillable(false);
     setSaving(false);
     toast.success('Expense added');
+    if (user) await logAction({ action: 'Expense Created', target_type: 'expense', target_id: (data as any).id, target_name: desc, user_id: user.id, user_name: user.email || '', details: `Added expense: ${desc}, ₹${amount}` });
   };
 
   const handleDelete = async (id: string) => {
