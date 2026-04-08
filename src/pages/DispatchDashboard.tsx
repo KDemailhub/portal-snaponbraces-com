@@ -10,6 +10,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { format } from 'date-fns';
 import { Truck, Package, MapPin, Plus, Search, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
+import { logAction } from '@/lib/audit';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 

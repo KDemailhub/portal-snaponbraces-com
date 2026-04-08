@@ -11,6 +11,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { toast } from 'sonner';
+import { logAction } from '@/lib/audit';
 import { format } from 'date-fns';
 import { Package, Plus, AlertTriangle, ArrowDownCircle, ArrowUpCircle, RefreshCw } from 'lucide-react';
 

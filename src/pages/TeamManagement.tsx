@@ -13,6 +13,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ArrowLeft, Trash2, UserCog, Edit, KeyRound, Star, Eye } from 'lucide-react';
 import { toast } from 'sonner';
+import { logAction } from '@/lib/audit';
+import ReAuthDialog, { requiresReAuth } from '@/components/ReAuthDialog';
 import { format } from 'date-fns';
 import SnaponLogo from '@/components/SnaponLogo';
 import ThemeToggle from '@/components/ThemeToggle';

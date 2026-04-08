@@ -15,6 +15,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
+import { logAction } from '@/lib/audit';
+import ReAuthDialog, { requiresReAuth } from '@/components/ReAuthDialog';
 import { Plus, Search, Trash2, Receipt, FileText, User } from 'lucide-react';
 import { useRelationalNav } from '@/hooks/useRelationalNav';
 
