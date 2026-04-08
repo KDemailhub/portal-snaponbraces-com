@@ -510,6 +510,7 @@ export default function Billing() {
         const { error } = await supabase.from('invoices').update(payload).eq('id', invoiceId);
         if (error) throw error;
         setStatus(finalStatus);
+        await logAction({ action: 'Invoice Updated', target_type: 'invoice', target_id: invoiceId!, target_name: invoiceNumber, user_id: user.id, user_name: user.email || '', details: `Updated invoice status to ${finalStatus}`, old_value: status, new_value: finalStatus, severity: (finalStatus === 'draft' && status !== 'draft') ? 'critical' : 'normal' });
         // Notify on status change to 'sent'
         if (finalStatus === 'sent' && status !== 'sent' && primaryUserId && user && primaryUserId !== user.id) {
           sendNotification({
