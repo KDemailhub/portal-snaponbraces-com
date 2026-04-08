@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Search, ChevronRight, PanelLeftClose, PanelLeftOpen, LayoutGrid, X, FilePlus, Archive, Settings as SettingsIcon, Bell, User, History, CreditCard, UserCog, Columns3, LogOut, MessageSquare, FolderOpen, Inbox, Briefcase, FileText, Receipt, DollarSign, Contact, Factory, Truck, Palette } from 'lucide-react';
+import { Search, ChevronRight, PanelLeftClose, PanelLeftOpen, LayoutGrid, X, FilePlus, Archive, Settings as SettingsIcon, Bell, User, History, CreditCard, UserCog, Columns3, LogOut, MessageSquare, FolderOpen, Inbox, Briefcase, FileText, Receipt, DollarSign, Contact, Factory, Truck, Palette, Package } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
@@ -81,6 +81,7 @@ export default function Sidebar({ patients, phases, plans, caseRequests, onClose
     { to: '/production', icon: Factory, label: 'Production Board', show: isAdmin || isProduction || isCoordinator || isDesigner },
     { to: '/production/pipeline', icon: Columns3, label: 'Pipeline', show: isAdmin || isProduction || isCoordinator },
     { to: '/dispatch', icon: Truck, label: 'Dispatch', show: isAdmin || isDispatch || isCoordinator },
+    { to: '/inventory', icon: Package, label: 'Inventory', show: isAdmin || isProduction || isCoordinator || isAccounts },
   ];
 
   const adminLinks = [

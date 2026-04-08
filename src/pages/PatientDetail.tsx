@@ -26,7 +26,7 @@ import {
   ArrowLeft, Plus,
   Edit, Trash2, Copy, Share2, Save, FileText, MessageSquare, Users,
   CreditCard, History, ImageIcon, Download, ExternalLink, Clock,
-  Briefcase, Receipt, Paperclip, CalendarDays, CheckCircle, XCircle } from
+  Briefcase, Receipt, Paperclip, CalendarDays, CheckCircle, XCircle, Factory } from
 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import SnaponLogo from '@/components/SnaponLogo';
@@ -757,7 +757,7 @@ export default function PatientDetail() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-3 md:grid-cols-6 mb-6">
+          <TabsList className="grid w-full grid-cols-4 md:grid-cols-7 mb-6">
             <TabsTrigger value="workbench" className="gap-1.5 text-xs sm:text-sm">
               <FileText className="w-3 h-3 sm:w-4 sm:h-4" /> Workbench
             </TabsTrigger>
@@ -769,6 +769,9 @@ export default function PatientDetail() {
             </TabsTrigger>
             <TabsTrigger value="tasks" className="gap-1.5 text-xs sm:text-sm">
               <Briefcase className="w-3 h-3 sm:w-4 sm:h-4" /> Tasks
+            </TabsTrigger>
+            <TabsTrigger value="production" className="gap-1.5 text-xs sm:text-sm">
+              <Factory className="w-3 h-3 sm:w-4 sm:h-4" /> Production
             </TabsTrigger>
             <TabsTrigger value="timeline" className="gap-1.5 text-xs sm:text-sm">
               <History className="w-3 h-3 sm:w-4 sm:h-4" /> Timeline
@@ -1469,6 +1472,11 @@ export default function PatientDetail() {
             </div>
           </TabsContent>
 
+          {/* ===== TAB: PRODUCTION ===== */}
+          <TabsContent value="production" className="space-y-6">
+            <ProductionJobsTab patientId={id!} navigate={navigate} />
+          </TabsContent>
+
         </Tabs>
       </main>
 
@@ -1494,4 +1502,69 @@ export default function PatientDetail() {
       
     </div>);
 
+}
+
+function ProductionJobsTab({ patientId, navigate }: { patientId: string; navigate: (path: string) => void }) {
+  const [jobs, setJobs] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    supabase
+      .from('production_jobs')
+      .select('*')
+      .eq('patient_id', patientId)
+      .eq('is_deleted', false)
+      .order('created_at', { ascending: false })
+      .then(({ data }) => {
+        setJobs(data || []);
+        setLoading(false);
+      });
+  }, [patientId]);
+
+  const STAGE_LABELS: Record<string, string> = {
+    scan_received: 'Scan Received', design: 'Design', design_approval: 'Design Approval',
+    printing: 'Printing', thermoforming: 'Thermoforming', trimming: 'Trimming',
+    qc: 'QC', packing: 'Packing', ready_dispatch: 'Ready', dispatched: 'Dispatched',
+  };
+
+  if (loading) return <div className="text-sm text-muted-foreground animate-pulse py-8 text-center">Loading production jobs...</div>;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-bold">Production Jobs</h2>
+        <Button size="sm" variant="outline" onClick={() => navigate('/production/new')}>
+          <Plus className="h-3 w-3 mr-1" /> New Job
+        </Button>
+      </div>
+      {jobs.length === 0 ? (
+        <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">No production jobs linked to this project.</CardContent></Card>
+      ) : (
+        <div className="space-y-3">
+          {jobs.map(job => (
+            <Card key={job.id} className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate(`/production/${job.id}`)}>
+              <CardContent className="p-4 flex items-center gap-4">
+                <Factory className="h-5 w-5 text-muted-foreground shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-medium text-sm">{job.display_id || 'Production Job'}</span>
+                    <Badge variant="outline" className="text-[10px] capitalize">{job.job_type}</Badge>
+                    <Badge variant="secondary" className="text-[10px] capitalize">{job.status}</Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {job.arch} arch · {job.stage_count} stages · {STAGE_LABELS[job.current_stage] || job.current_stage}
+                  </p>
+                </div>
+                {job.expected_ship_date && (
+                  <span className={`text-xs ${new Date(job.expected_ship_date) < new Date() ? 'text-destructive font-medium' : 'text-muted-foreground'}`}>
+                    Ship: {format(new Date(job.expected_ship_date), 'dd/MM/yyyy')}
+                  </span>
+                )}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }

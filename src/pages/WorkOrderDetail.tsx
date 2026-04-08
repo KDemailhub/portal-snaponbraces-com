@@ -16,7 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { format, formatDistanceToNow, differenceInDays } from 'date-fns';
-import { ArrowLeft, User, Receipt, FileText, Clock, AlertTriangle, Image, Film, Music, Box, ExternalLink } from 'lucide-react';
+import { ArrowLeft, User, Receipt, FileText, Clock, AlertTriangle, Image, Film, Music, Box, ExternalLink, Factory } from 'lucide-react';
 import { CaseRequest, FileAttachment } from '@/types';
 
 export default function WorkOrderDetail() {
@@ -28,6 +28,7 @@ export default function WorkOrderDetail() {
   const [caseData, setCaseData] = useState<CaseRequest | null>(null);
   const [loading, setLoading] = useState(true);
   const [linkedInvoice, setLinkedInvoice] = useState<{ id: string; invoice_number: string; status: string; amount_usd: number; balance_due: number } | null>(null);
+  const [linkedJob, setLinkedJob] = useState<{ id: string; display_id: string | null; status: string; current_stage: string | null } | null>(null);
   const [previewFile, setPreviewFile] = useState<{ name: string; url: string; type: string; size: number } | null>(null);
 
   useEffect(() => {
@@ -35,9 +36,11 @@ export default function WorkOrderDetail() {
     Promise.all([
       supabase.from('case_requests').select('*').eq('id', id).single(),
       supabase.from('invoices').select('id, invoice_number, status, amount_usd, balance_due').eq('case_request_id', id).limit(1),
-    ]).then(([{ data: cr }, { data: invs }]) => {
+      supabase.from('production_jobs').select('id, display_id, status, current_stage').eq('case_request_id', id).eq('is_deleted', false).limit(1),
+    ]).then(([{ data: cr }, { data: invs }, { data: jobsData }]) => {
       if (cr) setCaseData(cr as unknown as CaseRequest);
       if (invs && invs.length > 0) setLinkedInvoice(invs[0] as any);
+      if (jobsData && jobsData.length > 0) setLinkedJob(jobsData[0] as any);
       setLoading(false);
     });
   }, [id]);
@@ -150,6 +153,11 @@ export default function WorkOrderDetail() {
               <Receipt className="w-3 h-3 mr-1" /> Generate Invoice
             </Button>
           )}
+          {linkedJob ? (
+            <Badge variant="outline" className="cursor-pointer hover:bg-accent gap-1" onClick={() => navigate(`/production/${linkedJob.id}`)}>
+              <Factory className="w-3 h-3" /> {linkedJob.display_id || 'Production Job'} ({linkedJob.status})
+            </Badge>
+          ) : null}
         </div>
 
         {/* SLA Timer */}

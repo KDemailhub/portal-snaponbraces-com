@@ -21,7 +21,9 @@ interface ProductionJob {
   notes: string | null;
   created_at: string;
   material: string | null;
+  case_request_id: string | null;
   case_requests?: { patient_name: string } | null;
+  patients?: { patient_name: string } | null;
 }
 
 const STAGE_LABELS: Record<string, string> = {
@@ -52,7 +54,7 @@ export default function ProductionDashboard() {
     const fetchJobs = async () => {
       const { data } = await supabase
         .from('production_jobs')
-        .select('*, case_requests(patient_name)')
+        .select('*, case_requests(patient_name), patients(patient_name)')
         .eq('is_deleted', false)
         .order('created_at', { ascending: false })
         .limit(200);
@@ -177,10 +179,22 @@ export default function ProductionDashboard() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-medium truncate">
-                      {(job as any).case_requests?.patient_name || job.display_id || 'Unnamed Job'}
+                      {(job as any).patients?.patient_name || (job as any).case_requests?.patient_name || job.display_id || 'Unnamed Job'}
                     </span>
                     <Badge variant="outline" className="text-[10px] shrink-0">{job.job_type}</Badge>
                     <Badge className={`text-[10px] shrink-0 ${PRIORITY_COLORS[job.priority]}`}>{job.priority}</Badge>
+                  </div>
+                  <div className="flex gap-1 mt-0.5 flex-wrap">
+                    {job.patient_id && (
+                      <Badge variant="outline" className="text-[9px] cursor-pointer hover:bg-muted" onClick={(e) => { e.stopPropagation(); navigate(`/patient/${job.patient_id}`); }}>
+                        👤 Project
+                      </Badge>
+                    )}
+                    {job.case_request_id && (
+                      <Badge variant="outline" className="text-[9px] cursor-pointer hover:bg-muted" onClick={(e) => { e.stopPropagation(); navigate(`/work-order/${job.case_request_id}`); }}>
+                        📋 Case
+                      </Badge>
+                    )}
                   </div>
                   <p className="text-xs text-muted-foreground mt-0.5">
                     {job.arch} arch · {job.stage_count} stages · {STAGE_LABELS[job.current_stage] || job.current_stage}

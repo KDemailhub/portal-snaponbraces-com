@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -36,9 +37,12 @@ export default function ProductionJobEntry() {
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(isEdit);
 
+  const [patientName, setPatientName] = useState('');
+  const [caseDisplayId, setCaseDisplayId] = useState('');
+
   useEffect(() => {
     if (!isEdit) return;
-    supabase.from('production_jobs').select('*').eq('id', id).single().then(({ data }) => {
+    supabase.from('production_jobs').select('*, patients(patient_name), case_requests(display_id, patient_name)').eq('id', id).single().then(({ data }) => {
       if (data) {
         setForm({
           job_type: data.job_type,
@@ -51,6 +55,8 @@ export default function ProductionJobEntry() {
           case_request_id: data.case_request_id || '',
           display_id: data.display_id || '',
         });
+        setPatientName((data as any).patients?.patient_name || (data as any).case_requests?.patient_name || '');
+        setCaseDisplayId((data as any).case_requests?.display_id || '');
       }
       setLoading(false);
     });
@@ -90,12 +96,31 @@ export default function ProductionJobEntry() {
 
   return (
     <div className="p-4 md:p-6 max-w-2xl mx-auto space-y-6">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 flex-wrap">
         <Button variant="ghost" size="icon" onClick={() => navigate('/production')}>
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <h1 className="text-xl font-bold">{isEdit ? 'Edit Production Job' : 'New Production Job'}</h1>
       </div>
+
+      {/* Relational context badges */}
+      {isEdit && (patientName || caseDisplayId) && (
+        <div className="flex gap-2 flex-wrap">
+          {patientName && (
+            <Badge variant="outline" className="text-xs cursor-pointer hover:bg-accent" onClick={() => {
+              const pid = form.case_request_id;
+              if (pid) navigate(`/work-order/${pid}`);
+            }}>
+              👤 {patientName}
+            </Badge>
+          )}
+          {caseDisplayId && (
+            <Badge variant="outline" className="text-xs cursor-pointer hover:bg-accent" onClick={() => navigate(`/work-order/${form.case_request_id}`)}>
+              📋 {caseDisplayId}
+            </Badge>
+          )}
+        </div>
+      )}
 
       <Card>
         <CardHeader>

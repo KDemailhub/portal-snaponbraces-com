@@ -23,7 +23,10 @@ interface ProductionJob {
   notes: string | null;
   created_at: string;
   material: string | null;
+  patient_id: string | null;
+  case_request_id: string | null;
   case_requests?: { patient_name: string } | null;
+  patients?: { patient_name: string } | null;
 }
 
 const PIPELINE_STAGES = [
@@ -54,7 +57,7 @@ export default function ProductionPipeline() {
   const fetchJobs = async () => {
     const { data } = await supabase
       .from('production_jobs')
-      .select('*, case_requests(patient_name)')
+      .select('*, case_requests(patient_name), patients(patient_name)')
       .eq('is_deleted', false)
       .not('status', 'in', '("completed","cancelled")')
       .order('priority', { ascending: true })
@@ -171,7 +174,7 @@ export default function ProductionPipeline() {
                         <CardContent className="p-3 space-y-2">
                           <div className="flex items-start justify-between">
                             <span className="text-xs font-medium truncate flex-1">
-                              {(job as any).case_requests?.patient_name || job.display_id || 'Job'}
+                              {(job as any).patients?.patient_name || (job as any).case_requests?.patient_name || job.display_id || 'Job'}
                             </span>
                             {isOverdue && <AlertTriangle className="h-3 w-3 text-destructive shrink-0" />}
                           </div>

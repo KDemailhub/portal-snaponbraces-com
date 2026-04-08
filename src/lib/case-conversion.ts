@@ -273,5 +273,39 @@ export async function convertCaseToProject(
     if (inv) invoiceId = inv.id;
   }
 
+  // 8. Auto-create production job linked to case request and patient
+  const jobType = caseReq.request_type?.toLowerCase().includes('aligner') ? 'aligner'
+    : caseReq.request_type?.toLowerCase().includes('retainer') ? 'retainer'
+    : caseReq.request_type?.toLowerCase().includes('splint') ? 'splint'
+    : caseReq.request_type?.toLowerCase().includes('model') ? 'model'
+    : 'other';
+
+  const { data: newJob } = await supabase.from('production_jobs').insert({
+    case_request_id: caseReq.id,
+    patient_id: patientId,
+    job_type: jobType,
+    arch: 'both',
+    stage_count: 14,
+    status: 'in_progress',
+    current_stage: 'scan_received',
+    display_id: (caseReq as any).display_id || null,
+    notes: caseReq.notes || null,
+    created_by: currentUserId,
+  }).select('id').single();
+
+  // Auto-create initial production stages
+  if (newJob) {
+    const stages = ['scan_received', 'design', 'design_approval', 'printing', 'thermoforming', 'trimming', 'qc', 'packing', 'ready_dispatch'];
+    await supabase.from('production_stages').insert(
+      stages.map((s, i) => ({
+        job_id: newJob.id,
+        stage_name: s,
+        stage_order: i,
+        status: i === 0 ? 'in_progress' : 'pending',
+        ...(i === 0 ? { started_at: new Date().toISOString() } : {}),
+      }))
+    );
+  }
+
   return { patientId: patientId!, phaseId: newPhase.id, planIds, invoiceId };
 }

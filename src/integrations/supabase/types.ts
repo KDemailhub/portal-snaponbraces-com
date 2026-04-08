@@ -430,6 +430,96 @@ export type Database = {
           },
         ]
       }
+      inventory_items: {
+        Row: {
+          category: string | null
+          cost_per_unit: number | null
+          created_at: string | null
+          current_stock: number | null
+          id: string
+          is_deleted: boolean | null
+          min_stock: number | null
+          name: string
+          notes: string | null
+          supplier: string | null
+          unit: string | null
+        }
+        Insert: {
+          category?: string | null
+          cost_per_unit?: number | null
+          created_at?: string | null
+          current_stock?: number | null
+          id?: string
+          is_deleted?: boolean | null
+          min_stock?: number | null
+          name: string
+          notes?: string | null
+          supplier?: string | null
+          unit?: string | null
+        }
+        Update: {
+          category?: string | null
+          cost_per_unit?: number | null
+          created_at?: string | null
+          current_stock?: number | null
+          id?: string
+          is_deleted?: boolean | null
+          min_stock?: number | null
+          name?: string
+          notes?: string | null
+          supplier?: string | null
+          unit?: string | null
+        }
+        Relationships: []
+      }
+      inventory_transactions: {
+        Row: {
+          created_at: string | null
+          created_by: string | null
+          id: string
+          item_id: string
+          job_id: string | null
+          notes: string | null
+          qty: number
+          transaction_type: string
+        }
+        Insert: {
+          created_at?: string | null
+          created_by?: string | null
+          id?: string
+          item_id: string
+          job_id?: string | null
+          notes?: string | null
+          qty: number
+          transaction_type?: string
+        }
+        Update: {
+          created_at?: string | null
+          created_by?: string | null
+          id?: string
+          item_id?: string
+          job_id?: string | null
+          notes?: string | null
+          qty?: number
+          transaction_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_transactions_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_transactions_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "production_jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       invoices: {
         Row: {
           amount_usd: number
@@ -456,6 +546,7 @@ export type Database = {
           place_of_supply: string | null
           presets_applied: Json | null
           primary_user_id: string | null
+          production_job_id: string | null
           receipt_url: string | null
           secondary_user_ids: Json | null
           status: string
@@ -489,6 +580,7 @@ export type Database = {
           place_of_supply?: string | null
           presets_applied?: Json | null
           primary_user_id?: string | null
+          production_job_id?: string | null
           receipt_url?: string | null
           secondary_user_ids?: Json | null
           status?: string
@@ -522,6 +614,7 @@ export type Database = {
           place_of_supply?: string | null
           presets_applied?: Json | null
           primary_user_id?: string | null
+          production_job_id?: string | null
           receipt_url?: string | null
           secondary_user_ids?: Json | null
           status?: string

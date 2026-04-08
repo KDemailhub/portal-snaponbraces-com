@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useCallback, ReactNode } from 'react';
 
-export type EntityType = 'patient' | 'invoice' | 'case' | 'plan' | 'workorder' | 'remark';
+export type EntityType = 'patient' | 'invoice' | 'case' | 'plan' | 'workorder' | 'remark' | 'production_job';
 
 interface PreviewState {
   isOpen: boolean;

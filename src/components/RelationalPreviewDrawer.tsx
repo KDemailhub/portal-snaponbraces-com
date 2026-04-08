@@ -4,7 +4,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, User, Receipt, FileText, ClipboardList, ExternalLink } from 'lucide-react';
+import { ArrowLeft, User, Receipt, FileText, ClipboardList, ExternalLink, Factory } from 'lucide-react';
 import { useRelationalNav, EntityType } from '@/hooks/useRelationalNav';
 import { supabase } from '@/integrations/supabase/client';
 import { formatDistanceToNow } from 'date-fns';
@@ -12,11 +12,13 @@ import { formatDistanceToNow } from 'date-fns';
 const entityLabels: Record<EntityType, string> = {
   patient: 'Patient', invoice: 'Invoice', case: 'Case',
   plan: 'Plan', workorder: 'Work Order', remark: 'Remark',
+  production_job: 'Production Job',
 };
 
 const entityIcons: Record<EntityType, typeof User> = {
   patient: User, invoice: Receipt, case: ClipboardList,
   plan: FileText, workorder: ClipboardList, remark: FileText,
+  production_job: Factory,
 };
 
 export default function RelationalPreviewDrawer() {
@@ -57,6 +59,9 @@ export default function RelationalPreviewDrawer() {
       } else if (entityType === 'remark') {
         const { data: rm } = await supabase.from('plan_remarks').select('*, treatment_plans(plan_name, phase_id, phases(phase_name, patient_id, patients(patient_name)))').eq('id', entityId).single();
         result = rm;
+      } else if (entityType === 'production_job') {
+        const { data: job } = await supabase.from('production_jobs').select('*, case_requests(patient_name, display_id), patients(patient_name)').eq('id', entityId).single();
+        result = job;
       }
 
       setData(result);
@@ -242,6 +247,42 @@ export default function RelationalPreviewDrawer() {
               <p className="text-xs text-muted-foreground">
                 Created {formatDistanceToNow(new Date(data.created_at), { addSuffix: true })}
               </p>
+            </>
+          )}
+
+          {/* PRODUCTION JOB */}
+          {!loading && data && previewState.entityType === 'production_job' && (
+            <>
+              <div>
+                <h2 className="text-lg font-semibold">{data.display_id || 'Production Job'}</h2>
+                <div className="flex gap-2 mt-1 flex-wrap">
+                  <Badge variant="outline" className="text-xs capitalize">{data.job_type}</Badge>
+                  <Badge variant="secondary" className="text-xs capitalize">{data.status}</Badge>
+                  <Badge variant="outline" className="text-xs capitalize">{data.priority}</Badge>
+                </div>
+              </div>
+
+              {data.patients?.patient_name && (
+                <Badge variant="outline" className="cursor-pointer" onClick={() => data.patient_id && openPreview('patient', data.patient_id)}>
+                  👤 {data.patients.patient_name}
+                </Badge>
+              )}
+              {data.case_requests?.display_id && (
+                <Badge variant="outline" className="cursor-pointer" onClick={() => data.case_request_id && openPreview('case', data.case_request_id)}>
+                  📋 {data.case_requests.display_id}
+                </Badge>
+              )}
+
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div><span className="text-muted-foreground">Arch</span><p className="font-medium capitalize">{data.arch}</p></div>
+                <div><span className="text-muted-foreground">Stages</span><p className="font-medium">{data.stage_count}</p></div>
+                <div><span className="text-muted-foreground">Current</span><p className="font-medium capitalize">{data.current_stage?.replace(/_/g, ' ')}</p></div>
+                {data.material && <div><span className="text-muted-foreground">Material</span><p className="font-medium">{data.material}</p></div>}
+              </div>
+
+              <Button className="w-full" onClick={() => { closePreview(); navigate(`/production/${data.id}`); }}>
+                Open Job <ExternalLink className="h-3 w-3 ml-2" />
+              </Button>
             </>
           )}
         </div>
