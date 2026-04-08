@@ -54,7 +54,7 @@ export default function ProductionDashboard() {
     const fetchJobs = async () => {
       const { data } = await supabase
         .from('production_jobs')
-        .select('*, case_requests(patient_name)')
+        .select('*, case_requests(patient_name), patients(patient_name)')
         .eq('is_deleted', false)
         .order('created_at', { ascending: false })
         .limit(200);
