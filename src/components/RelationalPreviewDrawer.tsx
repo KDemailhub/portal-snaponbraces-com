@@ -4,7 +4,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, User, Receipt, FileText, ClipboardList, ExternalLink } from 'lucide-react';
+import { ArrowLeft, User, Receipt, FileText, ClipboardList, ExternalLink, Factory } from 'lucide-react';
 import { useRelationalNav, EntityType } from '@/hooks/useRelationalNav';
 import { supabase } from '@/integrations/supabase/client';
 import { formatDistanceToNow } from 'date-fns';
