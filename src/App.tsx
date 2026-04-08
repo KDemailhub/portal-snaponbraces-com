@@ -45,6 +45,7 @@ import ProductionDashboard from "./pages/ProductionDashboard";
 import ProductionPipeline from "./pages/ProductionPipeline";
 import ProductionJobEntry from "./pages/ProductionJobEntry";
 import DispatchDashboard from "./pages/DispatchDashboard";
+import Inventory from "./pages/Inventory";
 
 const queryClient = new QueryClient();
 
