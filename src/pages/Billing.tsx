@@ -685,6 +685,7 @@ export default function Billing() {
               <Button variant="destructive" size="sm" onClick={async () => {
                 if (!confirm('Delete this invoice? It will be moved to Archives.')) return;
                 await supabase.from('invoices').update({ is_deleted: true }).eq('id', invoiceId);
+                await logAction({ action: 'Invoice Deleted', target_type: 'invoice', target_id: invoiceId!, target_name: invoiceNumber, user_id: user!.id, user_name: user!.email || '', details: `Deleted invoice for ${patientName}`, severity: 'critical' });
                 toast.success('Invoice deleted (moved to archives)');
                 navigate('/billing');
               }}>
