@@ -1,160 +1,180 @@
 
 
-# Analysis: Strengthening This Platform Into a Complete Dental Lab Management Application
+# Holistic Plan: Unified Lab Ecosystem — CRM, Projects, Finance, Communication, Assets, Production, Dispatch
 
-## What Exists Today — Full Module Inventory
+## Vision
 
-| Module | Files | Lines | Capability |
-|---|---|---|---|
-| **Auth & RBAC** | Auth, AdminActivate, TeamManagement, useRole, useImpersonation | ~800 | 5 roles (admin/user/lab/clinic/doctor), user assignments with entity scoping and expiry, impersonation mode |
-| **Dashboard** | Dashboard (837 lines), ClientDashboard (617 lines) | 1,454 | Admin: grid/list view, doctor/clinic/lab filters, bulk import, activity feed. Client: project overview, plan statuses, recent activity |
-| **Project Workbench** | PatientDetail (1,497 lines) | 1,497 | Full patient record with phases, plans, remarks, tasks, communication hub, invoices, assets, sharing links, assignee management |
-| **Plan Editor** | PlanEditor (1,696 lines) | 1,696 | Image/video/audio sections, IPR diagrams, tooth movement charts, feasibility, AI PDF parsing (Gemini), CSV imports, asset picker |
-| **Kanban** | GlobalKanban (508 lines) | 508 | Drag-and-drop plan workflow (7 statuses), SLA tracking, doctor filtering |
-| **Case Requests / Work Orders** | CaseSubmission (1,223 lines), SubmittedCases (334 lines), WorkOrderDetail (319 lines) | 1,876 | Multi-item work orders, dynamic forms, preset linking, status lifecycle, tooth chart, file attachments, case-to-project conversion |
-| **Billing** | Billing (1,202 lines), BillingList, ExpensesList, ReceiptsList | ~2,400 | GST/HSN invoicing, multi-currency, line items, receipts, expenses, credits, print engine, view-only mode, expense presets |
-| **CRM Hub** | CRMHub (563 lines) | 563 | Unified entity management (users/clinics/labs/companies/doctors), linked projects/invoices/assignments |
-| **Communication** | Messages, CommunicationHub | ~800 | Project-scoped hub + direct messaging with multi-recipient, subject threads, file attachments |
-| **Assets** | GlobalAssets | ~400 | Centralized file repository with 14 clinical tag presets, filtering, relational context chips |
-| **Notifications** | Notifications, NotificationSettings, NotificationBell | ~600 | In-app + transactional email (Resend) with template engine, email queue (pgmq) |
-| **Settings** | Settings | ~400 | Entity management (doctors, clinics, labs, companies) with contact details, GST, address |
-| **Presets** | PresetForms | ~600 | Work order types, plan presets, request types, expense items, tag presets |
-| **Sharing** | ReportView, JourneyView | ~600 | Public unauthenticated links for plans, phases, patient journeys |
-| **Audit** | AuditLogs | ~200 | Full activity logging with old/new value tracking |
-| **Archives** | AdminArchives | ~300 | Soft-delete with cascading restore/permanent delete |
+Transform the existing platform into a **single unified ecosystem** where every module is interconnected. A case request flows seamlessly into a project, which can spawn production jobs, which link back to invoices, communications, and shipments — all cross-navigable via relational badges. No module is siloed.
 
-**Total: ~13,000+ lines of application code across 25+ pages and 30+ components.**
+## Current State
 
----
+The app already has strong foundations across 7 domains:
+- **CRM** — entity management (users, clinics, labs, companies, doctors)
+- **Projects** — patient workbench with phases, plans, remarks, tasks
+- **Finance** — invoices, receipts, expenses with GST/HSN, presets, print engine
+- **Communication** — project-scoped hub + direct messaging
+- **Assets** — centralized file repo with clinical tagging
+- **Case Requests** — work order submission with conversion to projects
+- **Production/Dispatch** — job board, pipeline, shipments (newly added but standalone)
 
-## Unique Strengths
+**The gap**: Production/Dispatch modules exist but are **disconnected** from the rest of the ecosystem. They don't link to projects, invoices, communications, or assets. The case conversion doesn't auto-create production jobs. There's no inventory tracking.
 
-1. **Relational ecosystem** — Every entity cross-linked with navigation badges and preview drawers
-2. **Dual ownership model** — Primary + secondary user assignments with entity-based scoping
-3. **Comprehensive RLS** — Server-side `can_access_patient` helper enforcing all access control
-4. **Office-ready print engine** — Static HTML table rendering for invoices/receipts
-5. **AI-powered parsing** — Gemini 2.5 Flash for PDF/image extraction into plan data
-6. **Real-time sync** — Supabase Realtime on all core tables
-7. **Preset engine** — Flexible, extensible preset system for work orders, plans, billing, tags
-8. **Transactional email pipeline** — Queue-based email delivery with React Email templates
+## Plan: 6 Integration Workstreams
 
----
+### 1. Case → Project → Production Auto-Flow
 
-## Gap Analysis: Current State vs Complete Aligner Lab Management
+**What**: When a case request is converted to a project, automatically create a production job linked to both the case request and the new patient/project.
 
-### Roles Gap
-| Current | Needed |
+**Changes**:
+- `src/lib/case-conversion.ts` — After creating patient/phase/plan, insert a `production_jobs` row with `case_request_id`, `patient_id`, job type from the work order preset, and auto-generate production stages
+- `WorkOrderDetail.tsx` — Add a "Production Job" relational badge linking to the linked production job
+- `ProductionJobEntry.tsx` — Add patient name display, link to project, and link to case request via relational badges
+
+### 2. Production ↔ Project Relational Integration
+
+**What**: Production jobs become visible from the project workbench, and production pages link back to projects/invoices.
+
+**Changes**:
+- `PatientDetail.tsx` — Add a "Production" tab showing all production jobs linked to this patient, with status badges and click-to-navigate
+- `ProductionDashboard.tsx` and `ProductionPipeline.tsx` — Add relational navigation badges (patient name → project, case request badge, invoice badge)
+- `ProductionJobEntry.tsx` — Add patient search/picker, link to linked case request and invoice, add communication hub for internal notes
+- `RelationalPreviewDrawer.tsx` — Support `production_job` entity type for hover previews
+
+### 3. Production → Invoice Auto-Generation
+
+**What**: When a production job reaches "Ready for Dispatch" or is completed, offer to auto-generate or link an invoice.
+
+**Changes**:
+- `ProductionPipeline.tsx` — When advancing to `ready_dispatch`, prompt to generate draft invoice if none exists (reuse existing invoice creation logic from `case-conversion.ts`)
+- `Billing.tsx` — Display linked production job badge on invoices that have a `case_request_id` matching a production job
+- Add `production_job_id` column to `invoices` table for direct linking
+
+### 4. Communication & Assets on Production Jobs
+
+**What**: Every production job gets its own communication thread and asset attachments (design files, QC photos).
+
+**Changes**:
+- `ProductionJobEntry.tsx` — Embed `CommunicationHub` component scoped to the production job (using `related_type: 'production_job'`, `related_id: job.id`)
+- `ProductionJobEntry.tsx` — Add file upload section for design files, QC photos, scans, using existing asset upload pattern with tagging
+- `GlobalAssets.tsx` — Include production job assets in the global repository with "Production Job" relational context chip
+
+### 5. Dispatch ↔ Finance & Communication
+
+**What**: Shipments link to invoices and trigger notifications. Expenses can be tagged to shipments.
+
+**Changes**:
+- `DispatchDashboard.tsx` — Show linked invoice status per job, add relational badges to patient/project
+- `ExpensesList.tsx` — Allow tagging expenses to a shipment (shipping costs)
+- Add shipment-created notification template for customer notification
+- `DispatchDashboard.tsx` — Add print shipping label / packing slip using existing print engine pattern
+
+### 6. Inventory Foundation
+
+**What**: Basic material/inventory tracking that integrates with production jobs and expenses.
+
+**Database changes**:
+- Create `inventory_items` table: id, name, category, unit, current_stock, min_stock, cost_per_unit, supplier, notes
+- Create `inventory_transactions` table: id, item_id, job_id, qty, transaction_type (use/restock/adjust), notes, created_by, created_at
+
+**Code changes**:
+- New page `Inventory.tsx` — Material catalog with stock levels, low-stock alerts
+- `ProductionJobEntry.tsx` — Material picker that shows available stock
+- `Sidebar.tsx` — Add Inventory link for admin/production/coordinator roles
+- Expense auto-creation when restocking inventory
+
+## Database Migration
+
+```sql
+-- Link invoices to production jobs
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS production_job_id uuid;
+
+-- Inventory tables
+CREATE TABLE inventory_items (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name text NOT NULL,
+  category text DEFAULT 'material',
+  unit text DEFAULT 'pcs',
+  current_stock numeric DEFAULT 0,
+  min_stock numeric DEFAULT 0,
+  cost_per_unit numeric DEFAULT 0,
+  supplier text,
+  notes text,
+  is_deleted boolean DEFAULT false,
+  created_at timestamptz DEFAULT now()
+);
+
+CREATE TABLE inventory_transactions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  item_id uuid NOT NULL,
+  job_id uuid,
+  qty numeric NOT NULL,
+  transaction_type text NOT NULL DEFAULT 'use',
+  notes text,
+  created_by uuid,
+  created_at timestamptz DEFAULT now()
+);
+
+-- RLS for both tables
+ALTER TABLE inventory_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE inventory_transactions ENABLE ROW LEVEL SECURITY;
+
+-- Admin full access
+CREATE POLICY "Admins manage inventory" ON inventory_items FOR ALL
+  TO authenticated USING (has_role(auth.uid(), 'admin'))
+  WITH CHECK (has_role(auth.uid(), 'admin'));
+
+CREATE POLICY "Staff read inventory" ON inventory_items FOR SELECT
+  TO authenticated USING (
+    has_role(auth.uid(), 'production') OR has_role(auth.uid(), 'coordinator')
+    OR has_role(auth.uid(), 'dispatch') OR has_role(auth.uid(), 'accounts')
+  );
+
+CREATE POLICY "Admins manage transactions" ON inventory_transactions FOR ALL
+  TO authenticated USING (has_role(auth.uid(), 'admin'))
+  WITH CHECK (has_role(auth.uid(), 'admin'));
+
+CREATE POLICY "Production staff can insert transactions" ON inventory_transactions FOR INSERT
+  TO authenticated WITH CHECK (
+    has_role(auth.uid(), 'production') OR has_role(auth.uid(), 'coordinator')
+  );
+
+CREATE POLICY "Staff read transactions" ON inventory_transactions FOR SELECT
+  TO authenticated USING (
+    has_role(auth.uid(), 'production') OR has_role(auth.uid(), 'coordinator')
+    OR has_role(auth.uid(), 'accounts')
+  );
+
+-- Realtime
+ALTER PUBLICATION supabase_realtime ADD TABLE inventory_items;
+ALTER PUBLICATION supabase_realtime ADD TABLE inventory_transactions;
+```
+
+## File Change Summary
+
+| File | Change |
 |---|---|
-| admin, user, lab, clinic, doctor | + **customer_agent** (handles customer inquiries, case intake), **coordinator** (manages production scheduling), **accounts** (financial-only access), **sales** (leads, quotations, targets), **production** (job entry, tracking), **dispatch** (shipment tracking), **designer** (3D design assignment) |
+| **Migration SQL** | Add `production_job_id` to invoices, create inventory tables with RLS |
+| `src/lib/case-conversion.ts` | Auto-create production job + stages on case conversion |
+| `src/pages/PatientDetail.tsx` | Add Production tab showing linked jobs |
+| `src/pages/ProductionJobEntry.tsx` | Add patient picker, relational badges, CommunicationHub, file uploads, material/inventory picker |
+| `src/pages/ProductionDashboard.tsx` | Add relational nav badges (patient, case, invoice) |
+| `src/pages/ProductionPipeline.tsx` | Add relational badges, auto-invoice prompt on ready_dispatch |
+| `src/pages/DispatchDashboard.tsx` | Add relational badges, print packing slip, link to invoice/expense |
+| `src/pages/WorkOrderDetail.tsx` | Add production job relational badge |
+| `src/components/RelationalPreviewDrawer.tsx` | Support `production_job` and `shipment` entity types |
+| `src/pages/Inventory.tsx` | **New** — Material catalog, stock management, transaction log |
+| `src/components/Sidebar.tsx` | Add Inventory nav link |
+| `src/pages/GlobalAssets.tsx` | Include production job assets with context chips |
+| `src/pages/ExpensesList.tsx` | Allow shipment tagging |
+| `src/types.ts` | Add ProductionJob, InventoryItem interfaces |
 
-### Missing Modules for Aligner Lab
+## Implementation Order
 
-| Module | Priority | Description |
-|---|---|---|
-| **Production Job Board** | HIGH | Job entry with appliance type (aligners, retainers, splints), material selection, stage tracking (scan received → design → print → thermoform → trim → QC → pack), assigned technician, batch tracking |
-| **Production Pipeline / Kanban** | HIGH | Visual pipeline: Design Queue → In Design → Design Approval → Manufacturing → QC → Packing → Ready for Dispatch. Per-stage time tracking and SLA alerts |
-| **Dispatch & Shipping** | HIGH | Shipment creation, courier integration, tracking numbers, delivery confirmation, dispatch log with batch grouping by destination |
-| **Customer Agent Dashboard** | MEDIUM | Incoming case triage, customer communication, case status updates, escalation workflow |
-| **Sales Module** | MEDIUM | Lead management, quotation generation (using preset engine), sales targets, conversion tracking, follow-up reminders |
-| **Accounts Dashboard** | MEDIUM | Role-restricted view: invoices, receipts, expenses, P&L summary, outstanding payments, aging reports |
-| **3D Design Assignment** | MEDIUM | Designer workload view, case assignment queue, design revision tracking, design file versioning |
-| **Material/Inventory Tracking** | MEDIUM | Material catalog (aligner sheets, resin, packaging), stock levels, auto-deduct on job completion, purchase orders |
-| **QC Checklist Module** | MEDIUM | Per-job quality checkpoints, pass/fail recording, defect categorization, rework triggers |
-| **Analytics Dashboard** | MEDIUM | Revenue charts, production throughput, turnaround times, defect rates, customer-wise analysis |
-| **Customer Portal Enhancement** | LOW | Self-service: case submission status, invoice history, shipment tracking, design approval interface |
-| **Quotation Builder** | LOW | Pre-invoice quotes with validity period, convert-to-invoice, customer acceptance workflow |
-
-### Partially Exists (Needs Enhancement)
-
-| Feature | Current | Enhancement Needed |
-|---|---|---|
-| **Work Orders** | Generic case request with dynamic forms | Add appliance-specific fields: arch (upper/lower/both), number of stages, material type, rush priority level, expected ship date |
-| **Kanban** | Plan-status focused (draft→completed) | Add production-specific pipeline columns: Scan Received → Design → Print → Post-Process → QC → Dispatch |
-| **Billing** | Full invoicing but generic | Add per-arch/per-stage pricing, package deals (full case vs refinement), retainer pricing, remake credits |
-| **Case Conversion** | Creates patient + phase + plan | Should also create production job entry automatically |
-| **CRM Hub** | User/entity management | Add customer acquisition source, contract terms, pricing tier (standard/premium/enterprise) |
-
----
-
-## Proposed Development Roadmap
-
-### Phase 1 — New Roles & Production Foundation
-**Database changes:**
-- Extend `app_role` enum: add `customer_agent`, `coordinator`, `accounts`, `sales`, `production`, `dispatch`, `designer`
-- Create `production_jobs` table: id, case_request_id, patient_id, job_type (aligner/retainer/splint/model), arch (upper/lower/both), stage_count, material, current_stage, assigned_to (designer/technician), priority, expected_ship_date, actual_ship_date, notes, batch_id, created_at
-- Create `production_stages` table: id, job_id, stage_name, status (pending/in_progress/completed/failed), started_at, completed_at, completed_by, notes, qc_status
-- Create `shipments` table: id, job_ids (array), courier_name, tracking_number, ship_date, delivery_date, destination_address, status, recipient_name, notes
-
-**Code changes:**
-- Update `useRole.tsx` to support new roles
-- Update `ProtectedRoute.tsx` with role-based guards (not just admin)
-- Update `Sidebar.tsx` with role-specific navigation
-- Update `Index.tsx` to route each role to their appropriate dashboard
-
-### Phase 2 — Production Job Board & Pipeline
-**New pages:**
-- `ProductionJobEntry.tsx` — Form to create/edit production jobs with appliance details, material selection, stage setup
-- `ProductionPipeline.tsx` — Kanban-style board with production-specific columns, drag-and-drop stage progression, technician assignment
-- `ProductionDashboard.tsx` — Overview for production role: today's jobs, overdue items, throughput metrics
-
-**Leverage existing:**
-- Reuse `GlobalKanban.tsx` pattern for drag-and-drop
-- Reuse preset engine for material presets, appliance type presets
-- Reuse notification system for stage-completion alerts
-- Reuse audit logging for production stage changes
-
-### Phase 3 — Dispatch & Shipping
-**New pages:**
-- `DispatchDashboard.tsx` — Jobs ready for dispatch, create shipments, batch by destination
-- `ShipmentDetail.tsx` — Tracking info, delivery confirmation, print shipping label
-
-**Leverage existing:**
-- Print engine for shipping labels/packing slips
-- Notification system for dispatch alerts to customers
-- CRM Hub for destination address lookup
-
-### Phase 4 — Role-Specific Dashboards
-- **CustomerAgentDashboard** — Incoming cases, triage queue, customer communication, escalation
-- **AccountsDashboard** — Financial-only view: invoices, receipts, expenses, aging, P&L
-- **SalesDashboard** — Leads, quotations, targets, conversion pipeline
-- **DesignerDashboard** — Design queue, assigned cases, revision history
-
-### Phase 5 — Enhanced Billing for Aligner Labs
-- Per-arch pricing (upper/lower/both with different rates)
-- Stage-based pricing (per-aligner pricing model)
-- Package pricing presets (full case, refinement, retainer-only)
-- Remake/redo credit system
-- Quotation builder with validity period and customer acceptance
-- Auto-generate invoice from completed production job
-
-### Phase 6 — QC, Inventory & Analytics
-- QC checklist per production stage with pass/fail
-- Material catalog with stock tracking
-- Auto-deduct materials on job completion
-- Analytics dashboard: production throughput, defect rates, revenue trends, customer-wise analysis, turnaround time distribution
-
----
-
-## Architecture Leverage (What Carries Over)
-
-| Existing Infrastructure | Reuse For |
-|---|---|
-| RLS + `can_access_patient` | Extend to `can_access_job` for production access control |
-| Preset engine | Material presets, appliance type presets, QC checklist templates |
-| Notification system | Stage completion alerts, dispatch notifications, payment reminders |
-| Print engine | Shipping labels, packing slips, production job cards |
-| Communication hub | Customer-agent conversations, design revision discussions |
-| Audit logging | Production stage changes, QC results, dispatch events |
-| CRM Hub | Customer tiers, contract terms, sales pipeline |
-| Kanban (DnD) | Production pipeline visualization |
-| Asset management | Design files, 3D scans, photos per production job |
-| Real-time subscriptions | Live production board updates |
-
-**Estimate: ~70% of existing infrastructure is directly reusable.** The core additions are 3 new tables, 7 new role values, and ~8 new pages.
-
----
-
-## Recommended Starting Point
-
-Start with **Phase 1 + Phase 2** (roles + production job board) since the production pipeline is the backbone of any aligner lab. This transforms the platform from a generic lab management tool into an aligner-specific manufacturing system. Each subsequent phase can be built incrementally.
+1. Database migration (inventory tables + invoice column)
+2. Case conversion auto-creates production jobs (the critical integration link)
+3. Relational badges across all production/dispatch pages
+4. Communication hub + assets on production jobs
+5. Production tab on PatientDetail
+6. Inventory page and material picker
+7. Dispatch print + expense linking
 
