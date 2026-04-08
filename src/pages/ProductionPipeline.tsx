@@ -23,7 +23,10 @@ interface ProductionJob {
   notes: string | null;
   created_at: string;
   material: string | null;
+  patient_id: string | null;
+  case_request_id: string | null;
   case_requests?: { patient_name: string } | null;
+  patients?: { patient_name: string } | null;
 }
 
 const PIPELINE_STAGES = [
