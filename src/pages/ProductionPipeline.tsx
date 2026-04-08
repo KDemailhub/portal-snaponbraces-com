@@ -174,7 +174,8 @@ export default function ProductionPipeline() {
                         <CardContent className="p-3 space-y-2">
                           <div className="flex items-start justify-between">
                             <span className="text-xs font-medium truncate flex-1">
-                              {(job as any).case_requests?.patient_name || job.display_id || 'Job'}
+                              {(job as any).patients?.patient_name || (job as any).case_requests?.patient_name || job.display_id || 'Job'}
+                            </span>
                             </span>
                             {isOverdue && <AlertTriangle className="h-3 w-3 text-destructive shrink-0" />}
                           </div>
