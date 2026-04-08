@@ -167,6 +167,8 @@ export default function ExpensesList() {
   const handleDelete = async (id: string) => {
     if (!confirm('Delete this expense?')) return;
     await supabase.from('expenses').update({ is_deleted: true }).eq('id', id);
+    const exp = expenses.find(e => e.id === id);
+    if (user) await logAction({ action: 'Expense Deleted', target_type: 'expense', target_id: id, target_name: exp?.description || '', user_id: user.id, user_name: user.email || '', details: `Deleted expense: ${exp?.description}`, severity: 'critical' });
     setExpenses(prev => prev.filter(e => e.id !== id));
     toast.success('Expense deleted');
   };

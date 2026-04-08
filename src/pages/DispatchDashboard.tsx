@@ -126,6 +126,7 @@ export default function DispatchDashboard() {
       delivery_date: new Date().toISOString().split('T')[0],
       updated_at: new Date().toISOString(),
     }).eq('id', shipmentId);
+    if (user) await logAction({ action: 'Shipment Delivered', target_type: 'shipment', target_id: shipmentId, target_name: 'Shipment', user_id: user.id, user_name: user.email || '', details: 'Marked shipment as delivered' });
     toast.success('Marked as delivered');
     fetchData();
   };

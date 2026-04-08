@@ -137,7 +137,10 @@ export default function TeamManagement() {
     if (member.user_id === user?.id) { toast.error("Cannot delete your own account"); return; }
     if (!confirm(`Delete user "${member.display_name}"? This cannot be undone.`)) return;
     const success = await callManageUser({ action: 'delete_user', user_id: member.user_id });
-    if (success) { toast.success('User deleted'); fetchTeam(); }
+    if (success) {
+      if (user) await logAction({ action: 'User Deleted', target_type: 'user', target_id: member.user_id, target_name: member.display_name, user_id: user.id, user_name: user.email || '', details: `Deleted user: ${member.display_name}`, severity: 'critical' });
+      toast.success('User deleted'); fetchTeam();
+    }
   };
 
   return (

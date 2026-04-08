@@ -121,6 +121,7 @@ export default function Inventory() {
     if (item) {
       const delta = txForm.transaction_type === 'use' ? -txForm.qty : txForm.qty;
       await supabase.from('inventory_items').update({ current_stock: item.current_stock + delta }).eq('id', item.id);
+      if (user) await logAction({ action: `Inventory ${txForm.transaction_type === 'use' ? 'Usage' : 'Restock'}`, target_type: 'inventory_transaction', target_id: item.id, target_name: item.name, user_id: user.id, user_name: user.email || '', details: `${txForm.transaction_type}: ${txForm.qty} ${item.unit}`, old_value: item.current_stock, new_value: item.current_stock + delta });
     }
     toast.success('Transaction recorded');
     setTxDialogOpen(false);

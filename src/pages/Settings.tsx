@@ -118,8 +118,10 @@ export default function Settings() {
   };
 
   const deleteEntity = async (id: string) => {
+    const entity = entities.find(e => e.id === id);
     const { error } = await supabase.from('settings_entities').update({ is_deleted: true }).eq('id', id);
     if (error) { toast.error('Failed to delete'); return; }
+    if (user) await logAction({ action: 'Entity Deleted', target_type: 'settings_entity', target_id: id, target_name: entity?.entity_name || '', user_id: user.id, user_name: user.email || '', details: `Deleted ${entity?.entity_type}: ${entity?.entity_name}`, severity: 'critical' });
     setEntities(prev => prev.filter(e => e.id !== id));
     toast.success('Deleted');
   };
