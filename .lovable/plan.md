@@ -1,180 +1,149 @@
 
 
-# Holistic Plan: Unified Lab Ecosystem — CRM, Projects, Finance, Communication, Assets, Production, Dispatch
+# Plan: Pipeline Rollback, Comprehensive Audit Logging, Re-Auth for Critical Actions, and Critical Event Notifications
 
-## Vision
+## Summary
 
-Transform the existing platform into a **single unified ecosystem** where every module is interconnected. A case request flows seamlessly into a project, which can spawn production jobs, which link back to invoices, communications, and shipments — all cross-navigable via relational badges. No module is siloed.
+Four interconnected systems: (1) Pipeline stage rollback with mandatory comments, (2) comprehensive audit logging across all modules with RBAC-scoped visibility, (3) password re-authentication dialog for critical/destructive actions, (4) critical event notifications to admins.
 
-## Current State
+---
 
-The app already has strong foundations across 7 domains:
-- **CRM** — entity management (users, clinics, labs, companies, doctors)
-- **Projects** — patient workbench with phases, plans, remarks, tasks
-- **Finance** — invoices, receipts, expenses with GST/HSN, presets, print engine
-- **Communication** — project-scoped hub + direct messaging
-- **Assets** — centralized file repo with clinical tagging
-- **Case Requests** — work order submission with conversion to projects
-- **Production/Dispatch** — job board, pipeline, shipments (newly added but standalone)
+## 1. Pipeline Stage Rollback with Comments
 
-**The gap**: Production/Dispatch modules exist but are **disconnected** from the rest of the ecosystem. They don't link to projects, invoices, communications, or assets. The case conversion doesn't auto-create production jobs. There's no inventory tracking.
+**Current state**: `ProductionPipeline.tsx` only has "Next →" button, no backward movement, no comments on any transition.
 
-## Plan: 6 Integration Workstreams
+**Changes to `ProductionPipeline.tsx`**:
+- Add "← Back" button on each job card (hidden on first stage)
+- Both "Next →" and "← Back" open a **StageTransitionDialog** requiring:
+  - Mandatory comment/reason field (textarea, min 10 chars)
+  - Display of current stage → target stage
+  - For backward moves: highlight as "critical action" with warning styling
+- On submit: update `production_jobs.current_stage`, insert `production_stages` record with comment in `notes`, log to `audit_logs` with user name, and send critical notification to admins for backward/skip moves
+- The logged-in user's name is auto-captured from auth context
 
-### 1. Case → Project → Production Auto-Flow
+**New component `src/components/StageTransitionDialog.tsx`**:
+- Reusable dialog with comment field, direction indicator, confirm button
+- For backward moves, require re-authentication (see section 3)
 
-**What**: When a case request is converted to a project, automatically create a production job linked to both the case request and the new patient/project.
+---
 
-**Changes**:
-- `src/lib/case-conversion.ts` — After creating patient/phase/plan, insert a `production_jobs` row with `case_request_id`, `patient_id`, job type from the work order preset, and auto-generate production stages
-- `WorkOrderDetail.tsx` — Add a "Production Job" relational badge linking to the linked production job
-- `ProductionJobEntry.tsx` — Add patient name display, link to project, and link to case request via relational badges
+## 2. Comprehensive Audit Logging Across All Modules
 
-### 2. Production ↔ Project Relational Integration
+**Current state**: `logAction()` exists but is barely used. `AuditLogs.tsx` is admin-only, no RBAC filtering.
 
-**What**: Production jobs become visible from the project workbench, and production pages link back to projects/invoices.
+### 2a. Add `logAction()` calls to all critical operations
 
-**Changes**:
-- `PatientDetail.tsx` — Add a "Production" tab showing all production jobs linked to this patient, with status badges and click-to-navigate
-- `ProductionDashboard.tsx` and `ProductionPipeline.tsx` — Add relational navigation badges (patient name → project, case request badge, invoice badge)
-- `ProductionJobEntry.tsx` — Add patient search/picker, link to linked case request and invoice, add communication hub for internal notes
-- `RelationalPreviewDrawer.tsx` — Support `production_job` entity type for hover previews
+Insert audit logging into these files at their save/delete/update handlers:
 
-### 3. Production → Invoice Auto-Generation
+| File | Actions to Log |
+|---|---|
+| `Billing.tsx` | Create/update/delete invoice, status change (draft→published→paid), delete line items |
+| `ReceiptsList.tsx` + receipt creation in `Billing.tsx` | Create/delete receipt, payment recorded |
+| `ExpensesList.tsx` | Create/update/delete expense |
+| `PatientDetail.tsx` | Update patient details, archive/restore, phase create/delete, plan status changes, task CRUD |
+| `PlanEditor.tsx` | Plan save, section add/remove, status change, publish |
+| `CaseSubmission.tsx` / `WorkOrderDetail.tsx` | Submit case, update status, convert case |
+| `ProductionJobEntry.tsx` | Create/update job, assign designer/technician |
+| `ProductionPipeline.tsx` | Stage transitions (forward/backward) with comments |
+| `DispatchDashboard.tsx` | Create shipment, update delivery status |
+| `Inventory.tsx` | Add/edit items, stock transactions |
+| `TeamManagement.tsx` | Role changes, user creation, assignment changes |
+| `Settings.tsx` | Entity CRUD |
 
-**What**: When a production job reaches "Ready for Dispatch" or is completed, offer to auto-generate or link an invoice.
+### 2b. RBAC-Scoped Audit Log Visibility
 
-**Changes**:
-- `ProductionPipeline.tsx` — When advancing to `ready_dispatch`, prompt to generate draft invoice if none exists (reuse existing invoice creation logic from `case-conversion.ts`)
-- `Billing.tsx` — Display linked production job badge on invoices that have a `case_request_id` matching a production job
-- Add `production_job_id` column to `invoices` table for direct linking
+**Changes to `AuditLogs.tsx`**:
+- Admin: sees all logs (current behavior)
+- Staff roles (production, coordinator, dispatch, designer): see logs where `target_type` matches their domain (e.g., production role sees `target_type IN ('production_job', 'production_stage', 'shipment')`)
+- Accounts: sees financial logs (`target_type IN ('invoice', 'receipt', 'expense')`)
+- Add `target_type` filter dropdown and date range picker
+- Add severity badge: normal vs critical (backward pipeline moves, deletions, financial changes)
 
-### 4. Communication & Assets on Production Jobs
+### 2c. Contextual Audit Tab
 
-**What**: Every production job gets its own communication thread and asset attachments (design files, QC photos).
+Add an "Activity Log" section/tab to:
+- `Billing.tsx` (invoice detail) — shows logs for that invoice
+- `ProductionJobEntry.tsx` — shows logs for that job
+- `PatientDetail.tsx` — already has activity but enhance with formal audit log entries
 
-**Changes**:
-- `ProductionJobEntry.tsx` — Embed `CommunicationHub` component scoped to the production job (using `related_type: 'production_job'`, `related_id: job.id`)
-- `ProductionJobEntry.tsx` — Add file upload section for design files, QC photos, scans, using existing asset upload pattern with tagging
-- `GlobalAssets.tsx` — Include production job assets in the global repository with "Production Job" relational context chip
+---
 
-### 5. Dispatch ↔ Finance & Communication
+## 3. Re-Authentication for Critical Actions
 
-**What**: Shipments link to invoices and trigger notifications. Expenses can be tagged to shipments.
+**New component `src/components/ReAuthDialog.tsx`**:
+- Modal dialog asking user to enter their password to confirm critical action
+- Calls `supabase.auth.signInWithPassword()` with current user's email + entered password
+- On success: executes the callback action
+- On failure: shows error, blocks action
+- Auto-triggered when session is older than 30 minutes (check `session.expires_at` or use a timestamp comparison)
 
-**Changes**:
-- `DispatchDashboard.tsx` — Show linked invoice status per job, add relational badges to patient/project
-- `ExpensesList.tsx` — Allow tagging expenses to a shipment (shipping costs)
-- Add shipment-created notification template for customer notification
-- `DispatchDashboard.tsx` — Add print shipping label / packing slip using existing print engine pattern
+**Critical actions requiring re-auth** (when session age > 30 min):
+- Pipeline backward/skip stage moves
+- Delete invoice, receipt, expense
+- Change invoice status from published → draft
+- Permanent delete from archives
+- Role changes in TeamManagement
+- Bulk financial operations
 
-### 6. Inventory Foundation
+**Integration pattern**: Wrap each critical action handler with a `requireReAuth()` utility that checks session freshness and shows the dialog if needed.
 
-**What**: Basic material/inventory tracking that integrates with production jobs and expenses.
+---
 
-**Database changes**:
-- Create `inventory_items` table: id, name, category, unit, current_stock, min_stock, cost_per_unit, supplier, notes
-- Create `inventory_transactions` table: id, item_id, job_id, qty, transaction_type (use/restock/adjust), notes, created_by, created_at
+## 4. Critical Event Notifications to Admin
 
-**Code changes**:
-- New page `Inventory.tsx` — Material catalog with stock levels, low-stock alerts
-- `ProductionJobEntry.tsx` — Material picker that shows available stock
-- `Sidebar.tsx` — Add Inventory link for admin/production/coordinator roles
-- Expense auto-creation when restocking inventory
+**Enhance `src/lib/audit.ts`**:
+- Add `severity` parameter: `'normal' | 'critical'`
+- When `severity === 'critical'`, auto-send notification to all admin users using existing `sendNotification()` with `eventType: 'critical_event'`
+
+**Events classified as critical**:
+- Pipeline stage moved backward
+- Pipeline stage skipped
+- Invoice/receipt/expense deleted
+- Invoice status reverted (published → draft)
+- Permanent record deletion
+- Role change
+- User deactivation
+
+**Database migration**: Add `severity` column to `audit_logs` table (default `'normal'`), seed a `critical_event` notification template.
+
+---
+
+## 5. Additional Recommendations (included in this plan)
+
+- **Audit log export**: Add CSV export button on AuditLogs page for compliance
+- **Session freshness indicator**: Show a subtle badge in header when session is "stale" (>30 min)
+- **Audit log retention**: Add auto-archive trigger — logs older than 90 days get `is_archived = true`
+
+---
 
 ## Database Migration
 
 ```sql
--- Link invoices to production jobs
-ALTER TABLE invoices ADD COLUMN IF NOT EXISTS production_job_id uuid;
+-- Add severity to audit_logs
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS severity text DEFAULT 'normal';
 
--- Inventory tables
-CREATE TABLE inventory_items (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  name text NOT NULL,
-  category text DEFAULT 'material',
-  unit text DEFAULT 'pcs',
-  current_stock numeric DEFAULT 0,
-  min_stock numeric DEFAULT 0,
-  cost_per_unit numeric DEFAULT 0,
-  supplier text,
-  notes text,
-  is_deleted boolean DEFAULT false,
-  created_at timestamptz DEFAULT now()
-);
-
-CREATE TABLE inventory_transactions (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  item_id uuid NOT NULL,
-  job_id uuid,
-  qty numeric NOT NULL,
-  transaction_type text NOT NULL DEFAULT 'use',
-  notes text,
-  created_by uuid,
-  created_at timestamptz DEFAULT now()
-);
-
--- RLS for both tables
-ALTER TABLE inventory_items ENABLE ROW LEVEL SECURITY;
-ALTER TABLE inventory_transactions ENABLE ROW LEVEL SECURITY;
-
--- Admin full access
-CREATE POLICY "Admins manage inventory" ON inventory_items FOR ALL
-  TO authenticated USING (has_role(auth.uid(), 'admin'))
-  WITH CHECK (has_role(auth.uid(), 'admin'));
-
-CREATE POLICY "Staff read inventory" ON inventory_items FOR SELECT
-  TO authenticated USING (
-    has_role(auth.uid(), 'production') OR has_role(auth.uid(), 'coordinator')
-    OR has_role(auth.uid(), 'dispatch') OR has_role(auth.uid(), 'accounts')
-  );
-
-CREATE POLICY "Admins manage transactions" ON inventory_transactions FOR ALL
-  TO authenticated USING (has_role(auth.uid(), 'admin'))
-  WITH CHECK (has_role(auth.uid(), 'admin'));
-
-CREATE POLICY "Production staff can insert transactions" ON inventory_transactions FOR INSERT
-  TO authenticated WITH CHECK (
-    has_role(auth.uid(), 'production') OR has_role(auth.uid(), 'coordinator')
-  );
-
-CREATE POLICY "Staff read transactions" ON inventory_transactions FOR SELECT
-  TO authenticated USING (
-    has_role(auth.uid(), 'production') OR has_role(auth.uid(), 'coordinator')
-    OR has_role(auth.uid(), 'accounts')
-  );
-
--- Realtime
-ALTER PUBLICATION supabase_realtime ADD TABLE inventory_items;
-ALTER PUBLICATION supabase_realtime ADD TABLE inventory_transactions;
+-- Seed critical event notification template
+INSERT INTO notification_templates (event_type, title_template, body_template, is_email_enabled)
+VALUES ('critical_event', '⚠️ Critical: {{action}}', '{{user_name}} performed {{action}} on {{target_type}} "{{target_name}}". Reason: {{details}}', true)
+ON CONFLICT DO NOTHING;
 ```
 
 ## File Change Summary
 
 | File | Change |
 |---|---|
-| **Migration SQL** | Add `production_job_id` to invoices, create inventory tables with RLS |
-| `src/lib/case-conversion.ts` | Auto-create production job + stages on case conversion |
-| `src/pages/PatientDetail.tsx` | Add Production tab showing linked jobs |
-| `src/pages/ProductionJobEntry.tsx` | Add patient picker, relational badges, CommunicationHub, file uploads, material/inventory picker |
-| `src/pages/ProductionDashboard.tsx` | Add relational nav badges (patient, case, invoice) |
-| `src/pages/ProductionPipeline.tsx` | Add relational badges, auto-invoice prompt on ready_dispatch |
-| `src/pages/DispatchDashboard.tsx` | Add relational badges, print packing slip, link to invoice/expense |
-| `src/pages/WorkOrderDetail.tsx` | Add production job relational badge |
-| `src/components/RelationalPreviewDrawer.tsx` | Support `production_job` and `shipment` entity types |
-| `src/pages/Inventory.tsx` | **New** — Material catalog, stock management, transaction log |
-| `src/components/Sidebar.tsx` | Add Inventory nav link |
-| `src/pages/GlobalAssets.tsx` | Include production job assets with context chips |
-| `src/pages/ExpensesList.tsx` | Allow shipment tagging |
-| `src/types.ts` | Add ProductionJob, InventoryItem interfaces |
-
-## Implementation Order
-
-1. Database migration (inventory tables + invoice column)
-2. Case conversion auto-creates production jobs (the critical integration link)
-3. Relational badges across all production/dispatch pages
-4. Communication hub + assets on production jobs
-5. Production tab on PatientDetail
-6. Inventory page and material picker
-7. Dispatch print + expense linking
+| **Migration SQL** | Add `severity` column, seed notification template |
+| `src/lib/audit.ts` | Add `severity` param, auto-notify admins on critical events |
+| `src/components/ReAuthDialog.tsx` | **New** — Password re-auth modal |
+| `src/components/StageTransitionDialog.tsx` | **New** — Comment + direction dialog for pipeline moves |
+| `src/pages/ProductionPipeline.tsx` | Add "← Back" button, use StageTransitionDialog for all moves, audit log + critical notification |
+| `src/pages/AuditLogs.tsx` | RBAC filtering, severity badges, target_type filter, date picker, CSV export |
+| `src/pages/Billing.tsx` | Add `logAction()` on all CRUD, re-auth on delete/revert, activity log tab |
+| `src/pages/ProductionJobEntry.tsx` | Add `logAction()`, activity log section |
+| `src/pages/PatientDetail.tsx` | Add `logAction()` on critical operations |
+| `src/pages/ExpensesList.tsx` | Add `logAction()` + re-auth on delete |
+| `src/pages/Inventory.tsx` | Add `logAction()` on stock changes |
+| `src/pages/TeamManagement.tsx` | Add `logAction()` + re-auth on role changes |
+| `src/pages/DispatchDashboard.tsx` | Add `logAction()` on shipment events |
+| `src/pages/Settings.tsx` | Add `logAction()` on entity CRUD |
 
