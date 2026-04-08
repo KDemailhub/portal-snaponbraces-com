@@ -59,6 +59,9 @@ export default function RelationalPreviewDrawer() {
       } else if (entityType === 'remark') {
         const { data: rm } = await supabase.from('plan_remarks').select('*, treatment_plans(plan_name, phase_id, phases(phase_name, patient_id, patients(patient_name)))').eq('id', entityId).single();
         result = rm;
+      } else if (entityType === 'production_job') {
+        const { data: job } = await supabase.from('production_jobs').select('*, case_requests(patient_name, display_id), patients(patient_name)').eq('id', entityId).single();
+        result = job;
       }
 
       setData(result);
