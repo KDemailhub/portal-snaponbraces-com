@@ -495,6 +495,7 @@ export default function Billing() {
         const { data, error } = await supabase.from('invoices').insert(payload).select('id').single();
         if (error) throw error;
         toast.success(finalStatus === 'sent' ? 'Invoice saved & published' : 'Invoice created');
+        await logAction({ action: 'Invoice Created', target_type: 'invoice', target_id: data.id, target_name: invoiceNumber, user_id: user.id, user_name: user.email || '', details: `Created invoice for ${patientName}, amount ${currencySymbol}${totals.grandTotal.toFixed(2)}`, new_value: finalStatus });
         // Notify patient owner when invoice is sent
         if (finalStatus === 'sent' && primaryUserId && user && primaryUserId !== user.id) {
           sendNotification({
