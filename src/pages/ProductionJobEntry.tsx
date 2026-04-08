@@ -36,9 +36,12 @@ export default function ProductionJobEntry() {
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(isEdit);
 
+  const [patientName, setPatientName] = useState('');
+  const [caseDisplayId, setCaseDisplayId] = useState('');
+
   useEffect(() => {
     if (!isEdit) return;
-    supabase.from('production_jobs').select('*').eq('id', id).single().then(({ data }) => {
+    supabase.from('production_jobs').select('*, patients(patient_name), case_requests(display_id, patient_name)').eq('id', id).single().then(({ data }) => {
       if (data) {
         setForm({
           job_type: data.job_type,
@@ -51,6 +54,8 @@ export default function ProductionJobEntry() {
           case_request_id: data.case_request_id || '',
           display_id: data.display_id || '',
         });
+        setPatientName((data as any).patients?.patient_name || (data as any).case_requests?.patient_name || '');
+        setCaseDisplayId((data as any).case_requests?.display_id || '');
       }
       setLoading(false);
     });
