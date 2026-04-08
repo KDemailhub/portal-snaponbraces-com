@@ -21,7 +21,9 @@ interface ProductionJob {
   notes: string | null;
   created_at: string;
   material: string | null;
+  case_request_id: string | null;
   case_requests?: { patient_name: string } | null;
+  patients?: { patient_name: string } | null;
 }
 
 const STAGE_LABELS: Record<string, string> = {
