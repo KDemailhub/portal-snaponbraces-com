@@ -21,7 +21,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 import { ArrowLeft, Printer, Save, Plus, Trash2, Receipt as ReceiptIcon, Loader2, Lock, DollarSign, AlertTriangle } from 'lucide-react';
 import { sendNotification } from '@/lib/notifications';
+import { logAction } from '@/lib/audit';
 import { Invoice, Receipt, Preset } from '@/types';
+import ReAuthDialog, { requiresReAuth } from '@/components/ReAuthDialog';
 import { format } from 'date-fns';
 import { useRelationalNav } from '@/hooks/useRelationalNav';
 
@@ -493,6 +495,7 @@ export default function Billing() {
         const { data, error } = await supabase.from('invoices').insert(payload).select('id').single();
         if (error) throw error;
         toast.success(finalStatus === 'sent' ? 'Invoice saved & published' : 'Invoice created');
+        await logAction({ action: 'Invoice Created', target_type: 'invoice', target_id: data.id, target_name: invoiceNumber, user_id: user.id, user_name: user.email || '', details: `Created invoice for ${patientName}, amount ${currencySymbol}${totals.grandTotal.toFixed(2)}`, new_value: finalStatus });
         // Notify patient owner when invoice is sent
         if (finalStatus === 'sent' && primaryUserId && user && primaryUserId !== user.id) {
           sendNotification({
@@ -507,6 +510,7 @@ export default function Billing() {
         const { error } = await supabase.from('invoices').update(payload).eq('id', invoiceId);
         if (error) throw error;
         setStatus(finalStatus);
+        await logAction({ action: 'Invoice Updated', target_type: 'invoice', target_id: invoiceId!, target_name: invoiceNumber, user_id: user.id, user_name: user.email || '', details: `Updated invoice status to ${finalStatus}`, old_value: status, new_value: finalStatus, severity: (finalStatus === 'draft' && status !== 'draft') ? 'critical' : 'normal' });
         // Notify on status change to 'sent'
         if (finalStatus === 'sent' && status !== 'sent' && primaryUserId && user && primaryUserId !== user.id) {
           sendNotification({
@@ -681,6 +685,7 @@ export default function Billing() {
               <Button variant="destructive" size="sm" onClick={async () => {
                 if (!confirm('Delete this invoice? It will be moved to Archives.')) return;
                 await supabase.from('invoices').update({ is_deleted: true }).eq('id', invoiceId);
+                await logAction({ action: 'Invoice Deleted', target_type: 'invoice', target_id: invoiceId!, target_name: invoiceNumber, user_id: user!.id, user_name: user!.email || '', details: `Deleted invoice for ${patientName}`, severity: 'critical' });
                 toast.success('Invoice deleted (moved to archives)');
                 navigate('/billing');
               }}>

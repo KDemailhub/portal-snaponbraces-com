@@ -15,6 +15,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
+import { logAction } from '@/lib/audit';
+import ReAuthDialog, { requiresReAuth } from '@/components/ReAuthDialog';
 import { Plus, Search, Trash2, Receipt, FileText, User } from 'lucide-react';
 import { useRelationalNav } from '@/hooks/useRelationalNav';
 
@@ -159,11 +161,14 @@ export default function ExpensesList() {
     setVendor(''); setDesc(''); setAmount(''); setNotes(''); setAssignedUserId(null); setSelectedClientName(''); setVisibleToClient(false); setBillable(false);
     setSaving(false);
     toast.success('Expense added');
+    if (user) await logAction({ action: 'Expense Created', target_type: 'expense', target_id: (data as any).id, target_name: desc, user_id: user.id, user_name: user.email || '', details: `Added expense: ${desc}, ₹${amount}` });
   };
 
   const handleDelete = async (id: string) => {
     if (!confirm('Delete this expense?')) return;
     await supabase.from('expenses').update({ is_deleted: true }).eq('id', id);
+    const exp = expenses.find(e => e.id === id);
+    if (user) await logAction({ action: 'Expense Deleted', target_type: 'expense', target_id: id, target_name: exp?.description || '', user_id: user.id, user_name: user.email || '', details: `Deleted expense: ${exp?.description}`, severity: 'critical' });
     setExpenses(prev => prev.filter(e => e.id !== id));
     toast.success('Expense deleted');
   };

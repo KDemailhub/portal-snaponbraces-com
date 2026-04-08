@@ -10,6 +10,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { format } from 'date-fns';
 import { Truck, Package, MapPin, Plus, Search, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
+import { logAction } from '@/lib/audit';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 
@@ -112,7 +113,7 @@ export default function DispatchDashboard() {
         updated_at: new Date().toISOString(),
       }).eq('id', jobId);
     }
-
+    if (user) await logAction({ action: 'Shipment Created', target_type: 'shipment', target_id: '', target_name: newShipment.recipient_name || 'Shipment', user_id: user.id, user_name: user.email || '', details: `Created shipment for ${newShipment.selected_jobs.length} jobs to ${newShipment.recipient_name}` });
     toast.success('Shipment created');
     setCreateOpen(false);
     setNewShipment({ courier_name: '', tracking_number: '', destination_address: '', recipient_name: '', recipient_phone: '', notes: '', selected_jobs: [] });
@@ -125,6 +126,7 @@ export default function DispatchDashboard() {
       delivery_date: new Date().toISOString().split('T')[0],
       updated_at: new Date().toISOString(),
     }).eq('id', shipmentId);
+    if (user) await logAction({ action: 'Shipment Delivered', target_type: 'shipment', target_id: shipmentId, target_name: 'Shipment', user_id: user.id, user_name: user.email || '', details: 'Marked shipment as delivered' });
     toast.success('Marked as delivered');
     fetchData();
   };
