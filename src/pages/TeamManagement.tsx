@@ -11,19 +11,21 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { ArrowLeft, Trash2, UserCog, Edit, KeyRound, Star, Eye } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { ArrowLeft, Trash2, UserCog, Edit, KeyRound, Star, Eye, Shield } from 'lucide-react';
 import { toast } from 'sonner';
 import { logAction } from '@/lib/audit';
 import ReAuthDialog, { requiresReAuth } from '@/components/ReAuthDialog';
 import { format } from 'date-fns';
 import SnaponLogo from '@/components/SnaponLogo';
 import ThemeToggle from '@/components/ThemeToggle';
-import CreateUserDialog from '@/components/CreateUserDialog';
+import CreateUserDialog, { ROLE_GROUPS, ROLE_COLORS } from '@/components/CreateUserDialog';
+import type { AppRole } from '@/hooks/useRole';
 
 interface TeamMember {
   user_id: string;
   display_name: string;
-  role: 'admin' | 'user';
+  role: AppRole;
   password_hint: string | null;
   assignments: { id: string; type: string; value: string; expires_at: string | null; is_primary: boolean }[];
   created_at: string;
@@ -49,6 +51,11 @@ export default function TeamManagement() {
   const [newPasswordHint, setNewPasswordHint] = useState('');
   const [passwordSaving, setPasswordSaving] = useState(false);
 
+  const [roleDialogOpen, setRoleDialogOpen] = useState(false);
+  const [roleMember, setRoleMember] = useState<TeamMember | null>(null);
+  const [newRole, setNewRole] = useState<AppRole>('user');
+  const [roleSaving, setRoleSaving] = useState(false);
+
   useEffect(() => { fetchTeam(); fetchPatients(); }, []);
 
   const fetchPatients = async () => {
@@ -70,7 +77,7 @@ export default function TeamManagement() {
           .map(a => ({ id: a.id, type: a.assignment_type, value: a.assignment_value, expires_at: a.expires_at, is_primary: (a as any).is_primary || false }));
         memberMap[p.user_id] = {
           user_id: p.user_id, display_name: p.display_name || 'Unknown',
-          role: (role?.role as 'admin' | 'user') || 'user', password_hint: p.password_hint,
+          role: (role?.role as AppRole) || 'user', password_hint: p.password_hint,
           assignments: userAssignments, created_at: p.created_at,
         };
       });
@@ -189,7 +196,9 @@ export default function TeamManagement() {
                         {member.user_id === user?.id && <span className="text-xs text-muted-foreground">(You)</span>}
                       </div>
                     </TableCell>
-                    <TableCell><Badge variant={member.role === 'admin' ? 'default' : 'secondary'}>{member.role}</Badge></TableCell>
+                    <TableCell>
+                      <Badge className={`text-[10px] ${ROLE_COLORS[member.role] || 'bg-secondary'}`}>{member.role}</Badge>
+                    </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-1">
                         {member.assignments.length === 0 ? (
@@ -217,6 +226,9 @@ export default function TeamManagement() {
                             navigate('/');
                             toast.success(`Now viewing as ${member.display_name}`);
                           }} title="View as this user"><Eye className="w-3 h-3" /></Button>
+                        )}
+                        {member.user_id !== user?.id && (
+                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setRoleMember(member); setNewRole(member.role); setRoleDialogOpen(true); }} title="Change role"><Shield className="w-3 h-3" /></Button>
                         )}
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEditDialog(member)} title="Edit user"><Edit className="w-3 h-3" /></Button>
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openPasswordDialog(member)} title="Change password"><KeyRound className="w-3 h-3" /></Button>
@@ -257,6 +269,54 @@ export default function TeamManagement() {
           <DialogFooter>
             <Button variant="ghost" onClick={() => setPasswordDialogOpen(false)}>Cancel</Button>
             <Button onClick={handlePasswordChange} disabled={passwordSaving || newPassword.length < 6}>{passwordSaving ? 'Changing...' : 'Change Password'}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Role Change Dialog */}
+      <Dialog open={roleDialogOpen} onOpenChange={setRoleDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Change Role</DialogTitle>
+            <DialogDescription>Change role for {roleMember?.display_name} (current: {roleMember?.role})</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>New Role</Label>
+              <Select value={newRole} onValueChange={(v) => setNewRole(v as AppRole)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {ROLE_GROUPS.map(group => (
+                    <div key={group.label}>
+                      <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">{group.label}</div>
+                      {group.roles.map(r => (
+                        <SelectItem key={r.value} value={r.value}>
+                          <span>{r.label}</span>
+                          <span className="text-xs text-muted-foreground ml-2">— {r.desc}</span>
+                        </SelectItem>
+                      ))}
+                    </div>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setRoleDialogOpen(false)}>Cancel</Button>
+            <Button onClick={async () => {
+              if (!roleMember) return;
+              setRoleSaving(true);
+              const success = await callManageUser({ action: 'change_role', user_id: roleMember.user_id, new_role: newRole });
+              setRoleSaving(false);
+              if (success) {
+                if (user) await logAction({ action: 'Role Changed', target_type: 'user', target_id: roleMember.user_id, target_name: roleMember.display_name, user_id: user.id, user_name: user.email || '', details: `Role changed from ${roleMember.role} to ${newRole}`, old_value: roleMember.role, new_value: newRole, severity: 'critical' });
+                toast.success(`Role changed to ${newRole}`);
+                setRoleDialogOpen(false);
+                fetchTeam();
+              }
+            }} disabled={roleSaving || newRole === roleMember?.role}>
+              {roleSaving ? 'Saving...' : 'Change Role'}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

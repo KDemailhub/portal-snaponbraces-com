@@ -17,7 +17,12 @@ import { toast } from 'sonner';
 import { logAction } from '@/lib/audit';
 import CommunicationHub from '@/components/CommunicationHub';
 
-const JOB_TYPES = ['aligner', 'retainer', 'splint', 'model', 'other'];
+const JOB_TYPES = [
+  'aligner', 'retainer', 'splint', 'model',
+  'crown_bridge', 'veneer', 'denture', 'implant_guide',
+  'surgical_guide', 'whitening_tray', 'night_guard',
+  'space_maintainer', 'mouthguard', 'other',
+];
 const ARCH_OPTIONS = ['upper', 'lower', 'both'];
 const PRIORITIES = ['normal', 'rush', 'urgent'];
 const MATERIALS = ['PET-G', 'Zendura', 'Essix ACE', 'Duran', 'Biolon', 'Other'];
