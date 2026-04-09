@@ -226,6 +226,9 @@ export default function TeamManagement() {
                             toast.success(`Now viewing as ${member.display_name}`);
                           }} title="View as this user"><Eye className="w-3 h-3" /></Button>
                         )}
+                        {member.user_id !== user?.id && (
+                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setRoleMember(member); setNewRole(member.role); setRoleDialogOpen(true); }} title="Change role"><Shield className="w-3 h-3" /></Button>
+                        )}
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEditDialog(member)} title="Edit user"><Edit className="w-3 h-3" /></Button>
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openPasswordDialog(member)} title="Change password"><KeyRound className="w-3 h-3" /></Button>
                         {member.user_id !== user?.id && (
@@ -265,6 +268,54 @@ export default function TeamManagement() {
           <DialogFooter>
             <Button variant="ghost" onClick={() => setPasswordDialogOpen(false)}>Cancel</Button>
             <Button onClick={handlePasswordChange} disabled={passwordSaving || newPassword.length < 6}>{passwordSaving ? 'Changing...' : 'Change Password'}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Role Change Dialog */}
+      <Dialog open={roleDialogOpen} onOpenChange={setRoleDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Change Role</DialogTitle>
+            <DialogDescription>Change role for {roleMember?.display_name} (current: {roleMember?.role})</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label>New Role</Label>
+              <Select value={newRole} onValueChange={(v) => setNewRole(v as AppRole)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {ROLE_GROUPS.map(group => (
+                    <div key={group.label}>
+                      <div className="px-2 py-1.5 text-xs font-semibold text-muted-foreground uppercase tracking-wider">{group.label}</div>
+                      {group.roles.map(r => (
+                        <SelectItem key={r.value} value={r.value}>
+                          <span>{r.label}</span>
+                          <span className="text-xs text-muted-foreground ml-2">— {r.desc}</span>
+                        </SelectItem>
+                      ))}
+                    </div>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setRoleDialogOpen(false)}>Cancel</Button>
+            <Button onClick={async () => {
+              if (!roleMember) return;
+              setRoleSaving(true);
+              const success = await callManageUser({ action: 'change_role', user_id: roleMember.user_id, new_role: newRole });
+              setRoleSaving(false);
+              if (success) {
+                if (user) await logAction({ action: 'Role Changed', target_type: 'user', target_id: roleMember.user_id, target_name: roleMember.display_name, user_id: user.id, user_name: user.email || '', details: `Role changed from ${roleMember.role} to ${newRole}`, old_value: roleMember.role, new_value: newRole, severity: 'critical' });
+                toast.success(`Role changed to ${newRole}`);
+                setRoleDialogOpen(false);
+                fetchTeam();
+              }
+            }} disabled={roleSaving || newRole === roleMember?.role}>
+              {roleSaving ? 'Saving...' : 'Change Role'}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
