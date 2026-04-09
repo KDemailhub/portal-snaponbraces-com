@@ -47,6 +47,7 @@ import ProductionPipeline from "./pages/ProductionPipeline";
 import ProductionJobEntry from "./pages/ProductionJobEntry";
 import DispatchDashboard from "./pages/DispatchDashboard";
 import Inventory from "./pages/Inventory";
+import FinancialDashboard from "./pages/FinancialDashboard";
 
 const queryClient = new QueryClient();
 
@@ -226,6 +227,14 @@ const App = () => (
                         </ProtectedRoute>
                       } />
                       <Route path="notifications" element={<Notifications />} />
+                      <Route path="finance" element={
+                        <ProtectedRoute
+                          allowedRoles={['admin', 'accounts', 'coordinator']}
+                          moduleAccess={{ accounts: 'full', coordinator: 'read' }}
+                        >
+                          <FinancialDashboard />
+                        </ProtectedRoute>
+                      } />
                     </Route>
                     <Route path="/report/:token" element={<ReportView />} />
                     <Route path="/journey/:token" element={<JourneyView />} />
