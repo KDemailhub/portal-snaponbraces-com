@@ -50,6 +50,11 @@ export default function TeamManagement() {
   const [newPasswordHint, setNewPasswordHint] = useState('');
   const [passwordSaving, setPasswordSaving] = useState(false);
 
+  const [roleDialogOpen, setRoleDialogOpen] = useState(false);
+  const [roleMember, setRoleMember] = useState<TeamMember | null>(null);
+  const [newRole, setNewRole] = useState<AppRole>('user');
+  const [roleSaving, setRoleSaving] = useState(false);
+
   useEffect(() => { fetchTeam(); fetchPatients(); }, []);
 
   const fetchPatients = async () => {
@@ -71,7 +76,7 @@ export default function TeamManagement() {
           .map(a => ({ id: a.id, type: a.assignment_type, value: a.assignment_value, expires_at: a.expires_at, is_primary: (a as any).is_primary || false }));
         memberMap[p.user_id] = {
           user_id: p.user_id, display_name: p.display_name || 'Unknown',
-          role: (role?.role as 'admin' | 'user') || 'user', password_hint: p.password_hint,
+          role: (role?.role as AppRole) || 'user', password_hint: p.password_hint,
           assignments: userAssignments, created_at: p.created_at,
         };
       });
