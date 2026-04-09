@@ -48,6 +48,8 @@ const CATEGORIES = ['material', 'consumable', 'tool', 'packaging', 'other'];
 export default function Inventory() {
   const { user } = useAuth();
   const { isAdmin } = useRole();
+  const { access } = useModuleAccess();
+  const canEdit = isAdmin || access === 'full';
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [transactions, setTransactions] = useState<InventoryTransaction[]>([]);
   const [loading, setLoading] = useState(true);
