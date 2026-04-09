@@ -34,8 +34,8 @@ interface Message {
 }
 
 interface CommunicationHubProps {
-  caseId: string;
-  relatedType?: 'case' | 'phase' | 'plan' | 'direct';
+  caseId?: string;
+  relatedType?: 'case' | 'phase' | 'plan' | 'direct' | 'production_job';
   relatedId?: string;
   subject?: string;
 }
