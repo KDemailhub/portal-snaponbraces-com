@@ -195,7 +195,9 @@ export default function TeamManagement() {
                         {member.user_id === user?.id && <span className="text-xs text-muted-foreground">(You)</span>}
                       </div>
                     </TableCell>
-                    <TableCell><Badge variant={member.role === 'admin' ? 'default' : 'secondary'}>{member.role}</Badge></TableCell>
+                    <TableCell>
+                      <Badge className={`text-[10px] ${ROLE_COLORS[member.role] || 'bg-secondary'}`}>{member.role}</Badge>
+                    </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-1">
                         {member.assignments.length === 0 ? (
