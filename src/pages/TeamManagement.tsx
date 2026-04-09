@@ -11,19 +11,20 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { ArrowLeft, Trash2, UserCog, Edit, KeyRound, Star, Eye } from 'lucide-react';
+import { ArrowLeft, Trash2, UserCog, Edit, KeyRound, Star, Eye, Shield } from 'lucide-react';
 import { toast } from 'sonner';
 import { logAction } from '@/lib/audit';
 import ReAuthDialog, { requiresReAuth } from '@/components/ReAuthDialog';
 import { format } from 'date-fns';
 import SnaponLogo from '@/components/SnaponLogo';
 import ThemeToggle from '@/components/ThemeToggle';
-import CreateUserDialog from '@/components/CreateUserDialog';
+import CreateUserDialog, { ROLE_GROUPS, ROLE_COLORS } from '@/components/CreateUserDialog';
+import type { AppRole } from '@/hooks/useRole';
 
 interface TeamMember {
   user_id: string;
   display_name: string;
-  role: 'admin' | 'user';
+  role: AppRole;
   password_hint: string | null;
   assignments: { id: string; type: string; value: string; expires_at: string | null; is_primary: boolean }[];
   created_at: string;
