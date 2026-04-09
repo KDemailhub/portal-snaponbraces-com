@@ -7,10 +7,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { useRole } from '@/hooks/useRole';
+import { useModuleAccess } from '@/hooks/useModuleAccess';
 import { format } from 'date-fns';
 import { ArrowLeft, Package, Clock, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { logAction } from '@/lib/audit';
+import { sendNotification } from '@/lib/notifications';
 import StageTransitionDialog from '@/components/StageTransitionDialog';
 import ReAuthDialog, { requiresReAuth } from '@/components/ReAuthDialog';
 
@@ -33,16 +36,16 @@ interface ProductionJob {
   patients?: { patient_name: string } | null;
 }
 
-const PIPELINE_STAGES = [
-  { key: 'scan_received', label: 'Scan Received', color: 'bg-slate-100 dark:bg-slate-800' },
-  { key: 'design', label: 'Design', color: 'bg-blue-50 dark:bg-blue-900/20' },
-  { key: 'design_approval', label: 'Design Approval', color: 'bg-indigo-50 dark:bg-indigo-900/20' },
-  { key: 'printing', label: 'Printing', color: 'bg-purple-50 dark:bg-purple-900/20' },
-  { key: 'thermoforming', label: 'Thermoforming', color: 'bg-pink-50 dark:bg-pink-900/20' },
-  { key: 'trimming', label: 'Trimming', color: 'bg-amber-50 dark:bg-amber-900/20' },
-  { key: 'qc', label: 'QC', color: 'bg-orange-50 dark:bg-orange-900/20' },
-  { key: 'packing', label: 'Packing', color: 'bg-teal-50 dark:bg-teal-900/20' },
-  { key: 'ready_dispatch', label: 'Ready', color: 'bg-green-50 dark:bg-green-900/20' },
+const ALL_PIPELINE_STAGES = [
+  { key: 'scan_received', label: 'Scan Received', color: 'bg-slate-100 dark:bg-slate-800', group: 'pre' },
+  { key: 'design', label: 'Design', color: 'bg-blue-50 dark:bg-blue-900/20', group: 'design' },
+  { key: 'design_approval', label: 'Design Approval', color: 'bg-indigo-50 dark:bg-indigo-900/20', group: 'design' },
+  { key: 'printing', label: 'Printing', color: 'bg-purple-50 dark:bg-purple-900/20', group: 'production' },
+  { key: 'thermoforming', label: 'Thermoforming', color: 'bg-pink-50 dark:bg-pink-900/20', group: 'production' },
+  { key: 'trimming', label: 'Trimming', color: 'bg-amber-50 dark:bg-amber-900/20', group: 'production' },
+  { key: 'qc', label: 'QC', color: 'bg-orange-50 dark:bg-orange-900/20', group: 'production' },
+  { key: 'packing', label: 'Packing', color: 'bg-teal-50 dark:bg-teal-900/20', group: 'post' },
+  { key: 'ready_dispatch', label: 'Ready', color: 'bg-green-50 dark:bg-green-900/20', group: 'post' },
 ];
 
 const PRIORITY_COLORS: Record<string, string> = {
@@ -54,6 +57,8 @@ const PRIORITY_COLORS: Record<string, string> = {
 export default function ProductionPipeline() {
   const navigate = useNavigate();
   const { user, session } = useAuth();
+  const { isAdmin, isDesigner, isProduction, role } = useRole();
+  const { access } = useModuleAccess();
   const [jobs, setJobs] = useState<ProductionJob[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterPriority, setFilterPriority] = useState<string>('all');
@@ -68,11 +73,24 @@ export default function ProductionPipeline() {
     direction: 'forward' | 'backward';
   }>({ open: false, job: null, fromStage: '', toStage: '', direction: 'forward' });
 
-  // Re-auth state
   const [reAuthDialog, setReAuthDialog] = useState<{ open: boolean; pendingAction: (() => void) | null }>({ open: false, pendingAction: null });
-
-  // Profile for user name
   const [userName, setUserName] = useState('');
+
+  // Role-based stage filtering
+  const PIPELINE_STAGES = (() => {
+    if (isAdmin) return ALL_PIPELINE_STAGES;
+    if (isDesigner && access === 'domain') {
+      // Designers only see pre-production + design stages
+      return ALL_PIPELINE_STAGES.filter(s => s.group === 'pre' || s.group === 'design');
+    }
+    if (isProduction) {
+      // Production sees post-design stages
+      return ALL_PIPELINE_STAGES.filter(s => s.group === 'production' || s.group === 'post');
+    }
+    return ALL_PIPELINE_STAGES;
+  })();
+
+  const canMoveJobs = isAdmin || access === 'full';
 
   useEffect(() => {
     if (user?.id) {
@@ -108,7 +126,7 @@ export default function ProductionPipeline() {
     (job as any).patients?.patient_name || (job as any).case_requests?.patient_name || job.display_id || 'Job';
 
   const openTransition = (job: ProductionJob, direction: 'forward' | 'backward') => {
-    const stageKeys = PIPELINE_STAGES.map(s => s.key);
+    const stageKeys = ALL_PIPELINE_STAGES.map(s => s.key);
     const currentIdx = stageKeys.indexOf(job.current_stage);
     if (direction === 'forward' && (currentIdx < 0 || currentIdx >= stageKeys.length - 1)) return;
     if (direction === 'backward' && currentIdx <= 0) return;
@@ -117,7 +135,6 @@ export default function ProductionPipeline() {
     const toStage = stageKeys[targetIdx];
 
     if (direction === 'backward' && requiresReAuth(session)) {
-      // Need re-auth first
       setReAuthDialog({
         open: true,
         pendingAction: () => setTransitionDialog({ open: true, job, fromStage: job.current_stage, toStage, direction }),
@@ -131,7 +148,7 @@ export default function ProductionPipeline() {
     const { job, toStage, direction } = transitionDialog;
     if (!job || !user) return;
 
-    const stageKeys = PIPELINE_STAGES.map(s => s.key);
+    const stageKeys = ALL_PIPELINE_STAGES.map(s => s.key);
     const targetIdx = stageKeys.indexOf(toStage);
 
     const { error } = await supabase
@@ -144,7 +161,6 @@ export default function ProductionPipeline() {
       return;
     }
 
-    // Create stage record with comment
     await supabase.from('production_stages').insert({
       job_id: job.id,
       stage_name: toStage,
@@ -156,10 +172,9 @@ export default function ProductionPipeline() {
     });
 
     const jobName = getJobDisplayName(job);
-    const stageLabel = PIPELINE_STAGES[targetIdx]?.label || toStage;
+    const stageLabel = ALL_PIPELINE_STAGES[targetIdx]?.label || toStage;
     const isCritical = direction === 'backward';
 
-    // Audit log
     await logAction({
       action: isCritical ? 'Pipeline Rollback' : 'Stage Advanced',
       target_type: 'production_job',
@@ -172,6 +187,21 @@ export default function ProductionPipeline() {
       new_value: toStage,
       severity: isCritical ? 'critical' : 'normal',
     });
+
+    // Send notifications for stage transitions
+    if (isCritical) {
+      await sendNotification({
+        eventType: 'stage_backward',
+        placeholders: {
+          job_id: job.display_id || job.id,
+          user_name: userName,
+          from_stage: job.current_stage,
+          to_stage: toStage,
+          reason: comment,
+        },
+        patientId: job.patient_id || undefined,
+      });
+    }
 
     toast.success(`${isCritical ? 'Sent back' : 'Moved'} to ${stageLabel}`);
     fetchJobs();
@@ -200,6 +230,12 @@ export default function ProductionPipeline() {
           </Button>
           <h1 className="text-xl font-bold">Production Pipeline</h1>
           <Badge variant="secondary">{filteredJobs.length} jobs</Badge>
+          {isDesigner && access === 'domain' && (
+            <Badge variant="outline" className="text-xs">Design Stages Only</Badge>
+          )}
+          {isProduction && !isAdmin && (
+            <Badge variant="outline" className="text-xs">Production Stages</Badge>
+          )}
         </div>
         <div className="flex gap-2">
           <Select value={filterPriority} onValueChange={setFilterPriority}>
@@ -226,8 +262,10 @@ export default function ProductionPipeline() {
 
       <ScrollArea className="w-full">
         <div className="flex gap-3 min-w-max pb-4">
-          {PIPELINE_STAGES.map((stage, stageIdx) => {
+          {PIPELINE_STAGES.map((stage) => {
             const stageJobs = filteredJobs.filter(j => j.current_stage === stage.key);
+            const allStageKeys = ALL_PIPELINE_STAGES.map(s => s.key);
+            const stageIdx = allStageKeys.indexOf(stage.key);
             return (
               <div key={stage.key} className={`w-64 shrink-0 rounded-lg ${stage.color} border`}>
                 <div className="p-3 border-b flex items-center justify-between">
@@ -238,9 +276,10 @@ export default function ProductionPipeline() {
                   {stageJobs.map(job => {
                     const isOverdue = job.expected_ship_date && new Date(job.expected_ship_date) < new Date();
                     const isFirstStage = stageIdx === 0;
-                    const isLastStage = stageIdx === PIPELINE_STAGES.length - 1;
+                    const isLastStage = stageIdx === allStageKeys.length - 1;
                     return (
-                      <Card key={job.id} className={`border-l-4 ${PRIORITY_COLORS[job.priority]} cursor-pointer hover:shadow-md transition-shadow`}>
+                      <Card key={job.id} className={`border-l-4 ${PRIORITY_COLORS[job.priority]} cursor-pointer hover:shadow-md transition-shadow`}
+                        onClick={() => navigate(`/production/${job.id}`)}>
                         <CardContent className="p-3 space-y-2">
                           <div className="flex items-start justify-between">
                             <span className="text-xs font-medium truncate flex-1">{getJobDisplayName(job)}</span>
@@ -258,28 +297,30 @@ export default function ProductionPipeline() {
                                 {format(new Date(job.expected_ship_date), 'dd MMM')}
                               </span>
                             )}
-                            <div className="flex gap-1 ml-auto">
-                              {!isFirstStage && (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="h-6 text-[10px] px-2 text-destructive hover:text-destructive"
-                                  onClick={(e) => { e.stopPropagation(); openTransition(job, 'backward'); }}
-                                >
-                                  ← Back
-                                </Button>
-                              )}
-                              {!isLastStage && (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="h-6 text-[10px] px-2"
-                                  onClick={(e) => { e.stopPropagation(); openTransition(job, 'forward'); }}
-                                >
-                                  Next →
-                                </Button>
-                              )}
-                            </div>
+                            {canMoveJobs && (
+                              <div className="flex gap-1 ml-auto">
+                                {!isFirstStage && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-6 text-[10px] px-2 text-destructive hover:text-destructive"
+                                    onClick={(e) => { e.stopPropagation(); openTransition(job, 'backward'); }}
+                                  >
+                                    ← Back
+                                  </Button>
+                                )}
+                                {!isLastStage && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-6 text-[10px] px-2"
+                                    onClick={(e) => { e.stopPropagation(); openTransition(job, 'forward'); }}
+                                  >
+                                    Next →
+                                  </Button>
+                                )}
+                              </div>
+                            )}
                           </div>
                         </CardContent>
                       </Card>
@@ -295,7 +336,6 @@ export default function ProductionPipeline() {
         </div>
       </ScrollArea>
 
-      {/* Stage Transition Dialog */}
       {transitionDialog.job && (
         <StageTransitionDialog
           open={transitionDialog.open}
@@ -308,7 +348,6 @@ export default function ProductionPipeline() {
         />
       )}
 
-      {/* Re-Auth Dialog for backward moves */}
       <ReAuthDialog
         open={reAuthDialog.open}
         onOpenChange={(open) => setReAuthDialog(prev => ({ ...prev, open }))}
