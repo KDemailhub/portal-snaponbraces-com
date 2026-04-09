@@ -7,21 +7,45 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
+import { Separator } from '@/components/ui/separator';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
-import { ArrowLeft, Save } from 'lucide-react';
+import { useRole } from '@/hooks/useRole';
+import { useModuleAccess } from '@/hooks/useModuleAccess';
+import { ArrowLeft, Save, MessageSquare } from 'lucide-react';
 import { toast } from 'sonner';
+import { logAction } from '@/lib/audit';
+import CommunicationHub from '@/components/CommunicationHub';
 
 const JOB_TYPES = ['aligner', 'retainer', 'splint', 'model', 'other'];
 const ARCH_OPTIONS = ['upper', 'lower', 'both'];
 const PRIORITIES = ['normal', 'rush', 'urgent'];
 const MATERIALS = ['PET-G', 'Zendura', 'Essix ACE', 'Duran', 'Biolon', 'Other'];
 
+const STAGE_LABELS: Record<string, string> = {
+  scan_received: 'Scan Received',
+  design: 'Design',
+  design_approval: 'Design Approval',
+  printing: 'Printing',
+  thermoforming: 'Thermoforming',
+  trimming: 'Trimming',
+  qc: 'Quality Check',
+  packing: 'Packing',
+  ready_dispatch: 'Ready for Dispatch',
+  dispatched: 'Dispatched',
+};
+
 export default function ProductionJobEntry() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { isAdmin, isDesigner, isProduction, isClient } = useRole();
+  const { access } = useModuleAccess();
   const isEdit = !!id && id !== 'new';
+  const isReadOnly = access === 'read' || isClient;
+  const isExternalView = isClient || access === 'read';
+  const showDesignFields = isAdmin || isDesigner || access === 'full';
+  const showProductionFields = isAdmin || isProduction || access === 'full';
 
   const [form, setForm] = useState({
     job_type: 'aligner',
@@ -33,12 +57,25 @@ export default function ProductionJobEntry() {
     notes: '',
     case_request_id: '',
     display_id: '',
+    current_stage: 'scan_received',
+    assigned_designer: '',
+    assigned_technician: '',
   });
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(isEdit);
+  const [userName, setUserName] = useState('');
 
   const [patientName, setPatientName] = useState('');
+  const [patientId, setPatientId] = useState('');
   const [caseDisplayId, setCaseDisplayId] = useState('');
+
+  useEffect(() => {
+    if (user?.id) {
+      supabase.from('profiles').select('display_name').eq('user_id', user.id).single().then(({ data }) => {
+        setUserName(data?.display_name || user.email || '');
+      });
+    }
+  }, [user]);
 
   useEffect(() => {
     if (!isEdit) return;
@@ -54,8 +91,12 @@ export default function ProductionJobEntry() {
           notes: data.notes || '',
           case_request_id: data.case_request_id || '',
           display_id: data.display_id || '',
+          current_stage: data.current_stage || 'scan_received',
+          assigned_designer: data.assigned_designer || '',
+          assigned_technician: data.assigned_technician || '',
         });
         setPatientName((data as any).patients?.patient_name || (data as any).case_requests?.patient_name || '');
+        setPatientId(data.patient_id || '');
         setCaseDisplayId((data as any).case_requests?.display_id || '');
       }
       setLoading(false);
@@ -63,8 +104,9 @@ export default function ProductionJobEntry() {
   }, [id, isEdit]);
 
   const handleSave = async () => {
+    if (isReadOnly) return;
     setSaving(true);
-    const payload = {
+    const payload: any = {
       job_type: form.job_type,
       arch: form.arch,
       stage_count: form.stage_count,
@@ -75,17 +117,48 @@ export default function ProductionJobEntry() {
       display_id: form.display_id || null,
       case_request_id: form.case_request_id || null,
       status: 'in_progress' as const,
-      current_stage: 'scan_received',
-      created_by: user?.id,
       updated_at: new Date().toISOString(),
     };
 
+    if (!isEdit) {
+      payload.current_stage = 'scan_received';
+      payload.created_by = user?.id;
+    }
+
     if (isEdit) {
       const { error } = await supabase.from('production_jobs').update(payload).eq('id', id);
-      if (error) { toast.error('Failed to update'); } else { toast.success('Job updated'); navigate('/production'); }
+      if (error) {
+        toast.error('Failed to update');
+      } else {
+        await logAction({
+          action: 'Job Updated',
+          target_type: 'production_job',
+          target_id: id!,
+          target_name: patientName || form.display_id || 'Job',
+          user_id: user!.id,
+          user_name: userName,
+          details: 'Production job updated',
+        });
+        toast.success('Job updated');
+        navigate('/production');
+      }
     } else {
-      const { error } = await supabase.from('production_jobs').insert(payload);
-      if (error) { toast.error('Failed to create: ' + error.message); } else { toast.success('Job created'); navigate('/production'); }
+      const { data, error } = await supabase.from('production_jobs').insert(payload).select('id').single();
+      if (error) {
+        toast.error('Failed to create: ' + error.message);
+      } else {
+        await logAction({
+          action: 'Job Created',
+          target_type: 'production_job',
+          target_id: data.id,
+          target_name: form.display_id || 'New Job',
+          user_id: user!.id,
+          user_name: userName,
+          details: `${form.job_type} job created`,
+        });
+        toast.success('Job created');
+        navigate('/production');
+      }
     }
     setSaving(false);
   };
@@ -100,17 +173,15 @@ export default function ProductionJobEntry() {
         <Button variant="ghost" size="icon" onClick={() => navigate('/production')}>
           <ArrowLeft className="h-4 w-4" />
         </Button>
-        <h1 className="text-xl font-bold">{isEdit ? 'Edit Production Job' : 'New Production Job'}</h1>
+        <h1 className="text-xl font-bold">{isEdit ? (isReadOnly ? 'View Production Job' : 'Edit Production Job') : 'New Production Job'}</h1>
+        {isReadOnly && <Badge variant="secondary" className="text-xs">View Only</Badge>}
       </div>
 
       {/* Relational context badges */}
       {isEdit && (patientName || caseDisplayId) && (
         <div className="flex gap-2 flex-wrap">
-          {patientName && (
-            <Badge variant="outline" className="text-xs cursor-pointer hover:bg-accent" onClick={() => {
-              const pid = form.case_request_id;
-              if (pid) navigate(`/work-order/${pid}`);
-            }}>
+          {patientName && patientId && (
+            <Badge variant="outline" className="text-xs cursor-pointer hover:bg-accent" onClick={() => navigate(`/patient/${patientId}`)}>
               👤 {patientName}
             </Badge>
           )}
@@ -122,78 +193,151 @@ export default function ProductionJobEntry() {
         </div>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Job Details</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Label>Job ID / Label</Label>
-              <Input className="mt-1" placeholder="e.g. JOB-001" value={form.display_id} onChange={e => setForm(p => ({ ...p, display_id: e.target.value }))} />
+      {/* External / client view: show only stage status */}
+      {isExternalView && isEdit && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Job Status</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="flex items-center gap-3">
+              <span className="text-sm text-muted-foreground">Current Stage:</span>
+              <Badge variant="default">{STAGE_LABELS[form.current_stage] || form.current_stage}</Badge>
             </div>
-            <div>
-              <Label>Job Type</Label>
-              <Select value={form.job_type} onValueChange={v => setForm(p => ({ ...p, job_type: v }))}>
-                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {JOB_TYPES.map(t => <SelectItem key={t} value={t} className="capitalize">{t}</SelectItem>)}
-                </SelectContent>
-              </Select>
+            <div className="flex items-center gap-3">
+              <span className="text-sm text-muted-foreground">Job Type:</span>
+              <span className="text-sm capitalize">{form.job_type}</span>
             </div>
-          </div>
+            <div className="flex items-center gap-3">
+              <span className="text-sm text-muted-foreground">Priority:</span>
+              <Badge variant={form.priority === 'urgent' ? 'destructive' : form.priority === 'rush' ? 'default' : 'secondary'}>{form.priority}</Badge>
+            </div>
+            {form.expected_ship_date && (
+              <div className="flex items-center gap-3">
+                <span className="text-sm text-muted-foreground">Expected Ship:</span>
+                <span className="text-sm">{form.expected_ship_date}</span>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
-          <div className="grid grid-cols-3 gap-4">
-            <div>
-              <Label>Arch</Label>
-              <Select value={form.arch} onValueChange={v => setForm(p => ({ ...p, arch: v }))}>
-                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {ARCH_OPTIONS.map(a => <SelectItem key={a} value={a} className="capitalize">{a}</SelectItem>)}
-                </SelectContent>
-              </Select>
+      {/* Full details — internal staff only */}
+      {!isExternalView && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Job Details</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label>Job ID / Label</Label>
+                <Input className="mt-1" placeholder="e.g. JOB-001" value={form.display_id}
+                  onChange={e => setForm(p => ({ ...p, display_id: e.target.value }))} disabled={isReadOnly} />
+              </div>
+              <div>
+                <Label>Job Type</Label>
+                <Select value={form.job_type} onValueChange={v => setForm(p => ({ ...p, job_type: v }))} disabled={isReadOnly}>
+                  <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {JOB_TYPES.map(t => <SelectItem key={t} value={t} className="capitalize">{t}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
-            <div>
-              <Label>Stages</Label>
-              <Input type="number" className="mt-1" min={1} max={99} value={form.stage_count} onChange={e => setForm(p => ({ ...p, stage_count: parseInt(e.target.value) || 1 }))} />
-            </div>
-            <div>
-              <Label>Priority</Label>
-              <Select value={form.priority} onValueChange={v => setForm(p => ({ ...p, priority: v }))}>
-                <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {PRIORITIES.map(p => <SelectItem key={p} value={p} className="capitalize">{p}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Label>Material</Label>
-              <Select value={form.material} onValueChange={v => setForm(p => ({ ...p, material: v }))}>
-                <SelectTrigger className="mt-1"><SelectValue placeholder="Select material" /></SelectTrigger>
-                <SelectContent>
-                  {MATERIALS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}
-                </SelectContent>
-              </Select>
+            <div className="grid grid-cols-3 gap-4">
+              <div>
+                <Label>Arch</Label>
+                <Select value={form.arch} onValueChange={v => setForm(p => ({ ...p, arch: v }))} disabled={isReadOnly}>
+                  <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {ARCH_OPTIONS.map(a => <SelectItem key={a} value={a} className="capitalize">{a}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Stages</Label>
+                <Input type="number" className="mt-1" min={1} max={99} value={form.stage_count}
+                  onChange={e => setForm(p => ({ ...p, stage_count: parseInt(e.target.value) || 1 }))} disabled={isReadOnly} />
+              </div>
+              <div>
+                <Label>Priority</Label>
+                <Select value={form.priority} onValueChange={v => setForm(p => ({ ...p, priority: v }))} disabled={isReadOnly}>
+                  <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {PRIORITIES.map(p => <SelectItem key={p} value={p} className="capitalize">{p}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
+
+            {/* Material — shown to production / admin / coordinator */}
+            {showProductionFields && (
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label>Material</Label>
+                  <Select value={form.material} onValueChange={v => setForm(p => ({ ...p, material: v }))} disabled={isReadOnly}>
+                    <SelectTrigger className="mt-1"><SelectValue placeholder="Select material" /></SelectTrigger>
+                    <SelectContent>
+                      {MATERIALS.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Expected Ship Date</Label>
+                  <Input type="date" className="mt-1" value={form.expected_ship_date}
+                    onChange={e => setForm(p => ({ ...p, expected_ship_date: e.target.value }))} disabled={isReadOnly} />
+                </div>
+              </div>
+            )}
+
+            {/* Current stage display for edit */}
+            {isEdit && (
+              <div>
+                <Label>Current Stage</Label>
+                <div className="mt-1">
+                  <Badge variant="default">{STAGE_LABELS[form.current_stage] || form.current_stage}</Badge>
+                </div>
+              </div>
+            )}
+
             <div>
-              <Label>Expected Ship Date</Label>
-              <Input type="date" className="mt-1" value={form.expected_ship_date} onChange={e => setForm(p => ({ ...p, expected_ship_date: e.target.value }))} />
+              <Label>Notes</Label>
+              <Textarea className="mt-1" rows={3} value={form.notes}
+                onChange={e => setForm(p => ({ ...p, notes: e.target.value }))}
+                placeholder="Special instructions, requirements..." disabled={isReadOnly} />
             </div>
-          </div>
 
-          <div>
-            <Label>Notes</Label>
-            <Textarea className="mt-1" rows={3} value={form.notes} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))} placeholder="Special instructions, requirements..." />
-          </div>
+            {!isReadOnly && (
+              <Button className="w-full" onClick={handleSave} disabled={saving}>
+                <Save className="h-4 w-4 mr-2" /> {isEdit ? 'Update Job' : 'Create Job'}
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
-          <Button className="w-full" onClick={handleSave} disabled={saving}>
-            <Save className="h-4 w-4 mr-2" /> {isEdit ? 'Update Job' : 'Create Job'}
-          </Button>
-        </CardContent>
-      </Card>
+      {/* Communication Hub — for staff on existing jobs */}
+      {isEdit && id && !isExternalView && (
+        <>
+          <Separator />
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <MessageSquare className="h-4 w-4" /> Job Communications
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <CommunicationHub
+                caseId={patientId || undefined}
+                relatedType="production_job"
+                relatedId={id}
+              />
+            </CardContent>
+          </Card>
+        </>
+      )}
     </div>
   );
 }
