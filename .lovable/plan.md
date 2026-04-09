@@ -1,176 +1,202 @@
 
 
-# Holistic Enhancement Plan: RBAC Hardening, Email Integration, Share Links Fix, Module Robustness
+# Comprehensive Dental/Orthodontic Lab Management Enhancement Plan
 
 ## Summary
 
-This plan addresses 4 major areas: (1) Fix broken share links, (2) Fix and integrate email notifications across modules, (3) Harden RBAC with granular per-module access control, (4) Robustify billing/inventory/production/communication modules with missing integrations.
+This plan addresses the critical gaps you've identified: role assignment in user management, production/dispatch/inventory presets, expense-to-invoice linkage with client visibility controls, a complete financial ledger system, expanded job types for dental vs orthodontic work, and granular RBAC across all modules.
 
 ---
 
-## 1. Fix Broken Share Links (Plan, Phase, Journey)
+## Current Gaps Identified
 
-**Root cause**: The share links use `SHARE_BASE_URL = 'https://portal.snaponbraces.in'` but the app is not yet published to that domain. In the preview environment, the routes `/report/:token`, `/journey/:token`, `/phase/:token` exist but clicking "View Journey" opens to the production domain which doesn't resolve.
-
-**Fix**:
-- Update `src/lib/share-utils.ts` to use `window.location.origin` for in-app navigation and only use `portal.snaponbraces.in` for clipboard copy operations
-- Fix `PatientDetail.tsx` to use `navigate()` for in-app viewing and only use `SHARE_BASE_URL` when copying share links to clipboard
-- Redeploy `get-shared-report` edge function to ensure it's current
-
----
-
-## 2. Email Integration — Fix SENDER_DOMAIN and Wire Notifications
-
-**Root cause**: `send-transactional-email/index.ts` has `SENDER_DOMAIN = "portal.notify.snaponbraces.in"` but the verified domain is `notify.notifications.snaponbraces.in`. Every email send fails with "No email domain record found".
-
-**Fix**:
-- Re-scaffold transactional email templates via the tool (which bakes in the correct domain)
-- Redeploy `send-transactional-email`, `handle-email-unsubscribe`, `handle-email-suppression`, `process-email-queue`
-- Wire `sendNotification()` calls (which already trigger `send-transactional-email`) into all critical events that currently lack them:
-  - Production stage transitions (forward and backward)
-  - Invoice status changes (draft → published → paid)
-  - Shipment created / delivered
-  - Case request converted
-  - Inventory low-stock alerts
+1. **Role assignment is broken** — CreateUserDialog and TeamManagement only support `admin` | `user`. The 12 defined roles (coordinator, production, designer, dispatch, accounts, sales, customer_agent, lab, clinic, doctor) cannot be assigned from the UI.
+2. **No production/dispatch/inventory presets** — Presets exist for billing, expenses, work orders, but not for production materials, dispatch packaging, or job-type-specific workflows.
+3. **Expense-invoice linkage exists but lacks client visibility controls** — Expenses have `visible_to_client` and `invoice_id` columns, but the Billing detail page doesn't show linked expenses or respect the visibility flag.
+4. **No financial ledger/summary** — No consolidated view of receivables, payables, profitability per job/client.
+5. **Limited job types** — Only generic types (aligner, retainer, splint, model). No dental-specific types (crown & bridge, veneer, denture, implant guide).
 
 ---
 
-## 3. Granular RBAC — Per-Module Access Matrix
+## 1. Role Assignment in User Management
 
-**Current gap**: Routes use broad `allowedRoles` arrays but internal page content doesn't differentiate read-only vs. full access. Design sees production details; production sees design files; external users see internal stage details.
+### CreateUserDialog.tsx
+- Add a **Role** dropdown with all 12 roles: `admin, user, lab, clinic, doctor, customer_agent, coordinator, accounts, sales, production, dispatch, designer`
+- Group them visually: **External** (user, lab, clinic, doctor) | **Internal Staff** (coordinator, customer_agent, accounts, sales, production, dispatch, designer) | **Admin**
+- Pass selected role to `create-user` edge function
 
-**Proposed Access Matrix**:
+### create-user edge function
+- Accept `role` parameter in body schema
+- Insert selected role instead of hardcoded `'user'`
 
-```text
-Module              | admin | coordinator | production | designer | dispatch | accounts | sales | customer_agent | client roles
---------------------|-------|-------------|------------|----------|----------|----------|-------|----------------|-------------
-Dashboard           | full  | full        | own-domain | own-domain| own-domain| finance  | crm   | cases          | own-projects
-Projects/Patients   | full  | full        | read-stage | read-stage| read-stage| read     | read  | full           | own-only
-Plan Editor         | full  | read        | —          | —        | —        | —        | —     | —              | —
-Production Board    | full  | full        | full       | design-only| read   | read     | —     | read-stage     | stage-only
-Pipeline            | full  | full        | post-design| design-stages| —    | —        | —     | —              | —
-Dispatch            | full  | full        | read       | —        | full     | read     | —     | read           | tracking-only
-Inventory           | full  | full        | read+use   | —        | read     | read     | —     | —              | —
-Billing/Invoices    | full  | read        | —          | —        | —        | full     | read  | read           | own-invoices
-Expenses            | full  | read        | —          | —        | —        | full     | —     | —              | —
-Receipts            | full  | read        | —          | —        | —        | full     | —     | —              | own-receipts
-Audit Logs          | full  | own-domain  | own-domain | own-domain| own-domain| finance | —     | cases          | —
-CRM Hub             | full  | read        | —          | —        | —        | —        | full  | read           | —
-Team Management     | full  | —           | —          | —        | —        | —        | —     | —              | —
-Assets              | full  | full        | job-assets | job-assets| —       | —        | —     | case-assets    | own-assets
-Messages/Comms      | full  | full        | job-scoped | job-scoped| job-scoped| —      | —     | case-scoped    | own-project
-Settings/Presets    | full  | —           | —          | —        | —        | —        | —     | —              | —
-```
+### TeamManagement.tsx
+- Update `TeamMember.role` type from `'admin' | 'user'` to `AppRole`
+- Add role change dropdown in edit dialog (via `manage-user` edge function)
+- Display role with color-coded badges per category
 
-**Implementation**:
-
-### 3a. Enhanced ProtectedRoute
-- Add `moduleAccess` prop supporting `'full' | 'read' | 'domain'`
-- Pass access level down via context so page components can conditionally hide edit/delete controls
-
-### 3b. Route-Level Changes in `App.tsx`
-- **Pipeline**: Designer sees only `design` and `design_approval` stages; production sees post-design stages
-- **Billing**: Allow `accounts` and `sales` roles; hide edit controls for read-only roles
-- **Audit Logs**: Already has RBAC via RLS — extend route to allow staff roles (not just admin)
-- **Assets**: Allow `customer_agent` role (case-scoped assets)
-- **CRM**: Allow `sales` and `customer_agent` (read-only)
-- **Kanban**: Allow `customer_agent` and `sales`
-
-### 3c. External Client Access Scoping
-- When a client role (lab/clinic/doctor/user) views a project in production, show ONLY the current stage name and status — hide all internal details (designer, technician, notes, materials)
-- Add `isExternalView` flag derived from role in production pages
-- Filter `CommunicationHub` messages: external users see only `external` type messages
-
-### 3d. Designer vs Production Separation
-- In `ProductionPipeline.tsx`: Designer role sees only stages `design` and `design_approval`; production role sees only stages from `printing` onward
-- In `ProductionJobEntry.tsx`: Designer sees design-related fields; production sees manufacturing fields
-- In `ProductionDashboard.tsx`: Filter job list by role-relevant stage range
+### manage-user edge function
+- Add `change_role` action that updates `user_roles.role`
 
 ---
 
-## 4. Module Robustness Enhancements
+## 2. Production, Dispatch & Inventory Presets
 
-### 4a. Communication Hub in Production Jobs
-- Add `CommunicationHub` to `ProductionJobEntry.tsx` with `relatedType: 'production_job'`
-- Support both internal (staff-only) and external (visible to client) message types
-- Add file upload for design files, QC photos scoped to the job
+### New preset categories in PresetForms.tsx
+Add tabs/sections for:
+- **Production Job Templates** — predefined job configurations (material, stage count, arch, priority) per job type
+- **Stage Checklists** — QC checklist items per production stage
+- **Packaging Presets** — standard packaging types for dispatch (box sizes, labels, inserts)
+- **Material Presets** — default inventory items with cost/supplier for quick restock
 
-### 4b. Billing Module Hardening
-- Add `logAction()` with re-auth to: receipt deletion, invoice status revert
-- Wire invoice-created / payment-recorded notifications to send emails
-- Add activity log tab showing audit entries for the specific invoice
+### Expanded Job Types
+Add dental lab job types beyond orthodontics:
+- `aligner`, `retainer`, `splint`, `model` (existing)
+- `crown_bridge`, `veneer`, `denture`, `implant_guide`, `surgical_guide`, `whitening_tray`, `night_guard`, `space_maintainer`, `mouthguard`
 
-### 4c. Inventory Module Hardening
-- Add low-stock notification: when a transaction reduces stock below `min_stock`, auto-notify admin + coordinator
-- Add inventory cost report (total value of stock)
-- Wire stock transactions from `ProductionJobEntry.tsx` — material usage picker
+Each job type maps to a default production pipeline (some skip design stages, some have different QC requirements).
 
-### 4d. Production Pipeline Robustness
-- Add SLA tracking: highlight jobs exceeding expected ship date
-- Add batch operations: select multiple jobs, advance stage together
-- Add QC status tracking per stage (pass/fail/pending)
-
-### 4e. Dispatch Module Enhancement
-- Add print packing slip using existing print engine pattern
-- Wire shipment-created notification to external clients
-- Link shipment expenses to finance module
-
-### 4f. Asset Management in Production Lifecycle
-- Pre-production: design files (STL, 3D scans) attached to job
-- Production: QC photos attached per stage
-- Post-production: final photos before dispatch
-- All assets visible in `GlobalAssets.tsx` with production job context chips
+### Database migration
+- Seed production presets into `presets` table with `type = 'production_template'` and `type = 'packaging_preset'`
 
 ---
 
-## 5. Database Migration
+## 3. Expense-Invoice Linkage & Client Visibility
+
+### Billing.tsx — Linked Expenses Tab
+- Add "Expenses" tab on invoice detail showing expenses where `invoice_id` matches
+- For admin/accounts: show all linked expenses with billable/non-billable flags
+- For client roles: show ONLY expenses where `visible_to_client = true`
+- Allow admin to link/unlink expenses from invoice detail
+
+### ExpensesList.tsx — Invoice Linking
+- Add "Link to Invoice" action that sets `expense.invoice_id`
+- Add "Link to Job" action that sets `expense.patient_id` (via production job's patient)
+- Show relational badge to linked invoice
+
+### Production Cost Tracking
+- When a production job uses inventory materials (via inventory transactions), auto-create expense records with `visible_to_client = false` and linked to the job's invoice
+
+---
+
+## 4. Complete Financial Ledger System
+
+### New Page: Financial Dashboard (`/finance`)
+Accessible to: admin, accounts, coordinator (read)
+
+Sections:
+- **Receivables** — Outstanding invoice balances grouped by client/entity
+- **Revenue** — Total invoiced amounts by period (monthly/quarterly)
+- **Expenses** — Total expenses by category, billable vs non-billable
+- **Profitability** — Per-job profit = invoice amount - linked expenses - material costs
+- **Payment Aging** — Overdue invoices by 30/60/90 day buckets
+- **Client Ledger** — Per-client statement: invoices, receipts, credits, balance
+
+### Receipt Enhancements
+- Add receipt delete capability (admin only, with re-auth + audit log)
+- Add receipt edit (correction with audit trail)
+- Update RLS to allow admin delete/update on receipts
+
+### Credit Notes
+- Support credit note type invoices (negative amounts) for returns/adjustments
+- Link credit notes to original invoices
+
+---
+
+## 5. Granular RBAC — Module Permission Matrix
+
+### Route-Level (App.tsx) — already partially done, needs completion:
+
+| Module | Who sees it | Access level |
+|--------|-------------|-------------|
+| Finance Dashboard | admin, accounts, coordinator | full / full / read |
+| Plan Editor | admin, coordinator | full / read |
+| Preset Forms | admin, coordinator | full / read |
+| Archives | admin | full |
+| Notification Settings | admin | full |
+
+### Field-Level RBAC in Components
+
+**ProductionJobEntry.tsx:**
+- Designer: sees design files, stage (design/design_approval), cannot see cost/pricing
+- Production: sees manufacturing stages, materials, cannot see client details
+- External client: sees only stage name + status badge, no internal notes/materials/personnel
+
+**Billing.tsx:**
+- Client roles: see their own invoices, can view receipts, cannot see internal expenses
+- Accounts: full CRUD on invoices, receipts, expenses
+- Sales: read invoices, no expense access
+
+**Inventory.tsx:**
+- Production: can use materials (create transactions), cannot edit items or pricing
+- Coordinator: full management
+- Dispatch/Accounts: read-only stock levels
+
+---
+
+## 6. Database Migration
 
 ```sql
--- No new tables needed; only minor additions
-
--- Add access_level to support module-level RBAC context (optional metadata)
--- Using existing user_assignments + user_roles tables for access control
-
--- Add notification templates for missing events
-INSERT INTO notification_templates (event_type, title_template, body_template, is_email_enabled)
-VALUES 
-  ('shipment_created', 'Shipment Created', 'A shipment has been created for {{patient_name}}', true),
-  ('shipment_delivered', 'Shipment Delivered', '{{patient_name}} shipment has been delivered', true),
-  ('low_stock_alert', '⚠️ Low Stock: {{item_name}}', '{{item_name}} stock is at {{current_stock}} (minimum: {{min_stock}})', true),
-  ('stage_backward', '⚠️ Stage Reverted: {{job_id}}', '{{user_name}} moved {{job_id}} backward from {{from_stage}} to {{to_stage}}. Reason: {{reason}}', true)
+-- Seed expanded job type presets
+INSERT INTO presets (name, type, category, fee_usd, description, fields) VALUES
+  ('Crown & Bridge', 'work_order', 'work_order', 5000, 'Crown and bridge fabrication', '[]'),
+  ('Veneer', 'work_order', 'work_order', 6000, 'Porcelain/composite veneer', '[]'),
+  ('Denture', 'work_order', 'work_order', 4500, 'Full/partial denture', '[]'),
+  ('Implant Guide', 'work_order', 'work_order', 7000, 'Surgical implant guide', '[]'),
+  ('Surgical Guide', 'work_order', 'work_order', 8000, 'Guided surgery template', '[]'),
+  ('Space Maintainer', 'work_order', 'work_order', 2000, 'Pediatric space maintainer', '[]'),
+  ('Mouthguard', 'work_order', 'work_order', 2500, 'Custom sports mouthguard', '[]')
 ON CONFLICT DO NOTHING;
+
+-- Seed production templates
+INSERT INTO presets (name, type, category, description) VALUES
+  ('Standard Aligner Pipeline', 'production_template', 'production_template', 'Full 10-stage aligner production'),
+  ('Retainer Quick', 'production_template', 'production_template', 'Shortened retainer pipeline - skip design approval'),
+  ('Crown & Bridge Pipeline', 'production_template', 'production_template', 'Wax-up, casting, finishing, glazing'),
+  ('Model Only', 'production_template', 'production_template', 'Print and ship - minimal stages')
+ON CONFLICT DO NOTHING;
+
+-- Seed packaging presets
+INSERT INTO presets (name, type, category, unit_price, description) VALUES
+  ('Standard Box - Single Arch', 'packaging_preset', 'packaging_preset', 50, 'Single arch packaging'),
+  ('Standard Box - Both Arches', 'packaging_preset', 'packaging_preset', 75, 'Dual arch packaging'),
+  ('Express Packaging', 'packaging_preset', 'packaging_preset', 150, 'Rush order packaging with priority label'),
+  ('International Shipping Box', 'packaging_preset', 'packaging_preset', 200, 'Export-grade packaging')
+ON CONFLICT DO NOTHING;
+
+-- Allow admin to update/delete receipts
+CREATE POLICY "Admins can update receipts" ON public.receipts FOR UPDATE TO authenticated USING (has_role(auth.uid(), 'admin'::text));
+CREATE POLICY "Admins can delete receipts" ON public.receipts FOR DELETE TO authenticated USING (has_role(auth.uid(), 'admin'::text));
+-- Allow accounts role to manage receipts
+CREATE POLICY "Accounts can update receipts" ON public.receipts FOR UPDATE TO authenticated USING (has_role(auth.uid(), 'accounts'::text));
+CREATE POLICY "Accounts can delete receipts" ON public.receipts FOR DELETE TO authenticated USING (has_role(auth.uid(), 'accounts'::text));
 ```
 
 ---
 
-## File Change Summary
+## 7. File Changes Summary
 
 | File | Change |
 |---|---|
-| `src/lib/share-utils.ts` | Add `getInAppShareUrl()` using `window.location.origin` |
-| `src/pages/PatientDetail.tsx` | Use origin-based URLs for in-app navigation |
-| `src/components/ProtectedRoute.tsx` | Add `moduleAccess` prop and context |
-| `src/App.tsx` | Update route `allowedRoles` per access matrix |
-| `src/pages/ProductionPipeline.tsx` | Filter stages by role; add SLA highlighting |
-| `src/pages/ProductionDashboard.tsx` | Filter by role-relevant stages |
-| `src/pages/ProductionJobEntry.tsx` | Add CommunicationHub, file uploads, role-based field visibility |
-| `src/pages/Billing.tsx` | Wire email notifications, add activity log tab |
-| `src/pages/Inventory.tsx` | Add low-stock alerts, cost report |
-| `src/pages/DispatchDashboard.tsx` | Print packing slip, shipment notifications |
-| `src/pages/AuditLogs.tsx` | Open route to staff roles (already RBAC via RLS) |
-| `src/pages/GlobalAssets.tsx` | Production job context chips |
-| `src/pages/BillingList.tsx` | Allow accounts/sales access |
-| `src/pages/CRMHub.tsx` | Allow sales/customer_agent read access |
-| `src/lib/notifications.ts` | Wire new event types |
-| `send-transactional-email/index.ts` | Re-scaffold with correct SENDER_DOMAIN |
-| **Migration SQL** | Seed missing notification templates |
+| **Migration SQL** | Seed presets, receipt RLS policies |
+| `src/components/CreateUserDialog.tsx` | Add role selector with grouped roles |
+| `supabase/functions/create-user/index.ts` | Accept and apply role parameter |
+| `src/pages/TeamManagement.tsx` | Support all AppRole types, role change UI |
+| `src/pages/ProductionJobEntry.tsx` | Expand JOB_TYPES, add dental job types |
+| `src/pages/Billing.tsx` | Add linked expenses tab with visibility control |
+| `src/pages/FinancialDashboard.tsx` | **New** — Ledger, receivables, aging, profitability |
+| `src/App.tsx` | Add `/finance` route with RBAC |
+| `src/pages/PresetForms.tsx` | Add production template and packaging preset tabs |
+| `src/pages/ExpensesList.tsx` | Add invoice/job linking actions |
+| `src/pages/Inventory.tsx` | Enforce domain access for production role |
+| `src/lib/notifications.ts` | Wire payment-recorded and invoice-overdue events |
 
 ## Implementation Order
 
-1. Fix share links (quick win)
-2. Re-scaffold email with correct domain + redeploy
-3. RBAC hardening — routes + role-based UI filtering
-4. Communication hub + assets on production jobs
-5. Billing/Inventory/Dispatch robustness
-6. Seed notification templates + wire notifications across modules
+1. Fix role assignment (CreateUserDialog + create-user function + TeamManagement) — **highest priority, currently broken**
+2. Database migration (presets, RLS)
+3. Expand job types across production module
+4. Expense-invoice linkage in Billing detail
+5. Financial Dashboard page
+6. Preset expansion for production/dispatch
+7. Wire remaining notifications
 
