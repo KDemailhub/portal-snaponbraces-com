@@ -155,7 +155,7 @@ export default function Inventory() {
           <h1 className="text-2xl font-bold">Inventory</h1>
           <p className="text-sm text-muted-foreground">Material and supply management</p>
         </div>
-        {isAdmin && (
+        {canEdit && (
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => openTransaction('use')}><ArrowDownCircle className="h-4 w-4 mr-2" /> Use</Button>
             <Button variant="outline" onClick={() => openTransaction('restock')}><ArrowUpCircle className="h-4 w-4 mr-2" /> Restock</Button>
