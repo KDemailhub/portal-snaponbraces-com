@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { formatDate, formatDateTime } from '@/lib/utils';
-import { SHARE_BASE_URL } from '@/lib/share-utils';
+import { SHARE_BASE_URL, getInAppShareUrl } from '@/lib/share-utils';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
@@ -719,7 +719,7 @@ export default function PatientDetail() {
                 <Button variant="outline" size="sm" onClick={() => copyShareLink(patient.share_token!, 'journey')}>
                   <Share2 className="w-3 h-3 mr-1" /> Journey
                 </Button>
-                <Button variant="outline" size="sm" onClick={() => navigate(`/journey/${patient.share_token}`)}>
+                <Button variant="outline" size="sm" onClick={() => navigate(getInAppShareUrl('journey', patient.share_token!))}>
                   <ExternalLink className="w-3 h-3 mr-1" /> View Journey
                 </Button>
               </>
@@ -750,7 +750,7 @@ export default function PatientDetail() {
             </Badge>
           }
           {patient?.share_token &&
-          <Badge variant="outline" className="cursor-pointer hover:bg-accent gap-1 shrink-0 py-1.5" onClick={() => navigate(`/journey/${patient.share_token}`)}>
+                <Badge variant="outline" className="cursor-pointer hover:bg-accent gap-1 shrink-0 py-1.5" onClick={() => navigate(getInAppShareUrl('journey', patient.share_token!))}>
               <ExternalLink className="w-3 h-3" /> Share Report
             </Badge>
           }
@@ -950,7 +950,7 @@ export default function PatientDetail() {
                                   {plan.notes && <p className="text-xs text-muted-foreground mt-1">{plan.notes}</p>}
                                   {plan.share_token && plan.status === 'published' && (
                                     <div className="flex items-center gap-2 mt-1">
-                                      <Badge variant="default" className="text-[9px] gap-1 cursor-pointer" onClick={() => window.open(`${SHARE_BASE_URL}/report/${plan.share_token}`, '_blank')}>
+                                      <Badge variant="default" className="text-[9px] gap-1 cursor-pointer" onClick={() => navigate(getInAppShareUrl('report', plan.share_token!))}>
                                         <ExternalLink className="w-2.5 h-2.5" /> Published Report
                                       </Badge>
                                     </div>

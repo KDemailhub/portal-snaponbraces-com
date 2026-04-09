@@ -4,6 +4,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
+import { useRole } from '@/hooks/useRole';
+import { useModuleAccess } from '@/hooks/useModuleAccess';
 import { format } from 'date-fns';
 import { Factory, Clock, AlertTriangle, CheckCircle, Package, Plus } from 'lucide-react';
 
@@ -26,7 +28,7 @@ interface ProductionJob {
   patients?: { patient_name: string } | null;
 }
 
-const STAGE_LABELS: Record<string, string> = {
+const ALL_STAGE_LABELS: Record<string, string> = {
   scan_received: 'Scan Received',
   design: 'Design',
   design_approval: 'Design Approval',
@@ -39,6 +41,9 @@ const STAGE_LABELS: Record<string, string> = {
   dispatched: 'Dispatched',
 };
 
+const DESIGN_STAGES = ['scan_received', 'design', 'design_approval'];
+const PRODUCTION_STAGES = ['printing', 'thermoforming', 'trimming', 'qc', 'packing', 'ready_dispatch'];
+
 const PRIORITY_COLORS: Record<string, string> = {
   normal: 'bg-muted text-muted-foreground',
   rush: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400',
@@ -47,8 +52,25 @@ const PRIORITY_COLORS: Record<string, string> = {
 
 export default function ProductionDashboard() {
   const navigate = useNavigate();
+  const { isAdmin, isDesigner, isProduction, isCustomerAgent, isAccounts, isDispatch } = useRole();
+  const { access } = useModuleAccess();
   const [jobs, setJobs] = useState<ProductionJob[]>([]);
   const [loading, setLoading] = useState(true);
+
+  const isReadOnly = access === 'read';
+  const isExternalView = isCustomerAgent || isAccounts || isDispatch;
+
+  // Role-filtered stage labels
+  const STAGE_LABELS = (() => {
+    if (isAdmin) return ALL_STAGE_LABELS;
+    if (isDesigner && access === 'domain') {
+      return Object.fromEntries(DESIGN_STAGES.map(k => [k, ALL_STAGE_LABELS[k]]));
+    }
+    if (isProduction && !isAdmin) {
+      return Object.fromEntries(PRODUCTION_STAGES.map(k => [k, ALL_STAGE_LABELS[k]]));
+    }
+    return ALL_STAGE_LABELS;
+  })();
 
   useEffect(() => {
     const fetchJobs = async () => {
@@ -87,15 +109,23 @@ export default function ProductionDashboard() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold">Production Dashboard</h1>
-          <p className="text-sm text-muted-foreground">Overview of all production jobs and pipeline status</p>
+          <p className="text-sm text-muted-foreground">
+            {isDesigner && access === 'domain' ? 'Design workflow overview' :
+             isExternalView ? 'Production status overview' :
+             'Overview of all production jobs and pipeline status'}
+          </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => navigate('/production/pipeline')}>
-            <Factory className="h-4 w-4 mr-2" /> Pipeline View
-          </Button>
-          <Button onClick={() => navigate('/production/new')}>
-            <Plus className="h-4 w-4 mr-2" /> New Job
-          </Button>
+          {!isReadOnly && !isExternalView && (
+            <Button variant="outline" onClick={() => navigate('/production/pipeline')}>
+              <Factory className="h-4 w-4 mr-2" /> Pipeline View
+            </Button>
+          )}
+          {!isReadOnly && !isExternalView && !isDesigner && (
+            <Button onClick={() => navigate('/production/new')}>
+              <Plus className="h-4 w-4 mr-2" /> New Job
+            </Button>
+          )}
         </div>
       </div>
 
@@ -156,7 +186,7 @@ export default function ProductionDashboard() {
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
             {Object.entries(STAGE_LABELS).map(([key, label]) => (
               <div key={key} className="flex items-center justify-between p-3 rounded-lg border bg-card hover:bg-muted/50 transition-colors cursor-pointer"
-                onClick={() => navigate('/production/pipeline')}>
+                onClick={() => !isReadOnly && navigate('/production/pipeline')}>
                 <span className="text-xs font-medium">{label}</span>
                 <Badge variant="secondary" className="text-xs">{stageCounts[key] || 0}</Badge>
               </div>
@@ -184,20 +214,25 @@ export default function ProductionDashboard() {
                     <Badge variant="outline" className="text-[10px] shrink-0">{job.job_type}</Badge>
                     <Badge className={`text-[10px] shrink-0 ${PRIORITY_COLORS[job.priority]}`}>{job.priority}</Badge>
                   </div>
-                  <div className="flex gap-1 mt-0.5 flex-wrap">
-                    {job.patient_id && (
-                      <Badge variant="outline" className="text-[9px] cursor-pointer hover:bg-muted" onClick={(e) => { e.stopPropagation(); navigate(`/patient/${job.patient_id}`); }}>
-                        👤 Project
-                      </Badge>
-                    )}
-                    {job.case_request_id && (
-                      <Badge variant="outline" className="text-[9px] cursor-pointer hover:bg-muted" onClick={(e) => { e.stopPropagation(); navigate(`/work-order/${job.case_request_id}`); }}>
-                        📋 Case
-                      </Badge>
-                    )}
-                  </div>
+                  {!isExternalView && (
+                    <div className="flex gap-1 mt-0.5 flex-wrap">
+                      {job.patient_id && (
+                        <Badge variant="outline" className="text-[9px] cursor-pointer hover:bg-muted" onClick={(e) => { e.stopPropagation(); navigate(`/patient/${job.patient_id}`); }}>
+                          👤 Project
+                        </Badge>
+                      )}
+                      {job.case_request_id && (
+                        <Badge variant="outline" className="text-[9px] cursor-pointer hover:bg-muted" onClick={(e) => { e.stopPropagation(); navigate(`/work-order/${job.case_request_id}`); }}>
+                          📋 Case
+                        </Badge>
+                      )}
+                    </div>
+                  )}
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    {job.arch} arch · {job.stage_count} stages · {STAGE_LABELS[job.current_stage] || job.current_stage}
+                    {isExternalView
+                      ? `Stage: ${ALL_STAGE_LABELS[job.current_stage] || job.current_stage}`
+                      : `${job.arch} arch · ${job.stage_count} stages · ${ALL_STAGE_LABELS[job.current_stage] || job.current_stage}`
+                    }
                   </p>
                 </div>
                 <div className="text-right shrink-0">
