@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { sendNotification } from '@/lib/notifications';
+import { useModuleAccess } from '@/hooks/useModuleAccess';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -122,6 +124,18 @@ export default function Inventory() {
       const delta = txForm.transaction_type === 'use' ? -txForm.qty : txForm.qty;
       await supabase.from('inventory_items').update({ current_stock: item.current_stock + delta }).eq('id', item.id);
       if (user) await logAction({ action: `Inventory ${txForm.transaction_type === 'use' ? 'Usage' : 'Restock'}`, target_type: 'inventory_transaction', target_id: item.id, target_name: item.name, user_id: user.id, user_name: user.email || '', details: `${txForm.transaction_type}: ${txForm.qty} ${item.unit}`, old_value: item.current_stock, new_value: item.current_stock + delta });
+      // Low stock alert
+      const newStock = item.current_stock + delta;
+      if (newStock <= item.min_stock && item.current_stock > item.min_stock) {
+        await sendNotification({
+          eventType: 'low_stock_alert',
+          placeholders: {
+            item_name: item.name,
+            current_stock: String(newStock),
+            min_stock: String(item.min_stock),
+          },
+        });
+      }
     }
     toast.success('Transaction recorded');
     setTxDialogOpen(false);
