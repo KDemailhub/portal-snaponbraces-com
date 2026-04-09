@@ -7,11 +7,14 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+const VALID_ROLES = ['admin', 'user', 'lab', 'clinic', 'doctor', 'customer_agent', 'coordinator', 'accounts', 'sales', 'production', 'dispatch', 'designer'];
+
 const BodySchema = z.object({
   email: z.string().email(),
   password: z.string().min(6),
   display_name: z.string().optional(),
   password_hint: z.string().nullable().optional(),
+  role: z.string().optional().default('user'),
   assignments: z.array(
     z.object({
       type: z.string(),
@@ -76,7 +79,10 @@ Deno.serve(async (req) => {
       );
     }
 
-    const { email, password, display_name, password_hint, assignments } = parsed.data;
+    const { email, password, display_name, password_hint, role, assignments } = parsed.data;
+
+    // Validate role
+    const effectiveRole = VALID_ROLES.includes(role!) ? role! : 'user';
 
     // Use service role to create the user
     const adminClient = createClient(
@@ -100,8 +106,8 @@ Deno.serve(async (req) => {
 
     const userId = newUser.user.id;
 
-    // Insert role (default 'user')
-    await adminClient.from("user_roles").insert({ user_id: userId, role: "user" });
+    // Insert role with the selected role
+    await adminClient.from("user_roles").insert({ user_id: userId, role: effectiveRole });
 
     // Update password hint if provided
     if (password_hint) {
@@ -125,7 +131,7 @@ Deno.serve(async (req) => {
     }
 
     return new Response(
-      JSON.stringify({ success: true, user_id: userId }),
+      JSON.stringify({ success: true, user_id: userId, role: effectiveRole }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (err) {
