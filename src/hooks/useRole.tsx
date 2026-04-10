@@ -3,7 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 import { useImpersonation } from './useImpersonation';
 
-export type AppRole = 'admin' | 'user' | 'lab' | 'clinic' | 'doctor' | 'customer_agent' | 'coordinator' | 'accounts' | 'sales' | 'production' | 'dispatch' | 'designer';
+export type AppRole = 'admin' | 'user' | 'lab' | 'clinic' | 'doctor' | 'customer_agent' | 'coordinator' | 'accounts' | 'sales' | 'production' | 'dispatch' | 'designer' | 'receptionist';
 
 export function useRole() {
   const { user } = useAuth();
@@ -77,7 +77,7 @@ export function useRole() {
     fetchRole();
   }, [user, isImpersonating, impersonatedRole]);
 
-  const isStaff = role === 'customer_agent' || role === 'coordinator' || role === 'accounts' || role === 'sales' || role === 'production' || role === 'dispatch' || role === 'designer';
+  const isStaff = role === 'customer_agent' || role === 'coordinator' || role === 'accounts' || role === 'sales' || role === 'production' || role === 'dispatch' || role === 'designer' || role === 'receptionist';
 
   return {
     role,
@@ -87,6 +87,7 @@ export function useRole() {
     isLab: role === 'lab',
     isClinic: role === 'clinic',
     isDoctor: role === 'doctor',
+    isDentist: role === 'doctor',
     isClient: role === 'lab' || role === 'clinic' || role === 'doctor' || role === 'user',
     isCustomerAgent: role === 'customer_agent',
     isCoordinator: role === 'coordinator',
@@ -95,6 +96,7 @@ export function useRole() {
     isProduction: role === 'production',
     isDispatch: role === 'dispatch',
     isDesigner: role === 'designer',
+    isReceptionist: role === 'receptionist',
     isStaff,
     expired,
     expiresAt,
