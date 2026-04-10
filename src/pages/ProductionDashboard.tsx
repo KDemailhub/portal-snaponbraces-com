@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { supabase } from '@/integrations/supabase/client';
 import { useRole } from '@/hooks/useRole';
 import { useModuleAccess } from '@/hooks/useModuleAccess';
 import { format } from 'date-fns';
-import { Factory, Clock, AlertTriangle, CheckCircle, Package, Plus } from 'lucide-react';
+import { Factory, Clock, AlertTriangle, CheckCircle, Package, Plus, Search } from 'lucide-react';
 
 interface ProductionJob {
   id: string;
@@ -56,6 +58,9 @@ export default function ProductionDashboard() {
   const { access } = useModuleAccess();
   const [jobs, setJobs] = useState<ProductionJob[]>([]);
   const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterStatus, setFilterStatus] = useState<string>('all');
+  const [filterPriority, setFilterPriority] = useState<string>('all');
 
   const isReadOnly = access === 'read';
   const isExternalView = isCustomerAgent || isAccounts || isDispatch;
@@ -86,10 +91,23 @@ export default function ProductionDashboard() {
     fetchJobs();
   }, []);
 
-  const activeJobs = jobs.filter(j => !['completed', 'cancelled'].includes(j.status));
+  const displayJobs = useMemo(() => {
+    return jobs.filter(j => {
+      if (searchQuery) {
+        const q = searchQuery.toLowerCase();
+        const name = ((j as any).patients?.patient_name || (j as any).case_requests?.patient_name || j.display_id || '').toLowerCase();
+        if (!name.includes(q) && !(j.display_id || '').toLowerCase().includes(q)) return false;
+      }
+      if (filterStatus !== 'all' && j.status !== filterStatus) return false;
+      if (filterPriority !== 'all' && j.priority !== filterPriority) return false;
+      return true;
+    });
+  }, [jobs, searchQuery, filterStatus, filterPriority]);
+
+  const activeJobs = displayJobs.filter(j => !['completed', 'cancelled'].includes(j.status));
   const overdueJobs = activeJobs.filter(j => j.expected_ship_date && new Date(j.expected_ship_date) < new Date());
   const urgentJobs = activeJobs.filter(j => j.priority === 'urgent');
-  const completedToday = jobs.filter(j => j.status === 'completed' && format(new Date(j.created_at), 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd'));
+  const completedToday = displayJobs.filter(j => j.status === 'completed' && format(new Date(j.created_at), 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd'));
 
   const stageCounts = activeJobs.reduce((acc, j) => {
     acc[j.current_stage] = (acc[j.current_stage] || 0) + 1;
@@ -115,7 +133,30 @@ export default function ProductionDashboard() {
              'Overview of all production jobs and pipeline status'}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
+          <div className="relative">
+            <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input placeholder="Search jobs..." className="pl-8 h-9 text-xs w-48" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
+          </div>
+          <Select value={filterStatus} onValueChange={setFilterStatus}>
+            <SelectTrigger className="w-28 h-9 text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Status</SelectItem>
+              <SelectItem value="pending">Pending</SelectItem>
+              <SelectItem value="in_progress">In Progress</SelectItem>
+              <SelectItem value="completed">Completed</SelectItem>
+              <SelectItem value="cancelled">Cancelled</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={filterPriority} onValueChange={setFilterPriority}>
+            <SelectTrigger className="w-28 h-9 text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Priority</SelectItem>
+              <SelectItem value="urgent">Urgent</SelectItem>
+              <SelectItem value="rush">Rush</SelectItem>
+              <SelectItem value="normal">Normal</SelectItem>
+            </SelectContent>
+          </Select>
           {!isReadOnly && !isExternalView && (
             <Button variant="outline" onClick={() => navigate('/production/pipeline')}>
               <Factory className="h-4 w-4 mr-2" /> Pipeline View
