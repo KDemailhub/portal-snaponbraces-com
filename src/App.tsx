@@ -78,7 +78,7 @@ const App = () => (
                       <Route index element={<Index />} />
                       <Route path="patient/:id" element={<PatientDetail />} />
                       <Route path="plan/:id" element={
-                        <ProtectedRoute allowedRoles={['admin', 'coordinator']} moduleAccess={{ coordinator: 'read' }}>
+                        <ProtectedRoute allowedRoles={['admin', 'coordinator', 'doctor']} moduleAccess={{ coordinator: 'read', doctor: 'read' }}>
                           <PlanEditor />
                         </ProtectedRoute>
                       } />
