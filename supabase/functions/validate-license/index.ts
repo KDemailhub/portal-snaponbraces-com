@@ -22,7 +22,6 @@ Deno.serve(async (req) => {
 
     const token = authHeader.replace("Bearer ", "");
 
-    // Use getUser instead of deprecated getClaims
     const anonClient = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_ANON_KEY")!,
@@ -55,10 +54,37 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Validate HMAC token
+    // The license generator produces: btoa(JSON.stringify({ email, issued_at, signature }))
+    // where signature = HMAC-SHA256(email + issued_at, secret) as hex
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const secret = Deno.env.get("ADMIN_LICENSE_SECRET") || serviceKey;
 
+    let parsed: { email?: string; issued_at?: string; signature?: string };
+    try {
+      parsed = JSON.parse(atob(license_token.trim()));
+    } catch {
+      return new Response(JSON.stringify({ error: "Invalid license token format" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (!parsed.email || !parsed.issued_at || !parsed.signature) {
+      return new Response(JSON.stringify({ error: "Incomplete license token" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Email in token must match authenticated user
+    if (parsed.email.toLowerCase() !== userEmail.toLowerCase()) {
+      return new Response(JSON.stringify({ error: "Token email mismatch" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Verify HMAC signature: HMAC(email + issued_at, secret)
     const encoder = new TextEncoder();
     const key = await crypto.subtle.importKey(
       "raw",
@@ -67,12 +93,16 @@ Deno.serve(async (req) => {
       false,
       ["sign"]
     );
-    const sig = await crypto.subtle.sign("HMAC", key, encoder.encode(userEmail));
-    const expectedToken = Array.from(new Uint8Array(sig))
+    const sig = await crypto.subtle.sign(
+      "HMAC",
+      key,
+      encoder.encode(parsed.email + parsed.issued_at)
+    );
+    const expectedSig = Array.from(new Uint8Array(sig))
       .map((b) => b.toString(16).padStart(2, "0"))
       .join("");
 
-    if (license_token.trim().toLowerCase() !== expectedToken.toLowerCase()) {
+    if (parsed.signature.toLowerCase() !== expectedSig.toLowerCase()) {
       return new Response(JSON.stringify({ error: "Invalid license token" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -85,7 +115,6 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    // Delete existing role if any, then insert admin
     await adminClient.from("user_roles").delete().eq("user_id", userId);
     await adminClient.from("user_roles").insert({ user_id: userId, role: "admin" });
 
