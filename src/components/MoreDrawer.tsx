@@ -6,7 +6,7 @@ import { Separator } from '@/components/ui/separator';
 import {
   LayoutGrid, Columns3, FolderOpen, CreditCard, BarChart3,
   UserCog, Settings, Archive, History, FileText, Bell,
-  User, LogOut
+  User, LogOut, Factory, Truck, Package, Contact, DollarSign, Receipt
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
@@ -17,33 +17,10 @@ interface MoreDrawerProps {
   onOpenChange: (open: boolean) => void;
 }
 
-const clinicalLinks = [
-  { label: 'Dashboard', icon: LayoutGrid, route: '/' },
-  { label: 'Kanban Board', icon: Columns3, route: '/kanban', adminOnly: true },
-  { label: 'Submitted Cases', icon: FolderOpen, route: '/submitted-cases' },
-];
-
-const billingLinks = [
-  { label: 'Invoices', icon: CreditCard, route: '/billing' },
-];
-
-const settingsLinks = [
-  { label: 'Team', icon: UserCog, route: '/team' },
-  { label: 'Presets', icon: FileText, route: '/preset-forms' },
-  { label: 'Notification Templates', icon: Bell, route: '/notification-settings' },
-  { label: 'Settings', icon: Settings, route: '/settings' },
-  { label: 'Audit Logs', icon: History, route: '/audit-logs' },
-  { label: 'Archives', icon: Archive, route: '/archives' },
-];
-
-const accountLinks = [
-  { label: 'Profile', icon: User, route: '/profile' },
-];
-
 export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
-  const { isAdmin, role } = useRole();
+  const { isAdmin, isStaff, isProduction, isCoordinator, isDispatch, isDesigner, isAccounts, isCustomerAgent, isSales, role } = useRole();
 
   const go = (route: string) => {
     onOpenChange(false);
@@ -52,6 +29,10 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
 
   const email = user?.email || '';
   const initials = email.slice(0, 2).toUpperCase();
+
+  const showProduction = isAdmin || isProduction || isCoordinator || isDesigner || isDispatch;
+  const showFinance = isAdmin || isAccounts || isCoordinator;
+  const showCRM = isAdmin || isSales || isCustomerAgent || isCoordinator;
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -72,33 +53,104 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
         {/* Clinical */}
         <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider px-1 mb-1">Clinical</p>
         <div className="space-y-0.5 mb-3">
-          {clinicalLinks.filter(l => !l.adminOnly || isAdmin).map(link => (
-            <Button key={link.route} variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go(link.route)}>
-              <link.icon className="h-4 w-4 text-primary" /> {link.label}
+          <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/')}>
+            <LayoutGrid className="h-4 w-4 text-primary" /> Dashboard
+          </Button>
+          {(isAdmin || isCoordinator || isCustomerAgent || isSales) && (
+            <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/kanban')}>
+              <Columns3 className="h-4 w-4 text-primary" /> Kanban Board
             </Button>
-          ))}
+          )}
+          <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/submitted-cases')}>
+            <FolderOpen className="h-4 w-4 text-primary" /> Submitted Cases
+          </Button>
+          {showCRM && (
+            <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/crm')}>
+              <Contact className="h-4 w-4 text-primary" /> CRM Hub
+            </Button>
+          )}
+          <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/assets')}>
+            <FolderOpen className="h-4 w-4 text-primary" /> Global Assets
+          </Button>
         </div>
+
+        {/* Production */}
+        {showProduction && (
+          <>
+            <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider px-1 mb-1">Production</p>
+            <div className="space-y-0.5 mb-3">
+              {(isAdmin || isProduction || isCoordinator || isDesigner) && (
+                <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/production')}>
+                  <Factory className="h-4 w-4 text-primary" /> Production Board
+                </Button>
+              )}
+              {(isAdmin || isProduction || isCoordinator) && (
+                <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/production/pipeline')}>
+                  <Columns3 className="h-4 w-4 text-primary" /> Pipeline
+                </Button>
+              )}
+              {(isAdmin || isDispatch || isCoordinator) && (
+                <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/dispatch')}>
+                  <Truck className="h-4 w-4 text-primary" /> Dispatch
+                </Button>
+              )}
+              {(isAdmin || isProduction || isCoordinator || isAccounts) && (
+                <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/inventory')}>
+                  <Package className="h-4 w-4 text-primary" /> Inventory
+                </Button>
+              )}
+            </div>
+          </>
+        )}
 
         {/* Billing */}
         <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider px-1 mb-1">Billing</p>
         <div className="space-y-0.5 mb-3">
-          {billingLinks.map(link => (
-            <Button key={link.route} variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go(link.route)}>
-              <link.icon className="h-4 w-4 text-primary" /> {link.label}
+          <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/billing')}>
+            <CreditCard className="h-4 w-4 text-primary" /> Invoices
+          </Button>
+          {(isAdmin || isAccounts || isCoordinator) && (
+            <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/billing/expenses')}>
+              <DollarSign className="h-4 w-4 text-primary" /> Expenses
             </Button>
-          ))}
+          )}
+          <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/billing/receipts')}>
+            <Receipt className="h-4 w-4 text-primary" /> Receipts
+          </Button>
+          {showFinance && (
+            <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/finance')}>
+              <BarChart3 className="h-4 w-4 text-primary" /> Financial Ledger
+            </Button>
+          )}
         </div>
 
-        {/* Settings (admin only) */}
-        {isAdmin && (
+        {/* Settings (admin + staff with domain access) */}
+        {(isAdmin || isStaff) && (
           <>
             <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider px-1 mb-1">Settings</p>
             <div className="space-y-0.5 mb-3">
-              {settingsLinks.map(link => (
-                <Button key={link.route} variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go(link.route)}>
-                  <link.icon className="h-4 w-4 text-primary" /> {link.label}
-                </Button>
-              ))}
+              {isAdmin && (
+                <>
+                  <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/team')}>
+                    <UserCog className="h-4 w-4 text-primary" /> Team
+                  </Button>
+                  <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/preset-forms')}>
+                    <FileText className="h-4 w-4 text-primary" /> Presets
+                  </Button>
+                  <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/notification-settings')}>
+                    <Bell className="h-4 w-4 text-primary" /> Notification Templates
+                  </Button>
+                  <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/settings')}>
+                    <Settings className="h-4 w-4 text-primary" /> Settings
+                  </Button>
+                  <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/archives')}>
+                    <Archive className="h-4 w-4 text-primary" /> Archives
+                  </Button>
+                </>
+              )}
+              <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/audit-logs')}>
+                <History className="h-4 w-4 text-primary" /> Activity Logs
+              </Button>
             </div>
           </>
         )}
@@ -106,11 +158,9 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
         {/* Account */}
         <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider px-1 mb-1">Account</p>
         <div className="space-y-0.5 mb-3">
-          {accountLinks.map(link => (
-            <Button key={link.route} variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go(link.route)}>
-              <link.icon className="h-4 w-4 text-primary" /> {link.label}
-            </Button>
-          ))}
+          <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/profile')}>
+            <User className="h-4 w-4 text-primary" /> Profile
+          </Button>
           <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm text-destructive hover:text-destructive" onClick={() => { onOpenChange(false); signOut(); }}>
             <LogOut className="h-4 w-4" /> Sign Out
           </Button>

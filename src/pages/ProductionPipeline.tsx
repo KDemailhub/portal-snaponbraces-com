@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { supabase } from '@/integrations/supabase/client';
@@ -10,7 +11,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { useModuleAccess } from '@/hooks/useModuleAccess';
 import { format } from 'date-fns';
-import { ArrowLeft, Package, Clock, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Package, Clock, AlertTriangle, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { logAction } from '@/lib/audit';
 import { sendNotification } from '@/lib/notifications';
@@ -63,6 +64,7 @@ export default function ProductionPipeline() {
   const [loading, setLoading] = useState(true);
   const [filterPriority, setFilterPriority] = useState<string>('all');
   const [filterType, setFilterType] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Transition dialog state
   const [transitionDialog, setTransitionDialog] = useState<{
@@ -207,11 +209,17 @@ export default function ProductionPipeline() {
     fetchJobs();
   };
 
-  const filteredJobs = jobs.filter(j => {
+  const filteredJobs = useMemo(() => jobs.filter(j => {
     if (filterPriority !== 'all' && j.priority !== filterPriority) return false;
     if (filterType !== 'all' && j.job_type !== filterType) return false;
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      const name = getJobDisplayName(j).toLowerCase();
+      const did = (j.display_id || '').toLowerCase();
+      if (!name.includes(q) && !did.includes(q)) return false;
+    }
     return true;
-  });
+  }), [jobs, filterPriority, filterType, searchQuery]);
 
   if (loading) {
     return (
@@ -237,7 +245,11 @@ export default function ProductionPipeline() {
             <Badge variant="outline" className="text-xs">Production Stages</Badge>
           )}
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
+          <div className="relative">
+            <Search className="absolute left-2 top-2 h-3 w-3 text-muted-foreground" />
+            <Input placeholder="Search jobs..." className="pl-7 h-8 text-xs w-48" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
+          </div>
           <Select value={filterPriority} onValueChange={setFilterPriority}>
             <SelectTrigger className="w-32 h-8 text-xs"><SelectValue placeholder="Priority" /></SelectTrigger>
             <SelectContent>

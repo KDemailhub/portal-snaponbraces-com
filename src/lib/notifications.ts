@@ -8,6 +8,18 @@ interface NotificationParams {
   patientId?: string;
 }
 
+// Map notification event types to transactional email template names
+const EMAIL_TEMPLATE_MAP: Record<string, string> = {
+  case_submitted: 'case-submitted',
+  case_converted: 'case-converted',
+  plan_published: 'plan-published',
+  invoice_created: 'invoice-created',
+  payment_recorded: 'payment-recorded',
+  new_remark: 'new-remark',
+  new_message: 'new-message',
+  welcome_user: 'welcome-user',
+};
+
 /**
  * Send notification to a specific user, or to all users linked to a patient/project.
  * Also triggers email if the template has is_email_enabled.
@@ -82,8 +94,6 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
       // If email enabled, also send transactional email
       if (isEmailEnabled) {
         try {
-          // Look up user's email
-          // Look up user's email
           const { data: profile } = await supabase
             .from('profiles')
             .select('email, display_name')
@@ -91,9 +101,12 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
             .maybeSingle();
 
           if (profile?.email) {
+            // Use event-specific template if available, fall back to notification-test
+            const templateName = EMAIL_TEMPLATE_MAP[eventType] || 'notification-test';
+            
             await supabase.functions.invoke('send-transactional-email', {
               body: {
-                templateName: 'notification-test',
+                templateName,
                 recipientEmail: profile.email,
                 idempotencyKey: `notif-${eventType}-${recipientId}-${Date.now()}`,
                 templateData: {
@@ -102,6 +115,7 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
                   event_type: eventType,
                   recipient_name: profile.display_name || '',
                   link: link || '',
+                  ...placeholders,
                 },
               },
             });
