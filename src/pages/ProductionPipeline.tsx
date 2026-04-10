@@ -245,7 +245,11 @@ export default function ProductionPipeline() {
             <Badge variant="outline" className="text-xs">Production Stages</Badge>
           )}
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
+          <div className="relative">
+            <Search className="absolute left-2 top-2 h-3 w-3 text-muted-foreground" />
+            <Input placeholder="Search jobs..." className="pl-7 h-8 text-xs w-48" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
+          </div>
           <Select value={filterPriority} onValueChange={setFilterPriority}>
             <SelectTrigger className="w-32 h-8 text-xs"><SelectValue placeholder="Priority" /></SelectTrigger>
             <SelectContent>
