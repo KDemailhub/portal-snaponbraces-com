@@ -2,12 +2,13 @@ import { useState, useRef, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Card } from '@/components/ui/card';
-import { Mic, Square, Loader2, Check, X } from 'lucide-react';
+import { Mic, Square, Loader2, Check, X, Brain } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 
 interface AudioRecorderProps {
   onRecorded: (blob: Blob, transcription: string) => void;
+  onAIAnalysis?: (analysis: { subjective?: string; objective?: string; assessment?: string; plan?: string; icd10_codes?: { code: string; description: string }[] }) => void;
 }
 
 // Extend Window for webkitSpeechRecognition
@@ -18,7 +19,8 @@ declare global {
   }
 }
 
-export default function AudioRecorder({ onRecorded }: AudioRecorderProps) {
+export default function AudioRecorder({ onRecorded, onAIAnalysis }: AudioRecorderProps) {
+  const [aiAnalyzing, setAiAnalyzing] = useState(false);
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
@@ -137,6 +139,23 @@ export default function AudioRecorder({ onRecorded }: AudioRecorderProps) {
     }
   };
 
+  const analyzeWithAI = async () => {
+    if (!transcription.trim()) { toast.error('No transcription to analyze'); return; }
+    setAiAnalyzing(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('ai-clinical-notes', {
+        body: { transcription: transcription.trim() },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      toast.success('AI analysis complete');
+      onAIAnalysis?.(data);
+    } catch (err: any) {
+      toast.error(err.message || 'AI analysis failed');
+    }
+    setAiAnalyzing(false);
+  };
+
   const resetState = () => {
     setAudioBlob(null);
     setAudioUrl(null);
@@ -162,6 +181,12 @@ export default function AudioRecorder({ onRecorded }: AudioRecorderProps) {
           <Button size="sm" onClick={approveTranscription} className="dental-gradient">
             <Check className="w-3 h-3 mr-1" /> Approve & Add
           </Button>
+          {onAIAnalysis && (
+            <Button size="sm" variant="secondary" onClick={analyzeWithAI} disabled={aiAnalyzing || !transcription.trim()}>
+              {aiAnalyzing ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Brain className="w-3 h-3 mr-1" />}
+              {aiAnalyzing ? 'Analyzing...' : 'AI Analyze'}
+            </Button>
+          )}
           <Button size="sm" variant="outline" onClick={resetState}>
             <X className="w-3 h-3 mr-1" /> Discard
           </Button>

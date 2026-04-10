@@ -26,8 +26,11 @@ import {
   ArrowLeft, Plus,
   Edit, Trash2, Copy, Share2, Save, FileText, MessageSquare, Users,
   CreditCard, History, ImageIcon, Download, ExternalLink, Clock,
-  Briefcase, Receipt, Paperclip, CalendarDays, CheckCircle, XCircle, Factory } from
+  Briefcase, Receipt, Paperclip, CalendarDays, CheckCircle, XCircle, Factory,
+  HeartPulse, Stethoscope, ClipboardList, Syringe } from
 'lucide-react';
+import MedicalHistoryForm from '@/components/MedicalHistoryForm';
+import DentalHistoryForm from '@/components/DentalHistoryForm';
 import { formatDistanceToNow } from 'date-fns';
 import SnaponLogo from '@/components/SnaponLogo';
 import { logAction } from '@/lib/audit';
@@ -132,6 +135,123 @@ interface AuditRow {
   user_name: string;
   details: string;
   created_at: string;
+}
+
+// Inline Patient Consents Tab
+function PatientConsentsTab({ patientId, patientName, doctorName, patientAge }: { patientId: string; patientName: string; doctorName: string; patientAge: string }) {
+  const [templates, setTemplates] = useState<any[]>([]);
+  const [consents, setConsents] = useState<any[]>([]);
+  const [selectedTemplate, setSelectedTemplate] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    Promise.all([
+      supabase.from('consent_templates').select('*').eq('is_active', true).order('name'),
+      supabase.from('patient_consents').select('*, consent_templates(name, category)').eq('patient_id', patientId).order('created_at', { ascending: false }),
+    ]).then(([{ data: tData }, { data: cData }]) => {
+      setTemplates(tData || []);
+      setConsents(cData || []);
+      setLoading(false);
+    });
+  }, [patientId]);
+
+  const generateConsent = async () => {
+    if (!selectedTemplate) return;
+    const template = templates.find(t => t.id === selectedTemplate);
+    if (!template) return;
+    const now = new Date();
+    const html = template.body_html
+      .replace(/\{\{patient_name\}\}/g, patientName)
+      .replace(/\{\{doctor_name\}\}/g, doctorName || 'Dr.')
+      .replace(/\{\{date\}\}/g, format(now, 'dd/MM/yyyy'))
+      .replace(/\{\{patient_age\}\}/g, patientAge || '')
+      .replace(/\{\{tooth_numbers\}\}/g, '')
+      .replace(/\{\{procedure\}\}/g, '');
+    const { data, error } = await supabase.from('patient_consents').insert({
+      patient_id: patientId,
+      template_id: selectedTemplate,
+      generated_html: html,
+      status: 'draft',
+    }).select('*, consent_templates(name, category)').single();
+    if (!error && data) {
+      setConsents(prev => [data, ...prev]);
+      setSelectedTemplate('');
+      toast.success('Consent form generated');
+    }
+  };
+
+  const markSigned = async (consentId: string) => {
+    const { error } = await supabase.from('patient_consents').update({ status: 'signed', signed_at: new Date().toISOString() }).eq('id', consentId);
+    if (!error) {
+      setConsents(prev => prev.map(c => c.id === consentId ? { ...c, status: 'signed', signed_at: new Date().toISOString() } : c));
+      toast.success('Consent marked as signed');
+    }
+  };
+
+  const printConsent = (html: string) => {
+    const w = window.open('', '_blank');
+    if (w) {
+      w.document.write(`<html><head><title>Consent Form</title><style>body{font-family:Arial,sans-serif;padding:40px;max-width:800px;margin:0 auto}h2{margin-bottom:16px}p{margin:8px 0;line-height:1.6}</style></head><body>${html}</body></html>`);
+      w.document.close();
+      w.print();
+    }
+  };
+
+  if (loading) return <div className="text-sm text-muted-foreground animate-pulse p-4">Loading consents...</div>;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-bold">Consent Forms</h2>
+      </div>
+      <Card>
+        <CardContent className="pt-4 space-y-3">
+          <div className="flex gap-2">
+            <Select value={selectedTemplate} onValueChange={setSelectedTemplate}>
+              <SelectTrigger className="flex-1"><SelectValue placeholder="Select consent template..." /></SelectTrigger>
+              <SelectContent>
+                {templates.map(t => (
+                  <SelectItem key={t.id} value={t.id}>{t.name} ({t.category})</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button size="sm" onClick={generateConsent} disabled={!selectedTemplate}>Generate</Button>
+          </div>
+        </CardContent>
+      </Card>
+      {consents.length === 0 ? (
+        <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">No consent forms generated yet.</CardContent></Card>
+      ) : (
+        <div className="space-y-2">
+          {consents.map(c => (
+            <Card key={c.id}>
+              <CardContent className="p-4 flex items-center justify-between">
+                <div>
+                  <p className="font-medium text-sm">{c.consent_templates?.name || 'Consent Form'}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {format(new Date(c.created_at), 'dd/MM/yyyy HH:mm')} · 
+                    <Badge variant={c.status === 'signed' ? 'default' : 'secondary'} className="ml-1 text-[10px]">{c.status}</Badge>
+                  </p>
+                </div>
+                <div className="flex gap-1">
+                  {c.status === 'draft' && (
+                    <Button size="sm" variant="outline" onClick={() => markSigned(c.id)}>
+                      <CheckCircle className="w-3 h-3 mr-1" /> Sign
+                    </Button>
+                  )}
+                  {c.generated_html && (
+                    <Button size="sm" variant="ghost" onClick={() => printConsent(c.generated_html)}>
+                      Print
+                    </Button>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export default function PatientDetail() {
@@ -757,29 +877,43 @@ export default function PatientDetail() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-4 md:grid-cols-7 mb-6">
-            <TabsTrigger value="workbench" className="gap-1.5 text-xs sm:text-sm">
-              <FileText className="w-3 h-3 sm:w-4 sm:h-4" /> Workbench
-            </TabsTrigger>
-            <TabsTrigger value="assets" className="gap-1.5 text-xs sm:text-sm">
-              <ImageIcon className="w-3 h-3 sm:w-4 sm:h-4" /> Assets
-            </TabsTrigger>
-            <TabsTrigger value="communication" className="gap-1.5 text-xs sm:text-sm">
-              <MessageSquare className="w-3 h-3 sm:w-4 sm:h-4" /> Chat
-            </TabsTrigger>
-            <TabsTrigger value="tasks" className="gap-1.5 text-xs sm:text-sm">
-              <Briefcase className="w-3 h-3 sm:w-4 sm:h-4" /> Tasks
-            </TabsTrigger>
-            <TabsTrigger value="production" className="gap-1.5 text-xs sm:text-sm">
-              <Factory className="w-3 h-3 sm:w-4 sm:h-4" /> Production
-            </TabsTrigger>
-            <TabsTrigger value="timeline" className="gap-1.5 text-xs sm:text-sm">
-              <History className="w-3 h-3 sm:w-4 sm:h-4" /> Timeline
-            </TabsTrigger>
-            <TabsTrigger value="billing" className="gap-1.5 text-xs sm:text-sm">
-              <CreditCard className="w-3 h-3 sm:w-4 sm:h-4" /> Billing
-            </TabsTrigger>
-          </TabsList>
+          <div className="overflow-x-auto mb-6">
+            <TabsList className="inline-flex w-auto min-w-full md:grid md:grid-cols-11">
+              <TabsTrigger value="workbench" className="gap-1.5 text-xs sm:text-sm">
+                <FileText className="w-3 h-3 sm:w-4 sm:h-4" /> Workbench
+              </TabsTrigger>
+              <TabsTrigger value="medical" className="gap-1.5 text-xs sm:text-sm">
+                <HeartPulse className="w-3 h-3 sm:w-4 sm:h-4" /> Medical
+              </TabsTrigger>
+              <TabsTrigger value="dental" className="gap-1.5 text-xs sm:text-sm">
+                <Stethoscope className="w-3 h-3 sm:w-4 sm:h-4" /> Dental
+              </TabsTrigger>
+              <TabsTrigger value="procedures" className="gap-1.5 text-xs sm:text-sm">
+                <Syringe className="w-3 h-3 sm:w-4 sm:h-4" /> Procedures
+              </TabsTrigger>
+              <TabsTrigger value="consents" className="gap-1.5 text-xs sm:text-sm">
+                <ClipboardList className="w-3 h-3 sm:w-4 sm:h-4" /> Consents
+              </TabsTrigger>
+              <TabsTrigger value="assets" className="gap-1.5 text-xs sm:text-sm">
+                <ImageIcon className="w-3 h-3 sm:w-4 sm:h-4" /> Assets
+              </TabsTrigger>
+              <TabsTrigger value="communication" className="gap-1.5 text-xs sm:text-sm">
+                <MessageSquare className="w-3 h-3 sm:w-4 sm:h-4" /> Chat
+              </TabsTrigger>
+              <TabsTrigger value="tasks" className="gap-1.5 text-xs sm:text-sm">
+                <Briefcase className="w-3 h-3 sm:w-4 sm:h-4" /> Tasks
+              </TabsTrigger>
+              <TabsTrigger value="production" className="gap-1.5 text-xs sm:text-sm">
+                <Factory className="w-3 h-3 sm:w-4 sm:h-4" /> Production
+              </TabsTrigger>
+              <TabsTrigger value="timeline" className="gap-1.5 text-xs sm:text-sm">
+                <History className="w-3 h-3 sm:w-4 sm:h-4" /> Timeline
+              </TabsTrigger>
+              <TabsTrigger value="billing" className="gap-1.5 text-xs sm:text-sm">
+                <CreditCard className="w-3 h-3 sm:w-4 sm:h-4" /> Billing
+              </TabsTrigger>
+            </TabsList>
+          </div>
 
           {/* ===== TAB 1: TREATMENT WORKBENCH ===== */}
           <TabsContent value="workbench" className="space-y-6">
@@ -1123,6 +1257,38 @@ export default function PatientDetail() {
               }
               </>
             }
+          </TabsContent>
+
+          {/* ===== MEDICAL HISTORY ===== */}
+          <TabsContent value="medical" className="space-y-6">
+            {patient && <MedicalHistoryForm patientId={patient.id} />}
+          </TabsContent>
+
+          {/* ===== DENTAL HISTORY ===== */}
+          <TabsContent value="dental" className="space-y-6">
+            {patient && <DentalHistoryForm patientId={patient.id} />}
+          </TabsContent>
+
+          {/* ===== PROCEDURES ===== */}
+          <TabsContent value="procedures" className="space-y-6">
+            {patient && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-lg font-bold">Procedures</h2>
+                  <Button size="sm" variant="outline" onClick={() => navigate(`/procedures/${patient.id}`)}>
+                    <Syringe className="w-3 h-3 mr-1" /> Manage Procedures
+                  </Button>
+                </div>
+                <Button size="sm" variant="outline" onClick={() => navigate(`/clinical-notes/${patient.id}`)}>
+                  <Stethoscope className="w-3 h-3 mr-1" /> Clinical Notes
+                </Button>
+              </div>
+            )}
+          </TabsContent>
+
+          {/* ===== CONSENTS ===== */}
+          <TabsContent value="consents" className="space-y-6">
+            {patient && <PatientConsentsTab patientId={patient.id} patientName={patientName} doctorName={doctorName} patientAge={patientAge} />}
           </TabsContent>
 
           {/* ===== TAB 2: ASSETS WITH PERMISSIONS ===== */}
