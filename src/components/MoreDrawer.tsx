@@ -6,7 +6,8 @@ import { Separator } from '@/components/ui/separator';
 import {
   LayoutGrid, Columns3, FolderOpen, CreditCard, BarChart3,
   UserCog, Settings, Archive, History, FileText, Bell,
-  User, LogOut, Factory, Truck, Package, Contact, DollarSign, Receipt
+  User, LogOut, Factory, Truck, Package, Contact, DollarSign, Receipt,
+  Calendar, ClipboardList
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
@@ -20,7 +21,7 @@ interface MoreDrawerProps {
 export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
-  const { isAdmin, isStaff, isProduction, isCoordinator, isDispatch, isDesigner, isAccounts, isCustomerAgent, isSales, role } = useRole();
+  const { isAdmin, isStaff, isProduction, isCoordinator, isDispatch, isDesigner, isAccounts, isCustomerAgent, isSales, isReceptionist, isDentist, role } = useRole();
 
   const go = (route: string) => {
     onOpenChange(false);
@@ -33,6 +34,7 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
   const showProduction = isAdmin || isProduction || isCoordinator || isDesigner || isDispatch;
   const showFinance = isAdmin || isAccounts || isCoordinator;
   const showCRM = isAdmin || isSales || isCustomerAgent || isCoordinator;
+  const showClinical = isAdmin || isCoordinator || isReceptionist || isDentist;
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>

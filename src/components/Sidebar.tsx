@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Search, ChevronRight, PanelLeftClose, PanelLeftOpen, LayoutGrid, X, FilePlus, Archive, Settings as SettingsIcon, Bell, User, History, CreditCard, UserCog, Columns3, LogOut, MessageSquare, FolderOpen, Inbox, Briefcase, FileText, Receipt, DollarSign, Contact, Factory, Truck, Palette, Package, BarChart3 } from 'lucide-react';
+import { Search, ChevronRight, PanelLeftClose, PanelLeftOpen, LayoutGrid, X, FilePlus, Archive, Settings as SettingsIcon, Bell, User, History, CreditCard, UserCog, Columns3, LogOut, MessageSquare, FolderOpen, Inbox, Briefcase, FileText, Receipt, DollarSign, Contact, Factory, Truck, Palette, Package, BarChart3, Calendar, ClipboardList, Stethoscope } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
@@ -40,7 +40,7 @@ interface SidebarProps {
 }
 
 export default function Sidebar({ patients, phases, plans, caseRequests, onClose }: SidebarProps) {
-  const { isAdmin, isProduction, isCoordinator, isDispatch, isDesigner, isAccounts, isCustomerAgent, isSales, isStaff } = useRole();
+  const { isAdmin, isProduction, isCoordinator, isDispatch, isDesigner, isAccounts, isCustomerAgent, isSales, isStaff, isReceptionist, isDentist } = useRole();
   const { signOut } = useAuth();
   const location = useLocation();
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -75,6 +75,12 @@ export default function Sidebar({ patients, phases, plans, caseRequests, onClose
     { to: '/assets', icon: FolderOpen, label: 'Global Assets', show: isAdmin || isDesigner || isCoordinator },
     { to: '/crm', icon: Contact, label: 'CRM Hub', show: isAdmin || isSales || isCustomerAgent || isCoordinator },
     { to: '/audit-logs', icon: History, label: 'Activity Logs', show: isAdmin || isStaff },
+  ];
+
+  // Clinical links
+  const clinicalLinks = [
+    { to: '/appointments', icon: Calendar, label: 'Appointments', show: isAdmin || isCoordinator || isReceptionist || isDentist },
+    { to: '/consent-forms', icon: ClipboardList, label: 'Consent Forms', show: isAdmin || isCoordinator || isReceptionist || isDentist },
   ];
 
   // Production links
@@ -134,6 +140,16 @@ export default function Sidebar({ patients, phases, plans, caseRequests, onClose
           <div className="p-3 space-y-1">
             {/* Core Links */}
             {coreLinks.filter(l => l.show).map(renderNavLink)}
+
+            {/* Clinical Links */}
+            {clinicalLinks.filter(l => l.show).length > 0 && (
+              <div className="pt-2 border-t border-border/30 mt-2">
+                <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider px-2">Clinical</span>
+                <div className="mt-1 space-y-0.5">
+                  {clinicalLinks.filter(l => l.show).map(renderNavLink)}
+                </div>
+              </div>
+            )}
 
             {/* Production Links */}
             {productionLinks.filter(l => l.show).length > 0 && (

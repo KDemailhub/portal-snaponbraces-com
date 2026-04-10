@@ -36,13 +36,14 @@ const ROLE_GROUPS: { label: string; roles: { value: AppRole; label: string; desc
       { value: 'user', label: 'User', desc: 'General external user' },
       { value: 'lab', label: 'Lab', desc: 'Partner lab access' },
       { value: 'clinic', label: 'Clinic', desc: 'Clinic staff access' },
-      { value: 'doctor', label: 'Doctor', desc: 'Treating doctor' },
+      { value: 'doctor', label: 'Doctor / Dentist', desc: 'Treating doctor/dentist' },
     ],
   },
   {
     label: 'Internal Staff',
     roles: [
       { value: 'coordinator', label: 'Coordinator', desc: 'Full operational access' },
+      { value: 'receptionist', label: 'Receptionist', desc: 'Appointments & front desk' },
       { value: 'customer_agent', label: 'Customer Agent', desc: 'Case & client management' },
       { value: 'accounts', label: 'Accounts', desc: 'Billing & finance' },
       { value: 'sales', label: 'Sales', desc: 'CRM & invoices (read)' },
@@ -62,6 +63,7 @@ const ROLE_GROUPS: { label: string; roles: { value: AppRole; label: string; desc
 const ROLE_COLORS: Record<string, string> = {
   admin: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400',
   coordinator: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400',
+  receptionist: 'bg-violet-100 text-violet-800 dark:bg-violet-900/30 dark:text-violet-400',
   production: 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400',
   designer: 'bg-pink-100 text-pink-800 dark:bg-pink-900/30 dark:text-pink-400',
   dispatch: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/30 dark:text-cyan-400',
@@ -135,7 +137,7 @@ export default function CreateUserDialog({ patients, onCreated }: CreateUserDial
   };
 
   // Internal staff roles don't need entity assignments (they get module access via role)
-  const isStaffRole = ['coordinator', 'production', 'designer', 'dispatch', 'accounts', 'sales', 'customer_agent', 'admin'].includes(selectedRole);
+  const isStaffRole = ['coordinator', 'receptionist', 'production', 'designer', 'dispatch', 'accounts', 'sales', 'customer_agent', 'admin'].includes(selectedRole);
 
   const handleCreate = async () => {
     if (!email || !password) return;
