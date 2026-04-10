@@ -48,6 +48,10 @@ import ProductionJobEntry from "./pages/ProductionJobEntry";
 import DispatchDashboard from "./pages/DispatchDashboard";
 import Inventory from "./pages/Inventory";
 import FinancialDashboard from "./pages/FinancialDashboard";
+import AppointmentCalendar from "./pages/AppointmentCalendar";
+import ClinicalNotes from "./pages/ClinicalNotes";
+import ConsentForms from "./pages/ConsentForms";
+import ProcedureExecution from "./pages/ProcedureExecution";
 
 const queryClient = new QueryClient();
 
@@ -231,6 +235,38 @@ const App = () => (
                         </ProtectedRoute>
                       } />
                       <Route path="notifications" element={<Notifications />} />
+                      <Route path="appointments" element={
+                        <ProtectedRoute
+                          allowedRoles={['admin', 'coordinator', 'receptionist', 'doctor']}
+                          moduleAccess={{ coordinator: 'full', receptionist: 'full', doctor: 'domain' }}
+                        >
+                          <AppointmentCalendar />
+                        </ProtectedRoute>
+                      } />
+                      <Route path="clinical-notes/:patientId" element={
+                        <ProtectedRoute
+                          allowedRoles={['admin', 'coordinator', 'doctor']}
+                          moduleAccess={{ coordinator: 'read', doctor: 'full' }}
+                        >
+                          <ClinicalNotes />
+                        </ProtectedRoute>
+                      } />
+                      <Route path="consent-forms" element={
+                        <ProtectedRoute
+                          allowedRoles={['admin', 'coordinator', 'receptionist', 'doctor']}
+                          moduleAccess={{ coordinator: 'read', receptionist: 'read', doctor: 'full' }}
+                        >
+                          <ConsentForms />
+                        </ProtectedRoute>
+                      } />
+                      <Route path="procedures/:patientId" element={
+                        <ProtectedRoute
+                          allowedRoles={['admin', 'coordinator', 'doctor']}
+                          moduleAccess={{ coordinator: 'read', doctor: 'full' }}
+                        >
+                          <ProcedureExecution />
+                        </ProtectedRoute>
+                      } />
                       <Route path="finance" element={
                         <ProtectedRoute
                           allowedRoles={['admin', 'accounts', 'coordinator']}
