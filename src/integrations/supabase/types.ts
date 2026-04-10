@@ -14,6 +14,60 @@ export type Database = {
   }
   public: {
     Tables: {
+      appointments: {
+        Row: {
+          appointment_date: string
+          created_at: string | null
+          created_by: string | null
+          duration_minutes: number | null
+          end_time: string | null
+          id: string
+          notes: string | null
+          patient_id: string
+          provider_id: string
+          room: string | null
+          start_time: string
+          status: string | null
+          treatment_plan_id: string | null
+          type: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          appointment_date: string
+          created_at?: string | null
+          created_by?: string | null
+          duration_minutes?: number | null
+          end_time?: string | null
+          id?: string
+          notes?: string | null
+          patient_id: string
+          provider_id: string
+          room?: string | null
+          start_time: string
+          status?: string | null
+          treatment_plan_id?: string | null
+          type?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          appointment_date?: string
+          created_at?: string | null
+          created_by?: string | null
+          duration_minutes?: number | null
+          end_time?: string | null
+          id?: string
+          notes?: string | null
+          patient_id?: string
+          provider_id?: string
+          room?: string | null
+          start_time?: string
+          status?: string | null
+          treatment_plan_id?: string | null
+          type?: string | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
       assets: {
         Row: {
           case_id: string | null
@@ -197,6 +251,87 @@ export type Database = {
         }
         Relationships: []
       }
+      clinical_codes: {
+        Row: {
+          category: string
+          code: string
+          description: string
+          id: string
+          is_common: boolean | null
+          subcategory: string | null
+        }
+        Insert: {
+          category?: string
+          code: string
+          description: string
+          id?: string
+          is_common?: boolean | null
+          subcategory?: string | null
+        }
+        Update: {
+          category?: string
+          code?: string
+          description?: string
+          id?: string
+          is_common?: boolean | null
+          subcategory?: string | null
+        }
+        Relationships: []
+      }
+      clinical_notes: {
+        Row: {
+          ai_generated: boolean | null
+          appointment_id: string | null
+          assessment: string | null
+          created_at: string | null
+          icd10_codes: Json | null
+          id: string
+          note_type: string | null
+          objective: string | null
+          patient_id: string
+          plan_text: string | null
+          provider_id: string
+          subjective: string | null
+          updated_at: string | null
+          vitals: Json | null
+          voice_recording_url: string | null
+        }
+        Insert: {
+          ai_generated?: boolean | null
+          appointment_id?: string | null
+          assessment?: string | null
+          created_at?: string | null
+          icd10_codes?: Json | null
+          id?: string
+          note_type?: string | null
+          objective?: string | null
+          patient_id: string
+          plan_text?: string | null
+          provider_id: string
+          subjective?: string | null
+          updated_at?: string | null
+          vitals?: Json | null
+          voice_recording_url?: string | null
+        }
+        Update: {
+          ai_generated?: boolean | null
+          appointment_id?: string | null
+          assessment?: string | null
+          created_at?: string | null
+          icd10_codes?: Json | null
+          id?: string
+          note_type?: string | null
+          objective?: string | null
+          patient_id?: string
+          plan_text?: string | null
+          provider_id?: string
+          subjective?: string | null
+          updated_at?: string | null
+          vitals?: Json | null
+          voice_recording_url?: string | null
+        }
+        Relationships: []
+      }
       communications: {
         Row: {
           attachments: Json | null
@@ -242,6 +377,90 @@ export type Database = {
           sender_name?: string | null
           subject?: string | null
           type?: string | null
+        }
+        Relationships: []
+      }
+      consent_templates: {
+        Row: {
+          body_html: string
+          category: string | null
+          created_at: string | null
+          fields: Json | null
+          id: string
+          is_active: boolean | null
+          name: string
+        }
+        Insert: {
+          body_html: string
+          category?: string | null
+          created_at?: string | null
+          fields?: Json | null
+          id?: string
+          is_active?: boolean | null
+          name: string
+        }
+        Update: {
+          body_html?: string
+          category?: string | null
+          created_at?: string | null
+          fields?: Json | null
+          id?: string
+          is_active?: boolean | null
+          name?: string
+        }
+        Relationships: []
+      }
+      dental_history: {
+        Row: {
+          brushing_frequency: string | null
+          chief_complaint: string | null
+          created_at: string | null
+          habits: string[] | null
+          id: string
+          last_dental_visit: string | null
+          notes: string | null
+          occlusion_class: string | null
+          oral_hygiene: string | null
+          patient_id: string
+          periodontal_status: string | null
+          previous_treatments: Json | null
+          radiograph_findings: string | null
+          tmj_assessment: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          brushing_frequency?: string | null
+          chief_complaint?: string | null
+          created_at?: string | null
+          habits?: string[] | null
+          id?: string
+          last_dental_visit?: string | null
+          notes?: string | null
+          occlusion_class?: string | null
+          oral_hygiene?: string | null
+          patient_id: string
+          periodontal_status?: string | null
+          previous_treatments?: Json | null
+          radiograph_findings?: string | null
+          tmj_assessment?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          brushing_frequency?: string | null
+          chief_complaint?: string | null
+          created_at?: string | null
+          habits?: string[] | null
+          id?: string
+          last_dental_visit?: string | null
+          notes?: string | null
+          occlusion_class?: string | null
+          oral_hygiene?: string | null
+          patient_id?: string
+          periodontal_status?: string | null
+          previous_treatments?: Json | null
+          radiograph_findings?: string | null
+          tmj_assessment?: string | null
+          updated_at?: string | null
         }
         Relationships: []
       }
@@ -628,6 +847,69 @@ export type Database = {
         }
         Relationships: []
       }
+      medical_history: {
+        Row: {
+          alcohol: string | null
+          allergies: string[] | null
+          blood_group: string | null
+          bp_diastolic: number | null
+          bp_systolic: number | null
+          conditions: string[] | null
+          created_at: string | null
+          diabetes_status: string | null
+          emergency_contact_name: string | null
+          emergency_contact_phone: string | null
+          id: string
+          medications: string[] | null
+          notes: string | null
+          patient_id: string
+          pregnancy_status: string | null
+          previous_surgeries: string | null
+          smoking: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          alcohol?: string | null
+          allergies?: string[] | null
+          blood_group?: string | null
+          bp_diastolic?: number | null
+          bp_systolic?: number | null
+          conditions?: string[] | null
+          created_at?: string | null
+          diabetes_status?: string | null
+          emergency_contact_name?: string | null
+          emergency_contact_phone?: string | null
+          id?: string
+          medications?: string[] | null
+          notes?: string | null
+          patient_id: string
+          pregnancy_status?: string | null
+          previous_surgeries?: string | null
+          smoking?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          alcohol?: string | null
+          allergies?: string[] | null
+          blood_group?: string | null
+          bp_diastolic?: number | null
+          bp_systolic?: number | null
+          conditions?: string[] | null
+          created_at?: string | null
+          diabetes_status?: string | null
+          emergency_contact_name?: string | null
+          emergency_contact_phone?: string | null
+          id?: string
+          medications?: string[] | null
+          notes?: string | null
+          patient_id?: string
+          pregnancy_status?: string | null
+          previous_surgeries?: string | null
+          smoking?: string | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
       notification_templates: {
         Row: {
           body_template: string
@@ -682,6 +964,42 @@ export type Database = {
           link?: string | null
           title?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      patient_consents: {
+        Row: {
+          created_at: string | null
+          generated_html: string | null
+          id: string
+          patient_id: string
+          procedure_id: string | null
+          signed_at: string | null
+          status: string | null
+          template_id: string
+          witness_name: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          generated_html?: string | null
+          id?: string
+          patient_id: string
+          procedure_id?: string | null
+          signed_at?: string | null
+          status?: string | null
+          template_id: string
+          witness_name?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          generated_html?: string | null
+          id?: string
+          patient_id?: string
+          procedure_id?: string | null
+          signed_at?: string | null
+          status?: string | null
+          template_id?: string
+          witness_name?: string | null
         }
         Relationships: []
       }
@@ -919,6 +1237,72 @@ export type Database = {
           unit?: string | null
           unit_price?: number | null
           user_id?: string | null
+        }
+        Relationships: []
+      }
+      procedure_records: {
+        Row: {
+          anesthesia_type: string | null
+          appointment_id: string | null
+          assistant_id: string | null
+          created_at: string | null
+          end_time: string | null
+          fee: number | null
+          id: string
+          invoice_id: string | null
+          materials_used: Json | null
+          notes: string | null
+          patient_id: string
+          procedure_code: string | null
+          procedure_name: string
+          provider_id: string | null
+          quadrant: string | null
+          start_time: string | null
+          status: string | null
+          surface: string | null
+          tooth_numbers: string[] | null
+        }
+        Insert: {
+          anesthesia_type?: string | null
+          appointment_id?: string | null
+          assistant_id?: string | null
+          created_at?: string | null
+          end_time?: string | null
+          fee?: number | null
+          id?: string
+          invoice_id?: string | null
+          materials_used?: Json | null
+          notes?: string | null
+          patient_id: string
+          procedure_code?: string | null
+          procedure_name: string
+          provider_id?: string | null
+          quadrant?: string | null
+          start_time?: string | null
+          status?: string | null
+          surface?: string | null
+          tooth_numbers?: string[] | null
+        }
+        Update: {
+          anesthesia_type?: string | null
+          appointment_id?: string | null
+          assistant_id?: string | null
+          created_at?: string | null
+          end_time?: string | null
+          fee?: number | null
+          id?: string
+          invoice_id?: string | null
+          materials_used?: Json | null
+          notes?: string | null
+          patient_id?: string
+          procedure_code?: string | null
+          procedure_name?: string
+          provider_id?: string | null
+          quadrant?: string | null
+          start_time?: string | null
+          status?: string | null
+          surface?: string | null
+          tooth_numbers?: string[] | null
         }
         Relationships: []
       }
