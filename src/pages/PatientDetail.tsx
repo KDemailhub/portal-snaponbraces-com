@@ -1142,6 +1142,38 @@ export default function PatientDetail() {
             }
           </TabsContent>
 
+          {/* ===== MEDICAL HISTORY ===== */}
+          <TabsContent value="medical" className="space-y-6">
+            {patient && <MedicalHistoryForm patientId={patient.id} />}
+          </TabsContent>
+
+          {/* ===== DENTAL HISTORY ===== */}
+          <TabsContent value="dental" className="space-y-6">
+            {patient && <DentalHistoryForm patientId={patient.id} />}
+          </TabsContent>
+
+          {/* ===== PROCEDURES ===== */}
+          <TabsContent value="procedures" className="space-y-6">
+            {patient && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-lg font-bold">Procedures</h2>
+                  <Button size="sm" variant="outline" onClick={() => navigate(`/procedures/${patient.id}`)}>
+                    <Syringe className="w-3 h-3 mr-1" /> Manage Procedures
+                  </Button>
+                </div>
+                <Button size="sm" variant="outline" onClick={() => navigate(`/clinical-notes/${patient.id}`)}>
+                  <Stethoscope className="w-3 h-3 mr-1" /> Clinical Notes
+                </Button>
+              </div>
+            )}
+          </TabsContent>
+
+          {/* ===== CONSENTS ===== */}
+          <TabsContent value="consents" className="space-y-6">
+            {patient && <PatientConsentsTab patientId={patient.id} patientName={patientName} doctorName={doctorName} patientAge={patientAge} />}
+          </TabsContent>
+
           {/* ===== TAB 2: ASSETS WITH PERMISSIONS ===== */}
           <TabsContent value="assets" className="space-y-6">
             <div className="flex items-center justify-between">
