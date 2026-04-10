@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { sendNotification } from '@/lib/notifications';
 import { useModuleAccess } from '@/hooks/useModuleAccess';
@@ -15,7 +15,7 @@ import { useRole } from '@/hooks/useRole';
 import { toast } from 'sonner';
 import { logAction } from '@/lib/audit';
 import { format } from 'date-fns';
-import { Package, Plus, AlertTriangle, ArrowDownCircle, ArrowUpCircle, RefreshCw } from 'lucide-react';
+import { Package, Plus, AlertTriangle, ArrowDownCircle, ArrowUpCircle, RefreshCw, Search, LayoutGrid, List, Download } from 'lucide-react';
 
 interface InventoryItem {
   id: string;
@@ -47,9 +47,10 @@ const CATEGORIES = ['material', 'consumable', 'tool', 'packaging', 'other'];
 
 export default function Inventory() {
   const { user } = useAuth();
-  const { isAdmin } = useRole();
+  const { isAdmin, isProduction, isCoordinator } = useRole();
   const { access } = useModuleAccess();
   const canEdit = isAdmin || access === 'full';
+  const canTransact = canEdit || isProduction || isCoordinator || access === 'domain';
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [transactions, setTransactions] = useState<InventoryTransaction[]>([]);
   const [loading, setLoading] = useState(true);
@@ -58,6 +59,12 @@ export default function Inventory() {
   const [editItem, setEditItem] = useState<InventoryItem | null>(null);
   const [form, setForm] = useState({ name: '', category: 'material', unit: 'pcs', current_stock: 0, min_stock: 0, cost_per_unit: 0, supplier: '', notes: '' });
   const [txForm, setTxForm] = useState({ item_id: '', qty: 0, transaction_type: 'restock', notes: '' });
+
+  // Search, sort, view mode
+  const [search, setSearch] = useState('');
+  const [sortBy, setSortBy] = useState<string>('name');
+  const [filterCat, setFilterCat] = useState<string>('all');
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
 
   const fetchData = async () => {
     const [{ data: itemsData }, { data: txData }] = await Promise.all([
@@ -75,6 +82,24 @@ export default function Inventory() {
 
   useEffect(() => { fetchData(); }, []);
 
+  const filteredItems = useMemo(() => {
+    let result = items.filter(i => {
+      if (search && !i.name.toLowerCase().includes(search.toLowerCase()) && !(i.supplier || '').toLowerCase().includes(search.toLowerCase())) return false;
+      if (filterCat !== 'all' && i.category !== filterCat) return false;
+      return true;
+    });
+    result.sort((a, b) => {
+      if (sortBy === 'name') return a.name.localeCompare(b.name);
+      if (sortBy === 'stock') return a.current_stock - b.current_stock;
+      if (sortBy === 'cost') return (b.cost_per_unit * b.current_stock) - (a.cost_per_unit * a.current_stock);
+      if (sortBy === 'category') return a.category.localeCompare(b.category);
+      return 0;
+    });
+    return result;
+  }, [items, search, sortBy, filterCat]);
+
+  const stockValue = useMemo(() => items.reduce((s, i) => s + (i.current_stock * i.cost_per_unit), 0), [items]);
+
   const openAdd = () => {
     setEditItem(null);
     setForm({ name: '', category: 'material', unit: 'pcs', current_stock: 0, min_stock: 0, cost_per_unit: 0, supplier: '', notes: '' });
@@ -82,6 +107,7 @@ export default function Inventory() {
   };
 
   const openEdit = (item: InventoryItem) => {
+    if (!canEdit) return;
     setEditItem(item);
     setForm({ name: item.name, category: item.category, unit: item.unit, current_stock: item.current_stock, min_stock: item.min_stock, cost_per_unit: item.cost_per_unit, supplier: item.supplier || '', notes: item.notes || '' });
     setDialogOpen(true);
@@ -120,13 +146,11 @@ export default function Inventory() {
     });
     if (error) { toast.error('Failed: ' + error.message); return; }
 
-    // Update stock
     const item = items.find(i => i.id === txForm.item_id);
     if (item) {
       const delta = txForm.transaction_type === 'use' ? -txForm.qty : txForm.qty;
       await supabase.from('inventory_items').update({ current_stock: item.current_stock + delta }).eq('id', item.id);
       if (user) await logAction({ action: `Inventory ${txForm.transaction_type === 'use' ? 'Usage' : 'Restock'}`, target_type: 'inventory_transaction', target_id: item.id, target_name: item.name, user_id: user.id, user_name: user.email || '', details: `${txForm.transaction_type}: ${txForm.qty} ${item.unit}`, old_value: item.current_stock, new_value: item.current_stock + delta });
-      // Low stock alert
       const newStock = item.current_stock + delta;
       if (newStock <= item.min_stock && item.current_stock > item.min_stock) {
         await sendNotification({
@@ -144,37 +168,63 @@ export default function Inventory() {
     fetchData();
   };
 
+  const exportCSV = () => {
+    const headers = ['Name', 'Category', 'Unit', 'Stock', 'Min Stock', 'Cost/Unit', 'Supplier', 'Value'];
+    const rows = filteredItems.map(i => [i.name, i.category, i.unit, i.current_stock, i.min_stock, i.cost_per_unit, i.supplier || '', (i.current_stock * i.cost_per_unit).toFixed(2)]);
+    const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `inventory-${format(new Date(), 'yyyy-MM-dd')}.csv`; a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const lowStockItems = items.filter(i => i.current_stock <= i.min_stock);
 
   if (loading) return <div className="p-6 flex items-center justify-center min-h-[50vh]"><div className="animate-pulse text-muted-foreground">Loading inventory...</div></div>;
 
   return (
     <div className="p-4 md:p-6 space-y-6 max-w-7xl mx-auto">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
           <h1 className="text-2xl font-bold">Inventory</h1>
           <p className="text-sm text-muted-foreground">Material and supply management</p>
         </div>
-        {canEdit && (
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => openTransaction('use')}><ArrowDownCircle className="h-4 w-4 mr-2" /> Use</Button>
-            <Button variant="outline" onClick={() => openTransaction('restock')}><ArrowUpCircle className="h-4 w-4 mr-2" /> Restock</Button>
-            <Button onClick={openAdd}><Plus className="h-4 w-4 mr-2" /> Add Item</Button>
-          </div>
-        )}
+        <div className="flex gap-2 flex-wrap">
+          {canTransact && (
+            <>
+              <Button variant="outline" size="sm" onClick={() => openTransaction('use')}><ArrowDownCircle className="h-4 w-4 mr-1" /> Use</Button>
+              <Button variant="outline" size="sm" onClick={() => openTransaction('restock')}><ArrowUpCircle className="h-4 w-4 mr-1" /> Restock</Button>
+            </>
+          )}
+          {canEdit && <Button size="sm" onClick={openAdd}><Plus className="h-4 w-4 mr-1" /> Add Item</Button>}
+          <Button variant="outline" size="sm" onClick={exportCSV}><Download className="h-4 w-4 mr-1" /> CSV</Button>
+        </div>
       </div>
 
-      {lowStockItems.length > 0 && (
-        <Card className="border-destructive/50">
+      {/* Stock Value + Low Stock */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Card>
           <CardContent className="p-4 flex items-center gap-3">
-            <AlertTriangle className="h-5 w-5 text-destructive" />
+            <div className="p-2 rounded-lg bg-primary/10"><Package className="h-5 w-5 text-primary" /></div>
             <div>
-              <p className="text-sm font-medium text-destructive">Low Stock Alert</p>
-              <p className="text-xs text-muted-foreground">{lowStockItems.map(i => i.name).join(', ')}</p>
+              <p className="text-2xl font-bold">₹{stockValue.toLocaleString()}</p>
+              <p className="text-xs text-muted-foreground">Total Stock Value</p>
             </div>
           </CardContent>
         </Card>
-      )}
+        {lowStockItems.length > 0 && (
+          <Card className="border-destructive/50">
+            <CardContent className="p-4 flex items-center gap-3">
+              <AlertTriangle className="h-5 w-5 text-destructive" />
+              <div>
+                <p className="text-sm font-medium text-destructive">Low Stock Alert ({lowStockItems.length})</p>
+                <p className="text-xs text-muted-foreground truncate">{lowStockItems.map(i => i.name).join(', ')}</p>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+      </div>
 
       <Tabs defaultValue="catalog">
         <TabsList>
@@ -183,30 +233,88 @@ export default function Inventory() {
         </TabsList>
 
         <TabsContent value="catalog">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {items.map(item => (
-              <Card key={item.id} className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => isAdmin && openEdit(item)}>
-                <CardContent className="p-4 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="font-medium text-sm">{item.name}</span>
-                    <Badge variant="outline" className="text-[10px]">{item.category}</Badge>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className={`text-2xl font-bold ${item.current_stock <= item.min_stock ? 'text-destructive' : ''}`}>
-                      {item.current_stock}
-                    </span>
-                    <span className="text-xs text-muted-foreground">{item.unit}</span>
-                  </div>
-                  <div className="flex justify-between text-xs text-muted-foreground">
-                    <span>Min: {item.min_stock}</span>
-                    <span>₹{item.cost_per_unit}/{item.unit}</span>
-                  </div>
-                  {item.supplier && <p className="text-xs text-muted-foreground truncate">Supplier: {item.supplier}</p>}
-                </CardContent>
-              </Card>
-            ))}
-            {items.length === 0 && <p className="text-sm text-muted-foreground col-span-3 text-center py-8">No inventory items yet.</p>}
+          {/* Search, Sort, Filter, View Toggle */}
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 mb-4">
+            <div className="relative flex-1 max-w-sm">
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input placeholder="Search items..." className="pl-9 h-9" value={search} onChange={e => setSearch(e.target.value)} />
+            </div>
+            <Select value={filterCat} onValueChange={setFilterCat}>
+              <SelectTrigger className="w-32 h-9 text-xs"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Categories</SelectItem>
+                {CATEGORIES.map(c => <SelectItem key={c} value={c} className="capitalize">{c}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={sortBy} onValueChange={setSortBy}>
+              <SelectTrigger className="w-28 h-9 text-xs"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="name">Name</SelectItem>
+                <SelectItem value="stock">Stock</SelectItem>
+                <SelectItem value="cost">Value</SelectItem>
+                <SelectItem value="category">Category</SelectItem>
+              </SelectContent>
+            </Select>
+            <div className="flex border rounded-md overflow-hidden">
+              <Button variant={viewMode === 'grid' ? 'secondary' : 'ghost'} size="icon" className="h-9 w-9 rounded-none" onClick={() => setViewMode('grid')}>
+                <LayoutGrid className="h-4 w-4" />
+              </Button>
+              <Button variant={viewMode === 'list' ? 'secondary' : 'ghost'} size="icon" className="h-9 w-9 rounded-none" onClick={() => setViewMode('list')}>
+                <List className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
+
+          {viewMode === 'grid' ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredItems.map(item => (
+                <Card key={item.id} className={`cursor-pointer hover:shadow-md transition-shadow ${canEdit ? '' : 'cursor-default'}`} onClick={() => openEdit(item)}>
+                  <CardContent className="p-4 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium text-sm">{item.name}</span>
+                      <Badge variant="outline" className="text-[10px]">{item.category}</Badge>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className={`text-2xl font-bold ${item.current_stock <= item.min_stock ? 'text-destructive' : ''}`}>
+                        {item.current_stock}
+                      </span>
+                      <span className="text-xs text-muted-foreground">{item.unit}</span>
+                    </div>
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span>Min: {item.min_stock}</span>
+                      <span>₹{item.cost_per_unit}/{item.unit}</span>
+                    </div>
+                    {item.supplier && <p className="text-xs text-muted-foreground truncate">Supplier: {item.supplier}</p>}
+                  </CardContent>
+                </Card>
+              ))}
+              {filteredItems.length === 0 && <p className="text-sm text-muted-foreground col-span-3 text-center py-8">No items found.</p>}
+            </div>
+          ) : (
+            <Card>
+              <CardContent className="p-0">
+                <div className="divide-y">
+                  {filteredItems.map(item => (
+                    <div key={item.id} className={`flex items-center gap-3 p-3 hover:bg-muted/50 transition-colors ${canEdit ? 'cursor-pointer' : ''}`} onClick={() => openEdit(item)}>
+                      <Package className="h-4 w-4 text-muted-foreground shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-medium">{item.name}</span>
+                          <Badge variant="outline" className="text-[10px]">{item.category}</Badge>
+                        </div>
+                        {item.supplier && <p className="text-xs text-muted-foreground">Supplier: {item.supplier}</p>}
+                      </div>
+                      <div className="text-right shrink-0">
+                        <span className={`text-sm font-bold ${item.current_stock <= item.min_stock ? 'text-destructive' : ''}`}>{item.current_stock} {item.unit}</span>
+                        <p className="text-[10px] text-muted-foreground">₹{(item.current_stock * item.cost_per_unit).toLocaleString()}</p>
+                      </div>
+                    </div>
+                  ))}
+                  {filteredItems.length === 0 && <p className="text-sm text-muted-foreground text-center py-8">No items found.</p>}
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </TabsContent>
 
         <TabsContent value="transactions">

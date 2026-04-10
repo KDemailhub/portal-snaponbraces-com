@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { supabase } from '@/integrations/supabase/client';
@@ -10,7 +11,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { useModuleAccess } from '@/hooks/useModuleAccess';
 import { format } from 'date-fns';
-import { ArrowLeft, Package, Clock, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, Package, Clock, AlertTriangle, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { logAction } from '@/lib/audit';
 import { sendNotification } from '@/lib/notifications';
@@ -63,6 +64,7 @@ export default function ProductionPipeline() {
   const [loading, setLoading] = useState(true);
   const [filterPriority, setFilterPriority] = useState<string>('all');
   const [filterType, setFilterType] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Transition dialog state
   const [transitionDialog, setTransitionDialog] = useState<{
@@ -207,11 +209,17 @@ export default function ProductionPipeline() {
     fetchJobs();
   };
 
-  const filteredJobs = jobs.filter(j => {
+  const filteredJobs = useMemo(() => jobs.filter(j => {
     if (filterPriority !== 'all' && j.priority !== filterPriority) return false;
     if (filterType !== 'all' && j.job_type !== filterType) return false;
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      const name = getJobDisplayName(j).toLowerCase();
+      const did = (j.display_id || '').toLowerCase();
+      if (!name.includes(q) && !did.includes(q)) return false;
+    }
     return true;
-  });
+  }), [jobs, filterPriority, filterType, searchQuery]);
 
   if (loading) {
     return (
