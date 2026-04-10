@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Search, ChevronRight, PanelLeftClose, PanelLeftOpen, LayoutGrid, X, FilePlus, Archive, Settings as SettingsIcon, Bell, User, History, CreditCard, UserCog, Columns3, LogOut, MessageSquare, FolderOpen, Inbox, Briefcase, FileText, Receipt, DollarSign, Contact, Factory, Truck, Palette, Package } from 'lucide-react';
+import { Search, ChevronRight, PanelLeftClose, PanelLeftOpen, LayoutGrid, X, FilePlus, Archive, Settings as SettingsIcon, Bell, User, History, CreditCard, UserCog, Columns3, LogOut, MessageSquare, FolderOpen, Inbox, Briefcase, FileText, Receipt, DollarSign, Contact, Factory, Truck, Palette, Package, BarChart3 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
@@ -68,12 +68,13 @@ export default function Sidebar({ patients, phases, plans, caseRequests, onClose
   // Core navigation links
   const coreLinks = [
     { to: '/', icon: LayoutGrid, label: 'Dashboard', show: true },
-    { to: '/kanban', icon: Columns3, label: 'Kanban Board', show: isAdmin || isCoordinator || isCustomerAgent },
+    { to: '/kanban', icon: Columns3, label: 'Kanban Board', show: isAdmin || isCoordinator || isCustomerAgent || isSales },
     { to: '/messages', icon: MessageSquare, label: 'Messages', show: true },
     { to: '/notifications', icon: Bell, label: 'Notifications', show: true },
     { to: '/profile', icon: User, label: 'My Profile', show: true },
     { to: '/assets', icon: FolderOpen, label: 'Global Assets', show: isAdmin || isDesigner || isCoordinator },
-    { to: '/audit-logs', icon: History, label: 'Activity Logs', show: isAdmin },
+    { to: '/crm', icon: Contact, label: 'CRM Hub', show: isAdmin || isSales || isCustomerAgent || isCoordinator },
+    { to: '/audit-logs', icon: History, label: 'Activity Logs', show: isAdmin || isStaff },
   ];
 
   // Production links
@@ -85,7 +86,6 @@ export default function Sidebar({ patients, phases, plans, caseRequests, onClose
   ];
 
   const adminLinks = [
-    { to: '/crm', icon: Contact, label: 'CRM Hub', show: isAdmin },
     { to: '/team', icon: UserCog, label: 'Team', show: isAdmin },
     { to: '/settings', icon: SettingsIcon, label: 'Settings', show: isAdmin },
     { to: '/archives', icon: Archive, label: 'Archives', show: isAdmin },
@@ -162,6 +162,7 @@ export default function Sidebar({ patients, phases, plans, caseRequests, onClose
                   {renderNavLink({ to: '/billing', icon: FileText, label: 'Invoices' })}
                   {renderNavLink({ to: '/billing/expenses', icon: DollarSign, label: 'Expenses' })}
                   {renderNavLink({ to: '/billing/receipts', icon: Receipt, label: 'Receipts' })}
+                  {(isAdmin || isAccounts || isCoordinator) && renderNavLink({ to: '/finance', icon: BarChart3, label: 'Financial Ledger' })}
                 </div>
               )}
             </div>
