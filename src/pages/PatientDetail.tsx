@@ -26,8 +26,11 @@ import {
   ArrowLeft, Plus,
   Edit, Trash2, Copy, Share2, Save, FileText, MessageSquare, Users,
   CreditCard, History, ImageIcon, Download, ExternalLink, Clock,
-  Briefcase, Receipt, Paperclip, CalendarDays, CheckCircle, XCircle, Factory } from
+  Briefcase, Receipt, Paperclip, CalendarDays, CheckCircle, XCircle, Factory,
+  HeartPulse, Stethoscope, ClipboardList, Syringe } from
 'lucide-react';
+import MedicalHistoryForm from '@/components/MedicalHistoryForm';
+import DentalHistoryForm from '@/components/DentalHistoryForm';
 import { formatDistanceToNow } from 'date-fns';
 import SnaponLogo from '@/components/SnaponLogo';
 import { logAction } from '@/lib/audit';
@@ -757,29 +760,43 @@ export default function PatientDetail() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-4 md:grid-cols-7 mb-6">
-            <TabsTrigger value="workbench" className="gap-1.5 text-xs sm:text-sm">
-              <FileText className="w-3 h-3 sm:w-4 sm:h-4" /> Workbench
-            </TabsTrigger>
-            <TabsTrigger value="assets" className="gap-1.5 text-xs sm:text-sm">
-              <ImageIcon className="w-3 h-3 sm:w-4 sm:h-4" /> Assets
-            </TabsTrigger>
-            <TabsTrigger value="communication" className="gap-1.5 text-xs sm:text-sm">
-              <MessageSquare className="w-3 h-3 sm:w-4 sm:h-4" /> Chat
-            </TabsTrigger>
-            <TabsTrigger value="tasks" className="gap-1.5 text-xs sm:text-sm">
-              <Briefcase className="w-3 h-3 sm:w-4 sm:h-4" /> Tasks
-            </TabsTrigger>
-            <TabsTrigger value="production" className="gap-1.5 text-xs sm:text-sm">
-              <Factory className="w-3 h-3 sm:w-4 sm:h-4" /> Production
-            </TabsTrigger>
-            <TabsTrigger value="timeline" className="gap-1.5 text-xs sm:text-sm">
-              <History className="w-3 h-3 sm:w-4 sm:h-4" /> Timeline
-            </TabsTrigger>
-            <TabsTrigger value="billing" className="gap-1.5 text-xs sm:text-sm">
-              <CreditCard className="w-3 h-3 sm:w-4 sm:h-4" /> Billing
-            </TabsTrigger>
-          </TabsList>
+          <div className="overflow-x-auto mb-6">
+            <TabsList className="inline-flex w-auto min-w-full md:grid md:grid-cols-11">
+              <TabsTrigger value="workbench" className="gap-1.5 text-xs sm:text-sm">
+                <FileText className="w-3 h-3 sm:w-4 sm:h-4" /> Workbench
+              </TabsTrigger>
+              <TabsTrigger value="medical" className="gap-1.5 text-xs sm:text-sm">
+                <HeartPulse className="w-3 h-3 sm:w-4 sm:h-4" /> Medical
+              </TabsTrigger>
+              <TabsTrigger value="dental" className="gap-1.5 text-xs sm:text-sm">
+                <Stethoscope className="w-3 h-3 sm:w-4 sm:h-4" /> Dental
+              </TabsTrigger>
+              <TabsTrigger value="procedures" className="gap-1.5 text-xs sm:text-sm">
+                <Syringe className="w-3 h-3 sm:w-4 sm:h-4" /> Procedures
+              </TabsTrigger>
+              <TabsTrigger value="consents" className="gap-1.5 text-xs sm:text-sm">
+                <ClipboardList className="w-3 h-3 sm:w-4 sm:h-4" /> Consents
+              </TabsTrigger>
+              <TabsTrigger value="assets" className="gap-1.5 text-xs sm:text-sm">
+                <ImageIcon className="w-3 h-3 sm:w-4 sm:h-4" /> Assets
+              </TabsTrigger>
+              <TabsTrigger value="communication" className="gap-1.5 text-xs sm:text-sm">
+                <MessageSquare className="w-3 h-3 sm:w-4 sm:h-4" /> Chat
+              </TabsTrigger>
+              <TabsTrigger value="tasks" className="gap-1.5 text-xs sm:text-sm">
+                <Briefcase className="w-3 h-3 sm:w-4 sm:h-4" /> Tasks
+              </TabsTrigger>
+              <TabsTrigger value="production" className="gap-1.5 text-xs sm:text-sm">
+                <Factory className="w-3 h-3 sm:w-4 sm:h-4" /> Production
+              </TabsTrigger>
+              <TabsTrigger value="timeline" className="gap-1.5 text-xs sm:text-sm">
+                <History className="w-3 h-3 sm:w-4 sm:h-4" /> Timeline
+              </TabsTrigger>
+              <TabsTrigger value="billing" className="gap-1.5 text-xs sm:text-sm">
+                <CreditCard className="w-3 h-3 sm:w-4 sm:h-4" /> Billing
+              </TabsTrigger>
+            </TabsList>
+          </div>
 
           {/* ===== TAB 1: TREATMENT WORKBENCH ===== */}
           <TabsContent value="workbench" className="space-y-6">
