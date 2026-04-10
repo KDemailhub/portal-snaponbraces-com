@@ -243,7 +243,7 @@ export default function ProductionDashboard() {
         </CardHeader>
         <CardContent className="p-0">
           <div className="divide-y">
-            {jobs.slice(0, 20).map(job => (
+            {displayJobs.slice(0, 20).map(job => (
               <div key={job.id} className="flex items-center gap-3 p-4 hover:bg-muted/50 cursor-pointer transition-colors"
                 onClick={() => navigate(`/production/${job.id}`)}>
                 <Package className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -288,9 +288,9 @@ export default function ProductionDashboard() {
                 </div>
               </div>
             ))}
-            {jobs.length === 0 && (
+            {displayJobs.length === 0 && (
               <div className="p-8 text-center text-sm text-muted-foreground">
-                No production jobs yet. Create your first job to get started.
+                {searchQuery ? 'No jobs match your search.' : 'No production jobs yet. Create your first job to get started.'}
               </div>
             )}
           </div>
