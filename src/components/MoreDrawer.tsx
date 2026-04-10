@@ -76,6 +76,21 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
           </Button>
         </div>
 
+        {/* Clinical */}
+        {showClinical && (
+          <>
+            <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider px-1 mb-1">Clinical</p>
+            <div className="space-y-0.5 mb-3">
+              <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/appointments')}>
+                <Calendar className="h-4 w-4 text-primary" /> Appointments
+              </Button>
+              <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/consent-forms')}>
+                <ClipboardList className="h-4 w-4 text-primary" /> Consent Forms
+              </Button>
+            </div>
+          </>
+        )}
+
         {/* Production */}
         {showProduction && (
           <>
