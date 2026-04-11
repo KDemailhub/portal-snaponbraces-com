@@ -296,6 +296,12 @@ export default function PatientDetail() {
   const [activePhaseId, setActivePhaseId] = useState<string>('');
   const [activePlanId, setActivePlanId] = useState<string>('');
   const [planSubTab, setPlanSubTab] = useState<string>('details');
+  // Findings → Plan workflow state
+  const [clinicalFindings, setClinicalFindings] = useState<any[]>([]);
+  const [selectedFindingIds, setSelectedFindingIds] = useState<string[]>([]);
+  const [autoShowPlanForm, setAutoShowPlanForm] = useState(false);
+  // Pending unbilled procedures for billing tab
+  const [unbilledProcedures, setUnbilledProcedures] = useState<any[]>([]);
 
   // Billing & Logs
   const [invoices, setInvoices] = useState<InvoiceRow[]>([]);
