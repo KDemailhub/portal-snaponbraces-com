@@ -262,7 +262,7 @@ export default function PatientDetail() {
   const { id } = useParams();
   const isNew = id === 'new';
   const { user } = useAuth();
-  const { isAdmin, isPatient, isReceptionist, isDoctor, isCoordinator, isAccounts, loading: roleLoading } = useRole();
+  const { isAdmin, isPatient, isReceptionist, isDoctor, isCoordinator, isAccounts, isDesigner, loading: roleLoading } = useRole();
   const { filterEntities: scopeFilterEntities } = useUserScope();
   const navigate = useNavigate();
 
@@ -1331,7 +1331,7 @@ export default function PatientDetail() {
                 {/* Step 3: Consent (after plan finalization) */}
                 <ConsentFormEditor patientId={patient.id} patientName={patientName} doctorName={doctorName} patientAge={patientAge} />
                 {/* Step 4: Procedure Execution */}
-                <ProcedureExecutionInline patientId={patient.id} patientName={patientName} onBillingUpdate={() => loadUnbilledProcedures(patient.id)} />
+                <ProcedureExecutionInline patientId={patient.id} patientName={patientName} />
               </div>
             )}
           </TabsContent>
