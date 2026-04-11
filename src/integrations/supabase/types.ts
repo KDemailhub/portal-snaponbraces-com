@@ -17,6 +17,8 @@ export type Database = {
       appointments: {
         Row: {
           appointment_date: string
+          checked_in_at: string | null
+          checked_in_by: string | null
           created_at: string | null
           created_by: string | null
           duration_minutes: number | null
@@ -37,6 +39,8 @@ export type Database = {
         }
         Insert: {
           appointment_date: string
+          checked_in_at?: string | null
+          checked_in_by?: string | null
           created_at?: string | null
           created_by?: string | null
           duration_minutes?: number | null
@@ -57,6 +61,8 @@ export type Database = {
         }
         Update: {
           appointment_date?: string
+          checked_in_at?: string | null
+          checked_in_by?: string | null
           created_at?: string | null
           created_by?: string | null
           duration_minutes?: number | null
