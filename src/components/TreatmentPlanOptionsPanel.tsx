@@ -1,0 +1,262 @@
+import { useState, useEffect } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Plus, CheckCircle, XCircle, Trash2 } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/hooks/useAuth';
+import { useRole } from '@/hooks/useRole';
+import { toast } from 'sonner';
+import { format } from 'date-fns';
+import EditHistoryPopover from './EditHistoryPopover';
+
+interface ProcedureItem {
+  procedure_name: string;
+  code: string;
+  tooth_numbers: string[];
+  fee: number;
+  units: number;
+}
+
+interface PlanOption {
+  id: string;
+  patient_id: string;
+  finding_ids: string[];
+  option_name: string;
+  description: string | null;
+  procedures: ProcedureItem[];
+  total_estimate: number;
+  status: string;
+  finalized_at: string | null;
+  finalized_by: string | null;
+  created_at: string;
+  created_by: string | null;
+  creator_name?: string;
+}
+
+interface TreatmentPlanOptionsPanelProps {
+  patientId: string;
+  findingIds?: string[];
+  onPlanFinalized?: (planOption: PlanOption) => void;
+}
+
+export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], onPlanFinalized }: TreatmentPlanOptionsPanelProps) {
+  const { user } = useAuth();
+  const { isAdmin } = useRole();
+  const [options, setOptions] = useState<PlanOption[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showForm, setShowForm] = useState(false);
+
+  // Form
+  const [optionName, setOptionName] = useState('');
+  const [procedures, setProcedures] = useState<ProcedureItem[]>([{ procedure_name: '', code: '', tooth_numbers: [], fee: 0, units: 1 }]);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => { loadOptions(); }, [patientId]);
+
+  const loadOptions = async () => {
+    const { data } = await supabase.from('treatment_plan_options')
+      .select('*')
+      .eq('patient_id', patientId)
+      .order('created_at', { ascending: false });
+    if (data) {
+      const userIds = [...new Set(data.map(d => d.created_by).filter(Boolean))] as string[];
+      let nameMap: Record<string, string> = {};
+      if (userIds.length > 0) {
+        const { data: profiles } = await supabase.from('profiles').select('user_id, display_name').in('user_id', userIds);
+        profiles?.forEach(p => { nameMap[p.user_id] = p.display_name || 'Unknown'; });
+      }
+      setOptions(data.map(d => ({
+        ...d,
+        finding_ids: (d.finding_ids as string[]) || [],
+        procedures: (d.procedures as ProcedureItem[]) || [],
+        creator_name: d.created_by ? nameMap[d.created_by] || 'Unknown' : 'Unknown',
+      })));
+    }
+    setLoading(false);
+  };
+
+  const addProcedureRow = () => {
+    setProcedures(prev => [...prev, { procedure_name: '', code: '', tooth_numbers: [], fee: 0, units: 1 }]);
+  };
+
+  const updateProcedure = (idx: number, field: keyof ProcedureItem, value: any) => {
+    setProcedures(prev => prev.map((p, i) => i === idx ? { ...p, [field]: value } : p));
+  };
+
+  const removeProcedure = (idx: number) => {
+    setProcedures(prev => prev.filter((_, i) => i !== idx));
+  };
+
+  const totalEstimate = procedures.reduce((s, p) => s + (p.fee * p.units), 0);
+
+  const saveOption = async () => {
+    if (!user || !optionName.trim()) { toast.error('Give the plan option a name'); return; }
+    if (procedures.filter(p => p.procedure_name.trim()).length === 0) { toast.error('Add at least one procedure'); return; }
+    setSaving(true);
+    const validProcedures = procedures.filter(p => p.procedure_name.trim());
+    const { data, error } = await supabase.from('treatment_plan_options').insert({
+      patient_id: patientId,
+      finding_ids: findingIds,
+      option_name: optionName.trim(),
+      procedures: validProcedures as any,
+      total_estimate: totalEstimate,
+      status: 'proposed',
+      created_by: user.id,
+    }).select().single();
+    if (error) toast.error('Failed to save');
+    else {
+      toast.success('Treatment plan option created');
+      setShowForm(false);
+      setOptionName('');
+      setProcedures([{ procedure_name: '', code: '', tooth_numbers: [], fee: 0, units: 1 }]);
+      loadOptions();
+    }
+    setSaving(false);
+  };
+
+  const finalizePlan = async (optionId: string) => {
+    if (!user) return;
+    // Finalize this option, reject others
+    const { error } = await supabase.from('treatment_plan_options').update({
+      status: 'finalized', finalized_at: new Date().toISOString(), finalized_by: user.id, updated_by: user.id
+    }).eq('id', optionId);
+    if (error) { toast.error('Failed to finalize'); return; }
+
+    // Reject other proposed options
+    const otherIds = options.filter(o => o.id !== optionId && o.status === 'proposed').map(o => o.id);
+    if (otherIds.length > 0) {
+      await supabase.from('treatment_plan_options').update({ status: 'rejected', updated_by: user.id }).in('id', otherIds);
+    }
+
+    // Create procedure_records for the finalized plan
+    const finalizedOpt = options.find(o => o.id === optionId);
+    if (finalizedOpt) {
+      const procRecords = finalizedOpt.procedures.filter(p => p.procedure_name).map(p => ({
+        patient_id: patientId,
+        procedure_name: p.procedure_name,
+        procedure_code: p.code || null,
+        tooth_numbers: p.tooth_numbers || [],
+        fee: p.fee * p.units,
+        status: 'planned',
+        treatment_option_id: optionId,
+        provider_id: user.id,
+        billing_status: 'unbilled',
+      }));
+      if (procRecords.length > 0) {
+        await supabase.from('procedure_records').insert(procRecords);
+      }
+      onPlanFinalized?.(finalizedOpt);
+    }
+
+    toast.success('Treatment plan finalized — procedures created');
+    loadOptions();
+  };
+
+  const deleteOption = async (id: string) => {
+    if (!confirm('Delete this plan option?')) return;
+    await supabase.from('treatment_plan_options').delete().eq('id', id);
+    setOptions(prev => prev.filter(o => o.id !== id));
+    toast.success('Deleted');
+  };
+
+  const statusColor = (s: string) => s === 'finalized' ? 'bg-green-500/10 text-green-700' : s === 'rejected' ? 'bg-destructive/10 text-destructive' : 'bg-blue-500/10 text-blue-700';
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-sm">Treatment Plan Options</CardTitle>
+          <Button size="sm" variant="outline" onClick={() => setShowForm(!showForm)} className="gap-1 text-xs">
+            <Plus className="w-3 h-3" /> New Option
+          </Button>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {showForm && (
+          <Card className="border-primary/20 bg-primary/5 p-4 space-y-3">
+            <Input className="h-8 text-xs" placeholder="Plan option name (e.g. Option A - Conservative)" value={optionName} onChange={e => setOptionName(e.target.value)} />
+            <div className="space-y-2">
+              <p className="text-xs font-medium">Procedures</p>
+              {procedures.map((p, idx) => (
+                <div key={idx} className="grid grid-cols-12 gap-1 items-center">
+                  <Input className="col-span-4 h-7 text-xs" placeholder="Procedure name" value={p.procedure_name} onChange={e => updateProcedure(idx, 'procedure_name', e.target.value)} />
+                  <Input className="col-span-2 h-7 text-xs" placeholder="Code" value={p.code} onChange={e => updateProcedure(idx, 'code', e.target.value)} />
+                  <Input className="col-span-2 h-7 text-xs" type="number" placeholder="Fee" value={p.fee || ''} onChange={e => updateProcedure(idx, 'fee', parseFloat(e.target.value) || 0)} />
+                  <Input className="col-span-2 h-7 text-xs" type="number" placeholder="Units" value={p.units || ''} onChange={e => updateProcedure(idx, 'units', parseInt(e.target.value) || 1)} />
+                  <div className="col-span-1 text-right text-[10px] font-medium">₹{(p.fee * p.units).toLocaleString()}</div>
+                  <Button variant="ghost" size="icon" className="col-span-1 h-6 w-6" onClick={() => removeProcedure(idx)}>
+                    <Trash2 className="w-2.5 h-2.5" />
+                  </Button>
+                </div>
+              ))}
+              <Button size="sm" variant="ghost" className="text-xs h-6" onClick={addProcedureRow}>
+                <Plus className="w-2.5 h-2.5 mr-1" /> Add Procedure
+              </Button>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-semibold">Total: ₹{totalEstimate.toLocaleString()}</span>
+              <div className="flex gap-2">
+                <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setShowForm(false)}>Cancel</Button>
+                <Button size="sm" className="h-7 text-xs" onClick={saveOption} disabled={saving}>{saving ? 'Saving...' : 'Save Option'}</Button>
+              </div>
+            </div>
+          </Card>
+        )}
+
+        {loading ? (
+          <p className="text-xs text-muted-foreground animate-pulse">Loading plan options...</p>
+        ) : options.length === 0 ? (
+          <p className="text-xs text-muted-foreground text-center py-4">No treatment plan options yet. Create one based on clinical findings.</p>
+        ) : (
+          <div className="space-y-3">
+            {options.map(opt => (
+              <Card key={opt.id} className={`p-3 ${opt.status === 'rejected' ? 'opacity-50' : ''}`}>
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium text-sm">{opt.option_name}</span>
+                    <Badge className={`text-[9px] ${statusColor(opt.status)}`}>{opt.status}</Badge>
+                    <EditHistoryPopover entityType="plan_option" entityId={opt.id} />
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {opt.status === 'proposed' && (
+                      <Button size="sm" variant="default" className="h-6 text-[10px] gap-1" onClick={() => finalizePlan(opt.id)}>
+                        <CheckCircle className="w-3 h-3" /> Finalize
+                      </Button>
+                    )}
+                    {(isAdmin || opt.created_by === user?.id) && opt.status !== 'finalized' && (
+                      <Button variant="ghost" size="icon" className="h-5 w-5 text-destructive" onClick={() => deleteOption(opt.id)}>
+                        <Trash2 className="w-3 h-3" />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+                {/* Procedures table */}
+                <div className="text-[10px] space-y-0.5">
+                  {opt.procedures.map((p, i) => (
+                    <div key={i} className="flex items-center justify-between py-0.5 border-b border-border/20">
+                      <div className="flex items-center gap-2">
+                        <span>{p.procedure_name}</span>
+                        {p.code && <Badge variant="outline" className="text-[8px] h-3">{p.code}</Badge>}
+                      </div>
+                      <span className="font-medium">₹{(p.fee * p.units).toLocaleString()} ({p.units}×₹{p.fee})</span>
+                    </div>
+                  ))}
+                  <div className="flex justify-between pt-1 font-semibold text-xs">
+                    <span>Total Estimate</span>
+                    <span>₹{opt.total_estimate.toLocaleString()}</span>
+                  </div>
+                </div>
+                <p className="text-[10px] text-muted-foreground mt-1">
+                  {opt.creator_name} · {format(new Date(opt.created_at), 'dd/MM/yyyy HH:mm')}
+                  {opt.finalized_at && ` · Finalized ${format(new Date(opt.finalized_at), 'dd/MM/yyyy HH:mm')}`}
+                </p>
+              </Card>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
