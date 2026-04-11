@@ -70,7 +70,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
       setOptions(data.map(d => ({
         ...d,
         finding_ids: (d.finding_ids as string[]) || [],
-        procedures: (d.procedures as ProcedureItem[]) || [],
+        procedures: (d.procedures as unknown as ProcedureItem[]) || [],
         creator_name: d.created_by ? nameMap[d.created_by] || 'Unknown' : 'Unknown',
       })));
     }
