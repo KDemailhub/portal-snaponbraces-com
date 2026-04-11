@@ -1,168 +1,113 @@
 
 
-# Clinical Workflow Overhaul — Findings → Treatment Plans → Procedures → Billing
+# Clinical Workflow Enhancement — Deciduous Charts, Patient Portal, Check-in & UX Fixes
 
 ## Summary
 
-Transform the disconnected clinical modules (SOAP notes, procedures, consents, appointments) into a **cohesive clinical workflow** centered on the Patient Detail page. The current system has clinical components but they're siloed — findings don't link to treatment plans, treatment plans don't link to procedures, completed procedures don't auto-generate billable items, and there's no audit trail with edit history.
+Address all identified gaps: deciduous teeth in findings, consent generation fix, patient role access, reception check-in workflow, shift-click range selection on dental charts, back navigation, and preset editability for fees across modules.
 
-## What Changes
+## Database Changes (Migration)
 
-### Database Changes (Migration)
+1. **Add `checked_in_at`, `checked_in_by` columns to `appointments`** — Enables reception check-in flow; doctor sees "checked in" badge
+2. **Add `patient` to `app_role` enum** — New role for patient portal access
+3. **Add RLS policies for patient role** — Read-only on own `patients`, `appointments`, `treatment_plan_options`, `patient_consents`, `procedure_records`, `assets` (where tagged for patient), `clinical_findings` (own)
 
-**New tables:**
+## UI Component Changes
 
-1. `clinical_findings` — The missing link between examination and treatment planning
-   - `id`, `patient_id`, `provider_id`, `tooth_numbers[]`, `finding_description`, `icd10_codes jsonb`, `severity` (mild/moderate/severe), `status` (active/resolved), `clinical_note_id` (links to SOAP note), `attachments jsonb`, `created_at`, `created_by`, `updated_at`, `updated_by`
+### 1. `ClinicalFindingsPanel.tsx` — Major Enhancement
+- Add deciduous teeth rows (`55-65`, `85-75`) with toggle for permanent/deciduous/mixed view
+- Implement **Shift+Click range selection** across all tooth rows (track `lastClickedTooth`, on shift+click select range between last and current in same arch)
+- Add **"Full Upper Arch" / "Full Lower Arch"** quick-select buttons
+- Change save flow: after selecting teeth + ICD-10 codes + description → click "Save Finding" to persist that single finding, then form resets for next finding entry (not batch save)
+- Show teeth from existing findings as **highlighted** (different color) in the chart so procedures panel can visually identify them
 
-2. `treatment_plan_options` — Multiple plan alternatives per finding group  
-   - `id`, `patient_id`, `finding_ids jsonb` (array of finding IDs), `option_name`, `description`, `procedures jsonb` (array: procedure_name, code, tooth_numbers, fee, units), `total_estimate`, `status` (proposed/accepted/rejected/finalized), `finalized_at`, `finalized_by`, `created_at`, `created_by`, `updated_at`, `updated_by`
+### 2. `ToothChartSelector.tsx` — Shared Enhancement
+- Already has deciduous arrays — ensure the toggle (permanent/deciduous/mixed) is exposed and consistent
+- Add Shift+Click range selection logic (shared with ClinicalFindingsPanel)
+- Add full-arch selection buttons
 
-3. `edit_history` — Universal edit log for immutability tracking
-   - `id`, `entity_type` (finding/procedure/note/plan_option/consent/appointment), `entity_id`, `field_name`, `old_value text`, `new_value text`, `edited_by`, `edited_at`
+### 3. `ProcedureExecutionInline.tsx` — Enhancement
+- Show mini tooth chart with finding-linked teeth **highlighted in amber/orange** for quick visual recognition
+- Each procedure card shows its linked finding's teeth pre-highlighted
 
-**Alter existing tables:**
-- `procedure_records` — Add `finding_id uuid`, `treatment_option_id uuid`, `billing_status` (unbilled/billed/waived), `completed_by uuid`, `completed_at timestamptz`
-- `patient_consents` — Add `treatment_option_id uuid`, `editable_html text` (user-editable version before finalize)
-- `appointments` — Add `treatment_option_id uuid`, `procedure_ids jsonb`, `provider_name text` (denormalized for display)
+### 4. `ConsentFormEditor.tsx` — Fix & Enhance
+- **Fix**: Consent generation currently fails silently — ensure `template_id` is valid UUID and `generated_html` is non-null
+- Add ability to edit consent template placeholders inline (show placeholder list: `{{patient_name}}`, `{{doctor_name}}`, `{{date}}`, `{{tooth_numbers}}`, `{{procedure}}`, etc.)
+- Make the editable HTML area a proper contentEditable div instead of textarea for better formatting
 
-**RLS:** All new tables get `can_access_patient` + admin full access policies, plus edit_history readable by admin/doctor.
+### 5. `ConsentForms.tsx` (standalone page) — Enhancement
+- Allow editing consent template presets with placeholder documentation
+- Show placeholder chips that users can insert into template body
 
-### UI Components (New)
+### 6. New: `PatientPortal.tsx` — Patient Role Dashboard
+- Read-only view of: appointments (upcoming + history), treatment plans (finalized), consents (signed), tagged assets, procedure history
+- No editing capability — view and download only
+- Route: reuse `/` index routing for `patient` role → `PatientPortal`
 
-1. **`ClinicalFindingsPanel`** — Embedded in PatientDetail Procedures tab
-   - Dental chart (ToothChartSelector) for selecting teeth
-   - ICD-10 live search picker for each finding
-   - Multiple findings per examination session
-   - Each finding shows: teeth involved, ICD-10 codes, description, severity badge
-   - "Create Treatment Plan" button activates when findings exist
+### 7. `AppointmentCalendar.tsx` — Check-in & Back Navigation
+- Add **"Check In"** button on each scheduled/confirmed appointment (visible to receptionist/admin)
+- On check-in: updates `checked_in_at = now()`, `checked_in_by = current_user`, status → `checked_in`
+- Doctor view: appointments show "✓ Checked In" badge with timestamp
+- Add `checked_in` to STATUSES array and STATUS_COLORS
 
-2. **`TreatmentPlanOptionsPanel`** — Follows findings in the workflow
-   - Create multiple plan options for a group of findings
-   - Each option: list of procedures with codes, tooth numbers, units, per-unit fee, total
-   - Side-by-side comparison view of options with total estimates
-   - Patient/doctor can accept one option → status becomes "finalized", others become "rejected"
-   - Finalized plan auto-populates `procedure_records` with status "planned"
+### 8. `PresetForms.tsx` — Fee Presets for Clinical Module
+- Ensure fee presets (unit_price, unit, tax_rate) are editable and visible for clinical, design, and production modules
+- Add category filter: Clinical / Design / Production / Lab
 
-3. **`ProcedureExecutionInline`** — Replace the current "Manage Procedures" redirect
-   - Show procedures grouped by treatment plan option
-   - Each procedure: dental chart site marking (color-coded by status), start/complete buttons
-   - On completion: capture provider, timestamp, notes, mark billing_status = "unbilled"
-   - Unbilled completed procedures surface in Billing tab as "Pending Invoice" chip
+### 9. Back Navigation — Global
+- Add `ArrowLeft` back button to: `ProcedureExecution.tsx`, `ClinicalNotes.tsx`, standalone pages navigated from PatientDetail
+- Use `useNavigate(-1)` with fallback to parent route
 
-4. **`EditHistoryPopover`** — Small popover triggered by "edited" badge
-   - Shows chronological list of edits for any entity
-   - Each entry: field changed, old→new value, who, when (DD/MM/YYYY HH:mm)
+### 10. `Index.tsx` — Patient Role Routing
+- Add `isPatient` check → render `PatientPortal` component
 
-5. **`ConsentFormEditor`** — Replace current simple generate/sign flow
-   - After treatment plan is finalized, select consent template
-   - Auto-populate with treatment plan procedures, tooth numbers, patient data
-   - Rich text editable area for doctor/staff modifications
-   - Save as draft → Print → Mark signed (saves as finalized, non-editable)
+### 11. `Sidebar.tsx` — Patient Role Links
+- For patient role: show only Dashboard, Appointments, Messages, Notifications, Profile
+- Hide all admin/clinical/production links
 
-### UI Changes (Existing Files)
-
-1. **`PatientDetail.tsx`** — Major restructure of Procedures tab
-   - Replace current "Manage Procedures" button with inline 3-step workflow:
-     ```
-     Step 1: Findings (dental chart + ICD-10) 
-     Step 2: Treatment Plan Options (create/compare/finalize)
-     Step 3: Procedure Execution (site marking, completion, billing status)
-     ```
-   - Consents tab: integrate with treatment plan options
-   - Billing tab: show "Pending Invoice" section for unbilled completed procedures
-   - All entries show creator name + timestamp; edited entries show "edited" badge linking to EditHistoryPopover
-
-2. **`AppointmentCalendar.tsx`** — Add month view, link to treatment plans
-   - Add month view toggle (day/week/month)
-   - When creating appointment: optional treatment plan option selector + procedure selector
-   - Show linked treatment plan badge on appointment cards
-   - Relational chips: patient name → opens patient preview, procedure → opens procedure detail
-
-3. **`Sidebar.tsx`** — Add Finance Dashboard link
-   - Add `{ to: '/finance', icon: BarChart3, label: 'Finance Dashboard', show: isAdmin || isAccounts || isCoordinator }` to a Finance section
-
-4. **`ProcedureExecution.tsx`** — Enhance for standalone use
-   - Add tooth chart for site marking per procedure
-   - Add finding linkage
-   - Show "edited" indicators with edit history
-
-5. **`SOAPNoteEditor.tsx`** — Add "Save as Findings" button
-   - After completing SOAP note, option to extract findings from assessment into `clinical_findings` table
-   - Auto-link clinical_note_id
-
-6. **`ConsentForms.tsx`** (standalone page) — Add treatment plan template linking
-
-### Relational Navigation Enhancements
-
-- **Invoice cards**: Show relational chips for linked procedures and treatment plan option
-- **Procedure cards**: Show chips for linked finding (ICD-10 code), treatment plan, appointment
-- **Finding cards**: Show chips for linked SOAP note, resulting treatment plans
-- **Consent cards**: Show chips for linked treatment plan and procedures
-- **Appointment cards**: Show chips for patient, linked treatment plan, procedures
-- **All edit events**: "edited" badge → EditHistoryPopover showing full change log
-
-### Appointment Month View
-
-Add a calendar grid month view alongside existing day/week views showing appointment counts per day with click-to-drill-down.
-
-### Billing Integration
-
-- Completed procedures with `billing_status = 'unbilled'` surface in PatientDetail Billing tab
-- "Generate Invoice" button pre-fills invoice items from unbilled procedures
-- On invoice creation, mark procedures as `billing_status = 'billed'`
-- Reception role can see pending billable amounts per patient
-
-### RBAC Updates
+## RBAC Matrix Update
 
 ```
-Module                  | admin | doctor | coordinator | receptionist
-------------------------|-------|--------|-------------|-------------
-Clinical Findings       | full  | own    | read        | —
-Treatment Plan Options  | full  | own    | read        | summary
-Procedure Execution     | full  | own    | read        | —  
-Edit History            | full  | own    | —           | —
-Consent Editor          | full  | own    | read        | print
-Appointment (month)     | full  | own    | full        | full
-Pending Billing         | full  | —      | read        | view
+Module                  | patient
+------------------------|--------
+Own appointments        | read
+Own treatment plans     | read
+Own consents            | read
+Own procedures          | read
+Own tagged assets       | read
+Messages (own threads)  | read
+Profile                 | full
 ```
-
-### Audit & Immutability
-
-- Every create/update on findings, procedures, notes, consents, plan options triggers an INSERT into `edit_history`
-- Only admin can DELETE any clinical entity
-- Doctor can edit own entries; edits are logged, never destructive
-- "edited" visual indicator on any modified entry, clickable to see change log
 
 ## Files Modified/Created
 
 | File | Action |
 |---|---|
-| Migration SQL | New tables + ALTER existing |
-| `src/components/ClinicalFindingsPanel.tsx` | **Create** |
-| `src/components/TreatmentPlanOptionsPanel.tsx` | **Create** |
-| `src/components/ProcedureExecutionInline.tsx` | **Create** |
-| `src/components/EditHistoryPopover.tsx` | **Create** |
-| `src/components/ConsentFormEditor.tsx` | **Create** |
-| `src/pages/PatientDetail.tsx` | Major Procedures/Consents/Billing tab rework |
-| `src/pages/AppointmentCalendar.tsx` | Add month view + treatment plan linking |
-| `src/components/Sidebar.tsx` | Add Finance Dashboard link |
-| `src/components/SOAPNoteEditor.tsx` | Add "Save as Findings" button |
-| `src/pages/ProcedureExecution.tsx` | Enhance with tooth chart + finding links |
-| `src/pages/ConsentForms.tsx` | Treatment plan template linking |
-| `src/components/RelationalPreviewDrawer.tsx` | Add finding/treatment_option entity types |
-| `src/hooks/useRelationalNav.tsx` | Add new entity types |
+| Migration SQL | New columns on appointments, patient role RLS |
+| `src/components/ClinicalFindingsPanel.tsx` | Deciduous teeth, shift-click, arch buttons, save-per-finding |
+| `src/components/ToothChartSelector.tsx` | Shift-click range, arch buttons consistency |
+| `src/components/ProcedureExecutionInline.tsx` | Finding-teeth highlighting |
+| `src/components/ConsentFormEditor.tsx` | Fix generation, placeholder editing |
+| `src/pages/ConsentForms.tsx` | Template placeholder management |
+| `src/pages/PatientPortal.tsx` | **Create** — Patient role dashboard |
+| `src/pages/AppointmentCalendar.tsx` | Check-in flow, checked_in status |
+| `src/pages/Index.tsx` | Patient role routing |
+| `src/pages/ProcedureExecution.tsx` | Back button |
+| `src/pages/ClinicalNotes.tsx` | Back button |
+| `src/components/Sidebar.tsx` | Patient role nav, clinical notes link |
+| `src/pages/PresetForms.tsx` | Fee preset category filter |
+| `src/hooks/useRole.tsx` | Add `isPatient` |
+| `src/App.tsx` | Patient portal route access |
 
 ## Implementation Order
 
-1. Database migration (new tables + ALTER + RLS + edit_history)
-2. ClinicalFindingsPanel + TreatmentPlanOptionsPanel components
-3. ProcedureExecutionInline + EditHistoryPopover
-4. PatientDetail.tsx Procedures tab rework (3-step workflow)
-5. ConsentFormEditor + Consents tab integration
-6. Billing tab pending invoice integration
-7. AppointmentCalendar month view + treatment plan linking
-8. Sidebar Finance Dashboard link
-9. SOAPNoteEditor findings extraction
-10. Relational navigation additions
+1. Database migration (appointments check-in columns, patient role RLS)
+2. ClinicalFindingsPanel deciduous + shift-click + save-per-finding
+3. ToothChartSelector shift-click + arch buttons
+4. ProcedureExecutionInline finding highlighting
+5. ConsentFormEditor fix + placeholder editing
+6. AppointmentCalendar check-in flow
+7. PatientPortal + routing + Sidebar
+8. Back navigation on standalone pages
+9. PresetForms category filter
 
