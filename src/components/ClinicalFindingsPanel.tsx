@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Plus, Search, X, Trash2, Eye } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
@@ -21,7 +22,7 @@ const UPPER_DECIDUOUS = ['55','54','53','52','51','61','62','63','64','65'];
 const LOWER_DECIDUOUS = ['85','84','83','82','81','71','72','73','74','75'];
 const ALL_ARCHES = [UPPER_TEETH, LOWER_TEETH, UPPER_DECIDUOUS, LOWER_DECIDUOUS];
 
-interface Finding {
+export interface Finding {
   id: string;
   patient_id: string;
   provider_id: string;
@@ -47,14 +48,16 @@ interface ClinicalCode {
 interface ClinicalFindingsPanelProps {
   patientId: string;
   onFindingsChange?: (findings: Finding[]) => void;
+  onCreatePlanFromFindings?: (findingIds: string[]) => void;
 }
 
-export default function ClinicalFindingsPanel({ patientId, onFindingsChange }: ClinicalFindingsPanelProps) {
+export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onCreatePlanFromFindings }: ClinicalFindingsPanelProps) {
   const { user } = useAuth();
   const { isAdmin } = useRole();
   const [findings, setFindings] = useState<Finding[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
+  const [selectedFindingIds, setSelectedFindingIds] = useState<string[]>([]);
 
   // Form state
   const [selectedTeeth, setSelectedTeeth] = useState<string[]>([]);
@@ -68,6 +71,9 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange }: C
   const [lastClicked, setLastClicked] = useState<string | null>(null);
 
   useEffect(() => { loadFindings(); loadCodes(); }, [patientId]);
+
+  // Teeth from all saved findings — for amber highlighting
+  const existingFindingTeeth = new Set(findings.flatMap(f => f.tooth_numbers || []));
 
   const loadFindings = async () => {
     const { data } = await supabase.from('clinical_findings')
@@ -142,7 +148,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange }: C
       status: 'active',
       created_by: user.id,
     };
-    const { data, error } = await supabase.from('clinical_findings').insert(payload).select().single();
+    const { error } = await supabase.from('clinical_findings').insert(payload).select().single();
     if (error) toast.error('Failed to save finding');
     else {
       toast.success('Finding recorded');
@@ -157,10 +163,26 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange }: C
     if (!confirm('Delete this finding?')) return;
     await supabase.from('clinical_findings').delete().eq('id', id);
     setFindings(prev => prev.filter(f => f.id !== id));
+    setSelectedFindingIds(prev => prev.filter(fid => fid !== id));
     toast.success('Finding deleted');
   };
 
+  const toggleFindingSelection = (id: string) => {
+    setSelectedFindingIds(prev => prev.includes(id) ? prev.filter(fid => fid !== id) : [...prev, id]);
+  };
+
+  const selectAllFindings = () => {
+    const activeIds = findings.filter(f => f.status === 'active').map(f => f.id);
+    setSelectedFindingIds(prev => prev.length === activeIds.length ? [] : activeIds);
+  };
+
   const severityColor = (s: string) => s === 'severe' ? 'bg-destructive/10 text-destructive' : s === 'mild' ? 'bg-green-500/10 text-green-700' : 'bg-yellow-500/10 text-yellow-700';
+
+  const getToothClass = (tooth: string) => {
+    if (selectedTeeth.includes(tooth)) return 'bg-primary text-primary-foreground border-primary';
+    if (existingFindingTeeth.has(tooth)) return 'bg-amber-500/20 text-amber-800 border-amber-400 dark:text-amber-300';
+    return 'bg-background hover:bg-muted border-border';
+  };
 
   return (
     <Card>
@@ -179,9 +201,9 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange }: C
           <Card className="border-primary/20 bg-primary/5 p-4 space-y-3">
             {/* Tooth Selection */}
             <div>
-              <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center justify-between mb-2 flex-wrap gap-1">
                 <p className="text-xs font-medium">Select Teeth</p>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1 flex-wrap">
                   <label className="flex items-center gap-1 text-[10px] text-muted-foreground cursor-pointer">
                     <input type="checkbox" checked={showDeciduous} onChange={e => setShowDeciduous(e.target.checked)} className="h-3 w-3" /> Deciduous
                   </label>
@@ -190,12 +212,12 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange }: C
                   {selectedTeeth.length > 0 && <Button size="sm" variant="ghost" className="h-5 text-[8px] px-1.5" onClick={() => setSelectedTeeth([])}>Clear</Button>}
                 </div>
               </div>
-              <p className="text-[9px] text-muted-foreground mb-1">Shift+Click for range selection</p>
+              <p className="text-[9px] text-muted-foreground mb-1">Shift+Click for range selection • Amber = existing finding</p>
               <div className="space-y-1">
                 <div className="flex gap-0.5 justify-center flex-wrap">
                   {UPPER_TEETH.map(t => (
                     <button key={t} onClick={(e) => toggleTooth(t, e)}
-                      className={`w-7 h-7 text-[9px] rounded border transition-colors ${selectedTeeth.includes(t) ? 'bg-primary text-primary-foreground border-primary' : 'bg-background hover:bg-muted border-border'}`}>
+                      className={`w-7 h-7 text-[9px] rounded border transition-colors ${getToothClass(t)}`}>
                       {t}
                     </button>
                   ))}
@@ -203,7 +225,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange }: C
                 <div className="flex gap-0.5 justify-center flex-wrap">
                   {LOWER_TEETH.map(t => (
                     <button key={t} onClick={(e) => toggleTooth(t, e)}
-                      className={`w-7 h-7 text-[9px] rounded border transition-colors ${selectedTeeth.includes(t) ? 'bg-primary text-primary-foreground border-primary' : 'bg-background hover:bg-muted border-border'}`}>
+                      className={`w-7 h-7 text-[9px] rounded border transition-colors ${getToothClass(t)}`}>
                       {t}
                     </button>
                   ))}
@@ -214,7 +236,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange }: C
                   <div className="flex gap-0.5 justify-center flex-wrap">
                     {UPPER_DECIDUOUS.map(t => (
                       <button key={t} onClick={(e) => toggleTooth(t, e)}
-                        className={`w-6 h-6 text-[8px] rounded border transition-colors ${selectedTeeth.includes(t) ? 'bg-primary text-primary-foreground border-primary' : 'bg-background hover:bg-muted border-border'}`}>
+                        className={`w-6 h-6 text-[8px] rounded border transition-colors ${getToothClass(t)}`}>
                         {t}
                       </button>
                     ))}
@@ -222,7 +244,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange }: C
                   <div className="flex gap-0.5 justify-center flex-wrap">
                     {LOWER_DECIDUOUS.map(t => (
                       <button key={t} onClick={(e) => toggleTooth(t, e)}
-                        className={`w-6 h-6 text-[8px] rounded border transition-colors ${selectedTeeth.includes(t) ? 'bg-primary text-primary-foreground border-primary' : 'bg-background hover:bg-muted border-border'}`}>
+                        className={`w-6 h-6 text-[8px] rounded border transition-colors ${getToothClass(t)}`}>
                         {t}
                       </button>
                     ))}
@@ -267,7 +289,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange }: C
 
             {/* Description & Severity */}
             <Textarea className="text-xs" rows={2} value={description} onChange={e => setDescription(e.target.value)} placeholder="Finding description..." />
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 flex-wrap">
               <Select value={severity} onValueChange={setSeverity}>
                 <SelectTrigger className="w-32 h-7 text-xs"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -277,24 +299,46 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange }: C
                 </SelectContent>
               </Select>
               <div className="flex gap-2 ml-auto">
-                <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setShowForm(false)}>Cancel</Button>
+                <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setShowForm(false)}>Close</Button>
                 <Button size="sm" className="h-7 text-xs" onClick={saveFinding} disabled={saving}>{saving ? 'Saving...' : 'Save Finding'}</Button>
               </div>
             </div>
           </Card>
         )}
 
-        {/* Findings List */}
+        {/* Findings Ledger */}
         {loading ? (
           <p className="text-xs text-muted-foreground animate-pulse">Loading findings...</p>
         ) : findings.length === 0 ? (
           <p className="text-xs text-muted-foreground text-center py-4">No clinical findings recorded. Add findings from examination.</p>
         ) : (
           <div className="space-y-2">
+            {/* Ledger header with select all and create plan action */}
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  checked={selectedFindingIds.length > 0 && selectedFindingIds.length === findings.filter(f => f.status === 'active').length}
+                  onCheckedChange={selectAllFindings}
+                />
+                <span className="text-[10px] text-muted-foreground">
+                  {selectedFindingIds.length > 0 ? `${selectedFindingIds.length} selected` : 'Select findings'}
+                </span>
+              </div>
+              {selectedFindingIds.length > 0 && onCreatePlanFromFindings && (
+                <Button size="sm" className="h-7 text-xs gap-1" onClick={() => onCreatePlanFromFindings(selectedFindingIds)}>
+                  <Plus className="w-3 h-3" /> Create Treatment Plan
+                </Button>
+              )}
+            </div>
+
             {findings.map(f => (
               <div key={f.id} className="p-3 border rounded-lg space-y-1.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 flex-wrap">
+                    <Checkbox
+                      checked={selectedFindingIds.includes(f.id)}
+                      onCheckedChange={() => toggleFindingSelection(f.id)}
+                    />
                     <Badge className={`text-[9px] ${severityColor(f.severity)}`}>{f.severity}</Badge>
                     <Badge variant={f.status === 'active' ? 'default' : 'secondary'} className="text-[9px]">{f.status}</Badge>
                     {(f.icd10_codes as string[] || []).map((code: string) => (
