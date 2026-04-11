@@ -7,7 +7,8 @@ import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { Plus, Play, CheckCircle, Search, Stethoscope } from 'lucide-react';
+import { Plus, Play, CheckCircle, Search, Stethoscope, ArrowLeft } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
@@ -27,6 +28,7 @@ interface ProcedureExecutionProps {
 
 export default function ProcedureExecution({ patientId }: ProcedureExecutionProps) {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [procedures, setProcedures] = useState<any[]>([]);
   const [patients, setPatients] = useState<{id: string; patient_name: string}[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -95,9 +97,12 @@ export default function ProcedureExecution({ patientId }: ProcedureExecutionProp
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold flex items-center gap-2"><Stethoscope className="w-5 h-5 text-primary" /> Procedures</h1>
-          <p className="text-sm text-muted-foreground">{filtered.length} procedure{filtered.length !== 1 ? 's' : ''}</p>
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="icon" onClick={() => navigate(-1)}><ArrowLeft className="w-4 h-4" /></Button>
+          <div>
+            <h1 className="text-xl font-bold flex items-center gap-2"><Stethoscope className="w-5 h-5 text-primary" /> Procedures</h1>
+            <p className="text-sm text-muted-foreground">{filtered.length} procedure{filtered.length !== 1 ? 's' : ''}</p>
+          </div>
         </div>
         <Button size="sm" onClick={() => setDialogOpen(true)} className="gap-1"><Plus className="w-3 h-3" /> New</Button>
       </div>

@@ -84,6 +84,7 @@ export function useRole() {
     loading,
     isAdmin: role === 'admin',
     isUser: role === 'user',
+    isPatient: role === 'patient',
     isLab: role === 'lab',
     isClinic: role === 'clinic',
     isDoctor: role === 'doctor',
