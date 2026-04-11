@@ -262,7 +262,7 @@ export default function PatientDetail() {
   const { id } = useParams();
   const isNew = id === 'new';
   const { user } = useAuth();
-  const { isAdmin, loading: roleLoading } = useRole();
+  const { isAdmin, isPatient, isReceptionist, isDoctor, isCoordinator, isAccounts, loading: roleLoading } = useRole();
   const { filterEntities: scopeFilterEntities } = useUserScope();
   const navigate = useNavigate();
 
