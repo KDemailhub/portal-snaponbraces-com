@@ -3,7 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 import { useImpersonation } from './useImpersonation';
 
-export type AppRole = 'admin' | 'user' | 'lab' | 'clinic' | 'doctor' | 'customer_agent' | 'coordinator' | 'accounts' | 'sales' | 'production' | 'dispatch' | 'designer' | 'receptionist';
+export type AppRole = 'admin' | 'user' | 'lab' | 'clinic' | 'doctor' | 'customer_agent' | 'coordinator' | 'accounts' | 'sales' | 'production' | 'dispatch' | 'designer' | 'receptionist' | 'patient';
 
 export function useRole() {
   const { user } = useAuth();
