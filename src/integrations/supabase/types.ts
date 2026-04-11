@@ -24,10 +24,13 @@ export type Database = {
           id: string
           notes: string | null
           patient_id: string
+          procedure_ids: Json | null
           provider_id: string
+          provider_name: string | null
           room: string | null
           start_time: string
           status: string | null
+          treatment_option_id: string | null
           treatment_plan_id: string | null
           type: string | null
           updated_at: string | null
@@ -41,10 +44,13 @@ export type Database = {
           id?: string
           notes?: string | null
           patient_id: string
+          procedure_ids?: Json | null
           provider_id: string
+          provider_name?: string | null
           room?: string | null
           start_time: string
           status?: string | null
+          treatment_option_id?: string | null
           treatment_plan_id?: string | null
           type?: string | null
           updated_at?: string | null
@@ -58,10 +64,13 @@ export type Database = {
           id?: string
           notes?: string | null
           patient_id?: string
+          procedure_ids?: Json | null
           provider_id?: string
+          provider_name?: string | null
           room?: string | null
           start_time?: string
           status?: string | null
+          treatment_option_id?: string | null
           treatment_plan_id?: string | null
           type?: string | null
           updated_at?: string | null
@@ -278,6 +287,57 @@ export type Database = {
         }
         Relationships: []
       }
+      clinical_findings: {
+        Row: {
+          attachments: Json | null
+          clinical_note_id: string | null
+          created_at: string
+          created_by: string | null
+          finding_description: string | null
+          icd10_codes: Json | null
+          id: string
+          patient_id: string
+          provider_id: string
+          severity: string | null
+          status: string | null
+          tooth_numbers: string[] | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          attachments?: Json | null
+          clinical_note_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          finding_description?: string | null
+          icd10_codes?: Json | null
+          id?: string
+          patient_id: string
+          provider_id: string
+          severity?: string | null
+          status?: string | null
+          tooth_numbers?: string[] | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          attachments?: Json | null
+          clinical_note_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          finding_description?: string | null
+          icd10_codes?: Json | null
+          id?: string
+          patient_id?: string
+          provider_id?: string
+          severity?: string | null
+          status?: string | null
+          tooth_numbers?: string[] | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       clinical_notes: {
         Row: {
           ai_generated: boolean | null
@@ -461,6 +521,39 @@ export type Database = {
           radiograph_findings?: string | null
           tmj_assessment?: string | null
           updated_at?: string | null
+        }
+        Relationships: []
+      }
+      edit_history: {
+        Row: {
+          edited_at: string
+          edited_by: string
+          entity_id: string
+          entity_type: string
+          field_name: string
+          id: string
+          new_value: string | null
+          old_value: string | null
+        }
+        Insert: {
+          edited_at?: string
+          edited_by: string
+          entity_id: string
+          entity_type: string
+          field_name: string
+          id?: string
+          new_value?: string | null
+          old_value?: string | null
+        }
+        Update: {
+          edited_at?: string
+          edited_by?: string
+          entity_id?: string
+          entity_type?: string
+          field_name?: string
+          id?: string
+          new_value?: string | null
+          old_value?: string | null
         }
         Relationships: []
       }
@@ -970,6 +1063,7 @@ export type Database = {
       patient_consents: {
         Row: {
           created_at: string | null
+          editable_html: string | null
           generated_html: string | null
           id: string
           patient_id: string
@@ -977,10 +1071,12 @@ export type Database = {
           signed_at: string | null
           status: string | null
           template_id: string
+          treatment_option_id: string | null
           witness_name: string | null
         }
         Insert: {
           created_at?: string | null
+          editable_html?: string | null
           generated_html?: string | null
           id?: string
           patient_id: string
@@ -988,10 +1084,12 @@ export type Database = {
           signed_at?: string | null
           status?: string | null
           template_id: string
+          treatment_option_id?: string | null
           witness_name?: string | null
         }
         Update: {
           created_at?: string | null
+          editable_html?: string | null
           generated_html?: string | null
           id?: string
           patient_id?: string
@@ -999,6 +1097,7 @@ export type Database = {
           signed_at?: string | null
           status?: string | null
           template_id?: string
+          treatment_option_id?: string | null
           witness_name?: string | null
         }
         Relationships: []
@@ -1245,9 +1344,13 @@ export type Database = {
           anesthesia_type: string | null
           appointment_id: string | null
           assistant_id: string | null
+          billing_status: string | null
+          completed_at: string | null
+          completed_by: string | null
           created_at: string | null
           end_time: string | null
           fee: number | null
+          finding_id: string | null
           id: string
           invoice_id: string | null
           materials_used: Json | null
@@ -1261,14 +1364,19 @@ export type Database = {
           status: string | null
           surface: string | null
           tooth_numbers: string[] | null
+          treatment_option_id: string | null
         }
         Insert: {
           anesthesia_type?: string | null
           appointment_id?: string | null
           assistant_id?: string | null
+          billing_status?: string | null
+          completed_at?: string | null
+          completed_by?: string | null
           created_at?: string | null
           end_time?: string | null
           fee?: number | null
+          finding_id?: string | null
           id?: string
           invoice_id?: string | null
           materials_used?: Json | null
@@ -1282,14 +1390,19 @@ export type Database = {
           status?: string | null
           surface?: string | null
           tooth_numbers?: string[] | null
+          treatment_option_id?: string | null
         }
         Update: {
           anesthesia_type?: string | null
           appointment_id?: string | null
           assistant_id?: string | null
+          billing_status?: string | null
+          completed_at?: string | null
+          completed_by?: string | null
           created_at?: string | null
           end_time?: string | null
           fee?: number | null
+          finding_id?: string | null
           id?: string
           invoice_id?: string | null
           materials_used?: Json | null
@@ -1303,6 +1416,7 @@ export type Database = {
           status?: string | null
           surface?: string | null
           tooth_numbers?: string[] | null
+          treatment_option_id?: string | null
         }
         Relationships: []
       }
@@ -1710,6 +1824,57 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      treatment_plan_options: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          description: string | null
+          finalized_at: string | null
+          finalized_by: string | null
+          finding_ids: Json | null
+          id: string
+          option_name: string
+          patient_id: string
+          procedures: Json | null
+          status: string | null
+          total_estimate: number | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          finalized_at?: string | null
+          finalized_by?: string | null
+          finding_ids?: Json | null
+          id?: string
+          option_name: string
+          patient_id: string
+          procedures?: Json | null
+          status?: string | null
+          total_estimate?: number | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          finalized_at?: string | null
+          finalized_by?: string | null
+          finding_ids?: Json | null
+          id?: string
+          option_name?: string
+          patient_id?: string
+          procedures?: Json | null
+          status?: string | null
+          total_estimate?: number | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
       }
       treatment_plans: {
         Row: {

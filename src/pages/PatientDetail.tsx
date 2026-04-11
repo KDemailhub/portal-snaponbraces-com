@@ -39,6 +39,10 @@ import ToothMovementChart from '@/components/ToothMovementChart';
 import CommunicationHub from '@/components/CommunicationHub';
 import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 import { IPRData, ToothMovementData } from '@/lib/csv-parser';
+import ClinicalFindingsPanel from '@/components/ClinicalFindingsPanel';
+import TreatmentPlanOptionsPanel from '@/components/TreatmentPlanOptionsPanel';
+import ProcedureExecutionInline from '@/components/ProcedureExecutionInline';
+import ConsentFormEditor from '@/components/ConsentFormEditor';
 import { AssigneeOption, formatAssigneeLabel, loadAssignableProfiles } from '@/lib/assignee-options';
 
 interface Phase {
@@ -1269,26 +1273,34 @@ export default function PatientDetail() {
             {patient && <DentalHistoryForm patientId={patient.id} />}
           </TabsContent>
 
-          {/* ===== PROCEDURES ===== */}
+          {/* ===== PROCEDURES: 3-Step Clinical Workflow ===== */}
           <TabsContent value="procedures" className="space-y-6">
             {patient && (
-              <div className="space-y-4">
+              <div className="space-y-6">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-bold">Procedures</h2>
-                  <Button size="sm" variant="outline" onClick={() => navigate(`/procedures/${patient.id}`)}>
-                    <Syringe className="w-3 h-3 mr-1" /> Manage Procedures
-                  </Button>
+                  <h2 className="text-lg font-bold">Clinical Workflow</h2>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" onClick={() => navigate(`/clinical-notes/${patient.id}`)}>
+                      <Stethoscope className="w-3 h-3 mr-1" /> SOAP Notes
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => navigate(`/procedures/${patient.id}`)}>
+                      <Syringe className="w-3 h-3 mr-1" /> Standalone Procedures
+                    </Button>
+                  </div>
                 </div>
-                <Button size="sm" variant="outline" onClick={() => navigate(`/clinical-notes/${patient.id}`)}>
-                  <Stethoscope className="w-3 h-3 mr-1" /> Clinical Notes
-                </Button>
+                {/* Step 1: Findings */}
+                <ClinicalFindingsPanel patientId={patient.id} />
+                {/* Step 2: Treatment Plan Options */}
+                <TreatmentPlanOptionsPanel patientId={patient.id} />
+                {/* Step 3: Procedure Execution */}
+                <ProcedureExecutionInline patientId={patient.id} />
               </div>
             )}
           </TabsContent>
 
           {/* ===== CONSENTS ===== */}
           <TabsContent value="consents" className="space-y-6">
-            {patient && <PatientConsentsTab patientId={patient.id} patientName={patientName} doctorName={doctorName} patientAge={patientAge} />}
+            {patient && <ConsentFormEditor patientId={patient.id} patientName={patientName} doctorName={doctorName} patientAge={patientAge} />}
           </TabsContent>
 
           {/* ===== TAB 2: ASSETS WITH PERMISSIONS ===== */}
