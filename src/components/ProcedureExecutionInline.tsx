@@ -3,12 +3,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
-import { Play, CheckCircle, Clock, DollarSign } from 'lucide-react';
+import { Play, CheckCircle, Clock, DollarSign, Receipt } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
+import { useNavigate } from 'react-router-dom';
 import EditHistoryPopover from './EditHistoryPopover';
 
 interface ProcedureRecord {
@@ -27,16 +28,19 @@ interface ProcedureRecord {
   notes: string | null;
   created_at: string;
   provider_name?: string;
+  plan_name?: string;
 }
 
 interface ProcedureExecutionInlineProps {
   patientId: string;
+  patientName?: string;
   onBillingUpdate?: () => void;
 }
 
-export default function ProcedureExecutionInline({ patientId, onBillingUpdate }: ProcedureExecutionInlineProps) {
+export default function ProcedureExecutionInline({ patientId, patientName, onBillingUpdate }: ProcedureExecutionInlineProps) {
   const { user } = useAuth();
-  const { isAdmin } = useRole();
+  const { isAdmin, isReceptionist, isAccounts } = useRole();
+  const navigate = useNavigate();
   const [procedures, setProcedures] = useState<ProcedureRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [completionNotes, setCompletionNotes] = useState<Record<string, string>>({});
@@ -50,12 +54,24 @@ export default function ProcedureExecutionInline({ patientId, onBillingUpdate }:
       .order('created_at', { ascending: false });
     if (data) {
       const userIds = [...new Set([...data.map(d => d.provider_id), ...data.map(d => d.completed_by)].filter(Boolean))] as string[];
+      const optionIds = [...new Set(data.map(d => d.treatment_option_id).filter(Boolean))] as string[];
       let nameMap: Record<string, string> = {};
+      let planMap: Record<string, string> = {};
+      
       if (userIds.length > 0) {
         const { data: profiles } = await supabase.from('profiles').select('user_id, display_name').in('user_id', userIds);
         profiles?.forEach(p => { nameMap[p.user_id] = p.display_name || 'Unknown'; });
       }
-      setProcedures(data.map(d => ({ ...d, provider_name: d.provider_id ? nameMap[d.provider_id] || 'Unknown' : 'Unassigned' })));
+      if (optionIds.length > 0) {
+        const { data: opts } = await supabase.from('treatment_plan_options').select('id, option_name').in('id', optionIds);
+        opts?.forEach(o => { planMap[o.id] = o.option_name; });
+      }
+      
+      setProcedures(data.map(d => ({
+        ...d,
+        provider_name: d.provider_id ? nameMap[d.provider_id] || 'Unknown' : 'Unassigned',
+        plan_name: d.treatment_option_id ? planMap[d.treatment_option_id] || undefined : undefined,
+      })));
     }
     setLoading(false);
   };
@@ -65,7 +81,6 @@ export default function ProcedureExecutionInline({ patientId, onBillingUpdate }:
     await supabase.from('procedure_records').update({
       status: 'in_progress', start_time: new Date().toISOString(), provider_id: user.id
     }).eq('id', id);
-    // Log edit
     await supabase.from('edit_history').insert({
       entity_type: 'procedure', entity_id: id, field_name: 'status',
       old_value: 'planned', new_value: 'in_progress', edited_by: user.id
@@ -100,18 +115,41 @@ export default function ProcedureExecutionInline({ patientId, onBillingUpdate }:
   const statusColor = (s: string) => s === 'completed' ? 'bg-green-500/10 text-green-700' : s === 'in_progress' ? 'bg-yellow-500/10 text-yellow-700' : 'bg-muted text-muted-foreground';
   const billingColor = (s: string) => s === 'billed' ? 'bg-green-500/10 text-green-700' : s === 'unbilled' ? 'bg-orange-500/10 text-orange-700' : 'bg-muted text-muted-foreground';
 
-  const unbilledTotal = procedures.filter(p => p.status === 'completed' && p.billing_status === 'unbilled').reduce((s, p) => s + (p.fee || 0), 0);
+  const unbilledProcedures = procedures.filter(p => p.status === 'completed' && p.billing_status === 'unbilled');
+  const unbilledTotal = unbilledProcedures.reduce((s, p) => s + (p.fee || 0), 0);
+
+  // Group by plan
+  const grouped: Record<string, ProcedureRecord[]> = {};
+  procedures.forEach(p => {
+    const key = p.plan_name || 'Standalone Procedures';
+    if (!grouped[key]) grouped[key] = [];
+    grouped[key].push(p);
+  });
+
+  const canGenerateInvoice = isAdmin || isReceptionist || isAccounts;
+
+  const generateInvoice = () => {
+    const items = unbilledProcedures.map(p => `${p.procedure_name}:${p.fee}`).join(',');
+    navigate(`/billing/new?patientId=${patientId}&patientName=${encodeURIComponent(patientName || '')}&prefill=${encodeURIComponent(items)}`);
+  };
 
   return (
     <Card>
       <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-wrap gap-2">
           <CardTitle className="text-sm">Procedure Execution</CardTitle>
-          {unbilledTotal > 0 && (
-            <Badge className="bg-orange-500/10 text-orange-700 gap-1">
-              <DollarSign className="w-3 h-3" /> ₹{unbilledTotal.toLocaleString()} unbilled
-            </Badge>
-          )}
+          <div className="flex items-center gap-2">
+            {unbilledTotal > 0 && (
+              <Badge className="bg-orange-500/10 text-orange-700 gap-1">
+                <DollarSign className="w-3 h-3" /> ₹{unbilledTotal.toLocaleString()} unbilled
+              </Badge>
+            )}
+            {unbilledProcedures.length > 0 && canGenerateInvoice && (
+              <Button size="sm" variant="outline" className="h-6 text-[10px] gap-1" onClick={generateInvoice}>
+                <Receipt className="w-3 h-3" /> Generate Invoice
+              </Button>
+            )}
+          </div>
         </div>
       </CardHeader>
       <CardContent>
@@ -120,54 +158,59 @@ export default function ProcedureExecutionInline({ patientId, onBillingUpdate }:
         ) : procedures.length === 0 ? (
           <p className="text-xs text-muted-foreground text-center py-4">No procedures yet. Finalize a treatment plan to generate procedures.</p>
         ) : (
-          <div className="space-y-2">
-            {procedures.map(proc => (
-              <div key={proc.id} className="p-3 border rounded-lg space-y-2">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {statusIcon(proc.status)}
-                    <span className="text-sm font-medium">{proc.procedure_name}</span>
-                    {proc.procedure_code && <Badge variant="outline" className="text-[9px] font-mono">{proc.procedure_code}</Badge>}
-                    <Badge className={`text-[9px] ${statusColor(proc.status)}`}>{proc.status}</Badge>
-                    {proc.status === 'completed' && (
-                      <Badge className={`text-[9px] ${billingColor(proc.billing_status)}`}>{proc.billing_status}</Badge>
-                    )}
-                    <EditHistoryPopover entityType="procedure" entityId={proc.id} />
-                  </div>
-                  <span className="text-xs font-medium">₹{(proc.fee || 0).toLocaleString()}</span>
-                </div>
+          <div className="space-y-4">
+            {Object.entries(grouped).map(([groupName, procs]) => (
+              <div key={groupName} className="space-y-2">
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{groupName}</p>
+                {procs.map(proc => (
+                  <div key={proc.id} className="p-3 border rounded-lg space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {statusIcon(proc.status)}
+                        <span className="text-sm font-medium">{proc.procedure_name}</span>
+                        {proc.procedure_code && <Badge variant="outline" className="text-[9px] font-mono">{proc.procedure_code}</Badge>}
+                        <Badge className={`text-[9px] ${statusColor(proc.status)}`}>{proc.status}</Badge>
+                        {proc.status === 'completed' && (
+                          <Badge className={`text-[9px] ${billingColor(proc.billing_status)}`}>{proc.billing_status}</Badge>
+                        )}
+                        <EditHistoryPopover entityType="procedure" entityId={proc.id} />
+                      </div>
+                      <span className="text-xs font-medium">₹{(proc.fee || 0).toLocaleString()}</span>
+                    </div>
 
-                {proc.tooth_numbers?.length > 0 && (
-                  <div className="flex gap-1 flex-wrap">
-                    {proc.tooth_numbers.map(t => <Badge key={t} variant="secondary" className="text-[9px]">🦷 {t}</Badge>)}
-                  </div>
-                )}
-
-                {proc.notes && <p className="text-xs text-muted-foreground">{proc.notes}</p>}
-
-                <div className="flex items-center justify-between">
-                  <p className="text-[10px] text-muted-foreground">
-                    {proc.provider_name} · {format(new Date(proc.created_at), 'dd/MM/yyyy HH:mm')}
-                    {proc.completed_at && ` · Completed ${format(new Date(proc.completed_at), 'dd/MM/yyyy HH:mm')}`}
-                  </p>
-                  <div className="flex gap-1">
-                    {proc.status === 'planned' && (
-                      <Button size="sm" variant="outline" className="h-6 text-[10px] gap-1" onClick={() => startProcedure(proc.id)}>
-                        <Play className="w-3 h-3" /> Start
-                      </Button>
-                    )}
-                    {proc.status === 'in_progress' && (
-                      <div className="flex items-center gap-1">
-                        <Textarea className="text-[10px] h-6 min-h-0 w-40" placeholder="Completion notes..."
-                          value={completionNotes[proc.id] || ''}
-                          onChange={e => setCompletionNotes(prev => ({ ...prev, [proc.id]: e.target.value }))} />
-                        <Button size="sm" className="h-6 text-[10px] gap-1" onClick={() => completeProcedure(proc.id)}>
-                          <CheckCircle className="w-3 h-3" /> Complete
-                        </Button>
+                    {proc.tooth_numbers?.length > 0 && (
+                      <div className="flex gap-1 flex-wrap">
+                        {proc.tooth_numbers.map(t => <Badge key={t} variant="secondary" className="text-[9px]">🦷 {t}</Badge>)}
                       </div>
                     )}
+
+                    {proc.notes && <p className="text-xs text-muted-foreground">{proc.notes}</p>}
+
+                    <div className="flex items-center justify-between">
+                      <p className="text-[10px] text-muted-foreground">
+                        {proc.provider_name} · {format(new Date(proc.created_at), 'dd/MM/yyyy HH:mm')}
+                        {proc.completed_at && ` · Completed ${format(new Date(proc.completed_at), 'dd/MM/yyyy HH:mm')}`}
+                      </p>
+                      <div className="flex gap-1">
+                        {proc.status === 'planned' && (
+                          <Button size="sm" variant="outline" className="h-6 text-[10px] gap-1" onClick={() => startProcedure(proc.id)}>
+                            <Play className="w-3 h-3" /> Start
+                          </Button>
+                        )}
+                        {proc.status === 'in_progress' && (
+                          <div className="flex items-center gap-1">
+                            <Textarea className="text-[10px] h-6 min-h-0 w-40" placeholder="Completion notes..."
+                              value={completionNotes[proc.id] || ''}
+                              onChange={e => setCompletionNotes(prev => ({ ...prev, [proc.id]: e.target.value }))} />
+                            <Button size="sm" className="h-6 text-[10px] gap-1" onClick={() => completeProcedure(proc.id)}>
+                              <CheckCircle className="w-3 h-3" /> Complete
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                </div>
+                ))}
               </div>
             ))}
           </div>

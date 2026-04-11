@@ -40,7 +40,7 @@ interface SidebarProps {
 }
 
 export default function Sidebar({ patients, phases, plans, caseRequests, onClose }: SidebarProps) {
-  const { isAdmin, isProduction, isCoordinator, isDispatch, isDesigner, isAccounts, isCustomerAgent, isSales, isStaff, isReceptionist, isDentist } = useRole();
+  const { isAdmin, isProduction, isCoordinator, isDispatch, isDesigner, isAccounts, isCustomerAgent, isSales, isStaff, isReceptionist, isDentist, isPatient } = useRole();
   const { signOut } = useAuth();
   const location = useLocation();
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -68,19 +68,19 @@ export default function Sidebar({ patients, phases, plans, caseRequests, onClose
   // Core navigation links
   const coreLinks = [
     { to: '/', icon: LayoutGrid, label: 'Dashboard', show: true },
-    { to: '/kanban', icon: Columns3, label: 'Kanban Board', show: isAdmin || isCoordinator || isCustomerAgent || isSales },
+    { to: '/kanban', icon: Columns3, label: 'Kanban Board', show: !isPatient && (isAdmin || isCoordinator || isCustomerAgent || isSales) },
     { to: '/messages', icon: MessageSquare, label: 'Messages', show: true },
     { to: '/notifications', icon: Bell, label: 'Notifications', show: true },
     { to: '/profile', icon: User, label: 'My Profile', show: true },
-    { to: '/assets', icon: FolderOpen, label: 'Global Assets', show: isAdmin || isDesigner || isCoordinator },
-    { to: '/crm', icon: Contact, label: 'CRM Hub', show: isAdmin || isSales || isCustomerAgent || isCoordinator },
-    { to: '/audit-logs', icon: History, label: 'Activity Logs', show: isAdmin || isStaff },
+    { to: '/assets', icon: FolderOpen, label: 'Global Assets', show: !isPatient && (isAdmin || isDesigner || isCoordinator) },
+    { to: '/crm', icon: Contact, label: 'CRM Hub', show: !isPatient && (isAdmin || isSales || isCustomerAgent || isCoordinator) },
+    { to: '/audit-logs', icon: History, label: 'Activity Logs', show: !isPatient && (isAdmin || isStaff) },
   ];
 
   // Clinical links
   const clinicalLinks = [
-    { to: '/appointments', icon: Calendar, label: 'Appointments', show: isAdmin || isCoordinator || isReceptionist || isDentist },
-    { to: '/consent-forms', icon: ClipboardList, label: 'Consent Forms', show: isAdmin || isCoordinator || isReceptionist || isDentist },
+    { to: '/appointments', icon: Calendar, label: 'Appointments', show: !isPatient && (isAdmin || isCoordinator || isReceptionist || isDentist) },
+    { to: '/consent-forms', icon: ClipboardList, label: 'Consent Forms', show: !isPatient && (isAdmin || isCoordinator || isReceptionist || isDentist) },
   ];
 
   // Production links

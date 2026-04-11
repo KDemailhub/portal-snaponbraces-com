@@ -3,13 +3,15 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Plus, CheckCircle, XCircle, Trash2 } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Plus, CheckCircle, Trash2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import EditHistoryPopover from './EditHistoryPopover';
+import type { Finding } from './ClinicalFindingsPanel';
 
 interface ProcedureItem {
   procedure_name: string;
@@ -17,6 +19,14 @@ interface ProcedureItem {
   tooth_numbers: string[];
   fee: number;
   units: number;
+}
+
+interface PresetOption {
+  id: string;
+  name: string;
+  description: string | null;
+  unit_price: number | null;
+  unit: string | null;
 }
 
 interface PlanOption {
@@ -38,22 +48,38 @@ interface PlanOption {
 interface TreatmentPlanOptionsPanelProps {
   patientId: string;
   findingIds?: string[];
+  findings?: Finding[];
   onPlanFinalized?: (planOption: PlanOption) => void;
+  autoShowForm?: boolean;
 }
 
-export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], onPlanFinalized }: TreatmentPlanOptionsPanelProps) {
+export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], findings = [], onPlanFinalized, autoShowForm }: TreatmentPlanOptionsPanelProps) {
   const { user } = useAuth();
   const { isAdmin } = useRole();
   const [options, setOptions] = useState<PlanOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
+  const [presets, setPresets] = useState<PresetOption[]>([]);
 
   // Form
   const [optionName, setOptionName] = useState('');
   const [procedures, setProcedures] = useState<ProcedureItem[]>([{ procedure_name: '', code: '', tooth_numbers: [], fee: 0, units: 1 }]);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => { loadOptions(); }, [patientId]);
+  useEffect(() => { loadOptions(); loadPresets(); }, [patientId]);
+
+  // Auto-show form when triggered from findings
+  useEffect(() => {
+    if (autoShowForm && findingIds.length > 0) {
+      setShowForm(true);
+      // Pre-populate teeth from selected findings
+      const selectedFindings = findings.filter(f => findingIds.includes(f.id));
+      const allTeeth = [...new Set(selectedFindings.flatMap(f => f.tooth_numbers || []))];
+      if (allTeeth.length > 0 && procedures.length === 1 && !procedures[0].procedure_name) {
+        setProcedures([{ procedure_name: '', code: '', tooth_numbers: allTeeth, fee: 0, units: 1 }]);
+      }
+    }
+  }, [autoShowForm, findingIds]);
 
   const loadOptions = async () => {
     const { data } = await supabase.from('treatment_plan_options')
@@ -77,12 +103,29 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
     setLoading(false);
   };
 
+  const loadPresets = async () => {
+    const { data } = await supabase.from('presets').select('id, name, description, unit_price, unit').eq('type', 'fee').order('name');
+    setPresets(data || []);
+  };
+
   const addProcedureRow = () => {
     setProcedures(prev => [...prev, { procedure_name: '', code: '', tooth_numbers: [], fee: 0, units: 1 }]);
   };
 
   const updateProcedure = (idx: number, field: keyof ProcedureItem, value: any) => {
     setProcedures(prev => prev.map((p, i) => i === idx ? { ...p, [field]: value } : p));
+  };
+
+  const applyPreset = (idx: number, presetId: string) => {
+    const preset = presets.find(p => p.id === presetId);
+    if (!preset) return;
+    setProcedures(prev => prev.map((p, i) => i === idx ? {
+      ...p,
+      procedure_name: preset.name,
+      code: preset.description || '',
+      fee: preset.unit_price || 0,
+      units: 1,
+    } : p));
   };
 
   const removeProcedure = (idx: number) => {
@@ -96,7 +139,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
     if (procedures.filter(p => p.procedure_name.trim()).length === 0) { toast.error('Add at least one procedure'); return; }
     setSaving(true);
     const validProcedures = procedures.filter(p => p.procedure_name.trim());
-    const { data, error } = await supabase.from('treatment_plan_options').insert({
+    const { error } = await supabase.from('treatment_plan_options').insert({
       patient_id: patientId,
       finding_ids: findingIds,
       option_name: optionName.trim(),
@@ -118,7 +161,6 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
 
   const finalizePlan = async (optionId: string) => {
     if (!user) return;
-    // Finalize this option, reject others
     const { error } = await supabase.from('treatment_plan_options').update({
       status: 'finalized', finalized_at: new Date().toISOString(), finalized_by: user.id, updated_by: user.id
     }).eq('id', optionId);
@@ -163,6 +205,15 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
 
   const statusColor = (s: string) => s === 'finalized' ? 'bg-green-500/10 text-green-700' : s === 'rejected' ? 'bg-destructive/10 text-destructive' : 'bg-blue-500/10 text-blue-700';
 
+  // Get linked findings info
+  const getFindingBadges = (fids: string[]) => {
+    return findings.filter(f => fids.includes(f.id)).map(f => ({
+      id: f.id,
+      teeth: f.tooth_numbers?.join(', ') || '',
+      codes: (f.icd10_codes as string[] || []).join(', '),
+    }));
+  };
+
   return (
     <Card>
       <CardHeader className="pb-3">
@@ -177,18 +228,47 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
         {showForm && (
           <Card className="border-primary/20 bg-primary/5 p-4 space-y-3">
             <Input className="h-8 text-xs" placeholder="Plan option name (e.g. Option A - Conservative)" value={optionName} onChange={e => setOptionName(e.target.value)} />
+            
+            {/* Linked findings badges */}
+            {findingIds.length > 0 && (
+              <div className="flex gap-1 flex-wrap">
+                <span className="text-[10px] text-muted-foreground">Linked findings:</span>
+                {getFindingBadges(findingIds).map(fb => (
+                  <Badge key={fb.id} variant="outline" className="text-[9px]">
+                    🦷 {fb.teeth} {fb.codes && `· ${fb.codes}`}
+                  </Badge>
+                ))}
+              </div>
+            )}
+
             <div className="space-y-2">
               <p className="text-xs font-medium">Procedures</p>
               {procedures.map((p, idx) => (
-                <div key={idx} className="grid grid-cols-12 gap-1 items-center">
-                  <Input className="col-span-4 h-7 text-xs" placeholder="Procedure name" value={p.procedure_name} onChange={e => updateProcedure(idx, 'procedure_name', e.target.value)} />
-                  <Input className="col-span-2 h-7 text-xs" placeholder="Code" value={p.code} onChange={e => updateProcedure(idx, 'code', e.target.value)} />
-                  <Input className="col-span-2 h-7 text-xs" type="number" placeholder="Fee" value={p.fee || ''} onChange={e => updateProcedure(idx, 'fee', parseFloat(e.target.value) || 0)} />
-                  <Input className="col-span-2 h-7 text-xs" type="number" placeholder="Units" value={p.units || ''} onChange={e => updateProcedure(idx, 'units', parseInt(e.target.value) || 1)} />
-                  <div className="col-span-1 text-right text-[10px] font-medium">₹{(p.fee * p.units).toLocaleString()}</div>
-                  <Button variant="ghost" size="icon" className="col-span-1 h-6 w-6" onClick={() => removeProcedure(idx)}>
-                    <Trash2 className="w-2.5 h-2.5" />
-                  </Button>
+                <div key={idx} className="space-y-1">
+                  {presets.length > 0 && (
+                    <Select onValueChange={(v) => applyPreset(idx, v)}>
+                      <SelectTrigger className="h-6 text-[10px] w-48">
+                        <SelectValue placeholder="Apply preset..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {presets.map(pr => (
+                          <SelectItem key={pr.id} value={pr.id} className="text-xs">
+                            {pr.name} {pr.unit_price ? `(₹${pr.unit_price})` : ''}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                  <div className="grid grid-cols-12 gap-1 items-center">
+                    <Input className="col-span-4 h-7 text-xs" placeholder="Procedure name" value={p.procedure_name} onChange={e => updateProcedure(idx, 'procedure_name', e.target.value)} />
+                    <Input className="col-span-2 h-7 text-xs" placeholder="Code" value={p.code} onChange={e => updateProcedure(idx, 'code', e.target.value)} />
+                    <Input className="col-span-2 h-7 text-xs" type="number" placeholder="Fee" value={p.fee || ''} onChange={e => updateProcedure(idx, 'fee', parseFloat(e.target.value) || 0)} />
+                    <Input className="col-span-2 h-7 text-xs" type="number" placeholder="Units" value={p.units || ''} onChange={e => updateProcedure(idx, 'units', parseInt(e.target.value) || 1)} />
+                    <div className="col-span-1 text-right text-[10px] font-medium">₹{(p.fee * p.units).toLocaleString()}</div>
+                    <Button variant="ghost" size="icon" className="col-span-1 h-6 w-6" onClick={() => removeProcedure(idx)}>
+                      <Trash2 className="w-2.5 h-2.5" />
+                    </Button>
+                  </div>
                 </div>
               ))}
               <Button size="sm" variant="ghost" className="text-xs h-6" onClick={addProcedureRow}>
@@ -214,7 +294,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
             {options.map(opt => (
               <Card key={opt.id} className={`p-3 ${opt.status === 'rejected' ? 'opacity-50' : ''}`}>
                 <div className="flex items-center justify-between mb-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-medium text-sm">{opt.option_name}</span>
                     <Badge className={`text-[9px] ${statusColor(opt.status)}`}>{opt.status}</Badge>
                     <EditHistoryPopover entityType="plan_option" entityId={opt.id} />
@@ -232,6 +312,14 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
                     )}
                   </div>
                 </div>
+                {/* Linked findings */}
+                {opt.finding_ids.length > 0 && (
+                  <div className="flex gap-1 flex-wrap mb-1">
+                    {getFindingBadges(opt.finding_ids).map(fb => (
+                      <Badge key={fb.id} variant="secondary" className="text-[8px]">🦷 {fb.teeth}</Badge>
+                    ))}
+                  </div>
+                )}
                 {/* Procedures table */}
                 <div className="text-[10px] space-y-0.5">
                   {opt.procedures.map((p, i) => (

@@ -262,7 +262,7 @@ export default function PatientDetail() {
   const { id } = useParams();
   const isNew = id === 'new';
   const { user } = useAuth();
-  const { isAdmin, loading: roleLoading } = useRole();
+  const { isAdmin, isPatient, isReceptionist, isDoctor, isCoordinator, isAccounts, isDesigner, loading: roleLoading } = useRole();
   const { filterEntities: scopeFilterEntities } = useUserScope();
   const navigate = useNavigate();
 
@@ -296,6 +296,12 @@ export default function PatientDetail() {
   const [activePhaseId, setActivePhaseId] = useState<string>('');
   const [activePlanId, setActivePlanId] = useState<string>('');
   const [planSubTab, setPlanSubTab] = useState<string>('details');
+  // Findings → Plan workflow state
+  const [clinicalFindings, setClinicalFindings] = useState<any[]>([]);
+  const [selectedFindingIds, setSelectedFindingIds] = useState<string[]>([]);
+  const [autoShowPlanForm, setAutoShowPlanForm] = useState(false);
+  // Pending unbilled procedures for billing tab
+  const [unbilledProcedures, setUnbilledProcedures] = useState<any[]>([]);
 
   // Billing & Logs
   const [invoices, setInvoices] = useState<InvoiceRow[]>([]);
@@ -881,41 +887,58 @@ export default function PatientDetail() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <div className="overflow-x-auto mb-6">
-            <TabsList className="inline-flex w-auto min-w-full md:grid md:grid-cols-11">
-              <TabsTrigger value="workbench" className="gap-1.5 text-xs sm:text-sm">
-                <FileText className="w-3 h-3 sm:w-4 sm:h-4" /> Workbench
-              </TabsTrigger>
-              <TabsTrigger value="medical" className="gap-1.5 text-xs sm:text-sm">
-                <HeartPulse className="w-3 h-3 sm:w-4 sm:h-4" /> Medical
-              </TabsTrigger>
-              <TabsTrigger value="dental" className="gap-1.5 text-xs sm:text-sm">
-                <Stethoscope className="w-3 h-3 sm:w-4 sm:h-4" /> Dental
-              </TabsTrigger>
-              <TabsTrigger value="procedures" className="gap-1.5 text-xs sm:text-sm">
-                <Syringe className="w-3 h-3 sm:w-4 sm:h-4" /> Procedures
-              </TabsTrigger>
-              <TabsTrigger value="consents" className="gap-1.5 text-xs sm:text-sm">
-                <ClipboardList className="w-3 h-3 sm:w-4 sm:h-4" /> Consents
-              </TabsTrigger>
-              <TabsTrigger value="assets" className="gap-1.5 text-xs sm:text-sm">
-                <ImageIcon className="w-3 h-3 sm:w-4 sm:h-4" /> Assets
-              </TabsTrigger>
-              <TabsTrigger value="communication" className="gap-1.5 text-xs sm:text-sm">
-                <MessageSquare className="w-3 h-3 sm:w-4 sm:h-4" /> Chat
-              </TabsTrigger>
-              <TabsTrigger value="tasks" className="gap-1.5 text-xs sm:text-sm">
-                <Briefcase className="w-3 h-3 sm:w-4 sm:h-4" /> Tasks
-              </TabsTrigger>
-              <TabsTrigger value="production" className="gap-1.5 text-xs sm:text-sm">
-                <Factory className="w-3 h-3 sm:w-4 sm:h-4" /> Production
-              </TabsTrigger>
-              <TabsTrigger value="timeline" className="gap-1.5 text-xs sm:text-sm">
-                <History className="w-3 h-3 sm:w-4 sm:h-4" /> Timeline
-              </TabsTrigger>
-              <TabsTrigger value="billing" className="gap-1.5 text-xs sm:text-sm">
-                <CreditCard className="w-3 h-3 sm:w-4 sm:h-4" /> Billing
-              </TabsTrigger>
+          <div className="overflow-x-auto mb-6" style={{ scrollSnapType: 'x mandatory' }}>
+            <TabsList className="inline-flex w-auto min-w-full md:w-auto">
+              {(isAdmin || isDoctor || isCoordinator) && (
+                <TabsTrigger value="workbench" className="gap-1.5 text-xs sm:text-sm scroll-snap-align-start">
+                  <FileText className="w-3 h-3 sm:w-4 sm:h-4" /> Workbench
+                </TabsTrigger>
+              )}
+              {(isAdmin || isDoctor) && (
+                <TabsTrigger value="medical" className="gap-1.5 text-xs sm:text-sm">
+                  <HeartPulse className="w-3 h-3 sm:w-4 sm:h-4" /> Medical
+                </TabsTrigger>
+              )}
+              {(isAdmin || isDoctor) && (
+                <TabsTrigger value="dental" className="gap-1.5 text-xs sm:text-sm">
+                  <Stethoscope className="w-3 h-3 sm:w-4 sm:h-4" /> Dental
+                </TabsTrigger>
+              )}
+              {(isAdmin || isDoctor || isCoordinator || isPatient) && (
+                <TabsTrigger value="procedures" className="gap-1.5 text-xs sm:text-sm">
+                  <Syringe className="w-3 h-3 sm:w-4 sm:h-4" /> Procedures
+                </TabsTrigger>
+              )}
+              {(isAdmin || isDoctor || isCoordinator || isDesigner) && (
+                <TabsTrigger value="assets" className="gap-1.5 text-xs sm:text-sm">
+                  <ImageIcon className="w-3 h-3 sm:w-4 sm:h-4" /> Assets
+                </TabsTrigger>
+              )}
+              {(isAdmin || isDoctor || isCoordinator) && (
+                <TabsTrigger value="communication" className="gap-1.5 text-xs sm:text-sm">
+                  <MessageSquare className="w-3 h-3 sm:w-4 sm:h-4" /> Chat
+                </TabsTrigger>
+              )}
+              {(isAdmin || isDoctor || isCoordinator) && (
+                <TabsTrigger value="tasks" className="gap-1.5 text-xs sm:text-sm">
+                  <Briefcase className="w-3 h-3 sm:w-4 sm:h-4" /> Tasks
+                </TabsTrigger>
+              )}
+              {(isAdmin || isCoordinator) && (
+                <TabsTrigger value="production" className="gap-1.5 text-xs sm:text-sm">
+                  <Factory className="w-3 h-3 sm:w-4 sm:h-4" /> Production
+                </TabsTrigger>
+              )}
+              {(isAdmin || isDoctor) && (
+                <TabsTrigger value="timeline" className="gap-1.5 text-xs sm:text-sm">
+                  <History className="w-3 h-3 sm:w-4 sm:h-4" /> Timeline
+                </TabsTrigger>
+              )}
+              {(isAdmin || isReceptionist || isCoordinator || isAccounts || isPatient) && (
+                <TabsTrigger value="billing" className="gap-1.5 text-xs sm:text-sm">
+                  <CreditCard className="w-3 h-3 sm:w-4 sm:h-4" /> Billing
+                </TabsTrigger>
+              )}
             </TabsList>
           </div>
 
@@ -1277,7 +1300,7 @@ export default function PatientDetail() {
           <TabsContent value="procedures" className="space-y-6">
             {patient && (
               <div className="space-y-6">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between flex-wrap gap-2">
                   <h2 className="text-lg font-bold">Clinical Workflow</h2>
                   <div className="flex gap-2">
                     <Button size="sm" variant="outline" onClick={() => navigate(`/clinical-notes/${patient.id}`)}>
@@ -1289,18 +1312,28 @@ export default function PatientDetail() {
                   </div>
                 </div>
                 {/* Step 1: Findings */}
-                <ClinicalFindingsPanel patientId={patient.id} />
+                <ClinicalFindingsPanel
+                  patientId={patient.id}
+                  onFindingsChange={setClinicalFindings}
+                  onCreatePlanFromFindings={(ids) => {
+                    setSelectedFindingIds(ids);
+                    setAutoShowPlanForm(true);
+                  }}
+                />
                 {/* Step 2: Treatment Plan Options */}
-                <TreatmentPlanOptionsPanel patientId={patient.id} />
-                {/* Step 3: Procedure Execution */}
-                <ProcedureExecutionInline patientId={patient.id} />
+                <TreatmentPlanOptionsPanel
+                  patientId={patient.id}
+                  findingIds={selectedFindingIds}
+                  findings={clinicalFindings}
+                  autoShowForm={autoShowPlanForm}
+                  onPlanFinalized={() => { setAutoShowPlanForm(false); setSelectedFindingIds([]); }}
+                />
+                {/* Step 3: Consent (after plan finalization) */}
+                <ConsentFormEditor patientId={patient.id} patientName={patientName} doctorName={doctorName} patientAge={patientAge} />
+                {/* Step 4: Procedure Execution */}
+                <ProcedureExecutionInline patientId={patient.id} patientName={patientName} />
               </div>
             )}
-          </TabsContent>
-
-          {/* ===== CONSENTS ===== */}
-          <TabsContent value="consents" className="space-y-6">
-            {patient && <ConsentFormEditor patientId={patient.id} patientName={patientName} doctorName={doctorName} patientAge={patientAge} />}
           </TabsContent>
 
           {/* ===== TAB 2: ASSETS WITH PERMISSIONS ===== */}
