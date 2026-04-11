@@ -164,7 +164,40 @@ export default function AppointmentCalendar() {
         </Button>
       </div>
 
-      {/* Calendar Grid */}
+      {/* Month View */}
+      {viewMode === 'month' && (
+        <div>
+          <div className="grid grid-cols-7 gap-1 mb-1">
+            {['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d => (
+              <div key={d} className="text-center text-[10px] font-medium text-muted-foreground py-1">{d}</div>
+            ))}
+          </div>
+          <div className="grid grid-cols-7 gap-1">
+            {/* Empty cells for days before month start */}
+            {Array.from({ length: (getDay(monthDays[0]) + 6) % 7 }).map((_, i) => <div key={`empty-${i}`} className="h-20" />)}
+            {monthDays.map(day => {
+              const dayAppts = filteredAppointments.filter(a => isSameDay(parseISO(a.appointment_date), day));
+              return (
+                <div key={day.toISOString()} className={`h-20 border rounded p-1 text-xs cursor-pointer hover:bg-muted/50 ${isSameDay(day, new Date()) ? 'border-primary bg-primary/5' : ''}`}
+                  onClick={() => { setCurrentDate(day); setViewMode('day'); }}>
+                  <span className={`text-[10px] font-medium ${isSameDay(day, new Date()) ? 'text-primary' : ''}`}>{format(day, 'd')}</span>
+                  {dayAppts.length > 0 && (
+                    <div className="mt-0.5 space-y-0.5">
+                      {dayAppts.slice(0, 2).map(a => (
+                        <div key={a.id} className="text-[8px] truncate bg-primary/10 rounded px-1">{a.start_time?.substring(0,5)} {getPatientName(a.patient_id).split(' ')[0]}</div>
+                      ))}
+                      {dayAppts.length > 2 && <div className="text-[8px] text-muted-foreground">+{dayAppts.length - 2} more</div>}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Day/Week Calendar Grid */}
+      {viewMode !== 'month' && (
       <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${weekDays.length}, 1fr)` }}>
         {weekDays.map(day => (
           <div key={day.toISOString()} className="space-y-1">
@@ -203,6 +236,7 @@ export default function AppointmentCalendar() {
           </div>
         ))}
       </div>
+      )}
 
       {/* Today's List */}
       <Card>

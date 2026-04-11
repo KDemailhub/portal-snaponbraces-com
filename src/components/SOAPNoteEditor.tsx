@@ -137,9 +137,29 @@ export default function SOAPNoteEditor({ patientId, appointmentId, existingNote,
         </div>
 
         {!readOnly && (
-          <Button size="sm" onClick={save} disabled={saving}>
-            <Save className="w-3 h-3 mr-1" /> {saving ? 'Saving...' : 'Save Note'}
-          </Button>
+          <div className="flex gap-2">
+            <Button size="sm" onClick={save} disabled={saving}>
+              <Save className="w-3 h-3 mr-1" /> {saving ? 'Saving...' : 'Save Note'}
+            </Button>
+            {(assessment || icd10Codes.length > 0) && (
+              <Button size="sm" variant="outline" onClick={async () => {
+                if (!user) return;
+                const { error } = await supabase.from('clinical_findings').insert({
+                  patient_id: patientId,
+                  provider_id: user.id,
+                  finding_description: assessment || null,
+                  icd10_codes: icd10Codes,
+                  severity: 'moderate',
+                  status: 'active',
+                  created_by: user.id,
+                });
+                if (error) toast.error('Failed to save finding');
+                else toast.success('Finding saved from SOAP note');
+              }}>
+                <Sparkles className="w-3 h-3 mr-1" /> Save as Finding
+              </Button>
+            )}
+          </div>
         )}
       </CardContent>
     </Card>
