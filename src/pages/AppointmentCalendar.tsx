@@ -12,7 +12,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { toast } from 'sonner';
-import { format, addDays, startOfWeek, isSameDay, parseISO } from 'date-fns';
+import { format, addDays, startOfWeek, isSameDay, parseISO, startOfMonth, endOfMonth, eachDayOfInterval, addMonths, getDay } from 'date-fns';
 
 interface Appointment {
   id: string;
@@ -48,7 +48,7 @@ export default function AppointmentCalendar() {
   const [patients, setPatients] = useState<{ id: string; patient_name: string }[]>([]);
   const [profiles, setProfiles] = useState<Record<string, string>>({});
   const [currentDate, setCurrentDate] = useState(new Date());
-  const [viewMode, setViewMode] = useState<'day' | 'week'>('week');
+  const [viewMode, setViewMode] = useState<'day' | 'week' | 'month'>('week');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [search, setSearch] = useState('');
 
@@ -65,8 +65,8 @@ export default function AppointmentCalendar() {
   useEffect(() => { loadData(); }, [currentDate, viewMode]);
 
   const loadData = async () => {
-    const start = viewMode === 'week' ? startOfWeek(currentDate, { weekStartsOn: 1 }) : currentDate;
-    const end = viewMode === 'week' ? addDays(start, 6) : currentDate;
+    const start = viewMode === 'month' ? startOfMonth(currentDate) : viewMode === 'week' ? startOfWeek(currentDate, { weekStartsOn: 1 }) : currentDate;
+    const end = viewMode === 'month' ? endOfMonth(currentDate) : viewMode === 'week' ? addDays(start, 6) : currentDate;
 
     const { data: appts } = await supabase.from('appointments').select('*')
       .gte('appointment_date', format(start, 'yyyy-MM-dd'))
@@ -84,8 +84,16 @@ export default function AppointmentCalendar() {
   };
 
   const weekDays = useMemo(() => {
+    if (viewMode === 'month') return [];
     const start = viewMode === 'week' ? startOfWeek(currentDate, { weekStartsOn: 1 }) : currentDate;
     return Array.from({ length: viewMode === 'week' ? 7 : 1 }, (_, i) => addDays(start, i));
+  }, [currentDate, viewMode]);
+
+  const monthDays = useMemo(() => {
+    if (viewMode !== 'month') return [];
+    const start = startOfMonth(currentDate);
+    const end = endOfMonth(currentDate);
+    return eachDayOfInterval({ start, end });
   }, [currentDate, viewMode]);
 
   const createAppointment = async () => {
@@ -131,11 +139,12 @@ export default function AppointmentCalendar() {
             <Search className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
             <Input className="pl-8 h-8 w-48 text-xs" placeholder="Search patients..." value={search} onChange={e => setSearch(e.target.value)} />
           </div>
-          <Select value={viewMode} onValueChange={(v: 'day' | 'week') => setViewMode(v)}>
+          <Select value={viewMode} onValueChange={(v: 'day' | 'week' | 'month') => setViewMode(v)}>
             <SelectTrigger className="w-24 h-8 text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="day">Day</SelectItem>
               <SelectItem value="week">Week</SelectItem>
+              <SelectItem value="month">Month</SelectItem>
             </SelectContent>
           </Select>
           <Button size="sm" onClick={() => setDialogOpen(true)} className="gap-1">
@@ -146,11 +155,11 @@ export default function AppointmentCalendar() {
 
       {/* Navigation */}
       <div className="flex items-center justify-between">
-        <Button variant="outline" size="sm" onClick={() => setCurrentDate(addDays(currentDate, viewMode === 'week' ? -7 : -1))}>
+        <Button variant="outline" size="sm" onClick={() => setCurrentDate(addDays(currentDate, viewMode === 'month' ? -30 : viewMode === 'week' ? -7 : -1))}>
           <ChevronLeft className="w-4 h-4" />
         </Button>
         <Button variant="ghost" size="sm" onClick={() => setCurrentDate(new Date())}>Today</Button>
-        <Button variant="outline" size="sm" onClick={() => setCurrentDate(addDays(currentDate, viewMode === 'week' ? 7 : 1))}>
+        <Button variant="outline" size="sm" onClick={() => setCurrentDate(addDays(currentDate, viewMode === 'month' ? 30 : viewMode === 'week' ? 7 : 1))}>
           <ChevronRight className="w-4 h-4" />
         </Button>
       </div>
