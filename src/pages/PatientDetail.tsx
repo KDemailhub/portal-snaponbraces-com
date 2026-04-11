@@ -39,6 +39,10 @@ import ToothMovementChart from '@/components/ToothMovementChart';
 import CommunicationHub from '@/components/CommunicationHub';
 import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 import { IPRData, ToothMovementData } from '@/lib/csv-parser';
+import ClinicalFindingsPanel from '@/components/ClinicalFindingsPanel';
+import TreatmentPlanOptionsPanel from '@/components/TreatmentPlanOptionsPanel';
+import ProcedureExecutionInline from '@/components/ProcedureExecutionInline';
+import ConsentFormEditor from '@/components/ConsentFormEditor';
 import { AssigneeOption, formatAssigneeLabel, loadAssignableProfiles } from '@/lib/assignee-options';
 
 interface Phase {
