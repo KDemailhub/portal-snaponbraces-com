@@ -30,11 +30,12 @@ interface Appointment {
 
 const HOURS = Array.from({ length: 12 }, (_, i) => i + 8); // 8 AM to 7 PM
 const TYPES = ['consultation', 'procedure', 'followup', 'emergency', 'checkup'];
-const STATUSES = ['scheduled', 'confirmed', 'in_progress', 'completed', 'cancelled', 'no_show'];
+const STATUSES = ['scheduled', 'confirmed', 'checked_in', 'in_progress', 'completed', 'cancelled', 'no_show'];
 
 const STATUS_COLORS: Record<string, string> = {
   scheduled: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
   confirmed: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
+  checked_in: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400',
   in_progress: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
   completed: 'bg-primary/10 text-primary',
   cancelled: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400',
@@ -116,7 +117,12 @@ export default function AppointmentCalendar() {
   };
 
   const updateStatus = async (id: string, status: string) => {
-    await supabase.from('appointments').update({ status, updated_at: new Date().toISOString() }).eq('id', id);
+    const updates: any = { status, updated_at: new Date().toISOString() };
+    if (status === 'checked_in' && user) {
+      updates.checked_in_at = new Date().toISOString();
+      updates.checked_in_by = user.id;
+    }
+    await supabase.from('appointments').update(updates).eq('id', id);
     loadData();
   };
 
@@ -218,11 +224,18 @@ export default function AppointmentCalendar() {
                       <p className="font-medium truncate">{getPatientName(appt.patient_id)}</p>
                       <Badge variant="outline" className="text-[9px]">{appt.type}</Badge>
                       {appt.room && <span className="text-[10px] text-muted-foreground ml-1">Room: {appt.room}</span>}
+                      {(appt as any).checked_in_at && <div className="text-[9px] text-emerald-600 font-medium">✓ Checked In {format(new Date((appt as any).checked_in_at), 'HH:mm')}</div>}
                       <div className="flex gap-1 mt-1">
                         {appt.status === 'scheduled' && (
-                          <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5" onClick={() => updateStatus(appt.id, 'confirmed')}>Confirm</Button>
+                          <>
+                            <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5" onClick={() => updateStatus(appt.id, 'confirmed')}>Confirm</Button>
+                            <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100" onClick={() => updateStatus(appt.id, 'checked_in')}>Check In</Button>
+                          </>
                         )}
                         {appt.status === 'confirmed' && (
+                          <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100" onClick={() => updateStatus(appt.id, 'checked_in')}>Check In</Button>
+                        )}
+                        {appt.status === 'checked_in' && (
                           <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5" onClick={() => updateStatus(appt.id, 'in_progress')}>Start</Button>
                         )}
                         {appt.status === 'in_progress' && (

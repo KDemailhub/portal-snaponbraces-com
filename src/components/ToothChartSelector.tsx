@@ -33,6 +33,7 @@ interface ToothChartSelectorProps {
   value: ToothSelection[];
   onChange: (selections: ToothSelection[]) => void;
   readOnly?: boolean;
+  highlightedTeeth?: Set<string>;
 }
 
 function getToothPositions(teeth: string[], arch: 'upper' | 'lower', compact?: boolean) {
@@ -76,18 +77,15 @@ const WORK_TYPE_COLORS: Record<string, string> = {
   Other: 'hsl(var(--muted-foreground))',
 };
 
-const ToothChartSelector: React.FC<ToothChartSelectorProps> = ({ value, onChange, readOnly }) => {
+const ToothChartSelector: React.FC<ToothChartSelectorProps> = ({ value, onChange, readOnly, highlightedTeeth }) => {
   const [selectedTeeth, setSelectedTeeth] = useState<Set<string>>(new Set());
   const [currentWorkType, setCurrentWorkType] = useState('Crown');
   const [currentNotes, setCurrentNotes] = useState('');
   const [showDeciduous, setShowDeciduous] = useState(false);
   const anchorToothRef = useRef<string | null>(null);
 
-  // Permanent positions
   const upperPositions = useMemo(() => getToothPositions(UPPER_TEETH, 'upper'), []);
   const lowerPositions = useMemo(() => getToothPositions(LOWER_TEETH, 'lower'), []);
-
-  // Deciduous positions
   const upperDecPositions = useMemo(() => getToothPositions(UPPER_DECIDUOUS, 'upper', true), []);
   const lowerDecPositions = useMemo(() => getToothPositions(LOWER_DECIDUOUS, 'lower', true), []);
 
@@ -101,42 +99,36 @@ const ToothChartSelector: React.FC<ToothChartSelectorProps> = ({ value, onChange
 
   const toggleTooth = useCallback((tooth: string, event: React.MouseEvent) => {
     if (readOnly) return;
-    event.preventDefault(); // Prevent text selection on shift-click
-
+    event.preventDefault();
     setSelectedTeeth(prev => {
       const next = new Set(prev);
-
-      // Shift+click range selection
       if (event.shiftKey && anchorToothRef.current) {
         const anchorArch = findArch(anchorToothRef.current);
         const toothArch = findArch(tooth);
-
-        // Only range-select within the same arch
         if (anchorArch && toothArch && anchorArch === toothArch) {
           const startIdx = anchorArch.indexOf(anchorToothRef.current);
           const endIdx = anchorArch.indexOf(tooth);
           if (startIdx !== -1 && endIdx !== -1) {
             const [from, to] = startIdx < endIdx ? [startIdx, endIdx] : [endIdx, startIdx];
-            for (let i = from; i <= to; i++) {
-              next.add(anchorArch[i]);
-            }
-            // Don't update anchor on shift-click so user can extend from same anchor
+            for (let i = from; i <= to; i++) next.add(anchorArch[i]);
             return next;
           }
         }
       }
-
-      // Normal toggle
-      if (next.has(tooth)) {
-        next.delete(tooth);
-      } else {
-        next.add(tooth);
-      }
-      // Set new anchor
+      if (next.has(tooth)) next.delete(tooth); else next.add(tooth);
       anchorToothRef.current = tooth;
       return next;
     });
   }, [readOnly]);
+
+  const selectFullArch = (arch: string[]) => {
+    if (readOnly) return;
+    setSelectedTeeth(prev => {
+      const next = new Set(prev);
+      arch.forEach(t => next.add(t));
+      return next;
+    });
+  };
 
   const addSelection = () => {
     if (selectedTeeth.size === 0) return;
@@ -152,13 +144,12 @@ const ToothChartSelector: React.FC<ToothChartSelectorProps> = ({ value, onChange
     anchorToothRef.current = null;
   };
 
-  const removeSelection = (id: string) => {
-    onChange(value.filter(s => s.id !== id));
-  };
+  const removeSelection = (id: string) => { onChange(value.filter(s => s.id !== id)); };
 
   const renderTooth = (pos: { tooth: string; x: number; y: number }, isDeciduous?: boolean) => {
     const isSelected = selectedTeeth.has(pos.tooth);
     const assigned = assignedTeethMap.get(pos.tooth);
+    const isHighlighted = highlightedTeeth?.has(pos.tooth);
     const anteriorPermanent = ['11','12','13','21','22','23','31','32','33','41','42','43'];
     const anteriorDeciduous = ['51','52','53','61','62','63','71','72','73','81','82','83'];
     const isAnterior = isDeciduous ? anteriorDeciduous.includes(pos.tooth) : anteriorPermanent.includes(pos.tooth);
@@ -177,28 +168,22 @@ const ToothChartSelector: React.FC<ToothChartSelectorProps> = ({ value, onChange
       fill = WORK_TYPE_COLORS[assigned.workType] || 'hsl(var(--primary))';
       stroke = fill;
       strokeWidth = 2;
+    } else if (isHighlighted) {
+      fill = 'hsl(35, 92%, 50%)';
+      stroke = 'hsl(35, 92%, 40%)';
+      strokeWidth = 2;
     }
 
     return (
-      <g
-        key={pos.tooth}
-        className={readOnly ? '' : 'cursor-pointer'}
-        onMouseDown={(e) => toggleTooth(pos.tooth, e)}
-        style={{ userSelect: 'none' }}
-      >
-        <rect
-          x={pos.x - w / 2} y={pos.y - h / 2}
-          width={w} height={h} rx={4}
+      <g key={pos.tooth} className={readOnly ? '' : 'cursor-pointer'}
+        onMouseDown={(e) => toggleTooth(pos.tooth, e)} style={{ userSelect: 'none' }}>
+        <rect x={pos.x - w / 2} y={pos.y - h / 2} width={w} height={h} rx={4}
           fill={fill} stroke={stroke} strokeWidth={strokeWidth}
-          opacity={assigned && !isSelected ? 0.85 : 1}
-        />
-        <text
-          x={pos.x} y={pos.y + 1}
-          textAnchor="middle" dominantBaseline="middle"
-          fill={assigned && !isSelected ? 'white' : 'hsl(var(--foreground))'}
+          opacity={(assigned || isHighlighted) && !isSelected ? 0.85 : 1} />
+        <text x={pos.x} y={pos.y + 1} textAnchor="middle" dominantBaseline="middle"
+          fill={(assigned || isHighlighted) && !isSelected ? 'white' : 'hsl(var(--foreground))'}
           fontSize={isDeciduous ? '7' : '8'} fontWeight="600"
-          style={{ pointerEvents: 'none', userSelect: 'none' }}
-        >
+          style={{ pointerEvents: 'none', userSelect: 'none' }}>
           {pos.tooth}
         </text>
       </g>
@@ -207,16 +192,24 @@ const ToothChartSelector: React.FC<ToothChartSelectorProps> = ({ value, onChange
 
   return (
     <div className="space-y-4">
-      {/* Dentition Toggle */}
       {!readOnly && (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <Switch checked={showDeciduous} onCheckedChange={setShowDeciduous} className="h-4 w-7" />
-          <Label className="text-xs text-muted-foreground">Show Deciduous (Primary) Teeth</Label>
-          <span className="text-[10px] text-muted-foreground ml-auto">Shift+Click for range select</span>
+          <Label className="text-xs text-muted-foreground">Deciduous</Label>
+          <div className="ml-auto flex gap-1">
+            <Button size="sm" variant="outline" className="h-6 text-[9px] px-2" onClick={() => selectFullArch(UPPER_TEETH)}>Full Upper</Button>
+            <Button size="sm" variant="outline" className="h-6 text-[9px] px-2" onClick={() => selectFullArch(LOWER_TEETH)}>Full Lower</Button>
+            {showDeciduous && (
+              <>
+                <Button size="sm" variant="outline" className="h-6 text-[9px] px-2" onClick={() => selectFullArch(UPPER_DECIDUOUS)}>Upper Dec.</Button>
+                <Button size="sm" variant="outline" className="h-6 text-[9px] px-2" onClick={() => selectFullArch(LOWER_DECIDUOUS)}>Lower Dec.</Button>
+              </>
+            )}
+          </div>
+          <span className="text-[10px] text-muted-foreground">Shift+Click for range</span>
         </div>
       )}
 
-      {/* Permanent Tooth Chart */}
       <div className="flex flex-col items-center">
         <span className="text-xs font-medium text-muted-foreground mb-1">Permanent — Maxilla (Upper)</span>
         <svg viewBox="0 0 560 240" className="w-full max-w-lg" style={{ minHeight: 100, userSelect: 'none' }}>
@@ -228,7 +221,6 @@ const ToothChartSelector: React.FC<ToothChartSelectorProps> = ({ value, onChange
         <span className="text-xs font-medium text-muted-foreground mt-1">Permanent — Mandible (Lower)</span>
       </div>
 
-      {/* Deciduous Tooth Chart */}
       {showDeciduous && (
         <div className="flex flex-col items-center border-t border-border/50 pt-4">
           <span className="text-xs font-medium text-muted-foreground mb-1">Deciduous — Maxilla (Upper)</span>
@@ -242,7 +234,6 @@ const ToothChartSelector: React.FC<ToothChartSelectorProps> = ({ value, onChange
         </div>
       )}
 
-      {/* Add Selection Controls */}
       {!readOnly && (
         <div className="flex flex-wrap items-end gap-2 p-3 rounded-lg border border-border/50 bg-muted/20">
           <div className="space-y-1 flex-1 min-w-[140px]">
@@ -259,19 +250,14 @@ const ToothChartSelector: React.FC<ToothChartSelectorProps> = ({ value, onChange
               {WORK_TYPES.map(wt => <SelectItem key={wt} value={wt}>{wt}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Input
-            value={currentNotes}
-            onChange={e => setCurrentNotes(e.target.value)}
-            placeholder="Notes..."
-            className="h-8 text-xs w-32"
-          />
+          <Input value={currentNotes} onChange={e => setCurrentNotes(e.target.value)}
+            placeholder="Notes..." className="h-8 text-xs w-32" />
           <Button size="sm" className="h-8" onClick={addSelection} disabled={selectedTeeth.size === 0}>
             <Plus className="w-3 h-3 mr-1" /> Add
           </Button>
         </div>
       )}
 
-      {/* Selections Summary Table */}
       {value.length > 0 && (
         <div className="rounded-lg border overflow-hidden">
           <table className="w-full text-xs">
@@ -288,16 +274,11 @@ const ToothChartSelector: React.FC<ToothChartSelectorProps> = ({ value, onChange
                 <tr key={sel.id} className="border-t border-border/50">
                   <td className="p-2">
                     <div className="flex flex-wrap gap-0.5">
-                      {sel.teeth.map(t => (
-                        <Badge key={t} variant="outline" className="text-[9px] h-4 px-1">{t}</Badge>
-                      ))}
+                      {sel.teeth.map(t => (<Badge key={t} variant="outline" className="text-[9px] h-4 px-1">{t}</Badge>))}
                     </div>
                   </td>
                   <td className="p-2">
-                    <Badge
-                      className="text-[10px]"
-                      style={{ backgroundColor: WORK_TYPE_COLORS[sel.workType], color: 'white' }}
-                    >
+                    <Badge className="text-[10px]" style={{ backgroundColor: WORK_TYPE_COLORS[sel.workType], color: 'white' }}>
                       {sel.workType}
                     </Badge>
                   </td>
@@ -316,7 +297,6 @@ const ToothChartSelector: React.FC<ToothChartSelectorProps> = ({ value, onChange
         </div>
       )}
 
-      {/* Legend */}
       {value.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {[...new Set(value.map(v => v.workType))].map(wt => (

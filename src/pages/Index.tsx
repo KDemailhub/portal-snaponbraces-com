@@ -3,10 +3,11 @@ import { useRole } from '@/hooks/useRole';
 import { Navigate } from 'react-router-dom';
 import Dashboard from './Dashboard';
 import ClientDashboard from './ClientDashboard';
+import PatientPortal from './PatientPortal';
 
 const Index = () => {
   const { user, loading: authLoading } = useAuth();
-  const { role, loading: roleLoading, isAdmin, isClient, isProduction, isCoordinator, isDispatch, isDesigner, isAccounts, isCustomerAgent, isSales, isReceptionist } = useRole();
+  const { role, loading: roleLoading, isAdmin, isClient, isProduction, isCoordinator, isDispatch, isDesigner, isAccounts, isCustomerAgent, isSales, isReceptionist, isPatient } = useRole();
 
   if (authLoading || roleLoading) {
     return (
@@ -43,6 +44,11 @@ const Index = () => {
   // Customer agent / Sales → Submitted Cases
   if (isCustomerAgent || isSales) {
     return <Navigate to="/submitted-cases" replace />;
+  }
+
+  // Patient role sees PatientPortal
+  if (isPatient) {
+    return <PatientPortal />;
   }
 
   // Clients (lab, clinic, doctor, user) see ClientDashboard

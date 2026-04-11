@@ -16,6 +16,10 @@ import EditHistoryPopover from './EditHistoryPopover';
 // Permanent teeth
 const UPPER_TEETH = ['18','17','16','15','14','13','12','11','21','22','23','24','25','26','27','28'];
 const LOWER_TEETH = ['48','47','46','45','44','43','42','41','31','32','33','34','35','36','37','38'];
+// Deciduous teeth
+const UPPER_DECIDUOUS = ['55','54','53','52','51','61','62','63','64','65'];
+const LOWER_DECIDUOUS = ['85','84','83','82','81','71','72','73','74','75'];
+const ALL_ARCHES = [UPPER_TEETH, LOWER_TEETH, UPPER_DECIDUOUS, LOWER_DECIDUOUS];
 
 interface Finding {
   id: string;
@@ -60,6 +64,8 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange }: C
   const [codeSearch, setCodeSearch] = useState('');
   const [allCodes, setAllCodes] = useState<ClinicalCode[]>([]);
   const [saving, setSaving] = useState(false);
+  const [showDeciduous, setShowDeciduous] = useState(false);
+  const [lastClicked, setLastClicked] = useState<string | null>(null);
 
   useEffect(() => { loadFindings(); loadCodes(); }, [patientId]);
 
@@ -91,8 +97,30 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange }: C
     ? allCodes.filter(c => c.code.toLowerCase().includes(codeSearch.toLowerCase()) || c.description.toLowerCase().includes(codeSearch.toLowerCase())).slice(0, 10)
     : allCodes.filter(c => c.is_common).slice(0, 8);
 
-  const toggleTooth = (tooth: string) => {
+  const findArch = (tooth: string): string[] | null => {
+    for (const arch of ALL_ARCHES) { if (arch.includes(tooth)) return arch; }
+    return null;
+  };
+
+  const toggleTooth = (tooth: string, e?: React.MouseEvent) => {
+    if (e?.shiftKey && lastClicked) {
+      const anchorArch = findArch(lastClicked);
+      const toothArch = findArch(tooth);
+      if (anchorArch && toothArch && anchorArch === toothArch) {
+        const si = anchorArch.indexOf(lastClicked);
+        const ei = anchorArch.indexOf(tooth);
+        const [from, to] = si < ei ? [si, ei] : [ei, si];
+        const range = anchorArch.slice(from, to + 1);
+        setSelectedTeeth(prev => [...new Set([...prev, ...range])]);
+        return;
+      }
+    }
     setSelectedTeeth(prev => prev.includes(tooth) ? prev.filter(t => t !== tooth) : [...prev, tooth]);
+    setLastClicked(tooth);
+  };
+
+  const selectFullArch = (arch: string[]) => {
+    setSelectedTeeth(prev => [...new Set([...prev, ...arch])]);
   };
 
   const addCode = (code: string) => {
@@ -151,11 +179,22 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange }: C
           <Card className="border-primary/20 bg-primary/5 p-4 space-y-3">
             {/* Tooth Selection */}
             <div>
-              <p className="text-xs font-medium mb-2">Select Teeth (optional)</p>
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-xs font-medium">Select Teeth</p>
+                <div className="flex items-center gap-1">
+                  <label className="flex items-center gap-1 text-[10px] text-muted-foreground cursor-pointer">
+                    <input type="checkbox" checked={showDeciduous} onChange={e => setShowDeciduous(e.target.checked)} className="h-3 w-3" /> Deciduous
+                  </label>
+                  <Button size="sm" variant="outline" className="h-5 text-[8px] px-1.5" onClick={() => selectFullArch(UPPER_TEETH)}>Full Upper</Button>
+                  <Button size="sm" variant="outline" className="h-5 text-[8px] px-1.5" onClick={() => selectFullArch(LOWER_TEETH)}>Full Lower</Button>
+                  {selectedTeeth.length > 0 && <Button size="sm" variant="ghost" className="h-5 text-[8px] px-1.5" onClick={() => setSelectedTeeth([])}>Clear</Button>}
+                </div>
+              </div>
+              <p className="text-[9px] text-muted-foreground mb-1">Shift+Click for range selection</p>
               <div className="space-y-1">
                 <div className="flex gap-0.5 justify-center flex-wrap">
                   {UPPER_TEETH.map(t => (
-                    <button key={t} onClick={() => toggleTooth(t)}
+                    <button key={t} onClick={(e) => toggleTooth(t, e)}
                       className={`w-7 h-7 text-[9px] rounded border transition-colors ${selectedTeeth.includes(t) ? 'bg-primary text-primary-foreground border-primary' : 'bg-background hover:bg-muted border-border'}`}>
                       {t}
                     </button>
@@ -163,12 +202,32 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange }: C
                 </div>
                 <div className="flex gap-0.5 justify-center flex-wrap">
                   {LOWER_TEETH.map(t => (
-                    <button key={t} onClick={() => toggleTooth(t)}
+                    <button key={t} onClick={(e) => toggleTooth(t, e)}
                       className={`w-7 h-7 text-[9px] rounded border transition-colors ${selectedTeeth.includes(t) ? 'bg-primary text-primary-foreground border-primary' : 'bg-background hover:bg-muted border-border'}`}>
                       {t}
                     </button>
                   ))}
                 </div>
+                {showDeciduous && (<>
+                  <div className="border-t border-border/30 pt-1 mt-1" />
+                  <p className="text-[9px] text-muted-foreground text-center">Deciduous</p>
+                  <div className="flex gap-0.5 justify-center flex-wrap">
+                    {UPPER_DECIDUOUS.map(t => (
+                      <button key={t} onClick={(e) => toggleTooth(t, e)}
+                        className={`w-6 h-6 text-[8px] rounded border transition-colors ${selectedTeeth.includes(t) ? 'bg-primary text-primary-foreground border-primary' : 'bg-background hover:bg-muted border-border'}`}>
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex gap-0.5 justify-center flex-wrap">
+                    {LOWER_DECIDUOUS.map(t => (
+                      <button key={t} onClick={(e) => toggleTooth(t, e)}
+                        className={`w-6 h-6 text-[8px] rounded border transition-colors ${selectedTeeth.includes(t) ? 'bg-primary text-primary-foreground border-primary' : 'bg-background hover:bg-muted border-border'}`}>
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                </>)}
               </div>
               {selectedTeeth.length > 0 && (
                 <div className="flex gap-1 mt-1 flex-wrap">
