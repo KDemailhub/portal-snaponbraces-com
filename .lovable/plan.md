@@ -1,139 +1,168 @@
 
 
-# Comprehensive Dummy Data Seeding & Feature Enhancement Plan
+# Clinical Workflow Overhaul — Findings → Treatment Plans → Procedures → Billing
 
-## Current State
-- **Database is nearly empty**: Only 1 admin user, 26 ICD-10 codes, 6 consent templates
-- **13 security findings** identified (2 errors, 11 warnings)
-- All tables, routes, and RBAC structure exist but have zero operational data
+## Summary
 
-## What This Plan Does
+Transform the disconnected clinical modules (SOAP notes, procedures, consents, appointments) into a **cohesive clinical workflow** centered on the Patient Detail page. The current system has clinical components but they're siloed — findings don't link to treatment plans, treatment plans don't link to procedures, completed procedures don't auto-generate billable items, and there's no audit trail with edit history.
 
-### Part 1: Seed Complete Test Data (via service-role insert operations)
+## What Changes
 
-Since we only have 1 real auth user (admin), we'll create dummy data using that admin's `user_id` as the owner for all records. This ensures RLS compliance.
+### Database Changes (Migration)
 
-**Admin user**: `2dec0b1a-ea32-49c7-b5ac-6e123f0b8852`
+**New tables:**
 
-#### A. CRM & Settings Entities (6 records)
-- 2 Clinics: "SmileCare Dental Clinic", "BrightSmile Orthodontics"
-- 2 Labs: "ProDental Lab", "AlignTech Manufacturing"
-- 2 Companies: "SnapOn Braces Pvt Ltd", "OrthoStar Solutions"
-- Each with contact person, email, phone, address, GST number
+1. `clinical_findings` — The missing link between examination and treatment planning
+   - `id`, `patient_id`, `provider_id`, `tooth_numbers[]`, `finding_description`, `icd10_codes jsonb`, `severity` (mild/moderate/severe), `status` (active/resolved), `clinical_note_id` (links to SOAP note), `attachments jsonb`, `created_at`, `created_by`, `updated_at`, `updated_by`
 
-#### B. Patients (6 patients)
-- Varied ages (8–65), genders, linked to different clinics/doctors/labs
-- Mix of orthodontic and general dental cases
-- Admin as `user_id`, `primary_user_id`
+2. `treatment_plan_options` — Multiple plan alternatives per finding group  
+   - `id`, `patient_id`, `finding_ids jsonb` (array of finding IDs), `option_name`, `description`, `procedures jsonb` (array: procedure_name, code, tooth_numbers, fee, units), `total_estimate`, `status` (proposed/accepted/rejected/finalized), `finalized_at`, `finalized_by`, `created_at`, `created_by`, `updated_at`, `updated_by`
 
-#### C. Medical & Dental History (6 each, one per patient)
-- Varied conditions: allergies, diabetes, hypertension, pregnancy
-- Dental: caries, periodontitis, malocclusion, TMJ, missing teeth
+3. `edit_history` — Universal edit log for immutability tracking
+   - `id`, `entity_type` (finding/procedure/note/plan_option/consent/appointment), `entity_id`, `field_name`, `old_value text`, `new_value text`, `edited_by`, `edited_at`
 
-#### D. Phases & Treatment Plans (12 phases, 18 plans)
-- 2 phases per patient, 1–2 plans per phase
-- Statuses: draft, published, approved, ongoing, completed
-- Plan dates spanning last 3 months
+**Alter existing tables:**
+- `procedure_records` — Add `finding_id uuid`, `treatment_option_id uuid`, `billing_status` (unbilled/billed/waived), `completed_by uuid`, `completed_at timestamptz`
+- `patient_consents` — Add `treatment_option_id uuid`, `editable_html text` (user-editable version before finalize)
+- `appointments` — Add `treatment_option_id uuid`, `procedure_ids jsonb`, `provider_name text` (denormalized for display)
 
-#### E. Plan Sections (36 sections)
-- 2 sections per plan: text notes, tooth charts, photos, IPR data
+**RLS:** All new tables get `can_access_patient` + admin full access policies, plus edit_history readable by admin/doctor.
 
-#### F. Case Requests (8 requests)
-- Mix of statuses: draft, pending, accepted, in_progress, completed
-- Various work order types: Aligner, Crown, Retainer, Veneer
+### UI Components (New)
 
-#### G. Production Jobs & Stages (6 jobs, 60 stages)
-- Linked to patients and case requests
-- 10 stages per job at various completion states
-- Different job types: aligner, retainer, crown, bridge
+1. **`ClinicalFindingsPanel`** — Embedded in PatientDetail Procedures tab
+   - Dental chart (ToothChartSelector) for selecting teeth
+   - ICD-10 live search picker for each finding
+   - Multiple findings per examination session
+   - Each finding shows: teeth involved, ICD-10 codes, description, severity badge
+   - "Create Treatment Plan" button activates when findings exist
 
-#### H. Inventory Items & Transactions (10 items, 20 transactions)
-- Materials: PLA filament, resin, thermoforming sheets, wires, brackets
-- Stock levels, min thresholds, usage transactions linked to jobs
+2. **`TreatmentPlanOptionsPanel`** — Follows findings in the workflow
+   - Create multiple plan options for a group of findings
+   - Each option: list of procedures with codes, tooth numbers, units, per-unit fee, total
+   - Side-by-side comparison view of options with total estimates
+   - Patient/doctor can accept one option → status becomes "finalized", others become "rejected"
+   - Finalized plan auto-populates `procedure_records` with status "planned"
 
-#### I. Invoices, Receipts & Expenses (8 invoices, 5 receipts, 6 expenses)
-- Invoices linked to patients with line items, GST, merchant/client details
-- Mix of statuses: draft, sent, partially_paid, paid
-- Receipts linked to invoices
-- Expenses: lab materials, courier, equipment
+3. **`ProcedureExecutionInline`** — Replace the current "Manage Procedures" redirect
+   - Show procedures grouped by treatment plan option
+   - Each procedure: dental chart site marking (color-coded by status), start/complete buttons
+   - On completion: capture provider, timestamp, notes, mark billing_status = "unbilled"
+   - Unbilled completed procedures surface in Billing tab as "Pending Invoice" chip
 
-#### J. Appointments (10 appointments)
-- Past and future dates, various types and statuses
-- Linked to patients, admin as provider
+4. **`EditHistoryPopover`** — Small popover triggered by "edited" badge
+   - Shows chronological list of edits for any entity
+   - Each entry: field changed, old→new value, who, when (DD/MM/YYYY HH:mm)
 
-#### K. Clinical Notes (6 SOAP notes)
-- Linked to patients and appointments
-- With vitals, ICD-10 codes, subjective/objective/assessment/plan
+5. **`ConsentFormEditor`** — Replace current simple generate/sign flow
+   - After treatment plan is finalized, select consent template
+   - Auto-populate with treatment plan procedures, tooth numbers, patient data
+   - Rich text editable area for doctor/staff modifications
+   - Save as draft → Print → Mark signed (saves as finalized, non-editable)
 
-#### L. Procedure Records (8 procedures)
-- Linked to patients, with tooth numbers, procedure codes
-- Statuses: planned, in_progress, completed
-- Fees set for billing linkage
+### UI Changes (Existing Files)
 
-#### M. Patient Consents (4 consents)
-- Generated from templates with patient data populated
-- Mix of draft and signed statuses
+1. **`PatientDetail.tsx`** — Major restructure of Procedures tab
+   - Replace current "Manage Procedures" button with inline 3-step workflow:
+     ```
+     Step 1: Findings (dental chart + ICD-10) 
+     Step 2: Treatment Plan Options (create/compare/finalize)
+     Step 3: Procedure Execution (site marking, completion, billing status)
+     ```
+   - Consents tab: integrate with treatment plan options
+   - Billing tab: show "Pending Invoice" section for unbilled completed procedures
+   - All entries show creator name + timestamp; edited entries show "edited" badge linking to EditHistoryPopover
 
-#### N. Tasks (6 tasks)
-- Per-patient tasks: "Take impressions", "Schedule follow-up"
-- Various statuses
+2. **`AppointmentCalendar.tsx`** — Add month view, link to treatment plans
+   - Add month view toggle (day/week/month)
+   - When creating appointment: optional treatment plan option selector + procedure selector
+   - Show linked treatment plan badge on appointment cards
+   - Relational chips: patient name → opens patient preview, procedure → opens procedure detail
 
-#### O. Communications (4 messages)
-- Project-scoped and direct messages
+3. **`Sidebar.tsx`** — Add Finance Dashboard link
+   - Add `{ to: '/finance', icon: BarChart3, label: 'Finance Dashboard', show: isAdmin || isAccounts || isCoordinator }` to a Finance section
 
-#### P. Presets (14+ presets)
-- Fee presets: Consultation, Extraction, RCT, Crown, Aligner Set, Retainer
-- Expense presets: Lab Materials, Courier, Equipment Maintenance
-- Work order presets: Aligner Fabrication, Crown, Bridge, Veneer
-- Request type presets with linked fields
+4. **`ProcedureExecution.tsx`** — Enhance for standalone use
+   - Add tooth chart for site marking per procedure
+   - Add finding linkage
+   - Show "edited" indicators with edit history
 
-#### Q. Notification & Email Templates (8 notification templates, 8 email templates)
-- Events: case_submitted, plan_published, invoice_created, payment_recorded, appointment_reminder, low_stock, shipment_created, case_converted
+5. **`SOAPNoteEditor.tsx`** — Add "Save as Findings" button
+   - After completing SOAP note, option to extract findings from assessment into `clinical_findings` table
+   - Auto-link clinical_note_id
 
-#### R. Shipments (3 shipments)
-- Linked to production jobs, various courier/tracking details
+6. **`ConsentForms.tsx`** (standalone page) — Add treatment plan template linking
 
-#### S. Assets (6 asset records)
-- Linked to patients, tagged with clinical categories
+### Relational Navigation Enhancements
 
-#### T. Audit Logs (10 sample entries)
-- Various actions: patient_created, plan_published, invoice_sent, etc.
+- **Invoice cards**: Show relational chips for linked procedures and treatment plan option
+- **Procedure cards**: Show chips for linked finding (ICD-10 code), treatment plan, appointment
+- **Finding cards**: Show chips for linked SOAP note, resulting treatment plans
+- **Consent cards**: Show chips for linked treatment plan and procedures
+- **Appointment cards**: Show chips for patient, linked treatment plan, procedures
+- **All edit events**: "edited" badge → EditHistoryPopover showing full change log
 
-### Part 2: Security Fixes (Database Migration)
+### Appointment Month View
 
-1. **Fix `search_path` on 4 functions**: `enqueue_email`, `delete_email`, `read_email_batch`, `move_to_dlq` — add `SET search_path = public`
-2. **Tighten notifications INSERT policy**: Change from `WITH CHECK (true)` to `WITH CHECK (auth.uid() = user_id OR has_role(auth.uid(), 'admin'))`
-3. **Remove duplicate storage policies**: Drop the overly-permissive INSERT and DELETE policies on `case-files` bucket, keeping only the restrictive ones
+Add a calendar grid month view alongside existing day/week views showing appointment counts per day with click-to-drill-down.
 
-### Part 3: Missing Features & Enhancements
+### Billing Integration
 
-1. **Finance Dashboard in Sidebar** — Currently missing nav link; add it for admin/accounts/coordinator roles
-2. **PlanEditor access for doctor role** — Currently only admin/coordinator can access; doctors should edit their own plans
-3. **Appointment delete policy** — No DELETE policy exists; add for admin
-4. **Clinical notes delete policy** — Missing; add for admin and provider (own)
-5. **Procedure records delete** — Missing; add for admin and provider
-6. **Patient consents delete** — Missing; add for admin
+- Completed procedures with `billing_status = 'unbilled'` surface in PatientDetail Billing tab
+- "Generate Invoice" button pre-fills invoice items from unbilled procedures
+- On invoice creation, mark procedures as `billing_status = 'billed'`
+- Reception role can see pending billable amounts per patient
 
-## Files Modified
+### RBAC Updates
 
-| File | Changes |
+```
+Module                  | admin | doctor | coordinator | receptionist
+------------------------|-------|--------|-------------|-------------
+Clinical Findings       | full  | own    | read        | —
+Treatment Plan Options  | full  | own    | read        | summary
+Procedure Execution     | full  | own    | read        | —  
+Edit History            | full  | own    | —           | —
+Consent Editor          | full  | own    | read        | print
+Appointment (month)     | full  | own    | full        | full
+Pending Billing         | full  | —      | read        | view
+```
+
+### Audit & Immutability
+
+- Every create/update on findings, procedures, notes, consents, plan options triggers an INSERT into `edit_history`
+- Only admin can DELETE any clinical entity
+- Doctor can edit own entries; edits are logged, never destructive
+- "edited" visual indicator on any modified entry, clickable to see change log
+
+## Files Modified/Created
+
+| File | Action |
 |---|---|
-| Database (insert operations) | ~200 INSERT statements across all tables |
-| Database (migration) | Security fixes: function search_path, RLS tightening, missing DELETE policies |
-| `src/components/Sidebar.tsx` | Add Finance Dashboard link for admin/accounts/coordinator |
-| `src/App.tsx` | Add `doctor` to PlanEditor allowedRoles |
+| Migration SQL | New tables + ALTER existing |
+| `src/components/ClinicalFindingsPanel.tsx` | **Create** |
+| `src/components/TreatmentPlanOptionsPanel.tsx` | **Create** |
+| `src/components/ProcedureExecutionInline.tsx` | **Create** |
+| `src/components/EditHistoryPopover.tsx` | **Create** |
+| `src/components/ConsentFormEditor.tsx` | **Create** |
+| `src/pages/PatientDetail.tsx` | Major Procedures/Consents/Billing tab rework |
+| `src/pages/AppointmentCalendar.tsx` | Add month view + treatment plan linking |
+| `src/components/Sidebar.tsx` | Add Finance Dashboard link |
+| `src/components/SOAPNoteEditor.tsx` | Add "Save as Findings" button |
+| `src/pages/ProcedureExecution.tsx` | Enhance with tooth chart + finding links |
+| `src/pages/ConsentForms.tsx` | Treatment plan template linking |
+| `src/components/RelationalPreviewDrawer.tsx` | Add finding/treatment_option entity types |
+| `src/hooks/useRelationalNav.tsx` | Add new entity types |
 
 ## Implementation Order
 
-1. Insert CRM entities and presets
-2. Insert patients with medical/dental history
-3. Insert phases, plans, plan sections
-4. Insert case requests, production jobs, stages, shipments
-5. Insert inventory items and transactions
-6. Insert invoices, receipts, expenses
-7. Insert appointments, clinical notes, procedures, consents
-8. Insert tasks, communications, assets, audit logs
-9. Insert notification/email templates
-10. Run security migration (function fixes, RLS tightening, missing DELETE policies)
-11. Fix Sidebar nav and PlanEditor RBAC
+1. Database migration (new tables + ALTER + RLS + edit_history)
+2. ClinicalFindingsPanel + TreatmentPlanOptionsPanel components
+3. ProcedureExecutionInline + EditHistoryPopover
+4. PatientDetail.tsx Procedures tab rework (3-step workflow)
+5. ConsentFormEditor + Consents tab integration
+6. Billing tab pending invoice integration
+7. AppointmentCalendar month view + treatment plan linking
+8. Sidebar Finance Dashboard link
+9. SOAPNoteEditor findings extraction
+10. Relational navigation additions
 
