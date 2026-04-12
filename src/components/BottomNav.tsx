@@ -49,19 +49,24 @@ export default function BottomNav() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
+  const { isPatient, isReceptionist, isProduction } = useRole();
   const [pendingCount, setPendingCount] = useState(0);
   const [unreadCount, setUnreadCount] = useState(0);
   const [newSheetOpen, setNewSheetOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
 
+  const tabs = useMemo(() => {
+    if (isPatient) return patientTabs;
+    if (isReceptionist) return receptionistTabs;
+    if (isProduction) return productionTabs;
+    return defaultTabs;
+  }, [isPatient, isReceptionist, isProduction]);
+
   useEffect(() => {
     if (!user) return;
-    // Fetch pending case count
     supabase.from('case_requests').select('*', { count: 'exact', head: true })
       .eq('status', 'pending').eq('is_deleted', false)
       .then(({ count }) => setPendingCount(count || 0));
-
-    // Fetch unread notification count
     supabase.from('notifications').select('*', { count: 'exact', head: true })
       .eq('user_id', user.id).eq('is_read', false)
       .then(({ count }) => setUnreadCount(count || 0));
@@ -70,7 +75,7 @@ export default function BottomNav() {
   const activeTab = tabs.find(t => t.route && location.pathname === t.route)?.id || 
     (location.pathname.startsWith('/patient') || location.pathname.startsWith('/plan') ? 'home' : '');
 
-  const handleTab = (tab: typeof tabs[0]) => {
+  const handleTab = (tab: TabDef) => {
     if (tab.id === 'new') {
       setNewSheetOpen(true);
     } else if (tab.id === 'more') {
