@@ -54,7 +54,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
         if (!map[t]) map[t] = { findings: [], procedures: [] };
         map[t].findings.push({
           description: f.finding_description || '',
-          codes: (f.icd10_codes as string[]) || [],
+          codes: (Array.isArray(f.icd10_codes) ? f.icd10_codes : []).map((c: any) => typeof c === 'object' && c !== null ? c.code || '' : String(c)),
           severity: f.severity,
         });
       });

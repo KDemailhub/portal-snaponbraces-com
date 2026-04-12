@@ -72,7 +72,7 @@ export default function ClinicalNotes() {
                 </div>
                 {note.assessment && <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{note.assessment}</p>}
                 {note.icd10_codes?.length > 0 && (
-                  <div className="flex gap-1 mt-1">{note.icd10_codes.map((c: string) => <Badge key={c} variant="outline" className="text-[9px]">{c}</Badge>)}</div>
+                  <div className="flex gap-1 mt-1">{(note.icd10_codes || []).map((c: any, i: number) => { const label = typeof c === 'object' && c !== null ? c.code || '' : String(c); return <Badge key={`${label}-${i}`} variant="outline" className="text-[9px]">{label}</Badge>; })}</div>
                 )}
               </CardContent>
             </Card>
