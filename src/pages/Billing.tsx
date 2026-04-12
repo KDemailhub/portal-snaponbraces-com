@@ -491,11 +491,22 @@ export default function Billing() {
     };
 
     try {
+      // Get linked procedure IDs from URL params
+      const linkedProcIds = searchParams.get('procedureIds')?.split(',').filter(Boolean) || [];
+
       if (isNew) {
         const { data, error } = await supabase.from('invoices').insert(payload).select('id').single();
         if (error) throw error;
+
+        // Link procedures to the new invoice
+        if (linkedProcIds.length > 0) {
+          await supabase.from('procedure_records')
+            .update({ invoice_id: data.id, billing_status: 'billed' } as any)
+            .in('id', linkedProcIds);
+        }
+
         toast.success(finalStatus === 'sent' ? 'Invoice saved & published' : 'Invoice created');
-        await logAction({ action: 'Invoice Created', target_type: 'invoice', target_id: data.id, target_name: invoiceNumber, user_id: user.id, user_name: user.email || '', details: `Created invoice for ${patientName}, amount ${currencySymbol}${totals.grandTotal.toFixed(2)}`, new_value: finalStatus });
+        await logAction({ action: 'Invoice Created', target_type: 'invoice', target_id: data.id, target_name: invoiceNumber, user_id: user.id, user_name: user.email || '', details: `Created invoice for ${patientName}, amount ${currencySymbol}${totals.grandTotal.toFixed(2)}${linkedProcIds.length > 0 ? `, linked ${linkedProcIds.length} procedures` : ''}`, new_value: finalStatus });
         // Notify patient owner when invoice is sent
         if (finalStatus === 'sent' && primaryUserId && user && primaryUserId !== user.id) {
           sendNotification({
