@@ -134,26 +134,48 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
     navigate(`/billing/new?patientId=${patientId}&patientName=${encodeURIComponent(patientName || '')}&prefill=${encodeURIComponent(items)}`);
   };
 
+  const Wrapper = embedded ? 'div' : Card;
+  const ContentWrapper = embedded ? 'div' : CardContent;
+
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <CardTitle className="text-sm">Procedure Execution</CardTitle>
-          <div className="flex items-center gap-2">
-            {unbilledTotal > 0 && (
-              <Badge className="bg-orange-500/10 text-orange-700 gap-1">
-                <DollarSign className="w-3 h-3" /> ₹{unbilledTotal.toLocaleString()} unbilled
-              </Badge>
-            )}
-            {unbilledProcedures.length > 0 && canGenerateInvoice && (
-              <Button size="sm" variant="outline" className="h-6 text-[10px] gap-1" onClick={generateInvoice}>
-                <Receipt className="w-3 h-3" /> Generate Invoice
-              </Button>
-            )}
+    <Wrapper className={embedded ? 'p-3 space-y-3' : ''}>
+      {!embedded && (
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <CardTitle className="text-sm">Procedure Execution</CardTitle>
+            <div className="flex items-center gap-2">
+              {unbilledTotal > 0 && (
+                <Badge className="bg-orange-500/10 text-orange-700 gap-1">
+                  <DollarSign className="w-3 h-3" /> ₹{unbilledTotal.toLocaleString()} unbilled
+                </Badge>
+              )}
+              {unbilledProcedures.length > 0 && canGenerateInvoice && (
+                <Button size="sm" variant="outline" className="h-6 text-[10px] gap-1" onClick={generateInvoice}>
+                  <Receipt className="w-3 h-3" /> Generate Invoice
+                </Button>
+              )}
+            </div>
           </div>
-        </div>
-      </CardHeader>
-      <CardContent>
+        </CardHeader>
+      )}
+      <ContentWrapper>
+        {embedded && (
+          <div className="flex items-center justify-between flex-wrap gap-1 mb-2">
+            <p className="text-xs font-semibold flex items-center gap-1"><Syringe className="w-3 h-3" /> Execution</p>
+            <div className="flex items-center gap-1">
+              {unbilledTotal > 0 && (
+                <Badge className="bg-orange-500/10 text-orange-700 gap-1 text-[9px]">
+                  ₹{unbilledTotal.toLocaleString()} unbilled
+                </Badge>
+              )}
+              {unbilledProcedures.length > 0 && canGenerateInvoice && (
+                <Button size="sm" variant="outline" className="h-5 text-[9px] gap-1" onClick={generateInvoice}>
+                  <Receipt className="w-3 h-3" /> Invoice
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
         {loading ? (
           <p className="text-xs text-muted-foreground animate-pulse">Loading procedures...</p>
         ) : procedures.length === 0 ? (
