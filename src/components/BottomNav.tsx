@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { LayoutGrid, FolderOpen, PlusCircle, MessageSquare, Menu, Columns3 } from 'lucide-react';
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { LayoutGrid, FolderOpen, PlusCircle, MessageSquare, Menu, CalendarDays, Factory, Bell, User } from 'lucide-react';
+import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { supabase } from '@/integrations/supabase/client';
@@ -9,10 +9,38 @@ import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import MoreDrawer from './MoreDrawer';
 
-const tabs = [
+interface TabDef {
+  id: string;
+  label: string;
+  icon: any;
+  route: string | null;
+}
+
+const defaultTabs: TabDef[] = [
   { id: 'home', label: 'Home', icon: LayoutGrid, route: '/' },
   { id: 'cases', label: 'Cases', icon: FolderOpen, route: '/submitted-cases' },
   { id: 'new', label: 'New', icon: PlusCircle, route: null },
+  { id: 'messages', label: 'Messages', icon: MessageSquare, route: '/messages' },
+  { id: 'more', label: 'More', icon: Menu, route: null },
+];
+
+const patientTabs: TabDef[] = [
+  { id: 'home', label: 'Home', icon: LayoutGrid, route: '/' },
+  { id: 'messages', label: 'Messages', icon: MessageSquare, route: '/messages' },
+  { id: 'notifications', label: 'Alerts', icon: Bell, route: '/notifications' },
+  { id: 'profile', label: 'Profile', icon: User, route: '/profile' },
+];
+
+const receptionistTabs: TabDef[] = [
+  { id: 'home', label: 'Home', icon: LayoutGrid, route: '/' },
+  { id: 'appointments', label: 'Appts', icon: CalendarDays, route: '/appointments' },
+  { id: 'messages', label: 'Messages', icon: MessageSquare, route: '/messages' },
+  { id: 'more', label: 'More', icon: Menu, route: null },
+];
+
+const productionTabs: TabDef[] = [
+  { id: 'home', label: 'Home', icon: LayoutGrid, route: '/' },
+  { id: 'production', label: 'Production', icon: Factory, route: '/production' },
   { id: 'messages', label: 'Messages', icon: MessageSquare, route: '/messages' },
   { id: 'more', label: 'More', icon: Menu, route: null },
 ];
