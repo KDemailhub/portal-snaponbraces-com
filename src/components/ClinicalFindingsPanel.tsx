@@ -49,9 +49,10 @@ interface ClinicalFindingsPanelProps {
   patientId: string;
   onFindingsChange?: (findings: Finding[]) => void;
   onCreatePlanFromFindings?: (findingIds: string[]) => void;
+  embedded?: boolean;
 }
 
-export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onCreatePlanFromFindings }: ClinicalFindingsPanelProps) {
+export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onCreatePlanFromFindings, embedded }: ClinicalFindingsPanelProps) {
   const { user } = useAuth();
   const { isAdmin } = useRole();
   const [findings, setFindings] = useState<Finding[]>([]);
@@ -184,19 +185,32 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
     return 'bg-background hover:bg-muted border-border';
   };
 
+  const Wrapper = embedded ? 'div' : Card;
+  const ContentWrapper = embedded ? 'div' : CardContent;
+
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-sm flex items-center gap-2">
-            <Eye className="w-4 h-4" /> Clinical Findings
-          </CardTitle>
-          <Button size="sm" variant="outline" onClick={() => setShowForm(!showForm)} className="gap-1 text-xs">
-            <Plus className="w-3 h-3" /> Add Finding
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-3">
+    <Wrapper className={embedded ? 'p-3 space-y-3' : ''}>
+      {!embedded && (
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-sm flex items-center gap-2">
+              <Eye className="w-4 h-4" /> Clinical Findings
+            </CardTitle>
+            <Button size="sm" variant="outline" onClick={() => setShowForm(!showForm)} className="gap-1 text-xs">
+              <Plus className="w-3 h-3" /> Add Finding
+            </Button>
+          </div>
+        </CardHeader>
+      )}
+      <ContentWrapper className={embedded ? 'space-y-3' : 'space-y-3'}>
+        {embedded && (
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold flex items-center gap-1"><Eye className="w-3 h-3" /> Findings</p>
+            <Button size="sm" variant="outline" onClick={() => setShowForm(!showForm)} className="gap-1 text-[10px] h-6">
+              <Plus className="w-3 h-3" /> Add
+            </Button>
+          </div>
+        )}
         {showForm && (
           <Card className="border-primary/20 bg-primary/5 p-4 space-y-3">
             {/* Tooth Selection */}
@@ -366,7 +380,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
             ))}
           </div>
         )}
-      </CardContent>
-    </Card>
+      </ContentWrapper>
+    </Wrapper>
   );
 }
