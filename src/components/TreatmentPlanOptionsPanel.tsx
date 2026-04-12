@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, CheckCircle, Trash2 } from 'lucide-react';
+import { Plus, CheckCircle, Trash2, ClipboardList, FileText } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
@@ -51,9 +51,13 @@ interface TreatmentPlanOptionsPanelProps {
   findings?: Finding[];
   onPlanFinalized?: (planOption: PlanOption) => void;
   autoShowForm?: boolean;
+  embedded?: boolean;
+  patientName?: string;
+  doctorName?: string;
+  patientAge?: string;
 }
 
-export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], findings = [], onPlanFinalized, autoShowForm }: TreatmentPlanOptionsPanelProps) {
+export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], findings = [], onPlanFinalized, autoShowForm, embedded, patientName, doctorName, patientAge }: TreatmentPlanOptionsPanelProps) {
   const { user } = useAuth();
   const { isAdmin } = useRole();
   const [options, setOptions] = useState<PlanOption[]>([]);
@@ -214,17 +218,30 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
     }));
   };
 
+  const Wrapper = embedded ? 'div' : Card;
+  const ContentWrapper = embedded ? 'div' : CardContent;
+
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-sm">Treatment Plan Options</CardTitle>
-          <Button size="sm" variant="outline" onClick={() => setShowForm(!showForm)} className="gap-1 text-xs">
-            <Plus className="w-3 h-3" /> New Option
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-3">
+    <Wrapper className={embedded ? 'p-3 space-y-3' : ''}>
+      {!embedded && (
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-sm">Treatment Plan Options</CardTitle>
+            <Button size="sm" variant="outline" onClick={() => setShowForm(!showForm)} className="gap-1 text-xs">
+              <Plus className="w-3 h-3" /> New Option
+            </Button>
+          </div>
+        </CardHeader>
+      )}
+      <ContentWrapper className={embedded ? 'space-y-3' : 'space-y-3'}>
+        {embedded && (
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold flex items-center gap-1"><ClipboardList className="w-3 h-3" /> Plans</p>
+            <Button size="sm" variant="outline" onClick={() => setShowForm(!showForm)} className="gap-1 text-[10px] h-6">
+              <Plus className="w-3 h-3" /> New
+            </Button>
+          </div>
+        )}
         {showForm && (
           <Card className="border-primary/20 bg-primary/5 p-4 space-y-3">
             <Input className="h-8 text-xs" placeholder="Plan option name (e.g. Option A - Conservative)" value={optionName} onChange={e => setOptionName(e.target.value)} />
