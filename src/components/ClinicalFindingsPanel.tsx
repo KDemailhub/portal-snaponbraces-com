@@ -341,9 +341,10 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
                     />
                     <Badge className={`text-[9px] ${severityColor(f.severity)}`}>{f.severity}</Badge>
                     <Badge variant={f.status === 'active' ? 'default' : 'secondary'} className="text-[9px]">{f.status}</Badge>
-                    {(f.icd10_codes as string[] || []).map((code: string) => (
-                      <Badge key={code} variant="outline" className="text-[9px] font-mono">{code}</Badge>
-                    ))}
+                    {(Array.isArray(f.icd10_codes) ? f.icd10_codes : []).map((code: any, idx: number) => {
+                      const label = typeof code === 'object' && code !== null ? code.code || JSON.stringify(code) : String(code);
+                      return <Badge key={`${label}-${idx}`} variant="outline" className="text-[9px] font-mono">{label}</Badge>;
+                    })}
                     <EditHistoryPopover entityType="finding" entityId={f.id} />
                   </div>
                   {(isAdmin || f.provider_id === user?.id) && (
