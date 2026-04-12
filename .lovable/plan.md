@@ -1,130 +1,105 @@
 
 
-# Complete Data Seeding + Clinical Layout Rethink + Feature Polish
+# Clinical Workflow Quadrant Layout + Consent Fix + Test Users Seeding
 
-## Current Database State
-- 6 patients, 1 admin user, 0 user_assignments, 1 profile
-- 14 presets, 26 ICD-10 codes, 6 consent templates (with correct `{{placeholder}}` syntax)
-- 3 findings, 4 treatment plan options, 10 procedures, 10 appointments
-- 8 invoices, 5 receipts, 6 expenses, 6 clinical notes, 4 consents, 4 communications
-- 6 production jobs, 26 stages, 3 shipments, 10 inventory items, 0 inventory transactions
-- 6 tasks, 10 audit logs, 3 notification templates
+## Summary
 
----
+Redesign the clinical workflow panel from the current side-by-side (chart left / tabs right) layout into a **4-quadrant layout** that keeps dental chart and findings visible together, with treatment plans and execution below. Fix consent form generation. Seed 6 test users with different roles for impersonation testing.
 
-## Part 1: Seed Dummy Data
+## Current Problems
 
-### Clinical Presets
-- **ICD-10 codes**: Add ~55 more across dental caries (K02.x), periodontal (K05.x), orthodontic (M26.x), TMJ (K07.6x), oral pathology (K13.x), pulpal (K04.x), trauma (S02.5x), developmental (K00.x)
-- **Fee presets**: 15+ new — Crown-Zirconia ₹15000, Implant ₹25000, Bridge-3unit ₹24000, Partial Denture ₹8000, Ortho Bracket ₹1500, IOPA X-ray ₹200, CBCT ₹3000, Fluoride ₹500, Sealant ₹800, Veneer ₹12000, Inlay/Onlay ₹6000, Night Guard ₹3500, Surgical Extraction ₹2000, Bone Graft ₹8000, Gum Surgery ₹5000
-- **Expense presets**: 10+ — Office supplies, Rent, Utilities, Staff salary, Insurance, Marketing, Software, Sterilization, Chair maintenance, Impression materials
-- **Consent templates**: 3 more (Whitening, Extraction with Sedation, Crown/Bridge) with placeholders
+1. **Layout**: Chart is separate from findings — user loses context when switching tabs. Treatment plans and execution are hidden behind sub-tabs, making the workflow feel disconnected.
+2. **Consent forms**: The `Select` component gives a ref warning, and generation works but the UI flow is buried in a sub-tab.
+3. **No test users**: Only 1 admin user exists — can't test impersonation or RBAC.
+4. **Cluttered feel**: Everything stacked in sub-tabs creates confusion about clinical workflow progression.
 
-### Clinical Data per Patient
-- Clinical findings: Add 2-3 more per patient (~15 total) with ICD-10 codes and tooth numbers
-- Treatment plan options: 1-2 more per patient with procedure arrays and fee estimates
-- Procedure records: Ensure mix of planned/in-progress/completed/billed statuses
-- Patient consents: 2-3 more linked to treatment options
-- Appointments: 10+ more across dates/doctors, some checked-in
+## New Layout: 4-Quadrant Design
 
-### Financial & Operational
-- Expenses: 4+ more (total ~10)
-- Inventory transactions: 5+ stock movements
-- Communications: 4+ more messages
-- Tasks: 4+ more across patients
-- Audit logs: 5+ more
-- Notification templates: 5+ for appointment_booked, procedure_completed, invoice_created, plan_approved, consent_signed
-
----
-
-## Part 2: Clinical Workflow Layout Rethink
-
-**Problem**: The Procedures tab stacks Findings → Plans → Consent → Execution vertically, creating a long scroll where the dental chart disappears. Teeth marked in findings are invisible when working on procedures.
-
-**Solution**: Split-pane layout with sticky dental chart.
-
-### Desktop Layout (≥768px)
+### Desktop (≥768px)
 ```text
-┌──────────────────────────────────────────────────────┐
-│ Clinical Workflow                     [SOAP] [Full→] │
-├───────────────────┬──────────────────────────────────┤
-│                   │  ┌───────┬──────┬───────┬──────┐ │
-│   DENTAL CHART    │  │ Find. │Plans │Consent│Exec. │ │
-│   (sticky left)   │  ├───────┴──────┴───────┴──────┤ │
-│                   │  │                              │ │
-│   Color legend:   │  │   Active sub-tab content     │ │
-│   🔵 Selected     │  │   scrolls independently      │ │
-│   🟠 Has finding  │  │                              │ │
-│   🟢 Completed    │  │                              │ │
-│   🔴 In-progress  │  │                              │ │
-│                   │  │                              │ │
-│   Hover tooltip:  │  │                              │ │
-│   Finding + ICD   │  │                              │ │
-│   Procedure info  │  │                              │ │
-└───────────────────┴──────────────────────────────────┘
+┌──────────────────────────┬──────────────────────────┐
+│  DENTAL CHART            │  FINDINGS                │
+│  Palmer notation         │  Add finding form         │
+│  Color-coded teeth       │  Findings ledger          │
+│  Hover = tooltip ledger  │  (scrollable, descending) │
+│  Legend at bottom        │  Select → Create Plan     │
+├──────────────────────────┼──────────────────────────┤
+│  TREATMENT PLANS         │  EXECUTION & HISTORY     │
+│  Plan cards with status  │  Start/Complete buttons   │
+│  Finalize action         │  Completed ledger (desc)  │
+│  Consent button (inline) │  Generate Invoice button  │
+│  Fee totals              │  Unbilled summary         │
+└──────────────────────────┴──────────────────────────┘
 ```
 
-- **Left (40%)**: Permanent + deciduous teeth with Shift+Click range selection, arch buttons. Sticky position — always visible.
-- **Right (60%)**: 4 sub-tabs (Findings / Plans / Consent / Execution), each scrolls independently.
-- **Tooth colors**: Blue = selected, Amber = finding recorded, Green = procedure completed, Red = in-progress.
-- **Tooth tooltip on hover**: Shows finding description + ICD-10 code, or procedure name + status. Click jumps to that item.
+- Each quadrant scrolls independently with `max-h-[45vh] overflow-y-auto`
+- Dental chart is always visible — teeth update colors in real-time
+- Hover on any tooth shows finding + procedure tooltip
+- Findings selected → "Create Plan" appears → scrolls to Treatment Plans quadrant
 
-### Mobile Layout (<768px)
-- Chart becomes collapsible accordion (mini-row when collapsed).
-- Sub-tabs scroll horizontally.
-- Each section full-width.
+### Mobile (<768px)
+- Single column: Chart (collapsible) → Findings → Plans → Execution
+- Each section as collapsible accordion
 
-### New Component: `ClinicalWorkflowPanel.tsx`
-- Manages shared `selectedTeeth` state across all sub-tabs.
-- Renders the split-pane with sticky chart.
-- Findings sub-tab: ICD-10 picker + description + severity → Save Finding (resets form for next entry).
-- Plans sub-tab: Findings ledger with checkboxes → Create Plan from selected → Preset-based fee auto-fill.
-- Consent sub-tab: Template selector → placeholder replacement → edit/sign/print.
-- Execution sub-tab: Start/Complete procedures → billing status.
-- All lists in **descending order** (newest first).
+## Changes
 
-### Partial Execution Support
-Not all procedures need to be done at once. Each procedure can be independently started and completed. Pending procedures remain "active" in the execution list while completed ones show in notes. The dental chart updates tooth colors in real-time as procedures move through statuses.
+### 1. `ClinicalWorkflowPanel.tsx` — Complete Rewrite
+- Remove Tabs-based sub-navigation
+- Implement 4-quadrant CSS grid: `grid-cols-2 grid-rows-2` on desktop, `grid-cols-1` on mobile
+- Top-left: Dental chart with tooltip hover showing per-tooth finding/procedure ledger
+- Top-right: ClinicalFindingsPanel (inline, no card wrapper)
+- Bottom-left: TreatmentPlanOptionsPanel + inline consent generation button
+- Bottom-right: ProcedureExecutionInline + historical completed ledger
+- Consent form moved to a dialog/sheet triggered from treatment plan card after finalization
 
----
+### 2. `ConsentFormEditor.tsx` — Fix ref warning + improve UX
+- The `Select` component ref warning is harmless but fix by ensuring no ref is passed to the functional `Select` component
+- Move consent generation trigger into treatment plan cards: "Generate Consent" button appears on finalized plans
+- Keep consent list as a collapsible section within the plans quadrant
 
-## Part 3: Feature Polish
+### 3. Seed Test Users (via create-user edge function or insert)
+Create 6 users with roles:
+- **Dr. Priya Sharma** — `doctor` role
+- **Neha Coordinator** — `coordinator` role  
+- **Ravi Reception** — `receptionist` role
+- **Amit Accounts** — `accounts` role
+- **Suresh Production** — `production` role
+- **Deepa Designer** — `designer` role
 
-### A. PresetForms Category Filter
-Add horizontal filter tabs: All / Clinical / Lab / Production / Expense. Filter by `category` field.
+Each gets a profile with display_name, email, and appropriate `user_roles` entry. Add `user_assignments` linking doctor to clinic, receptionist to clinic, etc.
 
-### B. BottomNav Role Filtering
-- **Patient**: Home, Messages, Notifications, Profile
-- **Receptionist**: Home, Appointments, Messages, More
-- **Production**: Home, Production, Messages, More
-- **Default** (current tabs) for others
+### 4. Dental Chart Improvements
+- Ensure Palmer notation is clear with midline separator
+- Add deciduous toggle (already exists in findings, replicate in main chart)
+- Tooth colors: Amber=finding, Red=in-progress, Green=completed, Blue=selected
+- Hover tooltip shows scrollable ledger of all findings + procedures for that tooth
 
-### C. Mobile Scroll-Snap
-Add `scroll-snap-align: start` to each PatientDetail TabsTrigger (already has container snap).
+### 5. Findings → Plan Flow
+- After saving a finding, form resets but stays open for rapid entry
+- Selected findings checkboxes → "Create Plan" scrolls viewport to Plans quadrant
+- Each finding in treatment plan shows as linked badge
 
----
+### 6. Execution Descending Ledger
+- Completed procedures always visible in descending order
+- Pending/in-progress procedures shown at top with action buttons
+- Each completed entry shows: procedure name, teeth, notes, completion date, provider
 
-## Files
+## Files Modified
 
 | File | Action |
 |---|---|
-| SQL inserts (via insert tool) | Seed all dummy data in batches |
-| `src/components/ClinicalWorkflowPanel.tsx` | **Create** — Split-pane with shared chart + sub-tabs |
-| `src/pages/PatientDetail.tsx` | Replace procedures tab with ClinicalWorkflowPanel |
-| `src/components/ClinicalFindingsPanel.tsx` | Refactor: accept external teeth state, tooltip data |
-| `src/components/TreatmentPlanOptionsPanel.tsx` | Accept teeth from parent |
-| `src/components/ProcedureExecutionInline.tsx` | Tooth highlighting integration |
-| `src/pages/PresetForms.tsx` | Category filter tabs |
-| `src/components/BottomNav.tsx` | Role-based tab filtering |
+| `src/components/ClinicalWorkflowPanel.tsx` | Rewrite to 4-quadrant grid layout |
+| `src/components/ConsentFormEditor.tsx` | Fix ref warning, improve trigger UX |
+| `src/components/ClinicalFindingsPanel.tsx` | Minor: remove outer Card wrapper for embedding |
+| `src/components/TreatmentPlanOptionsPanel.tsx` | Add consent trigger on finalized plans |
+| `src/components/ProcedureExecutionInline.tsx` | Minor: remove outer Card for embedding |
+| SQL inserts | Seed 6 test users with roles and assignments |
 
 ## Implementation Order
 
-1. Seed presets (ICD-10, fees, expenses, consent templates)
-2. Seed clinical data (findings, plans, procedures, appointments, consents)
-3. Seed financial + operational data
-4. Create ClinicalWorkflowPanel (split-pane + sub-tabs + shared chart)
-5. Integrate into PatientDetail
-6. BottomNav role filtering
-7. PresetForms category filter
-8. Mobile polish
+1. Seed test users with roles and assignments
+2. Rewrite ClinicalWorkflowPanel to 4-quadrant layout
+3. Fix ConsentFormEditor ref warning and move trigger to plan cards
+4. Adjust child components for embedded rendering (remove Card wrappers when embedded)
+5. Verify consent generation end-to-end
 
