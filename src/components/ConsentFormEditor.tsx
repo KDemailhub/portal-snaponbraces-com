@@ -63,7 +63,8 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
       .replace(/\{\{date\}\}/g, format(now, 'dd/MM/yyyy'))
       .replace(/\{\{patient_age\}\}/g, patientAge || '')
       .replace(/\{\{tooth_numbers\}\}/g, toothText)
-      .replace(/\{\{procedure\}\}/g, procedureText);
+      .replace(/\{\{procedures?\}\}/g, procedureText)
+      .replace(/\{\{treatment_plan\}\}/g, selectedPlanOption ? (planOptions.find(p => p.id === selectedPlanOption)?.option_name || '') : '');
 
     const { data, error } = await supabase.from('patient_consents').insert({
       patient_id: patientId,

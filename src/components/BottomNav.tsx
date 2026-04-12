@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { LayoutGrid, FolderOpen, PlusCircle, MessageSquare, Menu, Columns3 } from 'lucide-react';
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { LayoutGrid, FolderOpen, PlusCircle, MessageSquare, Menu, CalendarDays, Factory, Bell, User } from 'lucide-react';
+import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { supabase } from '@/integrations/supabase/client';
@@ -9,10 +9,38 @@ import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import MoreDrawer from './MoreDrawer';
 
-const tabs = [
+interface TabDef {
+  id: string;
+  label: string;
+  icon: any;
+  route: string | null;
+}
+
+const defaultTabs: TabDef[] = [
   { id: 'home', label: 'Home', icon: LayoutGrid, route: '/' },
   { id: 'cases', label: 'Cases', icon: FolderOpen, route: '/submitted-cases' },
   { id: 'new', label: 'New', icon: PlusCircle, route: null },
+  { id: 'messages', label: 'Messages', icon: MessageSquare, route: '/messages' },
+  { id: 'more', label: 'More', icon: Menu, route: null },
+];
+
+const patientTabs: TabDef[] = [
+  { id: 'home', label: 'Home', icon: LayoutGrid, route: '/' },
+  { id: 'messages', label: 'Messages', icon: MessageSquare, route: '/messages' },
+  { id: 'notifications', label: 'Alerts', icon: Bell, route: '/notifications' },
+  { id: 'profile', label: 'Profile', icon: User, route: '/profile' },
+];
+
+const receptionistTabs: TabDef[] = [
+  { id: 'home', label: 'Home', icon: LayoutGrid, route: '/' },
+  { id: 'appointments', label: 'Appts', icon: CalendarDays, route: '/appointments' },
+  { id: 'messages', label: 'Messages', icon: MessageSquare, route: '/messages' },
+  { id: 'more', label: 'More', icon: Menu, route: null },
+];
+
+const productionTabs: TabDef[] = [
+  { id: 'home', label: 'Home', icon: LayoutGrid, route: '/' },
+  { id: 'production', label: 'Production', icon: Factory, route: '/production' },
   { id: 'messages', label: 'Messages', icon: MessageSquare, route: '/messages' },
   { id: 'more', label: 'More', icon: Menu, route: null },
 ];
@@ -21,19 +49,24 @@ export default function BottomNav() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
+  const { isPatient, isReceptionist, isProduction } = useRole();
   const [pendingCount, setPendingCount] = useState(0);
   const [unreadCount, setUnreadCount] = useState(0);
   const [newSheetOpen, setNewSheetOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
 
+  const tabs = useMemo(() => {
+    if (isPatient) return patientTabs;
+    if (isReceptionist) return receptionistTabs;
+    if (isProduction) return productionTabs;
+    return defaultTabs;
+  }, [isPatient, isReceptionist, isProduction]);
+
   useEffect(() => {
     if (!user) return;
-    // Fetch pending case count
     supabase.from('case_requests').select('*', { count: 'exact', head: true })
       .eq('status', 'pending').eq('is_deleted', false)
       .then(({ count }) => setPendingCount(count || 0));
-
-    // Fetch unread notification count
     supabase.from('notifications').select('*', { count: 'exact', head: true })
       .eq('user_id', user.id).eq('is_read', false)
       .then(({ count }) => setUnreadCount(count || 0));
@@ -42,7 +75,7 @@ export default function BottomNav() {
   const activeTab = tabs.find(t => t.route && location.pathname === t.route)?.id || 
     (location.pathname.startsWith('/patient') || location.pathname.startsWith('/plan') ? 'home' : '');
 
-  const handleTab = (tab: typeof tabs[0]) => {
+  const handleTab = (tab: TabDef) => {
     if (tab.id === 'new') {
       setNewSheetOpen(true);
     } else if (tab.id === 'more') {

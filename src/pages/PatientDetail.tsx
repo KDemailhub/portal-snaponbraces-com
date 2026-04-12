@@ -39,10 +39,7 @@ import ToothMovementChart from '@/components/ToothMovementChart';
 import CommunicationHub from '@/components/CommunicationHub';
 import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 import { IPRData, ToothMovementData } from '@/lib/csv-parser';
-import ClinicalFindingsPanel from '@/components/ClinicalFindingsPanel';
-import TreatmentPlanOptionsPanel from '@/components/TreatmentPlanOptionsPanel';
-import ProcedureExecutionInline from '@/components/ProcedureExecutionInline';
-import ConsentFormEditor from '@/components/ConsentFormEditor';
+import ClinicalWorkflowPanel from '@/components/ClinicalWorkflowPanel';
 import { AssigneeOption, formatAssigneeLabel, loadAssignableProfiles } from '@/lib/assignee-options';
 
 interface Phase {
@@ -296,10 +293,7 @@ export default function PatientDetail() {
   const [activePhaseId, setActivePhaseId] = useState<string>('');
   const [activePlanId, setActivePlanId] = useState<string>('');
   const [planSubTab, setPlanSubTab] = useState<string>('details');
-  // Findings → Plan workflow state
-  const [clinicalFindings, setClinicalFindings] = useState<any[]>([]);
-  const [selectedFindingIds, setSelectedFindingIds] = useState<string[]>([]);
-  const [autoShowPlanForm, setAutoShowPlanForm] = useState(false);
+  // Findings → Plan workflow state (now managed inside ClinicalWorkflowPanel)
   // Pending unbilled procedures for billing tab
   const [unbilledProcedures, setUnbilledProcedures] = useState<any[]>([]);
 
@@ -1296,43 +1290,15 @@ export default function PatientDetail() {
             {patient && <DentalHistoryForm patientId={patient.id} />}
           </TabsContent>
 
-          {/* ===== PROCEDURES: 3-Step Clinical Workflow ===== */}
+          {/* ===== PROCEDURES: Split-Pane Clinical Workflow ===== */}
           <TabsContent value="procedures" className="space-y-6">
             {patient && (
-              <div className="space-y-6">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <h2 className="text-lg font-bold">Clinical Workflow</h2>
-                  <div className="flex gap-2">
-                    <Button size="sm" variant="outline" onClick={() => navigate(`/clinical-notes/${patient.id}`)}>
-                      <Stethoscope className="w-3 h-3 mr-1" /> SOAP Notes
-                    </Button>
-                    <Button size="sm" variant="outline" onClick={() => navigate(`/procedures/${patient.id}`)}>
-                      <Syringe className="w-3 h-3 mr-1" /> Standalone Procedures
-                    </Button>
-                  </div>
-                </div>
-                {/* Step 1: Findings */}
-                <ClinicalFindingsPanel
-                  patientId={patient.id}
-                  onFindingsChange={setClinicalFindings}
-                  onCreatePlanFromFindings={(ids) => {
-                    setSelectedFindingIds(ids);
-                    setAutoShowPlanForm(true);
-                  }}
-                />
-                {/* Step 2: Treatment Plan Options */}
-                <TreatmentPlanOptionsPanel
-                  patientId={patient.id}
-                  findingIds={selectedFindingIds}
-                  findings={clinicalFindings}
-                  autoShowForm={autoShowPlanForm}
-                  onPlanFinalized={() => { setAutoShowPlanForm(false); setSelectedFindingIds([]); }}
-                />
-                {/* Step 3: Consent (after plan finalization) */}
-                <ConsentFormEditor patientId={patient.id} patientName={patientName} doctorName={doctorName} patientAge={patientAge} />
-                {/* Step 4: Procedure Execution */}
-                <ProcedureExecutionInline patientId={patient.id} patientName={patientName} />
-              </div>
+              <ClinicalWorkflowPanel
+                patientId={patient.id}
+                patientName={patientName}
+                doctorName={doctorName}
+                patientAge={patientAge}
+              />
             )}
           </TabsContent>
 
