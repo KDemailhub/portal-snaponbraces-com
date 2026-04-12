@@ -1,110 +1,130 @@
 
 
-# Complete Clinical Suite Overhaul — Unified Workflow, RBAC & Mobile-Ready
+# Complete Data Seeding + Clinical Layout Rethink + Feature Polish
 
-## Summary
+## Current Database State
+- 6 patients, 1 admin user, 0 user_assignments, 1 profile
+- 14 presets, 26 ICD-10 codes, 6 consent templates (with correct `{{placeholder}}` syntax)
+- 3 findings, 4 treatment plan options, 10 procedures, 10 appointments
+- 8 invoices, 5 receipts, 6 expenses, 6 clinical notes, 4 consents, 4 communications
+- 6 production jobs, 26 stages, 3 shipments, 10 inventory items, 0 inventory transactions
+- 6 tasks, 10 audit logs, 3 notification templates
 
-Restructure the clinical workflow from disconnected panels into a proper ledger-based findings system, fix the treatment plan → consent → procedure → billing pipeline, add role-based tab visibility on PatientDetail, and ensure mobile usability across the entire application.
+---
 
-## Current Issues
+## Part 1: Seed Dummy Data
 
-1. **Findings**: Save creates individual DB rows but no "ledger" view below chart; no ability to select findings when creating treatment plans
-2. **Treatment Plans**: Not linked to specific findings via selection; no procedure preset integration
-3. **Consent**: Works but comes before procedure execution (should come after plan finalization, before execution)
-4. **Billing**: No "pending invoices from unbilled procedures" section for reception
-5. **PatientDetail tabs**: All 11 tabs visible to all roles — no RBAC filtering
-6. **Patient role**: PatientPortal exists but lacks proper Sidebar integration
-7. **Mobile**: 11-tab bar overflows on small screens
+### Clinical Presets
+- **ICD-10 codes**: Add ~55 more across dental caries (K02.x), periodontal (K05.x), orthodontic (M26.x), TMJ (K07.6x), oral pathology (K13.x), pulpal (K04.x), trauma (S02.5x), developmental (K00.x)
+- **Fee presets**: 15+ new — Crown-Zirconia ₹15000, Implant ₹25000, Bridge-3unit ₹24000, Partial Denture ₹8000, Ortho Bracket ₹1500, IOPA X-ray ₹200, CBCT ₹3000, Fluoride ₹500, Sealant ₹800, Veneer ₹12000, Inlay/Onlay ₹6000, Night Guard ₹3500, Surgical Extraction ₹2000, Bone Graft ₹8000, Gum Surgery ₹5000
+- **Expense presets**: 10+ — Office supplies, Rent, Utilities, Staff salary, Insurance, Marketing, Software, Sterilization, Chair maintenance, Impression materials
+- **Consent templates**: 3 more (Whitening, Extraction with Sedation, Crown/Bridge) with placeholders
 
-## Changes
+### Clinical Data per Patient
+- Clinical findings: Add 2-3 more per patient (~15 total) with ICD-10 codes and tooth numbers
+- Treatment plan options: 1-2 more per patient with procedure arrays and fee estimates
+- Procedure records: Ensure mix of planned/in-progress/completed/billed statuses
+- Patient consents: 2-3 more linked to treatment options
+- Appointments: 10+ more across dates/doctors, some checked-in
 
-### 1. ClinicalFindingsPanel.tsx — Ledger Model
-- After saving a finding, it appears as a row in a "findings ledger" below the chart
-- Each ledger row shows: teeth badges, ICD-10 codes, severity, description, provider, timestamp
-- Add checkbox column on each finding row for multi-select
-- "Create Treatment Plan from Selected" button appears when ≥1 finding is selected
-- Teeth from **all saved findings** highlighted in amber on the chart (existing findings overlay)
-- Form stays open after save (reset fields, keep chart visible) for rapid entry
+### Financial & Operational
+- Expenses: 4+ more (total ~10)
+- Inventory transactions: 5+ stock movements
+- Communications: 4+ more messages
+- Tasks: 4+ more across patients
+- Audit logs: 5+ more
+- Notification templates: 5+ for appointment_booked, procedure_completed, invoice_created, plan_approved, consent_signed
 
-### 2. TreatmentPlanOptionsPanel.tsx — Finding-Linked Plans
-- Accept `selectedFindingIds` prop from parent (passed when user clicks "Create Plan from Selected")
-- Pre-populate tooth numbers from selected findings into procedure rows
-- Add procedure preset dropdown (fetch from `presets` table where `type='fee'`) to auto-fill procedure name, code, fee, unit
-- Show linked findings as badges on each plan option card
-- Total = sum of (fee × units) per procedure row
+---
 
-### 3. Workflow Order in PatientDetail Procedures Tab
-Reorder the 3-step workflow:
+## Part 2: Clinical Workflow Layout Rethink
+
+**Problem**: The Procedures tab stacks Findings → Plans → Consent → Execution vertically, creating a long scroll where the dental chart disappears. Teeth marked in findings are invisible when working on procedures.
+
+**Solution**: Split-pane layout with sticky dental chart.
+
+### Desktop Layout (≥768px)
+```text
+┌──────────────────────────────────────────────────────┐
+│ Clinical Workflow                     [SOAP] [Full→] │
+├───────────────────┬──────────────────────────────────┤
+│                   │  ┌───────┬──────┬───────┬──────┐ │
+│   DENTAL CHART    │  │ Find. │Plans │Consent│Exec. │ │
+│   (sticky left)   │  ├───────┴──────┴───────┴──────┤ │
+│                   │  │                              │ │
+│   Color legend:   │  │   Active sub-tab content     │ │
+│   🔵 Selected     │  │   scrolls independently      │ │
+│   🟠 Has finding  │  │                              │ │
+│   🟢 Completed    │  │                              │ │
+│   🔴 In-progress  │  │                              │ │
+│                   │  │                              │ │
+│   Hover tooltip:  │  │                              │ │
+│   Finding + ICD   │  │                              │ │
+│   Procedure info  │  │                              │ │
+└───────────────────┴──────────────────────────────────┘
 ```
-Step 1: Findings (chart + ledger with selection)
-Step 2: Treatment Plans (from selected findings)
-Step 3: Consent (only after plan finalized — show ConsentFormEditor inline)
-Step 4: Procedure Execution (start/complete → billing)
-```
-Move ConsentFormEditor from separate "Consents" tab INTO the Procedures tab, positioned between Plans and Execution. Remove the standalone Consents tab (or keep as read-only archive).
 
-### 4. ProcedureExecutionInline.tsx — Billing Pipeline
-- Group procedures by treatment plan option name
-- On "Complete" → auto-check for unbilled amount
-- Add "Generate Invoice" button (visible to admin/receptionist/accounts) that navigates to `/billing/new` pre-filled with unbilled procedure items
+- **Left (40%)**: Permanent + deciduous teeth with Shift+Click range selection, arch buttons. Sticky position — always visible.
+- **Right (60%)**: 4 sub-tabs (Findings / Plans / Consent / Execution), each scrolls independently.
+- **Tooth colors**: Blue = selected, Amber = finding recorded, Green = procedure completed, Red = in-progress.
+- **Tooth tooltip on hover**: Shows finding description + ICD-10 code, or procedure name + status. Click jumps to that item.
 
-### 5. PatientDetail.tsx — Role-Based Tab Visibility
-```
-Tab           | admin | doctor | coordinator | receptionist | patient
---------------|-------|--------|-------------|--------------|--------
-Workbench     | ✓     | ✓      | ✓           | —            | —
-Medical       | ✓     | ✓      | read        | —            | —
-Dental        | ✓     | ✓      | read        | —            | —
-Procedures    | ✓     | ✓      | read        | —            | read
-Consents      | (merged into Procedures)
-Assets        | ✓     | ✓      | ✓           | —            | tagged
-Chat          | ✓     | ✓      | ✓           | —            | —
-Tasks         | ✓     | ✓      | ✓           | —            | —
-Production    | ✓     | —      | ✓           | —            | —
-Timeline      | ✓     | ✓      | —           | —            | —
-Billing       | ✓     | —      | read        | ✓            | read
-```
-Filter `TabsTrigger` rendering based on role. Receptionist sees only Billing tab for checked-in patients.
+### Mobile Layout (<768px)
+- Chart becomes collapsible accordion (mini-row when collapsed).
+- Sub-tabs scroll horizontally.
+- Each section full-width.
 
-### 6. Sidebar.tsx — Patient Role Nav
-For `isPatient` role, show only: Dashboard, Appointments, Messages, Notifications, Profile. Hide all admin/clinical/production/billing sections.
+### New Component: `ClinicalWorkflowPanel.tsx`
+- Manages shared `selectedTeeth` state across all sub-tabs.
+- Renders the split-pane with sticky chart.
+- Findings sub-tab: ICD-10 picker + description + severity → Save Finding (resets form for next entry).
+- Plans sub-tab: Findings ledger with checkboxes → Create Plan from selected → Preset-based fee auto-fill.
+- Consent sub-tab: Template selector → placeholder replacement → edit/sign/print.
+- Execution sub-tab: Start/Complete procedures → billing status.
+- All lists in **descending order** (newest first).
 
-### 7. Mobile Responsiveness
-- PatientDetail tabs: Convert 11-tab bar to horizontal scroll with visible overflow indicators on mobile
-- Already uses `overflow-x-auto` — add `scroll-snap-type: x mandatory` for better swipe
-- Bottom nav already exists for mobile — ensure it shows correct items per role
+### Partial Execution Support
+Not all procedures need to be done at once. Each procedure can be independently started and completed. Pending procedures remain "active" in the execution list while completed ones show in notes. The dental chart updates tooth colors in real-time as procedures move through statuses.
 
-### 8. Preset Integration for Procedures
-When adding procedure rows in TreatmentPlanOptionsPanel:
-- Add a "Select Preset" dropdown that queries `presets` where `type='fee'`
-- On select: auto-fill procedure_name, code (from description), fee (unit_price), units (1)
-- User can still manually edit after preset selection
+---
 
-### 9. Billing Tab — Pending Invoice Section
-Add a "Pending Procedures" section at top of Billing tab:
-- Query `procedure_records` where `patient_id = X`, `status = 'completed'`, `billing_status = 'unbilled'`
-- Show list with procedure name, fee, completion date
-- "Create Invoice from Unbilled" button → navigates to billing/new with pre-filled items
+## Part 3: Feature Polish
 
-## Files Modified
+### A. PresetForms Category Filter
+Add horizontal filter tabs: All / Clinical / Lab / Production / Expense. Filter by `category` field.
+
+### B. BottomNav Role Filtering
+- **Patient**: Home, Messages, Notifications, Profile
+- **Receptionist**: Home, Appointments, Messages, More
+- **Production**: Home, Production, Messages, More
+- **Default** (current tabs) for others
+
+### C. Mobile Scroll-Snap
+Add `scroll-snap-align: start` to each PatientDetail TabsTrigger (already has container snap).
+
+---
+
+## Files
 
 | File | Action |
 |---|---|
-| `src/components/ClinicalFindingsPanel.tsx` | Ledger model with checkboxes, finding highlighting on chart |
-| `src/components/TreatmentPlanOptionsPanel.tsx` | Accept finding IDs, preset dropdown, finding badges |
-| `src/components/ProcedureExecutionInline.tsx` | Group by plan, "Generate Invoice" button |
-| `src/pages/PatientDetail.tsx` | Reorder workflow, merge consents, role-based tab filtering, pending billing section |
-| `src/components/Sidebar.tsx` | Patient role nav filtering |
-| `src/components/ConsentFormEditor.tsx` | Minor — no structural changes needed |
-
-No database changes needed — all tables and columns already exist.
+| SQL inserts (via insert tool) | Seed all dummy data in batches |
+| `src/components/ClinicalWorkflowPanel.tsx` | **Create** — Split-pane with shared chart + sub-tabs |
+| `src/pages/PatientDetail.tsx` | Replace procedures tab with ClinicalWorkflowPanel |
+| `src/components/ClinicalFindingsPanel.tsx` | Refactor: accept external teeth state, tooltip data |
+| `src/components/TreatmentPlanOptionsPanel.tsx` | Accept teeth from parent |
+| `src/components/ProcedureExecutionInline.tsx` | Tooth highlighting integration |
+| `src/pages/PresetForms.tsx` | Category filter tabs |
+| `src/components/BottomNav.tsx` | Role-based tab filtering |
 
 ## Implementation Order
 
-1. ClinicalFindingsPanel — ledger with checkboxes + finding highlight
-2. TreatmentPlanOptionsPanel — finding linkage + preset dropdown  
-3. PatientDetail — reorder workflow, merge consents into procedures tab, role-based tabs
-4. ProcedureExecutionInline — generate invoice button
-5. PatientDetail billing tab — pending unbilled section
-6. Sidebar — patient role filtering
+1. Seed presets (ICD-10, fees, expenses, consent templates)
+2. Seed clinical data (findings, plans, procedures, appointments, consents)
+3. Seed financial + operational data
+4. Create ClinicalWorkflowPanel (split-pane + sub-tabs + shared chart)
+5. Integrate into PatientDetail
+6. BottomNav role filtering
+7. PresetForms category filter
+8. Mobile polish
 
