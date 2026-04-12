@@ -24,6 +24,7 @@ export type Database = {
           duration_minutes: number | null
           end_time: string | null
           id: string
+          is_deleted: boolean | null
           notes: string | null
           patient_id: string
           procedure_ids: Json | null
@@ -46,6 +47,7 @@ export type Database = {
           duration_minutes?: number | null
           end_time?: string | null
           id?: string
+          is_deleted?: boolean | null
           notes?: string | null
           patient_id: string
           procedure_ids?: Json | null
@@ -68,6 +70,7 @@ export type Database = {
           duration_minutes?: number | null
           end_time?: string | null
           id?: string
+          is_deleted?: boolean | null
           notes?: string | null
           patient_id?: string
           procedure_ids?: Json | null
@@ -302,6 +305,7 @@ export type Database = {
           finding_description: string | null
           icd10_codes: Json | null
           id: string
+          is_deleted: boolean | null
           patient_id: string
           provider_id: string
           severity: string | null
@@ -318,6 +322,7 @@ export type Database = {
           finding_description?: string | null
           icd10_codes?: Json | null
           id?: string
+          is_deleted?: boolean | null
           patient_id: string
           provider_id: string
           severity?: string | null
@@ -334,6 +339,7 @@ export type Database = {
           finding_description?: string | null
           icd10_codes?: Json | null
           id?: string
+          is_deleted?: boolean | null
           patient_id?: string
           provider_id?: string
           severity?: string | null
@@ -352,6 +358,7 @@ export type Database = {
           created_at: string | null
           icd10_codes: Json | null
           id: string
+          is_deleted: boolean | null
           note_type: string | null
           objective: string | null
           patient_id: string
@@ -369,6 +376,7 @@ export type Database = {
           created_at?: string | null
           icd10_codes?: Json | null
           id?: string
+          is_deleted?: boolean | null
           note_type?: string | null
           objective?: string | null
           patient_id: string
@@ -386,6 +394,7 @@ export type Database = {
           created_at?: string | null
           icd10_codes?: Json | null
           id?: string
+          is_deleted?: boolean | null
           note_type?: string | null
           objective?: string | null
           patient_id?: string
@@ -405,6 +414,7 @@ export type Database = {
           content: string | null
           created_at: string
           id: string
+          is_deleted: boolean | null
           message: string | null
           recipient_ids: Json | null
           related_id: string | null
@@ -420,6 +430,7 @@ export type Database = {
           content?: string | null
           created_at?: string
           id?: string
+          is_deleted?: boolean | null
           message?: string | null
           recipient_ids?: Json | null
           related_id?: string | null
@@ -435,6 +446,7 @@ export type Database = {
           content?: string | null
           created_at?: string
           id?: string
+          is_deleted?: boolean | null
           message?: string | null
           recipient_ids?: Json | null
           related_id?: string | null
@@ -1072,6 +1084,7 @@ export type Database = {
           editable_html: string | null
           generated_html: string | null
           id: string
+          is_deleted: boolean | null
           patient_id: string
           procedure_id: string | null
           signed_at: string | null
@@ -1085,6 +1098,7 @@ export type Database = {
           editable_html?: string | null
           generated_html?: string | null
           id?: string
+          is_deleted?: boolean | null
           patient_id: string
           procedure_id?: string | null
           signed_at?: string | null
@@ -1098,6 +1112,7 @@ export type Database = {
           editable_html?: string | null
           generated_html?: string | null
           id?: string
+          is_deleted?: boolean | null
           patient_id?: string
           procedure_id?: string | null
           signed_at?: string | null
@@ -1359,6 +1374,7 @@ export type Database = {
           finding_id: string | null
           id: string
           invoice_id: string | null
+          is_deleted: boolean | null
           materials_used: Json | null
           notes: string | null
           patient_id: string
@@ -1385,6 +1401,7 @@ export type Database = {
           finding_id?: string | null
           id?: string
           invoice_id?: string | null
+          is_deleted?: boolean | null
           materials_used?: Json | null
           notes?: string | null
           patient_id: string
@@ -1411,6 +1428,7 @@ export type Database = {
           finding_id?: string | null
           id?: string
           invoice_id?: string | null
+          is_deleted?: boolean | null
           materials_used?: Json | null
           notes?: string | null
           patient_id?: string
@@ -1840,6 +1858,7 @@ export type Database = {
           finalized_by: string | null
           finding_ids: Json | null
           id: string
+          is_deleted: boolean | null
           option_name: string
           patient_id: string
           procedures: Json | null
@@ -1856,6 +1875,7 @@ export type Database = {
           finalized_by?: string | null
           finding_ids?: Json | null
           id?: string
+          is_deleted?: boolean | null
           option_name: string
           patient_id: string
           procedures?: Json | null
@@ -1872,6 +1892,7 @@ export type Database = {
           finalized_by?: string | null
           finding_ids?: Json | null
           id?: string
+          is_deleted?: boolean | null
           option_name?: string
           patient_id?: string
           procedures?: Json | null

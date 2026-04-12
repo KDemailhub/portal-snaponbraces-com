@@ -109,13 +109,13 @@ Deno.serve(async (req) => {
     // Insert role with the selected role
     await adminClient.from("user_roles").insert({ user_id: userId, role: effectiveRole });
 
-    // Update password hint if provided
-    if (password_hint) {
-      await adminClient
-        .from("profiles")
-        .update({ password_hint })
-        .eq("user_id", userId);
-    }
+    // Upsert profile to ensure it exists (trigger may also create it, but this is a safety net)
+    await adminClient.from("profiles").upsert({
+      user_id: userId,
+      display_name: display_name || email,
+      email: email,
+      password_hint: password_hint || null,
+    }, { onConflict: 'user_id' });
 
     // Insert assignments
     if (assignments && assignments.length > 0) {

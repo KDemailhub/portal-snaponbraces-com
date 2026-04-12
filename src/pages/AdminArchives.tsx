@@ -13,6 +13,8 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
+import { logAction } from '@/lib/audit';
+import { useAuth } from '@/hooks/useAuth';
 
 interface ArchiveItem {
   id: string;
@@ -26,9 +28,7 @@ interface ArchiveItem {
 async function restoreLinkedAssets(type: string, id: string) {
   switch (type) {
     case 'plan': {
-      // Restore all assets linked to this plan via related_id
       await supabase.from('assets').update({ is_deleted: false }).eq('related_id', id).eq('is_deleted', true);
-      // Also restore assets whose file_url matches plan_sections
       const { data: sections } = await supabase.from('plan_sections').select('file_url').eq('plan_id', id).not('file_url', 'is', null);
       if (sections && sections.length > 0) {
         const urls = sections.map(s => s.file_url!).filter(Boolean);
@@ -39,7 +39,6 @@ async function restoreLinkedAssets(type: string, id: string) {
       break;
     }
     case 'phase': {
-      // Restore all plans under this phase
       const { data: plans } = await supabase.from('treatment_plans').select('id').eq('phase_id', id).eq('is_deleted', true);
       if (plans) {
         for (const plan of plans) {
@@ -47,12 +46,10 @@ async function restoreLinkedAssets(type: string, id: string) {
           await restoreLinkedAssets('plan', plan.id);
         }
       }
-      // Restore assets directly linked to this phase
       await supabase.from('assets').update({ is_deleted: false }).eq('related_id', id).eq('is_deleted', true);
       break;
     }
     case 'case': {
-      // Restore all phases under this patient
       const { data: phases } = await supabase.from('phases').select('id').eq('patient_id', id).eq('is_deleted', true);
       if (phases) {
         for (const phase of phases) {
@@ -60,22 +57,22 @@ async function restoreLinkedAssets(type: string, id: string) {
           await restoreLinkedAssets('phase', phase.id);
         }
       }
-      // Restore assets linked to this patient/case
       await supabase.from('assets').update({ is_deleted: false }).eq('case_id', id).eq('is_deleted', true);
-      // Restore case requests linked to this patient
       await supabase.from('case_requests').update({ is_deleted: false }).eq('patient_id', id).eq('is_deleted', true);
-      // Restore invoices linked to this patient
       await supabase.from('invoices').update({ is_deleted: false }).eq('patient_id', id).eq('is_deleted', true);
+      // Restore clinical data
+      await supabase.from('clinical_findings').update({ is_deleted: false } as any).eq('patient_id', id).eq('is_deleted', true);
+      await supabase.from('procedure_records').update({ is_deleted: false } as any).eq('patient_id', id).eq('is_deleted', true);
+      await supabase.from('clinical_notes').update({ is_deleted: false } as any).eq('patient_id', id).eq('is_deleted', true);
+      await supabase.from('patient_consents').update({ is_deleted: false } as any).eq('patient_id', id).eq('is_deleted', true);
+      await supabase.from('treatment_plan_options').update({ is_deleted: false } as any).eq('patient_id', id).eq('is_deleted', true);
       break;
     }
     case 'case_request': {
-      // Restore assets linked via the case request's patient_id
       const { data: cr } = await supabase.from('case_requests').select('patient_id, attachments').eq('id', id).maybeSingle();
       if (cr?.patient_id) {
-        // Restore assets linked to the patient from this case
         await supabase.from('assets').update({ is_deleted: false }).eq('case_id', cr.patient_id).eq('is_deleted', true);
       }
-      // Restore assets whose file_url appears in attachments JSON
       if (cr?.attachments && Array.isArray(cr.attachments)) {
         const urls = (cr.attachments as any[]).map((a: any) => a.url).filter(Boolean);
         if (urls.length > 0) {
@@ -88,6 +85,7 @@ async function restoreLinkedAssets(type: string, id: string) {
 }
 
 export default function AdminArchives() {
+  const { user } = useAuth();
   const [items, setItems] = useState<ArchiveItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('cases');
@@ -100,26 +98,57 @@ export default function AdminArchives() {
     setLoading(true);
     const results: ArchiveItem[] = [];
 
+    // Cases (patients)
     const { data: patients } = await supabase.from('patients').select('id, patient_name, archived_at, doctor_name, clinic_name').not('archived_at', 'is', null);
     (patients || []).forEach(p => results.push({ id: p.id, name: p.patient_name, detail: [p.doctor_name, p.clinic_name].filter(Boolean).join(' • '), archived_at: p.archived_at!, type: 'case' }));
 
+    // Plans
     const { data: plans } = await supabase.from('treatment_plans').select('id, plan_name, updated_at, status').eq('is_deleted', true);
     (plans || []).forEach(p => results.push({ id: p.id, name: p.plan_name, detail: `Status: ${p.status}`, archived_at: p.updated_at, type: 'plan' }));
 
+    // Phases
     const { data: phases } = await supabase.from('phases').select('id, phase_name, updated_at').eq('is_deleted', true);
     (phases || []).forEach(p => results.push({ id: p.id, name: p.phase_name, detail: '', archived_at: p.updated_at, type: 'phase' }));
 
+    // Case requests
     const { data: caseReqs } = await supabase.from('case_requests').select('id, patient_name, updated_at, request_type').eq('is_deleted', true);
     (caseReqs || []).forEach(c => results.push({ id: c.id, name: c.patient_name, detail: c.request_type, archived_at: c.updated_at, type: 'case_request' }));
 
+    // Entities
     const { data: entities } = await supabase.from('settings_entities').select('id, entity_name, entity_type, created_at').eq('is_deleted', true);
     (entities || []).forEach(e => results.push({ id: e.id, name: e.entity_name, detail: e.entity_type, archived_at: e.created_at, type: 'entity' }));
 
+    // Invoices
     const { data: invoices } = await supabase.from('invoices').select('id, patient_name, display_id, updated_at, amount_usd').eq('is_deleted', true);
     (invoices || []).forEach(i => results.push({ id: i.id, name: i.patient_name, detail: `${i.display_id || ''} $${i.amount_usd}`, archived_at: i.updated_at, type: 'invoice' }));
 
+    // Assets
     const { data: assets } = await supabase.from('assets').select('id, original_name, category, created_at').eq('is_deleted', true);
     (assets || []).forEach(a => results.push({ id: a.id, name: a.original_name || 'Unnamed', detail: a.category, archived_at: a.created_at, type: 'asset' }));
+
+    // Clinical findings
+    const { data: findingsData } = await supabase.from('clinical_findings').select('id, finding_description, created_at, tooth_numbers').eq('is_deleted', true);
+    (findingsData || []).forEach(f => results.push({ id: f.id, name: f.finding_description || 'Finding', detail: (f.tooth_numbers || []).join(', '), archived_at: f.created_at, type: 'finding' }));
+
+    // Procedures
+    const { data: procsData } = await supabase.from('procedure_records').select('id, procedure_name, created_at, status').eq('is_deleted', true);
+    (procsData || []).forEach(p => results.push({ id: p.id, name: p.procedure_name, detail: p.status || '', archived_at: p.created_at || new Date().toISOString(), type: 'procedure' }));
+
+    // Treatment plan options
+    const { data: tpoData } = await supabase.from('treatment_plan_options').select('id, option_name, created_at, status').eq('is_deleted', true);
+    (tpoData || []).forEach(t => results.push({ id: t.id, name: t.option_name, detail: t.status || '', archived_at: t.created_at, type: 'plan_option' }));
+
+    // Clinical notes
+    const { data: notesData } = await supabase.from('clinical_notes').select('id, note_type, created_at, patient_id').eq('is_deleted', true);
+    (notesData || []).forEach(n => results.push({ id: n.id, name: `${n.note_type || 'SOAP'} Note`, detail: '', archived_at: n.created_at || new Date().toISOString(), type: 'clinical_note' }));
+
+    // Consents
+    const { data: consentsData } = await supabase.from('patient_consents').select('id, status, created_at').eq('is_deleted', true);
+    (consentsData || []).forEach(c => results.push({ id: c.id, name: `Consent (${c.status})`, detail: '', archived_at: c.created_at || new Date().toISOString(), type: 'consent' }));
+
+    // Appointments
+    const { data: apptData } = await supabase.from('appointments').select('id, type, appointment_date, provider_name').eq('is_deleted', true);
+    (apptData || []).forEach(a => results.push({ id: a.id, name: `${a.type || 'Appointment'} - ${a.provider_name || ''}`, detail: a.appointment_date, archived_at: a.appointment_date, type: 'appointment' }));
 
     setItems(results);
     setLoading(false);
@@ -129,35 +158,32 @@ export default function AdminArchives() {
 
   const restore = async (item: ArchiveItem) => {
     let error;
-    switch (item.type) {
-      case 'case':
-        ({ error } = await supabase.from('patients').update({ archived_at: null }).eq('id', item.id));
-        if (!error) await restoreLinkedAssets('case', item.id);
-        break;
-      case 'plan':
-        ({ error } = await supabase.from('treatment_plans').update({ is_deleted: false }).eq('id', item.id));
-        if (!error) await restoreLinkedAssets('plan', item.id);
-        break;
-      case 'phase':
-        ({ error } = await supabase.from('phases').update({ is_deleted: false }).eq('id', item.id));
-        if (!error) await restoreLinkedAssets('phase', item.id);
-        break;
-      case 'case_request':
-        ({ error } = await supabase.from('case_requests').update({ is_deleted: false }).eq('id', item.id));
-        if (!error) await restoreLinkedAssets('case_request', item.id);
-        break;
-      case 'entity':
-        ({ error } = await supabase.from('settings_entities').update({ is_deleted: false }).eq('id', item.id));
-        break;
-      case 'invoice':
-        ({ error } = await supabase.from('invoices').update({ is_deleted: false }).eq('id', item.id));
-        break;
-      case 'asset':
-        ({ error } = await supabase.from('assets').update({ is_deleted: false }).eq('id', item.id));
-        break;
+    const tableMap: Record<string, string> = {
+      case: 'patients', plan: 'treatment_plans', phase: 'phases',
+      case_request: 'case_requests', entity: 'settings_entities',
+      invoice: 'invoices', asset: 'assets', finding: 'clinical_findings',
+      procedure: 'procedure_records', plan_option: 'treatment_plan_options',
+      clinical_note: 'clinical_notes', consent: 'patient_consents',
+      appointment: 'appointments',
+    };
+    const table = tableMap[item.type];
+    if (!table) return;
+
+    if (item.type === 'case') {
+      ({ error } = await supabase.from('patients').update({ archived_at: null }).eq('id', item.id));
+      if (!error) await restoreLinkedAssets('case', item.id);
+    } else {
+      ({ error } = await supabase.from(table as any).update({ is_deleted: false } as any).eq('id', item.id));
+      if (!error && ['plan', 'phase', 'case_request'].includes(item.type)) {
+        await restoreLinkedAssets(item.type, item.id);
+      }
     }
+
     if (!error) {
       setItems(prev => prev.filter(i => i.id !== item.id));
+      if (user) {
+        await logAction({ action: 'Archive Restored', target_type: item.type, target_id: item.id, target_name: item.name, user_id: user.id, user_name: user.email || '', details: `Restored ${item.type}: ${item.name}` });
+      }
       toast.success('Restored (including linked content)');
     } else {
       toast.error('Failed to restore');
@@ -166,7 +192,6 @@ export default function AdminArchives() {
 
   const permanentDelete = async () => {
     if (!deleteTarget || confirmText.toUpperCase() !== 'DELETE') return;
-    let error;
 
     if (deleteTarget.type === 'asset') {
       const { data: assetRow } = await supabase.from('assets').select('file_url').eq('id', deleteTarget.id).maybeSingle();
@@ -181,17 +206,23 @@ export default function AdminArchives() {
       }
     }
 
-    switch (deleteTarget.type) {
-      case 'case': ({ error } = await supabase.from('patients').delete().eq('id', deleteTarget.id)); break;
-      case 'plan': ({ error } = await supabase.from('treatment_plans').delete().eq('id', deleteTarget.id)); break;
-      case 'phase': ({ error } = await supabase.from('phases').delete().eq('id', deleteTarget.id)); break;
-      case 'case_request': ({ error } = await supabase.from('case_requests').delete().eq('id', deleteTarget.id)); break;
-      case 'entity': ({ error } = await supabase.from('settings_entities').delete().eq('id', deleteTarget.id)); break;
-      case 'invoice': ({ error } = await supabase.from('invoices').delete().eq('id', deleteTarget.id)); break;
-      case 'asset': ({ error } = await supabase.from('assets').delete().eq('id', deleteTarget.id)); break;
-    }
+    const tableMap: Record<string, string> = {
+      case: 'patients', plan: 'treatment_plans', phase: 'phases',
+      case_request: 'case_requests', entity: 'settings_entities',
+      invoice: 'invoices', asset: 'assets', finding: 'clinical_findings',
+      procedure: 'procedure_records', plan_option: 'treatment_plan_options',
+      clinical_note: 'clinical_notes', consent: 'patient_consents',
+      appointment: 'appointments',
+    };
+    const table = tableMap[deleteTarget.type];
+    if (!table) return;
+
+    const { error } = await supabase.from(table as any).delete().eq('id', deleteTarget.id);
     if (!error) {
       setItems(prev => prev.filter(i => i.id !== deleteTarget.id));
+      if (user) {
+        await logAction({ action: 'Permanent Delete', target_type: deleteTarget.type, target_id: deleteTarget.id, target_name: deleteTarget.name, user_id: user.id, user_name: user.email || '', details: `Permanently deleted ${deleteTarget.type}: ${deleteTarget.name}`, severity: 'critical' });
+      }
       toast.success('Permanently deleted');
     } else {
       toast.error('Failed to delete');
@@ -225,17 +256,19 @@ export default function AdminArchives() {
         await restore(item);
         successCount++;
       } else {
-        let error;
-        switch (item.type) {
-          case 'case': ({ error } = await supabase.from('patients').delete().eq('id', item.id)); break;
-          case 'plan': ({ error } = await supabase.from('treatment_plans').delete().eq('id', item.id)); break;
-          case 'phase': ({ error } = await supabase.from('phases').delete().eq('id', item.id)); break;
-          case 'case_request': ({ error } = await supabase.from('case_requests').delete().eq('id', item.id)); break;
-          case 'entity': ({ error } = await supabase.from('settings_entities').delete().eq('id', item.id)); break;
-          case 'invoice': ({ error } = await supabase.from('invoices').delete().eq('id', item.id)); break;
-          case 'asset': ({ error } = await supabase.from('assets').delete().eq('id', item.id)); break;
+        const tableMap: Record<string, string> = {
+          case: 'patients', plan: 'treatment_plans', phase: 'phases',
+          case_request: 'case_requests', entity: 'settings_entities',
+          invoice: 'invoices', asset: 'assets', finding: 'clinical_findings',
+          procedure: 'procedure_records', plan_option: 'treatment_plan_options',
+          clinical_note: 'clinical_notes', consent: 'patient_consents',
+          appointment: 'appointments',
+        };
+        const table = tableMap[item.type];
+        if (table) {
+          const { error } = await supabase.from(table as any).delete().eq('id', item.id);
+          if (!error) successCount++;
         }
-        if (!error) successCount++;
       }
     }
     if (action === 'delete') {
@@ -248,12 +281,16 @@ export default function AdminArchives() {
   const typeLabel: Record<string, string> = {
     case: 'Cases', plan: 'Plans', phase: 'Phases', case_request: 'Case Requests',
     entity: 'Entities', invoice: 'Invoices', asset: 'Assets',
+    finding: 'Findings', procedure: 'Procedures', plan_option: 'Plan Options',
+    clinical_note: 'Clinical Notes', consent: 'Consents', appointment: 'Appointments',
   };
 
-  const tabs = ['cases', 'plans', 'phases', 'case_requests', 'entities', 'invoices', 'assets'];
+  const tabs = ['cases', 'plans', 'phases', 'case_requests', 'entities', 'invoices', 'assets', 'findings', 'procedures', 'plan_options', 'clinical_notes', 'consents', 'appointments'];
   const tabTypeMap: Record<string, string> = {
     cases: 'case', plans: 'plan', phases: 'phase', case_requests: 'case_request',
     entities: 'entity', invoices: 'invoice', assets: 'asset',
+    findings: 'finding', procedures: 'procedure', plan_options: 'plan_option',
+    clinical_notes: 'clinical_note', consents: 'consent', appointments: 'appointment',
   };
 
   const renderItems = (type: string) => {
@@ -319,9 +356,19 @@ export default function AdminArchives() {
         {loading ? <p className="text-muted-foreground text-center py-10">Loading...</p> : (
           <Tabs value={activeTab} onValueChange={v => { setActiveTab(v); setSelectedIds(new Set()); }}>
             <TabsList className="flex flex-wrap h-auto gap-1 mb-4">
-              {tabs.map(tab => (
+              {tabs.map(tab => {
+                const count = items.filter(i => i.type === tabTypeMap[tab]).length;
+                if (count === 0) return null;
+                return (
+                  <TabsTrigger key={tab} value={tab} className="text-xs">
+                    {typeLabel[tabTypeMap[tab]]} ({count})
+                  </TabsTrigger>
+                );
+              })}
+              {/* Show all tabs that have items, plus the active tab even if empty */}
+              {tabs.filter(tab => items.filter(i => i.type === tabTypeMap[tab]).length === 0 && tab === activeTab).map(tab => (
                 <TabsTrigger key={tab} value={tab} className="text-xs">
-                  {typeLabel[tabTypeMap[tab]]} ({items.filter(i => i.type === tabTypeMap[tab]).length})
+                  {typeLabel[tabTypeMap[tab]]} (0)
                 </TabsTrigger>
               ))}
             </TabsList>

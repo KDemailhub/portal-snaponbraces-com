@@ -27,6 +27,7 @@ interface ProcedureRecord {
   completed_at: string | null;
   notes: string | null;
   created_at: string;
+  invoice_id: string | null;
   provider_name?: string;
   plan_name?: string;
 }
@@ -130,8 +131,10 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
   const canGenerateInvoice = isAdmin || isReceptionist || isAccounts;
 
   const generateInvoice = () => {
+    // Pass procedure IDs so Billing can link them
+    const procIds = unbilledProcedures.map(p => p.id).join(',');
     const items = unbilledProcedures.map(p => `${p.procedure_name}:${p.fee}`).join(',');
-    navigate(`/billing/new?patientId=${patientId}&patientName=${encodeURIComponent(patientName || '')}&prefill=${encodeURIComponent(items)}`);
+    navigate(`/billing/new?patientId=${patientId}&patientName=${encodeURIComponent(patientName || '')}&prefill=${encodeURIComponent(items)}&procedureIds=${encodeURIComponent(procIds)}`);
   };
 
   const Wrapper = embedded ? 'div' : Card;
@@ -195,6 +198,11 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
                         <Badge className={`text-[9px] ${statusColor(proc.status)}`}>{proc.status}</Badge>
                         {proc.status === 'completed' && (
                           <Badge className={`text-[9px] ${billingColor(proc.billing_status)}`}>{proc.billing_status}</Badge>
+                        )}
+                        {proc.invoice_id && (
+                          <Badge variant="outline" className="text-[9px] cursor-pointer" onClick={() => navigate(`/billing/${proc.invoice_id}?view=true`)}>
+                            📄 Invoice
+                          </Badge>
                         )}
                         <EditHistoryPopover entityType="procedure" entityId={proc.id} />
                       </div>
