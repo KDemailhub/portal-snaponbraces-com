@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -25,34 +25,62 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
   const [editingConsent, setEditingConsent] = useState<string | null>(null);
   const [editableHtml, setEditableHtml] = useState('');
   const [loading, setLoading] = useState(true);
+  const [generating, setGenerating] = useState(false);
 
   useEffect(() => {
-    Promise.all([
-      supabase.from('consent_templates').select('*').eq('is_active', true).order('name'),
-      supabase.from('patient_consents').select('*, consent_templates(name, category)').eq('patient_id', patientId).order('created_at', { ascending: false }),
-      supabase.from('treatment_plan_options').select('*').eq('patient_id', patientId).eq('status', 'finalized'),
-    ]).then(([{ data: tData }, { data: cData }, { data: pData }]) => {
-      setTemplates(tData || []);
-      setConsents(cData || []);
-      setPlanOptions(pData || []);
-      setLoading(false);
-    });
+    loadData();
   }, [patientId]);
+
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      const [templatesRes, consentsRes, plansRes] = await Promise.all([
+        supabase.from('consent_templates').select('*').eq('is_active', true).order('name'),
+        supabase.from('patient_consents').select('*').eq('patient_id', patientId).order('created_at', { ascending: false }),
+        supabase.from('treatment_plan_options').select('*').eq('patient_id', patientId).eq('status', 'finalized'),
+      ]);
+
+      setTemplates(templatesRes.data || []);
+      setPlanOptions(plansRes.data || []);
+
+      // Enrich consents with template names via separate lookup
+      const consentData = consentsRes.data || [];
+      if (consentData.length > 0) {
+        const templateIds = [...new Set(consentData.map(c => c.template_id).filter(Boolean))];
+        const { data: templateNames } = await supabase.from('consent_templates').select('id, name, category').in('id', templateIds);
+        const tMap: Record<string, { name: string; category: string }> = {};
+        (templateNames || []).forEach(t => { tMap[t.id] = { name: t.name, category: t.category }; });
+        setConsents(consentData.map(c => ({ ...c, template_name: tMap[c.template_id]?.name || 'Consent Form', template_category: tMap[c.template_id]?.category || '' })));
+      } else {
+        setConsents([]);
+      }
+    } catch (err) {
+      console.error('Failed to load consent data:', err);
+      toast.error('Failed to load consent data');
+    }
+    setLoading(false);
+  };
 
   const generateConsent = async () => {
     if (!selectedTemplate) return;
     const template = templates.find(t => t.id === selectedTemplate);
     if (!template) return;
 
+    setGenerating(true);
+
     // Get procedure info from selected plan option
     let procedureText = '';
     let toothText = '';
-    if (selectedPlanOption) {
-      const opt = planOptions.find(p => p.id === selectedPlanOption);
+    let planName = '';
+    const linkedOptionId = selectedPlanOption && selectedPlanOption !== '__none__' ? selectedPlanOption : null;
+
+    if (linkedOptionId) {
+      const opt = planOptions.find(p => p.id === linkedOptionId);
       if (opt) {
+        planName = opt.option_name || '';
         const procs = (opt.procedures as any[]) || [];
-        procedureText = procs.map(p => p.procedure_name).join(', ');
-        toothText = procs.flatMap(p => p.tooth_numbers || []).join(', ');
+        procedureText = procs.map((p: any) => p.procedure_name).join(', ');
+        toothText = procs.flatMap((p: any) => p.tooth_numbers || []).join(', ');
       }
     }
 
@@ -64,23 +92,33 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
       .replace(/\{\{patient_age\}\}/g, patientAge || '')
       .replace(/\{\{tooth_numbers\}\}/g, toothText)
       .replace(/\{\{procedures?\}\}/g, procedureText)
-      .replace(/\{\{treatment_plan\}\}/g, selectedPlanOption ? (planOptions.find(p => p.id === selectedPlanOption)?.option_name || '') : '');
+      .replace(/\{\{treatment_plan\}\}/g, planName);
 
     const { data, error } = await supabase.from('patient_consents').insert({
       patient_id: patientId,
       template_id: selectedTemplate,
       generated_html: html,
       editable_html: html,
-      treatment_option_id: selectedPlanOption || null,
+      treatment_option_id: linkedOptionId,
       status: 'draft',
-    }).select('*, consent_templates(name, category)').single();
+    }).select().single();
 
-    if (!error && data) {
-      setConsents(prev => [data, ...prev]);
+    if (error) {
+      console.error('Consent generation error:', error);
+      toast.error(`Failed to generate consent: ${error.message}`);
+    } else if (data) {
+      // Enrich with template name
+      const enriched = {
+        ...data,
+        template_name: template.name,
+        template_category: template.category,
+      };
+      setConsents(prev => [enriched, ...prev]);
       setSelectedTemplate('');
       setSelectedPlanOption('');
       toast.success('Consent form generated');
     }
+    setGenerating(false);
   };
 
   const startEditing = (consent: any) => {
@@ -89,14 +127,16 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
   };
 
   const saveEditable = async (consentId: string) => {
-    await supabase.from('patient_consents').update({ editable_html: editableHtml, generated_html: editableHtml }).eq('id', consentId);
+    const { error } = await supabase.from('patient_consents').update({ editable_html: editableHtml, generated_html: editableHtml }).eq('id', consentId);
+    if (error) { toast.error('Failed to save'); return; }
     setConsents(prev => prev.map(c => c.id === consentId ? { ...c, editable_html: editableHtml, generated_html: editableHtml } : c));
     setEditingConsent(null);
     toast.success('Consent form updated');
   };
 
   const markSigned = async (consentId: string) => {
-    await supabase.from('patient_consents').update({ status: 'signed', signed_at: new Date().toISOString() }).eq('id', consentId);
+    const { error } = await supabase.from('patient_consents').update({ status: 'signed', signed_at: new Date().toISOString() }).eq('id', consentId);
+    if (error) { toast.error('Failed to sign'); return; }
     setConsents(prev => prev.map(c => c.id === consentId ? { ...c, status: 'signed', signed_at: new Date().toISOString() } : c));
     toast.success('Consent marked as signed');
   };
@@ -136,8 +176,8 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
                 </SelectContent>
               </Select>
             )}
-            <Button size="sm" onClick={generateConsent} disabled={!selectedTemplate} className="gap-1">
-              <Plus className="w-3 h-3" /> Generate
+            <Button size="sm" onClick={generateConsent} disabled={!selectedTemplate || generating} className="gap-1">
+              <Plus className="w-3 h-3" /> {generating ? 'Generating...' : 'Generate'}
             </Button>
           </div>
         </CardContent>
@@ -154,7 +194,7 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
                   <div>
                     <p className="font-medium text-sm flex items-center gap-2">
                       <FileText className="w-4 h-4 text-primary" />
-                      {c.consent_templates?.name || 'Consent Form'}
+                      {c.template_name || 'Consent Form'}
                     </p>
                     <div className="flex items-center gap-2 mt-1">
                       <span className="text-xs text-muted-foreground">{format(new Date(c.created_at), 'dd/MM/yyyy HH:mm')}</span>
