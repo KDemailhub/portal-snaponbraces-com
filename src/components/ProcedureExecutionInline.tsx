@@ -35,9 +35,10 @@ interface ProcedureExecutionInlineProps {
   patientId: string;
   patientName?: string;
   onBillingUpdate?: () => void;
+  embedded?: boolean;
 }
 
-export default function ProcedureExecutionInline({ patientId, patientName, onBillingUpdate }: ProcedureExecutionInlineProps) {
+export default function ProcedureExecutionInline({ patientId, patientName, onBillingUpdate, embedded }: ProcedureExecutionInlineProps) {
   const { user } = useAuth();
   const { isAdmin, isReceptionist, isAccounts } = useRole();
   const navigate = useNavigate();

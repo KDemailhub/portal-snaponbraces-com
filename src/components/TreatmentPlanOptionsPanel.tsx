@@ -361,7 +361,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
             ))}
           </div>
         )}
-      </CardContent>
-    </Card>
+      </ContentWrapper>
+    </Wrapper>
   );
 }
