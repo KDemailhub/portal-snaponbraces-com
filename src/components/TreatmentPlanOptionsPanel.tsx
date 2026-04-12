@@ -11,6 +11,7 @@ import { useRole } from '@/hooks/useRole';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import EditHistoryPopover from './EditHistoryPopover';
+import ConsentFormEditor from './ConsentFormEditor';
 import type { Finding } from './ClinicalFindingsPanel';
 
 interface ProcedureItem {
@@ -359,6 +360,18 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
                 </p>
               </Card>
             ))}
+          </div>
+        )}
+
+        {/* Consent Forms Section */}
+        {patientName && (
+          <div className="border-t border-border/30 pt-3 mt-3">
+            <ConsentFormEditor
+              patientId={patientId}
+              patientName={patientName}
+              doctorName={doctorName || ''}
+              patientAge={patientAge || ''}
+            />
           </div>
         )}
       </ContentWrapper>
