@@ -238,7 +238,7 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
             ))}
           </div>
         )}
-      </CardContent>
-    </Card>
+      </ContentWrapper>
+    </Wrapper>
   );
 }
