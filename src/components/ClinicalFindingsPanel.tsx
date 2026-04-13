@@ -85,6 +85,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
     const { data } = await supabase.from('clinical_findings')
       .select('*')
       .eq('patient_id', patientId)
+      .eq('is_deleted', false)
       .order('created_at', { ascending: false });
     if (data) {
       const userIds = [...new Set(data.map(f => f.provider_id).filter(Boolean))];
