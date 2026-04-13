@@ -97,6 +97,7 @@ export default function Layout() {
 
       {/* Mobile bottom nav */}
       <BottomNav />
+      <CommandPalette />
     </div>
   );
 }
