@@ -121,13 +121,13 @@ export default function PatientPortal() {
 
       {/* Action Required Banner */}
       {(unsignedConsents.length > 0 || pendingPlans.length > 0 || outstandingInvoices.length > 0) && (
-        <Card className="border-orange-500/50 bg-orange-500/5">
+        <Card className="border-destructive/50 bg-destructive/5">
           <CardContent className="p-3">
-            <p className="text-xs font-semibold text-orange-700 dark:text-orange-400 mb-1">⚠️ Action Required</p>
+            <p className="text-xs font-semibold text-destructive mb-1">⚠️ Action Required</p>
             <div className="flex flex-wrap gap-2">
-              {unsignedConsents.length > 0 && <Badge variant="outline" className="text-[10px] border-orange-500/50">{unsignedConsents.length} consent(s) to sign</Badge>}
-              {pendingPlans.length > 0 && <Badge variant="outline" className="text-[10px] border-orange-500/50">{pendingPlans.length} plan(s) to review</Badge>}
-              {outstandingInvoices.length > 0 && <Badge variant="outline" className="text-[10px] border-orange-500/50">{outstandingInvoices.length} unpaid invoice(s)</Badge>}
+              {unsignedConsents.length > 0 && <Badge variant="outline" className="text-[10px] border-destructive/50">{unsignedConsents.length} consent(s) to sign</Badge>}
+              {pendingPlans.length > 0 && <Badge variant="outline" className="text-[10px] border-destructive/50">{pendingPlans.length} plan(s) to review</Badge>}
+              {outstandingInvoices.length > 0 && <Badge variant="outline" className="text-[10px] border-destructive/50">{outstandingInvoices.length} unpaid invoice(s)</Badge>}
             </div>
           </CardContent>
         </Card>

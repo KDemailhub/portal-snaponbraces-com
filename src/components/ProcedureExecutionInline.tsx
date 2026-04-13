@@ -53,6 +53,7 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
     const { data } = await supabase.from('procedure_records')
       .select('*')
       .eq('patient_id', patientId)
+      .eq('is_deleted', false)
       .order('created_at', { ascending: false });
     if (data) {
       const userIds = [...new Set([...data.map(d => d.provider_id), ...data.map(d => d.completed_by)].filter(Boolean))] as string[];
