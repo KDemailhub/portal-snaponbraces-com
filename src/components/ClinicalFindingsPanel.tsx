@@ -218,7 +218,8 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
         )}
         {showForm && (
           <Card className="border-primary/20 bg-primary/5 p-4 space-y-3">
-            {/* Tooth Selection */}
+            {/* Tooth Selection — hidden when parent chart drives it */}
+            {!hasExternalTeeth && (
             <div>
               <div className="flex items-center justify-between mb-2 flex-wrap gap-1">
                 <p className="text-xs font-medium">Select Teeth</p>
@@ -276,6 +277,14 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
                 </div>
               )}
             </div>
+            )}
+            {/* Show selected teeth summary when using external chart */}
+            {hasExternalTeeth && selectedTeeth.length > 0 && (
+              <div className="flex gap-1 flex-wrap">
+                <span className="text-[10px] text-muted-foreground">Selected teeth:</span>
+                {selectedTeeth.map(t => <Badge key={t} variant="secondary" className="text-[9px]">🦷 {t}</Badge>)}
+              </div>
+            )}
 
             {/* ICD-10 Search */}
             <div>
