@@ -8,6 +8,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
 import { format, differenceInMinutes } from 'date-fns';
+import { sendNotification } from '@/lib/notifications';
 
 export default function PatientPortal() {
   const { user } = useAuth();
@@ -74,12 +75,23 @@ export default function PatientPortal() {
   };
 
   const handleSignConsent = async (consentId: string) => {
+    const consent = consents.find(c => c.id === consentId);
     const { error } = await supabase.from('patient_consents').update({
       status: 'signed',
       signed_at: new Date().toISOString(),
     }).eq('id', consentId);
     if (error) { toast.error('Failed to sign consent'); return; }
     toast.success('Consent signed successfully');
+
+    // Notify providers about consent signature
+    if (consent && patientIds.length > 0) {
+      sendNotification({
+        eventType: 'consent_signed',
+        placeholders: { patient_name: 'Patient', consent_name: consent.template_name || 'Consent Form' },
+        link: `/patient/${patientIds[0]}`,
+        patientId: patientIds[0],
+      });
+    }
     loadData();
   };
 

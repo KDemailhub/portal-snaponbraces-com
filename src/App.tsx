@@ -11,6 +11,7 @@ import { ImpersonationProvider } from "@/hooks/useImpersonation";
 import RelationalPreviewDrawer from "@/components/RelationalPreviewDrawer";
 import ImpersonationBanner from "@/components/ImpersonationBanner";
 import ProtectedRoute from "@/components/ProtectedRoute";
+import SessionGuard from "@/components/SessionGuard";
 import Layout from "@/components/Layout";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
@@ -61,6 +62,7 @@ const App = () => (
       <ThemeProvider>
         <AuthProvider>
           <ImpersonationProvider>
+            <SessionGuard>
             <RelationalNavProvider>
               <TooltipProvider>
                 <Toaster />
@@ -284,6 +286,7 @@ const App = () => (
                 </BrowserRouter>
               </TooltipProvider>
             </RelationalNavProvider>
+            </SessionGuard>
           </ImpersonationProvider>
         </AuthProvider>
       </ThemeProvider>

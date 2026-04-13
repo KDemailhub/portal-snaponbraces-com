@@ -29,6 +29,8 @@ const EVENT_TYPES = [
   { value: 'plan_published', label: 'Plan Published' },
   { value: 'plan_approved', label: 'Plan Approved' },
   { value: 'plan_rejected', label: 'Plan Rejected' },
+  { value: 'plan_finalized', label: 'Plan Finalized' },
+  { value: 'plan_unfinalized', label: 'Plan Un-finalized' },
   { value: 'invoice_created', label: 'Invoice Created' },
   { value: 'invoice_paid', label: 'Invoice Paid' },
   { value: 'payment_recorded', label: 'Payment Recorded' },
@@ -37,6 +39,17 @@ const EVENT_TYPES = [
   { value: 'asset_uploaded', label: 'Asset Uploaded' },
   { value: 'user_registered', label: 'User Registered' },
   { value: 'phase_created', label: 'Phase Created' },
+  { value: 'appointment_created', label: 'Appointment Created' },
+  { value: 'appointment_rescheduled', label: 'Appointment Rescheduled' },
+  { value: 'appointment_cancelled', label: 'Appointment Cancelled' },
+  { value: 'patient_checked_in', label: 'Patient Checked In' },
+  { value: 'finding_created', label: 'Clinical Finding Created' },
+  { value: 'procedure_started', label: 'Procedure Started' },
+  { value: 'procedure_completed', label: 'Procedure Completed' },
+  { value: 'consent_signed', label: 'Consent Signed' },
+  { value: 'entry_deleted', label: 'Entry Deleted' },
+  { value: 'entry_restored', label: 'Entry Restored' },
+  { value: 'critical_event', label: 'Critical Event (Security)' },
 ];
 
 const PLACEHOLDER_MAP: Record<string, string[]> = {
@@ -47,6 +60,8 @@ const PLACEHOLDER_MAP: Record<string, string[]> = {
   plan_published: ['patient_name', 'plan_name', 'phase_name', 'project_name', 'user_name'],
   plan_approved: ['patient_name', 'plan_name', 'phase_name', 'user_name'],
   plan_rejected: ['patient_name', 'plan_name', 'phase_name', 'user_name'],
+  plan_finalized: ['patient_name', 'plan_name'],
+  plan_unfinalized: ['patient_name', 'plan_name'],
   invoice_created: ['patient_name', 'invoice_number', 'amount', 'user_name', 'clinic_name'],
   invoice_paid: ['patient_name', 'invoice_number', 'amount', 'user_name'],
   payment_recorded: ['patient_name', 'invoice_number', 'amount', 'payment_method', 'user_name'],
@@ -55,6 +70,17 @@ const PLACEHOLDER_MAP: Record<string, string[]> = {
   asset_uploaded: ['patient_name', 'file_name', 'category', 'user_name'],
   user_registered: ['display_name', 'email', 'user_id'],
   phase_created: ['patient_name', 'phase_name', 'user_name'],
+  appointment_created: ['patient_name', 'date', 'time', 'type'],
+  appointment_rescheduled: ['patient_name', 'date', 'time', 'old_date', 'old_time'],
+  appointment_cancelled: ['patient_name', 'date', 'time'],
+  patient_checked_in: ['patient_name', 'time', 'room'],
+  finding_created: ['patient_name', 'description', 'teeth'],
+  procedure_started: ['patient_name', 'procedure_name'],
+  procedure_completed: ['patient_name', 'procedure_name'],
+  consent_signed: ['patient_name', 'consent_name'],
+  entry_deleted: ['entity_type', 'entity_name', 'user_name'],
+  entry_restored: ['entity_type', 'entity_name', 'user_name'],
+  critical_event: ['action', 'user_name', 'target_type', 'target_name', 'details'],
 };
 
 export default function NotificationSettings() {

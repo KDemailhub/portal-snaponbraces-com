@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { useNavigate } from 'react-router-dom';
 import EditHistoryPopover from './EditHistoryPopover';
+import { sendNotification } from '@/lib/notifications';
 
 interface ProcedureRecord {
   id: string;
@@ -89,6 +90,13 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
       old_value: 'planned', new_value: 'in_progress', edited_by: user.id
     });
     toast.success('Procedure started');
+    const proc = procedures.find(p => p.id === id);
+    sendNotification({
+      eventType: 'procedure_started',
+      placeholders: { patient_name: patientName || '', procedure_name: proc?.procedure_name || '' },
+      link: `/patient/${patientId}`,
+      patientId,
+    });
     loadProcedures();
   };
 
@@ -105,6 +113,13 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
       old_value: 'in_progress', new_value: 'completed', edited_by: user.id
     });
     toast.success('Procedure completed — marked as unbilled');
+    const proc = procedures.find(p => p.id === id);
+    sendNotification({
+      eventType: 'procedure_completed',
+      placeholders: { patient_name: patientName || '', procedure_name: proc?.procedure_name || '' },
+      link: `/patient/${patientId}`,
+      patientId,
+    });
     onBillingUpdate?.();
     loadProcedures();
   };
