@@ -60,7 +60,7 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
       recipientIds.push(userId);
     }
 
-    // If patientId provided, also notify all linked users
+    // If patientId provided, also notify all linked users (including patient-role users)
     if (patientId) {
       const { data: patient } = await supabase
         .from('patients')
@@ -72,6 +72,19 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
         [patient.user_id, patient.primary_user_id, patient.secondary_user_id]
           .filter((id): id is string => !!id && !recipientIds.includes(id))
           .forEach(id => recipientIds.push(id));
+      }
+
+      // Also notify patient-role users linked via user_assignments
+      const { data: patientAssignments } = await supabase
+        .from('user_assignments')
+        .select('user_id')
+        .eq('assignment_type', 'patient')
+        .eq('assignment_value', patientId);
+
+      if (patientAssignments) {
+        patientAssignments
+          .filter(a => !recipientIds.includes(a.user_id))
+          .forEach(a => recipientIds.push(a.user_id));
       }
     }
 
