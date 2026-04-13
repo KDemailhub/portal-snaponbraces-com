@@ -1,73 +1,105 @@
 
 
-# Clinical Workflow Refactor + Consent Fix + Full Polish
+# Comprehensive Suite Enhancement Plan
 
-## Problems Found
+## Current State Assessment
 
-1. **Consent generation broken in `PatientConsentsTab`** (lines 141-255 of PatientDetail.tsx): Uses `consent_templates(name, category)` relation syntax in `.select()` calls — this fails because `patient_consents` has no declared foreign key to `consent_templates` in the Supabase types. The `ConsentFormEditor.tsx` in the workflow panel handles this correctly with separate lookups, but this dead `PatientConsentsTab` code still exists and may be referenced.
+The application has strong foundations across 12 RBAC roles, 44 database tables, clinical workflow with interactive dental chart, billing, production, dispatch, CRM, and communication modules. However, several integration gaps and missing features prevent it from being a truly complete, polished suite.
 
-2. **Duplicate consent implementations**: `PatientConsentsTab` (PatientDetail.tsx) and `ConsentFormEditor.tsx` (used inside TreatmentPlanOptionsPanel) both implement consent generation with different approaches. The workflow panel's version works but the old inline one doesn't.
+## Critical Issues Found
 
-3. **Clinical workflow layout is a static 2x2 grid** — the dental chart doesn't respond to which panel is active. No interactive tooth selection flows into findings or execution. The chart just shows colors but teeth aren't clickable for creating findings or procedures.
+1. **Patient Portal broken query**: `PatientPortal.tsx` line 33 uses `consent_templates(name)` relation syntax which fails — same pattern that was removed from `PatientConsentsTab`
+2. **No patient user seeded**: 7 users exist but no `patient` role user — portal is untestable
+3. **No `handle_new_user` trigger installed**: The function exists but there are no triggers in the database, so new signups don't auto-create profiles
+4. **Consent `__none__` in Select**: Line 174 of `ConsentFormEditor.tsx` still renders `<SelectItem value="__none__">` — when selected, this gets written as the `selectedPlanOption` and line 75 only normalizes it to `null` at insert time, but the UX is confusing
 
-4. **Invoice ↔ procedure linkage works** (Billing.tsx reads `procedureIds` from URL params and updates `procedure_records`) — but the flow is fragile (URL-based param passing).
+## Enhancement Plan — 8 Workstreams
 
-5. **Mobile layout** stacks everything linearly with no sticky chart — chart scrolls away.
+### 1. Patient Portal Overhaul
+Transform the thin read-only portal into a self-service experience:
+- **Fix broken relation query** on `patient_consents`
+- **Add tabs**: My Appointments, Treatment Plans, Procedures, Consents, Documents, Messages
+- **Plan approval/rejection** — patients can approve or decline published plans from their portal
+- **Digital consent signing** — view generated consent, tap "I Agree + Sign", records timestamp and IP
+- **Document uploads** — patients can upload requested documents (X-rays, insurance cards)
+- **Appointment check-in** — self-service check-in button when within 30 min of appointment
+- **Invoice viewing** — see outstanding balances and payment history
+- **Real-time notifications** — appointment reminders, plan published alerts, new message alerts
 
-## Plan
+### 2. Seed Patient User + Link to Existing Data
+- Create a `patient` role test user (e.g., "Rahul Patient") via `create-user` edge function
+- Add `user_assignments` linking them to an existing patient record
+- Verify the portal renders correctly with real data
 
-### 1. Remove dead `PatientConsentsTab` from PatientDetail.tsx
-- Delete the `PatientConsentsTab` function (lines 141-255) — consent is now handled inside `ClinicalWorkflowPanel` → `TreatmentPlanOptionsPanel` → `ConsentFormEditor`.
-- Remove any remaining references.
+### 3. Install Missing Database Trigger
+- Install `handle_new_user` trigger on `auth.users` so profiles auto-create on signup
+- This is critical — without it, new signups get no profile and break Team Management visibility
 
-### 2. Rewrite `ClinicalWorkflowPanel.tsx` — Interactive Chart-Centric Layout
+### 4. Global Command Palette (Cmd+K / Ctrl+K)
+Add a universal search and action launcher:
+- Quick-jump to any patient/project by name or ID
+- Jump to any module (Billing, Production, Kanban, etc.)
+- Quick actions: "New Case", "New Invoice", "New Appointment"
+- Recent items memory
+- Role-aware — only shows destinations the user can access
+- Works on mobile via search icon in header
 
-**Desktop**: Two-column layout — sticky left chart (40%) + right panel with sub-tabs (Findings / Plans / Execution).
+### 5. Notification System for Patients
+Currently notifications only target internal staff. Extend to patients:
+- **Appointment reminders** — 24h and 1h before appointment
+- **Plan published** — "Your treatment plan is ready for review"
+- **Consent ready** — "A consent form requires your signature"
+- **Procedure completed** — "Your procedure has been completed"
+- **Invoice generated** — "A new invoice is available"
+- **Message received** — "You have a new message from Dr. [Name]"
+- Add `patient` to the `sendNotification` recipient resolution logic
+- Ensure notification RLS allows patients to read their own notifications (already does via `user_id = auth.uid()`)
 
-**Key change**: The dental chart becomes the **shared tooth-selection surface**.
+### 6. Clinical → Billing → Production Seamless Flow
+Tighten the end-to-end workflow:
+- **Procedure → Invoice**: When generating invoice from execution panel, pass `procedureIds` array (not just URL text) and auto-populate line items from procedure fees
+- **Invoice → Receipt**: One-click "Record Payment" from invoice view
+- **Plan Approval → Production Job**: When a plan is approved and involves lab work, auto-create a production job draft linked to the patient
+- **Production Complete → Dispatch**: Auto-trigger dispatch entry when production job reaches final stage
+- **Dispatch Complete → Notification**: Notify patient and doctor when shipment is delivered
 
-- Add `selectedTeeth` and `activeTool` state (`'findings' | 'plans' | 'execution'`).
-- Clicking a tooth toggles it in `selectedTeeth`. Shift+Click for range.
-- Selected teeth are passed down to whichever sub-tab is active:
-  - **Findings tab**: Pre-populates the tooth selection in the add-finding form.
-  - **Plans tab**: Shows treatment plans + consent (as today).
-  - **Execution tab**: Shows procedures + historical ledger.
-- Tooth colors: Blue = selected, Amber = finding, Red = in-progress, Green = completed.
-- Hover tooltip shows combined per-tooth ledger (findings + procedures, newest first).
+### 7. Dashboard Enhancements
+- **Admin dashboard**: Add quick stats cards (today's appointments, pending approvals, overdue invoices, production queue depth)
+- **Client dashboard**: Add "Action Required" section showing unsigned consents, unapproved plans, unpaid invoices
+- **Patient dashboard**: Show next appointment countdown, treatment progress bar, outstanding balance
 
-**Mobile**: Sticky compact chart at top (collapsible to mini-row), sub-tabs below as full-width scrollable sections.
+### 8. Mobile Polish + PWA Readiness
+- Ensure all key flows work on 375px width
+- Add `manifest.json` for "Add to Home Screen" capability
+- Optimize touch targets (minimum 44px)
+- Bottom nav role filtering already exists — verify it covers all role combinations
+- Swipe gestures on card lists for quick actions (archive, mark read)
 
-### 3. Fix `ConsentFormEditor.tsx` 
-- The component itself works — the issue is that the `__none__` value is written to `treatment_option_id` as a string rather than `null`. This is already fixed (line 75 normalizes to `null`). Verify the insert actually passes `null`.
-- Ensure errors are surfaced via `toast.error`.
-- Add a "Preview" toggle for generated consents without entering edit mode.
-
-### 4. Pass `selectedTeeth` from chart into `ClinicalFindingsPanel`
-- Add optional `externalSelectedTeeth` and `onExternalTeethChange` props.
-- When provided, the findings panel uses these instead of its own internal `selectedTeeth`, hiding its own inline tooth chart (since the parent chart handles it).
-
-### 5. Mobile sticky chart
-- On mobile, render the dental chart in a `sticky top-0 z-10` container with a collapse toggle.
-- When collapsed, show a single-line summary: "🦷 3 teeth selected · 5 findings · 8 procedures".
-
-### 6. Minor fixes
-- Ensure `is_deleted = false` filter on all clinical queries (findings, procedures, plan options).
-- Clean up any TypeScript warnings.
-
-## Files
+## Files to Create/Modify
 
 | File | Action |
 |---|---|
-| `src/components/ClinicalWorkflowPanel.tsx` | Rewrite: interactive chart + sub-tabs |
-| `src/components/ClinicalFindingsPanel.tsx` | Add `externalSelectedTeeth` props, hide inline chart when embedded |
-| `src/components/ConsentFormEditor.tsx` | Minor: add preview toggle, verify null handling |
-| `src/pages/PatientDetail.tsx` | Remove dead `PatientConsentsTab` function |
+| `src/pages/PatientPortal.tsx` | Rewrite: full self-service portal with tabs |
+| `src/components/CommandPalette.tsx` | New: Cmd+K global search overlay |
+| `src/App.tsx` | Add CommandPalette to app shell |
+| `src/components/Layout.tsx` | Add CommandPalette keyboard listener |
+| `src/lib/notifications.ts` | Extend patient notification resolution |
+| `src/pages/Dashboard.tsx` | Add quick stats cards |
+| `src/pages/ClientDashboard.tsx` | Add "Action Required" section |
+| `src/components/ConsentFormEditor.tsx` | Fix `__none__` Select UX |
+| `src/components/ProcedureExecutionInline.tsx` | Pass procedure IDs to billing navigation |
+| `public/manifest.json` | New: PWA manifest |
+| `index.html` | Add manifest link |
+| SQL migration | Install `handle_new_user` trigger, seed patient user |
 
 ## Implementation Order
 
-1. Remove `PatientConsentsTab` from PatientDetail.tsx
-2. Add external teeth props to `ClinicalFindingsPanel`
-3. Rewrite `ClinicalWorkflowPanel` with interactive chart + sub-tabs
-4. Mobile sticky chart polish
-5. Verify consent + invoice flows work end-to-end
+1. Install `handle_new_user` trigger + seed patient test user
+2. Fix PatientPortal broken query + expand to full self-service
+3. Fix ConsentFormEditor `__none__` UX
+4. Patient notification flow
+5. Command Palette (Cmd+K)
+6. Clinical → Billing → Production flow tightening
+7. Dashboard enhancements
+8. PWA manifest + mobile polish
 
