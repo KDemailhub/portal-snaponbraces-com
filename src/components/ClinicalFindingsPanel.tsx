@@ -63,7 +63,10 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
   const [selectedFindingIds, setSelectedFindingIds] = useState<string[]>([]);
 
   // Form state
-  const [selectedTeeth, setSelectedTeeth] = useState<string[]>([]);
+  const [internalSelectedTeeth, setInternalSelectedTeeth] = useState<string[]>([]);
+  const hasExternalTeeth = externalSelectedTeeth !== undefined;
+  const selectedTeeth = hasExternalTeeth ? externalSelectedTeeth : internalSelectedTeeth;
+  const setSelectedTeeth = hasExternalTeeth ? (onExternalTeethChange || (() => {})) : setInternalSelectedTeeth;
   const [description, setDescription] = useState('');
   const [severity, setSeverity] = useState('moderate');
   const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
