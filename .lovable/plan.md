@@ -1,105 +1,96 @@
 
 
-# Comprehensive Suite Enhancement Plan
+# Check-in → Doctor Assignment, Session Control, Notifications Hardening
 
-## Current State Assessment
+## What I Found
 
-The application has strong foundations across 12 RBAC roles, 44 database tables, clinical workflow with interactive dental chart, billing, production, dispatch, CRM, and communication modules. However, several integration gaps and missing features prevent it from being a truly complete, polished suite.
+### 1. Check-in has no doctor selection
+`AppointmentCalendar.tsx` line 119-127: `updateStatus` just sets `checked_in_at/by` but never lets reception pick/change the doctor (`provider_id`). The appointment already has a `provider_id` set at creation, and a `provider_name` column exists but is unused. Reception needs a dialog at check-in time to confirm or reassign the doctor.
 
-## Critical Issues Found
+### 2. Doctor has no real-time awareness of check-ins
+No realtime subscription on `appointments` table. Doctors only see changes on manual page reload. No notification is sent on check-in.
 
-1. **Patient Portal broken query**: `PatientPortal.tsx` line 33 uses `consent_templates(name)` relation syntax which fails — same pattern that was removed from `PatientConsentsTab`
-2. **No patient user seeded**: 7 users exist but no `patient` role user — portal is untestable
-3. **No `handle_new_user` trigger installed**: The function exists but there are no triggers in the database, so new signups don't auto-create profiles
-4. **Consent `__none__` in Select**: Line 174 of `ConsentFormEditor.tsx` still renders `<SelectItem value="__none__">` — when selected, this gets written as the `selectedPlanOption` and line 75 only normalizes it to `null` at insert time, but the UX is confusing
+### 3. No single-session enforcement
+No mechanism prevents a user from logging in on multiple tabs/devices simultaneously, which risks data conflicts.
 
-## Enhancement Plan — 8 Workstreams
+### 4. Notifications missing for many critical events
+`sendNotification` is only called in ~6 places. Missing for:
+- Appointment created/rescheduled/cancelled
+- Check-in (notify assigned doctor)
+- Plan finalized / un-finalized
+- Clinical finding created/edited/deleted
+- Procedure started/completed
+- Consent signed
+- Any deletion or archival event
+- Appointment reminders
 
-### 1. Patient Portal Overhaul
-Transform the thin read-only portal into a self-service experience:
-- **Fix broken relation query** on `patient_consents`
-- **Add tabs**: My Appointments, Treatment Plans, Procedures, Consents, Documents, Messages
-- **Plan approval/rejection** — patients can approve or decline published plans from their portal
-- **Digital consent signing** — view generated consent, tap "I Agree + Sign", records timestamp and IP
-- **Document uploads** — patients can upload requested documents (X-rays, insurance cards)
-- **Appointment check-in** — self-service check-in button when within 30 min of appointment
-- **Invoice viewing** — see outstanding balances and payment history
-- **Real-time notifications** — appointment reminders, plan published alerts, new message alerts
+### 5. Realtime not on appointments
+No `supabase_realtime` publication for `appointments` table — doctors and receptionists can't see live status updates.
 
-### 2. Seed Patient User + Link to Existing Data
-- Create a `patient` role test user (e.g., "Rahul Patient") via `create-user` edge function
-- Add `user_assignments` linking them to an existing patient record
-- Verify the portal renders correctly with real data
+## Plan
 
-### 3. Install Missing Database Trigger
-- Install `handle_new_user` trigger on `auth.users` so profiles auto-create on signup
-- This is critical — without it, new signups get no profile and break Team Management visibility
+### 1. Check-in with Doctor Assignment Dialog
+- In `AppointmentCalendar.tsx`, replace the simple "Check In" button with a dialog that:
+  - Shows the current assigned doctor (from `provider_id`)
+  - Allows receptionist to change the doctor via a dropdown of available providers (fetched from `profiles` + `user_roles` where role = 'doctor' or 'admin')
+  - On confirm: updates `status`, `checked_in_at`, `checked_in_by`, and optionally `provider_id` + `provider_name`
+  - Sends notification to the assigned doctor: "Patient [name] has checked in for their [time] appointment"
 
-### 4. Global Command Palette (Cmd+K / Ctrl+K)
-Add a universal search and action launcher:
-- Quick-jump to any patient/project by name or ID
-- Jump to any module (Billing, Production, Kanban, etc.)
-- Quick actions: "New Case", "New Invoice", "New Appointment"
-- Recent items memory
-- Role-aware — only shows destinations the user can access
-- Works on mobile via search icon in header
+### 2. Single-Session Enforcement
+- Add a `user_sessions` mechanism using a `BroadcastChannel` + Supabase presence:
+  - On login, generate a unique `session_id` and store it in `sessionStorage`
+  - Subscribe to a per-user Supabase Realtime presence channel
+  - If another presence joins the same user channel, the older session shows a modal: "You've been signed in from another device" and signs out
+  - This is lightweight, requires no new DB table, and works across tabs and devices
 
-### 5. Notification System for Patients
-Currently notifications only target internal staff. Extend to patients:
-- **Appointment reminders** — 24h and 1h before appointment
-- **Plan published** — "Your treatment plan is ready for review"
-- **Consent ready** — "A consent form requires your signature"
-- **Procedure completed** — "Your procedure has been completed"
-- **Invoice generated** — "A new invoice is available"
-- **Message received** — "You have a new message from Dr. [Name]"
-- Add `patient` to the `sendNotification` recipient resolution logic
-- Ensure notification RLS allows patients to read their own notifications (already does via `user_id = auth.uid()`)
+### 3. Realtime for Appointments
+- Add `appointments` to `supabase_realtime` publication via migration
+- Add realtime subscription in `AppointmentCalendar.tsx` to auto-refresh on changes
+- Doctor's dashboard/calendar updates live when a patient checks in
 
-### 6. Clinical → Billing → Production Seamless Flow
-Tighten the end-to-end workflow:
-- **Procedure → Invoice**: When generating invoice from execution panel, pass `procedureIds` array (not just URL text) and auto-populate line items from procedure fees
-- **Invoice → Receipt**: One-click "Record Payment" from invoice view
-- **Plan Approval → Production Job**: When a plan is approved and involves lab work, auto-create a production job draft linked to the patient
-- **Production Complete → Dispatch**: Auto-trigger dispatch entry when production job reaches final stage
-- **Dispatch Complete → Notification**: Notify patient and doctor when shipment is delivered
+### 4. Comprehensive Notification Triggers
+Add `sendNotification` calls for all critical events across modules:
 
-### 7. Dashboard Enhancements
-- **Admin dashboard**: Add quick stats cards (today's appointments, pending approvals, overdue invoices, production queue depth)
-- **Client dashboard**: Add "Action Required" section showing unsigned consents, unapproved plans, unpaid invoices
-- **Patient dashboard**: Show next appointment countdown, treatment progress bar, outstanding balance
+| Event | Where | Recipient |
+|---|---|---|
+| Appointment created | `AppointmentCalendar.tsx` createAppointment | Patient (via patientId) |
+| Appointment rescheduled | (new reschedule action) | Patient + doctor |
+| Appointment cancelled | updateStatus → cancelled | Patient + doctor |
+| Check-in | check-in dialog | Assigned doctor |
+| Finding created | `ClinicalFindingsPanel.tsx` | Patient (via patientId) |
+| Plan finalized | `TreatmentPlanOptionsPanel.tsx` | Patient (via patientId) |
+| Plan un-finalized | (if exists) | Patient (via patientId) |
+| Procedure started/completed | `ProcedureExecutionInline.tsx` | Patient (via patientId) |
+| Consent signed | `PatientPortal.tsx` / `ConsentFormEditor.tsx` | Provider |
+| Entry deleted/archived | Archive actions | Admins |
 
-### 8. Mobile Polish + PWA Readiness
-- Ensure all key flows work on 375px width
-- Add `manifest.json` for "Add to Home Screen" capability
-- Optimize touch targets (minimum 44px)
-- Bottom nav role filtering already exists — verify it covers all role combinations
-- Swipe gestures on card lists for quick actions (archive, mark read)
+### 5. Add Missing Event Types to NotificationSettings
+Expand `EVENT_TYPES` in `NotificationSettings.tsx` to include:
+- `appointment_created`, `appointment_rescheduled`, `appointment_cancelled`
+- `patient_checked_in`
+- `finding_created`, `procedure_started`, `procedure_completed`
+- `consent_signed`
+- `plan_finalized`, `plan_unfinalized`
+- `entry_deleted`, `entry_restored`
 
-## Files to Create/Modify
+## Files to Modify
 
 | File | Action |
 |---|---|
-| `src/pages/PatientPortal.tsx` | Rewrite: full self-service portal with tabs |
-| `src/components/CommandPalette.tsx` | New: Cmd+K global search overlay |
-| `src/App.tsx` | Add CommandPalette to app shell |
-| `src/components/Layout.tsx` | Add CommandPalette keyboard listener |
-| `src/lib/notifications.ts` | Extend patient notification resolution |
-| `src/pages/Dashboard.tsx` | Add quick stats cards |
-| `src/pages/ClientDashboard.tsx` | Add "Action Required" section |
-| `src/components/ConsentFormEditor.tsx` | Fix `__none__` Select UX |
-| `src/components/ProcedureExecutionInline.tsx` | Pass procedure IDs to billing navigation |
-| `public/manifest.json` | New: PWA manifest |
-| `index.html` | Add manifest link |
-| SQL migration | Install `handle_new_user` trigger, seed patient user |
+| `src/pages/AppointmentCalendar.tsx` | Add check-in dialog with doctor picker, realtime subscription, notification calls for create/cancel/checkin |
+| `src/components/ClinicalFindingsPanel.tsx` | Add sendNotification on finding save |
+| `src/components/ProcedureExecutionInline.tsx` | Add sendNotification on start/complete |
+| `src/components/ConsentFormEditor.tsx` | Add sendNotification on consent generation |
+| `src/pages/PatientPortal.tsx` | Add sendNotification on consent sign |
+| `src/pages/NotificationSettings.tsx` | Add missing event types |
+| `src/components/SessionGuard.tsx` | New: single-session enforcement component |
+| `src/App.tsx` | Wrap with SessionGuard |
+| SQL migration | Add `appointments` to `supabase_realtime`, install `handle_new_user` trigger if still missing |
 
 ## Implementation Order
-
-1. Install `handle_new_user` trigger + seed patient test user
-2. Fix PatientPortal broken query + expand to full self-service
-3. Fix ConsentFormEditor `__none__` UX
-4. Patient notification flow
-5. Command Palette (Cmd+K)
-6. Clinical → Billing → Production flow tightening
-7. Dashboard enhancements
-8. PWA manifest + mobile polish
+1. SQL migration (realtime + trigger)
+2. Check-in dialog with doctor assignment + notifications
+3. Single-session enforcement
+4. Add notification triggers across all modules
+5. Expand notification event types
 
