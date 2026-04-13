@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 import { format } from 'date-fns';
 import EditHistoryPopover from './EditHistoryPopover';
 import ConsentFormEditor from './ConsentFormEditor';
+import { sendNotification } from '@/lib/notifications';
 import type { Finding } from './ClinicalFindingsPanel';
 
 interface ProcedureItem {
@@ -198,6 +199,12 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
     }
 
     toast.success('Treatment plan finalized — procedures created');
+    sendNotification({
+      eventType: 'plan_finalized',
+      placeholders: { patient_name: patientName || '', plan_name: finalizedOpt?.option_name || '' },
+      link: `/patient/${patientId}`,
+      patientId,
+    });
     loadOptions();
   };
 

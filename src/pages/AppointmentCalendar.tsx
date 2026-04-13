@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -7,17 +7,20 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
-import { Calendar, Clock, Plus, ChevronLeft, ChevronRight, Search, User } from 'lucide-react';
+import { Calendar, Clock, Plus, ChevronLeft, ChevronRight, Search, User, UserCheck } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { toast } from 'sonner';
 import { format, addDays, startOfWeek, isSameDay, parseISO, startOfMonth, endOfMonth, eachDayOfInterval, addMonths, getDay } from 'date-fns';
+import { sendNotification } from '@/lib/notifications';
+import { logAction } from '@/lib/audit';
 
 interface Appointment {
   id: string;
   patient_id: string;
   provider_id: string;
+  provider_name: string | null;
   appointment_date: string;
   start_time: string;
   end_time: string | null;
@@ -26,9 +29,11 @@ interface Appointment {
   status: string;
   room: string | null;
   notes: string | null;
+  checked_in_at: string | null;
+  checked_in_by: string | null;
 }
 
-const HOURS = Array.from({ length: 12 }, (_, i) => i + 8); // 8 AM to 7 PM
+const HOURS = Array.from({ length: 12 }, (_, i) => i + 8);
 const TYPES = ['consultation', 'procedure', 'followup', 'emergency', 'checkup'];
 const STATUSES = ['scheduled', 'confirmed', 'checked_in', 'in_progress', 'completed', 'cancelled', 'no_show'];
 
@@ -53,8 +58,18 @@ export default function AppointmentCalendar() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [search, setSearch] = useState('');
 
+  // Doctors list for check-in assignment
+  const [doctors, setDoctors] = useState<{ user_id: string; display_name: string }[]>([]);
+
+  // Check-in dialog state
+  const [checkInDialogOpen, setCheckInDialogOpen] = useState(false);
+  const [checkInAppt, setCheckInAppt] = useState<Appointment | null>(null);
+  const [checkInDoctorId, setCheckInDoctorId] = useState('');
+  const [checkInSaving, setCheckInSaving] = useState(false);
+
   // New appointment form
   const [formPatientId, setFormPatientId] = useState('');
+  const [formProviderId, setFormProviderId] = useState('');
   const [formDate, setFormDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [formStartTime, setFormStartTime] = useState('09:00');
   const [formDuration, setFormDuration] = useState('30');
@@ -65,23 +80,46 @@ export default function AppointmentCalendar() {
 
   useEffect(() => { loadData(); }, [currentDate, viewMode]);
 
+  // Realtime subscription for live updates
+  useEffect(() => {
+    const channel = supabase
+      .channel('appointments-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'appointments' }, () => {
+        loadData();
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [currentDate, viewMode]);
+
   const loadData = async () => {
     const start = viewMode === 'month' ? startOfMonth(currentDate) : viewMode === 'week' ? startOfWeek(currentDate, { weekStartsOn: 1 }) : currentDate;
     const end = viewMode === 'month' ? endOfMonth(currentDate) : viewMode === 'week' ? addDays(start, 6) : currentDate;
 
-    const { data: appts } = await supabase.from('appointments').select('*')
-      .gte('appointment_date', format(start, 'yyyy-MM-dd'))
-      .lte('appointment_date', format(end, 'yyyy-MM-dd'))
-      .order('start_time');
-    setAppointments(appts || []);
+    const [apptRes, ptsRes, profsRes, doctorRolesRes] = await Promise.all([
+      supabase.from('appointments').select('*')
+        .gte('appointment_date', format(start, 'yyyy-MM-dd'))
+        .lte('appointment_date', format(end, 'yyyy-MM-dd'))
+        .eq('is_deleted', false)
+        .order('start_time'),
+      supabase.from('patients').select('id, patient_name').order('patient_name'),
+      supabase.from('profiles').select('user_id, display_name'),
+      supabase.from('user_roles').select('user_id').in('role', ['doctor', 'admin']),
+    ]);
 
-    const { data: pts } = await supabase.from('patients').select('id, patient_name').order('patient_name');
-    setPatients(pts || []);
+    setAppointments(apptRes.data || []);
+    setPatients(ptsRes.data || []);
 
-    const { data: profs } = await supabase.from('profiles').select('user_id, display_name');
     const map: Record<string, string> = {};
-    profs?.forEach(p => { map[p.user_id] = p.display_name || 'Unknown'; });
+    profsRes.data?.forEach(p => { map[p.user_id] = p.display_name || 'Unknown'; });
     setProfiles(map);
+
+    // Build doctors list
+    const doctorUserIds = [...new Set((doctorRolesRes.data || []).map(r => r.user_id))];
+    const doctorList = doctorUserIds.map(uid => ({
+      user_id: uid,
+      display_name: map[uid] || 'Unknown',
+    }));
+    setDoctors(doctorList);
   };
 
   const weekDays = useMemo(() => {
@@ -100,9 +138,12 @@ export default function AppointmentCalendar() {
   const createAppointment = async () => {
     if (!user || !formPatientId) return;
     setSaving(true);
-    const { error } = await supabase.from('appointments').insert({
+    const providerId = formProviderId || user.id;
+    const providerName = profiles[providerId] || null;
+    const { data, error } = await supabase.from('appointments').insert({
       patient_id: formPatientId,
-      provider_id: user.id,
+      provider_id: providerId,
+      provider_name: providerName,
       appointment_date: formDate,
       start_time: formStartTime,
       duration_minutes: parseInt(formDuration),
@@ -110,19 +151,122 @@ export default function AppointmentCalendar() {
       room: formRoom || null,
       notes: formNotes || null,
       created_by: user.id,
-    });
-    if (error) toast.error('Failed to create appointment');
-    else { toast.success('Appointment created'); setDialogOpen(false); loadData(); }
+    }).select().single();
+
+    if (error) { toast.error('Failed to create appointment'); }
+    else {
+      toast.success('Appointment created');
+      setDialogOpen(false);
+      const patientName = getPatientName(formPatientId);
+
+      // Notify assigned doctor
+      if (providerId !== user.id) {
+        sendNotification({
+          userId: providerId,
+          eventType: 'appointment_created',
+          placeholders: { patient_name: patientName, date: formDate, time: formStartTime, type: formType },
+          link: '/appointments',
+        });
+      }
+
+      // Notify patient
+      sendNotification({
+        eventType: 'appointment_created',
+        placeholders: { patient_name: patientName, date: formDate, time: formStartTime, type: formType },
+        link: '/patient-portal',
+        patientId: formPatientId,
+      });
+
+      loadData();
+    }
     setSaving(false);
   };
 
-  const updateStatus = async (id: string, status: string) => {
-    const updates: any = { status, updated_at: new Date().toISOString() };
-    if (status === 'checked_in' && user) {
-      updates.checked_in_at = new Date().toISOString();
-      updates.checked_in_by = user.id;
+  const openCheckInDialog = (appt: Appointment) => {
+    setCheckInAppt(appt);
+    setCheckInDoctorId(appt.provider_id);
+    setCheckInDialogOpen(true);
+  };
+
+  const confirmCheckIn = async () => {
+    if (!checkInAppt || !user) return;
+    setCheckInSaving(true);
+
+    const doctorChanged = checkInDoctorId !== checkInAppt.provider_id;
+    const providerName = profiles[checkInDoctorId] || null;
+
+    const updates: any = {
+      status: 'checked_in',
+      checked_in_at: new Date().toISOString(),
+      checked_in_by: user.id,
+      updated_at: new Date().toISOString(),
+    };
+
+    if (doctorChanged) {
+      updates.provider_id = checkInDoctorId;
+      updates.provider_name = providerName;
     }
+
+    const { error } = await supabase.from('appointments').update(updates).eq('id', checkInAppt.id);
+    if (error) { toast.error('Check-in failed'); setCheckInSaving(false); return; }
+
+    const patientName = getPatientName(checkInAppt.patient_id);
+
+    // Notify the assigned doctor
+    sendNotification({
+      userId: checkInDoctorId,
+      eventType: 'patient_checked_in',
+      placeholders: {
+        patient_name: patientName,
+        time: checkInAppt.start_time?.substring(0, 5),
+        room: checkInAppt.room || 'Not assigned',
+      },
+      link: '/appointments',
+    });
+
+    // Audit log
+    logAction({
+      action: 'check_in',
+      target_type: 'appointment',
+      target_id: checkInAppt.id,
+      target_name: patientName,
+      user_id: user.id,
+      user_name: profiles[user.id] || user.email || '',
+      details: `Patient checked in${doctorChanged ? `, doctor reassigned to ${providerName}` : ''}`,
+    });
+
+    toast.success(`Checked in — ${providerName || 'Doctor'} notified`);
+    setCheckInDialogOpen(false);
+    setCheckInAppt(null);
+    setCheckInSaving(false);
+    loadData();
+  };
+
+  const updateStatus = async (id: string, status: string) => {
+    const appt = appointments.find(a => a.id === id);
+    const updates: any = { status, updated_at: new Date().toISOString() };
     await supabase.from('appointments').update(updates).eq('id', id);
+
+    if (appt && user) {
+      const patientName = getPatientName(appt.patient_id);
+
+      if (status === 'cancelled') {
+        // Notify doctor + patient
+        sendNotification({
+          userId: appt.provider_id,
+          eventType: 'appointment_cancelled',
+          placeholders: { patient_name: patientName, date: appt.appointment_date, time: appt.start_time?.substring(0, 5) },
+          link: '/appointments',
+        });
+        sendNotification({
+          eventType: 'appointment_cancelled',
+          placeholders: { patient_name: patientName, date: appt.appointment_date, time: appt.start_time?.substring(0, 5) },
+          link: '/patient-portal',
+          patientId: appt.patient_id,
+        });
+      }
+    }
+
     loadData();
   };
 
@@ -179,7 +323,6 @@ export default function AppointmentCalendar() {
             ))}
           </div>
           <div className="grid grid-cols-7 gap-1">
-            {/* Empty cells for days before month start */}
             {Array.from({ length: (getDay(monthDays[0]) + 6) % 7 }).map((_, i) => <div key={`empty-${i}`} className="h-20" />)}
             {monthDays.map(day => {
               const dayAppts = filteredAppointments.filter(a => isSameDay(parseISO(a.appointment_date), day));
@@ -222,24 +365,34 @@ export default function AppointmentCalendar() {
                         <Badge className={`text-[9px] ${STATUS_COLORS[appt.status] || ''}`}>{appt.status}</Badge>
                       </div>
                       <p className="font-medium truncate">{getPatientName(appt.patient_id)}</p>
-                      <Badge variant="outline" className="text-[9px]">{appt.type}</Badge>
-                      {appt.room && <span className="text-[10px] text-muted-foreground ml-1">Room: {appt.room}</span>}
-                      {(appt as any).checked_in_at && <div className="text-[9px] text-emerald-600 font-medium">✓ Checked In {format(new Date((appt as any).checked_in_at), 'HH:mm')}</div>}
-                      <div className="flex gap-1 mt-1">
+                      <div className="flex items-center gap-1 flex-wrap">
+                        <Badge variant="outline" className="text-[9px]">{appt.type}</Badge>
+                        {appt.room && <span className="text-[10px] text-muted-foreground">Room: {appt.room}</span>}
+                      </div>
+                      {appt.provider_name && <p className="text-[9px] text-muted-foreground flex items-center gap-0.5"><User className="w-2.5 h-2.5" />{appt.provider_name}</p>}
+                      {appt.checked_in_at && <div className="text-[9px] text-emerald-600 font-medium">✓ Checked In {format(new Date(appt.checked_in_at), 'HH:mm')}</div>}
+                      <div className="flex gap-1 mt-1 flex-wrap">
                         {appt.status === 'scheduled' && (
                           <>
                             <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5" onClick={() => updateStatus(appt.id, 'confirmed')}>Confirm</Button>
-                            <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100" onClick={() => updateStatus(appt.id, 'checked_in')}>Check In</Button>
+                            <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400" onClick={() => openCheckInDialog(appt)}>
+                              <UserCheck className="w-3 h-3 mr-0.5" /> Check In
+                            </Button>
                           </>
                         )}
                         {appt.status === 'confirmed' && (
-                          <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100" onClick={() => updateStatus(appt.id, 'checked_in')}>Check In</Button>
+                          <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400" onClick={() => openCheckInDialog(appt)}>
+                            <UserCheck className="w-3 h-3 mr-0.5" /> Check In
+                          </Button>
                         )}
                         {appt.status === 'checked_in' && (
                           <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5" onClick={() => updateStatus(appt.id, 'in_progress')}>Start</Button>
                         )}
                         {appt.status === 'in_progress' && (
                           <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5" onClick={() => updateStatus(appt.id, 'completed')}>Complete</Button>
+                        )}
+                        {['scheduled', 'confirmed'].includes(appt.status) && (
+                          <Button size="sm" variant="ghost" className="h-5 text-[9px] px-1.5 text-destructive" onClick={() => updateStatus(appt.id, 'cancelled')}>Cancel</Button>
                         )}
                       </div>
                     </div>
@@ -264,10 +417,17 @@ export default function AppointmentCalendar() {
                   <span className="font-mono">{a.start_time?.substring(0, 5)}</span>
                   <div>
                     <p className="font-medium">{getPatientName(a.patient_id)}</p>
-                    <p className="text-muted-foreground capitalize">{a.type} • {a.duration_minutes}min</p>
+                    <p className="text-muted-foreground capitalize">{a.type} • {a.duration_minutes}min{a.provider_name ? ` • ${a.provider_name}` : ''}</p>
                   </div>
                 </div>
-                <Badge className={STATUS_COLORS[a.status] || ''}>{a.status}</Badge>
+                <div className="flex items-center gap-2">
+                  <Badge className={STATUS_COLORS[a.status] || ''}>{a.status}</Badge>
+                  {['scheduled', 'confirmed'].includes(a.status) && (
+                    <Button size="sm" variant="outline" className="h-6 text-[9px] gap-1" onClick={() => openCheckInDialog(a)}>
+                      <UserCheck className="w-3 h-3" /> Check In
+                    </Button>
+                  )}
+                </div>
               </div>
             ))}
             {filteredAppointments.filter(a => isSameDay(parseISO(a.appointment_date), new Date())).length === 0 && (
@@ -276,6 +436,49 @@ export default function AppointmentCalendar() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Check-in Dialog */}
+      <Dialog open={checkInDialogOpen} onOpenChange={setCheckInDialogOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader><DialogTitle className="text-sm">Patient Check-In</DialogTitle></DialogHeader>
+          {checkInAppt && (
+            <div className="space-y-3">
+              <div className="p-3 rounded-lg bg-muted/50 space-y-1">
+                <p className="text-sm font-medium">{getPatientName(checkInAppt.patient_id)}</p>
+                <p className="text-xs text-muted-foreground">
+                  {format(parseISO(checkInAppt.appointment_date), 'dd/MM/yyyy')} at {checkInAppt.start_time?.substring(0, 5)} • {checkInAppt.type}
+                </p>
+                {checkInAppt.room && <p className="text-xs text-muted-foreground">Room: {checkInAppt.room}</p>}
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Assign Doctor</Label>
+                <Select value={checkInDoctorId} onValueChange={setCheckInDoctorId}>
+                  <SelectTrigger className="h-8 text-xs">
+                    <SelectValue placeholder="Select doctor..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {doctors.map(d => (
+                      <SelectItem key={d.user_id} value={d.user_id}>
+                        {d.display_name} {d.user_id === checkInAppt.provider_id ? '(Current)' : ''}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {checkInDoctorId !== checkInAppt.provider_id && (
+                  <p className="text-[10px] text-amber-600">⚠ Doctor will be reassigned from {profiles[checkInAppt.provider_id] || 'Unknown'}</p>
+                )}
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="ghost" size="sm" onClick={() => setCheckInDialogOpen(false)}>Cancel</Button>
+            <Button size="sm" onClick={confirmCheckIn} disabled={checkInSaving || !checkInDoctorId} className="gap-1">
+              <UserCheck className="w-3 h-3" />
+              {checkInSaving ? 'Checking in...' : 'Confirm Check-In'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Create Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
@@ -288,6 +491,15 @@ export default function AppointmentCalendar() {
                 <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select patient" /></SelectTrigger>
                 <SelectContent>
                   {patients.map(p => <SelectItem key={p.id} value={p.id}>{p.patient_name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Doctor</Label>
+              <Select value={formProviderId} onValueChange={setFormProviderId}>
+                <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select doctor (defaults to you)" /></SelectTrigger>
+                <SelectContent>
+                  {doctors.map(d => <SelectItem key={d.user_id} value={d.user_id}>{d.display_name}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>

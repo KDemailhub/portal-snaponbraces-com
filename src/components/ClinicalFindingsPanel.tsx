@@ -13,6 +13,7 @@ import { useRole } from '@/hooks/useRole';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import EditHistoryPopover from './EditHistoryPopover';
+import { sendNotification } from '@/lib/notifications';
 
 // Permanent teeth
 const UPPER_TEETH = ['18','17','16','15','14','13','12','11','21','22','23','24','25','26','27','28'];
@@ -159,6 +160,12 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
     if (error) toast.error('Failed to save finding');
     else {
       toast.success('Finding recorded');
+      sendNotification({
+        eventType: 'finding_created',
+        placeholders: { patient_name: '', description: description.trim() || 'New finding', teeth: selectedTeeth.join(', ') },
+        link: `/patient/${patientId}`,
+        patientId,
+      });
       setShowForm(false);
       setSelectedTeeth([]); setDescription(''); setSeverity('moderate'); setSelectedCodes([]);
       loadFindings();
