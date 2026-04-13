@@ -171,11 +171,10 @@ export default function AppointmentCalendar() {
 
       // Notify patient
       sendNotification({
-        userId: formPatientId,
         eventType: 'appointment_created',
         placeholders: { patient_name: patientName, date: formDate, time: formStartTime, type: formType },
         link: '/patient-portal',
-        resolvePatient: true,
+        patientId: formPatientId,
       });
 
       loadData();
@@ -260,11 +259,10 @@ export default function AppointmentCalendar() {
           link: '/appointments',
         });
         sendNotification({
-          userId: appt.patient_id,
           eventType: 'appointment_cancelled',
           placeholders: { patient_name: patientName, date: appt.appointment_date, time: appt.start_time?.substring(0, 5) },
           link: '/patient-portal',
-          resolvePatient: true,
+          patientId: appt.patient_id,
         });
       }
     }
