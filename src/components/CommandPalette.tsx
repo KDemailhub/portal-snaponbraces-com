@@ -1,0 +1,170 @@
+import { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { CommandDialog, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem, CommandSeparator } from '@/components/ui/command';
+import { useAuth } from '@/hooks/useAuth';
+import { useRole } from '@/hooks/useRole';
+import { supabase } from '@/integrations/supabase/client';
+import {
+  Users, FileText, LayoutGrid, Receipt, Calendar, Settings, Package,
+  Truck, ClipboardList, MessageSquare, Search, Activity, Archive,
+  PlusCircle, BarChart3, Warehouse, UserCog, Bell, Stethoscope
+} from 'lucide-react';
+
+interface SearchResult {
+  id: string;
+  label: string;
+  sublabel?: string;
+  path: string;
+  icon: React.ReactNode;
+}
+
+export default function CommandPalette() {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [patients, setPatients] = useState<{ id: string; patient_name: string; patient_id_label: string | null; doctor_name: string | null }[]>([]);
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const { isAdmin, isCoordinator, isAccounts, isProduction, isDesigner, isDispatch, isReceptionist, isDoctor } = useRole();
+
+  // Listen for Cmd+K / Ctrl+K
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        setOpen(prev => !prev);
+      }
+    };
+    document.addEventListener('keydown', handler);
+    return () => document.removeEventListener('keydown', handler);
+  }, []);
+
+  // Fetch patient list for search
+  useEffect(() => {
+    if (!open || !user) return;
+    supabase.from('patients').select('id, patient_name, patient_id_label, doctor_name')
+      .is('archived_at', null).order('created_at', { ascending: false }).limit(200)
+      .then(({ data }) => setPatients(data || []));
+  }, [open, user]);
+
+  const modules = useMemo(() => {
+    const items: SearchResult[] = [
+      { id: 'dashboard', label: 'Dashboard', path: '/', icon: <LayoutGrid className="w-4 h-4" /> },
+      { id: 'notifications', label: 'Notifications', path: '/notifications', icon: <Bell className="w-4 h-4" /> },
+      { id: 'messages', label: 'Messages', path: '/messages', icon: <MessageSquare className="w-4 h-4" /> },
+      { id: 'profile', label: 'My Profile', path: '/profile', icon: <UserCog className="w-4 h-4" /> },
+    ];
+    if (isAdmin || isCoordinator || isAccounts) {
+      items.push({ id: 'billing', label: 'Billing', path: '/billing', icon: <Receipt className="w-4 h-4" /> });
+    }
+    if (isAdmin) {
+      items.push(
+        { id: 'team', label: 'Team Management', path: '/team', icon: <Users className="w-4 h-4" /> },
+        { id: 'settings', label: 'Settings', path: '/settings', icon: <Settings className="w-4 h-4" /> },
+        { id: 'presets', label: 'Preset Forms', path: '/preset-forms', icon: <ClipboardList className="w-4 h-4" /> },
+        { id: 'archives', label: 'Archives', path: '/archives', icon: <Archive className="w-4 h-4" /> },
+        { id: 'audit', label: 'Audit Logs', path: '/audit-logs', icon: <Activity className="w-4 h-4" /> },
+        { id: 'crm', label: 'CRM Hub', path: '/crm', icon: <Users className="w-4 h-4" /> },
+        { id: 'finance', label: 'Financial Dashboard', path: '/finance', icon: <BarChart3 className="w-4 h-4" /> },
+      );
+    }
+    if (isAdmin || isProduction || isCoordinator || isDesigner) {
+      items.push(
+        { id: 'production', label: 'Production', path: '/production', icon: <Package className="w-4 h-4" /> },
+        { id: 'pipeline', label: 'Production Pipeline', path: '/production/pipeline', icon: <Package className="w-4 h-4" /> },
+      );
+    }
+    if (isAdmin || isDispatch || isCoordinator) {
+      items.push({ id: 'dispatch', label: 'Dispatch', path: '/dispatch', icon: <Truck className="w-4 h-4" /> });
+    }
+    if (isAdmin || isProduction || isCoordinator) {
+      items.push({ id: 'inventory', label: 'Inventory', path: '/inventory', icon: <Warehouse className="w-4 h-4" /> });
+    }
+    if (isAdmin || isCoordinator || isReceptionist || isDoctor) {
+      items.push({ id: 'appointments', label: 'Appointments', path: '/appointments', icon: <Calendar className="w-4 h-4" /> });
+    }
+    items.push(
+      { id: 'kanban', label: 'Kanban Board', path: '/kanban', icon: <LayoutGrid className="w-4 h-4" /> },
+      { id: 'assets', label: 'Global Assets', path: '/assets', icon: <FileText className="w-4 h-4" /> },
+      { id: 'submitted', label: 'Submitted Cases', path: '/submitted-cases', icon: <ClipboardList className="w-4 h-4" /> },
+    );
+    return items;
+  }, [isAdmin, isCoordinator, isAccounts, isProduction, isDesigner, isDispatch, isReceptionist, isDoctor]);
+
+  const quickActions = useMemo(() => {
+    const items: SearchResult[] = [
+      { id: 'new-case', label: 'New Case Request', path: '/case-submission', icon: <PlusCircle className="w-4 h-4" /> },
+    ];
+    if (isAdmin || isAccounts) {
+      items.push({ id: 'new-invoice', label: 'New Invoice', path: '/billing/new', icon: <PlusCircle className="w-4 h-4" /> });
+    }
+    if (isAdmin || isProduction || isCoordinator) {
+      items.push({ id: 'new-job', label: 'New Production Job', path: '/production/new', icon: <PlusCircle className="w-4 h-4" /> });
+    }
+    return items;
+  }, [isAdmin, isAccounts, isProduction, isCoordinator]);
+
+  const filteredPatients = useMemo(() => {
+    if (!query.trim()) return patients.slice(0, 8);
+    const q = query.toLowerCase();
+    return patients.filter(p =>
+      p.patient_name.toLowerCase().includes(q) ||
+      p.patient_id_label?.toLowerCase().includes(q) ||
+      p.doctor_name?.toLowerCase().includes(q)
+    ).slice(0, 10);
+  }, [patients, query]);
+
+  const go = (path: string) => {
+    setOpen(false);
+    setQuery('');
+    navigate(path);
+  };
+
+  return (
+    <CommandDialog open={open} onOpenChange={setOpen}>
+      <CommandInput placeholder="Search projects, modules, actions..." value={query} onValueChange={setQuery} />
+      <CommandList>
+        <CommandEmpty>No results found.</CommandEmpty>
+
+        {/* Projects */}
+        {filteredPatients.length > 0 && (
+          <CommandGroup heading="Projects">
+            {filteredPatients.map(p => (
+              <CommandItem key={p.id} onSelect={() => go(`/patient/${p.id}`)}>
+                <Stethoscope className="w-4 h-4 mr-2" />
+                <div>
+                  <span className="text-sm">{p.patient_name}</span>
+                  {p.patient_id_label && <span className="text-xs text-muted-foreground ml-2">{p.patient_id_label}</span>}
+                  {p.doctor_name && <span className="text-xs text-muted-foreground ml-2">Dr. {p.doctor_name}</span>}
+                </div>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        )}
+
+        <CommandSeparator />
+
+        {/* Quick Actions */}
+        <CommandGroup heading="Quick Actions">
+          {quickActions.map(a => (
+            <CommandItem key={a.id} onSelect={() => go(a.path)}>
+              {a.icon}
+              <span className="ml-2">{a.label}</span>
+            </CommandItem>
+          ))}
+        </CommandGroup>
+
+        <CommandSeparator />
+
+        {/* Modules */}
+        <CommandGroup heading="Modules">
+          {modules.map(m => (
+            <CommandItem key={m.id} onSelect={() => go(m.path)}>
+              {m.icon}
+              <span className="ml-2">{m.label}</span>
+            </CommandItem>
+          ))}
+        </CommandGroup>
+      </CommandList>
+    </CommandDialog>
+  );
+}

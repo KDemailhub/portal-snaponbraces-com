@@ -1,0 +1,17 @@
+{
+  "name": "Snapon Braces Portal",
+  "short_name": "Snapon",
+  "description": "Secure orthodontic case management platform",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#3B82F6",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/favicon.ico",
+      "sizes": "64x64",
+      "type": "image/x-icon"
+    }
+  ]
+}
