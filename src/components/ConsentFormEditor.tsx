@@ -72,7 +72,7 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
     let procedureText = '';
     let toothText = '';
     let planName = '';
-    const linkedOptionId = selectedPlanOption && selectedPlanOption !== '__none__' ? selectedPlanOption : null;
+    const linkedOptionId = selectedPlanOption && selectedPlanOption !== 'none' ? selectedPlanOption : null;
 
     if (linkedOptionId) {
       const opt = planOptions.find(p => p.id === linkedOptionId);
@@ -171,7 +171,7 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
               <Select value={selectedPlanOption} onValueChange={setSelectedPlanOption}>
                 <SelectTrigger className="text-xs"><SelectValue placeholder="Link treatment plan (optional)..." /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="__none__">No linked plan</SelectItem>
+                  <SelectItem value="none">No linked plan</SelectItem>
                   {planOptions.map(p => <SelectItem key={p.id} value={p.id}>{p.option_name}</SelectItem>)}
                 </SelectContent>
               </Select>

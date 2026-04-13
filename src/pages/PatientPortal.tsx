@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Calendar, FileText, ClipboardList, Stethoscope, FolderOpen } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Calendar, FileText, ClipboardList, Stethoscope, Receipt, MessageSquare, CheckCircle, Clock, Upload, Bell } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
-import { format } from 'date-fns';
+import { toast } from 'sonner';
+import { format, differenceInMinutes } from 'date-fns';
 
 export default function PatientPortal() {
   const { user } = useAuth();
@@ -13,6 +15,9 @@ export default function PatientPortal() {
   const [treatmentPlans, setTreatmentPlans] = useState<any[]>([]);
   const [consents, setConsents] = useState<any[]>([]);
   const [procedures, setProcedures] = useState<any[]>([]);
+  const [invoices, setInvoices] = useState<any[]>([]);
+  const [notifications, setNotifications] = useState<any[]>([]);
+  const [patientIds, setPatientIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -20,44 +25,128 @@ export default function PatientPortal() {
   }, [user]);
 
   const loadData = async () => {
-    // Get patient IDs linked to this user via user_assignments
     const { data: assignments } = await supabase.from('user_assignments')
       .select('assignment_value').eq('user_id', user!.id).eq('assignment_type', 'patient');
-    
-    const patientIds = (assignments || []).map(a => a.assignment_value);
-    if (patientIds.length === 0) { setLoading(false); return; }
 
-    const [appts, plans, cons, procs] = await Promise.all([
-      supabase.from('appointments').select('*').in('patient_id', patientIds).order('appointment_date', { ascending: false }),
-      supabase.from('treatment_plan_options').select('*').in('patient_id', patientIds).eq('status', 'finalized'),
-      supabase.from('patient_consents').select('*, consent_templates(name)').in('patient_id', patientIds).eq('status', 'signed'),
-      supabase.from('procedure_records').select('*').in('patient_id', patientIds).order('created_at', { ascending: false }),
+    const pIds = (assignments || []).map(a => a.assignment_value);
+    setPatientIds(pIds);
+    if (pIds.length === 0) { setLoading(false); return; }
+
+    const [appts, plans, consentsRes, procs, invoicesRes, notifsRes] = await Promise.all([
+      supabase.from('appointments').select('*').in('patient_id', pIds).eq('is_deleted', false).order('appointment_date', { ascending: false }),
+      supabase.from('treatment_plan_options').select('*').in('patient_id', pIds).neq('status', 'draft').eq('is_deleted', false),
+      supabase.from('patient_consents').select('*').in('patient_id', pIds).eq('is_deleted', false).order('created_at', { ascending: false }),
+      supabase.from('procedure_records').select('*').in('patient_id', pIds).eq('is_deleted', false).order('created_at', { ascending: false }),
+      supabase.from('invoices').select('*').in('patient_id', pIds).eq('is_deleted', false).order('created_at', { ascending: false }),
+      supabase.from('notifications').select('*').eq('user_id', user!.id).order('created_at', { ascending: false }).limit(20),
     ]);
 
     setAppointments(appts.data || []);
     setTreatmentPlans(plans.data || []);
-    setConsents(cons.data || []);
     setProcedures(procs.data || []);
+    setInvoices(invoicesRes.data || []);
+    setNotifications(notifsRes.data || []);
+
+    // Enrich consents with template names
+    const consentData = consentsRes.data || [];
+    if (consentData.length > 0) {
+      const templateIds = [...new Set(consentData.map(c => c.template_id).filter(Boolean))];
+      const { data: templateNames } = await supabase.from('consent_templates').select('id, name').in('id', templateIds);
+      const tMap: Record<string, string> = {};
+      (templateNames || []).forEach(t => { tMap[t.id] = t.name; });
+      setConsents(consentData.map(c => ({ ...c, template_name: tMap[c.template_id] || 'Consent Form' })));
+    } else {
+      setConsents([]);
+    }
+
     setLoading(false);
   };
 
-  if (loading) return <div className="min-h-screen flex items-center justify-center"><div className="animate-pulse text-muted-foreground">Loading...</div></div>;
+  const handleCheckIn = async (appointmentId: string) => {
+    const { error } = await supabase.from('appointments').update({
+      checked_in_at: new Date().toISOString(),
+      checked_in_by: user!.id,
+      status: 'checked_in',
+    }).eq('id', appointmentId);
+    if (error) { toast.error('Check-in failed'); return; }
+    toast.success('Checked in successfully!');
+    loadData();
+  };
+
+  const handleSignConsent = async (consentId: string) => {
+    const { error } = await supabase.from('patient_consents').update({
+      status: 'signed',
+      signed_at: new Date().toISOString(),
+    }).eq('id', consentId);
+    if (error) { toast.error('Failed to sign consent'); return; }
+    toast.success('Consent signed successfully');
+    loadData();
+  };
+
+  const handlePlanAction = async (planId: string, action: 'approved' | 'rejected') => {
+    const { error } = await supabase.from('treatment_plan_options').update({
+      status: action,
+      ...(action === 'approved' ? { finalized_at: new Date().toISOString(), finalized_by: user!.id } : {}),
+    }).eq('id', planId);
+    if (error) { toast.error(`Failed to ${action === 'approved' ? 'approve' : 'reject'} plan`); return; }
+    toast.success(`Plan ${action}`);
+    loadData();
+  };
+
+  const markNotifRead = async (id: string) => {
+    await supabase.from('notifications').update({ is_read: true }).eq('id', id);
+    setNotifications(prev => prev.map(n => n.id === id ? { ...n, is_read: true } : n));
+  };
+
+  const canCheckIn = (appt: any) => {
+    if (appt.status !== 'scheduled' || appt.checked_in_at) return false;
+    const apptTime = new Date(`${appt.appointment_date}T${appt.start_time}`);
+    const diff = differenceInMinutes(apptTime, new Date());
+    return diff <= 30 && diff >= -60;
+  };
+
+  const unreadCount = notifications.filter(n => !n.is_read).length;
+  const unsignedConsents = consents.filter(c => c.status === 'draft');
+  const pendingPlans = treatmentPlans.filter(p => p.status === 'finalized' || p.status === 'published');
+  const outstandingInvoices = invoices.filter(i => ['sent', 'partially_paid'].includes(i.status));
+
+  if (loading) return <div className="min-h-screen flex items-center justify-center"><div className="animate-pulse text-muted-foreground">Loading your portal...</div></div>;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 p-1">
       <div>
         <h1 className="text-xl font-bold">My Health Portal</h1>
-        <p className="text-sm text-muted-foreground">View your appointments, treatment plans, and records</p>
+        <p className="text-sm text-muted-foreground">Your appointments, plans, records and documents</p>
       </div>
 
+      {/* Action Required Banner */}
+      {(unsignedConsents.length > 0 || pendingPlans.length > 0 || outstandingInvoices.length > 0) && (
+        <Card className="border-destructive/50 bg-destructive/5">
+          <CardContent className="p-3">
+            <p className="text-xs font-semibold text-destructive mb-1">⚠️ Action Required</p>
+            <div className="flex flex-wrap gap-2">
+              {unsignedConsents.length > 0 && <Badge variant="outline" className="text-[10px] border-destructive/50">{unsignedConsents.length} consent(s) to sign</Badge>}
+              {pendingPlans.length > 0 && <Badge variant="outline" className="text-[10px] border-destructive/50">{pendingPlans.length} plan(s) to review</Badge>}
+              {outstandingInvoices.length > 0 && <Badge variant="outline" className="text-[10px] border-destructive/50">{outstandingInvoices.length} unpaid invoice(s)</Badge>}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       <Tabs defaultValue="appointments">
-        <TabsList className="h-8">
+        <TabsList className="h-8 flex-wrap">
           <TabsTrigger value="appointments" className="text-xs gap-1"><Calendar className="w-3 h-3" /> Appointments</TabsTrigger>
-          <TabsTrigger value="plans" className="text-xs gap-1"><ClipboardList className="w-3 h-3" /> Treatment Plans</TabsTrigger>
+          <TabsTrigger value="plans" className="text-xs gap-1"><ClipboardList className="w-3 h-3" /> Plans</TabsTrigger>
           <TabsTrigger value="procedures" className="text-xs gap-1"><Stethoscope className="w-3 h-3" /> Procedures</TabsTrigger>
           <TabsTrigger value="consents" className="text-xs gap-1"><FileText className="w-3 h-3" /> Consents</TabsTrigger>
+          <TabsTrigger value="invoices" className="text-xs gap-1"><Receipt className="w-3 h-3" /> Invoices</TabsTrigger>
+          <TabsTrigger value="notifications" className="text-xs gap-1 relative">
+            <Bell className="w-3 h-3" /> Alerts
+            {unreadCount > 0 && <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-destructive text-[8px] text-destructive-foreground flex items-center justify-center">{unreadCount}</span>}
+          </TabsTrigger>
         </TabsList>
 
+        {/* Appointments */}
         <TabsContent value="appointments" className="space-y-2">
           {appointments.length === 0 && <Card className="p-8 text-center"><p className="text-muted-foreground text-sm">No appointments</p></Card>}
           {appointments.map(a => (
@@ -67,32 +156,57 @@ export default function PatientPortal() {
                   <div>
                     <p className="text-sm font-medium">{format(new Date(a.appointment_date), 'dd/MM/yyyy')} at {a.start_time?.substring(0, 5)}</p>
                     <p className="text-xs text-muted-foreground capitalize">{a.type} • {a.duration_minutes}min</p>
+                    {a.provider_name && <p className="text-xs text-muted-foreground">Dr. {a.provider_name}</p>}
                   </div>
-                  <Badge variant="outline" className="text-xs capitalize">{a.status}</Badge>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline" className="text-xs capitalize">{a.checked_in_at ? 'checked in' : a.status}</Badge>
+                    {canCheckIn(a) && (
+                      <Button size="sm" className="h-7 text-xs gap-1" onClick={() => handleCheckIn(a.id)}>
+                        <CheckCircle className="w-3 h-3" /> Check In
+                      </Button>
+                    )}
+                  </div>
                 </div>
               </CardContent>
             </Card>
           ))}
         </TabsContent>
 
+        {/* Treatment Plans */}
         <TabsContent value="plans" className="space-y-2">
-          {treatmentPlans.length === 0 && <Card className="p-8 text-center"><p className="text-muted-foreground text-sm">No finalized treatment plans</p></Card>}
+          {treatmentPlans.length === 0 && <Card className="p-8 text-center"><p className="text-muted-foreground text-sm">No treatment plans available</p></Card>}
           {treatmentPlans.map(p => (
             <Card key={p.id}>
-              <CardContent className="p-3">
-                <p className="text-sm font-medium">{p.option_name}</p>
-                {p.description && <p className="text-xs text-muted-foreground">{p.description}</p>}
-                {p.total_estimate && <p className="text-xs font-medium mt-1">Estimate: ₹{p.total_estimate?.toLocaleString()}</p>}
-                <div className="flex gap-1 mt-1 flex-wrap">
+              <CardContent className="p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium">{p.option_name}</p>
+                    {p.description && <p className="text-xs text-muted-foreground">{p.description}</p>}
+                    {p.total_estimate && <p className="text-xs font-medium mt-1">Estimate: ₹{p.total_estimate?.toLocaleString()}</p>}
+                  </div>
+                  <Badge variant={p.status === 'approved' ? 'default' : 'outline'} className="text-xs capitalize">{p.status}</Badge>
+                </div>
+                <div className="flex gap-1 flex-wrap">
                   {((p.procedures as any[]) || []).map((proc: any, i: number) => (
                     <Badge key={i} variant="secondary" className="text-[9px]">{proc.procedure_name}</Badge>
                   ))}
                 </div>
+                {(p.status === 'finalized' || p.status === 'published') && (
+                  <div className="flex gap-2 pt-1">
+                    <Button size="sm" className="h-7 text-xs gap-1" onClick={() => handlePlanAction(p.id, 'approved')}>
+                      <CheckCircle className="w-3 h-3" /> Approve
+                    </Button>
+                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => handlePlanAction(p.id, 'rejected')}>
+                      Decline
+                    </Button>
+                  </div>
+                )}
               </CardContent>
             </Card>
           ))}
         </TabsContent>
 
+        {/* Procedures */}
         <TabsContent value="procedures" className="space-y-2">
           {procedures.length === 0 && <Card className="p-8 text-center"><p className="text-muted-foreground text-sm">No procedures</p></Card>}
           {procedures.map(proc => (
@@ -104,22 +218,79 @@ export default function PatientPortal() {
                     {proc.tooth_numbers?.length > 0 && <p className="text-xs text-muted-foreground">Teeth: {proc.tooth_numbers.join(', ')}</p>}
                     <span className="text-[10px] text-muted-foreground">{format(new Date(proc.created_at), 'dd/MM/yyyy HH:mm')}</span>
                   </div>
-                  <Badge variant="outline" className="text-xs capitalize">{proc.status}</Badge>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline" className="text-xs capitalize">{proc.status}</Badge>
+                    {proc.fee > 0 && <span className="text-xs font-medium">₹{proc.fee.toLocaleString()}</span>}
+                  </div>
                 </div>
               </CardContent>
             </Card>
           ))}
         </TabsContent>
 
+        {/* Consents */}
         <TabsContent value="consents" className="space-y-2">
-          {consents.length === 0 && <Card className="p-8 text-center"><p className="text-muted-foreground text-sm">No signed consents</p></Card>}
+          {consents.length === 0 && <Card className="p-8 text-center"><p className="text-muted-foreground text-sm">No consent forms</p></Card>}
           {consents.map(c => (
             <Card key={c.id}>
+              <CardContent className="p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium">{c.template_name}</p>
+                    <div className="flex items-center gap-2 mt-1">
+                      <Badge variant={c.status === 'signed' ? 'default' : 'secondary'} className="text-[9px]">{c.status}</Badge>
+                      {c.signed_at && <span className="text-[10px] text-muted-foreground">{format(new Date(c.signed_at), 'dd/MM/yyyy HH:mm')}</span>}
+                    </div>
+                  </div>
+                  {c.status === 'draft' && (
+                    <Button size="sm" className="h-7 text-xs gap-1" onClick={() => handleSignConsent(c.id)}>
+                      <CheckCircle className="w-3 h-3" /> I Agree & Sign
+                    </Button>
+                  )}
+                </div>
+                {c.generated_html && c.status === 'draft' && (
+                  <div className="prose prose-sm max-w-none border rounded p-3 bg-muted/30 max-h-48 overflow-y-auto text-xs" dangerouslySetInnerHTML={{ __html: c.generated_html }} />
+                )}
+              </CardContent>
+            </Card>
+          ))}
+        </TabsContent>
+
+        {/* Invoices */}
+        <TabsContent value="invoices" className="space-y-2">
+          {invoices.length === 0 && <Card className="p-8 text-center"><p className="text-muted-foreground text-sm">No invoices</p></Card>}
+          {invoices.map(inv => (
+            <Card key={inv.id}>
               <CardContent className="p-3">
-                <p className="text-sm font-medium">{c.consent_templates?.name || 'Consent Form'}</p>
-                <div className="flex items-center gap-2 mt-1">
-                  <Badge variant="default" className="text-[9px]">Signed</Badge>
-                  {c.signed_at && <span className="text-[10px] text-muted-foreground">{format(new Date(c.signed_at), 'dd/MM/yyyy HH:mm')}</span>}
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium">{inv.invoice_number || inv.display_id || 'Invoice'}</p>
+                    <p className="text-xs text-muted-foreground">{format(new Date(inv.created_at), 'dd/MM/yyyy')}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-sm font-bold">₹{(inv.amount_usd || 0).toLocaleString()}</p>
+                    <Badge variant={inv.status === 'paid' ? 'default' : 'outline'} className="text-[9px] capitalize">{inv.status}</Badge>
+                    {inv.balance_due > 0 && <p className="text-[10px] text-orange-600">Balance: ₹{inv.balance_due.toLocaleString()}</p>}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </TabsContent>
+
+        {/* Notifications */}
+        <TabsContent value="notifications" className="space-y-2">
+          {notifications.length === 0 && <Card className="p-8 text-center"><p className="text-muted-foreground text-sm">No notifications</p></Card>}
+          {notifications.map(n => (
+            <Card key={n.id} className={`cursor-pointer transition-colors ${!n.is_read ? 'border-primary/30 bg-primary/5' : ''}`} onClick={() => markNotifRead(n.id)}>
+              <CardContent className="p-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className={`text-sm ${!n.is_read ? 'font-semibold' : 'font-medium'}`}>{n.title}</p>
+                    {n.body && <p className="text-xs text-muted-foreground">{n.body}</p>}
+                    <span className="text-[10px] text-muted-foreground">{format(new Date(n.created_at), 'dd/MM/yyyy HH:mm')}</span>
+                  </div>
+                  {!n.is_read && <div className="w-2 h-2 rounded-full bg-primary" />}
                 </div>
               </CardContent>
             </Card>
