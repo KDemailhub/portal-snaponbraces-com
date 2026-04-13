@@ -50,9 +50,11 @@ interface ClinicalFindingsPanelProps {
   onFindingsChange?: (findings: Finding[]) => void;
   onCreatePlanFromFindings?: (findingIds: string[]) => void;
   embedded?: boolean;
+  externalSelectedTeeth?: string[];
+  onExternalTeethChange?: (teeth: string[]) => void;
 }
 
-export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onCreatePlanFromFindings, embedded }: ClinicalFindingsPanelProps) {
+export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onCreatePlanFromFindings, embedded, externalSelectedTeeth, onExternalTeethChange }: ClinicalFindingsPanelProps) {
   const { user } = useAuth();
   const { isAdmin } = useRole();
   const [findings, setFindings] = useState<Finding[]>([]);
