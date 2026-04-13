@@ -50,9 +50,11 @@ interface ClinicalFindingsPanelProps {
   onFindingsChange?: (findings: Finding[]) => void;
   onCreatePlanFromFindings?: (findingIds: string[]) => void;
   embedded?: boolean;
+  externalSelectedTeeth?: string[];
+  onExternalTeethChange?: (teeth: string[]) => void;
 }
 
-export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onCreatePlanFromFindings, embedded }: ClinicalFindingsPanelProps) {
+export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onCreatePlanFromFindings, embedded, externalSelectedTeeth, onExternalTeethChange }: ClinicalFindingsPanelProps) {
   const { user } = useAuth();
   const { isAdmin } = useRole();
   const [findings, setFindings] = useState<Finding[]>([]);
@@ -61,7 +63,10 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
   const [selectedFindingIds, setSelectedFindingIds] = useState<string[]>([]);
 
   // Form state
-  const [selectedTeeth, setSelectedTeeth] = useState<string[]>([]);
+  const [internalSelectedTeeth, setInternalSelectedTeeth] = useState<string[]>([]);
+  const hasExternalTeeth = externalSelectedTeeth !== undefined;
+  const selectedTeeth = hasExternalTeeth ? externalSelectedTeeth : internalSelectedTeeth;
+  const setSelectedTeeth = hasExternalTeeth ? (onExternalTeethChange || (() => {})) : setInternalSelectedTeeth;
   const [description, setDescription] = useState('');
   const [severity, setSeverity] = useState('moderate');
   const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
@@ -80,6 +85,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
     const { data } = await supabase.from('clinical_findings')
       .select('*')
       .eq('patient_id', patientId)
+      .eq('is_deleted', false)
       .order('created_at', { ascending: false });
     if (data) {
       const userIds = [...new Set(data.map(f => f.provider_id).filter(Boolean))];
@@ -213,7 +219,8 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
         )}
         {showForm && (
           <Card className="border-primary/20 bg-primary/5 p-4 space-y-3">
-            {/* Tooth Selection */}
+            {/* Tooth Selection — hidden when parent chart drives it */}
+            {!hasExternalTeeth && (
             <div>
               <div className="flex items-center justify-between mb-2 flex-wrap gap-1">
                 <p className="text-xs font-medium">Select Teeth</p>
@@ -271,6 +278,14 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
                 </div>
               )}
             </div>
+            )}
+            {/* Show selected teeth summary when using external chart */}
+            {hasExternalTeeth && selectedTeeth.length > 0 && (
+              <div className="flex gap-1 flex-wrap">
+                <span className="text-[10px] text-muted-foreground">Selected teeth:</span>
+                {selectedTeeth.map(t => <Badge key={t} variant="secondary" className="text-[9px]">🦷 {t}</Badge>)}
+              </div>
+            )}
 
             {/* ICD-10 Search */}
             <div>
