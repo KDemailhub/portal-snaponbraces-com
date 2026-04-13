@@ -7,6 +7,7 @@ import { useRole } from '@/hooks/useRole';
 import { supabase } from '@/integrations/supabase/client';
 import { checkAccess, getUserAssignments, UserAssignment } from '@/lib/access-control';
 import { CaseRequest } from '@/types';
+import CommandPalette from '@/components/CommandPalette';
 
 interface PatientMin { id: string; patient_name: string; doctor_name?: string | null; clinic_name?: string | null; lab_name?: string | null; company_name?: string | null; user_id?: string; primary_user_id?: string | null; secondary_user_id?: string | null; archived_at?: string | null; }
 interface PhaseMin { id: string; patient_id: string; phase_name: string; }
