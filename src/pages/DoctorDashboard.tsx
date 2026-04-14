@@ -143,7 +143,8 @@ export default function DoctorDashboard() {
           </div>
           <Badge variant="outline" className="gap-1">
             <Calendar className="w-3 h-3" /> {format(new Date(), 'dd/MM/yyyy')}
-        </Badge>
+          </Badge>
+        </div>
       </div>
 
       {/* Summary Cards */}
