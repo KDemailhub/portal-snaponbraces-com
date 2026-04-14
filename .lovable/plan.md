@@ -1,77 +1,76 @@
 
 
-# Doctor Module Separation + Check-in Visibility + Full Review
+# Impersonation Fix + Clinical/Design/Production Module Hardening
 
-## Problems Found
+## Root Cause: Why Impersonated Doctor Can't See Patients
 
-### 1. Doctor sees Workbench tab (design module) in PatientDetail
-Line 769-773: Workbench tab shows for `isDoctor`. The workbench contains treatment phases, plan editor access, and design-related features. Doctors should have a **clinical-focused view** instead: Medical, Dental, Procedures, Assets, Chart, Tasks, Timeline, Appointments.
+When admin impersonates a doctor:
+1. `useRole()` returns `isDoctor=true`, `isAdmin=false` — correct
+2. **RLS still uses `auth.uid()` = admin's real ID** — so raw Supabase queries return all data (admin RLS passes)
+3. But **client-side filtering** in `Layout.tsx` line 73-76 now checks `isAdmin` (false) and calls `checkAccess()` using the impersonated user's assignments
+4. If that doctor user has no `user_assignments` rows → zero patients shown
+5. `DoctorDashboard.tsx` queries `provider_id = user.id` where `user.id` is the admin's real ID, not the impersonated doctor's ID → zero appointments match
 
-### 2. Doctor cannot see checked-in patients
-After receptionist checks in a patient, the doctor gets a notification but has no dedicated "Waiting Room" or queue view. The appointment calendar shows `✓ Checked In` but there's no prominent, at-a-glance "patients waiting" panel for doctors.
-
-### 3. Doctor's home page is ClientDashboard
-`Index.tsx` line 54-57: `isClient` includes `doctor`, so doctors land on `ClientDashboard` which is a case-listing view. Doctors need a clinical home showing: today's appointments, checked-in patients (waiting room), recent procedures, and action items.
-
-### 4. PatientDetail tab visibility needs tightening
-Current tab matrix for doctors includes `workbench`, `communication (chat)` — workbench is a design module and chat is design-scoped. Doctors should get: Medical, Dental, Procedures, Assets, Tasks, Timeline, Appointments (patient-specific), but NOT workbench or production.
+**Fix**: Create a centralized `useEffectiveUser()` hook that returns the correct user ID for queries. All components that filter by user ID must use it.
 
 ## Plan
 
-### 1. Create Doctor Dashboard (`src/pages/DoctorDashboard.tsx`)
-A clinical home page for doctors showing:
-- **Waiting Room card**: Real-time list of today's appointments with `status = 'checked_in'`, showing patient name, check-in time, room, and a "Start Consultation" button that sets status to `in_progress` and navigates to the patient
-- **Today's Schedule**: All of today's appointments for the logged-in doctor
-- **Recent Procedures**: Last 5 procedures completed by this doctor
-- **Action Items**: Unsigned consents, pending task count
-- Uses realtime subscription on `appointments` table for live waiting room updates
+### 1. Create `useEffectiveUser` hook
+New file: `src/hooks/useEffectiveUser.tsx`
+- Returns `{ effectiveUserId, effectiveRole, isImpersonating, realUserId }`
+- When impersonating: `effectiveUserId = impersonatedUserId`
+- When not: `effectiveUserId = user.id`
+- Single source of truth — replaces scattered `user.id` references
 
-### 2. Update `Index.tsx` — Route doctors to DoctorDashboard
-Move `isDoctor` check **before** the `isClient` check so doctors get their own dashboard instead of ClientDashboard.
+### 2. Fix Layout.tsx Patient Filtering for Impersonation
+- Import `useImpersonation`, pass `effectiveUserId` to `getUserAssignments` and `checkAccess`
+- When impersonating a doctor, the sidebar correctly shows only that doctor's assigned patients
 
-### 3. Refactor PatientDetail tabs for doctor role
-Replace the tab visibility matrix so doctors see:
-- **Medical** (medical history) ✓ already exists
-- **Dental** (dental history) ✓ already exists  
-- **Clinical** (ClinicalWorkflowPanel — findings, chart, procedures) — rename from "Procedures"
-- **Assets** ✓ already exists
-- **Tasks** ✓ already exists
-- **Timeline** ✓ already exists
-- **Billing** — read-only view of invoices
-- **Appointments** — new sub-tab showing this patient's appointments with check-in status
+### 3. Fix DoctorDashboard.tsx
+- Use `effectiveUserId` for `provider_id` filter on appointments and procedures
+- Ensures waiting room shows the impersonated doctor's appointments, not admin's
 
-Remove from doctor view:
-- **Workbench** (design module — phases, plans, plan editor)
-- **Production** (already hidden)
-- **Chat** (design-scoped communication hub)
+### 4. Fix ClinicalFindingsPanel + ProcedureExecutionInline + TreatmentPlanOptionsPanel
+- Use `effectiveUserId` when setting `provider_id` on new records
+- This ensures findings/procedures are attributed to the correct provider during impersonation
 
-### 4. Add "Patient Appointments" sub-tab in PatientDetail
-New tab for doctors showing appointments filtered to the current patient, with status badges and ability to mark `in_progress` / `completed`.
+### 5. Clinical Module Improvements
+- **Treatment plan options**: Add ability to un-finalize a plan (admin/provider only) with audit log + notification
+- **Consent form ↔ Procedure link**: Show linked procedure name on consent cards
+- **Procedure ↔ Finding link**: Show linked finding description on procedure cards for traceability
+- **Clinical summary card**: Add a read-only summary at the top of the Clinical tab showing: total findings count, planned/in-progress/completed procedure counts, pending consents
 
-### 5. Appointment Calendar — Doctor-specific enhancements
-- Add a prominent **"Waiting Room" section** at the top when `isDoctor`, showing only `checked_in` appointments for today assigned to this doctor
-- Each card shows: patient name, check-in time, room, type, and "Start" button
-- "Start" sets `in_progress` and navigates to `/patient/:patientId`
+### 6. Design Module (Workbench) Improvements
+- **Phase status badges**: Show visual status (active/completed/archived) on phase accordion headers
+- **Plan version history**: Show edit history count badge on each plan card
+- **Quick-add section buttons**: Add floating "+" buttons for common section types (Image, IPR, Movement Chart)
 
-### 6. Minor improvements discovered
-- Sidebar: doctor should see `Appointments` and `Clinical Notes` links (already present), but NOT `Global Assets` (design module) — update line 75 to exclude `isDentist`
-- `activeTab` default: for doctors, default to `'medical'` instead of `'workbench'`
+### 7. Production Module Improvements
+- **Job ↔ Patient link badge**: Clickable patient name badge on production job cards that navigates to PatientDetail
+- **Stage time tracking**: Show elapsed time in current stage on pipeline cards
+- **Overdue highlight**: Red border on jobs past their `expected_ship_date`
 
-## Files to Modify
+## Files to Create/Modify
 
 | File | Action |
 |---|---|
-| `src/pages/DoctorDashboard.tsx` | New: clinical home with waiting room, today's schedule, recent procedures |
-| `src/pages/Index.tsx` | Route doctors to DoctorDashboard before isClient check |
-| `src/pages/PatientDetail.tsx` | Restructure tab visibility for doctors; add patient appointments tab; change default tab |
-| `src/pages/AppointmentCalendar.tsx` | Add waiting room section for doctors at top |
-| `src/components/Sidebar.tsx` | Hide Global Assets from doctors |
-| `src/App.tsx` | Import DoctorDashboard |
+| `src/hooks/useEffectiveUser.tsx` | New: centralized effective user ID hook |
+| `src/components/Layout.tsx` | Use effectiveUserId for assignments + checkAccess |
+| `src/pages/DoctorDashboard.tsx` | Use effectiveUserId for provider queries |
+| `src/components/ClinicalFindingsPanel.tsx` | Use effectiveUserId for provider_id |
+| `src/components/ProcedureExecutionInline.tsx` | Use effectiveUserId for provider_id |
+| `src/components/TreatmentPlanOptionsPanel.tsx` | Use effectiveUserId + add un-finalize, clinical summary |
+| `src/components/ClinicalWorkflowPanel.tsx` | Add clinical summary card at top |
+| `src/pages/ProductionDashboard.tsx` | Add overdue highlight + elapsed time |
+| `src/pages/ProductionPipeline.tsx` | Add stage time display |
+| `src/components/SOAPNoteEditor.tsx` | Use effectiveUserId for provider_id |
+| `src/pages/AppointmentCalendar.tsx` | Use effectiveUserId for waiting room filter |
 
 ## Implementation Order
-1. Create DoctorDashboard with waiting room + today's schedule
-2. Update Index.tsx routing for doctors
-3. Refactor PatientDetail tabs for doctor role
-4. Add waiting room section in AppointmentCalendar
-5. Sidebar adjustments
+1. Create `useEffectiveUser` hook
+2. Fix Layout + DoctorDashboard impersonation queries
+3. Fix all clinical components (findings, procedures, plans, SOAP)
+4. Clinical summary card + un-finalize plan
+5. Design module polish (phase badges, plan history)
+6. Production module polish (overdue, elapsed time)
 
