@@ -1,10 +1,11 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { Eye, ClipboardList, Syringe, ChevronDown, Stethoscope } from 'lucide-react';
+import { Eye, ClipboardList, Syringe, ChevronDown, Stethoscope, FileCheck } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useNavigate } from 'react-router-dom';
 import ClinicalFindingsPanel, { Finding } from './ClinicalFindingsPanel';
@@ -35,6 +36,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
   const [selectedFindingIds, setSelectedFindingIds] = useState<string[]>([]);
   const [autoShowPlanForm, setAutoShowPlanForm] = useState(false);
   const [procedures, setProcedures] = useState<any[]>([]);
+  const [consentsCount, setConsentsCount] = useState<{ draft: number; signed: number }>({ draft: 0, signed: 0 });
   const [showDeciduous, setShowDeciduous] = useState(false);
   const [activeTab, setActiveTab] = useState<string>('findings');
   const [chartCollapsed, setChartCollapsed] = useState(false);
@@ -43,13 +45,24 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
   const [selectedTeeth, setSelectedTeeth] = useState<string[]>([]);
   const [lastClicked, setLastClicked] = useState<string | null>(null);
 
-  useEffect(() => { loadProcedures(); }, [patientId]);
+  useEffect(() => { loadProcedures(); loadConsents(); }, [patientId]);
 
   const loadProcedures = () => {
     supabase.from('procedure_records').select('tooth_numbers, status, procedure_name, procedure_code')
       .eq('patient_id', patientId)
       .eq('is_deleted', false)
       .then(({ data }) => setProcedures(data || []));
+  };
+
+  const loadConsents = () => {
+    supabase.from('patient_consents').select('status')
+      .eq('patient_id', patientId)
+      .eq('is_deleted', false)
+      .then(({ data }) => {
+        const draft = (data || []).filter(c => c.status === 'draft').length;
+        const signed = (data || []).filter(c => c.status === 'signed').length;
+        setConsentsCount({ draft, signed });
+      });
   };
 
   const toothInfoMap = useMemo(() => {
@@ -155,7 +168,43 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
 
   const findingsCount = findings.length;
   const proceduresCount = procedures.length;
+  const plannedCount = procedures.filter(p => p.status === 'planned').length;
+  const inProgressCount = procedures.filter(p => p.status === 'in_progress').length;
+  const completedCount = procedures.filter(p => p.status === 'completed').length;
   const summaryText = `${selectedTeeth.length > 0 ? `${selectedTeeth.length} selected · ` : ''}${findingsCount} findings · ${proceduresCount} procedures`;
+
+  const ClinicalSummary = () => (
+    <Card className="bg-muted/30">
+      <CardContent className="py-3 px-4">
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-3 text-center">
+          <div>
+            <p className="text-lg font-bold">{findingsCount}</p>
+            <p className="text-[10px] text-muted-foreground">Findings</p>
+          </div>
+          <div>
+            <p className="text-lg font-bold">{plannedCount}</p>
+            <p className="text-[10px] text-muted-foreground">Planned</p>
+          </div>
+          <div>
+            <p className="text-lg font-bold text-yellow-600">{inProgressCount}</p>
+            <p className="text-[10px] text-muted-foreground">In Progress</p>
+          </div>
+          <div>
+            <p className="text-lg font-bold text-green-600">{completedCount}</p>
+            <p className="text-[10px] text-muted-foreground">Completed</p>
+          </div>
+          <div>
+            <p className="text-lg font-bold text-orange-600">{consentsCount.draft}</p>
+            <p className="text-[10px] text-muted-foreground">Pending Consents</p>
+          </div>
+          <div>
+            <p className="text-lg font-bold text-primary">{consentsCount.signed}</p>
+            <p className="text-[10px] text-muted-foreground">Signed</p>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
 
   const DentalChart = ({ compact = false }: { compact?: boolean }) => (
     <div className={compact ? 'space-y-0.5' : 'space-y-1.5'}>
@@ -260,6 +309,9 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
             <Stethoscope className="w-3 h-3 mr-1" /> SOAP Notes
           </Button>
         </div>
+
+        {/* Clinical Summary */}
+        <ClinicalSummary />
 
         {/* Desktop: Two-column — sticky chart left + sub-tabs right */}
         <div className="hidden md:flex gap-3 items-start">

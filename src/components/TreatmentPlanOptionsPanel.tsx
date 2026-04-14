@@ -4,9 +4,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, CheckCircle, Trash2, ClipboardList, FileText } from 'lucide-react';
+import { Plus, CheckCircle, Trash2, ClipboardList, FileText, Undo2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useRole } from '@/hooks/useRole';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
@@ -61,6 +62,7 @@ interface TreatmentPlanOptionsPanelProps {
 
 export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], findings = [], onPlanFinalized, autoShowForm, embedded, patientName, doctorName, patientAge }: TreatmentPlanOptionsPanelProps) {
   const { user } = useAuth();
+  const { effectiveUserId } = useEffectiveUser();
   const { isAdmin } = useRole();
   const [options, setOptions] = useState<PlanOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -145,6 +147,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
     if (procedures.filter(p => p.procedure_name.trim()).length === 0) { toast.error('Add at least one procedure'); return; }
     setSaving(true);
     const validProcedures = procedures.filter(p => p.procedure_name.trim());
+    const providerId = effectiveUserId || user.id;
     const { error } = await supabase.from('treatment_plan_options').insert({
       patient_id: patientId,
       finding_ids: findingIds,
@@ -152,7 +155,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
       procedures: validProcedures as any,
       total_estimate: totalEstimate,
       status: 'proposed',
-      created_by: user.id,
+      created_by: providerId,
     }).select().single();
     if (error) toast.error('Failed to save');
     else {
@@ -167,15 +170,16 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
 
   const finalizePlan = async (optionId: string) => {
     if (!user) return;
+    const providerId = effectiveUserId || user.id;
     const { error } = await supabase.from('treatment_plan_options').update({
-      status: 'finalized', finalized_at: new Date().toISOString(), finalized_by: user.id, updated_by: user.id
+      status: 'finalized', finalized_at: new Date().toISOString(), finalized_by: providerId, updated_by: providerId
     }).eq('id', optionId);
     if (error) { toast.error('Failed to finalize'); return; }
 
     // Reject other proposed options
     const otherIds = options.filter(o => o.id !== optionId && o.status === 'proposed').map(o => o.id);
     if (otherIds.length > 0) {
-      await supabase.from('treatment_plan_options').update({ status: 'rejected', updated_by: user.id }).in('id', otherIds);
+      await supabase.from('treatment_plan_options').update({ status: 'rejected', updated_by: providerId }).in('id', otherIds);
     }
 
     // Create procedure_records for the finalized plan
@@ -189,7 +193,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
         fee: p.fee * p.units,
         status: 'planned',
         treatment_option_id: optionId,
-        provider_id: user.id,
+        provider_id: providerId,
         billing_status: 'unbilled',
       }));
       if (procRecords.length > 0) {
@@ -202,6 +206,23 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
     sendNotification({
       eventType: 'plan_finalized',
       placeholders: { patient_name: patientName || '', plan_name: finalizedOpt?.option_name || '' },
+      link: `/patient/${patientId}`,
+      patientId,
+    });
+    loadOptions();
+  };
+
+  const unfinalizePlan = async (optionId: string) => {
+    if (!user || !confirm('Un-finalize this plan? Associated procedures will NOT be deleted.')) return;
+    const providerId = effectiveUserId || user.id;
+    const { error } = await supabase.from('treatment_plan_options').update({
+      status: 'proposed', finalized_at: null, finalized_by: null, updated_by: providerId
+    }).eq('id', optionId);
+    if (error) { toast.error('Failed to un-finalize'); return; }
+    toast.success('Plan un-finalized');
+    sendNotification({
+      eventType: 'plan_unfinalized',
+      placeholders: { patient_name: patientName || '', plan_name: options.find(o => o.id === optionId)?.option_name || '' },
       link: `/patient/${patientId}`,
       patientId,
     });
@@ -328,6 +349,11 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
                     {opt.status === 'proposed' && (
                       <Button size="sm" variant="default" className="h-6 text-[10px] gap-1" onClick={() => finalizePlan(opt.id)}>
                         <CheckCircle className="w-3 h-3" /> Finalize
+                      </Button>
+                    )}
+                    {opt.status === 'finalized' && isAdmin && (
+                      <Button size="sm" variant="outline" className="h-6 text-[10px] gap-1 text-orange-600" onClick={() => unfinalizePlan(opt.id)}>
+                        <Undo2 className="w-3 h-3" /> Un-finalize
                       </Button>
                     )}
                     {(isAdmin || opt.created_by === user?.id) && opt.status !== 'finalized' && (
