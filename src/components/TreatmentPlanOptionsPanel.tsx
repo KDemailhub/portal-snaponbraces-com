@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, CheckCircle, Trash2, ClipboardList, FileText } from 'lucide-react';
+import { Plus, CheckCircle, Trash2, ClipboardList, FileText, Undo2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
@@ -212,6 +212,23 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
     loadOptions();
   };
 
+  const unfinalizePlan = async (optionId: string) => {
+    if (!user || !confirm('Un-finalize this plan? Associated procedures will NOT be deleted.')) return;
+    const providerId = effectiveUserId || user.id;
+    const { error } = await supabase.from('treatment_plan_options').update({
+      status: 'proposed', finalized_at: null, finalized_by: null, updated_by: providerId
+    }).eq('id', optionId);
+    if (error) { toast.error('Failed to un-finalize'); return; }
+    toast.success('Plan un-finalized');
+    sendNotification({
+      eventType: 'plan_unfinalized',
+      placeholders: { patient_name: patientName || '', plan_name: options.find(o => o.id === optionId)?.option_name || '' },
+      link: `/patient/${patientId}`,
+      patientId,
+    });
+    loadOptions();
+  };
+
   const deleteOption = async (id: string) => {
     if (!confirm('Delete this plan option?')) return;
     await supabase.from('treatment_plan_options').delete().eq('id', id);
@@ -332,6 +349,11 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
                     {opt.status === 'proposed' && (
                       <Button size="sm" variant="default" className="h-6 text-[10px] gap-1" onClick={() => finalizePlan(opt.id)}>
                         <CheckCircle className="w-3 h-3" /> Finalize
+                      </Button>
+                    )}
+                    {opt.status === 'finalized' && isAdmin && (
+                      <Button size="sm" variant="outline" className="h-6 text-[10px] gap-1 text-orange-600" onClick={() => unfinalizePlan(opt.id)}>
+                        <Undo2 className="w-3 h-3" /> Un-finalize
                       </Button>
                     )}
                     {(isAdmin || opt.created_by === user?.id) && opt.status !== 'finalized' && (
