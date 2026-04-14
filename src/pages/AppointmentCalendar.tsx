@@ -69,11 +69,14 @@ export default function AppointmentCalendar() {
   const [checkInDialogOpen, setCheckInDialogOpen] = useState(false);
   const [checkInAppt, setCheckInAppt] = useState<Appointment | null>(null);
   const [checkInDoctorId, setCheckInDoctorId] = useState('');
+  const [checkInDoctorSearch, setCheckInDoctorSearch] = useState('');
   const [checkInSaving, setCheckInSaving] = useState(false);
 
   // New appointment form
   const [formPatientId, setFormPatientId] = useState('');
+  const [formPatientSearch, setFormPatientSearch] = useState('');
   const [formProviderId, setFormProviderId] = useState('');
+  const [formProviderSearch, setFormProviderSearch] = useState('');
   const [formDate, setFormDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [formStartTime, setFormStartTime] = useState('09:00');
   const [formDuration, setFormDuration] = useState('30');
