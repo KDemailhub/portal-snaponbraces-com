@@ -508,21 +508,25 @@ export default function AppointmentCalendar() {
                 </p>
                 {checkInAppt.room && <p className="text-xs text-muted-foreground">Room: {checkInAppt.room}</p>}
               </div>
-              <div className="space-y-1">
+              <div className="space-y-1 relative">
                 <Label className="text-xs">Assign Doctor</Label>
-                <Select value={checkInDoctorId} onValueChange={setCheckInDoctorId}>
-                  <SelectTrigger className="h-8 text-xs">
-                    <SelectValue placeholder="Select doctor..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {doctors.map(d => (
-                      <SelectItem key={d.user_id} value={d.user_id}>
+                <div className="relative">
+                  <Search className="absolute left-2 top-2 h-3 w-3 text-muted-foreground" />
+                  <Input className="pl-7 h-8 text-xs" placeholder="Search doctors..." value={checkInDoctorSearch} onChange={e => { setCheckInDoctorSearch(e.target.value); }} />
+                </div>
+                {checkInDoctorId && (
+                  <Badge className="text-xs">{profiles[checkInDoctorId] || 'Unknown'} {checkInDoctorId === checkInAppt.provider_id ? '(Current)' : '(Reassigned)'}</Badge>
+                )}
+                {filteredDoctorsForCheckIn.length > 0 && checkInDoctorSearch.length > 0 && (
+                  <div className="absolute z-50 w-full mt-1 max-h-32 overflow-y-auto border rounded bg-popover shadow-md">
+                    {filteredDoctorsForCheckIn.map(d => (
+                      <button key={d.user_id} className="w-full text-left text-xs p-2 hover:bg-muted" onClick={() => { setCheckInDoctorId(d.user_id); setCheckInDoctorSearch(''); }}>
                         {d.display_name} {d.user_id === checkInAppt.provider_id ? '(Current)' : ''}
-                      </SelectItem>
+                      </button>
                     ))}
-                  </SelectContent>
-                </Select>
-                {checkInDoctorId !== checkInAppt.provider_id && (
+                  </div>
+                )}
+                {checkInDoctorId !== checkInAppt.provider_id && checkInDoctorId && (
                   <p className="text-[10px] text-amber-600">⚠ Doctor will be reassigned from {profiles[checkInAppt.provider_id] || 'Unknown'}</p>
                 )}
               </div>
