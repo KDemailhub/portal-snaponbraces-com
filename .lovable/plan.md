@@ -1,96 +1,77 @@
 
 
-# Check-in → Doctor Assignment, Session Control, Notifications Hardening
+# Doctor Module Separation + Check-in Visibility + Full Review
 
-## What I Found
+## Problems Found
 
-### 1. Check-in has no doctor selection
-`AppointmentCalendar.tsx` line 119-127: `updateStatus` just sets `checked_in_at/by` but never lets reception pick/change the doctor (`provider_id`). The appointment already has a `provider_id` set at creation, and a `provider_name` column exists but is unused. Reception needs a dialog at check-in time to confirm or reassign the doctor.
+### 1. Doctor sees Workbench tab (design module) in PatientDetail
+Line 769-773: Workbench tab shows for `isDoctor`. The workbench contains treatment phases, plan editor access, and design-related features. Doctors should have a **clinical-focused view** instead: Medical, Dental, Procedures, Assets, Chart, Tasks, Timeline, Appointments.
 
-### 2. Doctor has no real-time awareness of check-ins
-No realtime subscription on `appointments` table. Doctors only see changes on manual page reload. No notification is sent on check-in.
+### 2. Doctor cannot see checked-in patients
+After receptionist checks in a patient, the doctor gets a notification but has no dedicated "Waiting Room" or queue view. The appointment calendar shows `✓ Checked In` but there's no prominent, at-a-glance "patients waiting" panel for doctors.
 
-### 3. No single-session enforcement
-No mechanism prevents a user from logging in on multiple tabs/devices simultaneously, which risks data conflicts.
+### 3. Doctor's home page is ClientDashboard
+`Index.tsx` line 54-57: `isClient` includes `doctor`, so doctors land on `ClientDashboard` which is a case-listing view. Doctors need a clinical home showing: today's appointments, checked-in patients (waiting room), recent procedures, and action items.
 
-### 4. Notifications missing for many critical events
-`sendNotification` is only called in ~6 places. Missing for:
-- Appointment created/rescheduled/cancelled
-- Check-in (notify assigned doctor)
-- Plan finalized / un-finalized
-- Clinical finding created/edited/deleted
-- Procedure started/completed
-- Consent signed
-- Any deletion or archival event
-- Appointment reminders
-
-### 5. Realtime not on appointments
-No `supabase_realtime` publication for `appointments` table — doctors and receptionists can't see live status updates.
+### 4. PatientDetail tab visibility needs tightening
+Current tab matrix for doctors includes `workbench`, `communication (chat)` — workbench is a design module and chat is design-scoped. Doctors should get: Medical, Dental, Procedures, Assets, Tasks, Timeline, Appointments (patient-specific), but NOT workbench or production.
 
 ## Plan
 
-### 1. Check-in with Doctor Assignment Dialog
-- In `AppointmentCalendar.tsx`, replace the simple "Check In" button with a dialog that:
-  - Shows the current assigned doctor (from `provider_id`)
-  - Allows receptionist to change the doctor via a dropdown of available providers (fetched from `profiles` + `user_roles` where role = 'doctor' or 'admin')
-  - On confirm: updates `status`, `checked_in_at`, `checked_in_by`, and optionally `provider_id` + `provider_name`
-  - Sends notification to the assigned doctor: "Patient [name] has checked in for their [time] appointment"
+### 1. Create Doctor Dashboard (`src/pages/DoctorDashboard.tsx`)
+A clinical home page for doctors showing:
+- **Waiting Room card**: Real-time list of today's appointments with `status = 'checked_in'`, showing patient name, check-in time, room, and a "Start Consultation" button that sets status to `in_progress` and navigates to the patient
+- **Today's Schedule**: All of today's appointments for the logged-in doctor
+- **Recent Procedures**: Last 5 procedures completed by this doctor
+- **Action Items**: Unsigned consents, pending task count
+- Uses realtime subscription on `appointments` table for live waiting room updates
 
-### 2. Single-Session Enforcement
-- Add a `user_sessions` mechanism using a `BroadcastChannel` + Supabase presence:
-  - On login, generate a unique `session_id` and store it in `sessionStorage`
-  - Subscribe to a per-user Supabase Realtime presence channel
-  - If another presence joins the same user channel, the older session shows a modal: "You've been signed in from another device" and signs out
-  - This is lightweight, requires no new DB table, and works across tabs and devices
+### 2. Update `Index.tsx` — Route doctors to DoctorDashboard
+Move `isDoctor` check **before** the `isClient` check so doctors get their own dashboard instead of ClientDashboard.
 
-### 3. Realtime for Appointments
-- Add `appointments` to `supabase_realtime` publication via migration
-- Add realtime subscription in `AppointmentCalendar.tsx` to auto-refresh on changes
-- Doctor's dashboard/calendar updates live when a patient checks in
+### 3. Refactor PatientDetail tabs for doctor role
+Replace the tab visibility matrix so doctors see:
+- **Medical** (medical history) ✓ already exists
+- **Dental** (dental history) ✓ already exists  
+- **Clinical** (ClinicalWorkflowPanel — findings, chart, procedures) — rename from "Procedures"
+- **Assets** ✓ already exists
+- **Tasks** ✓ already exists
+- **Timeline** ✓ already exists
+- **Billing** — read-only view of invoices
+- **Appointments** — new sub-tab showing this patient's appointments with check-in status
 
-### 4. Comprehensive Notification Triggers
-Add `sendNotification` calls for all critical events across modules:
+Remove from doctor view:
+- **Workbench** (design module — phases, plans, plan editor)
+- **Production** (already hidden)
+- **Chat** (design-scoped communication hub)
 
-| Event | Where | Recipient |
-|---|---|---|
-| Appointment created | `AppointmentCalendar.tsx` createAppointment | Patient (via patientId) |
-| Appointment rescheduled | (new reschedule action) | Patient + doctor |
-| Appointment cancelled | updateStatus → cancelled | Patient + doctor |
-| Check-in | check-in dialog | Assigned doctor |
-| Finding created | `ClinicalFindingsPanel.tsx` | Patient (via patientId) |
-| Plan finalized | `TreatmentPlanOptionsPanel.tsx` | Patient (via patientId) |
-| Plan un-finalized | (if exists) | Patient (via patientId) |
-| Procedure started/completed | `ProcedureExecutionInline.tsx` | Patient (via patientId) |
-| Consent signed | `PatientPortal.tsx` / `ConsentFormEditor.tsx` | Provider |
-| Entry deleted/archived | Archive actions | Admins |
+### 4. Add "Patient Appointments" sub-tab in PatientDetail
+New tab for doctors showing appointments filtered to the current patient, with status badges and ability to mark `in_progress` / `completed`.
 
-### 5. Add Missing Event Types to NotificationSettings
-Expand `EVENT_TYPES` in `NotificationSettings.tsx` to include:
-- `appointment_created`, `appointment_rescheduled`, `appointment_cancelled`
-- `patient_checked_in`
-- `finding_created`, `procedure_started`, `procedure_completed`
-- `consent_signed`
-- `plan_finalized`, `plan_unfinalized`
-- `entry_deleted`, `entry_restored`
+### 5. Appointment Calendar — Doctor-specific enhancements
+- Add a prominent **"Waiting Room" section** at the top when `isDoctor`, showing only `checked_in` appointments for today assigned to this doctor
+- Each card shows: patient name, check-in time, room, type, and "Start" button
+- "Start" sets `in_progress` and navigates to `/patient/:patientId`
+
+### 6. Minor improvements discovered
+- Sidebar: doctor should see `Appointments` and `Clinical Notes` links (already present), but NOT `Global Assets` (design module) — update line 75 to exclude `isDentist`
+- `activeTab` default: for doctors, default to `'medical'` instead of `'workbench'`
 
 ## Files to Modify
 
 | File | Action |
 |---|---|
-| `src/pages/AppointmentCalendar.tsx` | Add check-in dialog with doctor picker, realtime subscription, notification calls for create/cancel/checkin |
-| `src/components/ClinicalFindingsPanel.tsx` | Add sendNotification on finding save |
-| `src/components/ProcedureExecutionInline.tsx` | Add sendNotification on start/complete |
-| `src/components/ConsentFormEditor.tsx` | Add sendNotification on consent generation |
-| `src/pages/PatientPortal.tsx` | Add sendNotification on consent sign |
-| `src/pages/NotificationSettings.tsx` | Add missing event types |
-| `src/components/SessionGuard.tsx` | New: single-session enforcement component |
-| `src/App.tsx` | Wrap with SessionGuard |
-| SQL migration | Add `appointments` to `supabase_realtime`, install `handle_new_user` trigger if still missing |
+| `src/pages/DoctorDashboard.tsx` | New: clinical home with waiting room, today's schedule, recent procedures |
+| `src/pages/Index.tsx` | Route doctors to DoctorDashboard before isClient check |
+| `src/pages/PatientDetail.tsx` | Restructure tab visibility for doctors; add patient appointments tab; change default tab |
+| `src/pages/AppointmentCalendar.tsx` | Add waiting room section for doctors at top |
+| `src/components/Sidebar.tsx` | Hide Global Assets from doctors |
+| `src/App.tsx` | Import DoctorDashboard |
 
 ## Implementation Order
-1. SQL migration (realtime + trigger)
-2. Check-in dialog with doctor assignment + notifications
-3. Single-session enforcement
-4. Add notification triggers across all modules
-5. Expand notification event types
+1. Create DoctorDashboard with waiting room + today's schedule
+2. Update Index.tsx routing for doctors
+3. Refactor PatientDetail tabs for doctor role
+4. Add waiting room section in AppointmentCalendar
+5. Sidebar adjustments
 
