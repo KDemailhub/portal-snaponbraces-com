@@ -1,10 +1,11 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { Eye, ClipboardList, Syringe, ChevronDown, Stethoscope } from 'lucide-react';
+import { Eye, ClipboardList, Syringe, ChevronDown, Stethoscope, FileCheck } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useNavigate } from 'react-router-dom';
 import ClinicalFindingsPanel, { Finding } from './ClinicalFindingsPanel';
@@ -35,6 +36,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
   const [selectedFindingIds, setSelectedFindingIds] = useState<string[]>([]);
   const [autoShowPlanForm, setAutoShowPlanForm] = useState(false);
   const [procedures, setProcedures] = useState<any[]>([]);
+  const [consentsCount, setConsentsCount] = useState<{ draft: number; signed: number }>({ draft: 0, signed: 0 });
   const [showDeciduous, setShowDeciduous] = useState(false);
   const [activeTab, setActiveTab] = useState<string>('findings');
   const [chartCollapsed, setChartCollapsed] = useState(false);
@@ -43,13 +45,24 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
   const [selectedTeeth, setSelectedTeeth] = useState<string[]>([]);
   const [lastClicked, setLastClicked] = useState<string | null>(null);
 
-  useEffect(() => { loadProcedures(); }, [patientId]);
+  useEffect(() => { loadProcedures(); loadConsents(); }, [patientId]);
 
   const loadProcedures = () => {
     supabase.from('procedure_records').select('tooth_numbers, status, procedure_name, procedure_code')
       .eq('patient_id', patientId)
       .eq('is_deleted', false)
       .then(({ data }) => setProcedures(data || []));
+  };
+
+  const loadConsents = () => {
+    supabase.from('patient_consents').select('status')
+      .eq('patient_id', patientId)
+      .eq('is_deleted', false)
+      .then(({ data }) => {
+        const draft = (data || []).filter(c => c.status === 'draft').length;
+        const signed = (data || []).filter(c => c.status === 'signed').length;
+        setConsentsCount({ draft, signed });
+      });
   };
 
   const toothInfoMap = useMemo(() => {
