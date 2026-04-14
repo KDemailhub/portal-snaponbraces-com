@@ -198,7 +198,7 @@ export default function DoctorDashboard() {
                   <div className="flex items-center gap-3">
                     <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                     <div>
-                      <p className="font-medium text-sm">{patients[appt.patient_id] || 'Unknown'}</p>
+                      <p className="font-medium text-sm cursor-pointer hover:text-primary hover:underline" onClick={() => navigate(`/patient/${appt.patient_id}`)}>{patients[appt.patient_id] || 'Unknown'}</p>
                       <p className="text-xs text-muted-foreground">
                         Checked in {appt.checked_in_at ? formatDateTime(appt.checked_in_at) : ''} • {appt.type} • {appt.room ? `Room ${appt.room}` : 'No room'}
                       </p>
