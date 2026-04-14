@@ -1,91 +1,88 @@
 
 
-# Clinical Flickering Fix + Live Search + Patient Navigation + Module Polish
+# AI Voice Transcription + Application Perfection Plan
 
-## Problems Found
+## Current State Assessment
 
-### 1. Flickering in Clinical Workflow Panel
-The `ClinicalWorkflowPanel` sub-tabs (Findings, Plans, Execution) flicker because:
-- `ClinicalFindingsPanel` sets `loading=true` on mount, causing a flash each time the tab switches
-- `loadProcedures()` and `loadConsents()` in `ClinicalWorkflowPanel` both call `setProcedures(data || [])` which resets data on every effect run, triggering re-renders of the dental chart's `toothInfoMap`
-- Each sub-panel independently fetches data on mount with no caching — switching tabs triggers full re-fetches
-- **Fix**: Add `useRef` flags to prevent loading flicker on re-mount, use `useCallback` for stable references, and only show skeleton on initial load (not subsequent loads)
-
-### 2. No patient navigation from appointment cards
-Clicking a patient name in the appointment calendar does nothing. Doctors cannot navigate to patient records from appointments.
-- **Fix**: Make patient names clickable links to `/patient/:id` across the calendar
-
-### 3. No live search dropdown in appointment creation
-Patient and doctor selects in the "New Appointment" dialog use a static `<Select>` dropdown — no search/filter. With many patients this is unusable.
-- **Fix**: Replace with a searchable combobox (Input + filtered dropdown) for patient and doctor selection in appointment creation dialog, check-in dialog, and anywhere else requiring entity selection
-
-### 4. Doctor cannot search patients
-No patient search on Doctor Dashboard or in the clinical module header.
-- **Fix**: Add a patient search bar to `DoctorDashboard` that searches accessible patients and navigates to their record
-
-### 5. No appointment creation from patient context
-Doctors need to set appointments from within the patient view (Appointments sub-tab), auto-populating patient details.
-- **Fix**: Add a "New Appointment" button in the PatientDetail Appointments tab that pre-fills the patient
+1. **AudioRecorder exists** but calls a `transcribe-audio` edge function that **does not exist** — transcription silently fails and falls back to Web Speech API (browser-only, unreliable)
+2. **`clinical_notes` table** already has `voice_recording_url` column but it's **never populated** — SOAPNoteEditor has no audio recording integration
+3. **AudioRecorder is only used in PlanEditor** (design module) — not in clinical SOAP notes where it's most needed
+4. **No consultation recording storage** — audio blobs are created but never uploaded to Supabase Storage
+5. **No AI-powered transcription backend** — the existing `ai-clinical-notes` function handles text analysis but not audio-to-text
 
 ## Plan
 
-### Step 1: Fix Clinical Flickering
-**Files**: `ClinicalFindingsPanel.tsx`, `TreatmentPlanOptionsPanel.tsx`, `ProcedureExecutionInline.tsx`, `ClinicalWorkflowPanel.tsx`
-- Add `initialLoadDone` ref to each panel — only show loading skeleton on first load
-- Use `useCallback` for data load functions to prevent re-creation
-- In `ClinicalWorkflowPanel`, memoize `loadProcedures` and `loadConsents` with `useCallback`
-- Keep data in state during re-fetches (don't reset to empty array before fetch completes)
+### 1. Create `transcribe-audio` Edge Function
+**File**: `supabase/functions/transcribe-audio/index.ts`
+- Accept base64-encoded audio from the client
+- Use Lovable AI (Gemini 3 Flash) with audio transcription capabilities to convert speech to text
+- Return structured transcription with timestamps
+- Handle rate limits (429) and credit exhaustion (402) gracefully
 
-### Step 2: Searchable Patient/Doctor Combobox
-**Files**: `AppointmentCalendar.tsx`
-- Replace `<Select>` for patient with a filterable input + dropdown:
-  - Input field with `onChange` filtering the patient list
-  - Dropdown shows filtered results (max 20)
-  - Click to select, shows selected patient name
-- Same pattern for doctor dropdown
-- Apply to both "New Appointment" and "Check-In" dialogs
+### 2. Integrate AudioRecorder into SOAPNoteEditor
+**File**: `src/components/SOAPNoteEditor.tsx`
+- Add a "Voice Record" button that opens the AudioRecorder inline
+- When recording completes and transcription is approved:
+  - Upload the audio blob to `case-files` storage bucket under `clinical-audio/{patientId}/{noteId}.webm`
+  - Save the storage URL to `clinical_notes.voice_recording_url`
+  - Pre-fill SOAP fields with AI-extracted structured data (subjective/objective/assessment/plan)
+- Show playback controls for existing recordings on saved notes
+- Pass `onAIAnalysis` callback to auto-populate SOAP fields from transcription
 
-### Step 3: Patient Navigation from Appointments
-**Files**: `AppointmentCalendar.tsx`, `DoctorDashboard.tsx`
-- Make patient names in calendar cards clickable → `navigate(/patient/:id)`
-- In the Today's Appointments list, patient name links to patient detail
-- In Doctor Dashboard, patient names in waiting room and schedule link to patient detail
+### 3. Upload Audio to Storage + Link to Clinical Notes
+**File**: `src/components/SOAPNoteEditor.tsx`
+- After save, upload audio blob to `case-files/clinical-audio/{patientId}/{timestamp}.webm`
+- Store the public URL in `voice_recording_url`
+- Display an audio player when viewing existing notes that have recordings
 
-### Step 4: Doctor Patient Search
-**Files**: `DoctorDashboard.tsx`
-- Add a search bar at the top of DoctorDashboard
-- Queries `patients` table filtered by `can_access_patient` (RLS handles this)
-- Shows dropdown with matching patients → click navigates to `/patient/:id`
+### 4. Clinical Notes Voice Timeline
+**File**: `src/pages/ClinicalNotes.tsx`
+- Show audio playback icon on note cards that have `voice_recording_url`
+- Allow inline playback without opening the full note
 
-### Step 5: Appointment from Patient Detail
-**Files**: `PatientDetail.tsx`
-- In the Appointments sub-tab (`PatientAppointmentsTab`), add "New Appointment" button
-- Opens a simplified dialog pre-filled with `patientId` and `patientName`
-- Doctor and date/time/type fields only — no patient picker needed
+### 5. Consultation Recording Proof System
+**File**: `src/components/SOAPNoteEditor.tsx`
+- Add a "Record Consultation" mode separate from quick voice notes
+- Longer recording with live transcription display
+- Auto-save audio every 60 seconds to prevent data loss
+- Mark notes as `ai_generated: true` when populated from transcription
+- Show "AI Transcribed" badge and link to original audio for verification
 
-### Step 6: Apply Searchable Pattern Across Modules
-**Files**: `Billing.tsx`, `BillingList.tsx`, `ExpensesList.tsx`, `ReceiptsList.tsx`
-- Ensure all patient/entity dropdowns that could have many items use the searchable combobox pattern
-- Verify invoice creation patient picker is searchable
+### 6. Additional Improvements Identified
 
-## Files to Modify
+**a. Global Search Enhancement** (`src/components/CommandPalette.tsx`)
+- Add search across clinical notes, findings, and procedures — not just patients/plans
+- Add keyboard shortcuts display in palette
+
+**b. Offline-Resilient Recording**
+- Queue audio uploads when offline; retry on reconnect using navigator.onLine events
+- Show upload status indicator on notes with pending audio
+
+**c. Bulk Voice Notes for Rounds**
+- Allow doctor to record notes for multiple patients in sequence without leaving the dashboard
+- Quick-switch patient context during recording sessions
+
+## Files to Create/Modify
 
 | File | Action |
 |---|---|
-| `src/components/ClinicalFindingsPanel.tsx` | Fix flickering: initial load flag, stable callbacks |
-| `src/components/TreatmentPlanOptionsPanel.tsx` | Fix flickering: same pattern |
-| `src/components/ProcedureExecutionInline.tsx` | Fix flickering: same pattern |
-| `src/components/ClinicalWorkflowPanel.tsx` | Memoize data loaders, prevent chart re-render flash |
-| `src/pages/AppointmentCalendar.tsx` | Searchable patient/doctor combobox, clickable patient names |
-| `src/pages/DoctorDashboard.tsx` | Patient search bar, clickable patient names |
-| `src/pages/PatientDetail.tsx` | Add appointment creation from Appointments tab |
-| `src/pages/Billing.tsx` | Verify searchable patient picker |
+| `supabase/functions/transcribe-audio/index.ts` | **New**: AI-powered audio transcription using Lovable AI |
+| `src/components/SOAPNoteEditor.tsx` | Add voice recording, audio upload, playback, AI auto-fill |
+| `src/components/AudioRecorder.tsx` | Fix fallback transcription, add consultation mode, auto-save |
+| `src/pages/ClinicalNotes.tsx` | Add audio playback indicators on note cards |
+| `src/components/CommandPalette.tsx` | Expand search to clinical notes, findings, procedures |
+
+## Technical Details
+
+- **Transcription approach**: Send base64 audio to edge function → Lovable AI Gemini 3 Flash (supports audio input) extracts text → return structured JSON
+- **Storage path**: `case-files/clinical-audio/{patientId}/{noteId}.webm`
+- **Existing infrastructure**: `voice_recording_url` column already exists; `case-files` bucket is public; `ai-clinical-notes` function already does structured extraction
+- **Security**: Audio files follow same RLS as patient data via `can_access_patient` helper
 
 ## Implementation Order
-1. Fix clinical flickering (all 4 files)
-2. Searchable combobox in AppointmentCalendar
-3. Patient navigation links in calendar + doctor dashboard
-4. Doctor patient search on dashboard
-5. Appointment creation from PatientDetail
-6. Verify billing module searchable pickers
+1. Create `transcribe-audio` edge function
+2. Integrate AudioRecorder into SOAPNoteEditor with storage upload
+3. Add playback controls for existing recordings
+4. Clinical notes list audio indicators
+5. Command palette search expansion
 
