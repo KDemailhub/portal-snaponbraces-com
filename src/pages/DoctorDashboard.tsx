@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
@@ -10,7 +11,7 @@ import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { formatDateTime } from '@/lib/utils';
 import { sendNotification } from '@/lib/notifications';
-import { Clock, UserCheck, PlayCircle, Calendar, Syringe, ClipboardList, AlertCircle } from 'lucide-react';
+import { Clock, UserCheck, PlayCircle, Calendar, Syringe, ClipboardList, AlertCircle, Search } from 'lucide-react';
 
 interface Appointment {
   id: string;
@@ -48,6 +49,12 @@ export default function DoctorDashboard() {
   const [pendingConsents, setPendingConsents] = useState(0);
   const [pendingTasks, setPendingTasks] = useState(0);
 
+  // Patient search
+  const [patientSearch, setPatientSearch] = useState('');
+  const [searchResults, setSearchResults] = useState<{ id: string; patient_name: string }[]>([]);
+  const [showSearchResults, setShowSearchResults] = useState(false);
+  const searchRef = useRef<HTMLDivElement>(null);
+
   const today = format(new Date(), 'yyyy-MM-dd');
 
   useEffect(() => {
@@ -60,6 +67,19 @@ export default function DoctorDashboard() {
       return () => { supabase.removeChannel(channel); };
     }
   }, [effectiveUserId]);
+
+  // Patient search with debounce
+  useEffect(() => {
+    if (patientSearch.length < 2) { setSearchResults([]); setShowSearchResults(false); return; }
+    const timer = setTimeout(async () => {
+      const { data } = await supabase.from('patients').select('id, patient_name')
+        .ilike('patient_name', `%${patientSearch}%`)
+        .limit(10);
+      setSearchResults(data || []);
+      setShowSearchResults(true);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [patientSearch]);
 
   const loadData = async () => {
     if (!effectiveUserId) return;
