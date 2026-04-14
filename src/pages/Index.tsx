@@ -8,7 +8,7 @@ import DoctorDashboard from './DoctorDashboard';
 
 const Index = () => {
   const { user, loading: authLoading } = useAuth();
-  const { role, loading: roleLoading, isAdmin, isClient, isProduction, isCoordinator, isDispatch, isDesigner, isAccounts, isCustomerAgent, isSales, isReceptionist, isPatient } = useRole();
+  const { role, loading: roleLoading, isAdmin, isClient, isProduction, isCoordinator, isDispatch, isDesigner, isAccounts, isCustomerAgent, isSales, isReceptionist, isPatient, isDoctor } = useRole();
 
   if (authLoading || roleLoading) {
     return (
