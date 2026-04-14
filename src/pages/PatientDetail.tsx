@@ -1638,3 +1638,88 @@ function ProductionJobsTab({ patientId, navigate }: { patientId: string; navigat
     </div>
   );
 }
+
+function PatientAppointmentsTab({ patientId, userId, profiles, navigate }: { patientId: string; userId: string; profiles: Record<string, string>; navigate: (path: string) => void }) {
+  const [appts, setAppts] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    supabase.from('appointments').select('*')
+      .eq('patient_id', patientId)
+      .eq('is_deleted', false)
+      .order('appointment_date', { ascending: false })
+      .order('start_time', { ascending: false })
+      .then(({ data }) => { setAppts(data || []); setLoading(false); });
+
+    const channel = supabase
+      .channel(`patient-appts-${patientId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'appointments', filter: `patient_id=eq.${patientId}` }, () => {
+        supabase.from('appointments').select('*')
+          .eq('patient_id', patientId)
+          .eq('is_deleted', false)
+          .order('appointment_date', { ascending: false })
+          .order('start_time', { ascending: false })
+          .then(({ data }) => setAppts(data || []));
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [patientId]);
+
+  const updateStatus = async (apptId: string, status: string) => {
+    const { error } = await supabase.from('appointments').update({ status }).eq('id', apptId);
+    if (error) toast.error('Failed to update');
+    else toast.success(`Marked as ${status.replace('_', ' ')}`);
+  };
+
+  if (loading) return <div className="text-sm text-muted-foreground animate-pulse py-8 text-center">Loading appointments...</div>;
+
+  const STATUS_COLORS: Record<string, string> = {
+    scheduled: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
+    confirmed: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
+    checked_in: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400',
+    in_progress: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
+    completed: 'bg-primary/10 text-primary',
+    cancelled: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400',
+    no_show: 'bg-muted text-muted-foreground',
+  };
+
+  return (
+    <div className="space-y-4">
+      <h2 className="text-lg font-bold">Patient Appointments</h2>
+      {appts.length === 0 ? (
+        <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">No appointments for this patient.</CardContent></Card>
+      ) : (
+        <div className="space-y-2">
+          {appts.map(appt => (
+            <Card key={appt.id}>
+              <CardContent className="p-4 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="text-center min-w-[70px]">
+                    <p className="text-xs font-medium">{format(new Date(appt.appointment_date), 'dd/MM/yyyy')}</p>
+                    <p className="text-sm font-mono font-bold">{appt.start_time?.slice(0, 5)}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium capitalize">{appt.type}</p>
+                    <p className="text-xs text-muted-foreground">
+                      Dr. {profiles[appt.provider_id] || appt.provider_name || 'Unknown'}
+                      {appt.room ? ` • Room ${appt.room}` : ''}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge className={`text-[10px] ${STATUS_COLORS[appt.status] || 'bg-muted'}`}>{appt.status.replace('_', ' ')}</Badge>
+                  {appt.status === 'checked_in' && (
+                    <Button size="sm" variant="outline" className="text-xs" onClick={() => updateStatus(appt.id, 'in_progress')}>Start</Button>
+                  )}
+                  {appt.status === 'in_progress' && (
+                    <Button size="sm" variant="outline" className="text-xs" onClick={() => updateStatus(appt.id, 'completed')}>Complete</Button>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
