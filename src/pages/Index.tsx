@@ -4,6 +4,7 @@ import { Navigate } from 'react-router-dom';
 import Dashboard from './Dashboard';
 import ClientDashboard from './ClientDashboard';
 import PatientPortal from './PatientPortal';
+import DoctorDashboard from './DoctorDashboard';
 
 const Index = () => {
   const { user, loading: authLoading } = useAuth();

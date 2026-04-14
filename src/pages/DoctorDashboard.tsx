@@ -1,0 +1,248 @@
+import { useState, useEffect } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/hooks/useAuth';
+import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
+import { format } from 'date-fns';
+import { formatDateTime } from '@/lib/utils';
+import { sendNotification } from '@/lib/notifications';
+import { Clock, UserCheck, PlayCircle, Calendar, Syringe, ClipboardList, AlertCircle } from 'lucide-react';
+
+interface Appointment {
+  id: string;
+  patient_id: string;
+  provider_id: string;
+  provider_name: string | null;
+  appointment_date: string;
+  start_time: string;
+  end_time: string | null;
+  duration_minutes: number;
+  type: string;
+  status: string;
+  room: string | null;
+  notes: string | null;
+  checked_in_at: string | null;
+}
+
+const STATUS_COLORS: Record<string, string> = {
+  scheduled: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
+  confirmed: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
+  checked_in: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400',
+  in_progress: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
+  completed: 'bg-primary/10 text-primary',
+  cancelled: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400',
+  no_show: 'bg-muted text-muted-foreground',
+};
+
+export default function DoctorDashboard() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [patients, setPatients] = useState<Record<string, string>>({});
+  const [recentProcedures, setRecentProcedures] = useState<any[]>([]);
+  const [pendingConsents, setPendingConsents] = useState(0);
+  const [pendingTasks, setPendingTasks] = useState(0);
+
+  const today = format(new Date(), 'yyyy-MM-dd');
+
+  useEffect(() => {
+    if (user) {
+      loadData();
+      // Realtime for live waiting room
+      const channel = supabase
+        .channel('doctor-appointments-rt')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'appointments' }, () => loadData())
+        .subscribe();
+      return () => { supabase.removeChannel(channel); };
+    }
+  }, [user?.id]);
+
+  const loadData = async () => {
+    if (!user) return;
+    const [apptRes, ptsRes, procRes, consentsRes, tasksRes] = await Promise.all([
+      supabase.from('appointments').select('*')
+        .eq('appointment_date', today)
+        .eq('provider_id', user.id)
+        .eq('is_deleted', false)
+        .order('start_time'),
+      supabase.from('patients').select('id, patient_name'),
+      supabase.from('procedure_records').select('id, patient_id, procedure_name, status, completed_at')
+        .eq('provider_id', user.id)
+        .eq('is_deleted', false)
+        .order('created_at', { ascending: false })
+        .limit(5),
+      supabase.from('patient_consents').select('id', { count: 'exact' })
+        .eq('status', 'draft')
+        .eq('is_deleted', false),
+      supabase.from('tasks').select('id', { count: 'exact' })
+        .eq('assigned_to', user.id)
+        .eq('status', 'pending'),
+    ]);
+
+    setAppointments(apptRes.data || []);
+    const pMap: Record<string, string> = {};
+    ptsRes.data?.forEach(p => { pMap[p.id] = p.patient_name; });
+    setPatients(pMap);
+    setRecentProcedures(procRes.data || []);
+    setPendingConsents(consentsRes.count || 0);
+    setPendingTasks(tasksRes.count || 0);
+  };
+
+  const waitingRoom = appointments.filter(a => a.status === 'checked_in');
+  const todaySchedule = appointments.filter(a => a.status !== 'cancelled');
+
+  const startConsultation = async (appt: Appointment) => {
+    const { error } = await supabase.from('appointments').update({ status: 'in_progress' }).eq('id', appt.id);
+    if (error) { toast.error('Failed to start consultation'); return; }
+    toast.success('Consultation started');
+    navigate(`/patient/${appt.patient_id}`);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold">Doctor Dashboard</h1>
+        <Badge variant="outline" className="gap-1">
+          <Calendar className="w-3 h-3" /> {format(new Date(), 'dd/MM/yyyy')}
+        </Badge>
+      </div>
+
+      {/* Summary Cards */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <Card>
+          <CardContent className="pt-4 text-center">
+            <UserCheck className="w-6 h-6 mx-auto text-emerald-500 mb-1" />
+            <p className="text-2xl font-bold">{waitingRoom.length}</p>
+            <p className="text-xs text-muted-foreground">Waiting</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-4 text-center">
+            <Calendar className="w-6 h-6 mx-auto text-blue-500 mb-1" />
+            <p className="text-2xl font-bold">{todaySchedule.length}</p>
+            <p className="text-xs text-muted-foreground">Today's Appointments</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-4 text-center">
+            <ClipboardList className="w-6 h-6 mx-auto text-orange-500 mb-1" />
+            <p className="text-2xl font-bold">{pendingConsents}</p>
+            <p className="text-xs text-muted-foreground">Pending Consents</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-4 text-center">
+            <AlertCircle className="w-6 h-6 mx-auto text-primary mb-1" />
+            <p className="text-2xl font-bold">{pendingTasks}</p>
+            <p className="text-xs text-muted-foreground">Open Tasks</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Waiting Room */}
+      <Card className={waitingRoom.length > 0 ? 'border-emerald-500/50 shadow-emerald-500/10 shadow-lg' : ''}>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            <UserCheck className="w-4 h-4 text-emerald-500" />
+            Waiting Room
+            {waitingRoom.length > 0 && <Badge className="bg-emerald-500 text-white">{waitingRoom.length}</Badge>}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {waitingRoom.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-4">No patients currently waiting</p>
+          ) : (
+            <div className="space-y-2">
+              {waitingRoom.map(appt => (
+                <div key={appt.id} className="flex items-center justify-between p-3 rounded-lg bg-emerald-50 dark:bg-emerald-900/10 border border-emerald-200 dark:border-emerald-800/30">
+                  <div className="flex items-center gap-3">
+                    <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                    <div>
+                      <p className="font-medium text-sm">{patients[appt.patient_id] || 'Unknown'}</p>
+                      <p className="text-xs text-muted-foreground">
+                        Checked in {appt.checked_in_at ? formatDateTime(appt.checked_in_at) : ''} • {appt.type} • {appt.room ? `Room ${appt.room}` : 'No room'}
+                      </p>
+                    </div>
+                  </div>
+                  <Button size="sm" onClick={() => startConsultation(appt)} className="gap-1">
+                    <PlayCircle className="w-3 h-3" /> Start
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Today's Schedule */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Clock className="w-4 h-4" /> Today's Schedule
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {todaySchedule.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-4">No appointments today</p>
+          ) : (
+            <div className="space-y-2">
+              {todaySchedule.map(appt => (
+                <div key={appt.id} className="flex items-center justify-between p-3 rounded-lg border">
+                  <div className="flex items-center gap-3">
+                    <div className="text-center min-w-[50px]">
+                      <p className="text-sm font-mono font-bold">{appt.start_time?.slice(0, 5)}</p>
+                      <p className="text-[10px] text-muted-foreground">{appt.duration_minutes}min</p>
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium">{patients[appt.patient_id] || 'Unknown'}</p>
+                      <p className="text-xs text-muted-foreground capitalize">{appt.type}{appt.room ? ` • Room ${appt.room}` : ''}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge className={`text-[10px] ${STATUS_COLORS[appt.status] || 'bg-muted'}`}>
+                      {appt.status.replace('_', ' ')}
+                    </Badge>
+                    {appt.status === 'checked_in' && (
+                      <Button size="sm" variant="outline" onClick={() => startConsultation(appt)} className="gap-1 text-xs">
+                        <PlayCircle className="w-3 h-3" /> Start
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Recent Procedures */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Syringe className="w-4 h-4" /> Recent Procedures
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {recentProcedures.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-4">No recent procedures</p>
+          ) : (
+            <div className="space-y-2">
+              {recentProcedures.map(proc => (
+                <div key={proc.id} className="flex items-center justify-between p-2 rounded border">
+                  <div>
+                    <p className="text-sm font-medium">{proc.procedure_name}</p>
+                    <p className="text-xs text-muted-foreground">{patients[proc.patient_id] || 'Unknown'}</p>
+                  </div>
+                  <Badge variant="outline" className="text-[10px] capitalize">{proc.status}</Badge>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
