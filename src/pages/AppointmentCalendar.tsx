@@ -129,6 +129,19 @@ export default function AppointmentCalendar() {
     setDoctors(doctorList);
   };
 
+  // Filtered lists for searchable comboboxes
+  const filteredPatients = formPatientSearch.length >= 1
+    ? patients.filter(p => p.patient_name.toLowerCase().includes(formPatientSearch.toLowerCase())).slice(0, 20)
+    : patients.slice(0, 20);
+
+  const filteredDoctorsForForm = formProviderSearch.length >= 1
+    ? doctors.filter(d => d.display_name.toLowerCase().includes(formProviderSearch.toLowerCase()))
+    : doctors;
+
+  const filteredDoctorsForCheckIn = checkInDoctorSearch.length >= 1
+    ? doctors.filter(d => d.display_name.toLowerCase().includes(checkInDoctorSearch.toLowerCase()))
+    : doctors;
+
   const weekDays = useMemo(() => {
     if (viewMode === 'month') return [];
     const start = viewMode === 'week' ? startOfWeek(currentDate, { weekStartsOn: 1 }) : currentDate;
