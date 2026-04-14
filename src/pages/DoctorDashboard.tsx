@@ -234,7 +234,7 @@ export default function DoctorDashboard() {
                       <p className="text-[10px] text-muted-foreground">{appt.duration_minutes}min</p>
                     </div>
                     <div>
-                      <p className="text-sm font-medium">{patients[appt.patient_id] || 'Unknown'}</p>
+                      <p className="text-sm font-medium cursor-pointer hover:text-primary hover:underline" onClick={() => navigate(`/patient/${appt.patient_id}`)}>{patients[appt.patient_id] || 'Unknown'}</p>
                       <p className="text-xs text-muted-foreground capitalize">{appt.type}{appt.room ? ` • Room ${appt.room}` : ''}</p>
                     </div>
                   </div>
