@@ -7,7 +7,8 @@ import { supabase } from '@/integrations/supabase/client';
 import {
   Users, FileText, LayoutGrid, Receipt, Calendar, Settings, Package,
   Truck, ClipboardList, MessageSquare, Search, Activity, Archive,
-  PlusCircle, BarChart3, Warehouse, UserCog, Bell, Stethoscope
+  PlusCircle, BarChart3, Warehouse, UserCog, Bell, Stethoscope,
+  Clipboard, Syringe
 } from 'lucide-react';
 
 interface SearchResult {
@@ -22,11 +23,11 @@ export default function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [patients, setPatients] = useState<{ id: string; patient_name: string; patient_id_label: string | null; doctor_name: string | null }[]>([]);
+  const [clinicalResults, setClinicalResults] = useState<SearchResult[]>([]);
   const navigate = useNavigate();
   const { user } = useAuth();
   const { isAdmin, isCoordinator, isAccounts, isProduction, isDesigner, isDispatch, isReceptionist, isDoctor } = useRole();
 
-  // Listen for Cmd+K / Ctrl+K
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
@@ -38,13 +39,78 @@ export default function CommandPalette() {
     return () => document.removeEventListener('keydown', handler);
   }, []);
 
-  // Fetch patient list for search
   useEffect(() => {
     if (!open || !user) return;
     supabase.from('patients').select('id, patient_name, patient_id_label, doctor_name')
       .is('archived_at', null).order('created_at', { ascending: false }).limit(200)
       .then(({ data }) => setPatients(data || []));
   }, [open, user]);
+
+  // Search clinical notes, findings, procedures when query is 3+ chars
+  useEffect(() => {
+    if (!open || !user || query.trim().length < 3) {
+      setClinicalResults([]);
+      return;
+    }
+    const q = query.trim();
+    const timeout = setTimeout(async () => {
+      const results: SearchResult[] = [];
+
+      // Clinical notes
+      const { data: notes } = await supabase.from('clinical_notes')
+        .select('id, patient_id, assessment, note_type, created_at')
+        .or(`assessment.ilike.%${q}%,subjective.ilike.%${q}%,objective.ilike.%${q}%`)
+        .limit(5);
+      if (notes) {
+        for (const n of notes) {
+          results.push({
+            id: `note-${n.id}`,
+            label: `${n.note_type?.toUpperCase() || 'SOAP'} Note`,
+            sublabel: n.assessment?.slice(0, 60) || 'Clinical note',
+            path: `/clinical-notes/${n.patient_id}`,
+            icon: <Clipboard className="w-4 h-4" />,
+          });
+        }
+      }
+
+      // Clinical findings
+      const { data: findings } = await supabase.from('clinical_findings')
+        .select('id, patient_id, finding_description')
+        .ilike('finding_description', `%${q}%`)
+        .limit(5);
+      if (findings) {
+        for (const f of findings) {
+          results.push({
+            id: `finding-${f.id}`,
+            label: 'Clinical Finding',
+            sublabel: f.finding_description?.slice(0, 60) || '',
+            path: `/patient/${f.patient_id}`,
+            icon: <Search className="w-4 h-4" />,
+          });
+        }
+      }
+
+      // Procedures
+      const { data: procs } = await supabase.from('procedure_records')
+        .select('id, patient_id, procedure_name, status')
+        .ilike('procedure_name', `%${q}%`)
+        .limit(5);
+      if (procs) {
+        for (const p of procs) {
+          results.push({
+            id: `proc-${p.id}`,
+            label: p.procedure_name,
+            sublabel: `Status: ${p.status || 'pending'}`,
+            path: `/patient/${p.patient_id}`,
+            icon: <Syringe className="w-4 h-4" />,
+          });
+        }
+      }
+
+      setClinicalResults(results);
+    }, 300);
+    return () => clearTimeout(timeout);
+  }, [open, user, query]);
 
   const modules = useMemo(() => {
     const items: SearchResult[] = [
@@ -121,7 +187,7 @@ export default function CommandPalette() {
 
   return (
     <CommandDialog open={open} onOpenChange={setOpen}>
-      <CommandInput placeholder="Search projects, modules, actions..." value={query} onValueChange={setQuery} />
+      <CommandInput placeholder="Search projects, notes, findings, modules... (⌘K)" value={query} onValueChange={setQuery} />
       <CommandList>
         <CommandEmpty>No results found.</CommandEmpty>
 
@@ -139,6 +205,24 @@ export default function CommandPalette() {
               </CommandItem>
             ))}
           </CommandGroup>
+        )}
+
+        {/* Clinical Results */}
+        {clinicalResults.length > 0 && (
+          <>
+            <CommandSeparator />
+            <CommandGroup heading="Clinical Records">
+              {clinicalResults.map(r => (
+                <CommandItem key={r.id} onSelect={() => go(r.path)}>
+                  {r.icon}
+                  <div className="ml-2">
+                    <span className="text-sm">{r.label}</span>
+                    {r.sublabel && <span className="text-xs text-muted-foreground ml-2">{r.sublabel}</span>}
+                  </div>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          </>
         )}
 
         <CommandSeparator />
