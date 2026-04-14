@@ -51,6 +51,7 @@ const STATUS_COLORS: Record<string, string> = {
 export default function AppointmentCalendar() {
   const { user } = useAuth();
   const { isAdmin, isDoctor } = useRole();
+  const navigate = useNavigate();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [patients, setPatients] = useState<{ id: string; patient_name: string }[]>([]);
   const [profiles, setProfiles] = useState<Record<string, string>>({});
