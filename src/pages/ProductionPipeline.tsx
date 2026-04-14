@@ -290,7 +290,7 @@ export default function ProductionPipeline() {
                     const isFirstStage = stageIdx === 0;
                     const isLastStage = stageIdx === allStageKeys.length - 1;
                     return (
-                      <Card key={job.id} className={`border-l-4 ${PRIORITY_COLORS[job.priority]} cursor-pointer hover:shadow-md transition-shadow`}
+                      <Card key={job.id} className={`border-l-4 ${PRIORITY_COLORS[job.priority]} cursor-pointer hover:shadow-md transition-shadow ${isOverdue ? 'ring-2 ring-destructive/50' : ''}`}
                         onClick={() => navigate(`/production/${job.id}`)}>
                         <CardContent className="p-3 space-y-2">
                           <div className="flex items-start justify-between">

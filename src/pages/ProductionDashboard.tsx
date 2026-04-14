@@ -244,7 +244,9 @@ export default function ProductionDashboard() {
         <CardContent className="p-0">
           <div className="divide-y">
             {displayJobs.slice(0, 20).map(job => (
-              <div key={job.id} className="flex items-center gap-3 p-4 hover:bg-muted/50 cursor-pointer transition-colors"
+              <div key={job.id} className={`flex items-center gap-3 p-4 hover:bg-muted/50 cursor-pointer transition-colors ${
+                job.expected_ship_date && new Date(job.expected_ship_date) < new Date() && !['completed','cancelled'].includes(job.status) ? 'border-l-4 border-l-destructive' : ''
+              }`}
                 onClick={() => navigate(`/production/${job.id}`)}>
                 <Package className="h-4 w-4 text-muted-foreground shrink-0" />
                 <div className="flex-1 min-w-0">
