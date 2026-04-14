@@ -11,6 +11,7 @@ import { Calendar, Clock, Plus, ChevronLeft, ChevronRight, Search, User, UserChe
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useRole } from '@/hooks/useRole';
 import { toast } from 'sonner';
 import { format, addDays, startOfWeek, isSameDay, parseISO, startOfMonth, endOfMonth, eachDayOfInterval, addMonths, getDay } from 'date-fns';
@@ -50,6 +51,7 @@ const STATUS_COLORS: Record<string, string> = {
 
 export default function AppointmentCalendar() {
   const { user } = useAuth();
+  const { effectiveUserId } = useEffectiveUser();
   const { isAdmin, isDoctor } = useRole();
   const navigate = useNavigate();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -317,9 +319,9 @@ export default function AppointmentCalendar() {
       </div>
 
       {/* Doctor Waiting Room */}
-      {isDoctor && user && (() => {
+      {isDoctor && effectiveUserId && (() => {
         const today = format(new Date(), 'yyyy-MM-dd');
-        const waitingNow = filteredAppointments.filter(a => a.status === 'checked_in' && a.appointment_date === today && a.provider_id === user.id);
+        const waitingNow = filteredAppointments.filter(a => a.status === 'checked_in' && a.appointment_date === today && a.provider_id === effectiveUserId);
         if (waitingNow.length === 0) return null;
         return (
           <Card className="border-emerald-500/50 shadow-emerald-500/10 shadow-lg">
