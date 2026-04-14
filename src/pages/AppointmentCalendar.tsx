@@ -353,7 +353,7 @@ export default function AppointmentCalendar() {
                   <div className="flex items-center gap-2">
                     <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                     <div>
-                      <p className="text-sm font-medium">{getPatientName(appt.patient_id)}</p>
+                      <p className="text-sm font-medium cursor-pointer hover:text-primary hover:underline" onClick={() => navigate(`/patient/${appt.patient_id}`)}>{getPatientName(appt.patient_id)}</p>
                       <p className="text-xs text-muted-foreground">{appt.type} • {appt.room ? `Room ${appt.room}` : 'No room'}</p>
                     </div>
                   </div>
@@ -422,7 +422,7 @@ export default function AppointmentCalendar() {
                         <span className="font-mono text-[10px]">{appt.start_time?.substring(0, 5)}</span>
                         <Badge className={`text-[9px] ${STATUS_COLORS[appt.status] || ''}`}>{appt.status}</Badge>
                       </div>
-                      <p className="font-medium truncate">{getPatientName(appt.patient_id)}</p>
+                      <p className="font-medium truncate cursor-pointer hover:text-primary hover:underline" onClick={(e) => { e.stopPropagation(); navigate(`/patient/${appt.patient_id}`); }}>{getPatientName(appt.patient_id)}</p>
                       <div className="flex items-center gap-1 flex-wrap">
                         <Badge variant="outline" className="text-[9px]">{appt.type}</Badge>
                         {appt.room && <span className="text-[10px] text-muted-foreground">Room: {appt.room}</span>}
@@ -474,7 +474,7 @@ export default function AppointmentCalendar() {
                 <div className="flex items-center gap-3">
                   <span className="font-mono">{a.start_time?.substring(0, 5)}</span>
                   <div>
-                    <p className="font-medium">{getPatientName(a.patient_id)}</p>
+                    <p className="font-medium cursor-pointer hover:text-primary hover:underline" onClick={() => navigate(`/patient/${a.patient_id}`)}>{getPatientName(a.patient_id)}</p>
                     <p className="text-muted-foreground capitalize">{a.type} • {a.duration_minutes}min{a.provider_name ? ` • ${a.provider_name}` : ''}</p>
                   </div>
                 </div>
