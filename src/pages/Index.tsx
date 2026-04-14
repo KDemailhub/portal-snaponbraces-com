@@ -4,10 +4,11 @@ import { Navigate } from 'react-router-dom';
 import Dashboard from './Dashboard';
 import ClientDashboard from './ClientDashboard';
 import PatientPortal from './PatientPortal';
+import DoctorDashboard from './DoctorDashboard';
 
 const Index = () => {
   const { user, loading: authLoading } = useAuth();
-  const { role, loading: roleLoading, isAdmin, isClient, isProduction, isCoordinator, isDispatch, isDesigner, isAccounts, isCustomerAgent, isSales, isReceptionist, isPatient } = useRole();
+  const { role, loading: roleLoading, isAdmin, isClient, isProduction, isCoordinator, isDispatch, isDesigner, isAccounts, isCustomerAgent, isSales, isReceptionist, isPatient, isDoctor } = useRole();
 
   if (authLoading || roleLoading) {
     return (
@@ -51,7 +52,12 @@ const Index = () => {
     return <PatientPortal />;
   }
 
-  // Clients (lab, clinic, doctor, user) see ClientDashboard
+  // Doctor role sees DoctorDashboard
+  if (isDoctor) {
+    return <DoctorDashboard />;
+  }
+
+  // Clients (lab, clinic, user) see ClientDashboard
   if (isClient) {
     return <ClientDashboard />;
   }
