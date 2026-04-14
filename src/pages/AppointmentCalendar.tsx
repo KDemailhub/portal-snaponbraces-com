@@ -316,6 +316,44 @@ export default function AppointmentCalendar() {
         </Button>
       </div>
 
+      {/* Doctor Waiting Room */}
+      {isDoctor && user && (() => {
+        const today = format(new Date(), 'yyyy-MM-dd');
+        const waitingNow = filteredAppointments.filter(a => a.status === 'checked_in' && a.appointment_date === today && a.provider_id === user.id);
+        if (waitingNow.length === 0) return null;
+        return (
+          <Card className="border-emerald-500/50 shadow-emerald-500/10 shadow-lg">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2">
+                <UserCheck className="w-4 h-4 text-emerald-500" /> Waiting Room
+                <Badge className="bg-emerald-500 text-white">{waitingNow.length}</Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {waitingNow.map(appt => (
+                <div key={appt.id} className="flex items-center justify-between p-3 rounded-lg bg-emerald-50 dark:bg-emerald-900/10 border border-emerald-200 dark:border-emerald-800/30">
+                  <div className="flex items-center gap-2">
+                    <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                    <div>
+                      <p className="text-sm font-medium">{getPatientName(appt.patient_id)}</p>
+                      <p className="text-xs text-muted-foreground">{appt.type} • {appt.room ? `Room ${appt.room}` : 'No room'}</p>
+                    </div>
+                  </div>
+                  <Button size="sm" className="gap-1" onClick={() => {
+                    supabase.from('appointments').update({ status: 'in_progress' }).eq('id', appt.id).then(() => {
+                      toast.success('Consultation started');
+                      navigate(`/patient/${appt.patient_id}`);
+                    });
+                  }}>
+                    <PlayCircle className="w-3 h-3" /> Start
+                  </Button>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        );
+      })()}
+
       {/* Month View */}
       {viewMode === 'month' && (
         <div>
