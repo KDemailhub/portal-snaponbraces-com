@@ -168,7 +168,43 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
 
   const findingsCount = findings.length;
   const proceduresCount = procedures.length;
+  const plannedCount = procedures.filter(p => p.status === 'planned').length;
+  const inProgressCount = procedures.filter(p => p.status === 'in_progress').length;
+  const completedCount = procedures.filter(p => p.status === 'completed').length;
   const summaryText = `${selectedTeeth.length > 0 ? `${selectedTeeth.length} selected · ` : ''}${findingsCount} findings · ${proceduresCount} procedures`;
+
+  const ClinicalSummary = () => (
+    <Card className="bg-muted/30">
+      <CardContent className="py-3 px-4">
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-3 text-center">
+          <div>
+            <p className="text-lg font-bold">{findingsCount}</p>
+            <p className="text-[10px] text-muted-foreground">Findings</p>
+          </div>
+          <div>
+            <p className="text-lg font-bold">{plannedCount}</p>
+            <p className="text-[10px] text-muted-foreground">Planned</p>
+          </div>
+          <div>
+            <p className="text-lg font-bold text-yellow-600">{inProgressCount}</p>
+            <p className="text-[10px] text-muted-foreground">In Progress</p>
+          </div>
+          <div>
+            <p className="text-lg font-bold text-green-600">{completedCount}</p>
+            <p className="text-[10px] text-muted-foreground">Completed</p>
+          </div>
+          <div>
+            <p className="text-lg font-bold text-orange-600">{consentsCount.draft}</p>
+            <p className="text-[10px] text-muted-foreground">Pending Consents</p>
+          </div>
+          <div>
+            <p className="text-lg font-bold text-primary">{consentsCount.signed}</p>
+            <p className="text-[10px] text-muted-foreground">Signed</p>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
 
   const DentalChart = ({ compact = false }: { compact?: boolean }) => (
     <div className={compact ? 'space-y-0.5' : 'space-y-1.5'}>
@@ -273,6 +309,9 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
             <Stethoscope className="w-3 h-3 mr-1" /> SOAP Notes
           </Button>
         </div>
+
+        {/* Clinical Summary */}
+        <ClinicalSummary />
 
         {/* Desktop: Two-column — sticky chart left + sub-tabs right */}
         <div className="hidden md:flex gap-3 items-start">
