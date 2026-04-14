@@ -124,10 +124,25 @@ export default function DoctorDashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-2">
         <h1 className="text-2xl font-bold">Doctor Dashboard</h1>
-        <Badge variant="outline" className="gap-1">
-          <Calendar className="w-3 h-3" /> {format(new Date(), 'dd/MM/yyyy')}
+        <div className="flex items-center gap-2">
+          <div className="relative" ref={searchRef}>
+            <Search className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
+            <Input className="pl-8 h-8 w-52 text-xs" placeholder="Search patients..." value={patientSearch}
+              onChange={e => setPatientSearch(e.target.value)} onFocus={() => searchResults.length > 0 && setShowSearchResults(true)} onBlur={() => setTimeout(() => setShowSearchResults(false), 200)} />
+            {showSearchResults && searchResults.length > 0 && (
+              <div className="absolute z-50 w-full mt-1 max-h-48 overflow-y-auto border rounded bg-popover shadow-md">
+                {searchResults.map(p => (
+                  <button key={p.id} className="w-full text-left text-xs p-2 hover:bg-muted" onClick={() => { navigate(`/patient/${p.id}`); setPatientSearch(''); setShowSearchResults(false); }}>
+                    {p.patient_name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <Badge variant="outline" className="gap-1">
+            <Calendar className="w-3 h-3" /> {format(new Date(), 'dd/MM/yyyy')}
         </Badge>
       </div>
 
