@@ -648,10 +648,6 @@ export default function PatientDetail() {
       </Select>
     </div>;
 
-          {/* ===== TAB: PATIENT APPOINTMENTS (Doctor) ===== */}
-          <TabsContent value="appointments" className="space-y-6">
-            <PatientAppointmentsTab patientId={id!} userId={user?.id || ''} profiles={profiles} navigate={navigate} />
-          </TabsContent>
 
   if (loading) return <div className="min-h-screen flex items-center justify-center bg-background"><div className="animate-pulse text-muted-foreground">Loading case...</div></div>;
 
