@@ -4,6 +4,7 @@ import Sidebar from '@/components/Sidebar';
 import BottomNav from '@/components/BottomNav';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
+import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { supabase } from '@/integrations/supabase/client';
 import { checkAccess, getUserAssignments, UserAssignment } from '@/lib/access-control';
 import { CaseRequest } from '@/types';
@@ -16,6 +17,7 @@ interface PlanMin { id: string; phase_id: string; plan_name: string; }
 export default function Layout() {
   const { user } = useAuth();
   const { isAdmin } = useRole();
+  const { effectiveUserId, isImpersonating } = useEffectiveUser();
   const location = useLocation();
   const [patients, setPatients] = useState<PatientMin[]>([]);
   const [phases, setPhases] = useState<PhaseMin[]>([]);
@@ -42,11 +44,15 @@ export default function Layout() {
       const { data: crData } = await crQuery;
       setCaseRequests((crData || []) as unknown as CaseRequest[]);
 
-      if (!isAdmin) {
-        const a = await getUserAssignments(user.id);
+      // When impersonating, use the effective user's assignments for filtering
+      const shouldFilterByAssignment = !isAdmin || isImpersonating;
+      if (shouldFilterByAssignment && effectiveUserId) {
+        const a = await getUserAssignments(effectiveUserId);
         setAssignments(a);
+      } else if (!shouldFilterByAssignment) {
+        setAssignments([]);
       }
-  }, [user, isAdmin]);
+  }, [user, isAdmin, isImpersonating, effectiveUserId]);
 
   useEffect(() => {
     if (!user) return;
@@ -71,9 +77,9 @@ export default function Layout() {
   }, [user, location.pathname, fetchData]);
 
   const filteredPatients = useMemo(() => {
-    if (isAdmin) return patients;
-    return patients.filter(p => checkAccess(p, assignments, user?.id));
-  }, [patients, assignments, isAdmin, user]);
+    if (isAdmin && !isImpersonating) return patients;
+    return patients.filter(p => checkAccess(p, assignments, effectiveUserId || undefined));
+  }, [patients, assignments, isAdmin, isImpersonating, effectiveUserId]);
 
   const filteredPhases = useMemo(() => {
     const ids = new Set(filteredPatients.map(p => p.id));
