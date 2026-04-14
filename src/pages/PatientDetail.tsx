@@ -1542,6 +1542,11 @@ export default function PatientDetail() {
             <ProductionJobsTab patientId={id!} navigate={navigate} />
           </TabsContent>
 
+          {/* ===== TAB: PATIENT APPOINTMENTS (Doctor) ===== */}
+          <TabsContent value="appointments" className="space-y-6">
+            <PatientAppointmentsTab patientId={id!} userId={user?.id || ''} profiles={profiles} navigate={navigate} />
+          </TabsContent>
+
         </Tabs>
       </main>
 
