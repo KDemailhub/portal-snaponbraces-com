@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -45,25 +45,25 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
   const [selectedTeeth, setSelectedTeeth] = useState<string[]>([]);
   const [lastClicked, setLastClicked] = useState<string | null>(null);
 
-  useEffect(() => { loadProcedures(); loadConsents(); }, [patientId]);
-
-  const loadProcedures = () => {
+  const loadProcedures = useCallback(() => {
     supabase.from('procedure_records').select('tooth_numbers, status, procedure_name, procedure_code')
       .eq('patient_id', patientId)
       .eq('is_deleted', false)
-      .then(({ data }) => setProcedures(data || []));
-  };
+      .then(({ data }) => { if (data) startTransition(() => setProcedures(data)); });
+  }, [patientId]);
 
-  const loadConsents = () => {
+  const loadConsents = useCallback(() => {
     supabase.from('patient_consents').select('status')
       .eq('patient_id', patientId)
       .eq('is_deleted', false)
       .then(({ data }) => {
         const draft = (data || []).filter(c => c.status === 'draft').length;
         const signed = (data || []).filter(c => c.status === 'signed').length;
-        setConsentsCount({ draft, signed });
+        startTransition(() => setConsentsCount({ draft, signed }));
       });
-  };
+  }, [patientId]);
+
+  useEffect(() => { loadProcedures(); loadConsents(); }, [loadProcedures, loadConsents]);
 
   const toothInfoMap = useMemo(() => {
     const map: Record<string, ToothInfo> = {};

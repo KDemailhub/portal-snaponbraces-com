@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
@@ -10,7 +11,7 @@ import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { formatDateTime } from '@/lib/utils';
 import { sendNotification } from '@/lib/notifications';
-import { Clock, UserCheck, PlayCircle, Calendar, Syringe, ClipboardList, AlertCircle } from 'lucide-react';
+import { Clock, UserCheck, PlayCircle, Calendar, Syringe, ClipboardList, AlertCircle, Search } from 'lucide-react';
 
 interface Appointment {
   id: string;
@@ -48,6 +49,12 @@ export default function DoctorDashboard() {
   const [pendingConsents, setPendingConsents] = useState(0);
   const [pendingTasks, setPendingTasks] = useState(0);
 
+  // Patient search
+  const [patientSearch, setPatientSearch] = useState('');
+  const [searchResults, setSearchResults] = useState<{ id: string; patient_name: string }[]>([]);
+  const [showSearchResults, setShowSearchResults] = useState(false);
+  const searchRef = useRef<HTMLDivElement>(null);
+
   const today = format(new Date(), 'yyyy-MM-dd');
 
   useEffect(() => {
@@ -60,6 +67,19 @@ export default function DoctorDashboard() {
       return () => { supabase.removeChannel(channel); };
     }
   }, [effectiveUserId]);
+
+  // Patient search with debounce
+  useEffect(() => {
+    if (patientSearch.length < 2) { setSearchResults([]); setShowSearchResults(false); return; }
+    const timer = setTimeout(async () => {
+      const { data } = await supabase.from('patients').select('id, patient_name')
+        .ilike('patient_name', `%${patientSearch}%`)
+        .limit(10);
+      setSearchResults(data || []);
+      setShowSearchResults(true);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [patientSearch]);
 
   const loadData = async () => {
     if (!effectiveUserId) return;
@@ -104,11 +124,27 @@ export default function DoctorDashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-2">
         <h1 className="text-2xl font-bold">Doctor Dashboard</h1>
-        <Badge variant="outline" className="gap-1">
-          <Calendar className="w-3 h-3" /> {format(new Date(), 'dd/MM/yyyy')}
-        </Badge>
+        <div className="flex items-center gap-2">
+          <div className="relative" ref={searchRef}>
+            <Search className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
+            <Input className="pl-8 h-8 w-52 text-xs" placeholder="Search patients..." value={patientSearch}
+              onChange={e => setPatientSearch(e.target.value)} onFocus={() => searchResults.length > 0 && setShowSearchResults(true)} onBlur={() => setTimeout(() => setShowSearchResults(false), 200)} />
+            {showSearchResults && searchResults.length > 0 && (
+              <div className="absolute z-50 w-full mt-1 max-h-48 overflow-y-auto border rounded bg-popover shadow-md">
+                {searchResults.map(p => (
+                  <button key={p.id} className="w-full text-left text-xs p-2 hover:bg-muted" onClick={() => { navigate(`/patient/${p.id}`); setPatientSearch(''); setShowSearchResults(false); }}>
+                    {p.patient_name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <Badge variant="outline" className="gap-1">
+            <Calendar className="w-3 h-3" /> {format(new Date(), 'dd/MM/yyyy')}
+          </Badge>
+        </div>
       </div>
 
       {/* Summary Cards */}
@@ -162,7 +198,7 @@ export default function DoctorDashboard() {
                   <div className="flex items-center gap-3">
                     <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                     <div>
-                      <p className="font-medium text-sm">{patients[appt.patient_id] || 'Unknown'}</p>
+                      <p className="font-medium text-sm cursor-pointer hover:text-primary hover:underline" onClick={() => navigate(`/patient/${appt.patient_id}`)}>{patients[appt.patient_id] || 'Unknown'}</p>
                       <p className="text-xs text-muted-foreground">
                         Checked in {appt.checked_in_at ? formatDateTime(appt.checked_in_at) : ''} • {appt.type} • {appt.room ? `Room ${appt.room}` : 'No room'}
                       </p>
@@ -198,7 +234,7 @@ export default function DoctorDashboard() {
                       <p className="text-[10px] text-muted-foreground">{appt.duration_minutes}min</p>
                     </div>
                     <div>
-                      <p className="text-sm font-medium">{patients[appt.patient_id] || 'Unknown'}</p>
+                      <p className="text-sm font-medium cursor-pointer hover:text-primary hover:underline" onClick={() => navigate(`/patient/${appt.patient_id}`)}>{patients[appt.patient_id] || 'Unknown'}</p>
                       <p className="text-xs text-muted-foreground capitalize">{appt.type}{appt.room ? ` • Room ${appt.room}` : ''}</p>
                     </div>
                   </div>

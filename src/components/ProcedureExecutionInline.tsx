@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -48,11 +48,11 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
   const navigate = useNavigate();
   const [procedures, setProcedures] = useState<ProcedureRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const initialLoadDone = useRef(false);
   const [completionNotes, setCompletionNotes] = useState<Record<string, string>>({});
 
-  useEffect(() => { loadProcedures(); }, [patientId]);
-
-  const loadProcedures = async () => {
+  const loadProcedures = useCallback(async () => {
+    if (!initialLoadDone.current) setLoading(true);
     const { data } = await supabase.from('procedure_records')
       .select('*')
       .eq('patient_id', patientId)
@@ -80,7 +80,10 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
       })));
     }
     setLoading(false);
-  };
+    initialLoadDone.current = true;
+  }, [patientId]);
+
+  useEffect(() => { loadProcedures(); }, [loadProcedures]);
 
   const startProcedure = async (id: string) => {
     if (!user) return;

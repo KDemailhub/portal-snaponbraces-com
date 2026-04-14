@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -62,6 +62,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
   const { isAdmin } = useRole();
   const [findings, setFindings] = useState<Finding[]>([]);
   const [loading, setLoading] = useState(true);
+  const initialLoadDone = useRef(false);
   const [showForm, setShowForm] = useState(false);
   const [selectedFindingIds, setSelectedFindingIds] = useState<string[]>([]);
 
@@ -79,12 +80,8 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
   const [showDeciduous, setShowDeciduous] = useState(false);
   const [lastClicked, setLastClicked] = useState<string | null>(null);
 
-  useEffect(() => { loadFindings(); loadCodes(); }, [patientId]);
-
-  // Teeth from all saved findings — for amber highlighting
-  const existingFindingTeeth = new Set(findings.flatMap(f => f.tooth_numbers || []));
-
-  const loadFindings = async () => {
+  const loadFindings = useCallback(async () => {
+    if (!initialLoadDone.current) setLoading(true);
     const { data } = await supabase.from('clinical_findings')
       .select('*')
       .eq('patient_id', patientId)
@@ -102,7 +99,13 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
       onFindingsChange?.(enriched);
     }
     setLoading(false);
-  };
+    initialLoadDone.current = true;
+  }, [patientId]);
+
+  useEffect(() => { loadFindings(); loadCodes(); }, [patientId, loadFindings]);
+
+  // Teeth from all saved findings — for amber highlighting
+  const existingFindingTeeth = new Set(findings.flatMap(f => f.tooth_numbers || []));
 
   const loadCodes = async () => {
     const { data } = await supabase.from('clinical_codes').select('id, code, description, is_common').eq('category', 'icd10').order('code');
@@ -346,7 +349,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
         )}
 
         {/* Findings Ledger */}
-        {loading ? (
+        {loading && !initialLoadDone.current ? (
           <p className="text-xs text-muted-foreground animate-pulse">Loading findings...</p>
         ) : findings.length === 0 ? (
           <p className="text-xs text-muted-foreground text-center py-4">No clinical findings recorded. Add findings from examination.</p>

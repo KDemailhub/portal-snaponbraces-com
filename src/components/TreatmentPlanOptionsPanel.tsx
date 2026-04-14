@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -66,6 +66,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
   const { isAdmin } = useRole();
   const [options, setOptions] = useState<PlanOption[]>([]);
   const [loading, setLoading] = useState(true);
+  const initialLoadDone = useRef(false);
   const [showForm, setShowForm] = useState(false);
   const [presets, setPresets] = useState<PresetOption[]>([]);
 
@@ -74,22 +75,8 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
   const [procedures, setProcedures] = useState<ProcedureItem[]>([{ procedure_name: '', code: '', tooth_numbers: [], fee: 0, units: 1 }]);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => { loadOptions(); loadPresets(); }, [patientId]);
-
-  // Auto-show form when triggered from findings
-  useEffect(() => {
-    if (autoShowForm && findingIds.length > 0) {
-      setShowForm(true);
-      // Pre-populate teeth from selected findings
-      const selectedFindings = findings.filter(f => findingIds.includes(f.id));
-      const allTeeth = [...new Set(selectedFindings.flatMap(f => f.tooth_numbers || []))];
-      if (allTeeth.length > 0 && procedures.length === 1 && !procedures[0].procedure_name) {
-        setProcedures([{ procedure_name: '', code: '', tooth_numbers: allTeeth, fee: 0, units: 1 }]);
-      }
-    }
-  }, [autoShowForm, findingIds]);
-
-  const loadOptions = async () => {
+  const loadOptions = useCallback(async () => {
+    if (!initialLoadDone.current) setLoading(true);
     const { data } = await supabase.from('treatment_plan_options')
       .select('*')
       .eq('patient_id', patientId)
@@ -109,7 +96,22 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
       })));
     }
     setLoading(false);
-  };
+    initialLoadDone.current = true;
+  }, [patientId]);
+
+  useEffect(() => { loadOptions(); loadPresets(); }, [patientId, loadOptions]);
+
+  // Auto-show form when triggered from findings
+  useEffect(() => {
+    if (autoShowForm && findingIds.length > 0) {
+      setShowForm(true);
+      const selectedFindings = findings.filter(f => findingIds.includes(f.id));
+      const allTeeth = [...new Set(selectedFindings.flatMap(f => f.tooth_numbers || []))];
+      if (allTeeth.length > 0 && procedures.length === 1 && !procedures[0].procedure_name) {
+        setProcedures([{ procedure_name: '', code: '', tooth_numbers: allTeeth, fee: 0, units: 1 }]);
+      }
+    }
+  }, [autoShowForm, findingIds]);
 
   const loadPresets = async () => {
     const { data } = await supabase.from('presets').select('id, name, description, unit_price, unit').eq('type', 'fee').order('name');

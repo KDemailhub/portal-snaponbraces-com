@@ -69,11 +69,14 @@ export default function AppointmentCalendar() {
   const [checkInDialogOpen, setCheckInDialogOpen] = useState(false);
   const [checkInAppt, setCheckInAppt] = useState<Appointment | null>(null);
   const [checkInDoctorId, setCheckInDoctorId] = useState('');
+  const [checkInDoctorSearch, setCheckInDoctorSearch] = useState('');
   const [checkInSaving, setCheckInSaving] = useState(false);
 
   // New appointment form
   const [formPatientId, setFormPatientId] = useState('');
+  const [formPatientSearch, setFormPatientSearch] = useState('');
   const [formProviderId, setFormProviderId] = useState('');
+  const [formProviderSearch, setFormProviderSearch] = useState('');
   const [formDate, setFormDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [formStartTime, setFormStartTime] = useState('09:00');
   const [formDuration, setFormDuration] = useState('30');
@@ -125,6 +128,19 @@ export default function AppointmentCalendar() {
     }));
     setDoctors(doctorList);
   };
+
+  // Filtered lists for searchable comboboxes
+  const filteredPatients = formPatientSearch.length >= 1
+    ? patients.filter(p => p.patient_name.toLowerCase().includes(formPatientSearch.toLowerCase())).slice(0, 20)
+    : patients.slice(0, 20);
+
+  const filteredDoctorsForForm = formProviderSearch.length >= 1
+    ? doctors.filter(d => d.display_name.toLowerCase().includes(formProviderSearch.toLowerCase()))
+    : doctors;
+
+  const filteredDoctorsForCheckIn = checkInDoctorSearch.length >= 1
+    ? doctors.filter(d => d.display_name.toLowerCase().includes(checkInDoctorSearch.toLowerCase()))
+    : doctors;
 
   const weekDays = useMemo(() => {
     if (viewMode === 'month') return [];
@@ -337,7 +353,7 @@ export default function AppointmentCalendar() {
                   <div className="flex items-center gap-2">
                     <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                     <div>
-                      <p className="text-sm font-medium">{getPatientName(appt.patient_id)}</p>
+                      <p className="text-sm font-medium cursor-pointer hover:text-primary hover:underline" onClick={() => navigate(`/patient/${appt.patient_id}`)}>{getPatientName(appt.patient_id)}</p>
                       <p className="text-xs text-muted-foreground">{appt.type} • {appt.room ? `Room ${appt.room}` : 'No room'}</p>
                     </div>
                   </div>
@@ -406,7 +422,7 @@ export default function AppointmentCalendar() {
                         <span className="font-mono text-[10px]">{appt.start_time?.substring(0, 5)}</span>
                         <Badge className={`text-[9px] ${STATUS_COLORS[appt.status] || ''}`}>{appt.status}</Badge>
                       </div>
-                      <p className="font-medium truncate">{getPatientName(appt.patient_id)}</p>
+                      <p className="font-medium truncate cursor-pointer hover:text-primary hover:underline" onClick={(e) => { e.stopPropagation(); navigate(`/patient/${appt.patient_id}`); }}>{getPatientName(appt.patient_id)}</p>
                       <div className="flex items-center gap-1 flex-wrap">
                         <Badge variant="outline" className="text-[9px]">{appt.type}</Badge>
                         {appt.room && <span className="text-[10px] text-muted-foreground">Room: {appt.room}</span>}
@@ -458,7 +474,7 @@ export default function AppointmentCalendar() {
                 <div className="flex items-center gap-3">
                   <span className="font-mono">{a.start_time?.substring(0, 5)}</span>
                   <div>
-                    <p className="font-medium">{getPatientName(a.patient_id)}</p>
+                    <p className="font-medium cursor-pointer hover:text-primary hover:underline" onClick={() => navigate(`/patient/${a.patient_id}`)}>{getPatientName(a.patient_id)}</p>
                     <p className="text-muted-foreground capitalize">{a.type} • {a.duration_minutes}min{a.provider_name ? ` • ${a.provider_name}` : ''}</p>
                   </div>
                 </div>
@@ -492,21 +508,25 @@ export default function AppointmentCalendar() {
                 </p>
                 {checkInAppt.room && <p className="text-xs text-muted-foreground">Room: {checkInAppt.room}</p>}
               </div>
-              <div className="space-y-1">
+              <div className="space-y-1 relative">
                 <Label className="text-xs">Assign Doctor</Label>
-                <Select value={checkInDoctorId} onValueChange={setCheckInDoctorId}>
-                  <SelectTrigger className="h-8 text-xs">
-                    <SelectValue placeholder="Select doctor..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {doctors.map(d => (
-                      <SelectItem key={d.user_id} value={d.user_id}>
+                <div className="relative">
+                  <Search className="absolute left-2 top-2 h-3 w-3 text-muted-foreground" />
+                  <Input className="pl-7 h-8 text-xs" placeholder="Search doctors..." value={checkInDoctorSearch} onChange={e => { setCheckInDoctorSearch(e.target.value); }} />
+                </div>
+                {checkInDoctorId && (
+                  <Badge className="text-xs">{profiles[checkInDoctorId] || 'Unknown'} {checkInDoctorId === checkInAppt.provider_id ? '(Current)' : '(Reassigned)'}</Badge>
+                )}
+                {filteredDoctorsForCheckIn.length > 0 && checkInDoctorSearch.length > 0 && (
+                  <div className="absolute z-50 w-full mt-1 max-h-32 overflow-y-auto border rounded bg-popover shadow-md">
+                    {filteredDoctorsForCheckIn.map(d => (
+                      <button key={d.user_id} className="w-full text-left text-xs p-2 hover:bg-muted" onClick={() => { setCheckInDoctorId(d.user_id); setCheckInDoctorSearch(''); }}>
                         {d.display_name} {d.user_id === checkInAppt.provider_id ? '(Current)' : ''}
-                      </SelectItem>
+                      </button>
                     ))}
-                  </SelectContent>
-                </Select>
-                {checkInDoctorId !== checkInAppt.provider_id && (
+                  </div>
+                )}
+                {checkInDoctorId !== checkInAppt.provider_id && checkInDoctorId && (
                   <p className="text-[10px] text-amber-600">⚠ Doctor will be reassigned from {profiles[checkInAppt.provider_id] || 'Unknown'}</p>
                 )}
               </div>
@@ -527,23 +547,55 @@ export default function AppointmentCalendar() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader><DialogTitle>New Appointment</DialogTitle></DialogHeader>
           <div className="space-y-3">
-            <div className="space-y-1">
+            <div className="space-y-1 relative">
               <Label className="text-xs">Patient</Label>
-              <Select value={formPatientId} onValueChange={setFormPatientId}>
-                <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select patient" /></SelectTrigger>
-                <SelectContent>
-                  {patients.map(p => <SelectItem key={p.id} value={p.id}>{p.patient_name}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              {formPatientId ? (
+                <div className="flex items-center gap-2">
+                  <Badge className="text-xs">{getPatientName(formPatientId)}</Badge>
+                  <Button variant="ghost" size="sm" className="h-5 text-[9px] px-1" onClick={() => { setFormPatientId(''); setFormPatientSearch(''); }}>Change</Button>
+                </div>
+              ) : (
+                <>
+                  <div className="relative">
+                    <Search className="absolute left-2 top-2 h-3 w-3 text-muted-foreground" />
+                    <Input className="pl-7 h-8 text-xs" placeholder="Search patients..." value={formPatientSearch} onChange={e => setFormPatientSearch(e.target.value)} autoFocus />
+                  </div>
+                  {filteredPatients.length > 0 && (
+                    <div className="absolute z-50 w-full mt-1 max-h-40 overflow-y-auto border rounded bg-popover shadow-md">
+                      {filteredPatients.map(p => (
+                        <button key={p.id} className="w-full text-left text-xs p-2 hover:bg-muted" onClick={() => { setFormPatientId(p.id); setFormPatientSearch(''); }}>
+                          {p.patient_name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
             </div>
-            <div className="space-y-1">
+            <div className="space-y-1 relative">
               <Label className="text-xs">Doctor</Label>
-              <Select value={formProviderId} onValueChange={setFormProviderId}>
-                <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select doctor (defaults to you)" /></SelectTrigger>
-                <SelectContent>
-                  {doctors.map(d => <SelectItem key={d.user_id} value={d.user_id}>{d.display_name}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              {formProviderId ? (
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline" className="text-xs">{profiles[formProviderId] || 'Unknown'}</Badge>
+                  <Button variant="ghost" size="sm" className="h-5 text-[9px] px-1" onClick={() => { setFormProviderId(''); setFormProviderSearch(''); }}>Change</Button>
+                </div>
+              ) : (
+                <>
+                  <div className="relative">
+                    <Search className="absolute left-2 top-2 h-3 w-3 text-muted-foreground" />
+                    <Input className="pl-7 h-8 text-xs" placeholder="Search doctors..." value={formProviderSearch} onChange={e => setFormProviderSearch(e.target.value)} />
+                  </div>
+                  {filteredDoctorsForForm.length > 0 && formProviderSearch.length > 0 && (
+                    <div className="absolute z-50 w-full mt-1 max-h-32 overflow-y-auto border rounded bg-popover shadow-md">
+                      {filteredDoctorsForForm.map(d => (
+                        <button key={d.user_id} className="w-full text-left text-xs p-2 hover:bg-muted" onClick={() => { setFormProviderId(d.user_id); setFormProviderSearch(''); }}>
+                          {d.display_name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
             </div>
             <div className="grid grid-cols-3 gap-2">
               <div className="space-y-1">
