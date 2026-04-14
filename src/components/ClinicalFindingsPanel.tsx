@@ -349,7 +349,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
         )}
 
         {/* Findings Ledger */}
-        {loading ? (
+        {loading && !initialLoadDone.current ? (
           <p className="text-xs text-muted-foreground animate-pulse">Loading findings...</p>
         ) : findings.length === 0 ? (
           <p className="text-xs text-muted-foreground text-center py-4">No clinical findings recorded. Add findings from examination.</p>
