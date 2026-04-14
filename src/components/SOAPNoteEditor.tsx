@@ -10,6 +10,7 @@ import ICD10Picker from './ICD10Picker';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
+import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 
 interface SOAPNoteEditorProps {
   patientId: string;
@@ -21,6 +22,7 @@ interface SOAPNoteEditorProps {
 
 export default function SOAPNoteEditor({ patientId, appointmentId, existingNote, onSaved, readOnly }: SOAPNoteEditorProps) {
   const { user } = useAuth();
+  const { effectiveUserId } = useEffectiveUser();
   const [subjective, setSubjective] = useState(existingNote?.subjective || '');
   const [objective, setObjective] = useState(existingNote?.objective || '');
   const [assessment, setAssessment] = useState(existingNote?.assessment || '');
@@ -33,9 +35,10 @@ export default function SOAPNoteEditor({ patientId, appointmentId, existingNote,
   const save = async () => {
     if (!user) return;
     setSaving(true);
+    const providerId = effectiveUserId || user.id;
     const payload = {
       patient_id: patientId,
-      provider_id: user.id,
+      provider_id: providerId,
       appointment_id: appointmentId || null,
       note_type: 'soap',
       subjective, objective, assessment, plan_text: planText,
@@ -144,14 +147,15 @@ export default function SOAPNoteEditor({ patientId, appointmentId, existingNote,
             {(assessment || icd10Codes.length > 0) && (
               <Button size="sm" variant="outline" onClick={async () => {
                 if (!user) return;
+                const providerId = effectiveUserId || user.id;
                 const { error } = await supabase.from('clinical_findings').insert({
                   patient_id: patientId,
-                  provider_id: user.id,
+                  provider_id: providerId,
                   finding_description: assessment || null,
                   icd10_codes: icd10Codes,
                   severity: 'moderate',
                   status: 'active',
-                  created_by: user.id,
+                  created_by: providerId,
                 });
                 if (error) toast.error('Failed to save finding');
                 else toast.success('Finding saved from SOAP note');

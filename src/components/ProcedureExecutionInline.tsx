@@ -6,6 +6,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Play, CheckCircle, Clock, DollarSign, Receipt, Syringe } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useRole } from '@/hooks/useRole';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
@@ -42,6 +43,7 @@ interface ProcedureExecutionInlineProps {
 
 export default function ProcedureExecutionInline({ patientId, patientName, onBillingUpdate, embedded }: ProcedureExecutionInlineProps) {
   const { user } = useAuth();
+  const { effectiveUserId } = useEffectiveUser();
   const { isAdmin, isReceptionist, isAccounts } = useRole();
   const navigate = useNavigate();
   const [procedures, setProcedures] = useState<ProcedureRecord[]>([]);
@@ -82,8 +84,9 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
 
   const startProcedure = async (id: string) => {
     if (!user) return;
+    const providerId = effectiveUserId || user.id;
     await supabase.from('procedure_records').update({
-      status: 'in_progress', start_time: new Date().toISOString(), provider_id: user.id
+      status: 'in_progress', start_time: new Date().toISOString(), provider_id: providerId
     }).eq('id', id);
     await supabase.from('edit_history').insert({
       entity_type: 'procedure', entity_id: id, field_name: 'status',
@@ -102,10 +105,11 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
 
   const completeProcedure = async (id: string) => {
     if (!user) return;
+    const providerId = effectiveUserId || user.id;
     const notes = completionNotes[id]?.trim() || null;
     await supabase.from('procedure_records').update({
       status: 'completed', end_time: new Date().toISOString(),
-      completed_by: user.id, completed_at: new Date().toISOString(),
+      completed_by: providerId, completed_at: new Date().toISOString(),
       billing_status: 'unbilled', notes
     }).eq('id', id);
     await supabase.from('edit_history').insert({

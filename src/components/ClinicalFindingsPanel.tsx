@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Plus, Search, X, Trash2, Eye } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useRole } from '@/hooks/useRole';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
@@ -57,6 +58,7 @@ interface ClinicalFindingsPanelProps {
 
 export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onCreatePlanFromFindings, embedded, externalSelectedTeeth, onExternalTeethChange }: ClinicalFindingsPanelProps) {
   const { user } = useAuth();
+  const { effectiveUserId } = useEffectiveUser();
   const { isAdmin } = useRole();
   const [findings, setFindings] = useState<Finding[]>([]);
   const [loading, setLoading] = useState(true);
@@ -146,15 +148,16 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
     if (!user) return;
     if (!description.trim() && selectedCodes.length === 0) { toast.error('Add a description or ICD-10 code'); return; }
     setSaving(true);
+    const providerId = effectiveUserId || user.id;
     const payload = {
       patient_id: patientId,
-      provider_id: user.id,
+      provider_id: providerId,
       tooth_numbers: selectedTeeth,
       finding_description: description.trim() || null,
       icd10_codes: selectedCodes,
       severity,
       status: 'active',
-      created_by: user.id,
+      created_by: providerId,
     };
     const { error } = await supabase.from('clinical_findings').insert(payload).select().single();
     if (error) toast.error('Failed to save finding');
