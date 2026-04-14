@@ -72,7 +72,7 @@ export default function Sidebar({ patients, phases, plans, caseRequests, onClose
     { to: '/messages', icon: MessageSquare, label: 'Messages', show: true },
     { to: '/notifications', icon: Bell, label: 'Notifications', show: true },
     { to: '/profile', icon: User, label: 'My Profile', show: true },
-    { to: '/assets', icon: FolderOpen, label: 'Global Assets', show: !isPatient && (isAdmin || isDesigner || isCoordinator) },
+    { to: '/assets', icon: FolderOpen, label: 'Global Assets', show: !isPatient && !isDentist && (isAdmin || isDesigner || isCoordinator) },
     { to: '/crm', icon: Contact, label: 'CRM Hub', show: !isPatient && (isAdmin || isSales || isCustomerAgent || isCoordinator) },
     { to: '/audit-logs', icon: History, label: 'Activity Logs', show: !isPatient && (isAdmin || isStaff) },
   ];

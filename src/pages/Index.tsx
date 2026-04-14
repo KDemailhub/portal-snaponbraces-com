@@ -52,7 +52,12 @@ const Index = () => {
     return <PatientPortal />;
   }
 
-  // Clients (lab, clinic, doctor, user) see ClientDashboard
+  // Doctor role sees DoctorDashboard
+  if (isDoctor) {
+    return <DoctorDashboard />;
+  }
+
+  // Clients (lab, clinic, user) see ClientDashboard
   if (isClient) {
     return <ClientDashboard />;
   }

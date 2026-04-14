@@ -172,7 +172,7 @@ export default function PatientDetail() {
   const [newRemarkText, setNewRemarkText] = useState<Record<string, string>>({});
   const [editingPhase, setEditingPhase] = useState<string | null>(null);
   const [editPhaseName, setEditPhaseName] = useState('');
-  const [activeTab, setActiveTab] = useState('workbench');
+  const [activeTab, setActiveTab] = useState(isDoctor ? 'medical' : 'workbench');
   const [activePhaseId, setActivePhaseId] = useState<string>('');
   const [activePlanId, setActivePlanId] = useState<string>('');
   const [planSubTab, setPlanSubTab] = useState<string>('details');
@@ -766,7 +766,7 @@ export default function PatientDetail() {
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <div className="overflow-x-auto mb-6" style={{ scrollSnapType: 'x mandatory' }}>
             <TabsList className="inline-flex w-auto min-w-full md:w-auto">
-              {(isAdmin || isDoctor || isCoordinator) && (
+              {(isAdmin || isCoordinator) && (
                 <TabsTrigger value="workbench" className="gap-1.5 text-xs sm:text-sm scroll-snap-align-start">
                   <FileText className="w-3 h-3 sm:w-4 sm:h-4" /> Workbench
                 </TabsTrigger>
@@ -783,7 +783,7 @@ export default function PatientDetail() {
               )}
               {(isAdmin || isDoctor || isCoordinator || isPatient) && (
                 <TabsTrigger value="procedures" className="gap-1.5 text-xs sm:text-sm">
-                  <Syringe className="w-3 h-3 sm:w-4 sm:h-4" /> Procedures
+                  <Syringe className="w-3 h-3 sm:w-4 sm:h-4" /> Clinical
                 </TabsTrigger>
               )}
               {(isAdmin || isDoctor || isCoordinator || isDesigner) && (
@@ -791,7 +791,7 @@ export default function PatientDetail() {
                   <ImageIcon className="w-3 h-3 sm:w-4 sm:h-4" /> Assets
                 </TabsTrigger>
               )}
-              {(isAdmin || isDoctor || isCoordinator) && (
+              {(isAdmin || isCoordinator) && (
                 <TabsTrigger value="communication" className="gap-1.5 text-xs sm:text-sm">
                   <MessageSquare className="w-3 h-3 sm:w-4 sm:h-4" /> Chat
                 </TabsTrigger>
@@ -811,9 +811,14 @@ export default function PatientDetail() {
                   <History className="w-3 h-3 sm:w-4 sm:h-4" /> Timeline
                 </TabsTrigger>
               )}
-              {(isAdmin || isReceptionist || isCoordinator || isAccounts || isPatient) && (
+              {(isAdmin || isDoctor || isReceptionist || isCoordinator || isAccounts || isPatient) && (
                 <TabsTrigger value="billing" className="gap-1.5 text-xs sm:text-sm">
                   <CreditCard className="w-3 h-3 sm:w-4 sm:h-4" /> Billing
+                </TabsTrigger>
+              )}
+              {isDoctor && (
+                <TabsTrigger value="appointments" className="gap-1.5 text-xs sm:text-sm">
+                  <CalendarDays className="w-3 h-3 sm:w-4 sm:h-4" /> Appointments
                 </TabsTrigger>
               )}
             </TabsList>
