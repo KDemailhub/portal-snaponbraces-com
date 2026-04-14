@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
@@ -39,6 +40,7 @@ const STATUS_COLORS: Record<string, string> = {
 
 export default function DoctorDashboard() {
   const { user } = useAuth();
+  const { effectiveUserId } = useEffectiveUser();
   const navigate = useNavigate();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [patients, setPatients] = useState<Record<string, string>>({});
@@ -49,28 +51,27 @@ export default function DoctorDashboard() {
   const today = format(new Date(), 'yyyy-MM-dd');
 
   useEffect(() => {
-    if (user) {
+    if (effectiveUserId) {
       loadData();
-      // Realtime for live waiting room
       const channel = supabase
         .channel('doctor-appointments-rt')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'appointments' }, () => loadData())
         .subscribe();
       return () => { supabase.removeChannel(channel); };
     }
-  }, [user?.id]);
+  }, [effectiveUserId]);
 
   const loadData = async () => {
-    if (!user) return;
+    if (!effectiveUserId) return;
     const [apptRes, ptsRes, procRes, consentsRes, tasksRes] = await Promise.all([
       supabase.from('appointments').select('*')
         .eq('appointment_date', today)
-        .eq('provider_id', user.id)
+        .eq('provider_id', effectiveUserId)
         .eq('is_deleted', false)
         .order('start_time'),
       supabase.from('patients').select('id, patient_name'),
       supabase.from('procedure_records').select('id, patient_id, procedure_name, status, completed_at')
-        .eq('provider_id', user.id)
+        .eq('provider_id', effectiveUserId)
         .eq('is_deleted', false)
         .order('created_at', { ascending: false })
         .limit(5),
@@ -78,7 +79,7 @@ export default function DoctorDashboard() {
         .eq('status', 'draft')
         .eq('is_deleted', false),
       supabase.from('tasks').select('id', { count: 'exact' })
-        .eq('assigned_to', user.id)
+        .eq('assigned_to', effectiveUserId)
         .eq('status', 'pending'),
     ]);
 
