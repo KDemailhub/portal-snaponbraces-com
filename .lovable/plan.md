@@ -1,76 +1,91 @@
 
 
-# Impersonation Fix + Clinical/Design/Production Module Hardening
+# Clinical Flickering Fix + Live Search + Patient Navigation + Module Polish
 
-## Root Cause: Why Impersonated Doctor Can't See Patients
+## Problems Found
 
-When admin impersonates a doctor:
-1. `useRole()` returns `isDoctor=true`, `isAdmin=false` — correct
-2. **RLS still uses `auth.uid()` = admin's real ID** — so raw Supabase queries return all data (admin RLS passes)
-3. But **client-side filtering** in `Layout.tsx` line 73-76 now checks `isAdmin` (false) and calls `checkAccess()` using the impersonated user's assignments
-4. If that doctor user has no `user_assignments` rows → zero patients shown
-5. `DoctorDashboard.tsx` queries `provider_id = user.id` where `user.id` is the admin's real ID, not the impersonated doctor's ID → zero appointments match
+### 1. Flickering in Clinical Workflow Panel
+The `ClinicalWorkflowPanel` sub-tabs (Findings, Plans, Execution) flicker because:
+- `ClinicalFindingsPanel` sets `loading=true` on mount, causing a flash each time the tab switches
+- `loadProcedures()` and `loadConsents()` in `ClinicalWorkflowPanel` both call `setProcedures(data || [])` which resets data on every effect run, triggering re-renders of the dental chart's `toothInfoMap`
+- Each sub-panel independently fetches data on mount with no caching — switching tabs triggers full re-fetches
+- **Fix**: Add `useRef` flags to prevent loading flicker on re-mount, use `useCallback` for stable references, and only show skeleton on initial load (not subsequent loads)
 
-**Fix**: Create a centralized `useEffectiveUser()` hook that returns the correct user ID for queries. All components that filter by user ID must use it.
+### 2. No patient navigation from appointment cards
+Clicking a patient name in the appointment calendar does nothing. Doctors cannot navigate to patient records from appointments.
+- **Fix**: Make patient names clickable links to `/patient/:id` across the calendar
+
+### 3. No live search dropdown in appointment creation
+Patient and doctor selects in the "New Appointment" dialog use a static `<Select>` dropdown — no search/filter. With many patients this is unusable.
+- **Fix**: Replace with a searchable combobox (Input + filtered dropdown) for patient and doctor selection in appointment creation dialog, check-in dialog, and anywhere else requiring entity selection
+
+### 4. Doctor cannot search patients
+No patient search on Doctor Dashboard or in the clinical module header.
+- **Fix**: Add a patient search bar to `DoctorDashboard` that searches accessible patients and navigates to their record
+
+### 5. No appointment creation from patient context
+Doctors need to set appointments from within the patient view (Appointments sub-tab), auto-populating patient details.
+- **Fix**: Add a "New Appointment" button in the PatientDetail Appointments tab that pre-fills the patient
 
 ## Plan
 
-### 1. Create `useEffectiveUser` hook
-New file: `src/hooks/useEffectiveUser.tsx`
-- Returns `{ effectiveUserId, effectiveRole, isImpersonating, realUserId }`
-- When impersonating: `effectiveUserId = impersonatedUserId`
-- When not: `effectiveUserId = user.id`
-- Single source of truth — replaces scattered `user.id` references
+### Step 1: Fix Clinical Flickering
+**Files**: `ClinicalFindingsPanel.tsx`, `TreatmentPlanOptionsPanel.tsx`, `ProcedureExecutionInline.tsx`, `ClinicalWorkflowPanel.tsx`
+- Add `initialLoadDone` ref to each panel — only show loading skeleton on first load
+- Use `useCallback` for data load functions to prevent re-creation
+- In `ClinicalWorkflowPanel`, memoize `loadProcedures` and `loadConsents` with `useCallback`
+- Keep data in state during re-fetches (don't reset to empty array before fetch completes)
 
-### 2. Fix Layout.tsx Patient Filtering for Impersonation
-- Import `useImpersonation`, pass `effectiveUserId` to `getUserAssignments` and `checkAccess`
-- When impersonating a doctor, the sidebar correctly shows only that doctor's assigned patients
+### Step 2: Searchable Patient/Doctor Combobox
+**Files**: `AppointmentCalendar.tsx`
+- Replace `<Select>` for patient with a filterable input + dropdown:
+  - Input field with `onChange` filtering the patient list
+  - Dropdown shows filtered results (max 20)
+  - Click to select, shows selected patient name
+- Same pattern for doctor dropdown
+- Apply to both "New Appointment" and "Check-In" dialogs
 
-### 3. Fix DoctorDashboard.tsx
-- Use `effectiveUserId` for `provider_id` filter on appointments and procedures
-- Ensures waiting room shows the impersonated doctor's appointments, not admin's
+### Step 3: Patient Navigation from Appointments
+**Files**: `AppointmentCalendar.tsx`, `DoctorDashboard.tsx`
+- Make patient names in calendar cards clickable → `navigate(/patient/:id)`
+- In the Today's Appointments list, patient name links to patient detail
+- In Doctor Dashboard, patient names in waiting room and schedule link to patient detail
 
-### 4. Fix ClinicalFindingsPanel + ProcedureExecutionInline + TreatmentPlanOptionsPanel
-- Use `effectiveUserId` when setting `provider_id` on new records
-- This ensures findings/procedures are attributed to the correct provider during impersonation
+### Step 4: Doctor Patient Search
+**Files**: `DoctorDashboard.tsx`
+- Add a search bar at the top of DoctorDashboard
+- Queries `patients` table filtered by `can_access_patient` (RLS handles this)
+- Shows dropdown with matching patients → click navigates to `/patient/:id`
 
-### 5. Clinical Module Improvements
-- **Treatment plan options**: Add ability to un-finalize a plan (admin/provider only) with audit log + notification
-- **Consent form ↔ Procedure link**: Show linked procedure name on consent cards
-- **Procedure ↔ Finding link**: Show linked finding description on procedure cards for traceability
-- **Clinical summary card**: Add a read-only summary at the top of the Clinical tab showing: total findings count, planned/in-progress/completed procedure counts, pending consents
+### Step 5: Appointment from Patient Detail
+**Files**: `PatientDetail.tsx`
+- In the Appointments sub-tab (`PatientAppointmentsTab`), add "New Appointment" button
+- Opens a simplified dialog pre-filled with `patientId` and `patientName`
+- Doctor and date/time/type fields only — no patient picker needed
 
-### 6. Design Module (Workbench) Improvements
-- **Phase status badges**: Show visual status (active/completed/archived) on phase accordion headers
-- **Plan version history**: Show edit history count badge on each plan card
-- **Quick-add section buttons**: Add floating "+" buttons for common section types (Image, IPR, Movement Chart)
+### Step 6: Apply Searchable Pattern Across Modules
+**Files**: `Billing.tsx`, `BillingList.tsx`, `ExpensesList.tsx`, `ReceiptsList.tsx`
+- Ensure all patient/entity dropdowns that could have many items use the searchable combobox pattern
+- Verify invoice creation patient picker is searchable
 
-### 7. Production Module Improvements
-- **Job ↔ Patient link badge**: Clickable patient name badge on production job cards that navigates to PatientDetail
-- **Stage time tracking**: Show elapsed time in current stage on pipeline cards
-- **Overdue highlight**: Red border on jobs past their `expected_ship_date`
-
-## Files to Create/Modify
+## Files to Modify
 
 | File | Action |
 |---|---|
-| `src/hooks/useEffectiveUser.tsx` | New: centralized effective user ID hook |
-| `src/components/Layout.tsx` | Use effectiveUserId for assignments + checkAccess |
-| `src/pages/DoctorDashboard.tsx` | Use effectiveUserId for provider queries |
-| `src/components/ClinicalFindingsPanel.tsx` | Use effectiveUserId for provider_id |
-| `src/components/ProcedureExecutionInline.tsx` | Use effectiveUserId for provider_id |
-| `src/components/TreatmentPlanOptionsPanel.tsx` | Use effectiveUserId + add un-finalize, clinical summary |
-| `src/components/ClinicalWorkflowPanel.tsx` | Add clinical summary card at top |
-| `src/pages/ProductionDashboard.tsx` | Add overdue highlight + elapsed time |
-| `src/pages/ProductionPipeline.tsx` | Add stage time display |
-| `src/components/SOAPNoteEditor.tsx` | Use effectiveUserId for provider_id |
-| `src/pages/AppointmentCalendar.tsx` | Use effectiveUserId for waiting room filter |
+| `src/components/ClinicalFindingsPanel.tsx` | Fix flickering: initial load flag, stable callbacks |
+| `src/components/TreatmentPlanOptionsPanel.tsx` | Fix flickering: same pattern |
+| `src/components/ProcedureExecutionInline.tsx` | Fix flickering: same pattern |
+| `src/components/ClinicalWorkflowPanel.tsx` | Memoize data loaders, prevent chart re-render flash |
+| `src/pages/AppointmentCalendar.tsx` | Searchable patient/doctor combobox, clickable patient names |
+| `src/pages/DoctorDashboard.tsx` | Patient search bar, clickable patient names |
+| `src/pages/PatientDetail.tsx` | Add appointment creation from Appointments tab |
+| `src/pages/Billing.tsx` | Verify searchable patient picker |
 
 ## Implementation Order
-1. Create `useEffectiveUser` hook
-2. Fix Layout + DoctorDashboard impersonation queries
-3. Fix all clinical components (findings, procedures, plans, SOAP)
-4. Clinical summary card + un-finalize plan
-5. Design module polish (phase badges, plan history)
-6. Production module polish (overdue, elapsed time)
+1. Fix clinical flickering (all 4 files)
+2. Searchable combobox in AppointmentCalendar
+3. Patient navigation links in calendar + doctor dashboard
+4. Doctor patient search on dashboard
+5. Appointment creation from PatientDetail
+6. Verify billing module searchable pickers
 
