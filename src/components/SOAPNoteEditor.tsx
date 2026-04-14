@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Save, Mic, Sparkles, Loader2 } from 'lucide-react';
+import { Save, Mic, Sparkles, Loader2, Play, Pause, Upload } from 'lucide-react';
 import ICD10Picker from './ICD10Picker';
+import AudioRecorder from './AudioRecorder';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
@@ -31,11 +32,50 @@ export default function SOAPNoteEditor({ patientId, appointmentId, existingNote,
   const [vitals, setVitals] = useState<any>(existingNote?.vitals || {});
   const [saving, setSaving] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
+  const [showRecorder, setShowRecorder] = useState(false);
+  const [voiceUrl, setVoiceUrl] = useState(existingNote?.voice_recording_url || '');
+  const [audioUploading, setAudioUploading] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const pendingBlobRef = useRef<Blob | null>(null);
+
+  const uploadAudio = async (blob: Blob): Promise<string | null> => {
+    setAudioUploading(true);
+    try {
+      const timestamp = Date.now();
+      const path = `clinical-audio/${patientId}/${timestamp}.webm`;
+      const { error } = await supabase.storage.from('case-files').upload(path, blob, {
+        contentType: 'audio/webm',
+        upsert: false,
+      });
+      if (error) throw error;
+      const { data: urlData } = supabase.storage.from('case-files').getPublicUrl(path);
+      return urlData.publicUrl;
+    } catch (err) {
+      console.error('Audio upload error:', err);
+      toast.error('Failed to upload audio recording');
+      return null;
+    } finally {
+      setAudioUploading(false);
+    }
+  };
 
   const save = async () => {
     if (!user) return;
     setSaving(true);
     const providerId = effectiveUserId || user.id;
+
+    // Upload pending audio blob if exists
+    let finalVoiceUrl = voiceUrl;
+    if (pendingBlobRef.current) {
+      const url = await uploadAudio(pendingBlobRef.current);
+      if (url) {
+        finalVoiceUrl = url;
+        setVoiceUrl(url);
+      }
+      pendingBlobRef.current = null;
+    }
+
     const payload = {
       patient_id: patientId,
       provider_id: providerId,
@@ -44,6 +84,7 @@ export default function SOAPNoteEditor({ patientId, appointmentId, existingNote,
       subjective, objective, assessment, plan_text: planText,
       icd10_codes: icd10Codes,
       vitals,
+      voice_recording_url: finalVoiceUrl || null,
       updated_at: new Date().toISOString(),
     };
     const { error } = existingNote?.id
@@ -72,20 +113,97 @@ export default function SOAPNoteEditor({ patientId, appointmentId, existingNote,
     setAiLoading(false);
   };
 
+  const handleRecorded = (blob: Blob, transcription: string) => {
+    pendingBlobRef.current = blob;
+    // Put transcription into subjective if empty, otherwise append
+    if (!subjective.trim()) {
+      setSubjective(transcription);
+    } else {
+      setSubjective(prev => prev + '\n\n' + transcription);
+    }
+    setShowRecorder(false);
+  };
+
+  const handleAIAnalysisFromRecorder = (analysis: any) => {
+    if (analysis.subjective) setSubjective(prev => prev ? prev + '\n' + analysis.subjective : analysis.subjective);
+    if (analysis.objective) setObjective(prev => prev ? prev + '\n' + analysis.objective : analysis.objective);
+    if (analysis.assessment) setAssessment(prev => prev ? prev + '\n' + analysis.assessment : analysis.assessment);
+    if (analysis.plan) setPlanText(prev => prev ? prev + '\n' + analysis.plan : analysis.plan);
+    if (analysis.icd10_codes?.length) {
+      const codes = analysis.icd10_codes.map((c: any) => typeof c === 'string' ? c : c.code);
+      setIcd10Codes(prev => [...new Set([...prev, ...codes])]);
+    }
+    setShowRecorder(false);
+    toast.success('AI extracted SOAP fields from recording');
+  };
+
+  const togglePlayback = () => {
+    if (!audioRef.current) return;
+    if (isPlaying) {
+      audioRef.current.pause();
+    } else {
+      audioRef.current.play();
+    }
+    setIsPlaying(!isPlaying);
+  };
+
   return (
     <Card>
       <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-sm">SOAP Note</CardTitle>
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <div className="flex items-center gap-2">
+            <CardTitle className="text-sm">SOAP Note</CardTitle>
+            {existingNote?.ai_generated && (
+              <Badge variant="secondary" className="text-[9px] gap-1"><Sparkles className="w-3 h-3" /> AI Transcribed</Badge>
+            )}
+          </div>
           {!readOnly && (
-            <Button size="sm" variant="outline" onClick={aiAnalyze} disabled={aiLoading} className="gap-1 text-xs">
-              {aiLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
-              AI Analyze
-            </Button>
+            <div className="flex gap-1">
+              <Button size="sm" variant="outline" onClick={() => setShowRecorder(!showRecorder)} className="gap-1 text-xs">
+                <Mic className="w-3 h-3" />
+                {showRecorder ? 'Hide Recorder' : 'Voice Record'}
+              </Button>
+              <Button size="sm" variant="outline" onClick={aiAnalyze} disabled={aiLoading} className="gap-1 text-xs">
+                {aiLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+                AI Analyze
+              </Button>
+            </div>
           )}
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
+        {/* Voice Recorder */}
+        {showRecorder && !readOnly && (
+          <AudioRecorder
+            onRecorded={handleRecorded}
+            onAIAnalysis={handleAIAnalysisFromRecorder}
+          />
+        )}
+
+        {/* Existing voice recording playback */}
+        {voiceUrl && (
+          <div className="flex items-center gap-2 p-2 rounded-md bg-muted/50 border">
+            <Button size="sm" variant="ghost" onClick={togglePlayback} className="h-7 w-7 p-0">
+              {isPlaying ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+            </Button>
+            <span className="text-xs text-muted-foreground">Voice recording attached</span>
+            <audio
+              ref={audioRef}
+              src={voiceUrl}
+              onEnded={() => setIsPlaying(false)}
+              className="hidden"
+            />
+          </div>
+        )}
+
+        {/* Pending audio indicator */}
+        {pendingBlobRef.current && !voiceUrl && (
+          <div className="flex items-center gap-2 p-2 rounded-md bg-primary/5 border border-primary/20">
+            <Upload className="w-3 h-3 text-primary" />
+            <span className="text-xs text-muted-foreground">Audio recording will be uploaded on save</span>
+          </div>
+        )}
+
         {/* Vitals */}
         <div>
           <Label className="text-xs font-medium mb-1 block">Vitals</Label>
@@ -140,9 +258,10 @@ export default function SOAPNoteEditor({ patientId, appointmentId, existingNote,
         </div>
 
         {!readOnly && (
-          <div className="flex gap-2">
-            <Button size="sm" onClick={save} disabled={saving}>
-              <Save className="w-3 h-3 mr-1" /> {saving ? 'Saving...' : 'Save Note'}
+          <div className="flex gap-2 flex-wrap">
+            <Button size="sm" onClick={save} disabled={saving || audioUploading}>
+              {audioUploading ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Save className="w-3 h-3 mr-1" />}
+              {audioUploading ? 'Uploading...' : saving ? 'Saving...' : 'Save Note'}
             </Button>
             {(assessment || icd10Codes.length > 0) && (
               <Button size="sm" variant="outline" onClick={async () => {

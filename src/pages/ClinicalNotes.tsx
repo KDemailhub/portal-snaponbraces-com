@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, Plus, FileText, Sparkles } from 'lucide-react';
+import { ArrowLeft, Plus, FileText, Sparkles, Volume2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
@@ -19,6 +19,7 @@ export default function ClinicalNotes() {
   const [selectedNote, setSelectedNote] = useState<any>(null);
   const [showNew, setShowNew] = useState(false);
   const [patientName, setPatientName] = useState('');
+  const [playingId, setPlayingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (patientId) loadNotes();
@@ -31,6 +32,28 @@ export default function ClinicalNotes() {
     const { data } = await supabase.from('clinical_notes').select('*')
       .eq('patient_id', patientId).order('created_at', { ascending: false });
     setNotes(data || []);
+  };
+
+  const handleInlinePlay = (e: React.MouseEvent, noteId: string, url: string) => {
+    e.stopPropagation();
+    if (playingId === noteId) {
+      // Stop
+      const audio = document.getElementById(`audio-${noteId}`) as HTMLAudioElement;
+      audio?.pause();
+      setPlayingId(null);
+    } else {
+      // Stop any previous
+      if (playingId) {
+        const prev = document.getElementById(`audio-${playingId}`) as HTMLAudioElement;
+        prev?.pause();
+      }
+      setPlayingId(noteId);
+      const audio = document.getElementById(`audio-${noteId}`) as HTMLAudioElement;
+      if (audio) {
+        audio.currentTime = 0;
+        audio.play();
+      }
+    }
   };
 
   return (
@@ -67,12 +90,31 @@ export default function ClinicalNotes() {
                     <FileText className="w-4 h-4 text-primary" />
                     <span className="text-sm font-medium capitalize">{note.note_type} Note</span>
                     {note.ai_generated && <Badge variant="secondary" className="text-[9px] gap-1"><Sparkles className="w-3 h-3" /> AI</Badge>}
+                    {note.voice_recording_url && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 w-6 p-0"
+                        onClick={(e) => handleInlinePlay(e, note.id, note.voice_recording_url)}
+                      >
+                        <Volume2 className={`w-3 h-3 ${playingId === note.id ? 'text-primary animate-pulse' : 'text-muted-foreground'}`} />
+                      </Button>
+                    )}
                   </div>
                   <span className="text-xs text-muted-foreground">{format(new Date(note.created_at), 'dd/MM/yyyy HH:mm')}</span>
                 </div>
                 {note.assessment && <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{note.assessment}</p>}
                 {note.icd10_codes?.length > 0 && (
                   <div className="flex gap-1 mt-1">{(note.icd10_codes || []).map((c: any, i: number) => { const label = typeof c === 'object' && c !== null ? c.code || '' : String(c); return <Badge key={`${label}-${i}`} variant="outline" className="text-[9px]">{label}</Badge>; })}</div>
+                )}
+                {/* Hidden audio element for inline playback */}
+                {note.voice_recording_url && (
+                  <audio
+                    id={`audio-${note.id}`}
+                    src={note.voice_recording_url}
+                    onEnded={() => setPlayingId(null)}
+                    className="hidden"
+                  />
                 )}
               </CardContent>
             </Card>

@@ -115,12 +115,26 @@ export default function AudioRecorder({ onRecorded, onAIAnalysis }: AudioRecorde
         new Uint8Array(buffer).reduce((data, byte) => data + String.fromCharCode(byte), '')
       );
 
-      const { data, error } = await supabase.functions.invoke('transcribe-audio', {
+    const { data, error } = await supabase.functions.invoke('transcribe-audio', {
         body: { audio_base64: base64, mime_type: blob.type },
       });
 
       if (error) throw error;
+      if (data?.error) throw new Error(data.error);
       setTranscription(data.transcription || '');
+      // If we got structured SOAP data, auto-apply it
+      if (data?.soap && onAIAnalysis) {
+        const soap = data.soap;
+        const analysis: any = {};
+        if (soap.subjective) analysis.subjective = soap.subjective;
+        if (soap.objective) analysis.objective = soap.objective;
+        if (soap.assessment) analysis.assessment = soap.assessment;
+        if (soap.plan_text) analysis.plan = soap.plan_text;
+        if (data.icd10_codes?.length) analysis.icd10_codes = data.icd10_codes;
+        if (Object.keys(analysis).length > 0) {
+          onAIAnalysis(analysis);
+        }
+      }
       setShowApproval(true);
     } catch (err) {
       console.error('Transcription error:', err);
