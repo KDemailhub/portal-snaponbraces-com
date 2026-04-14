@@ -543,23 +543,55 @@ export default function AppointmentCalendar() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader><DialogTitle>New Appointment</DialogTitle></DialogHeader>
           <div className="space-y-3">
-            <div className="space-y-1">
+            <div className="space-y-1 relative">
               <Label className="text-xs">Patient</Label>
-              <Select value={formPatientId} onValueChange={setFormPatientId}>
-                <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select patient" /></SelectTrigger>
-                <SelectContent>
-                  {patients.map(p => <SelectItem key={p.id} value={p.id}>{p.patient_name}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              {formPatientId ? (
+                <div className="flex items-center gap-2">
+                  <Badge className="text-xs">{getPatientName(formPatientId)}</Badge>
+                  <Button variant="ghost" size="sm" className="h-5 text-[9px] px-1" onClick={() => { setFormPatientId(''); setFormPatientSearch(''); }}>Change</Button>
+                </div>
+              ) : (
+                <>
+                  <div className="relative">
+                    <Search className="absolute left-2 top-2 h-3 w-3 text-muted-foreground" />
+                    <Input className="pl-7 h-8 text-xs" placeholder="Search patients..." value={formPatientSearch} onChange={e => setFormPatientSearch(e.target.value)} autoFocus />
+                  </div>
+                  {filteredPatients.length > 0 && (
+                    <div className="absolute z-50 w-full mt-1 max-h-40 overflow-y-auto border rounded bg-popover shadow-md">
+                      {filteredPatients.map(p => (
+                        <button key={p.id} className="w-full text-left text-xs p-2 hover:bg-muted" onClick={() => { setFormPatientId(p.id); setFormPatientSearch(''); }}>
+                          {p.patient_name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
             </div>
-            <div className="space-y-1">
+            <div className="space-y-1 relative">
               <Label className="text-xs">Doctor</Label>
-              <Select value={formProviderId} onValueChange={setFormProviderId}>
-                <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select doctor (defaults to you)" /></SelectTrigger>
-                <SelectContent>
-                  {doctors.map(d => <SelectItem key={d.user_id} value={d.user_id}>{d.display_name}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              {formProviderId ? (
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline" className="text-xs">{profiles[formProviderId] || 'Unknown'}</Badge>
+                  <Button variant="ghost" size="sm" className="h-5 text-[9px] px-1" onClick={() => { setFormProviderId(''); setFormProviderSearch(''); }}>Change</Button>
+                </div>
+              ) : (
+                <>
+                  <div className="relative">
+                    <Search className="absolute left-2 top-2 h-3 w-3 text-muted-foreground" />
+                    <Input className="pl-7 h-8 text-xs" placeholder="Search doctors..." value={formProviderSearch} onChange={e => setFormProviderSearch(e.target.value)} />
+                  </div>
+                  {filteredDoctorsForForm.length > 0 && formProviderSearch.length > 0 && (
+                    <div className="absolute z-50 w-full mt-1 max-h-32 overflow-y-auto border rounded bg-popover shadow-md">
+                      {filteredDoctorsForForm.map(d => (
+                        <button key={d.user_id} className="w-full text-left text-xs p-2 hover:bg-muted" onClick={() => { setFormProviderId(d.user_id); setFormProviderSearch(''); }}>
+                          {d.display_name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
             </div>
             <div className="grid grid-cols-3 gap-2">
               <div className="space-y-1">
