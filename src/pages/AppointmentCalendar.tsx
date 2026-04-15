@@ -452,6 +452,12 @@ export default function AppointmentCalendar() {
                       {appt.provider_name && <p className="text-[9px] text-muted-foreground flex items-center gap-0.5"><User className="w-2.5 h-2.5" />{appt.provider_name}</p>}
                       {appt.checked_in_at && <div className="text-[9px] text-emerald-600 font-medium">✓ Checked In {format(new Date(appt.checked_in_at), 'HH:mm')}</div>}
                       <div className="flex gap-1 mt-1 flex-wrap">
+                        {appt.status === 'pending_confirmation' && (
+                          <>
+                            <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400" onClick={() => updateStatus(appt.id, 'scheduled')}>✓ Confirm</Button>
+                            <Button size="sm" variant="ghost" className="h-5 text-[9px] px-1.5 text-destructive" onClick={() => updateStatus(appt.id, 'rejected')}>✗ Reject</Button>
+                          </>
+                        )}
                         {appt.status === 'scheduled' && (
                           <>
                             <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5" onClick={() => updateStatus(appt.id, 'confirmed')}>Confirm</Button>
@@ -471,7 +477,7 @@ export default function AppointmentCalendar() {
                         {appt.status === 'in_progress' && (
                           <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5" onClick={() => updateStatus(appt.id, 'completed')}>Complete</Button>
                         )}
-                        {['scheduled', 'confirmed'].includes(appt.status) && (
+                        {['scheduled', 'confirmed', 'pending_confirmation'].includes(appt.status) && (
                           <Button size="sm" variant="ghost" className="h-5 text-[9px] px-1.5 text-destructive" onClick={() => updateStatus(appt.id, 'cancelled')}>Cancel</Button>
                         )}
                       </div>
