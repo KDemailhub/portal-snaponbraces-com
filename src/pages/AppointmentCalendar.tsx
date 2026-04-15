@@ -264,7 +264,7 @@ export default function AppointmentCalendar() {
     loadData();
   };
 
-  const updateStatus = async (id: string, status: string) => {
+  const updateStatus = async (id: string, status: string, reason?: string) => {
     const appt = appointments.find(a => a.id === id);
     const updates: any = { status, updated_at: new Date().toISOString() };
     await supabase.from('appointments').update(updates).eq('id', id);
@@ -273,7 +273,6 @@ export default function AppointmentCalendar() {
       const patientName = getPatientName(appt.patient_id);
 
       if (status === 'cancelled') {
-        // Notify doctor + patient
         sendNotification({
           userId: appt.provider_id,
           eventType: 'appointment_cancelled',
@@ -286,6 +285,27 @@ export default function AppointmentCalendar() {
           link: '/patient-portal',
           patientId: appt.patient_id,
         });
+      }
+
+      if (status === 'scheduled' && appt.status === 'pending_confirmation') {
+        // Confirmed a patient request
+        sendNotification({
+          eventType: 'appointment_confirmed',
+          placeholders: { patient_name: patientName, date: appt.appointment_date, time: appt.start_time?.substring(0, 5), provider_name: appt.provider_name || '' },
+          patientId: appt.patient_id,
+          link: '/patient-portal',
+        });
+        toast.success('Appointment confirmed — patient notified');
+      }
+
+      if (status === 'rejected') {
+        sendNotification({
+          eventType: 'appointment_rejected',
+          placeholders: { patient_name: patientName, date: appt.appointment_date, time: appt.start_time?.substring(0, 5), reason: reason || '' },
+          patientId: appt.patient_id,
+          link: '/patient-portal',
+        });
+        toast.success('Appointment rejected — patient notified');
       }
     }
 
