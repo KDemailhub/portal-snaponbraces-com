@@ -59,22 +59,24 @@ export default function Layout() {
 
     fetchData();
 
-    // Realtime subscription for patients, phases, treatment_plans
+    // Realtime subscription for patients, phases, treatment_plans — debounced
+    const debouncedFetch = () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      debounceRef.current = setTimeout(() => fetchData(), 300);
+    };
     const channel = supabase
       .channel('layout-realtime')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'patients' }, () => fetchData())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'phases' }, () => fetchData())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'treatment_plans' }, () => fetchData())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'case_requests' }, () => fetchData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'patients' }, debouncedFetch)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'phases' }, debouncedFetch)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'treatment_plans' }, debouncedFetch)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'case_requests' }, debouncedFetch)
       .subscribe();
 
-    return () => { supabase.removeChannel(channel); };
+    return () => {
+      supabase.removeChannel(channel);
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
   }, [user, fetchData]);
-
-  useEffect(() => {
-    if (!user) return;
-    fetchData();
-  }, [user, location.pathname, fetchData]);
 
   const filteredPatients = useMemo(() => {
     if (isAdmin && !isImpersonating) return patients;
