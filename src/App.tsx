@@ -53,6 +53,7 @@ import AppointmentCalendar from "./pages/AppointmentCalendar";
 import ClinicalNotes from "./pages/ClinicalNotes";
 import ConsentForms from "./pages/ConsentForms";
 import ProcedureExecution from "./pages/ProcedureExecution";
+import KioskCheckIn from "./pages/KioskCheckIn";
 
 const queryClient = new QueryClient();
 
@@ -281,6 +282,7 @@ const App = () => (
                     <Route path="/report/:token" element={<ReportView />} />
                     <Route path="/journey/:token" element={<JourneyView />} />
                     <Route path="/phase/:token" element={<JourneyView shareType="phase" />} />
+                    <Route path="/kiosk" element={<ProtectedRoute allowedRoles={['admin', 'receptionist', 'coordinator']}><KioskCheckIn /></ProtectedRoute>} />
                     <Route path="*" element={<NotFound />} />
                   </Routes>
                 </BrowserRouter>
