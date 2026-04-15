@@ -1,80 +1,71 @@
 
 
-# SOAP Fix + Clinical Module Bugs + Application Improvements
+# Patient Self-Check-in Kiosk + Slot Booking + UX Polish
 
-## Root Cause: SOAP Notes Not Working
+## What This Delivers
 
-**Bug in `ClinicalNotes.tsx` line 14**: The route is `/clinical-notes/:patientId` but the component reads `useParams()` as `{ id: patientId }`. Since the URL param is named `patientId`, not `id`, it returns `undefined`. All queries fail silently — no notes load, no notes can be saved.
+1. **Kiosk Mode** — A dedicated `/kiosk` route with a tablet-friendly, full-screen check-in screen. Patient enters name or ID, sees today's appointment, taps "Check In", appointment status auto-updates. No sidebar/nav — clean single-purpose UI.
 
-**Fix**: Change `const { id: patientId } = useParams()` → `const { patientId } = useParams()`
+2. **Patient Slot Booking** — In `PatientPortal`, patients can request a new appointment by browsing available slots. They see provider availability as time blocks (busy slots shown as "Unavailable" with zero details — full RBAC). Patient selects a slot → creates a `pending_confirmation` appointment → notification sent to provider/receptionist → they confirm/reject → patient notified of outcome.
 
-**Secondary bug**: Line 32-33 missing `.eq('is_deleted', false)` filter — deleted notes would appear in the list.
+3. **Provider Availability Calendar (RBAC-safe)** — New query that returns available time slots for a given date/provider without exposing any patient or appointment details to the requesting patient. Only returns "available" or "busy" per slot.
 
-## Additional Bugs Found
+4. **Confirmation Workflow** — Receptionist/doctor/admin sees pending appointment requests in `AppointmentCalendar` with Confirm/Reject actions. Confirmation triggers notification to patient. Rejection triggers notification with option to rebook.
 
-1. **ClinicalNotes missing `is_deleted` filter** — soft-deleted notes show up
-2. **SOAPNoteEditor `icd10_codes` format mismatch** — saves as string array `["K02.1"]` but `ai-clinical-notes` returns string array too; however the ICD10Picker and badge rendering expect mixed object/string arrays causing display issues
-3. **`ai-clinical-notes` edge function** uses `tool_choice: { type: "function" }` format which may not be supported by all gateway models — should add fallback parsing
+5. **Notification Events** — New event types: `appointment_requested`, `appointment_confirmed`, `appointment_rejected`, `kiosk_check_in`.
 
-## Plan
+6. **UX Improvements** — Larger touch targets on patient-facing pages, better empty states, consistent card patterns, mobile-optimized layouts across all modules.
 
-### Step 1: Fix SOAP Notes Page (Critical)
-**File**: `src/pages/ClinicalNotes.tsx`
-- Fix `useParams` destructuring: `{ patientId }` instead of `{ id: patientId }`
-- Add `.eq('is_deleted', false)` to notes query
-- Add delete functionality for notes (admin/provider)
-- Show provider name on note cards
+## Technical Details
 
-### Step 2: Harden SOAPNoteEditor
-**File**: `src/components/SOAPNoteEditor.tsx`
-- Normalize ICD10 codes on load (handle both `"K02.1"` and `{code:"K02.1"}` formats)
-- Add `ai_generated: true` flag when saving notes populated from voice transcription
-- Show loading state during save more clearly
-
-### Step 3: Fix `ai-clinical-notes` Edge Function
-**File**: `supabase/functions/ai-clinical-notes/index.ts`
-- Add fallback: if `tool_calls` not present, parse JSON from `content` field
-- Normalize ICD10 code output format
-
-### Step 4: Improvements — Quick Wins Across Modules
-
-**a. Clinical Tab Default** (`PatientDetail.tsx`)
-- For doctors, default to `procedures` (Clinical) tab instead of `workbench`
-
-**b. SOAP Notes link in Clinical Summary** (`ClinicalWorkflowPanel.tsx`)
-- Show count of clinical notes in the summary card
-
-**c. Breadcrumb navigation** (`ClinicalNotes.tsx`)
-- Add patient name + link back to patient detail instead of just browser back
-
-**d. Empty state improvements**
-- Better empty states with action prompts across clinical panels
-
-### Step 5: New Feature — Clinical Note Templates
-- Add preset SOAP templates (e.g., "Orthodontic Follow-up", "Emergency Visit", "New Patient Exam")
-- Doctor can select a template to pre-fill SOAP fields before editing
-- Uses existing `presets` table with `type: 'soap_template'`
-
-### Step 6: New Feature — Procedure-to-Note Linking
-- When completing a procedure in `ProcedureExecutionInline`, auto-create a minimal clinical note linked via `appointment_id`
-- Show linked procedures on SOAP note cards
-
-## Files to Modify
-
-| File | Action |
+### New Files
+| File | Purpose |
 |---|---|
-| `src/pages/ClinicalNotes.tsx` | Fix useParams bug, add is_deleted filter, add delete, show provider |
-| `src/components/SOAPNoteEditor.tsx` | Normalize ICD10 codes, add ai_generated flag, add template selector |
-| `supabase/functions/ai-clinical-notes/index.ts` | Add content fallback parsing |
-| `src/components/ClinicalWorkflowPanel.tsx` | Add notes count to summary |
-| `src/pages/PatientDetail.tsx` | Default tab for doctors |
-| `src/components/ProcedureExecutionInline.tsx` | Auto-create note on procedure completion |
+| `src/pages/KioskCheckIn.tsx` | Full-screen tablet check-in: search by name/phone → show appointment → tap check-in → success animation |
+
+### Modified Files
+| File | Changes |
+|---|---|
+| `src/pages/PatientPortal.tsx` | Add "Request Appointment" tab with provider picker, date picker, available slot grid, and booking flow |
+| `src/pages/AppointmentCalendar.tsx` | Show `pending_confirmation` appointments with Confirm/Reject buttons; add new RLS-safe INSERT policy for patient role |
+| `src/pages/Index.tsx` | No changes (patient already routes to PatientPortal) |
+| `src/App.tsx` | Add `/kiosk` route (public, outside Layout) |
+| `src/lib/notifications.ts` | Add `appointment_requested`, `appointment_confirmed`, `appointment_rejected` to email template map |
+
+### Database Changes
+- Add `pending_confirmation` as a valid appointment status (already text column, no migration needed — just use it)
+- Add RLS policy on `appointments` for patient role INSERT with `status = 'pending_confirmation'`
+- Add RLS policy on `appointments` for patient role: can only see own appointment times, not other patients' details (already handled by existing patient read policy)
+
+### Kiosk Mode Design
+- Route: `/kiosk` — no auth required (uses service-level lookup)
+- Actually, better approach: Kiosk uses a logged-in receptionist/admin session but with a simplified full-screen UI
+- Big search bar → type patient name → shows matching today's appointments → tap to check in
+- Auto-refreshes every 30 seconds
+- Success: green checkmark animation, auto-resets after 5 seconds
+- No navigation chrome — exit via keyboard shortcut or admin button
+
+### Slot Availability (RBAC-safe)
+- Patient selects a date and provider
+- Query: fetch all appointments for that provider on that date (RLS allows patient to see only their own, but we need provider's schedule)
+- Solution: Create a database function `get_available_slots(provider_id, date)` that returns only time slots as available/busy — no patient data exposed
+- Returns: `[{start: "09:00", end: "09:30", available: true}, {start: "09:30", end: "10:00", available: false}, ...]`
+
+### Appointment Request Flow
+```
+Patient picks slot → INSERT appointment (status: pending_confirmation)
+  → Notification to provider + receptionist
+  → Provider/receptionist confirms → UPDATE status to 'scheduled'
+    → Notification to patient
+  → Or rejects → UPDATE status to 'cancelled'
+    → Notification to patient with reason
+```
 
 ## Implementation Order
-1. Fix ClinicalNotes useParams bug (critical — SOAP broken without this)
-2. Add is_deleted filter + provider names
-3. Harden SOAPNoteEditor ICD10 handling
-4. Fix ai-clinical-notes fallback
-5. Doctor default tab + notes count in summary
-6. SOAP templates + procedure-note linking
+1. Database: Create `get_available_slots` function + patient INSERT RLS policy
+2. `KioskCheckIn.tsx` — full-screen tablet check-in page
+3. `PatientPortal.tsx` — add slot booking tab
+4. `AppointmentCalendar.tsx` — add pending confirmation handling
+5. `App.tsx` — add kiosk route
+6. Notification events for appointment request workflow
 
