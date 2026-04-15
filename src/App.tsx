@@ -15,47 +15,56 @@ import SessionGuard from "@/components/SessionGuard";
 import Layout from "@/components/Layout";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
-import ResetPassword from "./pages/ResetPassword";
-import Unsubscribe from "./pages/Unsubscribe";
-import EmailUnsubscribe from "./pages/EmailUnsubscribe";
-import PatientDetail from "./pages/PatientDetail";
-import PlanEditor from "./pages/PlanEditor";
-import ReportView from "./pages/ReportView";
-import JourneyView from "./pages/JourneyView";
-import TeamManagement from "./pages/TeamManagement";
-import AdminActivate from "./pages/AdminActivate";
-import Settings from "./pages/Settings";
-import GlobalKanban from "./pages/GlobalKanban";
-import AuditLogs from "./pages/AuditLogs";
-import CaseSubmission from "./pages/CaseSubmission";
-import SubmittedCases from "./pages/SubmittedCases";
-import AdminArchives from "./pages/AdminArchives";
-import Profile from "./pages/Profile";
-import Billing from "./pages/Billing";
-import BillingList from "./pages/BillingList";
-import PresetForms from "./pages/PresetForms";
-import NotificationSettings from "./pages/NotificationSettings";
-import Notifications from "./pages/Notifications";
 import NotFound from "./pages/NotFound";
-import WorkOrderDetail from "./pages/WorkOrderDetail";
-import Messages from "./pages/Messages";
-import GlobalAssets from "./pages/GlobalAssets";
-import ExpensesList from "./pages/ExpensesList";
-import ReceiptsList from "./pages/ReceiptsList";
-import CRMHub from "./pages/CRMHub";
-import ProductionDashboard from "./pages/ProductionDashboard";
-import ProductionPipeline from "./pages/ProductionPipeline";
-import ProductionJobEntry from "./pages/ProductionJobEntry";
-import DispatchDashboard from "./pages/DispatchDashboard";
-import Inventory from "./pages/Inventory";
-import FinancialDashboard from "./pages/FinancialDashboard";
-import AppointmentCalendar from "./pages/AppointmentCalendar";
-import ClinicalNotes from "./pages/ClinicalNotes";
-import ConsentForms from "./pages/ConsentForms";
-import ProcedureExecution from "./pages/ProcedureExecution";
-import KioskCheckIn from "./pages/KioskCheckIn";
+import { lazy, Suspense } from "react";
+
+// Lazy-loaded pages for code splitting
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const Unsubscribe = lazy(() => import("./pages/Unsubscribe"));
+const EmailUnsubscribe = lazy(() => import("./pages/EmailUnsubscribe"));
+const PatientDetail = lazy(() => import("./pages/PatientDetail"));
+const PlanEditor = lazy(() => import("./pages/PlanEditor"));
+const ReportView = lazy(() => import("./pages/ReportView"));
+const JourneyView = lazy(() => import("./pages/JourneyView"));
+const TeamManagement = lazy(() => import("./pages/TeamManagement"));
+const AdminActivate = lazy(() => import("./pages/AdminActivate"));
+const Settings = lazy(() => import("./pages/Settings"));
+const GlobalKanban = lazy(() => import("./pages/GlobalKanban"));
+const AuditLogs = lazy(() => import("./pages/AuditLogs"));
+const CaseSubmission = lazy(() => import("./pages/CaseSubmission"));
+const SubmittedCases = lazy(() => import("./pages/SubmittedCases"));
+const AdminArchives = lazy(() => import("./pages/AdminArchives"));
+const Profile = lazy(() => import("./pages/Profile"));
+const Billing = lazy(() => import("./pages/Billing"));
+const BillingList = lazy(() => import("./pages/BillingList"));
+const PresetForms = lazy(() => import("./pages/PresetForms"));
+const NotificationSettings = lazy(() => import("./pages/NotificationSettings"));
+const Notifications = lazy(() => import("./pages/Notifications"));
+const WorkOrderDetail = lazy(() => import("./pages/WorkOrderDetail"));
+const Messages = lazy(() => import("./pages/Messages"));
+const GlobalAssets = lazy(() => import("./pages/GlobalAssets"));
+const ExpensesList = lazy(() => import("./pages/ExpensesList"));
+const ReceiptsList = lazy(() => import("./pages/ReceiptsList"));
+const CRMHub = lazy(() => import("./pages/CRMHub"));
+const ProductionDashboard = lazy(() => import("./pages/ProductionDashboard"));
+const ProductionPipeline = lazy(() => import("./pages/ProductionPipeline"));
+const ProductionJobEntry = lazy(() => import("./pages/ProductionJobEntry"));
+const DispatchDashboard = lazy(() => import("./pages/DispatchDashboard"));
+const Inventory = lazy(() => import("./pages/Inventory"));
+const FinancialDashboard = lazy(() => import("./pages/FinancialDashboard"));
+const AppointmentCalendar = lazy(() => import("./pages/AppointmentCalendar"));
+const ClinicalNotes = lazy(() => import("./pages/ClinicalNotes"));
+const ConsentForms = lazy(() => import("./pages/ConsentForms"));
+const ProcedureExecution = lazy(() => import("./pages/ProcedureExecution"));
+const KioskCheckIn = lazy(() => import("./pages/KioskCheckIn"));
 
 const queryClient = new QueryClient();
+
+const PageLoader = () => (
+  <div className="min-h-screen flex items-center justify-center bg-background">
+    <div className="animate-pulse text-muted-foreground text-sm">Loading...</div>
+  </div>
+);
 
 const App = () => (
   <ErrorBoundary>
@@ -71,6 +80,7 @@ const App = () => (
                 <BrowserRouter>
                   <ImpersonationBanner />
                   <RelationalPreviewDrawer />
+                  <Suspense fallback={<PageLoader />}>
                   <Routes>
                     <Route path="/auth" element={<Auth />} />
                     <Route path="/reset-password" element={<ResetPassword />} />
@@ -285,6 +295,7 @@ const App = () => (
                     <Route path="/kiosk" element={<ProtectedRoute allowedRoles={['admin', 'receptionist', 'coordinator']}><KioskCheckIn /></ProtectedRoute>} />
                     <Route path="*" element={<NotFound />} />
                   </Routes>
+                  </Suspense>
                 </BrowserRouter>
               </TooltipProvider>
             </RelationalNavProvider>
