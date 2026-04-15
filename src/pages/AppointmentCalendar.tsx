@@ -490,6 +490,40 @@ export default function AppointmentCalendar() {
       </div>
       )}
 
+      {/* Pending Requests */}
+      {(() => {
+        const pendingRequests = filteredAppointments.filter(a => a.status === 'pending_confirmation');
+        if (pendingRequests.length === 0) return null;
+        return (
+          <Card className="border-amber-500/50 shadow-amber-500/10 shadow-lg">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2">
+                <Clock className="w-4 h-4 text-amber-500" /> Pending Appointment Requests
+                <Badge className="bg-amber-500 text-white">{pendingRequests.length}</Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {pendingRequests.map(a => (
+                <div key={a.id} className="flex items-center justify-between p-3 rounded-lg bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-800/30">
+                  <div>
+                    <p className="text-sm font-medium cursor-pointer hover:text-primary hover:underline" onClick={() => navigate(`/patient/${a.patient_id}`)}>{getPatientName(a.patient_id)}</p>
+                    <p className="text-xs text-muted-foreground">{format(parseISO(a.appointment_date), 'dd/MM/yyyy')} at {a.start_time?.substring(0, 5)} • {a.type}{a.provider_name ? ` • ${a.provider_name}` : ''}</p>
+                  </div>
+                  <div className="flex gap-1">
+                    <Button size="sm" className="h-7 text-xs gap-1" onClick={() => updateStatus(a.id, 'scheduled')}>
+                      <CheckCircle className="w-3 h-3" /> Confirm
+                    </Button>
+                    <Button size="sm" variant="outline" className="h-7 text-xs text-destructive" onClick={() => updateStatus(a.id, 'rejected')}>
+                      Reject
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        );
+      })()}
+
       {/* Today's List */}
       <Card>
         <CardHeader className="pb-2">
@@ -507,7 +541,15 @@ export default function AppointmentCalendar() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge className={STATUS_COLORS[a.status] || ''}>{a.status}</Badge>
+                  <Badge className={STATUS_COLORS[a.status] || ''}>{a.status === 'pending_confirmation' ? 'pending' : a.status}</Badge>
+                  {a.status === 'pending_confirmation' && (
+                    <>
+                      <Button size="sm" variant="outline" className="h-6 text-[9px] gap-1" onClick={() => updateStatus(a.id, 'scheduled')}>
+                        <CheckCircle className="w-3 h-3" /> Confirm
+                      </Button>
+                      <Button size="sm" variant="ghost" className="h-6 text-[9px] text-destructive" onClick={() => updateStatus(a.id, 'rejected')}>Reject</Button>
+                    </>
+                  )}
                   {['scheduled', 'confirmed'].includes(a.status) && (
                     <Button size="sm" variant="outline" className="h-6 text-[9px] gap-1" onClick={() => openCheckInDialog(a)}>
                       <UserCheck className="w-3 h-3" /> Check In
