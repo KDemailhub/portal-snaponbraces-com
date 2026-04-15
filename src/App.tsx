@@ -61,8 +61,26 @@ const KioskCheckIn = lazy(() => import("./pages/KioskCheckIn"));
 const queryClient = new QueryClient();
 
 const PageLoader = () => (
-  <div className="min-h-screen flex items-center justify-center bg-background">
-    <div className="animate-pulse text-muted-foreground text-sm">Loading...</div>
+  <div className="min-h-screen flex bg-background">
+    {/* Sidebar skeleton (hidden on mobile) */}
+    <div className="hidden md:flex flex-col w-64 border-r bg-card p-4 gap-4">
+      <div className="h-8 w-32 rounded bg-muted animate-pulse" />
+      <div className="space-y-2 mt-4">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div key={i} className="h-8 rounded bg-muted animate-pulse" style={{ width: `${70 + Math.random() * 30}%` }} />
+        ))}
+      </div>
+    </div>
+    {/* Content skeleton */}
+    <div className="flex-1 p-6 space-y-4">
+      <div className="h-8 w-48 rounded bg-muted animate-pulse" />
+      <div className="h-4 w-72 rounded bg-muted animate-pulse" />
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div key={i} className="h-32 rounded-lg bg-muted animate-pulse" />
+        ))}
+      </div>
+    </div>
   </div>
 );
 

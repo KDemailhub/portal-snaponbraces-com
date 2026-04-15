@@ -2012,6 +2012,21 @@ export type Database = {
       }
     }
     Views: {
+      profiles_public: {
+        Row: {
+          display_name: string | null
+          user_id: string | null
+        }
+        Insert: {
+          display_name?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          display_name?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       public_profiles: {
         Row: {
           clinic_name: string | null

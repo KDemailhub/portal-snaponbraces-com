@@ -64,13 +64,18 @@ export default function BottomNav() {
 
   useEffect(() => {
     if (!user) return;
-    supabase.from('case_requests').select('*', { count: 'exact', head: true })
-      .eq('status', 'pending').eq('is_deleted', false)
-      .then(({ count }) => setPendingCount(count || 0));
-    supabase.from('notifications').select('*', { count: 'exact', head: true })
-      .eq('user_id', user.id).eq('is_read', false)
-      .then(({ count }) => setUnreadCount(count || 0));
-  }, [user, location.pathname]);
+    const fetchCounts = () => {
+      supabase.from('case_requests').select('*', { count: 'exact', head: true })
+        .eq('status', 'pending').eq('is_deleted', false)
+        .then(({ count }) => setPendingCount(count || 0));
+      supabase.from('notifications').select('*', { count: 'exact', head: true })
+        .eq('user_id', user.id).eq('is_read', false)
+        .then(({ count }) => setUnreadCount(count || 0));
+    };
+    fetchCounts();
+    const interval = setInterval(fetchCounts, 30000);
+    return () => clearInterval(interval);
+  }, [user]);
 
   const activeTab = tabs.find(t => t.route && location.pathname === t.route)?.id || 
     (location.pathname.startsWith('/patient') || location.pathname.startsWith('/plan') ? 'home' : '');

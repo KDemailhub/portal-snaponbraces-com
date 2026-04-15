@@ -53,7 +53,7 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
         <Separator className="my-2" />
 
         {/* Clinical */}
-        <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider px-1 mb-1">Clinical</p>
+        <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider px-1 mb-1">General</p>
         <div className="space-y-0.5 mb-3">
           <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/')}>
             <LayoutGrid className="h-4 w-4 text-primary" /> Dashboard
