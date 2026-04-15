@@ -61,7 +61,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
   const { effectiveUserId } = useEffectiveUser();
   const { isAdmin } = useRole();
   const [findings, setFindings] = useState<Finding[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const initialLoadDone = useRef(false);
   const [showForm, setShowForm] = useState(false);
   const [selectedFindingIds, setSelectedFindingIds] = useState<string[]>([]);

@@ -33,7 +33,7 @@ export default function ReportNav({ items }: { items: NavItem[] }) {
   };
 
   return (
-    <nav className="sticky top-0 z-10 bg-card/90 backdrop-blur-sm border-b border-border/50 print:hidden">
+    <nav className="sticky top-0 z-10 bg-card shadow-sm border-b border-border/50 print:hidden">
       <div className="container mx-auto px-4 max-w-4xl">
         <div className="flex items-center gap-1 py-2 overflow-x-auto">
           {items.map(item => (

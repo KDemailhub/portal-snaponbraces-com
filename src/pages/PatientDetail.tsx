@@ -300,11 +300,51 @@ export default function PatientDetail() {
     setPrimaryUserId(p.primary_user_id || '');
     setSecondaryUserId(p.secondary_user_id || '');
 
-    const { data: phaseData } = await supabase.from('phases').select('*').eq('patient_id', patientId).order('phase_order');
+    // Round 2: Parallelize ALL independent queries
+    const [
+      { data: phaseData },
+      { data: invData },
+      { data: assetData },
+      { data: caseReqData },
+      { data: taskData },
+    ] = await Promise.all([
+      supabase.from('phases').select('*').eq('patient_id', patientId).order('phase_order'),
+      supabase.from('invoices').select('id, amount_usd, status, created_at, patient_name, display_id, type').eq('patient_id', patientId).order('created_at', { ascending: false }),
+      supabase.from('assets').select('*').eq('case_id', patientId).order('created_at', { ascending: false }),
+      supabase.from('case_requests').select('attachments').eq('patient_id', patientId).eq('is_deleted', false),
+      supabase.from('tasks').select('*').eq('patient_id', patientId).order('created_at', { ascending: false }),
+    ]);
+
     setPhases(phaseData || []);
     if (phaseData && phaseData.length > 0 && !activePhaseId) {
       setActivePhaseId(phaseData[0].id);
     }
+    setInvoices(invData || []);
+    setTasks(taskData || []);
+
+    // Merge case request attachments into assets
+    const caseReqAssets: AssetRow[] = [];
+    (caseReqData || []).forEach((cr: any) => {
+      const attachments = cr.attachments || [];
+      attachments.forEach((att: any, idx: number) => {
+        caseReqAssets.push({
+          id: `cr-att-${idx}-${att.name}`,
+          file_url: att.url,
+          file_type: att.type || 'application/octet-stream',
+          category: 'case_request_attachment',
+          original_name: att.name,
+          is_viewable: true,
+          is_downloadable: true,
+          created_at: new Date().toISOString(),
+        });
+      });
+    });
+    const mergedAssets = [...(assetData || []), ...caseReqAssets].filter((asset, index, collection) =>
+      collection.findIndex(candidate => candidate.file_url === asset.file_url) === index,
+    );
+    setAssets(mergedAssets);
+
+    // Plans + sections + remarks (depend on phases)
     let fetchedPlanData: any[] = [];
     let fetchedRemarkData: any[] = [];
     if (phaseData && phaseData.length > 0) {
@@ -335,36 +375,7 @@ export default function PatientDetail() {
       }
     }
 
-    // Fetch invoices, audit logs, assets, and case request attachments
-    const [{ data: invData }, { data: assetData }, { data: caseReqData }] = await Promise.all([
-    supabase.from('invoices').select('id, amount_usd, status, created_at, patient_name, display_id, type').eq('patient_id', patientId).order('created_at', { ascending: false }),
-    supabase.from('assets').select('*').eq('case_id', patientId).order('created_at', { ascending: false }),
-    supabase.from('case_requests').select('attachments').eq('patient_id', patientId).eq('is_deleted', false)]
-    );
-    setInvoices(invData || []);
-
-    // Merge case request attachments into assets
-    const caseReqAssets: AssetRow[] = [];
-    (caseReqData || []).forEach((cr: any) => {
-      const attachments = cr.attachments || [];
-      attachments.forEach((att: any, idx: number) => {
-        caseReqAssets.push({
-          id: `cr-att-${idx}-${att.name}`,
-          file_url: att.url,
-          file_type: att.type || 'application/octet-stream',
-          category: 'case_request_attachment',
-          original_name: att.name,
-          is_viewable: true,
-          is_downloadable: true,
-          created_at: new Date().toISOString(),
-        });
-      });
-    });
-    const mergedAssets = [...(assetData || []), ...caseReqAssets].filter((asset, index, collection) =>
-      collection.findIndex(candidate => candidate.file_url === asset.file_url) === index,
-    );
-    setAssets(mergedAssets);
-    // Activity timeline: use hoisted fetchedPlanData/fetchedRemarkData
+    // Activity timeline (parallel with nothing — runs after phases/plans are known)
     const phaseIds2 = (phaseData || []).map((ph: any) => ph.id);
     const localPlanIds = fetchedPlanData.map((pl: any) => pl.id);
     const allTargetIds = [patientId, ...phaseIds2, ...localPlanIds];
@@ -376,55 +387,35 @@ export default function PatientDetail() {
         .order('created_at', { ascending: false }).limit(100);
       setAuditLogs(logData || []);
     } else {
-      // Non-admin: build timeline from communications + remarks + case request history
       const timelineItems: AuditRow[] = [];
 
-      // Communications for this case
-      if (patientId) {
-        const { data: commsData } = await supabase.from('communications')
-          .select('id, message, sender_name, created_at')
-          .eq('case_id', patientId)
-          .order('created_at', { ascending: false }).limit(50);
-        (commsData || []).forEach((c: any) => {
-          timelineItems.push({
-            id: c.id,
-            action: 'Message',
-            target_name: 'Communication',
-            user_name: c.sender_name || 'Unknown',
-            details: c.message?.substring(0, 80) || '',
-            created_at: c.created_at,
-          });
-        });
-      }
+      // Communications + case history in parallel
+      const [commsRes, caseHistoryRes] = await Promise.all([
+        patientId ? supabase.from('communications').select('id, message, sender_name, created_at').eq('case_id', patientId).order('created_at', { ascending: false }).limit(50) : Promise.resolve({ data: null }),
+        supabase.from('case_requests').select('history').eq('patient_id', patientId).eq('is_deleted', false),
+      ]);
 
-      // Plan remarks for visible plans
+      (commsRes.data || []).forEach((c: any) => {
+        timelineItems.push({
+          id: c.id, action: 'Message', target_name: 'Communication',
+          user_name: c.sender_name || 'Unknown', details: c.message?.substring(0, 80) || '', created_at: c.created_at,
+        });
+      });
+
       if (fetchedRemarkData && fetchedRemarkData.length > 0) {
         fetchedRemarkData.forEach((r: any) => {
           timelineItems.push({
-            id: r.id,
-            action: 'Remark',
-            target_name: 'Plan Note',
-            user_name: r.display_name || 'Unknown',
-            details: r.remark_text?.substring(0, 80) || '',
-            created_at: r.created_at,
+            id: r.id, action: 'Remark', target_name: 'Plan Note',
+            user_name: r.display_name || 'Unknown', details: r.remark_text?.substring(0, 80) || '', created_at: r.created_at,
           });
         });
       }
 
-      // Case request history
-      const { data: caseHistory } = await supabase.from('case_requests')
-        .select('history')
-        .eq('patient_id', patientId)
-        .eq('is_deleted', false);
-      (caseHistory || []).forEach((cr: any) => {
+      (caseHistoryRes.data || []).forEach((cr: any) => {
         ((cr.history || []) as any[]).forEach((h: any) => {
           timelineItems.push({
-            id: h.id || crypto.randomUUID(),
-            action: h.action || 'Update',
-            target_name: 'Case Request',
-            user_name: h.user_name || 'Unknown',
-            details: '',
-            created_at: h.created_at,
+            id: h.id || crypto.randomUUID(), action: h.action || 'Update', target_name: 'Case Request',
+            user_name: h.user_name || 'Unknown', details: '', created_at: h.created_at,
           });
         });
       });
@@ -432,14 +423,6 @@ export default function PatientDetail() {
       timelineItems.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
       setAuditLogs(timelineItems.slice(0, 100));
     }
-
-    // Fetch tasks
-    const { data: taskData } = await supabase
-      .from('tasks')
-      .select('*')
-      .eq('patient_id', patientId)
-      .order('created_at', { ascending: false });
-    setTasks(taskData || []);
 
     setLoading(false);
   };
@@ -649,14 +632,30 @@ export default function PatientDetail() {
     </div>;
 
 
-  if (loading) return <div className="min-h-screen flex items-center justify-center bg-background"><div className="animate-pulse text-muted-foreground">Loading case...</div></div>;
+  if (loading) return (
+    <div className="min-h-screen bg-background">
+      <header className="border-b border-border/50 bg-card shadow-sm sticky top-0 z-10">
+        <div className="container mx-auto flex items-center h-14 px-4 gap-3">
+          <div className="h-8 w-8 rounded bg-muted animate-pulse" />
+          <div className="h-4 w-32 rounded bg-muted animate-pulse" />
+        </div>
+      </header>
+      <main className="container mx-auto px-4 py-6 max-w-6xl space-y-4">
+        <div className="h-10 w-full rounded bg-muted animate-pulse" />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="h-48 rounded bg-muted animate-pulse" />
+          <div className="h-48 rounded bg-muted animate-pulse" />
+        </div>
+      </main>
+    </div>
+  );
 
   // New patient form - admin only
   if (isNew) {
     if (!isAdmin) {navigate('/');return null;}
     return (
       <div className="min-h-screen bg-background">
-        <header className="border-b border-border/50 bg-card/80 backdrop-blur-sm sticky top-0 z-10">
+        <header className="border-b border-border/50 bg-card shadow-sm sticky top-0 z-10">
           <div className="container mx-auto flex items-center h-14 px-4 gap-3">
             <Button variant="ghost" size="icon" onClick={() => navigate('/')}><ArrowLeft className="w-4 h-4" /></Button>
             <SnaponLogo size={24} />
@@ -711,7 +710,7 @@ export default function PatientDetail() {
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
-      <header className="border-b border-border/50 bg-card/80 backdrop-blur-sm sticky top-0 z-10">
+      <header className="border-b border-border/50 bg-card shadow-sm sticky top-0 z-10">
         <div className="container mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between h-auto sm:h-14 px-4 py-2 sm:py-0 gap-2 sm:gap-0">
           <div className="items-center justify-start flex flex-row gap-[12px] shadow-none text-lg">
             <Button variant="ghost" size="icon" onClick={() => navigate('/')}><ArrowLeft className="w-4 h-4" /></Button>
@@ -764,7 +763,7 @@ export default function PatientDetail() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <div className="overflow-x-auto mb-6" style={{ scrollSnapType: 'x mandatory' }}>
+          <div className="overflow-x-auto mb-6 sticky top-14 z-[9] bg-background pb-2 pt-2 -mt-2" style={{ scrollSnapType: 'x mandatory' }}>
             <TabsList className="inline-flex w-auto min-w-full md:w-auto">
               {(isAdmin || isCoordinator) && (
                 <TabsTrigger value="workbench" className="gap-1.5 text-xs sm:text-sm scroll-snap-align-start">

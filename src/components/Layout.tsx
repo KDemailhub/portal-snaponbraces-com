@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useCallback } from 'react';
+import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import Sidebar from '@/components/Sidebar';
 import BottomNav from '@/components/BottomNav';
@@ -24,6 +24,7 @@ export default function Layout() {
   const [plans, setPlans] = useState<PlanMin[]>([]);
   const [caseRequests, setCaseRequests] = useState<CaseRequest[]>([]);
   const [assignments, setAssignments] = useState<UserAssignment[]>([]);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const fetchData = useCallback(async () => {
     if (!user) return;
@@ -59,22 +60,24 @@ export default function Layout() {
 
     fetchData();
 
-    // Realtime subscription for patients, phases, treatment_plans
+    // Realtime subscription for patients, phases, treatment_plans — debounced
+    const debouncedFetch = () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      debounceRef.current = setTimeout(() => fetchData(), 300);
+    };
     const channel = supabase
       .channel('layout-realtime')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'patients' }, () => fetchData())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'phases' }, () => fetchData())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'treatment_plans' }, () => fetchData())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'case_requests' }, () => fetchData())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'patients' }, debouncedFetch)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'phases' }, debouncedFetch)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'treatment_plans' }, debouncedFetch)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'case_requests' }, debouncedFetch)
       .subscribe();
 
-    return () => { supabase.removeChannel(channel); };
+    return () => {
+      supabase.removeChannel(channel);
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
   }, [user, fetchData]);
-
-  useEffect(() => {
-    if (!user) return;
-    fetchData();
-  }, [user, location.pathname, fetchData]);
 
   const filteredPatients = useMemo(() => {
     if (isAdmin && !isImpersonating) return patients;
