@@ -1,71 +1,84 @@
 
 
-# Patient Self-Check-in Kiosk + Slot Booking + UX Polish
+# Performance Fix + UX Polish — Make the App Fast and Friendly
 
-## What This Delivers
+## Performance Problems Found
 
-1. **Kiosk Mode** — A dedicated `/kiosk` route with a tablet-friendly, full-screen check-in screen. Patient enters name or ID, sees today's appointment, taps "Check In", appointment status auto-updates. No sidebar/nav — clean single-purpose UI.
+### 1. Layout Re-fetches ALL Data on Every Route Change (Critical)
+`Layout.tsx` line 74-77 has a `useEffect` that calls `fetchData()` on every `location.pathname` change. This fetches ALL patients, phases, plans, and case requests every time the user navigates anywhere — including clicking into clinical tabs. This is the primary cause of slowness.
 
-2. **Patient Slot Booking** — In `PatientPortal`, patients can request a new appointment by browsing available slots. They see provider availability as time blocks (busy slots shown as "Unavailable" with zero details — full RBAC). Patient selects a slot → creates a `pending_confirmation` appointment → notification sent to provider/receptionist → they confirm/reject → patient notified of outcome.
+**Fix**: Remove the `location.pathname` effect entirely. The realtime subscription already handles updates. Initial load + realtime is sufficient.
 
-3. **Provider Availability Calendar (RBAC-safe)** — New query that returns available time slots for a given date/provider without exposing any patient or appointment details to the requesting patient. Only returns "available" or "busy" per slot.
+### 2. PatientDetail Waterfall Queries (Critical)
+`loadPatient()` (lines 285-444) runs 8+ sequential queries in a waterfall: patient → phases → plans → sections + remarks → invoices + assets + case requests → audit logs → tasks. Each waits for the previous to finish.
 
-4. **Confirmation Workflow** — Receptionist/doctor/admin sees pending appointment requests in `AppointmentCalendar` with Confirm/Reject actions. Confirmation triggers notification to patient. Rejection triggers notification with option to rebook.
+**Fix**: Parallelize independent queries using `Promise.all`. Group into 2 rounds max:
+- Round 1: patient data
+- Round 2: Everything else in parallel (phases, invoices, assets, tasks, audit logs)
 
-5. **Notification Events** — New event types: `appointment_requested`, `appointment_confirmed`, `appointment_rejected`, `kiosk_check_in`.
+### 3. ClinicalFindingsPanel Loading Flash
+`loading` starts as `true` (line 64) causing a flash on every tab switch. The `initialLoadDone` ref partially mitigates this but still shows a skeleton on first mount.
 
-6. **UX Improvements** — Larger touch targets on patient-facing pages, better empty states, consistent card patterns, mobile-optimized layouts across all modules.
+**Fix**: Start `loading` as `false` and only show skeleton if data hasn't loaded after 200ms (debounced skeleton).
 
-## Technical Details
+### 4. `backdrop-blur` on Every Sticky Header
+45 instances across 8 files. `backdrop-blur-sm` forces GPU resampling every frame during scroll — measurable jank on mid-range devices.
 
-### New Files
-| File | Purpose |
-|---|---|
-| `src/pages/KioskCheckIn.tsx` | Full-screen tablet check-in: search by name/phone → show appointment → tap check-in → success animation |
+**Fix**: Replace `bg-card/80 backdrop-blur-sm` with `bg-card shadow-sm` on all sticky headers. Same visual separation, zero compositing cost.
 
-### Modified Files
+### 5. No Code Splitting — All 50+ Pages Loaded Upfront
+`App.tsx` eagerly imports every page. The initial bundle is massive.
+
+**Fix**: Use `React.lazy()` + `Suspense` for all route pages except `Index` and `Auth`.
+
+### 6. Realtime Subscriptions Stacking
+Layout subscribes to 4 tables. PatientDetail subscribes to 4 more per patient. Each triggers full re-fetches. On navigation, old subscriptions may briefly overlap with new ones.
+
+**Fix**: Already has cleanup, but `fetchData` in Layout should be debounced (300ms) to prevent rapid-fire re-fetches when multiple realtime events arrive simultaneously.
+
+## UX Improvements
+
+### 7. Instant Tab Transitions with Skeleton States
+Replace the full-page "Loading case..." spinner with per-section skeletons so users see the page structure immediately while data loads.
+
+### 8. Sticky Tab Bar on PatientDetail
+The tab navigation scrolls away on mobile. Make it sticky below the header so users can switch tabs without scrolling back up.
+
+### 9. Breadcrumb Context
+Add lightweight breadcrumbs on sub-pages (Clinical Notes, Consent Forms, Procedures) showing: `Dashboard > {Patient Name} > Clinical Notes`
+
+### 10. Keyboard Navigation
+- `Esc` to go back from any detail page
+- Tab switching with arrow keys on PatientDetail
+
+## Files to Modify
+
 | File | Changes |
 |---|---|
-| `src/pages/PatientPortal.tsx` | Add "Request Appointment" tab with provider picker, date picker, available slot grid, and booking flow |
-| `src/pages/AppointmentCalendar.tsx` | Show `pending_confirmation` appointments with Confirm/Reject buttons; add new RLS-safe INSERT policy for patient role |
-| `src/pages/Index.tsx` | No changes (patient already routes to PatientPortal) |
-| `src/App.tsx` | Add `/kiosk` route (public, outside Layout) |
-| `src/lib/notifications.ts` | Add `appointment_requested`, `appointment_confirmed`, `appointment_rejected` to email template map |
-
-### Database Changes
-- Add `pending_confirmation` as a valid appointment status (already text column, no migration needed — just use it)
-- Add RLS policy on `appointments` for patient role INSERT with `status = 'pending_confirmation'`
-- Add RLS policy on `appointments` for patient role: can only see own appointment times, not other patients' details (already handled by existing patient read policy)
-
-### Kiosk Mode Design
-- Route: `/kiosk` — no auth required (uses service-level lookup)
-- Actually, better approach: Kiosk uses a logged-in receptionist/admin session but with a simplified full-screen UI
-- Big search bar → type patient name → shows matching today's appointments → tap to check in
-- Auto-refreshes every 30 seconds
-- Success: green checkmark animation, auto-resets after 5 seconds
-- No navigation chrome — exit via keyboard shortcut or admin button
-
-### Slot Availability (RBAC-safe)
-- Patient selects a date and provider
-- Query: fetch all appointments for that provider on that date (RLS allows patient to see only their own, but we need provider's schedule)
-- Solution: Create a database function `get_available_slots(provider_id, date)` that returns only time slots as available/busy — no patient data exposed
-- Returns: `[{start: "09:00", end: "09:30", available: true}, {start: "09:30", end: "10:00", available: false}, ...]`
-
-### Appointment Request Flow
-```
-Patient picks slot → INSERT appointment (status: pending_confirmation)
-  → Notification to provider + receptionist
-  → Provider/receptionist confirms → UPDATE status to 'scheduled'
-    → Notification to patient
-  → Or rejects → UPDATE status to 'cancelled'
-    → Notification to patient with reason
-```
+| `src/components/Layout.tsx` | Remove pathname re-fetch, debounce realtime handler |
+| `src/pages/PatientDetail.tsx` | Parallelize queries, skeleton loading, sticky tabs, remove backdrop-blur |
+| `src/components/ClinicalFindingsPanel.tsx` | Fix loading initial state |
+| `src/components/ClinicalWorkflowPanel.tsx` | Debounce data loads |
+| `src/App.tsx` | Add React.lazy + Suspense for route splitting |
+| `src/components/Header.tsx` | Remove backdrop-blur |
+| `src/pages/Dashboard.tsx` | Remove backdrop-blur |
+| `src/pages/PlanEditor.tsx` | Remove backdrop-blur |
+| `src/pages/Settings.tsx` | Remove backdrop-blur |
+| `src/pages/TeamManagement.tsx` | Remove backdrop-blur |
+| `src/pages/UserDashboard.tsx` | Remove backdrop-blur |
+| `src/components/ReportNav.tsx` | Remove backdrop-blur |
 
 ## Implementation Order
-1. Database: Create `get_available_slots` function + patient INSERT RLS policy
-2. `KioskCheckIn.tsx` — full-screen tablet check-in page
-3. `PatientPortal.tsx` — add slot booking tab
-4. `AppointmentCalendar.tsx` — add pending confirmation handling
-5. `App.tsx` — add kiosk route
-6. Notification events for appointment request workflow
+1. Remove Layout pathname re-fetch + debounce realtime (biggest perf win)
+2. Parallelize PatientDetail queries
+3. Remove all backdrop-blur instances
+4. Add React.lazy code splitting
+5. Fix ClinicalFindingsPanel loading flash
+6. Skeleton states + sticky tabs + keyboard nav
+
+## Expected Impact
+- **Page transitions**: 2-3x faster (no Layout re-fetch blocking navigation)
+- **PatientDetail load**: 40-60% faster (parallel queries instead of waterfall)
+- **Scroll performance**: Smoother on all devices (no backdrop-blur compositing)
+- **Initial load**: Smaller bundle via code splitting
 
