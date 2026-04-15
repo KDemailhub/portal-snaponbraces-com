@@ -72,7 +72,7 @@ export default function Messages() {
 
   const loadProfiles = async () => {
     const [{ data: profiles }, { data: assignments }] = await Promise.all([
-      supabase.from('profiles').select('user_id, display_name, email'),
+      supabase.from('profiles_public').select('user_id, display_name'),
       supabase.from('user_assignments').select('user_id, assignment_type, assignment_value'),
     ]);
     const assignMap = new Map<string, string>();

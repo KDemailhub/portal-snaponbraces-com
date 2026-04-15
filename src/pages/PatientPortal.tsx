@@ -55,7 +55,7 @@ export default function PatientPortal() {
     const { data: doctorRoles } = await supabase.from('user_roles').select('user_id').in('role', ['doctor', 'admin']);
     if (doctorRoles) {
       const uids = doctorRoles.map(r => r.user_id);
-      const { data: profs } = await supabase.from('profiles').select('user_id, display_name').in('user_id', uids);
+      const { data: profs } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', uids);
       setProviders((profs || []).map(p => ({ user_id: p.user_id, display_name: p.display_name || 'Doctor' })));
     }
 
