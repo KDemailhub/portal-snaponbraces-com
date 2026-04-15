@@ -172,7 +172,7 @@ export default function PatientDetail() {
   const [newRemarkText, setNewRemarkText] = useState<Record<string, string>>({});
   const [editingPhase, setEditingPhase] = useState<string | null>(null);
   const [editPhaseName, setEditPhaseName] = useState('');
-  const [activeTab, setActiveTab] = useState(isDoctor ? 'medical' : 'workbench');
+  const [activeTab, setActiveTab] = useState(isDoctor ? 'procedures' : 'workbench');
   const [activePhaseId, setActivePhaseId] = useState<string>('');
   const [activePlanId, setActivePlanId] = useState<string>('');
   const [planSubTab, setPlanSubTab] = useState<string>('details');

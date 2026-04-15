@@ -37,6 +37,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
   const [autoShowPlanForm, setAutoShowPlanForm] = useState(false);
   const [procedures, setProcedures] = useState<any[]>([]);
   const [consentsCount, setConsentsCount] = useState<{ draft: number; signed: number }>({ draft: 0, signed: 0 });
+  const [notesCount, setNotesCount] = useState(0);
   const [showDeciduous, setShowDeciduous] = useState(false);
   const [activeTab, setActiveTab] = useState<string>('findings');
   const [chartCollapsed, setChartCollapsed] = useState(false);
@@ -63,7 +64,14 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
       });
   }, [patientId]);
 
-  useEffect(() => { loadProcedures(); loadConsents(); }, [loadProcedures, loadConsents]);
+  const loadNotesCount = useCallback(() => {
+    supabase.from('clinical_notes').select('id', { count: 'exact', head: true })
+      .eq('patient_id', patientId)
+      .eq('is_deleted', false)
+      .then(({ count }) => { startTransition(() => setNotesCount(count || 0)); });
+  }, [patientId]);
+
+  useEffect(() => { loadProcedures(); loadConsents(); loadNotesCount(); }, [loadProcedures, loadConsents, loadNotesCount]);
 
   const toothInfoMap = useMemo(() => {
     const map: Record<string, ToothInfo> = {};
