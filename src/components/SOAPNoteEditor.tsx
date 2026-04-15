@@ -28,7 +28,11 @@ export default function SOAPNoteEditor({ patientId, appointmentId, existingNote,
   const [objective, setObjective] = useState(existingNote?.objective || '');
   const [assessment, setAssessment] = useState(existingNote?.assessment || '');
   const [planText, setPlanText] = useState(existingNote?.plan_text || '');
-  const [icd10Codes, setIcd10Codes] = useState<string[]>(existingNote?.icd10_codes || []);
+  const [icd10Codes, setIcd10Codes] = useState<string[]>(() => {
+    const raw = existingNote?.icd10_codes || [];
+    return raw.map((c: any) => typeof c === 'object' && c !== null ? c.code || '' : String(c)).filter(Boolean);
+  });
+  const [isAiPopulated, setIsAiPopulated] = useState(false);
   const [vitals, setVitals] = useState<any>(existingNote?.vitals || {});
   const [saving, setSaving] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
@@ -85,6 +89,7 @@ export default function SOAPNoteEditor({ patientId, appointmentId, existingNote,
       icd10_codes: icd10Codes,
       vitals,
       voice_recording_url: finalVoiceUrl || null,
+      ai_generated: isAiPopulated || existingNote?.ai_generated || false,
       updated_at: new Date().toISOString(),
     };
     const { error } = existingNote?.id
@@ -105,7 +110,11 @@ export default function SOAPNoteEditor({ patientId, appointmentId, existingNote,
       if (error) throw error;
       if (data?.assessment) setAssessment(data.assessment);
       if (data?.plan_text) setPlanText(data.plan_text);
-      if (data?.icd10_codes?.length) setIcd10Codes(prev => [...new Set([...prev, ...data.icd10_codes])]);
+      if (data?.icd10_codes?.length) {
+        const codes = data.icd10_codes.map((c: any) => typeof c === 'object' && c !== null ? c.code || '' : String(c)).filter(Boolean);
+        setIcd10Codes(prev => [...new Set([...prev, ...codes])]);
+      }
+      setIsAiPopulated(true);
       toast.success('AI analysis applied');
     } catch {
       toast.error('AI analysis failed');
@@ -130,9 +139,10 @@ export default function SOAPNoteEditor({ patientId, appointmentId, existingNote,
     if (analysis.assessment) setAssessment(prev => prev ? prev + '\n' + analysis.assessment : analysis.assessment);
     if (analysis.plan) setPlanText(prev => prev ? prev + '\n' + analysis.plan : analysis.plan);
     if (analysis.icd10_codes?.length) {
-      const codes = analysis.icd10_codes.map((c: any) => typeof c === 'string' ? c : c.code);
+      const codes = analysis.icd10_codes.map((c: any) => typeof c === 'object' && c !== null ? c.code || '' : String(c)).filter(Boolean);
       setIcd10Codes(prev => [...new Set([...prev, ...codes])]);
     }
+    setIsAiPopulated(true);
     setShowRecorder(false);
     toast.success('AI extracted SOAP fields from recording');
   };

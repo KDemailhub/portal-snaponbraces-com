@@ -36,7 +36,9 @@ Respond in JSON with this structure:
   "icd10_codes": ["K02.1", "K05.3"]
 }
 
-Only include subjective/objective if processing a raw transcription. For structured input, focus on assessment, plan_text, and icd10_codes.`;
+Only include subjective/objective if processing a raw transcription. For structured input, focus on assessment, plan_text, and icd10_codes.
+icd10_codes must always be an array of plain strings (code only, no objects).
+Always respond with valid JSON only, no markdown.`;
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
@@ -45,30 +47,11 @@ Only include subjective/objective if processing a raw transcription. For structu
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "google/gemini-3-flash-preview",
+        model: "google/gemini-2.5-flash",
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: inputText },
         ],
-        tools: [{
-          type: "function",
-          function: {
-            name: "clinical_analysis",
-            description: "Return structured clinical analysis with ICD-10 codes",
-            parameters: {
-              type: "object",
-              properties: {
-                subjective: { type: "string", description: "Subjective findings" },
-                objective: { type: "string", description: "Objective findings" },
-                assessment: { type: "string", description: "Clinical assessment/diagnosis" },
-                plan_text: { type: "string", description: "Treatment plan" },
-                icd10_codes: { type: "array", items: { type: "string" }, description: "ICD-10 codes" },
-              },
-              required: ["assessment", "plan_text", "icd10_codes"],
-            },
-          },
-        }],
-        tool_choice: { type: "function", function: { name: "clinical_analysis" } },
       }),
     });
 
@@ -88,17 +71,25 @@ Only include subjective/objective if processing a raw transcription. For structu
     }
 
     const result = await response.json();
-    const toolCall = result.choices?.[0]?.message?.tool_calls?.[0];
-    if (toolCall?.function?.arguments) {
-      const parsed = JSON.parse(toolCall.function.arguments);
-      return new Response(JSON.stringify(parsed), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    const content = result.choices?.[0]?.message?.content || "";
+
+    // Parse JSON from content (strip markdown fences if present)
+    let parsed;
+    try {
+      const cleaned = content.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+      parsed = JSON.parse(cleaned);
+    } catch {
+      parsed = { assessment: content, plan_text: "", icd10_codes: [] };
     }
 
-    // Fallback: try to parse from content
-    const content = result.choices?.[0]?.message?.content || "";
-    return new Response(JSON.stringify({ assessment: content, plan_text: "", icd10_codes: [] }), {
+    // Normalize icd10_codes to plain string array
+    if (Array.isArray(parsed.icd10_codes)) {
+      parsed.icd10_codes = parsed.icd10_codes.map((c: any) =>
+        typeof c === "object" && c !== null ? c.code || "" : String(c)
+      ).filter(Boolean);
+    }
+
+    return new Response(JSON.stringify(parsed), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {
