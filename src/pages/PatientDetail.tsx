@@ -763,7 +763,7 @@ export default function PatientDetail() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <div className="overflow-x-auto mb-6" style={{ scrollSnapType: 'x mandatory' }}>
+          <div className="overflow-x-auto mb-6 sticky top-14 z-[9] bg-background pb-2 pt-2 -mt-2" style={{ scrollSnapType: 'x mandatory' }}>
             <TabsList className="inline-flex w-auto min-w-full md:w-auto">
               {(isAdmin || isCoordinator) && (
                 <TabsTrigger value="workbench" className="gap-1.5 text-xs sm:text-sm scroll-snap-align-start">
