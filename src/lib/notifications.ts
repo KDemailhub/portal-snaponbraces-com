@@ -18,6 +18,10 @@ const EMAIL_TEMPLATE_MAP: Record<string, string> = {
   new_remark: 'new-remark',
   new_message: 'new-message',
   welcome_user: 'welcome-user',
+  appointment_requested: 'notification-test',
+  appointment_confirmed: 'notification-test',
+  appointment_rejected: 'notification-test',
+  kiosk_check_in: 'notification-test',
 };
 
 /**
