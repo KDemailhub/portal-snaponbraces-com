@@ -63,7 +63,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
   const REACTION_EMOJIS = ['👍', '✅', '❓', '🔄'];
 
   useEffect(() => {
-    supabase.from('profiles').select('user_id, display_name').then(({ data }) => setMentionProfiles(data || []));
+    supabase.from('profiles_public').select('user_id, display_name').then(({ data }) => setMentionProfiles(data || []));
     fetchMessages();
     const channel = supabase.
     channel(`comms-${caseId}-${relatedType || 'all'}-${relatedId || 'all'}`).
@@ -102,7 +102,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
     const msgs = data || [];
     const userIds = [...new Set(msgs.map((m) => m.sender_id))];
     if (userIds.length > 0) {
-      const { data: profileData } = await supabase.from('profiles').select('user_id, display_name').in('user_id', userIds);
+      const { data: profileData } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', userIds);
       const profileMap: Record<string, string> = {};
       profileData?.forEach((p) => {profileMap[p.user_id] = p.display_name || 'Unknown';});
       setProfiles(profileMap);

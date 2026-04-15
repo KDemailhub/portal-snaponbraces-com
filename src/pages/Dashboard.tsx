@@ -93,10 +93,10 @@ export default function Dashboard() {
 
   // Fetch profiles for user name display
   useEffect(() => {
-    supabase.from('profiles').select('user_id, display_name, email').then(({ data }) => {
+    supabase.from('profiles_public').select('user_id, display_name').then(({ data }) => {
       if (data) {
         const map: Record<string, string> = {};
-        data.forEach(p => { map[p.user_id] = p.display_name || p.email || ''; });
+        data.forEach(p => { map[p.user_id] = p.display_name || ''; });
         setProfileMap(map);
       }
     });

@@ -364,7 +364,7 @@ export default function PatientDetail() {
 
         if (fetchedRemarkData.length > 0) {
           const userIds = [...new Set(fetchedRemarkData.map((r) => r.user_id))];
-          const { data: profileData } = await supabase.from('profiles').select('user_id, display_name').in('user_id', userIds);
+          const { data: profileData } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', userIds);
           const profileMap: Record<string, string> = {};
           profileData?.forEach((p) => {profileMap[p.user_id] = p.display_name || 'Unknown';});
           setProfiles(profileMap);
@@ -1665,7 +1665,7 @@ function PatientAppointmentsTab({ patientId, userId, profiles, navigate }: { pat
     // Load doctors
     Promise.all([
       supabase.from('user_roles').select('user_id').in('role', ['doctor', 'admin']),
-      supabase.from('profiles').select('user_id, display_name'),
+      supabase.from('profiles_public').select('user_id, display_name'),
     ]).then(([rolesRes, profsRes]) => {
       const pMap: Record<string, string> = {};
       profsRes.data?.forEach(p => { pMap[p.user_id] = p.display_name || 'Unknown'; });

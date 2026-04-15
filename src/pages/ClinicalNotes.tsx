@@ -40,7 +40,7 @@ export default function ClinicalNotes() {
     // Load provider names
     const providerIds = [...new Set((data || []).map(n => n.provider_id).filter(Boolean))];
     if (providerIds.length > 0) {
-      const { data: profiles } = await supabase.from('profiles').select('user_id, display_name').in('user_id', providerIds);
+      const { data: profiles } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', providerIds);
       const map: Record<string, string> = {};
       profiles?.forEach(p => { map[p.user_id] = p.display_name || 'Unknown'; });
       setProviderNames(map);

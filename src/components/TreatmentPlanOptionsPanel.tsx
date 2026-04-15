@@ -65,7 +65,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
   const { effectiveUserId } = useEffectiveUser();
   const { isAdmin } = useRole();
   const [options, setOptions] = useState<PlanOption[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const initialLoadDone = useRef(false);
   const [showForm, setShowForm] = useState(false);
   const [presets, setPresets] = useState<PresetOption[]>([]);
@@ -85,7 +85,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
       const userIds = [...new Set(data.map(d => d.created_by).filter(Boolean))] as string[];
       let nameMap: Record<string, string> = {};
       if (userIds.length > 0) {
-        const { data: profiles } = await supabase.from('profiles').select('user_id, display_name').in('user_id', userIds);
+        const { data: profiles } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', userIds);
         profiles?.forEach(p => { nameMap[p.user_id] = p.display_name || 'Unknown'; });
       }
       setOptions(data.map(d => ({

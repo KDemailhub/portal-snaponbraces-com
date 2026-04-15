@@ -111,7 +111,7 @@ export default function AppointmentCalendar() {
         .eq('is_deleted', false)
         .order('start_time'),
       supabase.from('patients').select('id, patient_name').order('patient_name'),
-      supabase.from('profiles').select('user_id, display_name'),
+      supabase.from('profiles_public').select('user_id, display_name'),
       supabase.from('user_roles').select('user_id').in('role', ['doctor', 'admin']),
     ]);
 

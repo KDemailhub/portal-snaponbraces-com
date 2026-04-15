@@ -47,7 +47,7 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
   const { isAdmin, isReceptionist, isAccounts } = useRole();
   const navigate = useNavigate();
   const [procedures, setProcedures] = useState<ProcedureRecord[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const initialLoadDone = useRef(false);
   const [completionNotes, setCompletionNotes] = useState<Record<string, string>>({});
 
@@ -65,7 +65,7 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
       let planMap: Record<string, string> = {};
       
       if (userIds.length > 0) {
-        const { data: profiles } = await supabase.from('profiles').select('user_id, display_name').in('user_id', userIds);
+        const { data: profiles } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', userIds);
         profiles?.forEach(p => { nameMap[p.user_id] = p.display_name || 'Unknown'; });
       }
       if (optionIds.length > 0) {

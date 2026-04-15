@@ -91,7 +91,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
       const userIds = [...new Set(data.map(f => f.provider_id).filter(Boolean))];
       let nameMap: Record<string, string> = {};
       if (userIds.length > 0) {
-        const { data: profiles } = await supabase.from('profiles').select('user_id, display_name').in('user_id', userIds);
+        const { data: profiles } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', userIds);
         profiles?.forEach(p => { nameMap[p.user_id] = p.display_name || 'Unknown'; });
       }
       const enriched = data.map(f => ({ ...f, provider_name: nameMap[f.provider_id] || 'Unknown' }));
