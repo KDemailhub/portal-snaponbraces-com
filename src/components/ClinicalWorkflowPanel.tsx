@@ -37,6 +37,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
   const [autoShowPlanForm, setAutoShowPlanForm] = useState(false);
   const [procedures, setProcedures] = useState<any[]>([]);
   const [consentsCount, setConsentsCount] = useState<{ draft: number; signed: number }>({ draft: 0, signed: 0 });
+  const [notesCount, setNotesCount] = useState(0);
   const [showDeciduous, setShowDeciduous] = useState(false);
   const [activeTab, setActiveTab] = useState<string>('findings');
   const [chartCollapsed, setChartCollapsed] = useState(false);
@@ -63,7 +64,14 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
       });
   }, [patientId]);
 
-  useEffect(() => { loadProcedures(); loadConsents(); }, [loadProcedures, loadConsents]);
+  const loadNotesCount = useCallback(() => {
+    supabase.from('clinical_notes').select('id', { count: 'exact', head: true })
+      .eq('patient_id', patientId)
+      .eq('is_deleted', false)
+      .then(({ count }) => { startTransition(() => setNotesCount(count || 0)); });
+  }, [patientId]);
+
+  useEffect(() => { loadProcedures(); loadConsents(); loadNotesCount(); }, [loadProcedures, loadConsents, loadNotesCount]);
 
   const toothInfoMap = useMemo(() => {
     const map: Record<string, ToothInfo> = {};
@@ -176,7 +184,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
   const ClinicalSummary = () => (
     <Card className="bg-muted/30">
       <CardContent className="py-3 px-4">
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-3 text-center">
+        <div className="grid grid-cols-4 sm:grid-cols-7 gap-3 text-center">
           <div>
             <p className="text-lg font-bold">{findingsCount}</p>
             <p className="text-[10px] text-muted-foreground">Findings</p>
@@ -200,6 +208,10 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
           <div>
             <p className="text-lg font-bold text-primary">{consentsCount.signed}</p>
             <p className="text-[10px] text-muted-foreground">Signed</p>
+          </div>
+          <div>
+            <p className="text-lg font-bold">{notesCount}</p>
+            <p className="text-[10px] text-muted-foreground">SOAP Notes</p>
           </div>
         </div>
       </CardContent>
