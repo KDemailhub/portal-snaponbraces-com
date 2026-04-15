@@ -84,7 +84,7 @@ export default function Messages() {
     setAllProfiles(
       (profiles || [])
         .filter(p => p.user_id !== user?.id)
-        .map(p => ({ ...p, badge: assignMap.get(p.user_id) || '' }))
+        .map(p => ({ ...p, email: null, badge: assignMap.get(p.user_id) || '' }))
     );
   };
 
