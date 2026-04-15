@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
-import { Calendar, Clock, Plus, ChevronLeft, ChevronRight, Search, User, UserCheck, PlayCircle } from 'lucide-react';
+import { Calendar, Clock, Plus, ChevronLeft, ChevronRight, Search, User, UserCheck, PlayCircle, CheckCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -37,15 +37,17 @@ interface Appointment {
 
 const HOURS = Array.from({ length: 12 }, (_, i) => i + 8);
 const TYPES = ['consultation', 'procedure', 'followup', 'emergency', 'checkup'];
-const STATUSES = ['scheduled', 'confirmed', 'checked_in', 'in_progress', 'completed', 'cancelled', 'no_show'];
+const STATUSES = ['pending_confirmation', 'scheduled', 'confirmed', 'checked_in', 'in_progress', 'completed', 'cancelled', 'no_show', 'rejected'];
 
 const STATUS_COLORS: Record<string, string> = {
+  pending_confirmation: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400',
   scheduled: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
   confirmed: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
   checked_in: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400',
   in_progress: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
   completed: 'bg-primary/10 text-primary',
   cancelled: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400',
+  rejected: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400',
   no_show: 'bg-muted text-muted-foreground',
 };
 
@@ -262,7 +264,7 @@ export default function AppointmentCalendar() {
     loadData();
   };
 
-  const updateStatus = async (id: string, status: string) => {
+  const updateStatus = async (id: string, status: string, reason?: string) => {
     const appt = appointments.find(a => a.id === id);
     const updates: any = { status, updated_at: new Date().toISOString() };
     await supabase.from('appointments').update(updates).eq('id', id);
@@ -271,7 +273,6 @@ export default function AppointmentCalendar() {
       const patientName = getPatientName(appt.patient_id);
 
       if (status === 'cancelled') {
-        // Notify doctor + patient
         sendNotification({
           userId: appt.provider_id,
           eventType: 'appointment_cancelled',
@@ -284,6 +285,27 @@ export default function AppointmentCalendar() {
           link: '/patient-portal',
           patientId: appt.patient_id,
         });
+      }
+
+      if (status === 'scheduled' && appt.status === 'pending_confirmation') {
+        // Confirmed a patient request
+        sendNotification({
+          eventType: 'appointment_confirmed',
+          placeholders: { patient_name: patientName, date: appt.appointment_date, time: appt.start_time?.substring(0, 5), provider_name: appt.provider_name || '' },
+          patientId: appt.patient_id,
+          link: '/patient-portal',
+        });
+        toast.success('Appointment confirmed — patient notified');
+      }
+
+      if (status === 'rejected') {
+        sendNotification({
+          eventType: 'appointment_rejected',
+          placeholders: { patient_name: patientName, date: appt.appointment_date, time: appt.start_time?.substring(0, 5), reason: reason || '' },
+          patientId: appt.patient_id,
+          link: '/patient-portal',
+        });
+        toast.success('Appointment rejected — patient notified');
       }
     }
 
@@ -430,6 +452,12 @@ export default function AppointmentCalendar() {
                       {appt.provider_name && <p className="text-[9px] text-muted-foreground flex items-center gap-0.5"><User className="w-2.5 h-2.5" />{appt.provider_name}</p>}
                       {appt.checked_in_at && <div className="text-[9px] text-emerald-600 font-medium">✓ Checked In {format(new Date(appt.checked_in_at), 'HH:mm')}</div>}
                       <div className="flex gap-1 mt-1 flex-wrap">
+                        {appt.status === 'pending_confirmation' && (
+                          <>
+                            <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400" onClick={() => updateStatus(appt.id, 'scheduled')}>✓ Confirm</Button>
+                            <Button size="sm" variant="ghost" className="h-5 text-[9px] px-1.5 text-destructive" onClick={() => updateStatus(appt.id, 'rejected')}>✗ Reject</Button>
+                          </>
+                        )}
                         {appt.status === 'scheduled' && (
                           <>
                             <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5" onClick={() => updateStatus(appt.id, 'confirmed')}>Confirm</Button>
@@ -449,7 +477,7 @@ export default function AppointmentCalendar() {
                         {appt.status === 'in_progress' && (
                           <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5" onClick={() => updateStatus(appt.id, 'completed')}>Complete</Button>
                         )}
-                        {['scheduled', 'confirmed'].includes(appt.status) && (
+                        {['scheduled', 'confirmed', 'pending_confirmation'].includes(appt.status) && (
                           <Button size="sm" variant="ghost" className="h-5 text-[9px] px-1.5 text-destructive" onClick={() => updateStatus(appt.id, 'cancelled')}>Cancel</Button>
                         )}
                       </div>
@@ -461,6 +489,40 @@ export default function AppointmentCalendar() {
         ))}
       </div>
       )}
+
+      {/* Pending Requests */}
+      {(() => {
+        const pendingRequests = filteredAppointments.filter(a => a.status === 'pending_confirmation');
+        if (pendingRequests.length === 0) return null;
+        return (
+          <Card className="border-amber-500/50 shadow-amber-500/10 shadow-lg">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm flex items-center gap-2">
+                <Clock className="w-4 h-4 text-amber-500" /> Pending Appointment Requests
+                <Badge className="bg-amber-500 text-white">{pendingRequests.length}</Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {pendingRequests.map(a => (
+                <div key={a.id} className="flex items-center justify-between p-3 rounded-lg bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-800/30">
+                  <div>
+                    <p className="text-sm font-medium cursor-pointer hover:text-primary hover:underline" onClick={() => navigate(`/patient/${a.patient_id}`)}>{getPatientName(a.patient_id)}</p>
+                    <p className="text-xs text-muted-foreground">{format(parseISO(a.appointment_date), 'dd/MM/yyyy')} at {a.start_time?.substring(0, 5)} • {a.type}{a.provider_name ? ` • ${a.provider_name}` : ''}</p>
+                  </div>
+                  <div className="flex gap-1">
+                    <Button size="sm" className="h-7 text-xs gap-1" onClick={() => updateStatus(a.id, 'scheduled')}>
+                      <CheckCircle className="w-3 h-3" /> Confirm
+                    </Button>
+                    <Button size="sm" variant="outline" className="h-7 text-xs text-destructive" onClick={() => updateStatus(a.id, 'rejected')}>
+                      Reject
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        );
+      })()}
 
       {/* Today's List */}
       <Card>
@@ -479,7 +541,15 @@ export default function AppointmentCalendar() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge className={STATUS_COLORS[a.status] || ''}>{a.status}</Badge>
+                  <Badge className={STATUS_COLORS[a.status] || ''}>{a.status === 'pending_confirmation' ? 'pending' : a.status}</Badge>
+                  {a.status === 'pending_confirmation' && (
+                    <>
+                      <Button size="sm" variant="outline" className="h-6 text-[9px] gap-1" onClick={() => updateStatus(a.id, 'scheduled')}>
+                        <CheckCircle className="w-3 h-3" /> Confirm
+                      </Button>
+                      <Button size="sm" variant="ghost" className="h-6 text-[9px] text-destructive" onClick={() => updateStatus(a.id, 'rejected')}>Reject</Button>
+                    </>
+                  )}
                   {['scheduled', 'confirmed'].includes(a.status) && (
                     <Button size="sm" variant="outline" className="h-6 text-[9px] gap-1" onClick={() => openCheckInDialog(a)}>
                       <UserCheck className="w-3 h-3" /> Check In

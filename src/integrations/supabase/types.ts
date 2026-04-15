@@ -2059,6 +2059,18 @@ export type Database = {
         Args: { payload: Json; queue_name: string }
         Returns: number
       }
+      get_available_slots: {
+        Args: {
+          _date: string
+          _provider_id: string
+          _slot_duration_minutes?: number
+        }
+        Returns: {
+          is_available: boolean
+          slot_end: string
+          slot_start: string
+        }[]
+      }
       has_role: { Args: { _role: string; _user_id: string }; Returns: boolean }
       move_to_dlq: {
         Args: {
