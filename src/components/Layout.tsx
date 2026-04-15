@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useCallback } from 'react';
+import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import Sidebar from '@/components/Sidebar';
 import BottomNav from '@/components/BottomNav';
@@ -24,6 +24,7 @@ export default function Layout() {
   const [plans, setPlans] = useState<PlanMin[]>([]);
   const [caseRequests, setCaseRequests] = useState<CaseRequest[]>([]);
   const [assignments, setAssignments] = useState<UserAssignment[]>([]);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const fetchData = useCallback(async () => {
     if (!user) return;
