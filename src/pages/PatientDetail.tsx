@@ -656,7 +656,7 @@ export default function PatientDetail() {
     if (!isAdmin) {navigate('/');return null;}
     return (
       <div className="min-h-screen bg-background">
-        <header className="border-b border-border/50 bg-card/80 backdrop-blur-sm sticky top-0 z-10">
+        <header className="border-b border-border/50 bg-card shadow-sm sticky top-0 z-10">
           <div className="container mx-auto flex items-center h-14 px-4 gap-3">
             <Button variant="ghost" size="icon" onClick={() => navigate('/')}><ArrowLeft className="w-4 h-4" /></Button>
             <SnaponLogo size={24} />
@@ -711,7 +711,7 @@ export default function PatientDetail() {
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
-      <header className="border-b border-border/50 bg-card/80 backdrop-blur-sm sticky top-0 z-10">
+      <header className="border-b border-border/50 bg-card shadow-sm sticky top-0 z-10">
         <div className="container mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between h-auto sm:h-14 px-4 py-2 sm:py-0 gap-2 sm:gap-0">
           <div className="items-center justify-start flex flex-row gap-[12px] shadow-none text-lg">
             <Button variant="ghost" size="icon" onClick={() => navigate('/')}><ArrowLeft className="w-4 h-4" /></Button>
