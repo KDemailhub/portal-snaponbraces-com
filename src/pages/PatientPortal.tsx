@@ -3,12 +3,21 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { Calendar, FileText, ClipboardList, Stethoscope, Receipt, MessageSquare, CheckCircle, Clock, Upload, Bell } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
+import { Calendar, FileText, ClipboardList, Stethoscope, Receipt, Bell, CheckCircle, CalendarPlus, Clock } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
-import { format, differenceInMinutes } from 'date-fns';
+import { format, differenceInMinutes, addDays } from 'date-fns';
 import { sendNotification } from '@/lib/notifications';
+
+interface SlotInfo {
+  slot_start: string;
+  slot_end: string;
+  is_available: boolean;
+}
 
 export default function PatientPortal() {
   const { user } = useAuth();
@@ -21,6 +30,16 @@ export default function PatientPortal() {
   const [patientIds, setPatientIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // Slot booking state
+  const [providers, setProviders] = useState<{ user_id: string; display_name: string }[]>([]);
+  const [selectedProvider, setSelectedProvider] = useState('');
+  const [selectedDate, setSelectedDate] = useState(format(addDays(new Date(), 1), 'yyyy-MM-dd'));
+  const [slots, setSlots] = useState<SlotInfo[]>([]);
+  const [slotsLoading, setSlotsLoading] = useState(false);
+  const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
+  const [bookingType, setBookingType] = useState('consultation');
+  const [bookingSaving, setBookingSaving] = useState(false);
+
   useEffect(() => {
     if (user) loadData();
   }, [user]);
@@ -31,6 +50,15 @@ export default function PatientPortal() {
 
     const pIds = (assignments || []).map(a => a.assignment_value);
     setPatientIds(pIds);
+
+    // Load providers (doctors)
+    const { data: doctorRoles } = await supabase.from('user_roles').select('user_id').in('role', ['doctor', 'admin']);
+    if (doctorRoles) {
+      const uids = doctorRoles.map(r => r.user_id);
+      const { data: profs } = await supabase.from('profiles').select('user_id, display_name').in('user_id', uids);
+      setProviders((profs || []).map(p => ({ user_id: p.user_id, display_name: p.display_name || 'Doctor' })));
+    }
+
     if (pIds.length === 0) { setLoading(false); return; }
 
     const [appts, plans, consentsRes, procs, invoicesRes, notifsRes] = await Promise.all([
@@ -48,7 +76,6 @@ export default function PatientPortal() {
     setInvoices(invoicesRes.data || []);
     setNotifications(notifsRes.data || []);
 
-    // Enrich consents with template names
     const consentData = consentsRes.data || [];
     if (consentData.length > 0) {
       const templateIds = [...new Set(consentData.map(c => c.template_id).filter(Boolean))];
@@ -61,6 +88,67 @@ export default function PatientPortal() {
     }
 
     setLoading(false);
+  };
+
+  const loadSlots = async () => {
+    if (!selectedProvider || !selectedDate) return;
+    setSlotsLoading(true);
+    const { data, error } = await supabase.rpc('get_available_slots', {
+      _provider_id: selectedProvider,
+      _date: selectedDate,
+    });
+    if (error) { toast.error('Failed to load availability'); console.error(error); }
+    setSlots((data as SlotInfo[]) || []);
+    setSelectedSlot(null);
+    setSlotsLoading(false);
+  };
+
+  useEffect(() => {
+    if (selectedProvider && selectedDate) loadSlots();
+  }, [selectedProvider, selectedDate]);
+
+  const requestAppointment = async () => {
+    if (!user || !selectedSlot || !selectedProvider || patientIds.length === 0) return;
+    setBookingSaving(true);
+
+    const providerName = providers.find(p => p.user_id === selectedProvider)?.display_name || null;
+
+    const { error } = await supabase.from('appointments').insert({
+      patient_id: patientIds[0],
+      provider_id: selectedProvider,
+      provider_name: providerName,
+      appointment_date: selectedDate,
+      start_time: selectedSlot,
+      duration_minutes: 30,
+      type: bookingType,
+      status: 'pending_confirmation',
+      created_by: user.id,
+    });
+
+    if (error) {
+      toast.error('Failed to request appointment');
+      console.error(error);
+    } else {
+      toast.success('Appointment requested! You will be notified once confirmed.');
+
+      // Notify provider
+      sendNotification({
+        userId: selectedProvider,
+        eventType: 'appointment_requested',
+        placeholders: {
+          patient_name: 'Patient',
+          date: selectedDate,
+          time: selectedSlot,
+          type: bookingType,
+        },
+        link: '/appointments',
+      });
+
+      setSelectedSlot(null);
+      loadSlots();
+      loadData();
+    }
+    setBookingSaving(false);
   };
 
   const handleCheckIn = async (appointmentId: string) => {
@@ -82,8 +170,6 @@ export default function PatientPortal() {
     }).eq('id', consentId);
     if (error) { toast.error('Failed to sign consent'); return; }
     toast.success('Consent signed successfully');
-
-    // Notify providers about consent signature
     if (consent && patientIds.length > 0) {
       sendNotification({
         eventType: 'consent_signed',
@@ -111,7 +197,7 @@ export default function PatientPortal() {
   };
 
   const canCheckIn = (appt: any) => {
-    if (appt.status !== 'scheduled' || appt.checked_in_at) return false;
+    if (!['scheduled', 'confirmed'].includes(appt.status) || appt.checked_in_at) return false;
     const apptTime = new Date(`${appt.appointment_date}T${appt.start_time}`);
     const diff = differenceInMinutes(apptTime, new Date());
     return diff <= 30 && diff >= -60;
@@ -131,7 +217,6 @@ export default function PatientPortal() {
         <p className="text-sm text-muted-foreground">Your appointments, plans, records and documents</p>
       </div>
 
-      {/* Action Required Banner */}
       {(unsignedConsents.length > 0 || pendingPlans.length > 0 || outstandingInvoices.length > 0) && (
         <Card className="border-destructive/50 bg-destructive/5">
           <CardContent className="p-3">
@@ -146,13 +231,14 @@ export default function PatientPortal() {
       )}
 
       <Tabs defaultValue="appointments">
-        <TabsList className="h-8 flex-wrap">
-          <TabsTrigger value="appointments" className="text-xs gap-1"><Calendar className="w-3 h-3" /> Appointments</TabsTrigger>
-          <TabsTrigger value="plans" className="text-xs gap-1"><ClipboardList className="w-3 h-3" /> Plans</TabsTrigger>
-          <TabsTrigger value="procedures" className="text-xs gap-1"><Stethoscope className="w-3 h-3" /> Procedures</TabsTrigger>
-          <TabsTrigger value="consents" className="text-xs gap-1"><FileText className="w-3 h-3" /> Consents</TabsTrigger>
-          <TabsTrigger value="invoices" className="text-xs gap-1"><Receipt className="w-3 h-3" /> Invoices</TabsTrigger>
-          <TabsTrigger value="notifications" className="text-xs gap-1 relative">
+        <TabsList className="h-auto flex-wrap gap-1">
+          <TabsTrigger value="appointments" className="text-xs gap-1 h-8"><Calendar className="w-3 h-3" /> Appointments</TabsTrigger>
+          <TabsTrigger value="book" className="text-xs gap-1 h-8"><CalendarPlus className="w-3 h-3" /> Book Slot</TabsTrigger>
+          <TabsTrigger value="plans" className="text-xs gap-1 h-8"><ClipboardList className="w-3 h-3" /> Plans</TabsTrigger>
+          <TabsTrigger value="procedures" className="text-xs gap-1 h-8"><Stethoscope className="w-3 h-3" /> Procedures</TabsTrigger>
+          <TabsTrigger value="consents" className="text-xs gap-1 h-8"><FileText className="w-3 h-3" /> Consents</TabsTrigger>
+          <TabsTrigger value="invoices" className="text-xs gap-1 h-8"><Receipt className="w-3 h-3" /> Invoices</TabsTrigger>
+          <TabsTrigger value="notifications" className="text-xs gap-1 h-8 relative">
             <Bell className="w-3 h-3" /> Alerts
             {unreadCount > 0 && <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-destructive text-[8px] text-destructive-foreground flex items-center justify-center">{unreadCount}</span>}
           </TabsTrigger>
@@ -163,7 +249,7 @@ export default function PatientPortal() {
           {appointments.length === 0 && <Card className="p-8 text-center"><p className="text-muted-foreground text-sm">No appointments</p></Card>}
           {appointments.map(a => (
             <Card key={a.id}>
-              <CardContent className="p-3">
+              <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm font-medium">{format(new Date(a.appointment_date), 'dd/MM/yyyy')} at {a.start_time?.substring(0, 5)}</p>
@@ -171,9 +257,11 @@ export default function PatientPortal() {
                     {a.provider_name && <p className="text-xs text-muted-foreground">Dr. {a.provider_name}</p>}
                   </div>
                   <div className="flex items-center gap-2">
-                    <Badge variant="outline" className="text-xs capitalize">{a.checked_in_at ? 'checked in' : a.status}</Badge>
+                    <Badge variant="outline" className="text-xs capitalize">
+                      {a.checked_in_at ? 'checked in' : a.status === 'pending_confirmation' ? 'pending' : a.status}
+                    </Badge>
                     {canCheckIn(a) && (
-                      <Button size="sm" className="h-7 text-xs gap-1" onClick={() => handleCheckIn(a.id)}>
+                      <Button size="sm" className="h-9 text-xs gap-1 min-w-[100px]" onClick={() => handleCheckIn(a.id)}>
                         <CheckCircle className="w-3 h-3" /> Check In
                       </Button>
                     )}
@@ -184,12 +272,104 @@ export default function PatientPortal() {
           ))}
         </TabsContent>
 
+        {/* Book Slot */}
+        <TabsContent value="book" className="space-y-4">
+          <Card>
+            <CardContent className="p-4 space-y-4">
+              <h3 className="text-sm font-semibold">Request an Appointment</h3>
+              
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-xs">Provider</Label>
+                  <Select value={selectedProvider} onValueChange={setSelectedProvider}>
+                    <SelectTrigger className="h-10"><SelectValue placeholder="Select doctor..." /></SelectTrigger>
+                    <SelectContent>
+                      {providers.map(p => (
+                        <SelectItem key={p.user_id} value={p.user_id}>{p.display_name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Date</Label>
+                  <Input
+                    type="date"
+                    className="h-10"
+                    value={selectedDate}
+                    min={format(addDays(new Date(), 1), 'yyyy-MM-dd')}
+                    onChange={e => setSelectedDate(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Type</Label>
+                  <Select value={bookingType} onValueChange={setBookingType}>
+                    <SelectTrigger className="h-10"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="consultation">Consultation</SelectItem>
+                      <SelectItem value="followup">Follow-up</SelectItem>
+                      <SelectItem value="checkup">Checkup</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              {/* Slot grid */}
+              {selectedProvider && selectedDate && (
+                <div className="space-y-2">
+                  <p className="text-xs font-medium text-muted-foreground">Available Slots</p>
+                  {slotsLoading ? (
+                    <p className="text-xs text-muted-foreground text-center py-4">Loading availability...</p>
+                  ) : slots.length === 0 ? (
+                    <p className="text-xs text-muted-foreground text-center py-4">No slots available</p>
+                  ) : (
+                    <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
+                      {slots.map(slot => (
+                        <Button
+                          key={slot.slot_start}
+                          variant={selectedSlot === slot.slot_start ? 'default' : slot.is_available ? 'outline' : 'ghost'}
+                          size="sm"
+                          className={`h-10 text-xs ${!slot.is_available ? 'opacity-40 cursor-not-allowed line-through' : ''} ${selectedSlot === slot.slot_start ? '' : ''}`}
+                          disabled={!slot.is_available}
+                          onClick={() => setSelectedSlot(slot.slot_start)}
+                        >
+                          <Clock className="w-3 h-3 mr-1" />
+                          {slot.slot_start.substring(0, 5)}
+                        </Button>
+                      ))}
+                    </div>
+                  )}
+
+                  {selectedSlot && (
+                    <div className="flex items-center gap-3 pt-2 border-t">
+                      <div className="flex-1">
+                        <p className="text-sm">
+                          <span className="font-medium">{format(new Date(selectedDate), 'dd MMM yyyy')}</span> at{' '}
+                          <span className="font-bold">{selectedSlot.substring(0, 5)}</span> with{' '}
+                          <span className="font-medium">{providers.find(p => p.user_id === selectedProvider)?.display_name}</span>
+                        </p>
+                      </div>
+                      <Button className="h-10 gap-1" onClick={requestAppointment} disabled={bookingSaving}>
+                        <CalendarPlus className="w-4 h-4" />
+                        {bookingSaving ? 'Requesting...' : 'Request Appointment'}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {!selectedProvider && (
+                <p className="text-xs text-muted-foreground text-center py-6">Select a provider and date to see available slots</p>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
         {/* Treatment Plans */}
         <TabsContent value="plans" className="space-y-2">
           {treatmentPlans.length === 0 && <Card className="p-8 text-center"><p className="text-muted-foreground text-sm">No treatment plans available</p></Card>}
           {treatmentPlans.map(p => (
             <Card key={p.id}>
-              <CardContent className="p-3 space-y-2">
+              <CardContent className="p-4 space-y-2">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm font-medium">{p.option_name}</p>
@@ -205,10 +385,10 @@ export default function PatientPortal() {
                 </div>
                 {(p.status === 'finalized' || p.status === 'published') && (
                   <div className="flex gap-2 pt-1">
-                    <Button size="sm" className="h-7 text-xs gap-1" onClick={() => handlePlanAction(p.id, 'approved')}>
+                    <Button size="sm" className="h-9 text-xs gap-1" onClick={() => handlePlanAction(p.id, 'approved')}>
                       <CheckCircle className="w-3 h-3" /> Approve
                     </Button>
-                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => handlePlanAction(p.id, 'rejected')}>
+                    <Button size="sm" variant="outline" className="h-9 text-xs" onClick={() => handlePlanAction(p.id, 'rejected')}>
                       Decline
                     </Button>
                   </div>
@@ -223,7 +403,7 @@ export default function PatientPortal() {
           {procedures.length === 0 && <Card className="p-8 text-center"><p className="text-muted-foreground text-sm">No procedures</p></Card>}
           {procedures.map(proc => (
             <Card key={proc.id}>
-              <CardContent className="p-3">
+              <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm font-medium">{proc.procedure_name}</p>
@@ -245,7 +425,7 @@ export default function PatientPortal() {
           {consents.length === 0 && <Card className="p-8 text-center"><p className="text-muted-foreground text-sm">No consent forms</p></Card>}
           {consents.map(c => (
             <Card key={c.id}>
-              <CardContent className="p-3 space-y-2">
+              <CardContent className="p-4 space-y-2">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm font-medium">{c.template_name}</p>
@@ -255,7 +435,7 @@ export default function PatientPortal() {
                     </div>
                   </div>
                   {c.status === 'draft' && (
-                    <Button size="sm" className="h-7 text-xs gap-1" onClick={() => handleSignConsent(c.id)}>
+                    <Button size="sm" className="h-9 text-xs gap-1" onClick={() => handleSignConsent(c.id)}>
                       <CheckCircle className="w-3 h-3" /> I Agree & Sign
                     </Button>
                   )}
@@ -273,7 +453,7 @@ export default function PatientPortal() {
           {invoices.length === 0 && <Card className="p-8 text-center"><p className="text-muted-foreground text-sm">No invoices</p></Card>}
           {invoices.map(inv => (
             <Card key={inv.id}>
-              <CardContent className="p-3">
+              <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-sm font-medium">{inv.invoice_number || inv.display_id || 'Invoice'}</p>
@@ -282,7 +462,7 @@ export default function PatientPortal() {
                   <div className="text-right">
                     <p className="text-sm font-bold">₹{(inv.amount_usd || 0).toLocaleString()}</p>
                     <Badge variant={inv.status === 'paid' ? 'default' : 'outline'} className="text-[9px] capitalize">{inv.status}</Badge>
-                    {inv.balance_due > 0 && <p className="text-[10px] text-orange-600">Balance: ₹{inv.balance_due.toLocaleString()}</p>}
+                    {inv.balance_due > 0 && <p className="text-[10px] text-destructive">Balance: ₹{inv.balance_due.toLocaleString()}</p>}
                   </div>
                 </div>
               </CardContent>
@@ -295,7 +475,7 @@ export default function PatientPortal() {
           {notifications.length === 0 && <Card className="p-8 text-center"><p className="text-muted-foreground text-sm">No notifications</p></Card>}
           {notifications.map(n => (
             <Card key={n.id} className={`cursor-pointer transition-colors ${!n.is_read ? 'border-primary/30 bg-primary/5' : ''}`} onClick={() => markNotifRead(n.id)}>
-              <CardContent className="p-3">
+              <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className={`text-sm ${!n.is_read ? 'font-semibold' : 'font-medium'}`}>{n.title}</p>
