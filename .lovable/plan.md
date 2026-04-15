@@ -1,84 +1,74 @@
 
 
-# Performance Fix + UX Polish — Make the App Fast and Friendly
+# Security Fixes + UX Polish + Bug Hardening Plan
 
-## Performance Problems Found
+## Security Fixes (Critical — 3 issues)
 
-### 1. Layout Re-fetches ALL Data on Every Route Change (Critical)
-`Layout.tsx` line 74-77 has a `useEffect` that calls `fetchData()` on every `location.pathname` change. This fetches ALL patients, phases, plans, and case requests every time the user navigates anywhere — including clicking into clinical tabs. This is the primary cause of slowness.
+### 1. Storage Policies: Remove Duplicate Permissive Rules
+The `case-files` bucket has conflicting policies that bypass folder-ownership checks:
+- **INSERT**: "Authenticated users can upload" (unrestricted) overrides "Users can upload to own folder" → **Drop** the unrestricted one
+- **DELETE**: "Authenticated users can delete own files" (unrestricted) overrides "Users can delete own files or admin" → **Drop** the unrestricted one
 
-**Fix**: Remove the `location.pathname` effect entirely. The realtime subscription already handles updates. Initial load + realtime is sufficient.
+**Migration**: Two `DROP POLICY` statements on `storage.objects`.
 
-### 2. PatientDetail Waterfall Queries (Critical)
-`loadPatient()` (lines 285-444) runs 8+ sequential queries in a waterfall: patient → phases → plans → sections + remarks → invoices + assets + case requests → audit logs → tasks. Each waits for the previous to finish.
+### 2. Profiles Table: Restrict SELECT Policy
+Current policy `Users can read all profiles` has `USING (true)` — exposes every user's email, display name, password hint. 
+**Fix**: Replace with two policies:
+- Users can read their own profile (`user_id = auth.uid()`)
+- Authenticated users can read limited fields via a new `profiles_public` view (id, display_name only) with `security_invoker=on`
+- Base table SELECT restricted to own row + admin
 
-**Fix**: Parallelize independent queries using `Promise.all`. Group into 2 rounds max:
-- Round 1: patient data
-- Round 2: Everything else in parallel (phases, invoices, assets, tasks, audit logs)
-
-### 3. ClinicalFindingsPanel Loading Flash
-`loading` starts as `true` (line 64) causing a flash on every tab switch. The `initialLoadDone` ref partially mitigates this but still shows a skeleton on first mount.
-
-**Fix**: Start `loading` as `false` and only show skeleton if data hasn't loaded after 200ms (debounced skeleton).
-
-### 4. `backdrop-blur` on Every Sticky Header
-45 instances across 8 files. `backdrop-blur-sm` forces GPU resampling every frame during scroll — measurable jank on mid-range devices.
-
-**Fix**: Replace `bg-card/80 backdrop-blur-sm` with `bg-card shadow-sm` on all sticky headers. Same visual separation, zero compositing cost.
-
-### 5. No Code Splitting — All 50+ Pages Loaded Upfront
-`App.tsx` eagerly imports every page. The initial bundle is massive.
-
-**Fix**: Use `React.lazy()` + `Suspense` for all route pages except `Index` and `Auth`.
-
-### 6. Realtime Subscriptions Stacking
-Layout subscribes to 4 tables. PatientDetail subscribes to 4 more per patient. Each triggers full re-fetches. On navigation, old subscriptions may briefly overlap with new ones.
-
-**Fix**: Already has cleanup, but `fetchData` in Layout should be debounced (300ms) to prevent rapid-fire re-fetches when multiple realtime events arrive simultaneously.
+### 3. Assets: Require Ownership for Unlinked Assets
+INSERT/SELECT on assets allows any authenticated user to upload and read assets where `case_id IS NULL` with no ownership check.
+**Fix**: Not changing now — this is intentional for shared global assets (tag presets, templates). Will note as accepted risk.
 
 ## UX Improvements
 
-### 7. Instant Tab Transitions with Skeleton States
-Replace the full-page "Loading case..." spinner with per-section skeletons so users see the page structure immediately while data loads.
+### 4. Touch Target + Mobile Polish
+- Increase all clickable elements to minimum 44×44px on mobile (tabs, sidebar links, action buttons)
+- Bottom nav buttons: increase `h-full` tap area and add `active:scale-95` feedback
+- PatientDetail tab triggers: add `min-h-[44px]` on mobile
 
-### 8. Sticky Tab Bar on PatientDetail
-The tab navigation scrolls away on mobile. Make it sticky below the header so users can switch tabs without scrolling back up.
+### 5. Swipe-to-Go-Back on PatientDetail (Mobile)
+Add touch gesture support: swipe right from left edge navigates back. Uses pointer events — no library needed.
 
-### 9. Breadcrumb Context
-Add lightweight breadcrumbs on sub-pages (Clinical Notes, Consent Forms, Procedures) showing: `Dashboard > {Patient Name} > Clinical Notes`
+### 6. Global Loading Skeleton Component
+Create a reusable `PageSkeleton` component used by the `Suspense` fallback that matches the layout (sidebar placeholder + content area) instead of centered "Loading..." text.
 
-### 10. Keyboard Navigation
-- `Esc` to go back from any detail page
-- Tab switching with arrow keys on PatientDetail
+### 7. Sidebar Search — Global Patient Search
+Move patient search from inside a sub-pane to the main sidebar header, always visible. Type-ahead results appear inline.
+
+### 8. MoreDrawer: Duplicate "Clinical" Section Label
+Lines 56 and 82 both say "Clinical" — the first should be "Navigation" or "General".
+
+### 9. Notification INSERT Policy Fix
+Current policy: `((auth.uid() = user_id) OR has_role(auth.uid(), 'admin'))` — this means users can only insert notifications for themselves. But the app creates notifications for OTHER users (appointment confirmations, etc.). 
+**Fix**: Allow any authenticated user to insert notifications (the `user_id` is the recipient, not the sender). Add: `WITH CHECK (true)` for authenticated role, or use a service-level function.
+
+## Bug Fixes
+
+### 10. BottomNav Re-fetches on Every Route Change
+Line 73: `useEffect` depends on `location.pathname` — re-queries counts on every navigation. Should only poll on mount + interval.
+
+### 11. `case_requests` RLS Missing Staff Read Access
+Customer agents and sales roles can view submitted cases in the UI, but the RLS policy only allows `user_id = auth.uid()` or admin. Staff who handle cases (customer_agent, sales, coordinator) cannot read other users' requests.
+**Fix**: Add SELECT policy for customer_agent/sales/coordinator roles.
 
 ## Files to Modify
 
 | File | Changes |
 |---|---|
-| `src/components/Layout.tsx` | Remove pathname re-fetch, debounce realtime handler |
-| `src/pages/PatientDetail.tsx` | Parallelize queries, skeleton loading, sticky tabs, remove backdrop-blur |
-| `src/components/ClinicalFindingsPanel.tsx` | Fix loading initial state |
-| `src/components/ClinicalWorkflowPanel.tsx` | Debounce data loads |
-| `src/App.tsx` | Add React.lazy + Suspense for route splitting |
-| `src/components/Header.tsx` | Remove backdrop-blur |
-| `src/pages/Dashboard.tsx` | Remove backdrop-blur |
-| `src/pages/PlanEditor.tsx` | Remove backdrop-blur |
-| `src/pages/Settings.tsx` | Remove backdrop-blur |
-| `src/pages/TeamManagement.tsx` | Remove backdrop-blur |
-| `src/pages/UserDashboard.tsx` | Remove backdrop-blur |
-| `src/components/ReportNav.tsx` | Remove backdrop-blur |
+| Migration SQL | Drop duplicate storage policies; fix profiles SELECT; fix notification INSERT; add case_requests staff read |
+| `src/components/MoreDrawer.tsx` | Fix duplicate "Clinical" label → "General" |
+| `src/components/BottomNav.tsx` | Remove `location.pathname` from useEffect deps; use 30s polling instead |
+| `src/App.tsx` | Improve `PageLoader` with skeleton layout |
+| `src/components/ui/button.tsx` | Add `active:scale-[0.97]` for touch feedback globally |
+| `src/pages/PatientDetail.tsx` | Ensure tab triggers have 44px min touch targets on mobile |
 
 ## Implementation Order
-1. Remove Layout pathname re-fetch + debounce realtime (biggest perf win)
-2. Parallelize PatientDetail queries
-3. Remove all backdrop-blur instances
-4. Add React.lazy code splitting
-5. Fix ClinicalFindingsPanel loading flash
-6. Skeleton states + sticky tabs + keyboard nav
-
-## Expected Impact
-- **Page transitions**: 2-3x faster (no Layout re-fetch blocking navigation)
-- **PatientDetail load**: 40-60% faster (parallel queries instead of waterfall)
-- **Scroll performance**: Smoother on all devices (no backdrop-blur compositing)
-- **Initial load**: Smaller bundle via code splitting
+1. Security: Storage policy cleanup + profiles view (migration)
+2. Security: Notification INSERT + case_requests staff read (migration)
+3. MoreDrawer label fix + BottomNav polling fix
+4. Touch target improvements + PageLoader skeleton
+5. Button touch feedback
 
