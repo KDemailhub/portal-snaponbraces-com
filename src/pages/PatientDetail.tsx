@@ -632,7 +632,23 @@ export default function PatientDetail() {
     </div>;
 
 
-  if (loading) return <div className="min-h-screen flex items-center justify-center bg-background"><div className="animate-pulse text-muted-foreground">Loading case...</div></div>;
+  if (loading) return (
+    <div className="min-h-screen bg-background">
+      <header className="border-b border-border/50 bg-card shadow-sm sticky top-0 z-10">
+        <div className="container mx-auto flex items-center h-14 px-4 gap-3">
+          <div className="h-8 w-8 rounded bg-muted animate-pulse" />
+          <div className="h-4 w-32 rounded bg-muted animate-pulse" />
+        </div>
+      </header>
+      <main className="container mx-auto px-4 py-6 max-w-6xl space-y-4">
+        <div className="h-10 w-full rounded bg-muted animate-pulse" />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="h-48 rounded bg-muted animate-pulse" />
+          <div className="h-48 rounded bg-muted animate-pulse" />
+        </div>
+      </main>
+    </div>
+  );
 
   // New patient form - admin only
   if (isNew) {
