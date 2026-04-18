@@ -92,26 +92,36 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
         .order('created_at', { ascending: false });
       if (error) throw error;
       const rows = data ?? [];
+      // Render immediately with placeholder names — UX wins
+      const initial = rows.map(f => ({ ...f, provider_name: 'Loading...' }));
+      setFindings(initial);
+      onFindingsChange?.(initial);
+      setLoading(false);
+      initialLoadDone.current = true;
+      // Enrich provider names in background (non-blocking)
       const userIds = [...new Set(rows.map(f => f.provider_id).filter(Boolean))];
-      let nameMap: Record<string, string> = {};
       if (userIds.length > 0) {
         const { data: profiles } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', userIds);
+        const nameMap: Record<string, string> = {};
         profiles?.forEach(p => { nameMap[p.user_id] = p.display_name || 'Unknown'; });
+        const enriched = rows.map(f => ({ ...f, provider_name: nameMap[f.provider_id] || 'Unknown' }));
+        setFindings(enriched);
+        onFindingsChange?.(enriched);
+      } else {
+        const enriched = rows.map(f => ({ ...f, provider_name: 'Unknown' }));
+        setFindings(enriched);
+        onFindingsChange?.(enriched);
       }
-      const enriched = rows.map(f => ({ ...f, provider_name: nameMap[f.provider_id] || 'Unknown' }));
-      setFindings(enriched);
-      onFindingsChange?.(enriched);
     } catch (err) {
       console.error('loadFindings failed', err);
       setFindings([]);
       onFindingsChange?.([]);
-    } finally {
       setLoading(false);
       initialLoadDone.current = true;
     }
   }, [patientId]);
 
-  useEffect(() => { loadFindings(); loadCodes(); }, [patientId, loadFindings]);
+  useEffect(() => { loadFindings(); loadCodes(); }, [loadFindings]);
   // External refresh trigger — does not remount component, no flicker
   useEffect(() => {
     if (reloadSignal !== undefined && reloadSignal > 0) loadFindings();

@@ -63,22 +63,32 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
         .eq('is_deleted', false)
         .order('created_at', { ascending: false });
       if (error) throw error;
-      if (reqId !== requestIdRef.current) return; // stale
+      if (reqId !== requestIdRef.current) return;
       const rows = data ?? [];
+      // Render immediately
+      setProcedures(rows.map(d => ({
+        ...d,
+        provider_name: d.provider_id ? 'Loading...' : 'Unassigned',
+        plan_name: undefined,
+      })));
+      setLoading(false);
+      initialLoadDone.current = true;
+      // Enrich names + plan refs in parallel (background)
       const userIds = [...new Set([...rows.map(d => d.provider_id), ...rows.map(d => d.completed_by)].filter(Boolean))] as string[];
       const optionIds = [...new Set(rows.map(d => d.treatment_option_id).filter(Boolean))] as string[];
-      let nameMap: Record<string, string> = {};
-      let planMap: Record<string, string> = {};
-
-      if (userIds.length > 0) {
-        const { data: profiles } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', userIds);
-        profiles?.forEach(p => { nameMap[p.user_id] = p.display_name || 'Unknown'; });
-      }
-      if (optionIds.length > 0) {
-        const { data: opts } = await supabase.from('treatment_plan_options').select('id, option_name').in('id', optionIds);
-        opts?.forEach(o => { planMap[o.id] = o.option_name; });
-      }
-      if (reqId !== requestIdRef.current) return; // stale
+      const [profRes, optRes] = await Promise.all([
+        userIds.length > 0
+          ? supabase.from('profiles_public').select('user_id, display_name').in('user_id', userIds)
+          : Promise.resolve({ data: [] as any[] }),
+        optionIds.length > 0
+          ? supabase.from('treatment_plan_options').select('id, option_name').in('id', optionIds)
+          : Promise.resolve({ data: [] as any[] }),
+      ]);
+      if (reqId !== requestIdRef.current) return;
+      const nameMap: Record<string, string> = {};
+      const planMap: Record<string, string> = {};
+      profRes.data?.forEach((p: any) => { nameMap[p.user_id] = p.display_name || 'Unknown'; });
+      optRes.data?.forEach((o: any) => { planMap[o.id] = o.option_name; });
       setProcedures(rows.map(d => ({
         ...d,
         provider_name: d.provider_id ? nameMap[d.provider_id] || 'Unknown' : 'Unassigned',
@@ -86,9 +96,8 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
       })));
     } catch (err) {
       console.error('loadProcedures failed', err);
-      if (reqId === requestIdRef.current) setProcedures([]);
-    } finally {
       if (reqId === requestIdRef.current) {
+        setProcedures([]);
         setLoading(false);
         initialLoadDone.current = true;
       }
