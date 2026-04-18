@@ -722,6 +722,9 @@ export default function PatientDetail() {
             {patientAge && <span className="text-xs text-muted-foreground">{patientAge}y {patientSex}</span>}
           </div>
           <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => navigate(`/case/${id}`)} title="Open in CaseGraph workspace">
+              <Activity className="w-3 h-3 mr-1" /> CaseGraph
+            </Button>
             {patient?.share_token &&
             <>
                 <Button variant="outline" size="sm" onClick={() => copyShareLink(patient.share_token!, 'journey')}>
