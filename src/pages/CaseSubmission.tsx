@@ -30,6 +30,12 @@ import { AssigneeOption, formatAssigneeLabel, loadAssignableProfiles } from '@/l
 import { format, formatDistanceToNow } from 'date-fns';
 import AssetPickerDialog from '@/components/AssetPickerDialog';
 import TagSelector from '@/components/TagSelector';
+import DraftsTray from '@/components/case-submission/DraftsTray';
+import VoiceCaseCapture, { ExtractedCase } from '@/components/case-submission/VoiceCaseCapture';
+import PageDropZone from '@/components/case-submission/PageDropZone';
+import PatientResolver from '@/components/case-submission/PatientResolver';
+import { useDraftAutosave } from '@/hooks/useDraftAutosave';
+import { Check, Cloud, CloudOff, Loader2 as Loader2Icon, Sparkles } from 'lucide-react';
 
 export default function CaseSubmission() {
   const { id } = useParams();
