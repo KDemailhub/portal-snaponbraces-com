@@ -42,6 +42,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
   const [showDeciduous, setShowDeciduous] = useState(false);
   const [activeTab, setActiveTab] = useState<string>('findings');
   const [chartCollapsed, setChartCollapsed] = useState(false);
+  const [findingsReloadKey, setFindingsReloadKey] = useState(0);
 
   // Shared interactive tooth selection
   const [selectedTeeth, setSelectedTeeth] = useState<string[]>([]);
@@ -274,6 +275,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
 
       <TabsContent value="findings" className="flex-1 overflow-y-auto m-0">
         <ClinicalFindingsPanel
+          key={findingsReloadKey}
           patientId={patientId}
           embedded
           onFindingsChange={setFindings}
@@ -322,6 +324,21 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
             <Stethoscope className="w-3 h-3 mr-1" /> SOAP Notes
           </Button>
         </div>
+
+        {/* Voice-to-Clinical — auto-creates findings & jumps to plan with suggested procedures */}
+        <VoiceClinicalCapture
+          patientId={patientId}
+          onExtracted={(data, savedIds) => {
+            if (savedIds.length > 0) {
+              setFindingsReloadKey((k) => k + 1);
+              setSelectedFindingIds(savedIds);
+            }
+            if (data.procedures && data.procedures.length > 0) {
+              setAutoShowPlanForm(true);
+              setActiveTab('plans');
+            }
+          }}
+        />
 
         {/* Clinical Summary */}
         <ClinicalSummary />
