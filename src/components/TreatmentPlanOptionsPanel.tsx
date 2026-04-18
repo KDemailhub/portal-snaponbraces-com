@@ -86,8 +86,18 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
         .order('created_at', { ascending: false });
       if (error) throw error;
       const rows = data ?? [];
+      // Render immediately
+      setOptions(rows.map(d => ({
+        ...d,
+        finding_ids: (d.finding_ids as string[]) || [],
+        procedures: (d.procedures as unknown as ProcedureItem[]) || [],
+        creator_name: 'Loading...',
+      })));
+      setLoading(false);
+      initialLoadDone.current = true;
+      // Enrich names in background
       const userIds = [...new Set(rows.map(d => d.created_by).filter(Boolean))] as string[];
-      let nameMap: Record<string, string> = {};
+      const nameMap: Record<string, string> = {};
       if (userIds.length > 0) {
         const { data: profiles } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', userIds);
         profiles?.forEach(p => { nameMap[p.user_id] = p.display_name || 'Unknown'; });
@@ -101,13 +111,12 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
     } catch (err) {
       console.error('loadOptions failed', err);
       setOptions([]);
-    } finally {
       setLoading(false);
       initialLoadDone.current = true;
     }
   }, [patientId]);
 
-  useEffect(() => { loadOptions(); loadPresets(); }, [patientId, loadOptions]);
+  useEffect(() => { loadOptions(); loadPresets(); }, [loadOptions]);
 
   // Auto-show form when triggered from findings
   useEffect(() => {
