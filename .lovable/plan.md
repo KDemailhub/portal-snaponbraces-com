@@ -1,106 +1,77 @@
 
 
-User wants all 4 remaining ideas from Top 5 (excluding Stepper). Plus they want a stepper alternative that doesn't add clicks.
+# Full-App Stabilization Pass
 
-The 4 to build:
-1. Inline patient resolver — live-search existing patients as user types name; show "Continue existing project?" card with active phases; one-click to use existing patient_id
-2. Voice-to-case — mic button → record → transcribe via existing transcribe-audio function → Gemini extracts patient name/age/sex/complaint/request type/items → auto-fills form
-3. Full-page drag-and-drop with auto-tagging — overlay drop zone covers entire page; on drop, upload + AI auto-tags photos (intraoral/extraoral/STL) using existing tag taxonomy
-4. Auto-save drafts + resume tray — debounced auto-save every 2s to case_requests with is_submitted=false; "Drafts (N)" tray top-right with resume
+## A. Critical bugs (root causes of "findings not loading" + flicker)
 
-Stepper alternative (no extra clicks): **Smart Sectioned Single-Page with Sticky Mini-Map** — keep the single-form scroll, but add:
-- Sticky right-side mini-map (desktop) / top progress chips (mobile) showing the 3 logical groups (Who/What/Why) with completion dots
-- Auto-collapse completed sections to compact summary cards (click to re-expand)
-- Smooth scroll-to-section on chip click
-- Keeps zero extra clicks but adds visual orientation + progress feedback
+1. **`findingsReloadKey` remounts the whole panel** — every voice extract bumps the key, which destroys `ClinicalFindingsPanel`, resets `initialLoadDone`, and re-shows the loading state → visible flicker. Replace with an imperative refresh: pass `reloadSignal` (number) and trigger `loadFindings()` inside an effect; never remount.
+2. **`loadFindings` swallows errors and never resets state on empty result** — when `data` is `null`/error, findings list keeps stale data; loader can also stay true if `await` throws. Wrap in try/catch/finally, always `setFindings(data ?? [])`, always clear loader.
+3. **Same pattern bug in `TreatmentPlanOptionsPanel.loadOptions` and `ProcedureExecutionInline.loadProcedures`** — same try/catch/finally + `data ?? []` fix.
+4. **`useEffect` deps include the callback** but `useCallback` deps include `patientId`, so each new `patientId` triggers a fresh load (good) — confirm guard `if (!patientId) return` runs *before* `setLoading(true)` to avoid spurious flicker on transient empty IDs (already partly there; tighten).
+5. **`ClinicalWorkflowPanel.loadProcedures/loadConsents/loadNotesCount`** fire on every `patientId` change but have no abort — racing requests when switching patients can show stale counts. Add an "ignore stale" guard via a ref id.
+6. **`ProcedureExecution.tsx` insert references non-existent column `surface`** — `procedure_records` schema in the DB has no `surface` column, the insert will silently fail with RLS/column error. Remove `surface` (and similarly verify `anesthesia_type` exists — it does).
 
-Let me check CaseSubmission briefly to understand structure.
+## B. Profile lookups still hitting restricted `profiles` table
 
-Files to modify/create:
-- `src/pages/CaseSubmission.tsx` — major: integrate all 4 + sectioned mini-map
-- `src/components/CaseSubmission/PatientResolver.tsx` — NEW inline live-search
-- `src/components/CaseSubmission/VoiceCaseCapture.tsx` — NEW mic + transcribe + AI extract
-- `src/components/CaseSubmission/PageDropZone.tsx` — NEW full-page drop overlay
-- `src/components/CaseSubmission/DraftsTray.tsx` — NEW top-right drafts dropdown
-- `src/components/CaseSubmission/SectionMiniMap.tsx` — NEW sticky progress
-- `supabase/functions/extract-case-from-voice/index.ts` — NEW edge function: Whisper transcript → Gemini structured extraction → JSON
-- `supabase/functions/auto-tag-image/index.ts` — NEW: Gemini vision → returns tag from CLINICAL_TAG_PRESETS
-- Hook `useDraftAutosave.ts` — debounced 2s save
+After the earlier RLS hardening, non-admins can only `SELECT` their own row in `profiles`. These call sites still query `profiles` and break for non-admins:
 
-Tech choices:
-- Use Lovable AI Gateway (already set up) for both voice extraction and image tagging — google/gemini-2.5-flash for text, google/gemini-2.5-flash for vision
-- Reuse existing `transcribe-audio` edge function for Whisper
-- Drafts: query `case_requests` where `user_id = me AND is_submitted = false AND is_deleted = false` ordered by updated_at
-- Patient resolver: query `patients` filtered via RLS (already scoped) with `ilike` on patient_name; debounce 300ms
+- `src/lib/assignee-options.ts` → switch to `profiles_public` for the base list (keeps `email` only for admins via a separate admin-only enrich).
+- `src/pages/CRMHub.tsx` (admin-only page — fine, leave as-is).
+- `src/pages/TeamManagement.tsx` (admin-only — leave).
+- `src/pages/Profile.tsx` (own row — works).
+- `src/pages/ProductionPipeline.tsx`, `ProductionJobEntry.tsx` (own row — works).
+- `src/pages/Auth.tsx` (own row — works).
+- `src/lib/notifications.ts`, `src/lib/crm-resolve.ts`, `src/pages/Billing.tsx`, `src/lib/case-conversion.ts` (server-side / admin contexts; verify they run from edge functions or admin-only flows).
 
-# Case Submission UX Overhaul — 4 Power Features + Smart Layout
+Action: only patch `assignee-options.ts` (used in PatientDetail by all roles).
 
-## What we're building
+## C. Incomplete / risky flows to harden
 
-### 1. Inline Patient Resolver (no duplicates)
-As user types Patient Name, debounced live-search against `patients` (RLS-scoped). If matches found, show a soft inline card under the field:
+- `ClinicalFindingsPanel.deleteFinding` uses hard `DELETE` instead of soft-delete (`is_deleted = true`) — DB schema has `is_deleted` column. Switch to soft-delete for parity with rest of app + Archives restore.
+- `TreatmentPlanOptionsPanel.deleteOption` same (hard delete) — switch to soft-delete; AdminArchives already supports plan_option restore.
+- `ProcedureExecution.tsx` standalone page — replace `window.confirm` deletes/state changes with a confirm dialog later (low priority); for now just fix the `surface` insert error.
+- `ClinicalNotes.tsx`, `ConsentForms.tsx`, `ExpensesList.tsx`, `BillingList.tsx` use `window.confirm()` — keep, but ensure soft-delete (already done).
+- `useAuth.tsx` calls `supabase.auth.getSession()` AFTER subscribing to `onAuthStateChange`, which can race and double-set loading. Subscribe first, then `getSession` (already in correct order — confirmed).
 
-> 👤 **John Doe** · 34yo · last visit 3 days ago · 2 active phases
-> [Continue this project] [No, new patient]
+## D. Realtime hygiene
 
-Picking "Continue" sets `patient_id` on the case request so submission links to existing record instead of creating a duplicate.
+- `KioskCheckIn.tsx` uses both a 30s `setInterval` AND a realtime channel — drop the polling, keep the channel.
+- `Layout.tsx` realtime is debounced (good). No change.
 
-### 2. Voice-to-Case Briefing
-Big mic button at top of form: "🎙 Record case briefing".
-- Records audio (reuses existing `AudioRecorder` component)
-- Sent to `transcribe-audio` edge function (already exists)
-- Transcript fed to new `extract-case-from-voice` edge function → Gemini 2.5 Flash with structured schema → returns `{ patient_name, patient_age, patient_sex, request_type, chief_complaint, items[] }`
-- Auto-fills all matching form fields with a subtle highlight + toast: "Filled from voice — review and submit"
+## E. ErrorBoundary upgrade
 
-### 3. Full-Page Drag-and-Drop with AI Auto-Tagging
-- Wrap the page with a drop listener; when files dragged anywhere, show a full-page overlay: "Drop files to attach"
-- On drop: upload to `case-files` bucket, attach to the case
-- For images, call new `auto-tag-image` edge function → Gemini vision returns best matching tag from `CLINICAL_TAG_PRESETS` (Intraoral Frontal, Right Buccal, Panoramic, etc.)
-- Tag is auto-applied; user can override via existing `TagSelector`
+`ErrorBoundary` only forces a full page reload. Upgrade to: show error + "Try again" (resets state without reload) + "Reload page" + log to console with stack. Prevents losing unsaved form state on non-fatal renders.
 
-### 4. Auto-Save Drafts + Resume Tray
-- New `useDraftAutosave` hook: debounced 2-second save to `case_requests` with `is_submitted=false`, `is_deleted=false`
-- Save indicator next to title: "Saved 2s ago" / "Saving…"
-- Top-right "📋 Drafts (3)" dropdown listing user's unsubmitted drafts ordered by `updated_at`. One-click to load any draft into the form.
+## F. Security
 
-### Stepper alternative — Smart Sectioned Layout (no extra clicks)
-Instead of a multi-step wizard:
-- Form stays single-scroll (existing behavior, no extra clicks)
-- Add **sticky right mini-map** (desktop) / **top progress chips** (mobile) with 3 groups: **Who** · **What** · **Why**
-- Each group shows a completion dot (empty/partial/complete)
-- Clicking a chip smooth-scrolls to that section
-- Once a section's required fields are filled, it auto-collapses into a compact summary card (e.g., "Who: John Doe · 34 · Acme Clinic · ✏ Edit"). Click to re-expand.
-- Net result: orientation + progress feedback, zero added clicks, less visual scroll fatigue
+Run a security scan after the changes. No new RLS-affecting schema changes required in this pass.
 
-## Files to Create / Modify
+## Files to change
 
-| File | Purpose |
+| File | Change |
 |---|---|
-| `src/pages/CaseSubmission.tsx` | Integrate all features + sectioned layout |
-| `src/components/case-submission/PatientResolver.tsx` | Live-search & link |
-| `src/components/case-submission/VoiceCaseCapture.tsx` | Mic + AI fill |
-| `src/components/case-submission/PageDropZone.tsx` | Full-page DnD overlay |
-| `src/components/case-submission/DraftsTray.tsx` | Top-right drafts dropdown |
-| `src/components/case-submission/SectionMiniMap.tsx` | Sticky progress + collapse |
-| `src/hooks/useDraftAutosave.ts` | Debounced save + status |
-| `supabase/functions/extract-case-from-voice/index.ts` | Transcript → structured fields (Gemini 2.5 Flash) |
-| `supabase/functions/auto-tag-image/index.ts` | Image → tag (Gemini 2.5 Flash vision) |
-| `supabase/config.toml` | Register new functions with `verify_jwt = true` |
+| `src/components/ClinicalFindingsPanel.tsx` | Try/catch/finally in loadFindings; soft-delete; accept `reloadSignal` prop |
+| `src/components/TreatmentPlanOptionsPanel.tsx` | Try/catch/finally in loadOptions; soft-delete option |
+| `src/components/ProcedureExecutionInline.tsx` | Try/catch/finally in loadProcedures; stale-request guard |
+| `src/components/ClinicalWorkflowPanel.tsx` | Replace `findingsReloadKey` (no remount) with `reloadSignal` prop; stale-id guard for procedures/consents/notes |
+| `src/pages/ProcedureExecution.tsx` | Remove non-existent `surface` column from insert; soft-delete pattern |
+| `src/lib/assignee-options.ts` | Use `profiles_public` for non-admin listing; keep admin path as-is |
+| `src/pages/KioskCheckIn.tsx` | Remove redundant 30s polling interval |
+| `src/components/ErrorBoundary.tsx` | Add "Try again" reset action + better presentation |
 
-## Tech Notes
-- AI: Lovable AI Gateway (`LOVABLE_API_KEY`, already set), `google/gemini-2.5-flash`
-- Voice transcription: existing `transcribe-audio` edge function
-- Storage: existing `case-files` bucket
-- Tag taxonomy: `src/lib/tag-presets.ts` (existing)
-- Patient query: already RLS-scoped via `can_access_patient`
-- Drafts: existing `case_requests` table, `is_submitted=false`
+## Verification
 
-## Implementation Order
-1. Edge functions (voice extract + image auto-tag)
-2. Auto-save hook + Drafts Tray
-3. Patient Resolver
-4. Voice Capture component
-5. Page-level DnD overlay
-6. Section mini-map + collapse
-7. Wire all into `CaseSubmission.tsx`
+1. TypeScript build clean.
+2. Run security scan; confirm no new findings.
+3. Manual flow check (described to user, no browser tool):
+   - Open a project → Clinical tab → Findings list loads with no flicker.
+   - Use Voice-to-Clinical → new findings appear without panel remount.
+   - Finalize a plan → procedures appear in Execution tab.
+   - Delete a finding → soft-delete reflects, restorable from Archives.
+
+## Out of scope (will note for the user)
+
+- Full TanStack Query migration (large refactor; deferred).
+- Replacing all `window.confirm()` with shadcn AlertDialog across the app (cosmetic; deferred).
+- New features (kept stable; this pass is bug-fix only).
 
