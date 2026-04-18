@@ -78,26 +78,33 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
   const loadOptions = useCallback(async () => {
     if (!patientId) return;
     if (!initialLoadDone.current) setLoading(true);
-    const { data } = await supabase.from('treatment_plan_options')
-      .select('*')
-      .eq('patient_id', patientId)
-      .order('created_at', { ascending: false });
-    if (data) {
-      const userIds = [...new Set(data.map(d => d.created_by).filter(Boolean))] as string[];
+    try {
+      const { data, error } = await supabase.from('treatment_plan_options')
+        .select('*')
+        .eq('patient_id', patientId)
+        .eq('is_deleted', false)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      const rows = data ?? [];
+      const userIds = [...new Set(rows.map(d => d.created_by).filter(Boolean))] as string[];
       let nameMap: Record<string, string> = {};
       if (userIds.length > 0) {
         const { data: profiles } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', userIds);
         profiles?.forEach(p => { nameMap[p.user_id] = p.display_name || 'Unknown'; });
       }
-      setOptions(data.map(d => ({
+      setOptions(rows.map(d => ({
         ...d,
         finding_ids: (d.finding_ids as string[]) || [],
         procedures: (d.procedures as unknown as ProcedureItem[]) || [],
         creator_name: d.created_by ? nameMap[d.created_by] || 'Unknown' : 'Unknown',
       })));
+    } catch (err) {
+      console.error('loadOptions failed', err);
+      setOptions([]);
+    } finally {
+      setLoading(false);
+      initialLoadDone.current = true;
     }
-    setLoading(false);
-    initialLoadDone.current = true;
   }, [patientId]);
 
   useEffect(() => { loadOptions(); loadPresets(); }, [patientId, loadOptions]);
@@ -234,9 +241,10 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
 
   const deleteOption = async (id: string) => {
     if (!confirm('Delete this plan option?')) return;
-    await supabase.from('treatment_plan_options').delete().eq('id', id);
+    const { error } = await supabase.from('treatment_plan_options').update({ is_deleted: true }).eq('id', id);
+    if (error) { toast.error('Failed to delete'); return; }
     setOptions(prev => prev.filter(o => o.id !== id));
-    toast.success('Deleted');
+    toast.success('Deleted (restorable from Archives)');
   };
 
   const statusColor = (s: string) => s === 'finalized' ? 'bg-green-500/10 text-green-700' : s === 'rejected' ? 'bg-destructive/10 text-destructive' : 'bg-blue-500/10 text-blue-700';

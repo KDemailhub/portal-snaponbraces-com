@@ -54,9 +54,10 @@ interface ClinicalFindingsPanelProps {
   embedded?: boolean;
   externalSelectedTeeth?: string[];
   onExternalTeethChange?: (teeth: string[]) => void;
+  reloadSignal?: number;
 }
 
-export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onCreatePlanFromFindings, embedded, externalSelectedTeeth, onExternalTeethChange }: ClinicalFindingsPanelProps) {
+export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onCreatePlanFromFindings, embedded, externalSelectedTeeth, onExternalTeethChange, reloadSignal }: ClinicalFindingsPanelProps) {
   const { user } = useAuth();
   const { effectiveUserId } = useEffectiveUser();
   const { isAdmin } = useRole();
@@ -83,27 +84,38 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
   const loadFindings = useCallback(async () => {
     if (!patientId) return;
     if (!initialLoadDone.current) setLoading(true);
-    const { data } = await supabase.from('clinical_findings')
-      .select('*')
-      .eq('patient_id', patientId)
-      .eq('is_deleted', false)
-      .order('created_at', { ascending: false });
-    if (data) {
-      const userIds = [...new Set(data.map(f => f.provider_id).filter(Boolean))];
+    try {
+      const { data, error } = await supabase.from('clinical_findings')
+        .select('*')
+        .eq('patient_id', patientId)
+        .eq('is_deleted', false)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      const rows = data ?? [];
+      const userIds = [...new Set(rows.map(f => f.provider_id).filter(Boolean))];
       let nameMap: Record<string, string> = {};
       if (userIds.length > 0) {
         const { data: profiles } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', userIds);
         profiles?.forEach(p => { nameMap[p.user_id] = p.display_name || 'Unknown'; });
       }
-      const enriched = data.map(f => ({ ...f, provider_name: nameMap[f.provider_id] || 'Unknown' }));
+      const enriched = rows.map(f => ({ ...f, provider_name: nameMap[f.provider_id] || 'Unknown' }));
       setFindings(enriched);
       onFindingsChange?.(enriched);
+    } catch (err) {
+      console.error('loadFindings failed', err);
+      setFindings([]);
+      onFindingsChange?.([]);
+    } finally {
+      setLoading(false);
+      initialLoadDone.current = true;
     }
-    setLoading(false);
-    initialLoadDone.current = true;
   }, [patientId]);
 
   useEffect(() => { loadFindings(); loadCodes(); }, [patientId, loadFindings]);
+  // External refresh trigger — does not remount component, no flicker
+  useEffect(() => {
+    if (reloadSignal !== undefined && reloadSignal > 0) loadFindings();
+  }, [reloadSignal, loadFindings]);
 
   // Teeth from all saved findings — for amber highlighting
   const existingFindingTeeth = new Set(findings.flatMap(f => f.tooth_numbers || []));
@@ -182,10 +194,11 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
 
   const deleteFinding = async (id: string) => {
     if (!confirm('Delete this finding?')) return;
-    await supabase.from('clinical_findings').delete().eq('id', id);
+    const { error } = await supabase.from('clinical_findings').update({ is_deleted: true }).eq('id', id);
+    if (error) { toast.error('Failed to delete'); return; }
     setFindings(prev => prev.filter(f => f.id !== id));
     setSelectedFindingIds(prev => prev.filter(fid => fid !== id));
-    toast.success('Finding deleted');
+    toast.success('Finding deleted (restorable from Archives)');
   };
 
   const toggleFindingSelection = (id: string) => {

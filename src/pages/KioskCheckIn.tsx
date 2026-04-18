@@ -62,8 +62,7 @@ export default function KioskCheckIn() {
 
   useEffect(() => {
     loadAppointments();
-    const interval = setInterval(loadAppointments, 30000);
-    return () => clearInterval(interval);
+    // Realtime channel below handles updates — no polling needed
   }, [loadAppointments]);
 
   // Realtime

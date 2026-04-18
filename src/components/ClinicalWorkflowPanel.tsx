@@ -42,24 +42,33 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
   const [showDeciduous, setShowDeciduous] = useState(false);
   const [activeTab, setActiveTab] = useState<string>('findings');
   const [chartCollapsed, setChartCollapsed] = useState(false);
-  const [findingsReloadKey, setFindingsReloadKey] = useState(0);
+  const [findingsReloadSignal, setFindingsReloadSignal] = useState(0);
 
   // Shared interactive tooth selection
   const [selectedTeeth, setSelectedTeeth] = useState<string[]>([]);
   const [lastClicked, setLastClicked] = useState<string | null>(null);
 
+  // Stale-request guard: ignore responses for previous patientId
+  const patientReqRef = useRef(0);
+
   const loadProcedures = useCallback(() => {
+    const reqId = ++patientReqRef.current;
     supabase.from('procedure_records').select('tooth_numbers, status, procedure_name, procedure_code')
       .eq('patient_id', patientId)
       .eq('is_deleted', false)
-      .then(({ data }) => { if (data) startTransition(() => setProcedures(data)); });
+      .then(({ data }) => {
+        if (reqId !== patientReqRef.current) return;
+        startTransition(() => setProcedures(data ?? []));
+      });
   }, [patientId]);
 
   const loadConsents = useCallback(() => {
+    const reqId = patientReqRef.current;
     supabase.from('patient_consents').select('status')
       .eq('patient_id', patientId)
       .eq('is_deleted', false)
       .then(({ data }) => {
+        if (reqId !== patientReqRef.current) return;
         const draft = (data || []).filter(c => c.status === 'draft').length;
         const signed = (data || []).filter(c => c.status === 'signed').length;
         startTransition(() => setConsentsCount({ draft, signed }));
@@ -67,10 +76,14 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
   }, [patientId]);
 
   const loadNotesCount = useCallback(() => {
+    const reqId = patientReqRef.current;
     supabase.from('clinical_notes').select('id', { count: 'exact', head: true })
       .eq('patient_id', patientId)
       .eq('is_deleted', false)
-      .then(({ count }) => { startTransition(() => setNotesCount(count || 0)); });
+      .then(({ count }) => {
+        if (reqId !== patientReqRef.current) return;
+        startTransition(() => setNotesCount(count || 0));
+      });
   }, [patientId]);
 
   useEffect(() => { loadProcedures(); loadConsents(); loadNotesCount(); }, [loadProcedures, loadConsents, loadNotesCount]);
@@ -275,9 +288,9 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
 
       <TabsContent value="findings" className="flex-1 overflow-y-auto m-0">
         <ClinicalFindingsPanel
-          key={findingsReloadKey}
           patientId={patientId}
           embedded
+          reloadSignal={findingsReloadSignal}
           onFindingsChange={setFindings}
           externalSelectedTeeth={selectedTeeth}
           onExternalTeethChange={setSelectedTeeth}
@@ -330,7 +343,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
           patientId={patientId}
           onExtracted={(data, savedIds) => {
             if (savedIds.length > 0) {
-              setFindingsReloadKey((k) => k + 1);
+              setFindingsReloadSignal((k) => k + 1);
               setSelectedFindingIds(savedIds);
             }
             if (data.procedures && data.procedures.length > 0) {
