@@ -27,7 +27,7 @@ import {
   Edit, Trash2, Copy, Share2, Save, FileText, MessageSquare, Users,
   CreditCard, History, ImageIcon, Download, ExternalLink, Clock,
   Briefcase, Receipt, Paperclip, CalendarDays, CheckCircle, XCircle, Factory,
-  HeartPulse, Stethoscope, ClipboardList, Syringe } from
+  HeartPulse, Stethoscope, ClipboardList, Syringe, Activity } from
 'lucide-react';
 import MedicalHistoryForm from '@/components/MedicalHistoryForm';
 import DentalHistoryForm from '@/components/DentalHistoryForm';
