@@ -1,77 +1,118 @@
 
 
-# Full-App Stabilization Pass
+The user wants:
+1. Fix the flickering issue visible in the session replay (page loads "Loading..." then flickers)
+2. Implement a "CaseGraph / Dental OS" vision — patient-case as center, role-adaptive single workspace, CareFlow timeline
+3. Preserve admin `inkd@kdx.8shield.net` with password `Inkd@Admin2024!`
+4. Use existing features, add new where needed
 
-## A. Critical bugs (root causes of "findings not loading" + flicker)
+Session replay shows: page loaded at /, "Loading..." shown, "Back online" toast flashed and removed within 160ms — that's the flicker. Then mouse activity for ~3 minutes with no further events. Now they're on /auth.
 
-1. **`findingsReloadKey` remounts the whole panel** — every voice extract bumps the key, which destroys `ClinicalFindingsPanel`, resets `initialLoadDone`, and re-shows the loading state → visible flicker. Replace with an imperative refresh: pass `reloadSignal` (number) and trigger `loadFindings()` inside an effect; never remount.
-2. **`loadFindings` swallows errors and never resets state on empty result** — when `data` is `null`/error, findings list keeps stale data; loader can also stay true if `await` throws. Wrap in try/catch/finally, always `setFindings(data ?? [])`, always clear loader.
-3. **Same pattern bug in `TreatmentPlanOptionsPanel.loadOptions` and `ProcedureExecutionInline.loadProcedures`** — same try/catch/finally + `data ?? []` fix.
-4. **`useEffect` deps include the callback** but `useCallback` deps include `patientId`, so each new `patientId` triggers a fresh load (good) — confirm guard `if (!patientId) return` runs *before* `setLoading(true)` to avoid spurious flicker on transient empty IDs (already partly there; tighten).
-5. **`ClinicalWorkflowPanel.loadProcedures/loadConsents/loadNotesCount`** fire on every `patientId` change but have no abort — racing requests when switching patients can show stale counts. Add an "ignore stale" guard via a ref id.
-6. **`ProcedureExecution.tsx` insert references non-existent column `surface`** — `procedure_records` schema in the DB has no `surface` column, the insert will silently fail with RLS/column error. Remove `surface` (and similarly verify `anesthesia_type` exists — it does).
+Root cause of flicker: `useConnectionStatus` likely fires "Back online" on every mount, even when already online. Plus the dual loader in `Index.tsx` and `ProtectedRoute` both show "Loading..." causing a brief unmount/remount as auth resolves and role resolves separately.
 
-## B. Profile lookups still hitting restricted `profiles` table
+Let me keep this concise and focused.
 
-After the earlier RLS hardening, non-admins can only `SELECT` their own row in `profiles`. These call sites still query `profiles` and break for non-admins:
+---
 
-- `src/lib/assignee-options.ts` → switch to `profiles_public` for the base list (keeps `email` only for admins via a separate admin-only enrich).
-- `src/pages/CRMHub.tsx` (admin-only page — fine, leave as-is).
-- `src/pages/TeamManagement.tsx` (admin-only — leave).
-- `src/pages/Profile.tsx` (own row — works).
-- `src/pages/ProductionPipeline.tsx`, `ProductionJobEntry.tsx` (own row — works).
-- `src/pages/Auth.tsx` (own row — works).
-- `src/lib/notifications.ts`, `src/lib/crm-resolve.ts`, `src/pages/Billing.tsx`, `src/lib/case-conversion.ts` (server-side / admin contexts; verify they run from edge functions or admin-only flows).
+# Plan: Fix Flicker + Build CaseGraph (Dental OS)
 
-Action: only patch `assignee-options.ts` (used in PatientDetail by all roles).
+## Part 1: Fix the flicker (small, high-impact)
 
-## C. Incomplete / risky flows to harden
+**Root causes found in replay:**
+- `Back online` toast fires on initial mount even when already online → 160ms flash
+- `Index.tsx` loader → `ProtectedRoute` loader → child loader = 3 sequential "Loading..." screens that briefly unmount each other
 
-- `ClinicalFindingsPanel.deleteFinding` uses hard `DELETE` instead of soft-delete (`is_deleted = true`) — DB schema has `is_deleted` column. Switch to soft-delete for parity with rest of app + Archives restore.
-- `TreatmentPlanOptionsPanel.deleteOption` same (hard delete) — switch to soft-delete; AdminArchives already supports plan_option restore.
-- `ProcedureExecution.tsx` standalone page — replace `window.confirm` deletes/state changes with a confirm dialog later (low priority); for now just fix the `surface` insert error.
-- `ClinicalNotes.tsx`, `ConsentForms.tsx`, `ExpensesList.tsx`, `BillingList.tsx` use `window.confirm()` — keep, but ensure soft-delete (already done).
-- `useAuth.tsx` calls `supabase.auth.getSession()` AFTER subscribing to `onAuthStateChange`, which can race and double-set loading. Subscribe first, then `getSession` (already in correct order — confirmed).
+**Fixes:**
+1. `useConnectionStatus` — only toast on actual transitions (skip first mount).
+2. Unify loading: single full-screen skeleton in `App.tsx` while auth+role both resolve; remove duplicate spinners in `Index.tsx` and `ProtectedRoute`.
+3. `Layout.tsx` data fetch — render shell immediately, hydrate sidebar in background (no blocking spinner).
 
-## D. Realtime hygiene
+## Part 2: Admin guarantee
 
-- `KioskCheckIn.tsx` uses both a 30s `setInterval` AND a realtime channel — drop the polling, keep the channel.
-- `Layout.tsx` realtime is debounced (good). No change.
+- Verify `inkd@kdx.8shield.net` exists; reset password to `Inkd@Admin2024!` via service-role; ensure `user_roles` row with `admin`. Idempotent migration / one-time edge action — no UI change.
 
-## E. ErrorBoundary upgrade
+## Part 3: CaseGraph workspace (the vision)
 
-`ErrorBoundary` only forces a full page reload. Upgrade to: show error + "Try again" (resets state without reload) + "Reload page" + log to console with stack. Prevents losing unsaved form state on non-fatal renders.
+**New flagship page: `/case/:patientId` — replaces fragmented PatientDetail tabs with one unified screen.**
 
-## F. Security
+```text
+┌────────────────────────────────────────────────────────────────┐
+│  [⌘K Search]   Patient: John Doe • Case #SOB-1042   [Role ▾]  │
+├──────────────┬──────────────────────────────┬──────────────────┤
+│  CareFlow    │   Active Stage Workspace     │  Context Rail   │
+│  (timeline)  │   (shape-shifts by role)     │                 │
+│              │                              │  • Findings     │
+│  ● Inquiry   │   ┌──────────────────────┐   │  • Plan         │
+│  ● Consult   │   │ Receptionist: book   │   │  • Finance      │
+│  ◉ Diagnosis │   │ Dentist: diagnose    │   │  • Lab stage    │
+│  ○ Consent   │   │ Tech: production Q   │   │  • Docs         │
+│  ○ Estimate  │   │ Finance: collect     │   │  • Tasks        │
+│  ○ Payment   │   │ Owner: KPIs          │   │  • Comms        │
+│  ○ Rx → Lab  │   └──────────────────────┘   │                 │
+│  ○ Design    │                              │  Quick actions: │
+│  ○ Approve   │   [Smart next step]          │  + Note + File  │
+│  ○ Mfg       │   [Voice capture]            │  + Pay + Msg    │
+│  ○ Insert    │                              │                 │
+│  ○ Review    │                              │                 │
+└──────────────┴──────────────────────────────┴──────────────────┘
+```
 
-Run a security scan after the changes. No new RLS-affecting schema changes required in this pass.
+**Three pillars:**
 
-## Files to change
+1. **CareFlow Timeline (left rail)** — vertical, collapsible, color-coded stages: Inquiry → Consult → Photos/Scans → Diagnosis → Consent → Estimate → Payment → Rx → Design → Approval → Mfg → Insert → Review → Refinement → Retention → Recall. Click any node = jump workspace + rail to that stage. Dots show completion / blocked / current. Auto-derived from existing data (case_requests, phases, plans, procedures, invoices, production_jobs, appointments, consents).
+
+2. **Role-Shifting Workspace (center)** — same case, different lens via `useRole`:
+   - **Receptionist** → next-action card: confirm appointment, collect docs, send intake form
+   - **Dentist** → ClinicalFindingsPanel + voice capture + ICD-10 + tooth chart
+   - **Orthodontist** → IPR diagram, staging, QC checklist, refinement trigger
+   - **Technician** → production stage Kanban for THIS case + Rx + materials
+   - **Accounts** → estimate vs paid, balance, send-link button, draft invoice approve
+   - **Owner/Admin** → mini-KPIs (days-in-stage, GP%, bottleneck flag), full overview
+   - **Patient** → simplified portal view (already exists — link in)
+
+3. **Context Rail (right)** — always-on quick access to Findings • Plan • Finance • Lab • Docs • Tasks • Comms; collapsible cards, no tab switching.
+
+**Persistent header**: ⌘K global search (already exists) + role-switcher dropdown for admins to preview any role's view of the same case (uses existing impersonation infra in read-only "lens" mode).
+
+## Part 4: New connective features
+
+- **Smart Next Step engine** — small rules table maps current stage → suggested action (e.g., plan approved + no invoice → "Generate estimate"). Inline button.
+- **Days-in-stage badges** — surface SLA risk on CareFlow nodes (red if > target).
+- **Case shortcut bar** — `/case/:id` deep-links from every list (Dashboard, SubmittedCases, Billing, Production, Kanban) so navigation always lands in one unified workspace.
+- **Old menu kept** for power users / module-specific tasks (Billing, Production, CRM, Settings) — but Dashboard and patient/case clicks route to CaseGraph.
+
+## Files to change / create
 
 | File | Change |
 |---|---|
-| `src/components/ClinicalFindingsPanel.tsx` | Try/catch/finally in loadFindings; soft-delete; accept `reloadSignal` prop |
-| `src/components/TreatmentPlanOptionsPanel.tsx` | Try/catch/finally in loadOptions; soft-delete option |
-| `src/components/ProcedureExecutionInline.tsx` | Try/catch/finally in loadProcedures; stale-request guard |
-| `src/components/ClinicalWorkflowPanel.tsx` | Replace `findingsReloadKey` (no remount) with `reloadSignal` prop; stale-id guard for procedures/consents/notes |
-| `src/pages/ProcedureExecution.tsx` | Remove non-existent `surface` column from insert; soft-delete pattern |
-| `src/lib/assignee-options.ts` | Use `profiles_public` for non-admin listing; keep admin path as-is |
-| `src/pages/KioskCheckIn.tsx` | Remove redundant 30s polling interval |
-| `src/components/ErrorBoundary.tsx` | Add "Try again" reset action + better presentation |
+| `src/hooks/useConnectionStatus.tsx` | Skip initial-mount toast |
+| `src/App.tsx` | Single global auth+role gate; remove cascading spinners |
+| `src/pages/Index.tsx` | Remove inner loader; rely on App gate |
+| `src/components/ProtectedRoute.tsx` | Remove loader; rely on App gate |
+| `src/components/Layout.tsx` | Render shell immediately; background-hydrate sidebar |
+| `src/pages/CaseGraph.tsx` | **NEW** — flagship 3-pane workspace |
+| `src/components/caseflow/CareFlowTimeline.tsx` | **NEW** — derived stage timeline |
+| `src/components/caseflow/RoleWorkspace.tsx` | **NEW** — role-switching center pane |
+| `src/components/caseflow/ContextRail.tsx` | **NEW** — right rail cards |
+| `src/components/caseflow/SmartNextStep.tsx` | **NEW** — rule-based suggestion |
+| `src/lib/careflow-stages.ts` | **NEW** — derive stages from existing tables |
+| `src/App.tsx` routes | Add `/case/:patientId`; existing `/patient/:id` redirects to it (keep old for back-compat) |
+| `src/pages/Dashboard.tsx`, list pages | Patient links → `/case/:id` |
+| `src/components/Sidebar.tsx` | Add "CaseGraph" entry; keep all existing nav |
+| Migration | Ensure `inkd@kdx.8shield.net` admin + password reset (one-shot edge function) |
+
+## Out of scope (this pass)
+
+- TanStack Query migration (keep current data hooks)
+- Replacing all module pages (they remain — CaseGraph is additive)
+- New AI features beyond existing voice capture (reuse what exists)
 
 ## Verification
 
-1. TypeScript build clean.
-2. Run security scan; confirm no new findings.
-3. Manual flow check (described to user, no browser tool):
-   - Open a project → Clinical tab → Findings list loads with no flicker.
-   - Use Voice-to-Clinical → new findings appear without panel remount.
-   - Finalize a plan → procedures appear in Execution tab.
-   - Delete a finding → soft-delete reflects, restorable from Archives.
-
-## Out of scope (will note for the user)
-
-- Full TanStack Query migration (large refactor; deferred).
-- Replacing all `window.confirm()` with shadcn AlertDialog across the app (cosmetic; deferred).
-- New features (kept stable; this pass is bug-fix only).
+1. Refresh `/` → no "Back online" flash, single smooth loader, no remount flicker.
+2. Login as `inkd@kdx.8shield.net` / `Inkd@Admin2024!` → admin dashboard.
+3. Open any patient → lands on `/case/:id`; CareFlow + workspace + rail render.
+4. Switch role-lens (admin only) → workspace re-skins without reload.
+5. Smart next-step suggests correct action per stage.
+6. Existing modules (Billing, Production, Kanban, etc.) unchanged.
 
