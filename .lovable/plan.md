@@ -1,78 +1,106 @@
 
 
-The user is asking for novel ideas to enhance speed, interface feel, flow, and navigation. This is a brainstorming/ideation request rather than a specific implementation. Let me think through what would genuinely move the needle for a clinical dental lab platform.
+User wants all 4 remaining ideas from Top 5 (excluding Stepper). Plus they want a stepper alternative that doesn't add clicks.
 
-Current state: I've already done major perf work (code splitting, parallel queries, debounced realtime, removed backdrop-blur, profiles_public view, sticky tabs, skeletons). The bones are good. Now we need the *feel* — the things that make users say "this app is delightful."
+The 4 to build:
+1. Inline patient resolver — live-search existing patients as user types name; show "Continue existing project?" card with active phases; one-click to use existing patient_id
+2. Voice-to-case — mic button → record → transcribe via existing transcribe-audio function → Gemini extracts patient name/age/sex/complaint/request type/items → auto-fills form
+3. Full-page drag-and-drop with auto-tagging — overlay drop zone covers entire page; on drop, upload + AI auto-tags photos (intraoral/extraoral/STL) using existing tag taxonomy
+4. Auto-save drafts + resume tray — debounced auto-save every 2s to case_requests with is_submitted=false; "Drafts (N)" tray top-right with resume
 
-Let me categorize ideas by impact:
+Stepper alternative (no extra clicks): **Smart Sectioned Single-Page with Sticky Mini-Map** — keep the single-form scroll, but add:
+- Sticky right-side mini-map (desktop) / top progress chips (mobile) showing the 3 logical groups (Who/What/Why) with completion dots
+- Auto-collapse completed sections to compact summary cards (click to re-expand)
+- Smooth scroll-to-section on chip click
+- Keeps zero extra clicks but adds visual orientation + progress feedback
 
-# Novel Ideas to Elevate the App — Speed, Feel, Flow & Navigation
+Let me check CaseSubmission briefly to understand structure.
 
-## A. Perceived Speed (feels instant even when it isn't)
+Files to modify/create:
+- `src/pages/CaseSubmission.tsx` — major: integrate all 4 + sectioned mini-map
+- `src/components/CaseSubmission/PatientResolver.tsx` — NEW inline live-search
+- `src/components/CaseSubmission/VoiceCaseCapture.tsx` — NEW mic + transcribe + AI extract
+- `src/components/CaseSubmission/PageDropZone.tsx` — NEW full-page drop overlay
+- `src/components/CaseSubmission/DraftsTray.tsx` — NEW top-right drafts dropdown
+- `src/components/CaseSubmission/SectionMiniMap.tsx` — NEW sticky progress
+- `supabase/functions/extract-case-from-voice/index.ts` — NEW edge function: Whisper transcript → Gemini structured extraction → JSON
+- `supabase/functions/auto-tag-image/index.ts` — NEW: Gemini vision → returns tag from CLINICAL_TAG_PRESETS
+- Hook `useDraftAutosave.ts` — debounced 2s save
 
-1. **Optimistic UI everywhere** — When a user toggles a tooth, adds a finding, marks a task done, updates a status: apply the change instantly in UI, then sync. Rollback only on error. Removes ALL waiting.
-2. **Prefetch-on-hover** — Hovering a patient row in the sidebar/list prefetches their detail data (phases, plans, assets). By the time they click, it's already cached.
-3. **React Query / TanStack Query** — Replace ad-hoc useState+useEffect fetching with cached queries. Same patient opened twice = zero refetch. Stale-while-revalidate everywhere.
-4. **Virtualized long lists** — Patient lists, asset grids, audit logs, notifications: render only visible rows (react-window). 1000 rows feels like 10.
-5. **Image optimization pipeline** — Auto-generate thumbnails for clinical photos via edge function; serve WebP; lazy-load with blurhash placeholders.
+Tech choices:
+- Use Lovable AI Gateway (already set up) for both voice extraction and image tagging — google/gemini-2.5-flash for text, google/gemini-2.5-flash for vision
+- Reuse existing `transcribe-audio` edge function for Whisper
+- Drafts: query `case_requests` where `user_id = me AND is_submitted = false AND is_deleted = false` ordered by updated_at
+- Patient resolver: query `patients` filtered via RLS (already scoped) with `ilike` on patient_name; debounce 300ms
 
-## B. Interface Feel (delight)
+# Case Submission UX Overhaul — 4 Power Features + Smart Layout
 
-6. **Command Palette upgrade (Cmd+K)** — Already exists; expand to: jump to any patient, action ("Create invoice for X"), recent items, AI suggestions. Linear-style.
-7. **Micro-interactions** — Subtle spring animations on cards, soft confetti on plan approval, haptic-style button presses, smooth tab indicator slide.
-8. **Persistent toast queue with undo** — Every destructive action gets a 5s "Undo" toast (delete patient, archive plan, mark paid). Removes anxiety.
-9. **Keyboard shortcut overlay** — Press `?` anywhere to see all shortcuts. Add: `g p` go to patients, `g b` billing, `n` new, `/` focus search.
-10. **Contextual right-rail** — On any patient page, a slim right rail shows: recent activity, related cases, pending actions, quick chat. No need to navigate away.
+## What we're building
 
-## C. Flow & Navigation
+### 1. Inline Patient Resolver (no duplicates)
+As user types Patient Name, debounced live-search against `patients` (RLS-scoped). If matches found, show a soft inline card under the field:
 
-11. **Spotlight search bar** — Persistent top-of-app search: patients, invoices, files, tags, doctors — fuzzy, with previews and jump-to-action.
-12. **Breadcrumb back-stack with peek** — Hover a breadcrumb to peek the parent without navigating; click to go.
-13. **Split-view mode** — Open a patient + their invoice side-by-side on desktop. Drag to split.
-14. **Recently viewed strip** — Across the top: 5 recent patients/cases as quick-return chips.
-15. **"Resume where you left off"** — On login, surface the last unfinished plan/note/invoice with one-click resume.
+> 👤 **John Doe** · 34yo · last visit 3 days ago · 2 active phases
+> [Continue this project] [No, new patient]
 
-## D. Mobile-first wins
+Picking "Continue" sets `patient_id` on the case request so submission links to existing record instead of creating a duplicate.
 
-16. **Bottom-sheet drawers** instead of modals on mobile (swipe down to dismiss).
-17. **Pull-to-refresh** on lists (kanban, billing, notifications).
-18. **Offline mode for clinical notes** — Service worker caches recent patients; notes saved locally and synced when online. Critical for clinical settings with poor wifi.
-19. **One-thumb operation audit** — Move primary actions (Save, Add) to bottom of mobile screens within thumb reach.
+### 2. Voice-to-Case Briefing
+Big mic button at top of form: "🎙 Record case briefing".
+- Records audio (reuses existing `AudioRecorder` component)
+- Sent to `transcribe-audio` edge function (already exists)
+- Transcript fed to new `extract-case-from-voice` edge function → Gemini 2.5 Flash with structured schema → returns `{ patient_name, patient_age, patient_sex, request_type, chief_complaint, items[] }`
+- Auto-fills all matching form fields with a subtle highlight + toast: "Filled from voice — review and submit"
 
-## E. Intelligence & Automation
+### 3. Full-Page Drag-and-Drop with AI Auto-Tagging
+- Wrap the page with a drop listener; when files dragged anywhere, show a full-page overlay: "Drop files to attach"
+- On drop: upload to `case-files` bucket, attach to the case
+- For images, call new `auto-tag-image` edge function → Gemini vision returns best matching tag from `CLINICAL_TAG_PRESETS` (Intraoral Frontal, Right Buccal, Panoramic, etc.)
+- Tag is auto-applied; user can override via existing `TagSelector`
 
-20. **Smart defaults from history** — Pre-fill new invoice line items from this doctor's last 3 invoices. Pre-suggest tags from similar cases.
-21. **AI quick-actions on selection** — Highlight clinical text → floating menu: "Summarize", "Add to plan", "Create task", "Translate".
-22. **Anomaly nudges** — "This invoice is 3× higher than usual for this clinic — confirm?" Soft warnings, never blocking.
-23. **Auto-categorize uploaded images** — On upload, AI tags photos as intraoral/extraoral/STL automatically.
+### 4. Auto-Save Drafts + Resume Tray
+- New `useDraftAutosave` hook: debounced 2-second save to `case_requests` with `is_submitted=false`, `is_deleted=false`
+- Save indicator next to title: "Saved 2s ago" / "Saving…"
+- Top-right "📋 Drafts (3)" dropdown listing user's unsubmitted drafts ordered by `updated_at`. One-click to load any draft into the form.
 
-## F. Stability & Trust
+### Stepper alternative — Smart Sectioned Layout (no extra clicks)
+Instead of a multi-step wizard:
+- Form stays single-scroll (existing behavior, no extra clicks)
+- Add **sticky right mini-map** (desktop) / **top progress chips** (mobile) with 3 groups: **Who** · **What** · **Why**
+- Each group shows a completion dot (empty/partial/complete)
+- Clicking a chip smooth-scrolls to that section
+- Once a section's required fields are filled, it auto-collapses into a compact summary card (e.g., "Who: John Doe · 34 · Acme Clinic · ✏ Edit"). Click to re-expand.
+- Net result: orientation + progress feedback, zero added clicks, less visual scroll fatigue
 
-24. **Global error boundary with recovery** — Friendly error screen + "Reload this section" button instead of white screen.
-25. **Connection status pill** — Top-right shows online/offline/degraded; auto-retry indicator on reconnect.
-26. **Save indicators** — Every form shows "Saved 2s ago" / "Saving…" / "Unsaved changes" — never wonder if it persisted.
+## Files to Create / Modify
 
----
+| File | Purpose |
+|---|---|
+| `src/pages/CaseSubmission.tsx` | Integrate all features + sectioned layout |
+| `src/components/case-submission/PatientResolver.tsx` | Live-search & link |
+| `src/components/case-submission/VoiceCaseCapture.tsx` | Mic + AI fill |
+| `src/components/case-submission/PageDropZone.tsx` | Full-page DnD overlay |
+| `src/components/case-submission/DraftsTray.tsx` | Top-right drafts dropdown |
+| `src/components/case-submission/SectionMiniMap.tsx` | Sticky progress + collapse |
+| `src/hooks/useDraftAutosave.ts` | Debounced save + status |
+| `supabase/functions/extract-case-from-voice/index.ts` | Transcript → structured fields (Gemini 2.5 Flash) |
+| `supabase/functions/auto-tag-image/index.ts` | Image → tag (Gemini 2.5 Flash vision) |
+| `supabase/config.toml` | Register new functions with `verify_jwt = true` |
 
-## My Top 6 Recommendation (highest ROI for your platform)
+## Tech Notes
+- AI: Lovable AI Gateway (`LOVABLE_API_KEY`, already set), `google/gemini-2.5-flash`
+- Voice transcription: existing `transcribe-audio` edge function
+- Storage: existing `case-files` bucket
+- Tag taxonomy: `src/lib/tag-presets.ts` (existing)
+- Patient query: already RLS-scoped via `can_access_patient`
+- Drafts: existing `case_requests` table, `is_submitted=false`
 
-If we pick a focused next sprint, I'd suggest:
-
-1. **TanStack Query migration** for patient/phase/plan data — eliminates 80% of perceived slowness, enables prefetch
-2. **Prefetch-on-hover** for patient lists & sidebar
-3. **Optimistic updates** on tooth chart, findings, task toggles, status changes
-4. **Global Cmd+K spotlight** with recent items, jump-to-anything, action commands
-5. **Persistent undo toasts** for destructive actions
-6. **Save indicators + connection pill** — trust signals everywhere
-
-These six together transform the *feel* from "functional clinical app" to "delightful pro tool."
-
----
-
-Would you like me to:
-- **(A)** Build the Top 6 above as the next sprint, or
-- **(B)** Pick a different subset, or
-- **(C)** Drill deeper into one category (e.g., AI quick-actions, offline mode)?
-
-Tell me which direction and I'll prepare a concrete implementation plan.
+## Implementation Order
+1. Edge functions (voice extract + image auto-tag)
+2. Auto-save hook + Drafts Tray
+3. Patient Resolver
+4. Voice Capture component
+5. Page-level DnD overlay
+6. Section mini-map + collapse
+7. Wire all into `CaseSubmission.tsx`
 
