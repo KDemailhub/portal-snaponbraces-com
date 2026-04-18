@@ -10,6 +10,9 @@ import { RelationalNavProvider } from "@/hooks/useRelationalNav";
 import { ImpersonationProvider } from "@/hooks/useImpersonation";
 import RelationalPreviewDrawer from "@/components/RelationalPreviewDrawer";
 import ImpersonationBanner from "@/components/ImpersonationBanner";
+import ConnectionPill from "@/components/ConnectionPill";
+import ShortcutsOverlay from "@/components/ShortcutsOverlay";
+import RecentlyViewedStrip from "@/components/RecentlyViewedStrip";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import SessionGuard from "@/components/SessionGuard";
 import Layout from "@/components/Layout";
@@ -98,6 +101,9 @@ const App = () => (
                 <BrowserRouter>
                   <ImpersonationBanner />
                   <RelationalPreviewDrawer />
+                  <ConnectionPill />
+                  <ShortcutsOverlay />
+                  <RecentlyViewedStrip />
                   <Suspense fallback={<PageLoader />}>
                   <Routes>
                     <Route path="/auth" element={<Auth />} />

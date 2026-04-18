@@ -41,6 +41,7 @@ import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 import { IPRData, ToothMovementData } from '@/lib/csv-parser';
 import ClinicalWorkflowPanel from '@/components/ClinicalWorkflowPanel';
 import { AssigneeOption, formatAssigneeLabel, loadAssignableProfiles } from '@/lib/assignee-options';
+import { recordRecentView } from '@/hooks/useRecentlyViewed';
 
 interface Phase {
   id: string;
@@ -288,6 +289,7 @@ export default function PatientDetail() {
     setPatient(p);
     setPatientName(p.patient_name);
     setPatientIdLabel(p.patient_id_label || '');
+    recordRecentView({ id: p.id, label: p.patient_name, path: `/patient/${p.id}`, type: 'patient' });
     setDoctorName(p.doctor_name || '');
     setClinicName(p.clinic_name || '');
     setLabName(p.lab_name || '');
