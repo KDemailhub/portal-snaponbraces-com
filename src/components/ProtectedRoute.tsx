@@ -16,13 +16,9 @@ export default function ProtectedRoute({ children, requireAdmin, allowedRoles, m
   const { user, loading: authLoading } = useAuth();
   const { isAdmin, role, loading: roleLoading } = useRole();
 
-  if (authLoading || roleLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="animate-pulse text-muted-foreground">Loading...</div>
-      </div>
-    );
-  }
+  // While auth/role resolve, render nothing — the App-level <Suspense> PageLoader
+  // (or the parent Layout shell) covers the screen so we don't flash multiple loaders.
+  if (authLoading || roleLoading) return null;
 
   if (!user) return <Navigate to="/auth" replace />;
   if (requireAdmin && !isAdmin) return <Navigate to="/" replace />;
