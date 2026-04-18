@@ -81,6 +81,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
   const [lastClicked, setLastClicked] = useState<string | null>(null);
 
   const loadFindings = useCallback(async () => {
+    if (!patientId) return;
     if (!initialLoadDone.current) setLoading(true);
     const { data } = await supabase.from('clinical_findings')
       .select('*')
