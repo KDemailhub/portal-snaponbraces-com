@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Wifi, WifiOff } from 'lucide-react';
 import { useConnectionStatus } from '@/hooks/useConnectionStatus';
 import { cn } from '@/lib/utils';
@@ -6,15 +6,21 @@ import { cn } from '@/lib/utils';
 export default function ConnectionPill() {
   const online = useConnectionStatus();
   const [showOnline, setShowOnline] = useState(false);
+  const wasOfflineRef = useRef(false);
 
   useEffect(() => {
-    if (online) {
-      // Briefly flash a "Reconnected" pill, then hide
+    if (!online) {
+      // Went offline — show persistent pill and remember we were offline
+      wasOfflineRef.current = true;
+      setShowOnline(true);
+      return;
+    }
+    // Online: only flash "Back online" if we were previously offline (skip initial mount)
+    if (wasOfflineRef.current) {
       setShowOnline(true);
       const t = setTimeout(() => setShowOnline(false), 2500);
       return () => clearTimeout(t);
     }
-    setShowOnline(true);
   }, [online]);
 
   if (online && !showOnline) return null;

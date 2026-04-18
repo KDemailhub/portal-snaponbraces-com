@@ -10,17 +10,10 @@ const Index = () => {
   const { user, loading: authLoading } = useAuth();
   const { role, loading: roleLoading, isAdmin, isClient, isProduction, isCoordinator, isDispatch, isDesigner, isAccounts, isCustomerAgent, isSales, isReceptionist, isPatient, isDoctor } = useRole();
 
-  if (authLoading || roleLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="animate-pulse text-muted-foreground">Loading...</div>
-      </div>
-    );
-  }
-
-  if (!user) {
-    return <Navigate to="/auth" replace />;
-  }
+  // Loading + unauth are handled by ProtectedRoute / App; render nothing meanwhile
+  // to avoid a second "Loading..." flash on top of the App skeleton.
+  if (authLoading || roleLoading) return null;
+  if (!user) return <Navigate to="/auth" replace />;
 
   // Production roles → Production Dashboard
   if (isProduction || isCoordinator || isDesigner) {
