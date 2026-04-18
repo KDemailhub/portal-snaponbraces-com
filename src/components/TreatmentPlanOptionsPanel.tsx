@@ -76,6 +76,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
   const [saving, setSaving] = useState(false);
 
   const loadOptions = useCallback(async () => {
+    if (!patientId) return;
     if (!initialLoadDone.current) setLoading(true);
     const { data } = await supabase.from('treatment_plan_options')
       .select('*')
@@ -333,7 +334,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
           </Card>
         )}
 
-        {loading ? (
+        {loading && !initialLoadDone.current ? (
           <p className="text-xs text-muted-foreground animate-pulse">Loading plan options...</p>
         ) : options.length === 0 ? (
           <p className="text-xs text-muted-foreground text-center py-4">No treatment plan options yet. Create one based on clinical findings.</p>

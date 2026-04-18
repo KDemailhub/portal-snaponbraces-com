@@ -52,6 +52,7 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
   const [completionNotes, setCompletionNotes] = useState<Record<string, string>>({});
 
   const loadProcedures = useCallback(async () => {
+    if (!patientId) return;
     if (!initialLoadDone.current) setLoading(true);
     const { data } = await supabase.from('procedure_records')
       .select('*')

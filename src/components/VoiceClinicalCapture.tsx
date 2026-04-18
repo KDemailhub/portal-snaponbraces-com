@@ -1,0 +1,191 @@
+import { useState, useRef } from 'react';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Mic, Square, Loader2, Sparkles, CheckCircle2 } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/hooks/useAuth';
+import { useEffectiveUser } from '@/hooks/useEffectiveUser';
+import { toast } from 'sonner';
+
+interface ExtractedFinding {
+  tooth_numbers?: string[];
+  description: string;
+  icd10_codes?: string[];
+  severity?: string;
+}
+interface ExtractedProcedure {
+  procedure_name: string;
+  tooth_numbers?: string[];
+  fee?: number;
+  units?: number;
+}
+export interface ExtractedClinical {
+  findings?: ExtractedFinding[];
+  plan_name?: string;
+  procedures?: ExtractedProcedure[];
+  summary?: string;
+}
+
+interface Props {
+  patientId: string;
+  onExtracted?: (data: ExtractedClinical, savedFindingIds: string[]) => void;
+}
+
+export default function VoiceClinicalCapture({ patientId, onExtracted }: Props) {
+  const { user } = useAuth();
+  const { effectiveUserId } = useEffectiveUser();
+  const [recording, setRecording] = useState(false);
+  const [processing, setProcessing] = useState(false);
+  const [seconds, setSeconds] = useState(0);
+  const [lastSummary, setLastSummary] = useState<string | null>(null);
+  const recorder = useRef<MediaRecorder | null>(null);
+  const chunks = useRef<Blob[]>([]);
+  const stream = useRef<MediaStream | null>(null);
+  const tickTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const start = async () => {
+    try {
+      stream.current = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mr = new MediaRecorder(stream.current, { mimeType: 'audio/webm' });
+      chunks.current = [];
+      mr.ondataavailable = (e) => { if (e.data.size > 0) chunks.current.push(e.data); };
+      mr.onstop = handleStop;
+      mr.start();
+      recorder.current = mr;
+      setRecording(true);
+      setSeconds(0);
+      setLastSummary(null);
+      tickTimer.current = setInterval(() => setSeconds((s) => s + 1), 1000);
+    } catch (e) {
+      console.error(e);
+      toast.error('Microphone access denied');
+    }
+  };
+
+  const stop = () => {
+    recorder.current?.stop();
+    stream.current?.getTracks().forEach((t) => t.stop());
+    if (tickTimer.current) clearInterval(tickTimer.current);
+    setRecording(false);
+  };
+
+  const handleStop = async () => {
+    if (!user) return;
+    setProcessing(true);
+    try {
+      const blob = new Blob(chunks.current, { type: 'audio/webm' });
+      const buffer = await blob.arrayBuffer();
+      const bytes = new Uint8Array(buffer);
+      let binary = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        binary += String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + 0x8000)));
+      }
+      const base64 = btoa(binary);
+
+      // 1) transcribe
+      const { data: tData, error: tErr } = await supabase.functions.invoke('transcribe-audio', {
+        body: { audio_base64: base64, mime_type: 'audio/webm' },
+      });
+      if (tErr) throw tErr;
+      const transcript = tData?.transcription || '';
+      if (!transcript) { toast.error('No speech detected'); return; }
+
+      // 2) load known procedures (presets) for better matching
+      const { data: presets } = await supabase
+        .from('presets')
+        .select('name')
+        .eq('type', 'fee')
+        .limit(50);
+      const knownProcedures = (presets || []).map((p) => p.name);
+
+      // 3) extract structured clinical data
+      const { data: eData, error: eErr } = await supabase.functions.invoke('extract-clinical-from-voice', {
+        body: { transcript, known_procedures: knownProcedures },
+      });
+      if (eErr) throw eErr;
+      const extracted: ExtractedClinical = eData?.extracted || {};
+
+      // 4) auto-save findings (if any)
+      const providerId = effectiveUserId || user.id;
+      const savedIds: string[] = [];
+      if (Array.isArray(extracted.findings) && extracted.findings.length > 0) {
+        const rows = extracted.findings
+          .filter((f) => (f.description || '').trim())
+          .map((f) => ({
+            patient_id: patientId,
+            provider_id: providerId,
+            tooth_numbers: f.tooth_numbers || [],
+            finding_description: f.description.trim(),
+            icd10_codes: f.icd10_codes || [],
+            severity: f.severity || 'moderate',
+            status: 'active',
+            created_by: providerId,
+          }));
+        if (rows.length > 0) {
+          const { data: ins, error: insErr } = await supabase
+            .from('clinical_findings')
+            .insert(rows)
+            .select('id');
+          if (insErr) console.error('findings insert error', insErr);
+          else (ins || []).forEach((r) => savedIds.push(r.id));
+        }
+      }
+
+      setLastSummary(extracted.summary || `Saved ${savedIds.length} finding(s)`);
+      onExtracted?.(extracted, savedIds);
+      toast.success(
+        `Voice captured · ${savedIds.length} finding(s) saved${extracted.procedures?.length ? ` · ${extracted.procedures.length} procedure(s) suggested` : ''}`,
+        { icon: <Sparkles className="h-4 w-4" /> },
+      );
+    } catch (e: any) {
+      console.error(e);
+      toast.error(e?.message || 'Failed to process voice note');
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const mm = String(Math.floor(seconds / 60)).padStart(2, '0');
+  const ss = String(seconds % 60).padStart(2, '0');
+
+  return (
+    <Card className="p-2.5 bg-gradient-to-br from-primary/5 to-accent/5 border-primary/20">
+      <div className="flex items-center gap-2.5">
+        <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+          {processing ? (
+            <Loader2 className="h-4 w-4 text-primary animate-spin" />
+          ) : recording ? (
+            <Mic className="h-4 w-4 text-destructive animate-pulse" />
+          ) : lastSummary ? (
+            <CheckCircle2 className="h-4 w-4 text-green-600" />
+          ) : (
+            <Sparkles className="h-4 w-4 text-primary" />
+          )}
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-xs font-medium">
+            {processing
+              ? 'Transcribing & extracting clinical data…'
+              : recording
+              ? `Recording  ${mm}:${ss}`
+              : 'Voice-to-clinical'}
+          </p>
+          <p className="text-[10px] text-muted-foreground truncate">
+            {recording
+              ? 'Speak: tooth #, finding, severity, suggested procedure'
+              : lastSummary || 'Speak findings & plan — AI auto-creates findings'}
+          </p>
+        </div>
+        {!recording ? (
+          <Button type="button" size="sm" onClick={start} disabled={processing} className="gap-1 h-7 text-[11px]">
+            <Mic className="h-3.5 w-3.5" /> Record
+          </Button>
+        ) : (
+          <Button type="button" size="sm" variant="destructive" onClick={stop} className="gap-1 h-7 text-[11px]">
+            <Square className="h-3.5 w-3.5" /> Stop
+          </Button>
+        )}
+      </div>
+    </Card>
+  );
+}

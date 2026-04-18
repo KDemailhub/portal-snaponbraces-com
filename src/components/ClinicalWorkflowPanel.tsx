@@ -11,6 +11,7 @@ import { useNavigate } from 'react-router-dom';
 import ClinicalFindingsPanel, { Finding } from './ClinicalFindingsPanel';
 import TreatmentPlanOptionsPanel from './TreatmentPlanOptionsPanel';
 import ProcedureExecutionInline from './ProcedureExecutionInline';
+import VoiceClinicalCapture, { ExtractedClinical } from './VoiceClinicalCapture';
 
 const UPPER_TEETH = ['18','17','16','15','14','13','12','11','21','22','23','24','25','26','27','28'];
 const LOWER_TEETH = ['48','47','46','45','44','43','42','41','31','32','33','34','35','36','37','38'];
@@ -41,6 +42,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
   const [showDeciduous, setShowDeciduous] = useState(false);
   const [activeTab, setActiveTab] = useState<string>('findings');
   const [chartCollapsed, setChartCollapsed] = useState(false);
+  const [findingsReloadKey, setFindingsReloadKey] = useState(0);
 
   // Shared interactive tooth selection
   const [selectedTeeth, setSelectedTeeth] = useState<string[]>([]);
@@ -273,6 +275,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
 
       <TabsContent value="findings" className="flex-1 overflow-y-auto m-0">
         <ClinicalFindingsPanel
+          key={findingsReloadKey}
           patientId={patientId}
           embedded
           onFindingsChange={setFindings}
@@ -321,6 +324,21 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
             <Stethoscope className="w-3 h-3 mr-1" /> SOAP Notes
           </Button>
         </div>
+
+        {/* Voice-to-Clinical — auto-creates findings & jumps to plan with suggested procedures */}
+        <VoiceClinicalCapture
+          patientId={patientId}
+          onExtracted={(data, savedIds) => {
+            if (savedIds.length > 0) {
+              setFindingsReloadKey((k) => k + 1);
+              setSelectedFindingIds(savedIds);
+            }
+            if (data.procedures && data.procedures.length > 0) {
+              setAutoShowPlanForm(true);
+              setActiveTab('plans');
+            }
+          }}
+        />
 
         {/* Clinical Summary */}
         <ClinicalSummary />
