@@ -50,9 +50,10 @@ export function useDraftAutosave({ enabled, caseId, userId, getPayload, onCreate
             .eq('id', localCaseId.current);
           if (error) throw error;
         } else {
+          const insertRow: any = { ...payload, user_id: userId, status: 'draft', is_submitted: false, is_deleted: false, patient_name: payload.patient_name || 'Untitled draft' };
           const { data, error } = await supabase
             .from('case_requests')
-            .insert({ ...payload, user_id: userId, status: 'draft', is_submitted: false, is_deleted: false })
+            .insert(insertRow)
             .select('id')
             .single();
           if (error) throw error;
