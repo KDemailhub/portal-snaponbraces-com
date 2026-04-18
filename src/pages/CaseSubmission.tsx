@@ -870,16 +870,29 @@ export default function CaseSubmission() {
   // ─── EDIT / CREATE FORM ───
   return (
     <div className="min-h-screen bg-background">
-      <Header title={id ? 'Edit Case Request' : 'New Case Request'} leftActions={
-        <Button variant="ghost" size="icon" onClick={() => navigate('/submitted-cases')}><ArrowLeft className="w-4 h-4" /></Button>
-      } />
+      <PageDropZone onFilesDropped={handlePageDrop} disabled={isViewMode} />
+      <Header
+        title={id ? 'Edit Case Request' : 'New Case Request'}
+        leftActions={
+          <Button variant="ghost" size="icon" onClick={() => navigate('/submitted-cases')}><ArrowLeft className="w-4 h-4" /></Button>
+        }
+        rightActions={!isViewMode ? (
+          <div className="flex items-center gap-2">
+            <SaveIndicator />
+            <DraftsTray currentId={autosaveCaseId} refreshKey={draftRefreshKey} />
+          </div>
+        ) : undefined}
+      />
       <main className="container mx-auto px-4 py-6 max-w-3xl">
         <Card>
           <CardHeader>
             <CardTitle>{id ? 'Edit Case Request' : 'Submit New Case Request'}</CardTitle>
-              <CardDescription>Fill in project details and attach relevant files</CardDescription>
+            <CardDescription>Fill in project details — drop files anywhere to attach</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            {!isViewMode && (
+              <VoiceCaseCapture onExtracted={handleVoiceExtracted} knownRequestTypes={knownRequestTypes} />
+            )}
               {/* Link to existing project */}
             <div className="space-y-2">
                 <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Link to Existing Project (Optional)</Label>
