@@ -301,6 +301,118 @@ export default function CaseSubmission() {
     setPatientSearchFocused(false);
   };
 
+  // Track current draft id (URL param or newly-created by autosave)
+  const [autosaveCaseId, setAutosaveCaseId] = useState<string | null>(id || null);
+  useEffect(() => { setAutosaveCaseId(id || null); }, [id]);
+  const [draftRefreshKey, setDraftRefreshKey] = useState(0);
+
+  const buildDraftPayload = () => ({
+    patient_name: formData.patient_name,
+    patient_age: formData.patient_age ? parseInt(formData.patient_age) : null,
+    patient_sex: formData.patient_sex,
+    request_type: formData.request_type,
+    request_name: formData.request_name,
+    notes: formData.notes,
+    clinic_name: formData.clinic_name,
+    doctor_name: formData.doctor_name,
+    lab_name: formData.lab_name,
+    attachments: existingAttachments,
+    patient_id: selectedPatientId,
+    request_items: selectedRequestTypes.map(rt => ({
+      request_type: rt.name, qty: rt.qty, rate: rt.fee, preset_id: rt.presetId,
+    })),
+    dynamic_data: dynamicFormData,
+  });
+
+  const { status: autosaveStatus, savedAt, scheduleSave } = useDraftAutosave({
+    enabled: !isViewMode,
+    caseId: autosaveCaseId,
+    userId: user?.id || null,
+    getPayload: buildDraftPayload,
+    onCreated: (newId) => { setAutosaveCaseId(newId); setDraftRefreshKey(k => k + 1); },
+    delay: 2000,
+  });
+
+  useEffect(() => {
+    if (isViewMode) return;
+    scheduleSave();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formData, existingAttachments, selectedRequestTypes, dynamicFormData, selectedPatientId]);
+
+  useEffect(() => {
+    if (autosaveStatus === 'saved') setDraftRefreshKey(k => k + 1);
+  }, [autosaveStatus, savedAt]);
+
+  const handleVoiceExtracted = (data: ExtractedCase) => {
+    setFormData(prev => ({
+      ...prev,
+      patient_name: data.patient_name || prev.patient_name,
+      patient_age: data.patient_age ? String(data.patient_age) : prev.patient_age,
+      patient_sex: data.patient_sex || prev.patient_sex,
+      request_type: data.request_type || prev.request_type,
+      notes: [data.chief_complaint, data.notes].filter(Boolean).join('\n\n') || prev.notes,
+      clinic_name: data.clinic_name || prev.clinic_name,
+      doctor_name: data.doctor_name || prev.doctor_name,
+    }));
+  };
+
+  const autoTagImage = async (publicUrl: string, attachmentIndex: number) => {
+    try {
+      const { data, error } = await supabase.functions.invoke('auto-tag-image', {
+        body: { image_url: publicUrl },
+      });
+      if (error || !data?.tag) return;
+      setFileTags(prev => {
+        const next = new Map(prev);
+        const key = -(attachmentIndex + 1);
+        const existing = next.get(key) || [];
+        if (!existing.includes(data.tag)) next.set(key, [...existing, data.tag]);
+        return next;
+      });
+    } catch (e) { console.warn('auto-tag failed', e); }
+  };
+
+  const handlePageDrop = async (dropped: File[]) => {
+    if (!user || isViewMode) return;
+    toast.loading(`Uploading ${dropped.length} file${dropped.length > 1 ? 's' : ''}…`, { id: 'drop-upload' });
+    const newAttachments: FileAttachment[] = [];
+    for (const file of dropped) {
+      try {
+        const path = `${user.id}/case-requests/${Date.now()}_${file.name}`;
+        const { error: upErr } = await supabase.storage.from('case-files').upload(path, file);
+        if (upErr) { console.error(upErr); continue; }
+        const { data: urlData } = supabase.storage.from('case-files').getPublicUrl(path);
+        newAttachments.push({ name: file.name, url: urlData.publicUrl, type: file.type, size: file.size });
+      } catch (e) { console.error(e); }
+    }
+    if (newAttachments.length === 0) {
+      toast.error('Upload failed', { id: 'drop-upload' });
+      return;
+    }
+    const baseIndex = existingAttachments.length;
+    setExistingAttachments(prev => [...prev, ...newAttachments]);
+    toast.success(`Attached ${newAttachments.length} file${newAttachments.length > 1 ? 's' : ''}`, { id: 'drop-upload' });
+    newAttachments.forEach((att, i) => {
+      if (att.type.startsWith('image/')) autoTagImage(att.url, baseIndex + i);
+    });
+  };
+
+  const knownRequestTypes = presets.filter(p => p.category === 'request_type').map(p => p.name);
+
+  const SaveIndicator = () => {
+    if (isViewMode) return null;
+    if (autosaveStatus === 'saving') return (
+      <span className="text-xs text-muted-foreground flex items-center gap-1"><Loader2Icon className="h-3 w-3 animate-spin" />Saving…</span>
+    );
+    if (autosaveStatus === 'error') return (
+      <span className="text-xs text-destructive flex items-center gap-1"><CloudOff className="h-3 w-3" />Save failed</span>
+    );
+    if (autosaveStatus === 'saved' && savedAt) return (
+      <span className="text-xs text-muted-foreground flex items-center gap-1"><Cloud className="h-3 w-3" />Saved {formatDistanceToNow(savedAt, { addSuffix: true })}</span>
+    );
+    return null;
+  };
+
   const handleSubmit = async (isSubmitted: boolean) => {
     if (isSubmitting || !user) return;
     if (!formData.patient_name || !formData.request_type) {
