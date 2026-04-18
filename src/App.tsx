@@ -60,6 +60,7 @@ const ClinicalNotes = lazy(() => import("./pages/ClinicalNotes"));
 const ConsentForms = lazy(() => import("./pages/ConsentForms"));
 const ProcedureExecution = lazy(() => import("./pages/ProcedureExecution"));
 const KioskCheckIn = lazy(() => import("./pages/KioskCheckIn"));
+const CaseGraph = lazy(() => import("./pages/CaseGraph"));
 
 const queryClient = new QueryClient();
 
@@ -114,6 +115,7 @@ const App = () => (
                     <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
                       <Route index element={<Index />} />
                       <Route path="patient/:id" element={<PatientDetail />} />
+                      <Route path="case/:patientId" element={<CaseGraph />} />
                       <Route path="plan/:id" element={
                         <ProtectedRoute allowedRoles={['admin', 'coordinator', 'doctor']} moduleAccess={{ coordinator: 'read', doctor: 'read' }}>
                           <PlanEditor />
