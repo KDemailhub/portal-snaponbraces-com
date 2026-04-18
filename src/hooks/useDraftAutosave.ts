@@ -44,9 +44,10 @@ export function useDraftAutosave({ enabled, caseId, userId, getPayload, onCreate
       setStatus('saving');
       try {
         if (localCaseId.current) {
+          const updateRow: any = { ...payload, is_submitted: false, is_deleted: false, updated_at: new Date().toISOString() };
           const { error } = await supabase
             .from('case_requests')
-            .update({ ...payload, is_submitted: false, is_deleted: false, updated_at: new Date().toISOString() })
+            .update(updateRow)
             .eq('id', localCaseId.current);
           if (error) throw error;
         } else {
