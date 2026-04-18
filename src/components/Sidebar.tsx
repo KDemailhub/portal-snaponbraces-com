@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { useRole } from '@/hooks/useRole';
 import { useAuth } from '@/hooks/useAuth';
 import { CaseRequest } from '@/types';
+import { prefetchPatient } from '@/lib/prefetch';
 
 interface Patient {
   id: string;
@@ -314,7 +315,11 @@ export default function Sidebar({ patients, phases, plans, caseRequests, onClose
                           <ChevronRight className={`h-3 w-3 transition-transform ${expandedPatients[p.id] ? 'rotate-90' : ''}`} />
                         </Button>
                       )}
-                      <Link to={`/patient/${p.id}`} onClick={() => { setProjectsPaneOpen(false); onClose?.(); }}
+                      <Link
+                        to={`/patient/${p.id}`}
+                        onClick={() => { setProjectsPaneOpen(false); onClose?.(); }}
+                        onMouseEnter={() => prefetchPatient(p.id)}
+                        onFocus={() => prefetchPatient(p.id)}
                         className="flex-1 truncate text-xs p-1.5 rounded hover:bg-muted font-medium">{p.patient_name}</Link>
                     </div>
                     {expandedPatients[p.id] && patientPhases.map(ph => {
