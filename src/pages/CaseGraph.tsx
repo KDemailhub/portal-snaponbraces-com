@@ -10,7 +10,8 @@ import SmartNextStep from '@/components/caseflow/SmartNextStep';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ArrowLeft, Eye } from 'lucide-react';
+import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import { ArrowLeft, Eye, ListTree, PanelRight } from 'lucide-react';
 
 const ROLE_TO_LENS = (role: string | null): LensRole => {
   switch (role) {
@@ -113,17 +114,36 @@ export default function CaseGraph() {
   return (
     <div className="h-[calc(100vh-4rem)] md:h-screen flex flex-col">
       {/* Header */}
-      <div className="border-b bg-card/50 backdrop-blur px-4 py-3 flex items-center gap-3 shrink-0">
-        <Button variant="ghost" size="icon" onClick={() => navigate(-1)}><ArrowLeft className="h-4 w-4" /></Button>
+      <div className="border-b bg-card/50 backdrop-blur px-3 sm:px-4 py-2.5 flex items-center gap-2 shrink-0">
+        <Button variant="ghost" size="icon" onClick={() => navigate(-1)} aria-label="Back"><ArrowLeft className="h-4 w-4" /></Button>
+
+        {/* Mobile: timeline drawer trigger */}
+        <Sheet>
+          <SheetTrigger asChild>
+            <Button variant="ghost" size="icon" className="md:hidden" aria-label="Open CareFlow timeline">
+              <ListTree className="h-4 w-4" />
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="left" className="w-[280px] p-0">
+            <CareFlowTimeline
+              stages={snapshot.stages}
+              currentStageId={snapshot.currentStageId}
+              selectedStageId={selectedStage || snapshot.currentStageId}
+              onSelect={setSelectedStage}
+            />
+          </SheetContent>
+        </Sheet>
+
         <div className="flex-1 min-w-0">
-          <h1 className="text-lg font-semibold truncate">{patientName}</h1>
-          <p className="text-xs text-muted-foreground">CaseGraph • {snapshot.stages.find(s => s.id === snapshot.currentStageId)?.label}</p>
+          <h1 className="text-base sm:text-lg font-semibold truncate">{patientName}</h1>
+          <p className="text-[11px] sm:text-xs text-muted-foreground truncate">CaseGraph • {snapshot.stages.find(s => s.id === snapshot.currentStageId)?.label}</p>
         </div>
+
         {isAdmin && (
-          <div className="flex items-center gap-2">
+          <div className="hidden sm:flex items-center gap-2">
             <Eye className="h-3.5 w-3.5 text-muted-foreground" />
             <Select value={lens} onValueChange={(v) => setLensOverride(v as LensRole)}>
-              <SelectTrigger className="h-8 w-[160px] text-xs"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="h-8 w-[140px] lg:w-[160px] text-xs"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="receptionist">Receptionist</SelectItem>
                 <SelectItem value="doctor">Doctor</SelectItem>
@@ -136,11 +156,23 @@ export default function CaseGraph() {
             </Select>
           </div>
         )}
+
+        {/* Mobile: rail drawer trigger */}
+        <Sheet>
+          <SheetTrigger asChild>
+            <Button variant="ghost" size="icon" className="md:hidden" aria-label="Open case context">
+              <PanelRight className="h-4 w-4" />
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="right" className="w-[300px] p-0">
+            <ContextRail data={rail} />
+          </SheetContent>
+        </Sheet>
       </div>
 
       {/* 3-pane body */}
       <div className="flex-1 grid grid-cols-12 gap-0 overflow-hidden">
-        <aside className="col-span-12 md:col-span-3 lg:col-span-2 border-r bg-card/30 overflow-hidden hidden md:block">
+        <aside className="col-span-3 lg:col-span-2 border-r bg-card/30 overflow-hidden hidden md:block">
           <CareFlowTimeline
             stages={snapshot.stages}
             currentStageId={snapshot.currentStageId}
@@ -149,8 +181,8 @@ export default function CaseGraph() {
           />
         </aside>
 
-        <main className="col-span-12 md:col-span-6 lg:col-span-7 overflow-y-auto">
-          <div className="p-4 space-y-4">
+        <main className="col-span-12 md:col-span-9 lg:col-span-7 overflow-y-auto">
+          <div className="p-3 sm:p-4 space-y-3 sm:space-y-4">
             <SmartNextStep patientId={patientId!} stages={snapshot.stages} currentStageId={snapshot.currentStageId} />
             <RoleWorkspace
               lens={lens}
@@ -169,7 +201,7 @@ export default function CaseGraph() {
           </div>
         </main>
 
-        <aside className="col-span-12 md:col-span-3 border-l bg-card/30 overflow-hidden hidden md:block">
+        <aside className="col-span-3 border-l bg-card/30 overflow-hidden hidden lg:block">
           <ContextRail data={rail} />
         </aside>
       </div>

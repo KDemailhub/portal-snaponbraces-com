@@ -27,7 +27,7 @@ import {
   Edit, Trash2, Copy, Share2, Save, FileText, MessageSquare, Users,
   CreditCard, History, ImageIcon, Download, ExternalLink, Clock,
   Briefcase, Receipt, Paperclip, CalendarDays, CheckCircle, XCircle, Factory,
-  HeartPulse, Stethoscope, ClipboardList, Syringe } from
+  HeartPulse, Stethoscope, ClipboardList, Syringe, Activity } from
 'lucide-react';
 import MedicalHistoryForm from '@/components/MedicalHistoryForm';
 import DentalHistoryForm from '@/components/DentalHistoryForm';
@@ -722,6 +722,9 @@ export default function PatientDetail() {
             {patientAge && <span className="text-xs text-muted-foreground">{patientAge}y {patientSex}</span>}
           </div>
           <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => navigate(`/case/${id}`)} title="Open in CaseGraph workspace">
+              <Activity className="w-3 h-3 mr-1" /> CaseGraph
+            </Button>
             {patient?.share_token &&
             <>
                 <Button variant="outline" size="sm" onClick={() => copyShareLink(patient.share_token!, 'journey')}>
