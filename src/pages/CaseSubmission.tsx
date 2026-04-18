@@ -876,13 +876,14 @@ export default function CaseSubmission() {
         leftActions={
           <Button variant="ghost" size="icon" onClick={() => navigate('/submitted-cases')}><ArrowLeft className="w-4 h-4" /></Button>
         }
-        rightActions={!isViewMode ? (
+      >
+        {!isViewMode && (
           <div className="flex items-center gap-2">
             <SaveIndicator />
             <DraftsTray currentId={autosaveCaseId} refreshKey={draftRefreshKey} />
           </div>
-        ) : undefined}
-      />
+        )}
+      </Header>
       <main className="container mx-auto px-4 py-6 max-w-3xl">
         <Card>
           <CardHeader>
