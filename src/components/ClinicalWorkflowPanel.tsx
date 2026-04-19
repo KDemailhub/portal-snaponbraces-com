@@ -293,6 +293,14 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
     </div>
   );
 
+  // Track which sub-tabs have been opened so we don't unmount their state when
+  // user switches back. But on first render, only the active tab mounts → no
+  // parallel fetches for Findings + Plans + Execution at the same time.
+  const [mountedTabs, setMountedTabs] = useState<Set<string>>(() => new Set([activeTab]));
+  useEffect(() => {
+    setMountedTabs((prev) => (prev.has(activeTab) ? prev : new Set(prev).add(activeTab)));
+  }, [activeTab]);
+
   const SubTabs = () => (
     <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col min-h-0">
       <TabsList className="grid grid-cols-3 h-8 mb-2 shrink-0">
@@ -307,43 +315,49 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
         </TabsTrigger>
       </TabsList>
 
-      <TabsContent value="findings" className="flex-1 overflow-y-auto m-0">
-        <ClinicalFindingsPanel
-          patientId={patientId}
-          embedded
-          reloadSignal={findingsReloadSignal}
-          onFindingsChange={setFindings}
-          externalSelectedTeeth={selectedTeeth}
-          onExternalTeethChange={setSelectedTeeth}
-          onCreatePlanFromFindings={(ids) => {
-            setSelectedFindingIds(ids);
-            setAutoShowPlanForm(true);
-            setActiveTab('plans');
-          }}
-        />
+      <TabsContent value="findings" className="flex-1 overflow-y-auto m-0" forceMount={mountedTabs.has('findings') ? true : undefined} hidden={activeTab !== 'findings'}>
+        {mountedTabs.has('findings') && (
+          <ClinicalFindingsPanel
+            patientId={patientId}
+            embedded
+            reloadSignal={findingsReloadSignal}
+            onFindingsChange={setFindings}
+            externalSelectedTeeth={selectedTeeth}
+            onExternalTeethChange={setSelectedTeeth}
+            onCreatePlanFromFindings={(ids) => {
+              setSelectedFindingIds(ids);
+              setAutoShowPlanForm(true);
+              setActiveTab('plans');
+            }}
+          />
+        )}
       </TabsContent>
 
-      <TabsContent value="plans" className="flex-1 overflow-y-auto m-0">
-        <TreatmentPlanOptionsPanel
-          patientId={patientId}
-          embedded
-          findingIds={selectedFindingIds}
-          findings={findings}
-          autoShowForm={autoShowPlanForm}
-          onPlanFinalized={() => { setAutoShowPlanForm(false); setSelectedFindingIds([]); loadProcedures(); }}
-          patientName={patientName}
-          doctorName={doctorName}
-          patientAge={patientAge}
-        />
+      <TabsContent value="plans" className="flex-1 overflow-y-auto m-0" forceMount={mountedTabs.has('plans') ? true : undefined} hidden={activeTab !== 'plans'}>
+        {mountedTabs.has('plans') && (
+          <TreatmentPlanOptionsPanel
+            patientId={patientId}
+            embedded
+            findingIds={selectedFindingIds}
+            findings={findings}
+            autoShowForm={autoShowPlanForm}
+            onPlanFinalized={() => { setAutoShowPlanForm(false); setSelectedFindingIds([]); loadProcedures(); }}
+            patientName={patientName}
+            doctorName={doctorName}
+            patientAge={patientAge}
+          />
+        )}
       </TabsContent>
 
-      <TabsContent value="execution" className="flex-1 overflow-y-auto m-0">
-        <ProcedureExecutionInline
-          patientId={patientId}
-          patientName={patientName}
-          embedded
-          onBillingUpdate={loadProcedures}
-        />
+      <TabsContent value="execution" className="flex-1 overflow-y-auto m-0" forceMount={mountedTabs.has('execution') ? true : undefined} hidden={activeTab !== 'execution'}>
+        {mountedTabs.has('execution') && (
+          <ProcedureExecutionInline
+            patientId={patientId}
+            patientName={patientName}
+            embedded
+            onBillingUpdate={loadProcedures}
+          />
+        )}
       </TabsContent>
     </Tabs>
   );
