@@ -1,104 +1,56 @@
 
-This is a major architectural evolution. The user wants a Bimodal Agentic System layered on top of the existing app — additive, not destructive. Existing codebase already has: AuthBootstrap, RBAC (15 roles), can_access_patient RLS helper, audit_logs, notifications, edge functions for AI parsing, Lovable AI Gateway access, treatment workflows, production jobs, billing automation.
+The user is concerned they don't see the agentic changes in the running app. Looking at what's already shipped:
 
-Key risk: scope is huge. I'll deliver in 3 ship-able milestones, each independently valuable, each behind a feature flag. Admin guarantee for inkd@kdx.8shield.net is already covered by `auto_grant_root_admin` trigger — I'll verify it fires and add a one-shot boot check.
+- Milestone 1 (foundation, services, conflict resolver, audit extensions, admin boot): DONE
+- Milestone 2 (kb-ingest, kb-query edge functions, kb-assets bucket, AgentIngest page): DONE
+- Milestone 3 (CommandCenter page, agentic UI primitives, agent-pulse-monitor cron): DONE
 
-# Bimodal Agentic System — Phased Build
+So the code is in. Why nothing visible? Two likely reasons:
+1. Feature flags `command_center` and `knowledge_engine` are OFF in `app_feature_flags` → CommandCenter shows "disabled" card, AgentIngest similarly gated.
+2. The new routes `/command` and `/agent/ingest` aren't surfaced in any nav (Sidebar/BottomNav/MoreDrawer) — user has to type the URL.
+3. The user is on `/` (Dashboard), which is unchanged by design (M3 was additive, not a replacement).
 
-## Architecture at a glance
+The user's latest prompt restates the same Bimodal plan already executed. So I just need to:
+- Confirm we're aligned (everything they asked is built).
+- Flip the flags ON.
+- Add nav entries so the new surfaces are reachable.
+- Wire one visible cue into the existing Dashboard so the change is felt immediately.
 
-```text
-┌──────────────────────────────────────────────────────────┐
-│                  FLUIDIC COMMAND CENTER (UI)             │
-│  Role-projected widgets · Pulse cues · Heatmaps · NBA    │
-└───────┬──────────────────────────────────────┬───────────┘
-        │                                      │
-┌───────▼────────────┐               ┌─────────▼──────────┐
-│ TRANSACTIONAL CORE │               │ KNOWLEDGE ENGINE   │
-│ (Supabase, RLS)    │   isolated    │ (AI Brain)         │
-│ patients, plans,   │ ◄──no writes──┤ kb_documents,      │
-│ jobs, invoices…    │               │ kb_chunks, kb_tags │
-│ +conflict checks   │               │ +embeddings        │
-└───────┬────────────┘               └─────────▲──────────┘
-        │                                      │
-        │           ┌──────────────────────────┴────────┐
-        └──────────►│ AUTONOMOUS LOOP (cron + triggers) │
-                    │ alerts · draft invoices · pulses  │
-                    └───────────────────────────────────┘
-```
+Keep it tight.
 
-## Milestone 1 — Foundation (ship first, low risk)
+# Plan: Make the Bimodal Agentic Layer Visible
 
-**Goal:** add the agentic substrate without touching existing flows.
+## Why nothing changed visually
+The whole bimodal stack is already shipped (services, conflict resolver, kb-ingest/kb-query, agent-pulse-monitor cron, CommandCenter, AgentIngest, PulseIndicator/StatusGlow/CapacityHeatmap). It's hidden because:
+1. Feature flags `command_center` and `knowledge_engine` default to `false` → both pages render a "disabled" card.
+2. No nav links to `/command` or `/agent/ingest` were added, so they're invisible unless typed manually.
+3. The legacy `/` Dashboard wasn't touched (M3 was deliberately additive).
 
-1. **Admin guarantee** — App boot: invoke `ensure-root-admin` once; verify trigger `auto_grant_root_admin` covers `inkd@kdx.8shield.net`.
-2. **Feature flags table** `app_feature_flags(name, enabled)` so every new layer can be toggled.
-3. **Knowledge Engine schema** (isolated from transactional tables):
-   - `kb_documents` — uploaded asset/manual/image (id, source_type, file_url, uploaded_by, status, created_at)
-   - `kb_chunks` — extracted text segments (doc_id, content, embedding vector, page)
-   - `kb_tags` — AI-generated metadata (doc_id, tag, confidence)
-   - RLS: read for authenticated, write only via edge function/service role.
-4. **Audit extensions** — add `actor_type` (`user`|`agent`) and `agent_run_id` to `audit_logs`; existing inserts unchanged (default `'user'`).
-5. **`agent_runs` table** — every autonomous action logged with intent, role context, status, refs.
-6. **Service layer scaffold** — `src/services/{clinical,production,billing,knowledge,agent}.ts` wrapping current Supabase calls. Existing components keep working; we migrate gradually.
-7. **Conflict resolver** — `src/lib/conflict-resolver.ts` checks: duplicate patient (name+DOB), overlapping appointment slots, double invoice per plan, duplicate finding tooth+code. Returns `{ ok, conflicts[] }`. Wired into `services/clinical.save*` and `services/billing.createInvoice`.
+## What I'll do (one focused ship)
 
-**Files:** new migration; new services; new `lib/conflict-resolver.ts`; `App.tsx` boot hook; `lib/audit.ts` extension. **No existing UI changes.**
+1. **Flip the flags ON** (migration): set `command_center=true`, `knowledge_engine=true`, `agentic_v1=true` in `app_feature_flags`. Reversible — admin can toggle later.
 
-## Milestone 2 — Knowledge Engine + Ingestion Agent
+2. **Surface the new routes in navigation**
+   - `Sidebar.tsx`: add "Command Center" (Sparkles icon, all roles) and "Knowledge Engine" (Brain icon, admin only).
+   - `BottomNav.tsx` / `MoreDrawer.tsx`: mirror the same two entries on mobile.
 
-**Goal:** separate AI brain users can populate and query, with hard grounded-data rule.
+3. **Make `/` visibly agentic** — add a single "Open Command Center" banner card at the top of `Dashboard.tsx` with a `PulseIndicator` and the live open-alerts count. Non-destructive: it sits above existing widgets.
 
-1. **Ingestion edge function** `kb-ingest`:
-   - Accepts uploaded file (image/PDF/manual) → calls Lovable AI (`google/gemini-2.5-flash`) for OCR + summary + tags.
-   - Stores text in `kb_chunks`, generates embeddings (`google/text-embedding-004` via gateway), writes `kb_tags`.
-2. **Query edge function** `kb-query`:
-   - Embeds question → vector search across `kb_chunks` + structured search across whitelisted Supabase views.
-   - System prompt: *"Answer only from supplied context. If no match, return `{empty:true}`. Never invent."*
-   - Returns answer + citations (kb_chunk ids OR transactional row refs).
-3. **Ingestion Agent page** `/agent/ingest`:
-   - Upload zone, list of past ingestions with status, retry, delete.
-   - Admin-only by default; flag-gated for clinical leads later.
-4. **Ask the Brain widget** in Command Center — chat-style, always shows citations; no answer = explicit "no data" state.
+4. **Promote `/command` as the post-login landing for non-admin roles** (admins keep `/`). One-line change in `Index.tsx` redirect logic, gated behind `command_center` flag.
 
-## Milestone 3 — Fluidic Command Center, Autonomous Loop, Living UI
+5. **Verification checklist after deploy**
+   - `/command` shows NBA card + role-projected stats + Brain query box.
+   - `/agent/ingest` accepts a PDF, shows it processing → ready, and the question "what is in this manual?" returns a grounded answer with citations.
+   - `agent-pulse-monitor` cron has run at least once; check `agent_alerts` rows exist for any overdue invoice / next-24h appointment.
+   - `inkd@kdx.8shield.net` confirmed in `user_roles` as admin.
 
-**Goal:** role-projected workspace with proactive agent.
+## Cost control note
+All edge functions (`kb-ingest`, `kb-query`, `agent-pulse-monitor`) already use `google/gemini-2.5-flash`. No Pro/Ultra calls anywhere. No change needed.
 
-1. **`useViewProjection(role, contextId)` hook** — returns the lens payload:
-   - Clinical (doctor): findings count, overdue recalls, next appointment, pending consents.
-   - Production: jobs in queue, capacity %, ETA risks, missing assets.
-   - Admin: union + agent_alerts feed.
-   - Accounts: aging invoices, unbilled procedures.
-2. **`/command` page** — replaces static landing for role-aware users with:
-   - Top: NBA card (next best action, deterministic from `next_actions` rules).
-   - Grid of role-projected widgets (lazy loaded).
-   - Right rail: Brain query + agent_alerts.
-3. **Autonomous Loop** (pg_cron every 5 min → `agent-pulse-monitor` edge fn):
-   - Upcoming appointments (24h) → reminder notifications.
-   - Overdue invoices → notify accounts + primary user.
-   - Plan finalized without invoice → auto-draft (existing `tg_plan_finalized_auto_task` + new invoice draft).
-   - Production capacity > threshold → `agent_alerts` row + heatmap glow.
-   - Every action: row in `agent_runs`, audit with `actor_type='agent'`.
-4. **Living UI primitives** (semantic colors only, no new tokens):
-   - `<PulseIndicator severity>` — animated ring for overdue items.
-   - `<StatusGlow level>` — soft outer glow on cards needing attention.
-   - `<CapacityHeatmap data>` — color-graded grid for production load.
-5. Wire into: `PatientDetail` header (pulse on overdue tasks), `ProductionDashboard` (heatmap), `BottomNav` notification badge (glow on unack alerts).
+## Files touched
+- New migration: enable 3 flags.
+- Edit: `src/components/Sidebar.tsx`, `src/components/BottomNav.tsx`, `src/components/MoreDrawer.tsx` (nav entries).
+- Edit: `src/pages/Dashboard.tsx` (top banner only — nothing else moved).
+- Edit: `src/pages/Index.tsx` (role-based landing redirect, flag-gated).
 
-## Safety & non-negotiables across all milestones
-
-- Every new table/feature behind `app_feature_flags` row.
-- Every existing module untouched at code level (we wrap via services).
-- Grounded-Data rule enforced in all AI prompts: refuse if no citation.
-- All technical comments preserved (no comment stripping).
-- New migrations are additive only; no `DROP`, no policy rewrites on existing tables.
-- RLS isolation: `kb_*` tables never joined to patient data in queries; cross-stream answers only assembled in edge functions with role checks.
-
-## What I'll ship first if you approve
-
-**Milestone 1 only** (foundation + conflict middleware + admin guarantee). Then we evaluate before Milestone 2 (knowledge engine) and Milestone 3 (command center + autonomous loop).
-
-## Open question before coding
-
-Should I start with **Milestone 1 only** (recommended — 1 ship, ~6 files, zero UI risk), or bundle **M1 + M2** (foundation + knowledge engine, ~12 files, adds upload UI)? M3 should always ship last because it touches the most surface.
+Nothing existing is removed or rewritten. Approve and I'll ship it in one pass.
