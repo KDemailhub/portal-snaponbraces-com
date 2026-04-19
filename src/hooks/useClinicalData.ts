@@ -9,7 +9,7 @@
  * panels that already use local useEffect loaders continue to work; the cache
  * just becomes useful when at least one consumer subscribes.
  */
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 
 const STALE = 30_000; // 30s — clinical data changes rarely while a tab is open
@@ -91,6 +91,26 @@ export function useConsents(patientId: string | undefined) {
         .select('id, status')
         .eq('patient_id', patientId!)
         .eq('is_deleted', false);
+      if (error) throw error;
+      return data || [];
+    },
+  });
+}
+
+// ---------- Clinical codes ----------
+export const clinicalCodesKey = ['clinical', 'codes', 'icd10'] as const;
+
+export function useClinicalCodes(enabled = true) {
+  return useQuery({
+    queryKey: clinicalCodesKey,
+    enabled,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('clinical_codes')
+        .select('id, code, description, is_common')
+        .eq('category', 'icd10')
+        .order('code');
       if (error) throw error;
       return data || [];
     },
