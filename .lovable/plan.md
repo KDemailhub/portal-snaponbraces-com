@@ -1,56 +1,158 @@
 
-The user is concerned they don't see the agentic changes in the running app. Looking at what's already shipped:
+The user wants a major UX shift to a "Fluidic Command Hub" — voice/text intent bar, dynamic chips, generative widget projection, proactive suggestions. They asked me to also propose my ideas.
 
-- Milestone 1 (foundation, services, conflict resolver, audit extensions, admin boot): DONE
-- Milestone 2 (kb-ingest, kb-query edge functions, kb-assets bucket, AgentIngest page): DONE
-- Milestone 3 (CommandCenter page, agentic UI primitives, agent-pulse-monitor cron): DONE
+Current state:
+- `/command` (CommandCenter.tsx) already exists with NBA card + brain query.
+- `CommandPalette.tsx` exists (cmdk-based, ⌘K) for navigation.
+- `useViewProjection(role)` already provides role lenses.
+- Voice infra exists in codebase (`VoiceClinicalCapture.tsx`, `transcribe-audio` edge fn, `extract-clinical-from-voice`, `extract-case-from-voice`).
+- Lovable AI gateway available with tool-calling for intent classification.
 
-So the code is in. Why nothing visible? Two likely reasons:
-1. Feature flags `command_center` and `knowledge_engine` are OFF in `app_feature_flags` → CommandCenter shows "disabled" card, AgentIngest similarly gated.
-2. The new routes `/command` and `/agent/ingest` aren't surfaced in any nav (Sidebar/BottomNav/MoreDrawer) — user has to type the URL.
-3. The user is on `/` (Dashboard), which is unchanged by design (M3 was additive, not a replacement).
+Plan should:
+1. Build on existing pieces (don't duplicate cmdk or voice infra).
+2. Stay additive — keep current routes and sidebar working, just shift `/command` into the new hub.
+3. Use Web Speech API for live transcription + existing transcribe-audio fn as fallback for non-Chrome.
+4. Intent classification via new edge fn `classify-intent` using gemini-2.5-flash with tool-calling (cheap, structured).
+5. Generative projection = floating Sheet/Dialog containers that lazy-load existing form components — no rewrites.
+6. Add my own ideas: ambient mode, undo timeline, intent confidence display, "explain why" on proactive glow, optional sidebar autohide.
 
-The user's latest prompt restates the same Bimodal plan already executed. So I just need to:
-- Confirm we're aligned (everything they asked is built).
-- Flip the flags ON.
-- Add nav entries so the new surfaces are reachable.
-- Wire one visible cue into the existing Dashboard so the change is felt immediately.
+Keep concise, present, stop.
 
-Keep it tight.
+# Plan: Fluidic Command Hub Overhaul
 
-# Plan: Make the Bimodal Agentic Layer Visible
+## Scope
+Transform `/command` into a state-based, intent-driven workspace. Sidebar collapses to a thin rail. Existing pages stay accessible ("View Full Module" or sidebar expand). All modular forms become projectable widgets — no rewrites.
 
-## Why nothing changed visually
-The whole bimodal stack is already shipped (services, conflict resolver, kb-ingest/kb-query, agent-pulse-monitor cron, CommandCenter, AgentIngest, PulseIndicator/StatusGlow/CapacityHeatmap). It's hidden because:
-1. Feature flags `command_center` and `knowledge_engine` default to `false` → both pages render a "disabled" card.
-2. No nav links to `/command` or `/agent/ingest` were added, so they're invisible unless typed manually.
-3. The legacy `/` Dashboard wasn't touched (M3 was deliberately additive).
+## Architecture
 
-## What I'll do (one focused ship)
+```text
+                   ┌─────────────────────────────────────┐
+                   │  INTENT BAR  (text + voice + ⌘K)    │
+                   │  pulse cue while listening/thinking │
+                   └──────────────┬──────────────────────┘
+                                  │ NL utterance
+                   ┌──────────────▼──────────────────────┐
+                   │  classify-intent  (edge fn, Flash)  │
+                   │  tool-calling → {intent, entities,  │
+                   │  confidence, missing_fields[]}      │
+                   └──────────────┬──────────────────────┘
+                                  │
+            ┌─────────────────────┼─────────────────────┐
+            ▼                     ▼                     ▼
+    Dynamic Chips        Generative Widget       Proactive Loop
+    (role-scoped,        (floating Sheet        (NBA + glow chip
+     entity-aware)        renders existing       w/ "why" tooltip)
+                          form component)
+```
 
-1. **Flip the flags ON** (migration): set `command_center=true`, `knowledge_engine=true`, `agentic_v1=true` in `app_feature_flags`. Reversible — admin can toggle later.
+## What's new (≤ 12 files)
 
-2. **Surface the new routes in navigation**
-   - `Sidebar.tsx`: add "Command Center" (Sparkles icon, all roles) and "Knowledge Engine" (Brain icon, admin only).
-   - `BottomNav.tsx` / `MoreDrawer.tsx`: mirror the same two entries on mobile.
+### 1. Intent Bar `src/components/hub/IntentBar.tsx`
+- Centered, glassmorphic input + mic button.
+- Web Speech API for live transcription (Chrome/Edge); fallback to `transcribe-audio` edge fn for Safari/Firefox.
+- `<PulseIndicator>` states: idle / listening / thinking / confirmed.
+- Submits to `classify-intent` after 700ms silence or Enter.
+- Keyboard shortcut: `/` to focus, `Esc` to abort.
 
-3. **Make `/` visibly agentic** — add a single "Open Command Center" banner card at the top of `Dashboard.tsx` with a `PulseIndicator` and the live open-alerts count. Non-destructive: it sits above existing widgets.
+### 2. Intent classifier `supabase/functions/classify-intent/index.ts`
+- Model: `google/gemini-2.5-flash` (cost-controlled).
+- Tool-calling schema returns `{ intent, role_context, entities{}, missing_fields[], confidence, conflict_hint? }`.
+- Whitelisted intents: `add_patient, log_finding, check_schedule, create_invoice, update_job_status, asset_check, capacity_view, brain_query, open_module, view_full`.
+- Server-side runs `conflict-resolver` lookups and returns hints (e.g. "John Doe exists").
 
-4. **Promote `/command` as the post-login landing for non-admin roles** (admins keep `/`). One-line change in `Index.tsx` redirect logic, gated behind `command_center` flag.
+### 3. Dynamic Chips `src/components/hub/ContextChips.tsx`
+- Reads `useRole()` + `useViewProjection()` + last classified intent.
+- Role-default chip sets defined in `src/lib/intent-chips.ts`:
+  - **clinical**: Add Patient · Check Vitals · Resolve Conflict · Log Finding
+  - **production**: Asset Check · Load Heatmap · Update Status · Capacity View
+  - **accounts**: Aging Invoices · Draft Invoice · Record Payment
+  - **admin**: Pulse Feed · Brain Query · System Health
+- A chip can be `glow=critical` driven by `agent_alerts` row → "why" tooltip cites the alert.
 
-5. **Verification checklist after deploy**
-   - `/command` shows NBA card + role-projected stats + Brain query box.
-   - `/agent/ingest` accepts a PDF, shows it processing → ready, and the question "what is in this manual?" returns a grounded answer with citations.
-   - `agent-pulse-monitor` cron has run at least once; check `agent_alerts` rows exist for any overdue invoice / next-24h appointment.
-   - `inkd@kdx.8shield.net` confirmed in `user_roles` as admin.
+### 4. Generative Widget Frame `src/components/hub/WidgetProjection.tsx`
+- Floating centered Card (Radix Dialog without overlay-blocking) with smooth `scale-in` → `fade-out`.
+- Lazy-loads existing form components via a registry:
 
-## Cost control note
-All edge functions (`kb-ingest`, `kb-query`, `agent-pulse-monitor`) already use `google/gemini-2.5-flash`. No Pro/Ultra calls anywhere. No change needed.
+```ts
+// src/lib/intent-registry.ts
+export const INTENT_WIDGETS = {
+  add_patient: () => import('@/components/case-submission/PatientResolver'),
+  log_finding: () => import('@/components/ClinicalFindingsPanel'),
+  create_invoice: () => import('@/pages/Billing'),     // wrapper mode
+  update_job_status: () => import('@/pages/ProductionJobEntry'),
+  asset_check: () => import('@/pages/Inventory'),
+  capacity_view: () => import('@/components/agentic/CapacityHeatmap'),
+  brain_query: () => import('@/components/hub/BrainQueryWidget'),
+  // ...
+};
+```
+- Pre-fills props from classifier `entities`.
+- "Done / Save" → service-layer call → conflict check → widget dissolves → toast + chip glow update.
 
-## Files touched
-- New migration: enable 3 flags.
-- Edit: `src/components/Sidebar.tsx`, `src/components/BottomNav.tsx`, `src/components/MoreDrawer.tsx` (nav entries).
-- Edit: `src/pages/Dashboard.tsx` (top banner only — nothing else moved).
-- Edit: `src/pages/Index.tsx` (role-based landing redirect, flag-gated).
+### 5. Proactive Suggestion Loop `src/hooks/useProactiveNudge.ts`
+- Subscribes to `agent_alerts` realtime (already shipping via pulse-monitor cron).
+- Picks top alert by severity for the current user/role → returns `{ chipKey, reason, severity }`.
+- ContextChips renders glow + tooltip explaining "why".
 
-Nothing existing is removed or rewritten. Approve and I'll ship it in one pass.
+### 6. CommandHub page `src/pages/CommandHub.tsx`
+- Replaces current `/command` content. Layout:
+  - Top: IntentBar (centered, `max-w-2xl`).
+  - Below: ContextChips row.
+  - Center: WidgetProjection slot (empty by default).
+  - Right rail (collapsible): NBA card + recent intents history + "Open full module" link.
+  - Bottom strip: ambient pulse showing active background services.
+
+### 7. Sidebar de-emphasis
+- `Sidebar.tsx`: add `collapsed` mode (icon-only, 56px). Default collapsed on `/command`. Hover to expand.
+- "View Full Database" / "Open Clinical Module" entries surface in chips and rail.
+
+### 8. Index redirect
+- Non-admin & non-patient roles land on `/command` (already partially done).
+- Admin chooses (sticky toggle in profile): Hub or Classic Dashboard.
+
+## My added ideas (additive, optional toggles)
+
+- **Intent confidence pill**: small badge next to chip ("92%") so user sees when AI is unsure → click to refine.
+- **Undo timeline (10s)**: every save shows a slim toast with an Undo bar — feels reversible, reduces fear.
+- **Ambient mode**: when idle 30s, the hub dims and shows a single rotating insight from `agent_alerts` ("3 invoices overdue") — like a smart screensaver.
+- **"Explain this nudge"**: every glowing chip has a `?` that opens a tiny popover citing the exact DB row (kept honest by Grounded-Data rule).
+- **Recent intents tray**: last 5 utterances pinned to right rail, click to re-run.
+- **No-route mode** (opt-in): when enabled, navigations within hub stay on `/command` (URL stays put, widget swaps). Browser back is intercepted to close widget first.
+
+## Cost control
+- All intent classification & brain queries: `google/gemini-2.5-flash` only.
+- Voice transcription: prefer Web Speech (free, on-device) → fallback to edge fn only when unavailable.
+- Debounce intent calls (700ms idle) to avoid spam.
+
+## Safety
+- Existing routes/pages untouched — sidebar still navigates anywhere.
+- Feature-flagged behind `app_feature_flags.command_hub` (new row, default true).
+- Voice mic permission requested only when user clicks the mic button.
+- Conflict checks always run server-side before any save.
+
+## Files to create
+- `src/components/hub/IntentBar.tsx`
+- `src/components/hub/ContextChips.tsx`
+- `src/components/hub/WidgetProjection.tsx`
+- `src/components/hub/BrainQueryWidget.tsx`
+- `src/lib/intent-chips.ts`
+- `src/lib/intent-registry.ts`
+- `src/hooks/useProactiveNudge.ts`
+- `src/hooks/useVoiceIntent.ts` (Web Speech wrapper + fallback)
+- `src/pages/CommandHub.tsx`
+- `supabase/functions/classify-intent/index.ts`
+- Migration: add `command_hub` flag row.
+
+## Files to edit
+- `src/components/Sidebar.tsx` (collapsed mode + auto-collapse on /command)
+- `src/pages/Index.tsx` (route to `/command` for hub)
+- `src/App.tsx` (mount new route component)
+
+## Acceptance
+- Type "add patient John Doe" → PatientResolver projects with name pre-filled.
+- Click mic, say "show production load next week" → CapacityHeatmap projects.
+- An overdue-invoice alert exists → "Aging Invoices" chip glows with tooltip "3 invoices >30d overdue".
+- Closing widget returns to clean hub, URL unchanged.
+- Sidebar collapsed to rail on `/command`; clicking it expands; classic pages still work.
+
+Approve and I ship in one pass.
