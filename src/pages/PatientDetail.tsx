@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, lazy, Suspense } from 'react';
+import { useRealtimePatient } from '@/hooks/useRealtimePatient';
+import { Skeleton } from '@/components/ui/skeleton';
 import { formatDate, formatDateTime } from '@/lib/utils';
 import { SHARE_BASE_URL, getInAppShareUrl } from '@/lib/share-utils';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -29,17 +31,18 @@ import {
   Briefcase, Receipt, Paperclip, CalendarDays, CheckCircle, XCircle, Factory,
   HeartPulse, Stethoscope, ClipboardList, Syringe, Activity } from
 'lucide-react';
-import MedicalHistoryForm from '@/components/MedicalHistoryForm';
-import DentalHistoryForm from '@/components/DentalHistoryForm';
+// Lazy-load heavy tab content — only load when user opens that tab
+const MedicalHistoryForm = lazy(() => import('@/components/MedicalHistoryForm'));
+const DentalHistoryForm = lazy(() => import('@/components/DentalHistoryForm'));
+const CommunicationHub = lazy(() => import('@/components/CommunicationHub'));
+const ClinicalWorkflowPanel = lazy(() => import('@/components/ClinicalWorkflowPanel'));
 import { formatDistanceToNow } from 'date-fns';
 import SnaponLogo from '@/components/SnaponLogo';
 import { logAction } from '@/lib/audit';
 import IPRQuadrantDiagram from '@/components/IPRQuadrantDiagram';
 import ToothMovementChart from '@/components/ToothMovementChart';
-import CommunicationHub from '@/components/CommunicationHub';
 import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 import { IPRData, ToothMovementData } from '@/lib/csv-parser';
-import ClinicalWorkflowPanel from '@/components/ClinicalWorkflowPanel';
 import { AssigneeOption, formatAssigneeLabel, loadAssignableProfiles } from '@/lib/assignee-options';
 import { recordRecentView } from '@/hooks/useRecentlyViewed';
 
@@ -223,27 +226,14 @@ export default function PatientDetail() {
     fetchAllProfiles();
   }, [user?.id, isAdmin, roleLoading]);
 
-  // Realtime subscriptions for live updates
+  // Realtime: ONE consolidated channel for this patient (replaces 4 previous channels).
+  // Reduces WebSocket overhead and prevents duplicate event handlers.
   useEffect(() => {
     if (!id || isNew) return;
-    const channels: any[] = [];
-
-    // Assets realtime
-    const assetChannel = supabase.channel(`assets-${id}`)
+    const ch = supabase
+      .channel(`patient-detail-${id}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'assets', filter: `case_id=eq.${id}` },
         (payload) => { setAssets(prev => [payload.new as AssetRow, ...prev.filter(a => a.id !== (payload.new as any).id)]); })
-      .subscribe();
-    channels.push(assetChannel);
-
-    // Communications realtime (triggers CommunicationHub refresh)
-    const commChannel = supabase.channel(`comms-${id}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'communications', filter: `case_id=eq.${id}` },
-        () => { /* CommunicationHub has its own subscription; this refreshes timeline */ })
-      .subscribe();
-    channels.push(commChannel);
-
-    // Invoices realtime
-    const invChannel = supabase.channel(`invoices-${id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'invoices', filter: `patient_id=eq.${id}` },
         (payload) => {
           if (payload.eventType === 'INSERT') {
@@ -254,24 +244,17 @@ export default function PatientDetail() {
             setInvoices(prev => prev.map(i => i.id === inv.id ? { ...i, amount_usd: inv.amount_usd, status: inv.status } : i));
           }
         })
-      .subscribe();
-    channels.push(invChannel);
-
-    // Plan sections realtime
-    const secChannel = supabase.channel(`sections-${id}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'plan_sections' },
         (payload) => {
           const sec = payload.new as PlanSection;
-          setSections(prev => {
-            if (prev.some(s => s.id === sec.id)) return prev;
-            return [...prev, sec];
-          });
+          setSections(prev => prev.some(s => s.id === sec.id) ? prev : [...prev, sec]);
         })
       .subscribe();
-    channels.push(secChannel);
-
-    return () => { channels.forEach(ch => supabase.removeChannel(ch)); };
+    return () => { supabase.removeChannel(ch); };
   }, [id, isNew]);
+
+  // Shared cache invalidator (used by sub-components on react-query) — no-op for now, future-proof
+  useRealtimePatient(id && !isNew ? id : undefined);
 
   const fetchSettingsEntities = async () => {
     const { data } = await supabase.from('settings_entities').select('*').eq('is_deleted', false).order('entity_name');
@@ -302,19 +285,27 @@ export default function PatientDetail() {
     setPrimaryUserId(p.primary_user_id || '');
     setSecondaryUserId(p.secondary_user_id || '');
 
-    // Round 2: Parallelize ALL independent queries
+    // Round 2: Parallelize ALL independent queries — including plans + sections + remarks via FK join.
+    // The plans-via-phase join eliminates the prior 3-step waterfall (phases → plans → sections+remarks).
     const [
       { data: phaseData },
       { data: invData },
       { data: assetData },
       { data: caseReqData },
       { data: taskData },
+      { data: planJoinData },
     ] = await Promise.all([
-      supabase.from('phases').select('*').eq('patient_id', patientId).order('phase_order'),
-      supabase.from('invoices').select('id, amount_usd, status, created_at, patient_name, display_id, type').eq('patient_id', patientId).order('created_at', { ascending: false }),
-      supabase.from('assets').select('*').eq('case_id', patientId).order('created_at', { ascending: false }),
+      supabase.from('phases').select('id, phase_name, phase_order, status, share_token, patient_id, created_at').eq('patient_id', patientId).eq('is_deleted', false).order('phase_order'),
+      supabase.from('invoices').select('id, amount_usd, status, created_at, patient_name, display_id, type').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
+      supabase.from('assets').select('*').eq('case_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
       supabase.from('case_requests').select('attachments').eq('patient_id', patientId).eq('is_deleted', false),
       supabase.from('tasks').select('*').eq('patient_id', patientId).order('created_at', { ascending: false }),
+      // Single nested query: plans → sections + remarks, scoped to this patient via inner phase join.
+      supabase.from('treatment_plans')
+        .select('*, phases!inner(patient_id), plan_sections(*), plan_remarks(*)')
+        .eq('phases.patient_id', patientId)
+        .eq('is_deleted', false)
+        .order('sort_order'),
     ]);
 
     setPhases(phaseData || []);
@@ -346,35 +337,27 @@ export default function PatientDetail() {
     );
     setAssets(mergedAssets);
 
-    // Plans + sections + remarks (depend on phases)
-    let fetchedPlanData: any[] = [];
-    let fetchedRemarkData: any[] = [];
-    if (phaseData && phaseData.length > 0) {
-      const phaseIds = phaseData.map((ph) => ph.id);
-      const { data: planData } = await supabase.from('treatment_plans').select('*').in('phase_id', phaseIds).order('sort_order');
-      fetchedPlanData = planData || [];
-      setPlans(fetchedPlanData);
+    // Unpack the nested plan join
+    const planRows = (planJoinData || []) as any[];
+    const fetchedPlanData = planRows.map(({ phases: _ph, plan_sections, plan_remarks, ...plan }) => plan);
+    const allSections = planRows.flatMap(p => (p.plan_sections || []) as PlanSection[])
+      .sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+    const fetchedRemarkData = planRows.flatMap(p => (p.plan_remarks || []) as any[])
+      .sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
-      if (fetchedPlanData.length > 0) {
-        const planIds = fetchedPlanData.map((pl) => pl.id);
-        const [{ data: sectionData }, { data: remarkData }] = await Promise.all([
-        supabase.from('plan_sections').select('*').in('plan_id', planIds).order('sort_order'),
-        supabase.from('plan_remarks').select('*').in('plan_id', planIds).order('created_at', { ascending: false })]
-        );
-        setSections(sectionData || []);
-        fetchedRemarkData = remarkData || [];
+    setPlans(fetchedPlanData);
+    setSections(allSections);
 
-        if (fetchedRemarkData.length > 0) {
-          const userIds = [...new Set(fetchedRemarkData.map((r) => r.user_id))];
-          const { data: profileData } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', userIds);
-          const profileMap: Record<string, string> = {};
-          profileData?.forEach((p) => {profileMap[p.user_id] = p.display_name || 'Unknown';});
-          setProfiles(profileMap);
-          setRemarks(fetchedRemarkData.map((r) => ({ ...r, display_name: profileMap[r.user_id] || 'Unknown' })));
-        } else {
-          setRemarks([]);
-        }
-      }
+    // Enrich remark display names (background — non-blocking for first paint)
+    if (fetchedRemarkData.length > 0) {
+      const userIds = [...new Set(fetchedRemarkData.map((r) => r.user_id))];
+      const { data: profileData } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', userIds);
+      const profileMap: Record<string, string> = {};
+      profileData?.forEach((p) => { profileMap[p.user_id] = p.display_name || 'Unknown'; });
+      setProfiles(profileMap);
+      setRemarks(fetchedRemarkData.map((r) => ({ ...r, display_name: profileMap[r.user_id] || 'Unknown' })));
+    } else {
+      setRemarks([]);
     }
 
     // Activity timeline (parallel with nothing — runs after phases/plans are known)
@@ -1158,7 +1141,11 @@ export default function PatientDetail() {
                                 </TabsContent>
 
                                 <TabsContent value="chat" className="mt-0">
-                                  {patient && <CommunicationHub caseId={patient.id} relatedType="plan" relatedId={plan.id} />}
+                                  {patient && (
+                                    <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+                                      <CommunicationHub caseId={patient.id} relatedType="plan" relatedId={plan.id} />
+                                    </Suspense>
+                                  )}
                                 </TabsContent>
                               </Tabs>
                             </Card>);
@@ -1174,23 +1161,33 @@ export default function PatientDetail() {
 
           {/* ===== MEDICAL HISTORY ===== */}
           <TabsContent value="medical" className="space-y-6">
-            {patient && <MedicalHistoryForm patientId={patient.id} />}
+            {patient && (
+              <Suspense fallback={<Skeleton className="h-96 w-full" />}>
+                <MedicalHistoryForm patientId={patient.id} />
+              </Suspense>
+            )}
           </TabsContent>
 
           {/* ===== DENTAL HISTORY ===== */}
           <TabsContent value="dental" className="space-y-6">
-            {patient && <DentalHistoryForm patientId={patient.id} />}
+            {patient && (
+              <Suspense fallback={<Skeleton className="h-96 w-full" />}>
+                <DentalHistoryForm patientId={patient.id} />
+              </Suspense>
+            )}
           </TabsContent>
 
           {/* ===== PROCEDURES: Split-Pane Clinical Workflow ===== */}
           <TabsContent value="procedures" className="space-y-6">
             {patient && (
-              <ClinicalWorkflowPanel
-                patientId={patient.id}
-                patientName={patientName}
-                doctorName={doctorName}
-                patientAge={patientAge}
-              />
+              <Suspense fallback={<Skeleton className="h-[600px] w-full" />}>
+                <ClinicalWorkflowPanel
+                  patientId={patient.id}
+                  patientName={patientName}
+                  doctorName={doctorName}
+                  patientAge={patientAge}
+                />
+              </Suspense>
             )}
           </TabsContent>
 
@@ -1315,7 +1312,11 @@ export default function PatientDetail() {
                 <CardDescription>All messaging for this case (general + plan-specific)</CardDescription>
               </CardHeader>
               <CardContent className="p-0">
-                {patient && <CommunicationHub caseId={patient.id} />}
+                {patient && (
+                  <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+                    <CommunicationHub caseId={patient.id} />
+                  </Suspense>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
