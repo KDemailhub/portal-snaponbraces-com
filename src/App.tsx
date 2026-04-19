@@ -63,6 +63,8 @@ const ConsentForms = lazy(() => import("./pages/ConsentForms"));
 const ProcedureExecution = lazy(() => import("./pages/ProcedureExecution"));
 const KioskCheckIn = lazy(() => import("./pages/KioskCheckIn"));
 const CaseGraph = lazy(() => import("./pages/CaseGraph"));
+const CommandCenter = lazy(() => import("./pages/CommandCenter"));
+const AgentIngest = lazy(() => import("./pages/AgentIngest"));
 
 // Single shared QueryClient with sensible defaults: dedupe identical requests,
 // keep data fresh for 30s, retain in cache for 5 min, no aggressive refetching.
@@ -326,6 +328,8 @@ const App = () => (
                           <ProcedureExecution />
                         </ProtectedRoute>
                       } />
+                      <Route path="command" element={<CommandCenter />} />
+                      <Route path="agent/ingest" element={<ProtectedRoute requireAdmin><AgentIngest /></ProtectedRoute>} />
                       <Route path="finance" element={
                         <ProtectedRoute
                           allowedRoles={['admin', 'accounts', 'coordinator']}
