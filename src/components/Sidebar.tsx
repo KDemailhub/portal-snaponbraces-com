@@ -1,6 +1,7 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Search, ChevronRight, PanelLeftClose, PanelLeftOpen, LayoutGrid, X, FilePlus, Archive, Settings as SettingsIcon, Bell, User, History, CreditCard, UserCog, Columns3, LogOut, MessageSquare, FolderOpen, Inbox, Briefcase, FileText, Receipt, DollarSign, Contact, Factory, Truck, Palette, Package, BarChart3, Calendar, ClipboardList, Stethoscope } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Button } from '@/components/ui/button';
@@ -8,39 +9,17 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { Badge } from '@/components/ui/badge';
 import { useRole } from '@/hooks/useRole';
 import { useAuth } from '@/hooks/useAuth';
+import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { CaseRequest } from '@/types';
 import { prefetchPatient } from '@/lib/prefetch';
-
-interface Patient {
-  id: string;
-  patient_name: string;
-  doctor_name?: string | null;
-  clinic_name?: string | null;
-  lab_name?: string | null;
-  company_name?: string | null;
-}
-
-interface Phase {
-  id: string;
-  patient_id: string;
-  phase_name: string;
-}
-
-interface Plan {
-  id: string;
-  phase_id: string;
-  plan_name: string;
-}
+import { supabase } from '@/integrations/supabase/client';
+import { checkAccess, getUserAssignments } from '@/lib/access-control';
 
 interface SidebarProps {
-  patients: Patient[];
-  phases: Phase[];
-  plans: Plan[];
-  caseRequests: CaseRequest[];
   onClose?: () => void;
 }
 
-export default function Sidebar({ patients, phases, plans, caseRequests, onClose }: SidebarProps) {
+export default function Sidebar({ onClose }: SidebarProps) {
   const { isAdmin, isProduction, isCoordinator, isDispatch, isDesigner, isAccounts, isCustomerAgent, isSales, isStaff, isReceptionist, isDentist, isPatient } = useRole();
   const { signOut } = useAuth();
   const location = useLocation();
