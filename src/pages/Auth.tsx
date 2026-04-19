@@ -216,11 +216,6 @@ export default function Auth() {
               </form>
             )}
 
-            <div className="mt-4 text-center">
-              <button type="button" className="text-xs text-muted-foreground hover:text-primary hover:underline" onClick={() => navigate('/admin-activate')}>
-                Activate admin license
-              </button>
-            </div>
           </CardContent>
         </Card>
       </div>
