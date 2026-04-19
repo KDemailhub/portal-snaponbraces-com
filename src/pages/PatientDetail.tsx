@@ -267,6 +267,7 @@ export default function PatientDetail() {
   };
 
   const loadPatient = async (patientId: string) => {
+    setLoading(true);
     const { data: p } = await supabase.from('patients').select('*').eq('id', patientId).single();
     if (!p) {toast.error('Case not found');navigate('/');return;}
     setPatient(p);
@@ -347,34 +348,34 @@ export default function PatientDetail() {
 
     setPlans(fetchedPlanData);
     setSections(allSections);
+    setRemarks(fetchedRemarkData);
+    setLoading(false);
 
-    // Enrich remark display names (background — non-blocking for first paint)
-    if (fetchedRemarkData.length > 0) {
-      const userIds = [...new Set(fetchedRemarkData.map((r) => r.user_id))];
-      const { data: profileData } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', userIds);
-      const profileMap: Record<string, string> = {};
-      profileData?.forEach((p) => { profileMap[p.user_id] = p.display_name || 'Unknown'; });
-      setProfiles(profileMap);
-      setRemarks(fetchedRemarkData.map((r) => ({ ...r, display_name: profileMap[r.user_id] || 'Unknown' })));
-    } else {
-      setRemarks([]);
-    }
+    // Background enrichments: never block first usable paint
+    void (async () => {
+      if (fetchedRemarkData.length > 0) {
+        const userIds = [...new Set(fetchedRemarkData.map((r) => r.user_id))];
+        const { data: profileData } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', userIds);
+        const profileMap: Record<string, string> = {};
+        profileData?.forEach((p) => { profileMap[p.user_id] = p.display_name || 'Unknown'; });
+        setProfiles(profileMap);
+        setRemarks(fetchedRemarkData.map((r) => ({ ...r, display_name: profileMap[r.user_id] || 'Unknown' })));
+      }
 
-    // Activity timeline (parallel with nothing — runs after phases/plans are known)
-    const phaseIds2 = (phaseData || []).map((ph: any) => ph.id);
-    const localPlanIds = fetchedPlanData.map((pl: any) => pl.id);
-    const allTargetIds = [patientId, ...phaseIds2, ...localPlanIds];
+      const phaseIds2 = (phaseData || []).map((ph: any) => ph.id);
+      const localPlanIds = fetchedPlanData.map((pl: any) => pl.id);
+      const allTargetIds = [patientId, ...phaseIds2, ...localPlanIds];
 
-    if (isAdmin) {
-      const { data: logData } = await supabase.from('audit_logs')
-        .select('id, action, target_name, user_name, details, created_at')
-        .in('target_id', allTargetIds)
-        .order('created_at', { ascending: false }).limit(100);
-      setAuditLogs(logData || []);
-    } else {
+      if (isAdmin) {
+        const { data: logData } = await supabase.from('audit_logs')
+          .select('id, action, target_name, user_name, details, created_at')
+          .in('target_id', allTargetIds)
+          .order('created_at', { ascending: false }).limit(100);
+        setAuditLogs(logData || []);
+        return;
+      }
+
       const timelineItems: AuditRow[] = [];
-
-      // Communications + case history in parallel
       const [commsRes, caseHistoryRes] = await Promise.all([
         patientId ? supabase.from('communications').select('id, message, sender_name, created_at').eq('case_id', patientId).order('created_at', { ascending: false }).limit(50) : Promise.resolve({ data: null }),
         supabase.from('case_requests').select('history').eq('patient_id', patientId).eq('is_deleted', false),
@@ -387,14 +388,12 @@ export default function PatientDetail() {
         });
       });
 
-      if (fetchedRemarkData && fetchedRemarkData.length > 0) {
-        fetchedRemarkData.forEach((r: any) => {
-          timelineItems.push({
-            id: r.id, action: 'Remark', target_name: 'Plan Note',
-            user_name: r.display_name || 'Unknown', details: r.remark_text?.substring(0, 80) || '', created_at: r.created_at,
-          });
+      fetchedRemarkData.forEach((r: any) => {
+        timelineItems.push({
+          id: r.id, action: 'Remark', target_name: 'Plan Note',
+          user_name: r.display_name || 'Unknown', details: r.remark_text?.substring(0, 80) || '', created_at: r.created_at,
         });
-      }
+      });
 
       (caseHistoryRes.data || []).forEach((cr: any) => {
         ((cr.history || []) as any[]).forEach((h: any) => {
@@ -407,9 +406,7 @@ export default function PatientDetail() {
 
       timelineItems.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
       setAuditLogs(timelineItems.slice(0, 100));
-    }
-
-    setLoading(false);
+    })();
   };
 
   const savePatient = async () => {
