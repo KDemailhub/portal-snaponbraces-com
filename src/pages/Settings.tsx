@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { ArrowLeft, Plus, Trash2, Edit, ChevronDown, Search, Save, X, Building2, User, Phone, Mail, MapPin } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, Edit, ChevronDown, Search, Save, X, Building2, User, Phone, Mail, MapPin, Users, KeyRound, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { logAction } from '@/lib/audit';
 import SnaponLogo from '@/components/SnaponLogo';
@@ -43,6 +43,26 @@ export default function Settings() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('doctor');
   const [searchQuery, setSearchQuery] = useState('');
+  const [seeding, setSeeding] = useState(false);
+  const [seedResults, setSeedResults] = useState<{ password: string; results: { email: string; status: string; error?: string }[] } | null>(null);
+
+  const seedDemoUsers = async () => {
+    if (!confirm('Create / refresh demo users for every role? Password will be reset to Demo@2024!')) return;
+    setSeeding(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('seed-demo-users');
+      if (error) throw error;
+      setSeedResults(data);
+      const created = data?.results?.filter((r: any) => r.status === 'created').length || 0;
+      const updated = data?.results?.filter((r: any) => r.status === 'updated').length || 0;
+      const errors = data?.results?.filter((r: any) => r.status === 'error').length || 0;
+      toast.success(`Demo users ready — ${created} created, ${updated} refreshed${errors ? `, ${errors} errors` : ''}`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Failed to seed demo users');
+    } finally {
+      setSeeding(false);
+    }
+  };
 
   // Add/Edit form
   const [formData, setFormData] = useState(emptyForm());
