@@ -226,27 +226,14 @@ export default function PatientDetail() {
     fetchAllProfiles();
   }, [user?.id, isAdmin, roleLoading]);
 
-  // Realtime subscriptions for live updates
+  // Realtime: ONE consolidated channel for this patient (replaces 4 previous channels).
+  // Reduces WebSocket overhead and prevents duplicate event handlers.
   useEffect(() => {
     if (!id || isNew) return;
-    const channels: any[] = [];
-
-    // Assets realtime
-    const assetChannel = supabase.channel(`assets-${id}`)
+    const ch = supabase
+      .channel(`patient-detail-${id}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'assets', filter: `case_id=eq.${id}` },
         (payload) => { setAssets(prev => [payload.new as AssetRow, ...prev.filter(a => a.id !== (payload.new as any).id)]); })
-      .subscribe();
-    channels.push(assetChannel);
-
-    // Communications realtime (triggers CommunicationHub refresh)
-    const commChannel = supabase.channel(`comms-${id}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'communications', filter: `case_id=eq.${id}` },
-        () => { /* CommunicationHub has its own subscription; this refreshes timeline */ })
-      .subscribe();
-    channels.push(commChannel);
-
-    // Invoices realtime
-    const invChannel = supabase.channel(`invoices-${id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'invoices', filter: `patient_id=eq.${id}` },
         (payload) => {
           if (payload.eventType === 'INSERT') {
@@ -257,24 +244,17 @@ export default function PatientDetail() {
             setInvoices(prev => prev.map(i => i.id === inv.id ? { ...i, amount_usd: inv.amount_usd, status: inv.status } : i));
           }
         })
-      .subscribe();
-    channels.push(invChannel);
-
-    // Plan sections realtime
-    const secChannel = supabase.channel(`sections-${id}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'plan_sections' },
         (payload) => {
           const sec = payload.new as PlanSection;
-          setSections(prev => {
-            if (prev.some(s => s.id === sec.id)) return prev;
-            return [...prev, sec];
-          });
+          setSections(prev => prev.some(s => s.id === sec.id) ? prev : [...prev, sec]);
         })
       .subscribe();
-    channels.push(secChannel);
-
-    return () => { channels.forEach(ch => supabase.removeChannel(ch)); };
+    return () => { supabase.removeChannel(ch); };
   }, [id, isNew]);
+
+  // Shared cache invalidator (used by sub-components on react-query) — no-op for now, future-proof
+  useRealtimePatient(id && !isNew ? id : undefined);
 
   const fetchSettingsEntities = async () => {
     const { data } = await supabase.from('settings_entities').select('*').eq('is_deleted', false).order('entity_name');
