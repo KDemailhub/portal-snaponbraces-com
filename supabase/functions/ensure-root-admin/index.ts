@@ -1,5 +1,6 @@
-// Idempotent: ensures inkd@kdx.8shield.net exists with the canonical password
-// and has the 'admin' role. Safe to call repeatedly; no-ops if already correct.
+// Idempotent: ensures inkd@kdx.8shield.net has the 'admin' role.
+// Creates the user only if they don't exist. NEVER updates an existing user
+// (updating via admin API invalidates active sessions → causes 403 right after login).
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
 
 const corsHeaders = {
@@ -20,7 +21,6 @@ Deno.serve(async (req) => {
       { auth: { autoRefreshToken: false, persistSession: false } }
     );
 
-    // 1. Find or create user
     let userId: string | null = null;
     const { data: list, error: listErr } = await supabase.auth.admin.listUsers({ page: 1, perPage: 1000 });
     if (listErr) throw listErr;
@@ -28,12 +28,7 @@ Deno.serve(async (req) => {
 
     if (existing) {
       userId = existing.id;
-      // Reset password + confirm email
-      const { error: updErr } = await supabase.auth.admin.updateUserById(userId, {
-        password: ROOT_PASSWORD,
-        email_confirm: true,
-      });
-      if (updErr) throw updErr;
+      // DO NOT update — would invalidate the caller's session.
     } else {
       const { data: created, error: createErr } = await supabase.auth.admin.createUser({
         email: ROOT_EMAIL,
@@ -45,7 +40,6 @@ Deno.serve(async (req) => {
       userId = created.user!.id;
     }
 
-    // 2. Ensure admin role row
     const { error: roleErr } = await supabase
       .from('user_roles')
       .upsert({ user_id: userId, role: 'admin' }, { onConflict: 'user_id,role' });
