@@ -1,0 +1,50 @@
+/**
+ * Role-scoped default chip suggestions for the Fluidic Command Hub.
+ * Maps a logical role bucket to an ordered list of intent chips.
+ * Chips can be glow-decorated by `useProactiveNudge` based on agent_alerts.
+ */
+export interface IntentChip {
+  key: string;            // matches an INTENT_WIDGETS key when projectable
+  label: string;
+  hint?: string;          // utterance to send to classifier when clicked
+  icon?: string;          // lucide icon name (resolved in component)
+}
+
+export const ROLE_CHIPS: Record<string, IntentChip[]> = {
+  clinical: [
+    { key: 'add_patient',   label: 'Add Patient',       hint: 'add a new patient',           icon: 'UserPlus' },
+    { key: 'log_finding',   label: 'Log Finding',       hint: 'log a clinical finding',      icon: 'Stethoscope' },
+    { key: 'check_schedule',label: 'Check Schedule',    hint: 'show today schedule',         icon: 'Calendar' },
+    { key: 'brain_query',   label: 'Ask the Brain',     hint: 'ask the knowledge base',      icon: 'Brain' },
+  ],
+  production: [
+    { key: 'asset_check',     label: 'Asset Check',     hint: 'check inventory',             icon: 'Package' },
+    { key: 'capacity_view',   label: 'Load Heatmap',    hint: 'show production load',        icon: 'Activity' },
+    { key: 'update_job_status', label: 'Update Status', hint: 'update job status',           icon: 'Workflow' },
+    { key: 'brain_query',     label: 'Ask the Brain',   hint: 'ask the knowledge base',      icon: 'Brain' },
+  ],
+  accounts: [
+    { key: 'create_invoice',  label: 'Draft Invoice',   hint: 'create a new invoice',        icon: 'Receipt' },
+    { key: 'view_full',       label: 'Aging Invoices',  hint: 'show overdue invoices',       icon: 'AlertTriangle' },
+    { key: 'brain_query',     label: 'Ask the Brain',   hint: 'ask the knowledge base',      icon: 'Brain' },
+  ],
+  admin: [
+    { key: 'brain_query',     label: 'Ask the Brain',   hint: 'ask the knowledge base',      icon: 'Brain' },
+    { key: 'capacity_view',   label: 'Pulse Feed',      hint: 'show pulse feed',             icon: 'Activity' },
+    { key: 'add_patient',     label: 'Add Patient',     hint: 'add a new patient',           icon: 'UserPlus' },
+    { key: 'create_invoice',  label: 'Draft Invoice',   hint: 'create a new invoice',        icon: 'Receipt' },
+  ],
+};
+
+/** Buckets a granular role into a chip-bucket. */
+export function roleBucket(role?: string | null): keyof typeof ROLE_CHIPS {
+  if (!role) return 'clinical';
+  if (['admin'].includes(role)) return 'admin';
+  if (['accounts', 'sales'].includes(role)) return 'accounts';
+  if (['production', 'designer', 'dispatch'].includes(role)) return 'production';
+  return 'clinical';
+}
+
+export function getRoleChips(role?: string | null): IntentChip[] {
+  return ROLE_CHIPS[roleBucket(role)];
+}
