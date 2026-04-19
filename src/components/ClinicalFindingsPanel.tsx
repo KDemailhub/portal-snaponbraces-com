@@ -98,20 +98,18 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
       onFindingsChange?.(initial);
       setLoading(false);
       initialLoadDone.current = true;
-      // Enrich provider names in background (non-blocking)
+      // Enrich provider names in background (fire-and-forget, never blocks UI)
       const userIds = [...new Set(rows.map(f => f.provider_id).filter(Boolean))];
-      if (userIds.length > 0) {
-        const { data: profiles } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', userIds);
-        const nameMap: Record<string, string> = {};
-        profiles?.forEach(p => { nameMap[p.user_id] = p.display_name || 'Unknown'; });
-        const enriched = rows.map(f => ({ ...f, provider_name: nameMap[f.provider_id] || 'Unknown' }));
-        setFindings(enriched);
-        onFindingsChange?.(enriched);
-      } else {
-        const enriched = rows.map(f => ({ ...f, provider_name: 'Unknown' }));
-        setFindings(enriched);
-        onFindingsChange?.(enriched);
-      }
+      if (userIds.length === 0) return;
+      supabase.from('profiles_public').select('user_id, display_name').in('user_id', userIds)
+        .then(({ data: profiles }) => {
+          const nameMap: Record<string, string> = {};
+          profiles?.forEach((p: any) => { nameMap[p.user_id] = p.display_name || 'Unknown'; });
+          const enriched = rows.map(f => ({ ...f, provider_name: nameMap[f.provider_id] || 'Unknown' }));
+          setFindings(enriched);
+          onFindingsChange?.(enriched);
+        })
+        .then(undefined, () => {/* silent */});
     } catch (err) {
       console.error('loadFindings failed', err);
       setFindings([]);
