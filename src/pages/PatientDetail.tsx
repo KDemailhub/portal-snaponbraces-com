@@ -1141,7 +1141,11 @@ export default function PatientDetail() {
                                 </TabsContent>
 
                                 <TabsContent value="chat" className="mt-0">
-                                  {patient && <CommunicationHub caseId={patient.id} relatedType="plan" relatedId={plan.id} />}
+                                  {patient && (
+                                    <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+                                      <CommunicationHub caseId={patient.id} relatedType="plan" relatedId={plan.id} />
+                                    </Suspense>
+                                  )}
                                 </TabsContent>
                               </Tabs>
                             </Card>);
@@ -1157,23 +1161,33 @@ export default function PatientDetail() {
 
           {/* ===== MEDICAL HISTORY ===== */}
           <TabsContent value="medical" className="space-y-6">
-            {patient && <MedicalHistoryForm patientId={patient.id} />}
+            {patient && (
+              <Suspense fallback={<Skeleton className="h-96 w-full" />}>
+                <MedicalHistoryForm patientId={patient.id} />
+              </Suspense>
+            )}
           </TabsContent>
 
           {/* ===== DENTAL HISTORY ===== */}
           <TabsContent value="dental" className="space-y-6">
-            {patient && <DentalHistoryForm patientId={patient.id} />}
+            {patient && (
+              <Suspense fallback={<Skeleton className="h-96 w-full" />}>
+                <DentalHistoryForm patientId={patient.id} />
+              </Suspense>
+            )}
           </TabsContent>
 
           {/* ===== PROCEDURES: Split-Pane Clinical Workflow ===== */}
           <TabsContent value="procedures" className="space-y-6">
             {patient && (
-              <ClinicalWorkflowPanel
-                patientId={patient.id}
-                patientName={patientName}
-                doctorName={doctorName}
-                patientAge={patientAge}
-              />
+              <Suspense fallback={<Skeleton className="h-[600px] w-full" />}>
+                <ClinicalWorkflowPanel
+                  patientId={patient.id}
+                  patientName={patientName}
+                  doctorName={doctorName}
+                  patientAge={patientAge}
+                />
+              </Suspense>
             )}
           </TabsContent>
 
