@@ -315,6 +315,46 @@ export default function Settings() {
             </TabsContent>
           ))}
         </Tabs>
+
+        {isAdmin && (
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Users className="w-4 h-4" /> Admin tools
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-start justify-between gap-4 flex-wrap">
+                <div className="space-y-1">
+                  <p className="text-sm font-medium">Seed demo role users</p>
+                  <p className="text-xs text-muted-foreground max-w-md">
+                    Creates one user per role (doctor, lab, accounts, dispatch, reception, etc.) with password{' '}
+                    <code className="px-1 py-0.5 bg-muted rounded text-[10px]">Demo@2024!</code>. Existing users are refreshed.
+                    Use impersonation in the CRM to test each role.
+                  </p>
+                </div>
+                <Button onClick={seedDemoUsers} disabled={seeding} className="gap-1.5">
+                  {seeding ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <KeyRound className="w-3.5 h-3.5" />}
+                  {seeding ? 'Seeding…' : 'Seed demo users'}
+                </Button>
+              </div>
+              {seedResults && (
+                <div className="border-t pt-3 space-y-1.5 text-xs">
+                  <p className="font-medium">Password: <code className="px-1 py-0.5 bg-muted rounded">{seedResults.password}</code></p>
+                  <ul className="space-y-0.5">
+                    {seedResults.results.map((r) => (
+                      <li key={r.email} className="flex items-center gap-2">
+                        <span className={`px-1.5 py-0.5 rounded text-[10px] ${r.status === 'error' ? 'bg-destructive/10 text-destructive' : 'bg-muted'}`}>{r.status}</span>
+                        <span className="font-mono">{r.email}</span>
+                        {r.error && <span className="text-destructive truncate">{r.error}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
       </main>
     </div>
   );
