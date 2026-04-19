@@ -11,7 +11,9 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
-import { ArrowLeft, Eye, ListTree, PanelRight } from 'lucide-react';
+import { ArrowLeft, Eye, ListTree, PanelRight, FileDown } from 'lucide-react';
+import { exportCasePdf } from '@/lib/case-pdf';
+import { toast } from 'sonner';
 
 const ROLE_TO_LENS = (role: string | null): LensRole => {
   switch (role) {
@@ -138,6 +140,19 @@ export default function CaseGraph() {
           <h1 className="text-base sm:text-lg font-semibold truncate">{patientName}</h1>
           <p className="text-[11px] sm:text-xs text-muted-foreground truncate">CaseGraph • {snapshot.stages.find(s => s.id === snapshot.currentStageId)?.label}</p>
         </div>
+
+        <Button
+          variant="outline"
+          size="sm"
+          className="hidden sm:inline-flex h-8 gap-1.5 text-xs"
+          onClick={async () => {
+            try { await exportCasePdf(patientId!); }
+            catch (e) { toast.error(e instanceof Error ? e.message : 'Failed to export'); }
+          }}
+          aria-label="Export case PDF"
+        >
+          <FileDown className="h-3.5 w-3.5" /> Export PDF
+        </Button>
 
         {isAdmin && (
           <div className="hidden sm:flex items-center gap-2">
