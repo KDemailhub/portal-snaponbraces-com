@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Search, ChevronRight, PanelLeftClose, PanelLeftOpen, LayoutGrid, X, FilePlus, Archive, Settings as SettingsIcon, Bell, User, History, CreditCard, UserCog, Columns3, LogOut, MessageSquare, FolderOpen, Inbox, Briefcase, FileText, Receipt, DollarSign, Contact, Factory, Truck, Palette, Package, BarChart3, Calendar, ClipboardList, Stethoscope } from 'lucide-react';
+import { Search, ChevronRight, PanelLeftClose, PanelLeftOpen, LayoutGrid, X, FilePlus, Archive, Settings as SettingsIcon, Bell, User, History, CreditCard, UserCog, Columns3, LogOut, MessageSquare, FolderOpen, Inbox, Briefcase, FileText, Receipt, DollarSign, Contact, Factory, Truck, Palette, Package, BarChart3, Calendar, ClipboardList, Stethoscope, Sparkles, Brain } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -133,6 +133,8 @@ export default function Sidebar({ onClose }: SidebarProps) {
   // Core navigation links
   const coreLinks = [
     { to: '/', icon: LayoutGrid, label: 'Dashboard', show: true },
+    { to: '/command', icon: Sparkles, label: 'Command Center', show: !isPatient },
+    { to: '/agent/ingest', icon: Brain, label: 'Knowledge Engine', show: isAdmin },
     { to: '/kanban', icon: Columns3, label: 'Kanban Board', show: !isPatient && (isAdmin || isCoordinator || isCustomerAgent || isSales) },
     ...(patients[0] ? [{ to: `/case/${patients[0].id}`, icon: Stethoscope, label: 'CaseGraph', show: true }] : []),
     { to: '/messages', icon: MessageSquare, label: 'Messages', show: true },

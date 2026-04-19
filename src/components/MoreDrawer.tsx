@@ -7,7 +7,7 @@ import {
   LayoutGrid, Columns3, FolderOpen, CreditCard, BarChart3,
   UserCog, Settings, Archive, History, FileText, Bell,
   User, LogOut, Factory, Truck, Package, Contact, DollarSign, Receipt,
-  Calendar, ClipboardList
+  Calendar, ClipboardList, Sparkles, Brain
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
@@ -58,6 +58,14 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
           <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/')}>
             <LayoutGrid className="h-4 w-4 text-primary" /> Dashboard
           </Button>
+          <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/command')}>
+            <Sparkles className="h-4 w-4 text-primary" /> Command Center
+          </Button>
+          {isAdmin && (
+            <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/agent/ingest')}>
+              <Brain className="h-4 w-4 text-primary" /> Knowledge Engine
+            </Button>
+          )}
           {(isAdmin || isCoordinator || isCustomerAgent || isSales) && (
             <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/kanban')}>
               <Columns3 className="h-4 w-4 text-primary" /> Kanban Board
