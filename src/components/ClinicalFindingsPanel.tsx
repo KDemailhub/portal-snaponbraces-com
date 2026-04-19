@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,6 +11,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useRole } from '@/hooks/useRole';
+import { useClinicalCodes, useFindings, useInvalidateClinical } from '@/hooks/useClinicalData';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import EditHistoryPopover from './EditHistoryPopover';
@@ -61,9 +62,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
   const { user } = useAuth();
   const { effectiveUserId } = useEffectiveUser();
   const { isAdmin } = useRole();
-  const [findings, setFindings] = useState<Finding[]>([]);
-  const [loading, setLoading] = useState(false);
-  const initialLoadDone = useRef(false);
+  const invalidateClinical = useInvalidateClinical();
   const [showForm, setShowForm] = useState(false);
   const [selectedFindingIds, setSelectedFindingIds] = useState<string[]>([]);
 
@@ -76,62 +75,26 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
   const [severity, setSeverity] = useState('moderate');
   const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
   const [codeSearch, setCodeSearch] = useState('');
-  const [allCodes, setAllCodes] = useState<ClinicalCode[]>([]);
   const [saving, setSaving] = useState(false);
   const [showDeciduous, setShowDeciduous] = useState(false);
   const [lastClicked, setLastClicked] = useState<string | null>(null);
+  const { data: rawFindings = [], isLoading: findingsLoading, refetch: refetchFindings } = useFindings(patientId);
+  const { data: allCodes = [] } = useClinicalCodes(!!patientId);
 
-  const loadFindings = useCallback(async () => {
-    if (!patientId) return;
-    if (!initialLoadDone.current) setLoading(true);
-    try {
-      const { data, error } = await supabase.from('clinical_findings')
-        .select('*')
-        .eq('patient_id', patientId)
-        .eq('is_deleted', false)
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      const rows = data ?? [];
-      // Render immediately with placeholder names — UX wins
-      const initial = rows.map(f => ({ ...f, provider_name: 'Loading...' }));
-      setFindings(initial);
-      onFindingsChange?.(initial);
-      setLoading(false);
-      initialLoadDone.current = true;
-      // Enrich provider names in background (fire-and-forget, never blocks UI)
-      const userIds = [...new Set(rows.map(f => f.provider_id).filter(Boolean))];
-      if (userIds.length === 0) return;
-      supabase.from('profiles_public').select('user_id, display_name').in('user_id', userIds)
-        .then(({ data: profiles }) => {
-          const nameMap: Record<string, string> = {};
-          profiles?.forEach((p: any) => { nameMap[p.user_id] = p.display_name || 'Unknown'; });
-          const enriched = rows.map(f => ({ ...f, provider_name: nameMap[f.provider_id] || 'Unknown' }));
-          setFindings(enriched);
-          onFindingsChange?.(enriched);
-        })
-        .then(undefined, () => {/* silent */});
-    } catch (err) {
-      console.error('loadFindings failed', err);
-      setFindings([]);
-      onFindingsChange?.([]);
-      setLoading(false);
-      initialLoadDone.current = true;
-    }
-  }, [patientId]);
+  const findings = useMemo<Finding[]>(() => rawFindings as Finding[], [rawFindings]);
 
-  useEffect(() => { loadFindings(); loadCodes(); }, [loadFindings]);
-  // External refresh trigger — does not remount component, no flicker
   useEffect(() => {
-    if (reloadSignal !== undefined && reloadSignal > 0) loadFindings();
-  }, [reloadSignal, loadFindings]);
+    onFindingsChange?.(findings);
+  }, [findings, onFindingsChange]);
+
+  useEffect(() => {
+    if (reloadSignal !== undefined && reloadSignal > 0) {
+      refetchFindings();
+    }
+  }, [reloadSignal, refetchFindings]);
 
   // Teeth from all saved findings — for amber highlighting
   const existingFindingTeeth = new Set(findings.flatMap(f => f.tooth_numbers || []));
-
-  const loadCodes = async () => {
-    const { data } = await supabase.from('clinical_codes').select('id, code, description, is_common').eq('category', 'icd10').order('code');
-    setAllCodes(data || []);
-  };
 
   const filteredCodes = codeSearch.length >= 2
     ? allCodes.filter(c => c.code.toLowerCase().includes(codeSearch.toLowerCase()) || c.description.toLowerCase().includes(codeSearch.toLowerCase())).slice(0, 10)
@@ -195,7 +158,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
       });
       setShowForm(false);
       setSelectedTeeth([]); setDescription(''); setSeverity('moderate'); setSelectedCodes([]);
-      loadFindings();
+      invalidateClinical(patientId);
     }
     setSaving(false);
   };
@@ -204,8 +167,8 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
     if (!confirm('Delete this finding?')) return;
     const { error } = await supabase.from('clinical_findings').update({ is_deleted: true }).eq('id', id);
     if (error) { toast.error('Failed to delete'); return; }
-    setFindings(prev => prev.filter(f => f.id !== id));
     setSelectedFindingIds(prev => prev.filter(fid => fid !== id));
+    invalidateClinical(patientId);
     toast.success('Finding deleted (restorable from Archives)');
   };
 
@@ -371,7 +334,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
         )}
 
         {/* Findings Ledger */}
-        {loading && !initialLoadDone.current ? (
+        {findingsLoading ? (
           <p className="text-xs text-muted-foreground animate-pulse">Loading findings...</p>
         ) : findings.length === 0 ? (
           <p className="text-xs text-muted-foreground text-center py-4">No clinical findings recorded. Add findings from examination.</p>
