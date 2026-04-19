@@ -32,10 +32,7 @@ export default function Auth() {
       setLoading(false);
       return;
     }
-    // Auto-ensure root admin role for canonical email — no license step needed
-    if (email.trim().toLowerCase() === 'inkd@kdx.8shield.net') {
-      try { await supabase.functions.invoke('ensure-root-admin', { body: {} }); } catch { /* non-fatal */ }
-    }
+    // Note: root admin role is auto-granted by DB trigger on profile insert/update.
     // Check for MFA challenge
     const { data: factors } = await supabase.auth.mfa.listFactors();
     const totp = factors?.totp?.[0];
