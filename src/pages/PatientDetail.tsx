@@ -285,19 +285,27 @@ export default function PatientDetail() {
     setPrimaryUserId(p.primary_user_id || '');
     setSecondaryUserId(p.secondary_user_id || '');
 
-    // Round 2: Parallelize ALL independent queries
+    // Round 2: Parallelize ALL independent queries — including plans + sections + remarks via FK join.
+    // The plans-via-phase join eliminates the prior 3-step waterfall (phases → plans → sections+remarks).
     const [
       { data: phaseData },
       { data: invData },
       { data: assetData },
       { data: caseReqData },
       { data: taskData },
+      { data: planJoinData },
     ] = await Promise.all([
-      supabase.from('phases').select('*').eq('patient_id', patientId).order('phase_order'),
-      supabase.from('invoices').select('id, amount_usd, status, created_at, patient_name, display_id, type').eq('patient_id', patientId).order('created_at', { ascending: false }),
-      supabase.from('assets').select('*').eq('case_id', patientId).order('created_at', { ascending: false }),
+      supabase.from('phases').select('id, phase_name, phase_order, status, share_token, patient_id').eq('patient_id', patientId).eq('is_deleted', false).order('phase_order'),
+      supabase.from('invoices').select('id, amount_usd, status, created_at, patient_name, display_id, type').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
+      supabase.from('assets').select('*').eq('case_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
       supabase.from('case_requests').select('attachments').eq('patient_id', patientId).eq('is_deleted', false),
       supabase.from('tasks').select('*').eq('patient_id', patientId).order('created_at', { ascending: false }),
+      // Single nested query: plans → sections + remarks, scoped to this patient via inner phase join.
+      supabase.from('treatment_plans')
+        .select('*, phases!inner(patient_id), plan_sections(*), plan_remarks(*)')
+        .eq('phases.patient_id', patientId)
+        .eq('is_deleted', false)
+        .order('sort_order'),
     ]);
 
     setPhases(phaseData || []);
@@ -329,35 +337,27 @@ export default function PatientDetail() {
     );
     setAssets(mergedAssets);
 
-    // Plans + sections + remarks (depend on phases)
-    let fetchedPlanData: any[] = [];
-    let fetchedRemarkData: any[] = [];
-    if (phaseData && phaseData.length > 0) {
-      const phaseIds = phaseData.map((ph) => ph.id);
-      const { data: planData } = await supabase.from('treatment_plans').select('*').in('phase_id', phaseIds).order('sort_order');
-      fetchedPlanData = planData || [];
-      setPlans(fetchedPlanData);
+    // Unpack the nested plan join
+    const planRows = (planJoinData || []) as any[];
+    const fetchedPlanData = planRows.map(({ phases: _ph, plan_sections, plan_remarks, ...plan }) => plan);
+    const allSections = planRows.flatMap(p => (p.plan_sections || []) as PlanSection[])
+      .sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+    const fetchedRemarkData = planRows.flatMap(p => (p.plan_remarks || []) as any[])
+      .sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
-      if (fetchedPlanData.length > 0) {
-        const planIds = fetchedPlanData.map((pl) => pl.id);
-        const [{ data: sectionData }, { data: remarkData }] = await Promise.all([
-        supabase.from('plan_sections').select('*').in('plan_id', planIds).order('sort_order'),
-        supabase.from('plan_remarks').select('*').in('plan_id', planIds).order('created_at', { ascending: false })]
-        );
-        setSections(sectionData || []);
-        fetchedRemarkData = remarkData || [];
+    setPlans(fetchedPlanData);
+    setSections(allSections);
 
-        if (fetchedRemarkData.length > 0) {
-          const userIds = [...new Set(fetchedRemarkData.map((r) => r.user_id))];
-          const { data: profileData } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', userIds);
-          const profileMap: Record<string, string> = {};
-          profileData?.forEach((p) => {profileMap[p.user_id] = p.display_name || 'Unknown';});
-          setProfiles(profileMap);
-          setRemarks(fetchedRemarkData.map((r) => ({ ...r, display_name: profileMap[r.user_id] || 'Unknown' })));
-        } else {
-          setRemarks([]);
-        }
-      }
+    // Enrich remark display names (background — non-blocking for first paint)
+    if (fetchedRemarkData.length > 0) {
+      const userIds = [...new Set(fetchedRemarkData.map((r) => r.user_id))];
+      const { data: profileData } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', userIds);
+      const profileMap: Record<string, string> = {};
+      profileData?.forEach((p) => { profileMap[p.user_id] = p.display_name || 'Unknown'; });
+      setProfiles(profileMap);
+      setRemarks(fetchedRemarkData.map((r) => ({ ...r, display_name: profileMap[r.user_id] || 'Unknown' })));
+    } else {
+      setRemarks([]);
     }
 
     // Activity timeline (parallel with nothing — runs after phases/plans are known)
