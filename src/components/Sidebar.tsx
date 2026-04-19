@@ -21,7 +21,9 @@ interface SidebarProps {
 
 export default function Sidebar({ onClose }: SidebarProps) {
   const { isAdmin, isProduction, isCoordinator, isDispatch, isDesigner, isAccounts, isCustomerAgent, isSales, isStaff, isReceptionist, isDentist, isPatient } = useRole();
-  const { signOut } = useAuth();
+  const { user, signOut } = useAuth();
+  const { effectiveUserId, isImpersonating } = useEffectiveUser();
+  const qc = useQueryClient();
   const location = useLocation();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isCasesExpanded, setIsCasesExpanded] = useState(false);
@@ -32,6 +34,89 @@ export default function Sidebar({ onClose }: SidebarProps) {
   const [projectSearch, setProjectSearch] = useState('');
   const [expandedPatients, setExpandedPatients] = useState<Record<string, boolean>>({});
   const [expandedPhases, setExpandedPhases] = useState<Record<string, boolean>>({});
+
+  // Lazy-load sidebar data only when the Cases section / panes are opened.
+  const projectsEnabled = !!user && (projectsPaneOpen || isCasesExpanded);
+  const requestsEnabled = !!user && (requestsPaneOpen || isCasesExpanded);
+
+  const { data: patientsRaw = [] } = useQuery({
+    queryKey: ['sidebar', 'patients'],
+    enabled: projectsEnabled,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('patients')
+        .select('id, patient_name, doctor_name, clinic_name, lab_name, company_name, user_id, primary_user_id, secondary_user_id')
+        .is('archived_at', null)
+        .order('created_at', { ascending: false })
+        .limit(500);
+      return data || [];
+    },
+  });
+
+  const { data: assignments = [] } = useQuery({
+    queryKey: ['sidebar', 'assignments', effectiveUserId],
+    enabled: projectsEnabled && !!effectiveUserId && (!isAdmin || isImpersonating),
+    staleTime: 5 * 60_000,
+    queryFn: () => getUserAssignments(effectiveUserId!),
+  });
+
+  const patients = useMemo(() => {
+    if (isAdmin && !isImpersonating) return patientsRaw;
+    return patientsRaw.filter((p) => checkAccess(p, assignments, effectiveUserId || undefined));
+  }, [patientsRaw, assignments, isAdmin, isImpersonating, effectiveUserId]);
+
+  const patientIds = useMemo(() => patients.map((p) => p.id), [patients]);
+
+  const { data: phases = [] } = useQuery({
+    queryKey: ['sidebar', 'phases', patientIds.join(',')],
+    enabled: projectsEnabled && patientIds.length > 0 && Object.values(expandedPatients).some(Boolean),
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data } = await supabase.from('phases').select('id, patient_id, phase_name').in('patient_id', patientIds).order('phase_order');
+      return data || [];
+    },
+  });
+
+  const expandedPhaseIds = useMemo(() => Object.entries(expandedPhases).filter(([, v]) => v).map(([k]) => k), [expandedPhases]);
+
+  const { data: plans = [] } = useQuery({
+    queryKey: ['sidebar', 'plans', expandedPhaseIds.join(',')],
+    enabled: projectsEnabled && expandedPhaseIds.length > 0,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data } = await supabase.from('treatment_plans').select('id, phase_id, plan_name').in('phase_id', expandedPhaseIds).order('sort_order');
+      return data || [];
+    },
+  });
+
+  const { data: caseRequests = [] } = useQuery<CaseRequest[]>({
+    queryKey: ['sidebar', 'case_requests', isAdmin ? 'all' : user?.id],
+    enabled: requestsEnabled,
+    staleTime: 30_000,
+    queryFn: async () => {
+      let q = supabase.from('case_requests').select('id, patient_name, request_type, status, user_id, created_at').eq('is_deleted', false).order('created_at', { ascending: false }).limit(200);
+      if (!isAdmin && user) q = q.eq('user_id', user.id);
+      const { data } = await q;
+      return (data || []) as unknown as CaseRequest[];
+    },
+  });
+
+  // Single lightweight realtime channel for sidebar lists.
+  const debounceRef = useRef<Record<string, ReturnType<typeof setTimeout> | null>>({});
+  useEffect(() => {
+    if (!user) return;
+    const inv = (key: string) => {
+      if (debounceRef.current[key]) clearTimeout(debounceRef.current[key]!);
+      debounceRef.current[key] = setTimeout(() => qc.invalidateQueries({ queryKey: ['sidebar', key] }), 1000);
+    };
+    const ch = supabase
+      .channel('sidebar-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'patients' }, () => inv('patients'))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'case_requests' }, () => inv('case_requests'))
+      .subscribe();
+    return () => { supabase.removeChannel(ch); Object.values(debounceRef.current).forEach((t) => t && clearTimeout(t)); };
+  }, [user, qc]);
 
   const filteredProjects = useMemo(() =>
     patients.filter(p => !projectSearch || p.patient_name.toLowerCase().includes(projectSearch.toLowerCase())),
