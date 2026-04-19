@@ -8,6 +8,7 @@ import { AuthProvider } from "@/hooks/useAuth";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { RelationalNavProvider } from "@/hooks/useRelationalNav";
 import { ImpersonationProvider } from "@/hooks/useImpersonation";
+import { AuthBootstrapProvider } from "@/hooks/useAuthBootstrap";
 import RelationalPreviewDrawer from "@/components/RelationalPreviewDrawer";
 import ImpersonationBanner from "@/components/ImpersonationBanner";
 import ConnectionPill from "@/components/ConnectionPill";
@@ -62,7 +63,18 @@ const ProcedureExecution = lazy(() => import("./pages/ProcedureExecution"));
 const KioskCheckIn = lazy(() => import("./pages/KioskCheckIn"));
 const CaseGraph = lazy(() => import("./pages/CaseGraph"));
 
-const queryClient = new QueryClient();
+// Single shared QueryClient with sensible defaults: dedupe identical requests,
+// keep data fresh for 30s, retain in cache for 5 min, no aggressive refetching.
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      gcTime: 5 * 60_000,
+      refetchOnWindowFocus: false,
+      retry: 1,
+    },
+  },
+});
 
 const PageLoader = () => (
   <div className="min-h-screen flex bg-background">
@@ -94,6 +106,7 @@ const App = () => (
       <ThemeProvider>
         <AuthProvider>
           <ImpersonationProvider>
+            <AuthBootstrapProvider>
             <SessionGuard>
             <RelationalNavProvider>
               <TooltipProvider>
@@ -326,6 +339,7 @@ const App = () => (
               </TooltipProvider>
             </RelationalNavProvider>
             </SessionGuard>
+            </AuthBootstrapProvider>
           </ImpersonationProvider>
         </AuthProvider>
       </ThemeProvider>
