@@ -101,6 +101,11 @@ const PageLoader = () => (
   </div>
 );
 
+const RootAdminBoot = () => {
+  useRootAdminBoot();
+  return null;
+};
+
 const App = () => (
   <ErrorBoundary>
     <QueryClientProvider client={queryClient}>
