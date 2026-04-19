@@ -1,0 +1,218 @@
+/**
+ * Fluidic Command Center (M3)
+ * Role-projected workspace. Renders only the widgets that matter for the
+ * current role + a Brain query box (Knowledge Engine) + open alerts feed.
+ */
+import { useEffect, useMemo, useState } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { useRole } from '@/hooks/useRole';
+import { useViewProjection } from '@/hooks/useViewProjection';
+import { PulseIndicator } from '@/components/agentic/PulseIndicator';
+import { StatusGlow } from '@/components/agentic/StatusGlow';
+import { CapacityHeatmap } from '@/components/agentic/CapacityHeatmap';
+import { supabase } from '@/integrations/supabase/client';
+import { useQuery } from '@tanstack/react-query';
+import { Loader2, Sparkles, BellRing, ArrowRight } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { isEnabled } from '@/lib/feature-flags';
+
+export default function CommandCenter() {
+  const navigate = useNavigate();
+  const { role } = useRole();
+  const projection = useViewProjection(role);
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    isEnabled('command_center').then(setEnabled);
+  }, []);
+
+  // Open alerts (role-scoped via RLS)
+  const alerts = useQuery({
+    queryKey: ['agent-alerts-open'],
+    queryFn: async () => {
+      const { data } = await supabase.from('agent_alerts')
+        .select('id, alert_type, severity, summary, ref_table, ref_id, created_at')
+        .eq('status', 'open').order('created_at', { ascending: false }).limit(10);
+      return data ?? [];
+    },
+    staleTime: 30_000,
+  });
+
+  // Production capacity (admin/coordinator/production only)
+  const capacity = useQuery({
+    queryKey: ['agent-capacity'],
+    enabled: role === 'admin' || role === 'production' || role === 'coordinator',
+    queryFn: async () => {
+      const { data } = await supabase.from('production_jobs')
+        .select('assigned_designer, assigned_technician, status').eq('is_deleted', false).neq('status', 'completed').limit(500);
+      const tally = new Map<string, number>();
+      for (const j of data ?? []) {
+        for (const k of [j.assigned_designer, j.assigned_technician]) {
+          if (!k) continue;
+          tally.set(String(k).slice(0, 6), (tally.get(String(k).slice(0, 6)) ?? 0) + 1);
+        }
+      }
+      return Array.from(tally).map(([label, count]) => ({ label, count, capacity: 8 }));
+    },
+    staleTime: 60_000,
+  });
+
+  // Brain query
+  const [q, setQ] = useState('');
+  const [answer, setAnswer] = useState<{ empty?: boolean; answer?: string; message?: string; citations?: any[] } | null>(null);
+  const [asking, setAsking] = useState(false);
+
+  async function ask() {
+    if (!q.trim() || asking) return;
+    setAsking(true);
+    setAnswer(null);
+    const { data, error } = await supabase.functions.invoke('kb-query', { body: { question: q } });
+    if (error) setAnswer({ empty: true, message: error.message });
+    else setAnswer(data);
+    setAsking(false);
+  }
+
+  // Next-best-action — deterministic, no AI guessing
+  const nba = useMemo(() => {
+    const p = projection.data;
+    if (!p) return null;
+    if ((p.open_alerts ?? 0) > 0) return { title: 'Review open agent alerts', to: '/notifications' };
+    if ((p.overdue_invoices ?? 0) > 0) return { title: `Chase ${p.overdue_invoices} overdue invoice(s)`, to: '/billing' };
+    if ((p.overdue_jobs ?? 0) > 0) return { title: `${p.overdue_jobs} production job(s) past ETA`, to: '/production/pipeline' };
+    if ((p.upcoming_appointments_24h ?? 0) > 0) return { title: `${p.upcoming_appointments_24h} appointment(s) in next 24h`, to: '/appointments' };
+    if ((p.pending_findings ?? 0) > 0) return { title: 'Review pending clinical findings', to: '/' };
+    return { title: 'All clear — open the dashboard', to: '/' };
+  }, [projection.data]);
+
+  if (enabled === false) {
+    return (
+      <div className="p-6">
+        <Card>
+          <CardHeader><CardTitle>Command Center is disabled</CardTitle></CardHeader>
+          <CardContent className="text-sm text-muted-foreground">
+            An admin can enable it by toggling the <code>command_center</code> feature flag.
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-4 md:p-6 space-y-4">
+      {/* NBA */}
+      <StatusGlow level={projection.data?.open_alerts ? 'warning' : 'info'}>
+        <Card>
+          <CardHeader className="flex-row items-center justify-between gap-2 space-y-0">
+            <div className="flex items-center gap-2">
+              <PulseIndicator severity={projection.data?.open_alerts ? 'warning' : 'info'} />
+              <CardTitle className="text-base">Next best action</CardTitle>
+            </div>
+            <Badge variant="secondary" className="capitalize">{role ?? 'guest'}</Badge>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-3">
+            <p className="text-sm">{nba?.title ?? '—'}</p>
+            {nba && <Button size="sm" onClick={() => navigate(nba.to)}>Go <ArrowRight className="ml-1 h-4 w-4" /></Button>}
+          </CardContent>
+        </Card>
+      </StatusGlow>
+
+      {/* Projection grid */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {projection.data?.pending_findings !== undefined && (
+          <Stat title="Active findings" value={projection.data.pending_findings} to="/" />
+        )}
+        {projection.data?.upcoming_appointments_24h !== undefined && (
+          <Stat title="Appointments next 24h" value={projection.data.upcoming_appointments_24h} to="/appointments" />
+        )}
+        {projection.data?.pending_consents !== undefined && (
+          <Stat title="Pending consents" value={projection.data.pending_consents} to="/consent-forms" />
+        )}
+        {projection.data?.active_jobs !== undefined && (
+          <Stat title="Active production jobs" value={projection.data.active_jobs} to="/production/pipeline" />
+        )}
+        {projection.data?.overdue_jobs !== undefined && (
+          <Stat title="Overdue production" value={projection.data.overdue_jobs} to="/production/pipeline"
+                glow={projection.data.overdue_jobs > 0 ? 'warning' : 'none'} />
+        )}
+        {projection.data?.overdue_invoices !== undefined && (
+          <Stat title="Overdue invoices" value={projection.data.overdue_invoices} to="/billing"
+                glow={projection.data.overdue_invoices > 0 ? 'critical' : 'none'} />
+        )}
+      </div>
+
+      {/* Capacity heatmap */}
+      {capacity.data && capacity.data.length > 0 && (
+        <Card>
+          <CardHeader><CardTitle className="text-base">Production capacity</CardTitle></CardHeader>
+          <CardContent><CapacityHeatmap data={capacity.data} /></CardContent>
+        </Card>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Brain widget */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2"><Sparkles className="h-4 w-4" /> Ask the Knowledge Engine</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="flex gap-2">
+              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ask only what is in your uploaded knowledge…"
+                     onKeyDown={(e) => e.key === 'Enter' && ask()} />
+              <Button onClick={ask} disabled={asking || q.trim().length < 3}>
+                {asking ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Ask'}
+              </Button>
+            </div>
+            {answer?.empty && (
+              <p className="text-sm text-muted-foreground">{answer.message ?? 'No grounded answer.'} <Link to="/agent/ingest" className="underline">Add knowledge</Link></p>
+            )}
+            {answer && !answer.empty && (
+              <div className="space-y-2">
+                <p className="text-sm whitespace-pre-wrap">{answer.answer}</p>
+                {answer.citations?.length ? (
+                  <div className="text-xs text-muted-foreground">
+                    Sources: {answer.citations.map((c: any) => `[${c.n}] ${c.title}`).join(' · ')}
+                  </div>
+                ) : null}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Alerts feed */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2"><BellRing className="h-4 w-4" /> Open alerts</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {(alerts.data ?? []).length === 0 && <p className="text-sm text-muted-foreground">No open alerts.</p>}
+            {(alerts.data ?? []).map((a) => (
+              <div key={a.id} className="flex items-start gap-2 border rounded-md p-2">
+                <PulseIndicator severity={a.severity === 'critical' ? 'critical' : a.severity === 'warning' ? 'warning' : 'info'} />
+                <div className="flex-1">
+                  <p className="text-sm">{a.summary}</p>
+                  <p className="text-xs text-muted-foreground">{a.alert_type} · {new Date(a.created_at).toLocaleString()}</p>
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function Stat({ title, value, to, glow = 'none' as 'none' | 'info' | 'warning' | 'critical' }: { title: string; value: number; to: string; glow?: 'none' | 'info' | 'warning' | 'critical' }) {
+  return (
+    <StatusGlow level={glow}>
+      <Link to={to}>
+        <Card className="hover:bg-accent/30 transition-colors">
+          <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">{title}</CardTitle></CardHeader>
+          <CardContent><div className="text-2xl font-semibold tabular-nums">{value}</div></CardContent>
+        </Card>
+      </Link>
+    </StatusGlow>
+  );
+}

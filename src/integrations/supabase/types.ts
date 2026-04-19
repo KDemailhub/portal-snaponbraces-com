@@ -14,6 +14,59 @@ export type Database = {
   }
   public: {
     Tables: {
+      agent_alerts: {
+        Row: {
+          acknowledged_at: string | null
+          acknowledged_by: string | null
+          agent_run_id: string | null
+          alert_type: string
+          created_at: string
+          id: string
+          ref_id: string | null
+          ref_table: string | null
+          role_scope: string | null
+          severity: string
+          status: string
+          summary: string
+        }
+        Insert: {
+          acknowledged_at?: string | null
+          acknowledged_by?: string | null
+          agent_run_id?: string | null
+          alert_type: string
+          created_at?: string
+          id?: string
+          ref_id?: string | null
+          ref_table?: string | null
+          role_scope?: string | null
+          severity?: string
+          status?: string
+          summary: string
+        }
+        Update: {
+          acknowledged_at?: string | null
+          acknowledged_by?: string | null
+          agent_run_id?: string | null
+          alert_type?: string
+          created_at?: string
+          id?: string
+          ref_id?: string | null
+          ref_table?: string | null
+          role_scope?: string | null
+          severity?: string
+          status?: string
+          summary?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_alerts_agent_run_id_fkey"
+            columns: ["agent_run_id"]
+            isOneToOne: false
+            referencedRelation: "agent_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agent_runs: {
         Row: {
           completed_at: string | null
