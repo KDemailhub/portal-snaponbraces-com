@@ -8,24 +8,10 @@ const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";
 
-// In-memory non-blocking lock. The default Web Locks API serializes ALL auth
-// calls across tabs and frequently orphans under React Strict Mode (causing
-// the "Lock not released within 5000ms" warnings + cascading "Failed to fetch"
-// errors when many components mount in parallel). A simple promise-chain lock
-// inside the same JS context is enough — we don't need cross-tab safety here.
-let authLockChain: Promise<unknown> = Promise.resolve();
-const inMemoryLock = async <R>(_name: string, _acquireTimeout: number, fn: () => Promise<R>): Promise<R> => {
-  const run = authLockChain.then(fn, fn);
-  // Ensure the chain never breaks on rejection
-  authLockChain = run.catch(() => {});
-  return run as Promise<R>;
-};
-
 export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
     storage: localStorage,
     persistSession: true,
     autoRefreshToken: true,
-    lock: inMemoryLock,
   }
 });
