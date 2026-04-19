@@ -9,6 +9,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { RelationalNavProvider } from "@/hooks/useRelationalNav";
 import { ImpersonationProvider } from "@/hooks/useImpersonation";
 import { AuthBootstrapProvider } from "@/hooks/useAuthBootstrap";
+import { useRootAdminBoot } from "@/hooks/useRootAdminBoot";
 import RelationalPreviewDrawer from "@/components/RelationalPreviewDrawer";
 import ImpersonationBanner from "@/components/ImpersonationBanner";
 import ConnectionPill from "@/components/ConnectionPill";
@@ -100,6 +101,11 @@ const PageLoader = () => (
   </div>
 );
 
+const RootAdminBoot = () => {
+  useRootAdminBoot();
+  return null;
+};
+
 const App = () => (
   <ErrorBoundary>
     <QueryClientProvider client={queryClient}>
@@ -107,6 +113,7 @@ const App = () => (
         <AuthProvider>
           <ImpersonationProvider>
             <AuthBootstrapProvider>
+            <RootAdminBoot />
             <SessionGuard>
             <RelationalNavProvider>
               <TooltipProvider>

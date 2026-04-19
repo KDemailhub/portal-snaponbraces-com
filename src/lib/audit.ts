@@ -12,8 +12,12 @@ export async function logAction(params: {
   old_value?: string | number | boolean | null;
   new_value?: string | number | boolean | null;
   severity?: 'normal' | 'critical';
+  // Bimodal Agentic — M1: trace whether action came from a user or an autonomous agent.
+  actor_type?: 'user' | 'agent';
+  agent_run_id?: string | null;
 }) {
   const severity = params.severity || 'normal';
+  const actorType = params.actor_type || 'user';
   try {
     await supabase.from('audit_logs').insert({
       action: params.action,
@@ -26,6 +30,8 @@ export async function logAction(params: {
       old_value: params.old_value != null ? String(params.old_value) : null,
       new_value: params.new_value != null ? String(params.new_value) : null,
       severity,
+      actor_type: actorType,
+      agent_run_id: params.agent_run_id ?? null,
     } as any);
 
     // Auto-notify all admins for critical events

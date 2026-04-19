@@ -14,6 +14,69 @@ export type Database = {
   }
   public: {
     Tables: {
+      agent_runs: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          created_by: string | null
+          error: string | null
+          id: string
+          input_ref: Json | null
+          intent: string
+          output_ref: Json | null
+          role_context: string | null
+          status: string
+        }
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          error?: string | null
+          id?: string
+          input_ref?: Json | null
+          intent: string
+          output_ref?: Json | null
+          role_context?: string | null
+          status?: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          error?: string | null
+          id?: string
+          input_ref?: Json | null
+          intent?: string
+          output_ref?: Json | null
+          role_context?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
+      app_feature_flags: {
+        Row: {
+          description: string | null
+          enabled: boolean
+          name: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          description?: string | null
+          enabled?: boolean
+          name: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          description?: string | null
+          enabled?: boolean
+          name?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       appointments: {
         Row: {
           appointment_date: string
@@ -140,6 +203,8 @@ export type Database = {
       audit_logs: {
         Row: {
           action: string
+          actor_type: string
+          agent_run_id: string | null
           created_at: string
           details: string | null
           id: string
@@ -155,6 +220,8 @@ export type Database = {
         }
         Insert: {
           action: string
+          actor_type?: string
+          agent_run_id?: string | null
           created_at?: string
           details?: string | null
           id?: string
@@ -170,6 +237,8 @@ export type Database = {
         }
         Update: {
           action?: string
+          actor_type?: string
+          agent_run_id?: string | null
           created_at?: string
           details?: string | null
           id?: string
@@ -183,7 +252,15 @@ export type Database = {
           user_id?: string
           user_name?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "audit_logs_agent_run_id_fkey"
+            columns: ["agent_run_id"]
+            isOneToOne: false
+            referencedRelation: "agent_runs"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       case_requests: {
         Row: {
@@ -957,6 +1034,115 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      kb_chunks: {
+        Row: {
+          chunk_index: number
+          content: string
+          created_at: string
+          doc_id: string
+          embedding: Json | null
+          id: string
+          page: number | null
+        }
+        Insert: {
+          chunk_index?: number
+          content: string
+          created_at?: string
+          doc_id: string
+          embedding?: Json | null
+          id?: string
+          page?: number | null
+        }
+        Update: {
+          chunk_index?: number
+          content?: string
+          created_at?: string
+          doc_id?: string
+          embedding?: Json | null
+          id?: string
+          page?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kb_chunks_doc_id_fkey"
+            columns: ["doc_id"]
+            isOneToOne: false
+            referencedRelation: "kb_documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      kb_documents: {
+        Row: {
+          created_at: string
+          file_url: string | null
+          id: string
+          mime_type: string | null
+          processed_at: string | null
+          source_type: string
+          status: string
+          summary: string | null
+          title: string | null
+          uploaded_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          file_url?: string | null
+          id?: string
+          mime_type?: string | null
+          processed_at?: string | null
+          source_type?: string
+          status?: string
+          summary?: string | null
+          title?: string | null
+          uploaded_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          file_url?: string | null
+          id?: string
+          mime_type?: string | null
+          processed_at?: string | null
+          source_type?: string
+          status?: string
+          summary?: string | null
+          title?: string | null
+          uploaded_by?: string | null
+        }
+        Relationships: []
+      }
+      kb_tags: {
+        Row: {
+          confidence: number | null
+          created_at: string
+          doc_id: string
+          id: string
+          tag: string
+        }
+        Insert: {
+          confidence?: number | null
+          created_at?: string
+          doc_id: string
+          id?: string
+          tag: string
+        }
+        Update: {
+          confidence?: number | null
+          created_at?: string
+          doc_id?: string
+          id?: string
+          tag?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kb_tags_doc_id_fkey"
+            columns: ["doc_id"]
+            isOneToOne: false
+            referencedRelation: "kb_documents"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       medical_history: {
         Row: {
