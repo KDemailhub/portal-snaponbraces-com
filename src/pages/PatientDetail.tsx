@@ -31,17 +31,18 @@ import {
   Briefcase, Receipt, Paperclip, CalendarDays, CheckCircle, XCircle, Factory,
   HeartPulse, Stethoscope, ClipboardList, Syringe, Activity } from
 'lucide-react';
-import MedicalHistoryForm from '@/components/MedicalHistoryForm';
-import DentalHistoryForm from '@/components/DentalHistoryForm';
+// Lazy-load heavy tab content — only load when user opens that tab
+const MedicalHistoryForm = lazy(() => import('@/components/MedicalHistoryForm'));
+const DentalHistoryForm = lazy(() => import('@/components/DentalHistoryForm'));
+const CommunicationHub = lazy(() => import('@/components/CommunicationHub'));
+const ClinicalWorkflowPanel = lazy(() => import('@/components/ClinicalWorkflowPanel'));
 import { formatDistanceToNow } from 'date-fns';
 import SnaponLogo from '@/components/SnaponLogo';
 import { logAction } from '@/lib/audit';
 import IPRQuadrantDiagram from '@/components/IPRQuadrantDiagram';
 import ToothMovementChart from '@/components/ToothMovementChart';
-import CommunicationHub from '@/components/CommunicationHub';
 import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 import { IPRData, ToothMovementData } from '@/lib/csv-parser';
-import ClinicalWorkflowPanel from '@/components/ClinicalWorkflowPanel';
 import { AssigneeOption, formatAssigneeLabel, loadAssignableProfiles } from '@/lib/assignee-options';
 import { recordRecentView } from '@/hooks/useRecentlyViewed';
 
