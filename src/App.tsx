@@ -64,6 +64,7 @@ const ProcedureExecution = lazy(() => import("./pages/ProcedureExecution"));
 const KioskCheckIn = lazy(() => import("./pages/KioskCheckIn"));
 const CaseGraph = lazy(() => import("./pages/CaseGraph"));
 const CommandCenter = lazy(() => import("./pages/CommandCenter"));
+const CommandHub = lazy(() => import("./pages/CommandHub"));
 const AgentIngest = lazy(() => import("./pages/AgentIngest"));
 
 // Single shared QueryClient with sensible defaults: dedupe identical requests,
@@ -328,7 +329,8 @@ const App = () => (
                           <ProcedureExecution />
                         </ProtectedRoute>
                       } />
-                      <Route path="command" element={<CommandCenter />} />
+                      <Route path="command" element={<CommandHub />} />
+                      <Route path="command/classic" element={<CommandCenter />} />
                       <Route path="agent/ingest" element={<ProtectedRoute requireAdmin><AgentIngest /></ProtectedRoute>} />
                       <Route path="finance" element={
                         <ProtectedRoute

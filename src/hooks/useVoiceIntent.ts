@@ -5,11 +5,10 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-type SpeechRecognition = any; // browser-vendor type
 declare global {
   interface Window {
-    SpeechRecognition?: SpeechRecognition;
-    webkitSpeechRecognition?: SpeechRecognition;
+    SpeechRecognition?: any;
+    webkitSpeechRecognition?: any;
   }
 }
 

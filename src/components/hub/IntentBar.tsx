@@ -60,11 +60,11 @@ export function IntentBar({ role, onClassified, className }: Props) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      const inField = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+      const inField = !!target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
       if (e.key === '/' && !inField) {
         e.preventDefault();
         inputRef.current?.focus();
-      } else if (e.key === 'Escape' && inField === inputRef.current) {
+      } else if (e.key === 'Escape' && target === inputRef.current) {
         inputRef.current?.blur();
       }
     };
