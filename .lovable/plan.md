@@ -1,163 +1,104 @@
 
-## What this points to
+This is a major architectural evolution. The user wants a Bimodal Agentic System layered on top of the existing app — additive, not destructive. Existing codebase already has: AuthBootstrap, RBAC (15 roles), can_access_patient RLS helper, audit_logs, notifications, edge functions for AI parsing, Lovable AI Gateway access, treatment workflows, production jobs, billing automation.
 
-This is not mainly a dental-chart problem.
+Key risk: scope is huge. I'll deliver in 3 ship-able milestones, each independently valuable, each behind a feature flag. Admin guarantee for inkd@kdx.8shield.net is already covered by `auto_grant_root_admin` trigger — I'll verify it fires and add a one-shot boot check.
 
-The dental chart can add some UI cost, but the bigger issue is that the clinical workflow still loads through a fragmented data layer:
+# Bimodal Agentic System — Phased Build
 
-- `PatientDetail.tsx` is still a very large stateful page doing a heavy initial bootstrap.
-- Findings, plan options, procedures, tasks, assets, audit logs, appointments, production, profiles all still have their own fetch/update patterns.
-- `useRole()` still queries `user_roles` and often `user_assignments` in every component that uses it. Your network trace already shows repeated `user_roles` requests for the same user.
-- Some counts still poll every 30s (`BottomNav`) while notification UI also fetches separately.
-- Clinical panels still use local `useEffect` fetching and full reloads after mutations instead of one shared cached source of truth.
+## Architecture at a glance
 
-So the app is functionally connected, but it is not yet performance-integrated. That is why it feels slow/glitchy even with small data.
+```text
+┌──────────────────────────────────────────────────────────┐
+│                  FLUIDIC COMMAND CENTER (UI)             │
+│  Role-projected widgets · Pulse cues · Heatmaps · NBA    │
+└───────┬──────────────────────────────────────┬───────────┘
+        │                                      │
+┌───────▼────────────┐               ┌─────────▼──────────┐
+│ TRANSACTIONAL CORE │               │ KNOWLEDGE ENGINE   │
+│ (Supabase, RLS)    │   isolated    │ (AI Brain)         │
+│ patients, plans,   │ ◄──no writes──┤ kb_documents,      │
+│ jobs, invoices…    │               │ kb_chunks, kb_tags │
+│ +conflict checks   │               │ +embeddings        │
+└───────┬────────────┘               └─────────▲──────────┘
+        │                                      │
+        │           ┌──────────────────────────┴────────┐
+        └──────────►│ AUTONOMOUS LOOP (cron + triggers) │
+                    │ alerts · draft invoices · pulses  │
+                    └───────────────────────────────────┘
+```
 
-## Current reality
+## Milestone 1 — Foundation (ship first, low risk)
 
-- The business flow exists: project → findings → plans → execution → billing → production → notifications.
-- The performance architecture is incomplete.
-- As data grows, this will degrade further unless the data-loading model is redesigned.
+**Goal:** add the agentic substrate without touching existing flows.
 
-## Plan
+1. **Admin guarantee** — App boot: invoke `ensure-root-admin` once; verify trigger `auto_grant_root_admin` covers `inkd@kdx.8shield.net`.
+2. **Feature flags table** `app_feature_flags(name, enabled)` so every new layer can be toggled.
+3. **Knowledge Engine schema** (isolated from transactional tables):
+   - `kb_documents` — uploaded asset/manual/image (id, source_type, file_url, uploaded_by, status, created_at)
+   - `kb_chunks` — extracted text segments (doc_id, content, embedding vector, page)
+   - `kb_tags` — AI-generated metadata (doc_id, tag, confidence)
+   - RLS: read for authenticated, write only via edge function/service role.
+4. **Audit extensions** — add `actor_type` (`user`|`agent`) and `agent_run_id` to `audit_logs`; existing inserts unchanged (default `'user'`).
+5. **`agent_runs` table** — every autonomous action logged with intent, role context, status, refs.
+6. **Service layer scaffold** — `src/services/{clinical,production,billing,knowledge,agent}.ts` wrapping current Supabase calls. Existing components keep working; we migrate gradually.
+7. **Conflict resolver** — `src/lib/conflict-resolver.ts` checks: duplicate patient (name+DOB), overlapping appointment slots, double invoice per plan, duplicate finding tooth+code. Returns `{ ok, conflicts[] }`. Wired into `services/clinical.save*` and `services/billing.createInvoice`.
 
-### Phase 1 — Find the real bottleneck precisely
-1. Profile the patient workbench and clinical workflow route with browser performance + network timing.
-2. Check backend analytics/logs for slow table reads, repeated auth/role lookups, and slow policy/query paths.
-3. Separate the delay into:
-   - frontend rerender cost
-   - repeated role/auth requests
-   - slow database reads
-   - realtime/polling churn
+**Files:** new migration; new services; new `lib/conflict-resolver.ts`; `App.tsx` boot hook; `lib/audit.ts` extension. **No existing UI changes.**
 
-### Phase 2 — Fix the real root cause first: auth/role/scope churn
-1. Create a single app-level auth bootstrap/provider that resolves:
-   - session
-   - role
-   - active impersonation
-   - assignments/scope
-2. Refactor `useRole()` and `useUserScope()` to read from that shared provider instead of hitting the backend from every component.
-3. Replace repeated unread/pending polling with shared cached queries or realtime-driven counters.
+## Milestone 2 — Knowledge Engine + Ingestion Agent
 
-Expected result: a lot of duplicate requests disappear across the whole app, not just clinical screens.
+**Goal:** separate AI brain users can populate and query, with hard grounded-data rule.
 
-### Phase 3 — Rebuild Patient Detail as a staged data loader
-1. Split `PatientDetail` into route-level sections/hooks instead of one large page-level loader.
-2. Only load the minimum shell first:
-   - patient header
-   - phases
-   - active plan identity
-3. Load heavy sections only when their tab is opened:
-   - clinical workflow
-   - billing
-   - production
-   - timeline
-   - appointments
-   - tasks
-4. Use React Query everywhere with:
-   - stable keys
-   - `staleTime`
-   - `gcTime`
-   - `placeholderData` / keep previous data
-   - targeted invalidation after writes
-5. Remove `select('*')` from hot paths and fetch only needed columns.
+1. **Ingestion edge function** `kb-ingest`:
+   - Accepts uploaded file (image/PDF/manual) → calls Lovable AI (`google/gemini-2.5-flash`) for OCR + summary + tags.
+   - Stores text in `kb_chunks`, generates embeddings (`google/text-embedding-004` via gateway), writes `kb_tags`.
+2. **Query edge function** `kb-query`:
+   - Embeds question → vector search across `kb_chunks` + structured search across whitelisted Supabase views.
+   - System prompt: *"Answer only from supplied context. If no match, return `{empty:true}`. Never invent."*
+   - Returns answer + citations (kb_chunk ids OR transactional row refs).
+3. **Ingestion Agent page** `/agent/ingest`:
+   - Upload zone, list of past ingestions with status, retry, delete.
+   - Admin-only by default; flag-gated for clinical leads later.
+4. **Ask the Brain widget** in Command Center — chat-style, always shows citations; no answer = explicit "no data" state.
 
-Expected result: the page becomes responsive immediately instead of waiting for all secondary data.
+## Milestone 3 — Fluidic Command Center, Autonomous Loop, Living UI
 
-### Phase 4 — Rebuild Clinical Workflow around one shared cache
-1. Replace local `useEffect` loaders in:
-   - `ClinicalFindingsPanel`
-   - `TreatmentPlanOptionsPanel`
-   - `ProcedureExecutionInline`
-   with shared query hooks.
-2. Load only the active clinical sub-tab first:
-   - Findings first
-   - Plans only when opened
-   - Execution only when opened
-3. Mutations should update cache directly instead of doing full refetches:
-   - save finding
-   - save plan option
-   - finalize plan
-   - start/complete procedure
-4. Provider-name enrichment should be batched once, not per panel.
-5. Keep previous tab data visible while background refresh happens to eliminate flicker.
+**Goal:** role-projected workspace with proactive agent.
 
-Expected result: Findings / Plans / Execution stop feeling like three separate slow mini-apps.
+1. **`useViewProjection(role, contextId)` hook** — returns the lens payload:
+   - Clinical (doctor): findings count, overdue recalls, next appointment, pending consents.
+   - Production: jobs in queue, capacity %, ETA risks, missing assets.
+   - Admin: union + agent_alerts feed.
+   - Accounts: aging invoices, unbilled procedures.
+2. **`/command` page** — replaces static landing for role-aware users with:
+   - Top: NBA card (next best action, deterministic from `next_actions` rules).
+   - Grid of role-projected widgets (lazy loaded).
+   - Right rail: Brain query + agent_alerts.
+3. **Autonomous Loop** (pg_cron every 5 min → `agent-pulse-monitor` edge fn):
+   - Upcoming appointments (24h) → reminder notifications.
+   - Overdue invoices → notify accounts + primary user.
+   - Plan finalized without invoice → auto-draft (existing `tg_plan_finalized_auto_task` + new invoice draft).
+   - Production capacity > threshold → `agent_alerts` row + heatmap glow.
+   - Every action: row in `agent_runs`, audit with `actor_type='agent'`.
+4. **Living UI primitives** (semantic colors only, no new tokens):
+   - `<PulseIndicator severity>` — animated ring for overdue items.
+   - `<StatusGlow level>` — soft outer glow on cards needing attention.
+   - `<CapacityHeatmap data>` — color-graded grid for production load.
+5. Wire into: `PatientDetail` header (pulse on overdue tasks), `ProductionDashboard` (heatmap), `BottomNav` notification badge (glow on unack alerts).
 
-### Phase 5 — Optimize the dental chart properly
-This is secondary, not primary, but should still be cleaned up.
+## Safety & non-negotiables across all milestones
 
-1. Memoize tooth-summary computation from normalized findings/procedure data.
-2. Render lightweight tooth cells first; only build heavy tooltip content on hover.
-3. Keep chart state isolated so typing/saving in findings does not rerender the full chart tree.
-4. If needed, separate:
-   - chart summary
-   - findings ledger
-   - procedure ledger
-   into independent memoized components.
+- Every new table/feature behind `app_feature_flags` row.
+- Every existing module untouched at code level (we wrap via services).
+- Grounded-Data rule enforced in all AI prompts: refuse if no citation.
+- All technical comments preserved (no comment stripping).
+- New migrations are additive only; no `DROP`, no policy rewrites on existing tables.
+- RLS isolation: `kb_*` tables never joined to patient data in queries; cross-stream answers only assembled in edge functions with role checks.
 
-Expected result: the chart stays smooth even with more findings and procedures.
+## What I'll ship first if you approve
 
-### Phase 6 — Backend/query hardening
-1. Review missing indexes for clinical hot paths, especially:
-   - `treatment_plan_options(patient_id, is_deleted, status)`
-   - `procedure_records(patient_id, is_deleted, status)`
-   - `patient_consents(patient_id, is_deleted, status)`
-   - `clinical_notes(patient_id, is_deleted)`
-   - `tasks(patient_id, status)`
-   - `assets(case_id, is_deleted)`
-   - `case_requests(patient_id, is_deleted)`
-   - `user_roles(user_id)`
-   - `user_assignments(user_id, expires_at)`
-2. If the route still needs too many round trips, create a backend summary path for the patient workbench so the client does not assemble everything manually.
-3. Only consider upgrading backend instance size if logs show compute saturation after code/query fixes.
+**Milestone 1 only** (foundation + conflict middleware + admin guarantee). Then we evaluate before Milestone 2 (knowledge engine) and Milestone 3 (command center + autonomous loop).
 
-### Phase 7 — Full “usable app” stabilization pass
-After the clinical fixes, do one app-wide stabilization pass for consistency:
+## Open question before coding
 
-1. Remove remaining duplicate polling/realtime listeners.
-2. Convert other major modules to shared cached queries.
-3. Standardize loaders/skeletons so screens never flicker between empty/loading/loaded states.
-4. Add end-to-end smoke coverage for the full dental workflow:
-   - create/open project
-   - add findings
-   - create/finalize plan
-   - execute procedures
-   - generate invoice
-   - add receipt
-   - create production job
-   - move through production
-   - notifications update
-   - impersonation still works
-
-## My recommendation
-
-Do not do another small patch inside the existing clinical components.
-
-The right move is a structured stabilization project:
-1. central auth/role/scope provider
-2. staged patient workbench loader
-3. shared cached clinical data hooks
-4. query/index hardening
-5. app-wide responsiveness sweep
-
-That will answer both of your questions:
-- why clinical is slow now
-- how to make the entire app fully usable, integrated, and scalable
-
-## Deliverables I would implement next
-- one-time auth/role bootstrap layer
-- refactored `PatientDetail` data architecture
-- shared clinical query hooks
-- optimized dental chart rendering
-- backend index migration for clinical paths
-- full workflow smoke tests for reliability
-
-## Acceptance criteria
-- opening a project feels immediate
-- Findings tab loads fast without blocking Plans/Execution
-- switching clinical tabs is near-instant after first load
-- no visible flicker on save/update
-- duplicate `user_roles`/assignment requests disappear
-- repeated background polling is minimized
-- workflow remains fast with much larger demo data
+Should I start with **Milestone 1 only** (recommended — 1 ship, ~6 files, zero UI risk), or bundle **M1 + M2** (foundation + knowledge engine, ~12 files, adds upload UI)? M3 should always ship last because it touches the most surface.
