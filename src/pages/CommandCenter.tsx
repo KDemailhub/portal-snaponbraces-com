@@ -17,7 +17,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2, Sparkles, BellRing, ArrowRight } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { isFeatureEnabled } from '@/lib/feature-flags';
+import { isEnabled } from '@/lib/feature-flags';
 
 export default function CommandCenter() {
   const navigate = useNavigate();
@@ -26,7 +26,7 @@ export default function CommandCenter() {
   const [enabled, setEnabled] = useState<boolean | null>(null);
 
   useEffect(() => {
-    isFeatureEnabled('command_center').then(setEnabled);
+    isEnabled('command_center').then(setEnabled);
   }, []);
 
   // Open alerts (role-scoped via RLS)

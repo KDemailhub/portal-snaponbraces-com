@@ -13,7 +13,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { listKbDocuments } from '@/services/knowledge';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { isFeatureEnabled } from '@/lib/feature-flags';
+import { isEnabled } from '@/lib/feature-flags';
 import { Loader2, UploadCloud, RefreshCw } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 
@@ -26,7 +26,7 @@ export default function AgentIngest() {
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => { isFeatureEnabled('knowledge_engine').then(setEnabled); }, []);
+  useEffect(() => { isEnabled('knowledge_engine').then(setEnabled); }, []);
 
   const docs = useQuery({ queryKey: ['kb-docs'], queryFn: () => listKbDocuments(50) });
 
