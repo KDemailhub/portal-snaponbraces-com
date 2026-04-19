@@ -5,12 +5,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-declare global {
-  interface Window {
-    SpeechRecognition?: any;
-    webkitSpeechRecognition?: any;
-  }
-}
+// Browser-vendor APIs accessed via cast to avoid clashing with DOM lib readonly declarations.
 
 export interface UseVoiceIntent {
   supported: boolean;
@@ -24,13 +19,13 @@ export function useVoiceIntent(onTranscript: (text: string, isFinal: boolean) =>
   const [listening, setListening] = useState(false);
   const supported =
     typeof window !== 'undefined' &&
-    !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+    !!((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
 
   useEffect(() => () => { try { recRef.current?.stop(); } catch { /* noop */ } }, []);
 
   const start = useCallback(() => {
     if (!supported) return;
-    const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const Ctor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     const rec = new Ctor();
     rec.continuous = false;
     rec.interimResults = true;
