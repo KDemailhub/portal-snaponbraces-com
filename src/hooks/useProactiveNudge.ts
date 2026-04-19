@@ -1,0 +1,61 @@
+/**
+ * useProactiveNudge — surfaces the top open agent_alert for the current user/role.
+ * Drives the "glow" decoration on context chips and the "explain why" tooltip.
+ * Subscribes to realtime updates from the pulse-monitor cron.
+ */
+import { useEffect, useState } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+
+export interface Nudge {
+  id: string;
+  alert_type: string;
+  severity: 'info' | 'warning' | 'critical';
+  summary: string;
+  ref_table?: string | null;
+  ref_id?: string | null;
+}
+
+/** Map alert_type → chip key so we can glow the right chip. */
+const ALERT_TO_CHIP: Record<string, string> = {
+  invoice_overdue:       'view_full',
+  appointment_upcoming:  'check_schedule',
+  production_delay:      'update_job_status',
+  inventory_low:         'asset_check',
+  capacity_overload:     'capacity_view',
+};
+
+export function useProactiveNudge(roleScope?: string): { nudge: Nudge | null; chipKey: string | null } {
+  const [nudge, setNudge] = useState<Nudge | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const fetchTop = async () => {
+      let q = supabase
+        .from('agent_alerts')
+        .select('id, alert_type, severity, summary, ref_table, ref_id, role_scope')
+        .eq('status', 'open')
+        .order('severity', { ascending: false })
+        .order('created_at', { ascending: false })
+        .limit(1);
+      if (roleScope) q = q.or(`role_scope.is.null,role_scope.eq.${roleScope}`);
+      const { data } = await q;
+      if (!cancelled) setNudge((data?.[0] as Nudge) ?? null);
+    };
+
+    fetchTop();
+
+    const channel = supabase
+      .channel('agent_alerts_nudge')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'agent_alerts' }, () => fetchTop())
+      .subscribe();
+
+    return () => {
+      cancelled = true;
+      supabase.removeChannel(channel);
+    };
+  }, [roleScope]);
+
+  const chipKey = nudge ? ALERT_TO_CHIP[nudge.alert_type] ?? null : null;
+  return { nudge, chipKey };
+}

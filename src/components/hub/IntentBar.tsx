@@ -1,0 +1,126 @@
+/**
+ * IntentBar — central voice + text entry point for the Fluidic Command Hub.
+ * Submits utterances to the `classify-intent` edge function (Flash, debounced).
+ * Visual states: idle / listening / thinking / confirmed via PulseIndicator.
+ */
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Mic, MicOff, Send, Sparkles } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { PulseIndicator } from '@/components/agentic/PulseIndicator';
+import { supabase } from '@/integrations/supabase/client';
+import { useVoiceIntent } from '@/hooks/useVoiceIntent';
+import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
+
+export interface ClassifiedIntent {
+  intent: string;
+  entities: Record<string, unknown>;
+  missing_fields: string[];
+  confidence: number;
+  conflict_hint?: string;
+  role_context?: string;
+}
+
+interface Props {
+  role?: string | null;
+  onClassified: (result: ClassifiedIntent, utterance: string) => void;
+  className?: string;
+}
+
+export function IntentBar({ role, onClassified, className }: Props) {
+  const [text, setText] = useState('');
+  const [thinking, setThinking] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const debounceRef = useRef<number | null>(null);
+
+  const submit = useCallback(async (utterance: string) => {
+    if (!utterance.trim() || thinking) return;
+    setThinking(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('classify-intent', {
+        body: { utterance, role },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      onClassified(data as ClassifiedIntent, utterance);
+    } catch (e: any) {
+      toast.error(e?.message || 'Could not classify intent');
+    } finally {
+      setThinking(false);
+    }
+  }, [role, onClassified, thinking]);
+
+  const voice = useVoiceIntent((transcript, isFinal) => {
+    setText(transcript);
+    if (isFinal) submit(transcript);
+  });
+
+  // Keyboard shortcut: "/" focuses, "Esc" blurs
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const inField = !!target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+      if (e.key === '/' && !inField) {
+        e.preventDefault();
+        inputRef.current?.focus();
+      } else if (e.key === 'Escape' && target === inputRef.current) {
+        inputRef.current?.blur();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const handleChange = (v: string) => {
+    setText(v);
+    if (debounceRef.current) window.clearTimeout(debounceRef.current);
+    // Auto-classify after 700ms idle when text is non-trivial
+    if (v.trim().length > 4) {
+      debounceRef.current = window.setTimeout(() => submit(v), 700);
+    }
+  };
+
+  const state: 'idle' | 'listening' | 'thinking' = thinking ? 'thinking' : voice.listening ? 'listening' : 'idle';
+
+  return (
+    <div className={cn('w-full max-w-2xl mx-auto', className)}>
+      <div className="relative flex items-center gap-2 rounded-2xl border bg-card/80 backdrop-blur-xl px-3 py-2 shadow-lg">
+        <Sparkles className="h-5 w-5 text-primary shrink-0" aria-hidden />
+        <Input
+          ref={inputRef}
+          value={text}
+          onChange={(e) => handleChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              submit(text);
+            }
+          }}
+          placeholder='Speak or type — e.g. "add patient John Doe"   ( press / )'
+          className="border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 text-base"
+          aria-label="Intent bar"
+        />
+        {state !== 'idle' && (
+          <PulseIndicator
+            severity={state === 'thinking' ? 'warning' : 'info'}
+            label={state === 'thinking' ? 'Thinking' : 'Listening'}
+          />
+        )}
+        {voice.supported && (
+          <Button
+            variant={voice.listening ? 'default' : 'ghost'}
+            size="icon"
+            onClick={() => (voice.listening ? voice.stop() : voice.start())}
+            aria-label={voice.listening ? 'Stop voice input' : 'Start voice input'}
+          >
+            {voice.listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+          </Button>
+        )}
+        <Button size="icon" onClick={() => submit(text)} disabled={!text.trim() || thinking} aria-label="Submit intent">
+          <Send className="h-4 w-4" />
+        </Button>
+      </div>
+    </div>
+  );
+}
