@@ -295,7 +295,7 @@ export default function PatientDetail() {
       { data: taskData },
       { data: planJoinData },
     ] = await Promise.all([
-      supabase.from('phases').select('id, phase_name, phase_order, status, share_token, patient_id').eq('patient_id', patientId).eq('is_deleted', false).order('phase_order'),
+      supabase.from('phases').select('id, phase_name, phase_order, status, share_token, patient_id, created_at').eq('patient_id', patientId).eq('is_deleted', false).order('phase_order'),
       supabase.from('invoices').select('id, amount_usd, status, created_at, patient_name, display_id, type').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
       supabase.from('assets').select('*').eq('case_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
       supabase.from('case_requests').select('attachments').eq('patient_id', patientId).eq('is_deleted', false),
