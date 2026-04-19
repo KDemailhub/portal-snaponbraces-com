@@ -16,7 +16,8 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Plus, Search, LogOut, Trash2, Users, ChevronRight, ChevronDown, LayoutGrid, List, Filter, UserCog, Settings, Copy, Link2, ArrowUpDown, Archive, RotateCcw, Columns3, History as HistoryIcon } from 'lucide-react';
+import { Plus, Search, LogOut, Trash2, Users, ChevronRight, ChevronDown, LayoutGrid, List, Filter, UserCog, Settings, Copy, Link2, ArrowUpDown, Archive, RotateCcw, Columns3, History as HistoryIcon, Sparkles, ArrowRight } from 'lucide-react';
+import { PulseIndicator } from '@/components/agentic/PulseIndicator';
 import NotificationBell from '@/components/NotificationBell';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
@@ -486,6 +487,28 @@ export default function Dashboard() {
       </header>
 
       <main className="container mx-auto px-4 py-8 space-y-5">
+        {/* Agentic Command Center banner — entry point to the Fluidic Workspace */}
+        <Card
+          className="relative overflow-hidden cursor-pointer border-primary/30 bg-gradient-to-r from-primary/5 via-background to-accent/5 hover:border-primary/60 hover:shadow-lg transition-all group"
+          onClick={() => navigate('/command')}
+        >
+          <CardContent className="p-4 flex items-center gap-4">
+            <div className="w-11 h-11 rounded-lg bg-primary/15 flex items-center justify-center shrink-0">
+              <Sparkles className="w-5 h-5 text-primary" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-2">
+                <p className="font-semibold text-sm">Open the Command Center</p>
+                <PulseIndicator severity="info" />
+              </div>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Role-projected workspace, autonomous alerts, and grounded Brain query — all in one fluidic surface.
+              </p>
+            </div>
+            <ArrowRight className="w-4 h-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
+          </CardContent>
+        </Card>
+
         {/* KPI Stats Row */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <Card className="cursor-pointer hover:shadow-md transition-shadow group" onClick={() => { setActiveTab('active'); setSearch(''); }}>
