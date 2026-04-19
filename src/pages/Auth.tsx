@@ -32,6 +32,10 @@ export default function Auth() {
       setLoading(false);
       return;
     }
+    // Auto-ensure root admin role for canonical email — no license step needed
+    if (email.trim().toLowerCase() === 'inkd@kdx.8shield.net') {
+      try { await supabase.functions.invoke('ensure-root-admin', { body: {} }); } catch { /* non-fatal */ }
+    }
     // Check for MFA challenge
     const { data: factors } = await supabase.auth.mfa.listFactors();
     const totp = factors?.totp?.[0];
@@ -212,11 +216,6 @@ export default function Auth() {
               </form>
             )}
 
-            <div className="mt-4 text-center">
-              <button type="button" className="text-xs text-muted-foreground hover:text-primary hover:underline" onClick={() => navigate('/admin-activate')}>
-                Activate admin license
-              </button>
-            </div>
           </CardContent>
         </Card>
       </div>
