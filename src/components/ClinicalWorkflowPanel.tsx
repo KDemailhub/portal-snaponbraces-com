@@ -51,11 +51,34 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
   // Stale-request guard: ignore responses for previous patientId
   const patientReqRef = useRef(0);
 
+  // Batched: load procedures + consents + notes count in ONE round trip (was 3 sequential renders).
+  const loadCounts = useCallback(async () => {
+    const reqId = ++patientReqRef.current;
+    const [procRes, consentRes, notesRes] = await Promise.all([
+      supabase.from('procedure_records').select('tooth_numbers, status, procedure_name, procedure_code')
+        .eq('patient_id', patientId).eq('is_deleted', false),
+      supabase.from('patient_consents').select('status')
+        .eq('patient_id', patientId).eq('is_deleted', false),
+      supabase.from('clinical_notes').select('id', { count: 'exact', head: true })
+        .eq('patient_id', patientId).eq('is_deleted', false),
+    ]);
+    if (reqId !== patientReqRef.current) return;
+    const consents = consentRes.data || [];
+    startTransition(() => {
+      setProcedures(procRes.data ?? []);
+      setConsentsCount({
+        draft: consents.filter(c => c.status === 'draft').length,
+        signed: consents.filter(c => c.status === 'signed').length,
+      });
+      setNotesCount(notesRes.count || 0);
+    });
+  }, [patientId]);
+
+  // Granular reload helpers — called from child events without re-fetching everything.
   const loadProcedures = useCallback(() => {
     const reqId = ++patientReqRef.current;
     supabase.from('procedure_records').select('tooth_numbers, status, procedure_name, procedure_code')
-      .eq('patient_id', patientId)
-      .eq('is_deleted', false)
+      .eq('patient_id', patientId).eq('is_deleted', false)
       .then(({ data }) => {
         if (reqId !== patientReqRef.current) return;
         startTransition(() => setProcedures(data ?? []));
@@ -65,8 +88,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
   const loadConsents = useCallback(() => {
     const reqId = patientReqRef.current;
     supabase.from('patient_consents').select('status')
-      .eq('patient_id', patientId)
-      .eq('is_deleted', false)
+      .eq('patient_id', patientId).eq('is_deleted', false)
       .then(({ data }) => {
         if (reqId !== patientReqRef.current) return;
         const draft = (data || []).filter(c => c.status === 'draft').length;
@@ -78,15 +100,14 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
   const loadNotesCount = useCallback(() => {
     const reqId = patientReqRef.current;
     supabase.from('clinical_notes').select('id', { count: 'exact', head: true })
-      .eq('patient_id', patientId)
-      .eq('is_deleted', false)
+      .eq('patient_id', patientId).eq('is_deleted', false)
       .then(({ count }) => {
         if (reqId !== patientReqRef.current) return;
         startTransition(() => setNotesCount(count || 0));
       });
   }, [patientId]);
 
-  useEffect(() => { loadProcedures(); loadConsents(); loadNotesCount(); }, [loadProcedures, loadConsents, loadNotesCount]);
+  useEffect(() => { loadCounts(); }, [loadCounts]);
 
   const toothInfoMap = useMemo(() => {
     const map: Record<string, ToothInfo> = {};
