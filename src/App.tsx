@@ -8,6 +8,7 @@ import { AuthProvider } from "@/hooks/useAuth";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { RelationalNavProvider } from "@/hooks/useRelationalNav";
 import { ImpersonationProvider } from "@/hooks/useImpersonation";
+import { AuthBootstrapProvider } from "@/hooks/useAuthBootstrap";
 import RelationalPreviewDrawer from "@/components/RelationalPreviewDrawer";
 import ImpersonationBanner from "@/components/ImpersonationBanner";
 import ConnectionPill from "@/components/ConnectionPill";
@@ -94,6 +95,7 @@ const App = () => (
       <ThemeProvider>
         <AuthProvider>
           <ImpersonationProvider>
+            <AuthBootstrapProvider>
             <SessionGuard>
             <RelationalNavProvider>
               <TooltipProvider>
@@ -326,6 +328,7 @@ const App = () => (
               </TooltipProvider>
             </RelationalNavProvider>
             </SessionGuard>
+            </AuthBootstrapProvider>
           </ImpersonationProvider>
         </AuthProvider>
       </ThemeProvider>
