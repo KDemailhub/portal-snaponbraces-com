@@ -2074,6 +2074,15 @@ export type Database = {
         Args: { payload: Json; queue_name: string }
         Returns: number
       }
+      ensure_auto_task: {
+        Args: {
+          _created_by: string
+          _description: string
+          _patient_id: string
+          _title: string
+        }
+        Returns: undefined
+      }
       get_available_slots: {
         Args: {
           _date: string
