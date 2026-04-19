@@ -1312,7 +1312,11 @@ export default function PatientDetail() {
                 <CardDescription>All messaging for this case (general + plan-specific)</CardDescription>
               </CardHeader>
               <CardContent className="p-0">
-                {patient && <CommunicationHub caseId={patient.id} />}
+                {patient && (
+                  <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+                    <CommunicationHub caseId={patient.id} />
+                  </Suspense>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
