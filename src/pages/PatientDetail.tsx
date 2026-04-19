@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, lazy, Suspense } from 'react';
+import { useRealtimePatient } from '@/hooks/useRealtimePatient';
+import { Skeleton } from '@/components/ui/skeleton';
 import { formatDate, formatDateTime } from '@/lib/utils';
 import { SHARE_BASE_URL, getInAppShareUrl } from '@/lib/share-utils';
 import { useNavigate, useParams } from 'react-router-dom';
