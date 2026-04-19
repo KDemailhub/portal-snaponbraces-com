@@ -1,103 +1,163 @@
 
+## What this points to
 
-## Diagnosis
+This is not mainly a dental-chart problem.
 
-The slowness + flickering on Patient Detail / Clinical workflow is caused by structural issues, not data volume. Even with the small seed I created, it's already laggy — at 10× data it will be unusable.
+The dental chart can add some UI cost, but the bigger issue is that the clinical workflow still loads through a fragmented data layer:
 
-### Root causes (verified from code review)
+- `PatientDetail.tsx` is still a very large stateful page doing a heavy initial bootstrap.
+- Findings, plan options, procedures, tasks, assets, audit logs, appointments, production, profiles all still have their own fetch/update patterns.
+- `useRole()` still queries `user_roles` and often `user_assignments` in every component that uses it. Your network trace already shows repeated `user_roles` requests for the same user.
+- Some counts still poll every 30s (`BottomNav`) while notification UI also fetches separately.
+- Clinical panels still use local `useEffect` fetching and full reloads after mutations instead of one shared cached source of truth.
 
-1. **`Layout.tsx` global fetch storm**
-   - On every mount and on **every realtime event** (patients/phases/treatment_plans/case_requests), it re-fetches **ALL patients + ALL phases + ALL plans + ALL case_requests** unbounded, then filters client-side.
-   - 300ms debounce is too short — any burst of writes (seed, conversion, plan edit) causes overlapping refetches → state churn → entire app re-renders → flicker.
-   - This runs even on pages that don't need it (Billing, Production, Settings).
+So the app is functionally connected, but it is not yet performance-integrated. That is why it feels slow/glitchy even with small data.
 
-2. **`PatientDetail.tsx` waterfall loading**
-   - Loads phases → then plans → then sections → then findings → then notes → then procedures → then invoices → then jobs sequentially with separate `useEffect`s, each setting state independently. Each `setState` re-renders the whole 1000+ line component.
-   - No skeleton; instead conditional `Loading…` text swaps between sections → visible flicker.
-   - Realtime subs duplicated across child components re-trigger the same fetches.
+## Current reality
 
-3. **No query cache**
-   - Every navigation refetches everything from scratch. React Query is installed but unused for these reads.
-
-4. **Heavy components mounted always**
-   - `CommandPalette`, `CommunicationHub`, `RecentlyViewedStrip`, multiple Dialogs all mount on Layout regardless of route.
-
-5. **Realtime over-subscription**
-   - Layout + Dashboard + PatientDetail + CaseGraph each open their own channel listening to the same tables → 4× event handlers fire per write.
-
-### Other improvements I recommend (matching your vision)
-
-- **Universal "Project" command bar** with `Cmd+K` — already exists but slow to open because it loads all entities every time. Move to react-query with `staleTime`.
-- **Stage SLAs & bottleneck heatmap** on CaseGraph — color stages red when `daysInStage > threshold` per stage type (already partially there, formalize).
-- **Auto-tasks per stage** — when a case enters "Rx" stage, auto-create "Send Rx to lab" task; when "Estimate" → auto-create "Collect deposit". Closes the loop without manual nagging.
-- **Patient timeline export** — single PDF combining findings + plan + invoices + production status for handoffs / referrals.
-- **Bulk impersonation seeding** — one-click create demo users for each role with pre-set passwords (you asked earlier).
-- **Offline-first patient view** — cache last 20 viewed patients in IndexedDB so PatientDetail opens instantly even on slow networks.
-
----
+- The business flow exists: project → findings → plans → execution → billing → production → notifications.
+- The performance architecture is incomplete.
+- As data grows, this will degrade further unless the data-loading model is redesigned.
 
 ## Plan
 
-### Phase 1 — Kill the flicker (performance core)
+### Phase 1 — Find the real bottleneck precisely
+1. Profile the patient workbench and clinical workflow route with browser performance + network timing.
+2. Check backend analytics/logs for slow table reads, repeated auth/role lookups, and slow policy/query paths.
+3. Separate the delay into:
+   - frontend rerender cost
+   - repeated role/auth requests
+   - slow database reads
+   - realtime/polling churn
 
-**1.1 Strip Layout.tsx down**
-- Remove the global patients/phases/plans fetch from `Layout.tsx`. Sidebar will receive empty arrays initially and lazy-load via react-query when opened.
-- Move sidebar data fetching into `Sidebar.tsx` using `useQuery` with `staleTime: 60_000` and a single subscription that only invalidates the cached key.
-- Remove `case_requests` fetch from Layout (Sidebar doesn't need it; Dashboard already has its own).
+### Phase 2 — Fix the real root cause first: auth/role/scope churn
+1. Create a single app-level auth bootstrap/provider that resolves:
+   - session
+   - role
+   - active impersonation
+   - assignments/scope
+2. Refactor `useRole()` and `useUserScope()` to read from that shared provider instead of hitting the backend from every component.
+3. Replace repeated unread/pending polling with shared cached queries or realtime-driven counters.
 
-**1.2 Introduce react-query for all clinical reads**
-- Wrap `PatientDetail`'s phases/plans/findings/notes/procedures/invoices/jobs fetches into `useQueries` (parallel, not waterfall) with shared cache keys like `['patient', id, 'findings']`.
-- `staleTime: 30s`, `gcTime: 5min`. Navigating away + back is instant.
-- Replace per-section `Loading...` text with a single skeleton shell that renders structure immediately → no flicker.
+Expected result: a lot of duplicate requests disappear across the whole app, not just clinical screens.
 
-**1.3 Consolidate realtime**
-- One central `useRealtimePatient(patientId)` hook that opens a single channel filtered by `patient_id=eq.{id}` and invalidates only the affected query keys. Remove duplicate channels in child components.
-- Layout-level realtime listens only to `patients` table (for sidebar list) with 1s debounce.
+### Phase 3 — Rebuild Patient Detail as a staged data loader
+1. Split `PatientDetail` into route-level sections/hooks instead of one large page-level loader.
+2. Only load the minimum shell first:
+   - patient header
+   - phases
+   - active plan identity
+3. Load heavy sections only when their tab is opened:
+   - clinical workflow
+   - billing
+   - production
+   - timeline
+   - appointments
+   - tasks
+4. Use React Query everywhere with:
+   - stable keys
+   - `staleTime`
+   - `gcTime`
+   - `placeholderData` / keep previous data
+   - targeted invalidation after writes
+5. Remove `select('*')` from hot paths and fetch only needed columns.
 
-**1.4 Lazy-mount heavy chrome**
-- Wrap `CommandPalette`, `CommunicationHub`, `RecentlyViewedStrip` in `React.lazy` + `Suspense`. They mount on first interaction, not on page load.
+Expected result: the page becomes responsive immediately instead of waiting for all secondary data.
 
-### Phase 2 — Database performance
+### Phase 4 — Rebuild Clinical Workflow around one shared cache
+1. Replace local `useEffect` loaders in:
+   - `ClinicalFindingsPanel`
+   - `TreatmentPlanOptionsPanel`
+   - `ProcedureExecutionInline`
+   with shared query hooks.
+2. Load only the active clinical sub-tab first:
+   - Findings first
+   - Plans only when opened
+   - Execution only when opened
+3. Mutations should update cache directly instead of doing full refetches:
+   - save finding
+   - save plan option
+   - finalize plan
+   - start/complete procedure
+4. Provider-name enrichment should be batched once, not per panel.
+5. Keep previous tab data visible while background refresh happens to eliminate flicker.
 
-**2.1 Add critical indexes** (migration):
-- `clinical_findings(patient_id, is_deleted)`
-- `clinical_notes(patient_id, is_deleted)`
-- `procedure_records(patient_id)`
-- `invoices(patient_id, is_deleted)`
-- `production_jobs(patient_id)` (if column exists)
-- `phases(patient_id, is_deleted)`
-- `treatment_plans(phase_id)`
-- `plan_sections(plan_id)`
-- `appointments(patient_id, appointment_date)`
+Expected result: Findings / Plans / Execution stop feeling like three separate slow mini-apps.
 
-**2.2 Add `select` projections** — replace `select('*')` with explicit columns in hot paths (PatientDetail, Layout, Sidebar) to cut payload by ~60%.
+### Phase 5 — Optimize the dental chart properly
+This is secondary, not primary, but should still be cleaned up.
 
-### Phase 3 — Vision enhancements
+1. Memoize tooth-summary computation from normalized findings/procedure data.
+2. Render lightweight tooth cells first; only build heavy tooltip content on hover.
+3. Keep chart state isolated so typing/saving in findings does not rerender the full chart tree.
+4. If needed, separate:
+   - chart summary
+   - findings ledger
+   - procedure ledger
+   into independent memoized components.
 
-**3.1 Stage-aware auto-tasks** — DB trigger on `case_requests.status` change + on first finding/plan/invoice insert creates `tasks` rows automatically. Surface in CaseGraph rail.
+Expected result: the chart stays smooth even with more findings and procedures.
 
-**3.2 SLA heatmap on CareFlow timeline** — per-stage thresholds (e.g., Diagnosis: 2d, Rx: 1d, Mfg: 7d). Stages exceeding threshold render red with tooltip "X days over SLA".
+### Phase 6 — Backend/query hardening
+1. Review missing indexes for clinical hot paths, especially:
+   - `treatment_plan_options(patient_id, is_deleted, status)`
+   - `procedure_records(patient_id, is_deleted, status)`
+   - `patient_consents(patient_id, is_deleted, status)`
+   - `clinical_notes(patient_id, is_deleted)`
+   - `tasks(patient_id, status)`
+   - `assets(case_id, is_deleted)`
+   - `case_requests(patient_id, is_deleted)`
+   - `user_roles(user_id)`
+   - `user_assignments(user_id, expires_at)`
+2. If the route still needs too many round trips, create a backend summary path for the patient workbench so the client does not assemble everything manually.
+3. Only consider upgrading backend instance size if logs show compute saturation after code/query fixes.
 
-**3.3 Demo role users** — one-click button in Settings (admin only) seeds `dr.demo@kdx.test`, `lab.demo@kdx.test`, `accounts.demo@kdx.test`, `reception.demo@kdx.test` etc. with `Demo@2024!` and pre-assigned roles + entity assignments. Lets you impersonate-test instantly.
+### Phase 7 — Full “usable app” stabilization pass
+After the clinical fixes, do one app-wide stabilization pass for consistency:
 
-**3.4 Patient handoff PDF** — "Export case PDF" button on CaseGraph generates one-page summary (demographics + findings + active plan + balance + next step) using existing print engine.
+1. Remove remaining duplicate polling/realtime listeners.
+2. Convert other major modules to shared cached queries.
+3. Standardize loaders/skeletons so screens never flicker between empty/loading/loaded states.
+4. Add end-to-end smoke coverage for the full dental workflow:
+   - create/open project
+   - add findings
+   - create/finalize plan
+   - execute procedures
+   - generate invoice
+   - add receipt
+   - create production job
+   - move through production
+   - notifications update
+   - impersonation still works
 
-### Phase 4 — Verify
+## My recommendation
 
-- Open Patient Detail → no flicker, sections appear together via skeleton then fill.
-- Switch between 3 patients rapidly → instant on second visit (cache).
-- Trigger a write (add finding) → only Findings section updates, no whole-page rerender.
-- Network panel: page load goes from ~12 requests to ~6 parallel; subsequent navigations 0–2.
+Do not do another small patch inside the existing clinical components.
 
-### Files touched
+The right move is a structured stabilization project:
+1. central auth/role/scope provider
+2. staged patient workbench loader
+3. shared cached clinical data hooks
+4. query/index hardening
+5. app-wide responsiveness sweep
 
-- `src/components/Layout.tsx` — strip global fetches
-- `src/components/Sidebar.tsx` — own its data via react-query
-- `src/pages/PatientDetail.tsx` — react-query + skeleton + parallel queries
-- `src/pages/CaseGraph.tsx` — share react-query cache (no extra fetches)
-- `src/hooks/useRealtimePatient.ts` — new consolidated hook
-- `src/App.tsx` — lazy-load Command/Comm/Recent
-- New migration: indexes + auto-task triggers
-- `src/pages/Settings.tsx` — "Seed demo users" admin button
-- New edge function: `seed-demo-users`
+That will answer both of your questions:
+- why clinical is slow now
+- how to make the entire app fully usable, integrated, and scalable
 
+## Deliverables I would implement next
+- one-time auth/role bootstrap layer
+- refactored `PatientDetail` data architecture
+- shared clinical query hooks
+- optimized dental chart rendering
+- backend index migration for clinical paths
+- full workflow smoke tests for reliability
+
+## Acceptance criteria
+- opening a project feels immediate
+- Findings tab loads fast without blocking Plans/Execution
+- switching clinical tabs is near-instant after first load
+- no visible flicker on save/update
+- duplicate `user_roles`/assignment requests disappear
+- repeated background polling is minimized
+- workflow remains fast with much larger demo data
