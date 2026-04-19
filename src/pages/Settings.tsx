@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { ArrowLeft, Plus, Trash2, Edit, ChevronDown, Search, Save, X, Building2, User, Phone, Mail, MapPin } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, Edit, ChevronDown, Search, Save, X, Building2, User, Phone, Mail, MapPin, Users, KeyRound, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { logAction } from '@/lib/audit';
 import SnaponLogo from '@/components/SnaponLogo';
@@ -43,6 +43,26 @@ export default function Settings() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('doctor');
   const [searchQuery, setSearchQuery] = useState('');
+  const [seeding, setSeeding] = useState(false);
+  const [seedResults, setSeedResults] = useState<{ password: string; results: { email: string; status: string; error?: string }[] } | null>(null);
+
+  const seedDemoUsers = async () => {
+    if (!confirm('Create / refresh demo users for every role? Password will be reset to Demo@2024!')) return;
+    setSeeding(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('seed-demo-users');
+      if (error) throw error;
+      setSeedResults(data);
+      const created = data?.results?.filter((r: any) => r.status === 'created').length || 0;
+      const updated = data?.results?.filter((r: any) => r.status === 'updated').length || 0;
+      const errors = data?.results?.filter((r: any) => r.status === 'error').length || 0;
+      toast.success(`Demo users ready — ${created} created, ${updated} refreshed${errors ? `, ${errors} errors` : ''}`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Failed to seed demo users');
+    } finally {
+      setSeeding(false);
+    }
+  };
 
   // Add/Edit form
   const [formData, setFormData] = useState(emptyForm());
@@ -295,6 +315,46 @@ export default function Settings() {
             </TabsContent>
           ))}
         </Tabs>
+
+        {isAdmin && (
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Users className="w-4 h-4" /> Admin tools
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-start justify-between gap-4 flex-wrap">
+                <div className="space-y-1">
+                  <p className="text-sm font-medium">Seed demo role users</p>
+                  <p className="text-xs text-muted-foreground max-w-md">
+                    Creates one user per role (doctor, lab, accounts, dispatch, reception, etc.) with password{' '}
+                    <code className="px-1 py-0.5 bg-muted rounded text-[10px]">Demo@2024!</code>. Existing users are refreshed.
+                    Use impersonation in the CRM to test each role.
+                  </p>
+                </div>
+                <Button onClick={seedDemoUsers} disabled={seeding} className="gap-1.5">
+                  {seeding ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <KeyRound className="w-3.5 h-3.5" />}
+                  {seeding ? 'Seeding…' : 'Seed demo users'}
+                </Button>
+              </div>
+              {seedResults && (
+                <div className="border-t pt-3 space-y-1.5 text-xs">
+                  <p className="font-medium">Password: <code className="px-1 py-0.5 bg-muted rounded">{seedResults.password}</code></p>
+                  <ul className="space-y-0.5">
+                    {seedResults.results.map((r) => (
+                      <li key={r.email} className="flex items-center gap-2">
+                        <span className={`px-1.5 py-0.5 rounded text-[10px] ${r.status === 'error' ? 'bg-destructive/10 text-destructive' : 'bg-muted'}`}>{r.status}</span>
+                        <span className="font-mono">{r.email}</span>
+                        {r.error && <span className="text-destructive truncate">{r.error}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
       </main>
     </div>
   );

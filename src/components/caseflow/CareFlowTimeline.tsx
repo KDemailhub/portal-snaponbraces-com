@@ -49,9 +49,19 @@ export default function CareFlowTimeline({ stages, currentStageId, selectedStage
                 </span>
                 <div className="flex items-center justify-between gap-2">
                   <span className={cn('text-xs font-medium', isCurrent && 'text-primary')}>{s.label}</span>
-                  {slaWarn && <span className="text-[10px] text-destructive font-semibold">!{s.daysInStage}d</span>}
+                  {slaWarn && (
+                    <span
+                      className="text-[10px] text-destructive font-semibold"
+                      title={`Over SLA: ${s.daysInStage}d (target ${s.slaTarget}d)`}
+                    >
+                      ⚠ {s.daysInStage! - (s.slaTarget || 0)}d over
+                    </span>
+                  )}
                 </div>
                 {s.meta && <p className="text-[10px] text-muted-foreground truncate mt-0.5">{s.meta}</p>}
+                {isCurrent && s.slaTarget && (
+                  <p className="text-[9px] text-muted-foreground/70 mt-0.5">SLA: {s.slaTarget}d</p>
+                )}
               </button>
             </li>
           );
