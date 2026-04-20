@@ -81,7 +81,9 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
     [treatments, activeId]
   );
 
-  // Initial load
+  const [accessDenied, setAccessDenied] = useState(false);
+
+  // Initial load — patient-scope guard: refuse to render foreign patient data
   useEffect(() => {
     (async () => {
       setLoading(true);
@@ -94,6 +96,12 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
         } else if (e.patient_id) {
           pid = String(e.patient_id);
           list = await listActiveTreatments(pid);
+        }
+        // RBAC guard: a patient must have this patient_id in their assignments
+        if (isPatient && pid && user?.id) {
+          const { data: a } = await supabase.from('user_assignments').select('id')
+            .eq('user_id', user.id).eq('assignment_type', 'patient').eq('assignment_value', pid).maybeSingle();
+          if (!a) { setAccessDenied(true); return; }
         }
         setTreatments(list);
         setActiveId(list[0]?.id ?? null);
@@ -229,6 +237,11 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
 
   if (loading) return <div className="flex items-center justify-center py-8 text-muted-foreground">
     <Loader2 className="h-4 w-4 animate-spin mr-2" />Loading…</div>;
+  if (accessDenied) return (
+    <div className="p-4 text-sm rounded border border-destructive/30 bg-destructive/5 text-destructive">
+      You don't have access to this patient's aligner treatment.
+    </div>
+  );
   if (treatments.length === 0) return (
     <div className="text-sm text-muted-foreground space-y-2">
       <p>No active aligner treatment found for {patientName || 'this patient'}.</p>
@@ -239,8 +252,8 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
 
   return (
     <div className="space-y-4">
-      {/* Patient + arch header */}
-      <div className="flex flex-col gap-3 rounded-lg border bg-card p-3 sm:p-4">
+      {/* Patient + arch header — colour band per arch for at-a-glance safety */}
+      <div className={`flex flex-col gap-3 rounded-lg border bg-card p-3 sm:p-4 border-l-4 ${treatment.arch === 'upper' ? 'border-l-sky-500' : treatment.arch === 'lower' ? 'border-l-amber-500' : 'border-l-primary'}`}>
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div>
             <p className="text-xs uppercase tracking-wider text-muted-foreground">Patient</p>
