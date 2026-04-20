@@ -1,21 +1,10 @@
-import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bell, FilePlus, RefreshCw, MessageSquare, AtSign, Receipt, AlertCircle, CheckCircle, Package } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { useAuth } from '@/hooks/useAuth';
-import { supabase } from '@/integrations/supabase/client';
 import { formatDistanceToNow } from 'date-fns';
-
-interface Notification {
-  id: string;
-  title: string;
-  body: string;
-  is_read: boolean;
-  link: string;
-  created_at: string;
-}
+import { useNotifications } from '@/hooks/useNotifications';
 
 const typeIcon = (title: string) => {
   const t = title.toLowerCase();
@@ -31,61 +20,13 @@ const typeIcon = (title: string) => {
 };
 
 export default function NotificationBell() {
-  const { user } = useAuth();
   const navigate = useNavigate();
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const { notifications, unreadCount, markRead, markAllRead } = useNotifications();
+  const top = notifications.slice(0, 15);
 
-  useEffect(() => {
-    if (!user) return;
-
-    const fetchNotifications = async () => {
-      const { data } = await supabase
-        .from('notifications')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false })
-        .limit(15);
-      if (data) {
-        setNotifications(data as Notification[]);
-        setUnreadCount(data.filter(n => !n.is_read).length);
-      }
-    };
-
-    fetchNotifications();
-
-    const channel = supabase
-      .channel('notifications-bell')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` }, (payload) => {
-        setNotifications(prev => [payload.new as Notification, ...prev].slice(0, 15));
-        setUnreadCount(prev => prev + 1);
-      })
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` }, (payload) => {
-        const updated = payload.new as Notification;
-        setNotifications(prev => prev.map(n => n.id === updated.id ? updated : n));
-        setUnreadCount(prev => {
-          const wasRead = (payload.old as Notification)?.is_read;
-          if (!wasRead && updated.is_read) return Math.max(0, prev - 1);
-          return prev;
-        });
-      })
-      .subscribe();
-
-    return () => { supabase.removeChannel(channel); };
-  }, [user]);
-
-  const markAsRead = async (id: string, link: string) => {
-    await supabase.from('notifications').update({ is_read: true }).eq('id', id);
-    setNotifications(prev => prev.map(n => n.id === id ? { ...n, is_read: true } : n));
-    setUnreadCount(prev => Math.max(0, prev - 1));
+  const handleClick = (id: string, link: string | null) => {
+    markRead(id);
     if (link) navigate(link);
-  };
-
-  const markAllRead = async () => {
-    if (!user) return;
-    await supabase.from('notifications').update({ is_read: true }).eq('user_id', user.id).eq('is_read', false);
-    setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
-    setUnreadCount(0);
   };
 
   return (
@@ -108,17 +49,17 @@ export default function NotificationBell() {
           )}
         </div>
         <ScrollArea className="max-h-[480px]">
-          {notifications.length === 0 ? (
+          {top.length === 0 ? (
             <div className="text-center py-12">
               <Bell className="w-8 h-8 text-muted-foreground/30 mx-auto mb-2" />
               <p className="text-sm text-muted-foreground">No notifications</p>
             </div>
           ) : (
-            notifications.map(n => (
+            top.map(n => (
               <div
                 key={n.id}
                 className={`p-3 border-b cursor-pointer hover:bg-muted/50 transition-colors flex items-start gap-2.5 ${!n.is_read ? 'bg-primary/5' : ''}`}
-                onClick={() => markAsRead(n.id, n.link)}
+                onClick={() => handleClick(n.id, n.link)}
               >
                 <div className="mt-0.5 shrink-0">{typeIcon(n.title)}</div>
                 <div className="flex-1 min-w-0">
