@@ -72,7 +72,7 @@ export default function PatientPortal() {
     }
 
     const [
-      patientsRes, appts, plans, consentsRes, procs, invoicesRes, receiptsRes, notesRes, assetsRes, doctorRoles
+      patientsRes, appts, plans, consentsRes, procs, invoicesRes, notesRes, assetsRes, doctorRoles
     ] = await Promise.all([
       supabase.from('patients').select('id, patient_name').in('id', pIds),
       supabase.from('appointments').select('*').in('patient_id', pIds).eq('is_deleted', false).order('appointment_date', { ascending: false }),
@@ -80,11 +80,11 @@ export default function PatientPortal() {
       supabase.from('patient_consents').select('*').in('patient_id', pIds).eq('is_deleted', false).order('created_at', { ascending: false }),
       supabase.from('procedure_records').select('*').in('patient_id', pIds).eq('is_deleted', false).order('created_at', { ascending: false }),
       supabase.from('invoices').select('*').in('patient_id', pIds).eq('is_deleted', false).order('created_at', { ascending: false }),
-      supabase.from('receipts').select('*').in('patient_id', pIds).eq('is_deleted', false).order('created_at', { ascending: false }),
       supabase.from('clinical_notes').select('*').in('patient_id', pIds).eq('is_deleted', false).order('created_at', { ascending: false }).limit(20),
       supabase.from('assets').select('*').in('case_id', pIds).contains('tags', ['patient-upload']).eq('is_deleted', false).order('created_at', { ascending: false }),
       supabase.from('user_roles').select('user_id').in('role', ['doctor', 'admin']),
     ]);
+    const receiptsRes: any = await supabase.from('receipts' as any).select('*').in('patient_id', pIds).order('created_at', { ascending: false });
 
     setPatients(patientsRes.data || []);
     setAppointments(appts.data || []);
