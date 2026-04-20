@@ -6,7 +6,7 @@
 import { useState, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Plus } from 'lucide-react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import AlignerManageWidget from '@/components/hub/AlignerManageWidget';
 import AlignerStartWidget from '@/components/hub/AlignerStartWidget';
 
@@ -45,6 +45,7 @@ export default function PatientAlignersTab({ patientId, patientName, canManage }
         <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Start aligner treatment · {patientName}</DialogTitle>
+            <DialogDescription>Configure arch counts, intervals and team for a new aligner series. Upper and lower can be tracked independently.</DialogDescription>
           </DialogHeader>
           <AlignerStartWidget
             entities={{ patient_id: patientId, patient_name: patientName }}

@@ -8,7 +8,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Activity, Plus } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import AlignerStartWidget from '@/components/hub/AlignerStartWidget';
@@ -106,6 +106,7 @@ export default function PlanAlignerCTA({ planId, phaseId, planStatus, upperCount
         <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Start aligner tracking · {openArch === 'upper' ? 'Upper' : 'Lower'} · {archCount} stages</DialogTitle>
+            <DialogDescription>Pre-filled from this plan's feasibility. Adjust counts, team and notifications, then start the series.</DialogDescription>
           </DialogHeader>
           {openArch && (
             <AlignerStartWidget
