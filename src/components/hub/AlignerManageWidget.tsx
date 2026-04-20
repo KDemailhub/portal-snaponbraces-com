@@ -361,8 +361,35 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
     }
   };
 
-  if (loading) return <div className="flex items-center justify-center py-8 text-muted-foreground">
-    <Loader2 className="h-4 w-4 animate-spin mr-2" />Loading…</div>;
+  // Link / change / clear the workbench plan attached to this treatment
+  const submitPlanLink = async () => {
+    if (!treatment) return;
+    setSavingLink(true);
+    try {
+      await linkPlanToTreatment(treatment.id, pickedPlanId);
+      const t = await getTreatment(treatment.id);
+      if (t) setAllTreatments(allTreatments.map((x) => (x.id === t.id ? t : x)));
+      toast.success(pickedPlanId ? 'Plan linked' : 'Plan link removed');
+      setPlanDialogOpen(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to update link');
+    } finally { setSavingLink(false); }
+  };
+
+  // Open archived series detail (changes list + linked plan label)
+  const openHistory = async (t: AlignerTreatment) => {
+    setHistoryOpenId(t.id);
+    setHistoryChanges([]);
+    setHistoryPlanName(null);
+    const [chs, pl] = await Promise.all([
+      listChanges(t.id),
+      t.plan_id
+        ? supabase.from('treatment_plans').select('plan_name').eq('id', t.plan_id).maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
+    setHistoryChanges(chs);
+    setHistoryPlanName((pl?.data as { plan_name?: string } | null)?.plan_name ?? null);
+  };
   if (accessDenied) return (
     <div className="p-4 text-sm rounded border border-destructive/30 bg-destructive/5 text-destructive">
       You don't have access to this patient's aligner treatment.
