@@ -144,6 +144,7 @@ Deno.serve(async (req) => {
       }
 
       await admin.from('aligner_changes').update({ overdue_alert_sent_at: new Date().toISOString() }).eq('id', ch.id);
+      summary.aligner_due_alerts++;
     }
 
     // 3. Production capacity overload per technician/designer
