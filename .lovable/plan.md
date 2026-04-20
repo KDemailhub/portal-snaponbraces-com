@@ -1,158 +1,148 @@
 
-The user wants a major UX shift to a "Fluidic Command Hub" — voice/text intent bar, dynamic chips, generative widget projection, proactive suggestions. They asked me to also propose my ideas.
+The user wants two things:
 
-Current state:
-- `/command` (CommandCenter.tsx) already exists with NBA card + brain query.
-- `CommandPalette.tsx` exists (cmdk-based, ⌘K) for navigation.
-- `useViewProjection(role)` already provides role lenses.
-- Voice infra exists in codebase (`VoiceClinicalCapture.tsx`, `transcribe-audio` edge fn, `extract-clinical-from-voice`, `extract-case-from-voice`).
-- Lovable AI gateway available with tool-calling for intent classification.
+1. **Cross-app live search / context-chip navigator** in the Command Hub corner — fast, no AI on every keystroke, available across modules for relational jumping.
+2. **Aligner Monitoring Skill** — full lifecycle: doctor voice setup → autonomous daily check → patient one-click email confirm → patient hub pulse → late-confirm alert to doctor → progress ring UI. Plus a "design lab" variant pulling aligner counts from feasibility, with backtrack support and message→chat integration.
 
-Plan should:
-1. Build on existing pieces (don't duplicate cmdk or voice infra).
-2. Stay additive — keep current routes and sidebar working, just shift `/command` into the new hub.
-3. Use Web Speech API for live transcription + existing transcribe-audio fn as fallback for non-Chrome.
-4. Intent classification via new edge fn `classify-intent` using gemini-2.5-flash with tool-calling (cheap, structured).
-5. Generative projection = floating Sheet/Dialog containers that lazy-load existing form components — no rewrites.
-6. Add my own ideas: ambient mode, undo timeline, intent confidence display, "explain why" on proactive glow, optional sidebar autohide.
+Plus they ask me to advise improvements for a "smooth, glitch-free" experience.
 
-Keep concise, present, stop.
+I'll explore the existing pieces (CommandPalette, ScheduleWidget, feasibility data, plan editor, RelationalNav, Resend availability, Patient Portal) just enough to confirm reuse before planning.
 
-# Plan: Fluidic Command Hub Overhaul
+Let me peek at a few key files quickly.
+<lov-tool-use id="toolu_vrtx_0181yzfeJqSDL7Ne39Sw4Lzp" name="code--view" integration-id="code" data="{\"file_path\": \"src/components/CommandPalette.tsx\", \"lines\": \"1-60\"}">
+</lov-tool-use>
 
-## Scope
-Transform `/command` into a state-based, intent-driven workspace. Sidebar collapses to a thin rail. Existing pages stay accessible ("View Full Module" or sidebar expand). All modular forms become projectable widgets — no rewrites.
+<lov-tool-use id="toolu_vrtx_015Hjptwt8Qb8rXguxpiVcWY" name="code--view" integration-id="code" data="{\"file_path\": \"src/pages/PatientPortal.tsx\", \"lines\": \"1-40\"}">
+</lov-tool-use>
 
-## Architecture
+<lov-tool-use id="toolu_vrtx_012yhmprph6wuiqYrGABJMCC" name="code--search_files" integration-id="code" data="{\"query\": \"feasibility.*aligner|upper_aligners|lower_aligners|aligner_count\", \"include_patterns\": \"src/**/*.ts,src/**/*.tsx\"}">
+</lov-tool-use>
 
-```text
-                   ┌─────────────────────────────────────┐
-                   │  INTENT BAR  (text + voice + ⌘K)    │
-                   │  pulse cue while listening/thinking │
-                   └──────────────┬──────────────────────┘
-                                  │ NL utterance
-                   ┌──────────────▼──────────────────────┐
-                   │  classify-intent  (edge fn, Flash)  │
-                   │  tool-calling → {intent, entities,  │
-                   │  confidence, missing_fields[]}      │
-                   └──────────────┬──────────────────────┘
-                                  │
-            ┌─────────────────────┼─────────────────────┐
-            ▼                     ▼                     ▼
-    Dynamic Chips        Generative Widget       Proactive Loop
-    (role-scoped,        (floating Sheet        (NBA + glow chip
-     entity-aware)        renders existing       w/ "why" tooltip)
-                          form component)
-```
+<lov-tool-use id="toolu_vrtx_018qFNKVmeK1eug4TdVNzfec" name="code--search_files" integration-id="code" data="{\"query\": \"aligner|upper_arch|lower_arch\", \"include_patterns\": \"src/**/*.ts,src/**/*.tsx\"}">
+</lov-tool-use>
 
-## What's new (≤ 12 files)
+<lov-tool-use id="toolu_vrtx_017HBxzpMmheens3gDF6AMnC" name="code--view" integration-id="code" data="{\"file_path\": \"src/components/CommandPalette.tsx\", \"lines\": \"1-80\"}">
+</lov-tool-use>
 
-### 1. Intent Bar `src/components/hub/IntentBar.tsx`
-- Centered, glassmorphic input + mic button.
-- Web Speech API for live transcription (Chrome/Edge); fallback to `transcribe-audio` edge fn for Safari/Firefox.
-- `<PulseIndicator>` states: idle / listening / thinking / confirmed.
-- Submits to `classify-intent` after 700ms silence or Enter.
-- Keyboard shortcut: `/` to focus, `Esc` to abort.
+<lov-tool-use id="toolu_vrtx_013w7efvmkyxYZCxt8qEZ4y8" name="code--search_files" integration-id="code" data="{\"query\": \"resend|RESEND_API_KEY\", \"include_patterns\": \"supabase/**,src/**\"}">
+</lov-tool-use>
+I have enough context. Resend isn't yet wired; Lovable's email infrastructure should be used. Feasibility already has `upper/lowerAlignersCount`. CommandPalette already does cross-app live search via ⌘K — I can reuse and embed it.
 
-### 2. Intent classifier `supabase/functions/classify-intent/index.ts`
-- Model: `google/gemini-2.5-flash` (cost-controlled).
-- Tool-calling schema returns `{ intent, role_context, entities{}, missing_fields[], confidence, conflict_hint? }`.
-- Whitelisted intents: `add_patient, log_finding, check_schedule, create_invoice, update_job_status, asset_check, capacity_view, brain_query, open_module, view_full`.
-- Server-side runs `conflict-resolver` lookups and returns hints (e.g. "John Doe exists").
+<lov-plan>
+# Plan: Aligner Monitoring Skill + Persistent Mini-Hub (Cross-App Context Navigation)
 
-### 3. Dynamic Chips `src/components/hub/ContextChips.tsx`
-- Reads `useRole()` + `useViewProjection()` + last classified intent.
-- Role-default chip sets defined in `src/lib/intent-chips.ts`:
-  - **clinical**: Add Patient · Check Vitals · Resolve Conflict · Log Finding
-  - **production**: Asset Check · Load Heatmap · Update Status · Capacity View
-  - **accounts**: Aging Invoices · Draft Invoice · Record Payment
-  - **admin**: Pulse Feed · Brain Query · System Health
-- A chip can be `glow=critical` driven by `agent_alerts` row → "why" tooltip cites the alert.
+## Part A — Cross-app live search ("Mini Command Pill") without slowing the app
 
-### 4. Generative Widget Frame `src/components/hub/WidgetProjection.tsx`
-- Floating centered Card (Radix Dialog without overlay-blocking) with smooth `scale-in` → `fade-out`.
-- Lazy-loads existing form components via a registry:
+**Reuse, don't rebuild.** `CommandPalette.tsx` (cmdk, ⌘K) already does live cross-entity search. The Intent Bar should NOT classify on every keystroke (that wastes Flash tokens and feels laggy). Two changes:
 
-```ts
-// src/lib/intent-registry.ts
-export const INTENT_WIDGETS = {
-  add_patient: () => import('@/components/case-submission/PatientResolver'),
-  log_finding: () => import('@/components/ClinicalFindingsPanel'),
-  create_invoice: () => import('@/pages/Billing'),     // wrapper mode
-  update_job_status: () => import('@/pages/ProductionJobEntry'),
-  asset_check: () => import('@/pages/Inventory'),
-  capacity_view: () => import('@/components/agentic/CapacityHeatmap'),
-  brain_query: () => import('@/components/hub/BrainQueryWidget'),
-  // ...
-};
-```
-- Pre-fills props from classifier `entities`.
-- "Done / Save" → service-layer call → conflict check → widget dissolves → toast + chip glow update.
+1. **Split typing modes in `IntentBar`**:
+   - `<3 chars` → no AI call, just show recent intents.
+   - `3+ chars` → live local search via cmdk (patients, invoices, jobs, notes, findings) + role chips. **No edge function call.**
+   - Trailing `?` or click "Ask AI" or `Enter` → only then call `classify-intent`. This kills the 700ms auto-classify spam.
+2. **`<MiniHubPill />` global component** — a small floating pill (bottom-right, 280px, glassmorphic) mounted in `Layout.tsx`. Click or press `⌘J` to expand into the same cmdk search + last 3 context chips for the current route's entity (e.g. on `/patients/:id` shows: Plans · Invoices · Jobs · Messages). One-tap relational nav. Hidden on `/command` (already there), `/auth`, public share routes.
 
-### 5. Proactive Suggestion Loop `src/hooks/useProactiveNudge.ts`
-- Subscribes to `agent_alerts` realtime (already shipping via pulse-monitor cron).
-- Picks top alert by severity for the current user/role → returns `{ chipKey, reason, severity }`.
-- ContextChips renders glow + tooltip explaining "why".
+**Performance guarantees**
+- All searches debounced 250ms, capped to 5 results per entity, indexed columns only.
+- Mini-Hub uses React.lazy + IntersectionObserver — bundle only loads on first open.
+- React Query with 30s stale time on entity lookups (no refetch on focus).
+- AI classification only on explicit submit. Result: zero idle network traffic.
 
-### 6. CommandHub page `src/pages/CommandHub.tsx`
-- Replaces current `/command` content. Layout:
-  - Top: IntentBar (centered, `max-w-2xl`).
-  - Below: ContextChips row.
-  - Center: WidgetProjection slot (empty by default).
-  - Right rail (collapsible): NBA card + recent intents history + "Open full module" link.
-  - Bottom strip: ambient pulse showing active background services.
+## Part B — Aligner Monitoring Skill (full feature)
 
-### 7. Sidebar de-emphasis
-- `Sidebar.tsx`: add `collapsed` mode (icon-only, 56px). Default collapsed on `/command`. Hover to expand.
-- "View Full Database" / "Open Clinical Module" entries surface in chips and rail.
+### B1. Schema (one migration, additive)
+- `aligner_treatments` — `id, patient_id, plan_id?, arch ('upper'|'lower'|'both'), total_aligners, current_aligner_number, start_date, days_per_aligner, status ('active'|'paused'|'completed'|'cancelled'), source ('manual'|'plan_feasibility'|'voice'), created_by, created_at, updated_at`. Unique partial index `(patient_id, arch) WHERE status='active'`.
+- `aligner_changes` — `id, treatment_id, aligner_number, due_date, confirmed_at?, confirmed_via ('email'|'portal'|'doctor'), notes`. Pre-populated for the full series at treatment creation.
+- `aligner_confirm_tokens` — `token (uuid), treatment_id, aligner_number, expires_at, used_at?` for one-click email confirm without login.
+- RLS: doctor/admin/clinical roles read-write via `can_access_patient`; patient role read-only on own treatments via `patients.user_id`.
 
-### 8. Index redirect
-- Non-admin & non-patient roles land on `/command` (already partially done).
-- Admin chooses (sticky toggle in profile): Hub or Classic Dashboard.
+### B2. Doctor Fluidic UI (extends existing hub)
+- New intent `start_aligner_treatment` in `classify-intent` schema; entities: `patient_name, total_aligners, days_per_aligner, arch?, start_date?`.
+- New widget `src/components/hub/AlignerStartWidget.tsx` (registered in `intent-registry.ts`) — projects with parsed entities, resolves patient, shows Treatment Timeline preview (circular progress ring + per-aligner due dates), confirms → writes via `services/clinical.ts` with conflict check (no other active treatment for same arch).
+- Auto-fill from feasibility: when `plan_id` provided, prefill `total_aligners` from `upperAlignersCount` / `lowerAlignersCount`.
 
-## My added ideas (additive, optional toggles)
+### B3. Autonomous Loop (extends existing pulse monitor)
+- Add `aligner_due_check` job to `agent-pulse-monitor` cron (already runs every 5 min — change to daily-aligned tick that fires once/day at 8 AM IST for aligners).
+- For each due `aligner_changes` row: enqueue Lovable transactional email via `send-transactional-email` with template `aligner-change-due` (one-click "Confirm" link → `/aligner-confirm?token=...`).
+- 2-day grace check: if `due_date < now() - 2 days` AND not confirmed → write `agent_alerts` row (severity=warning, role_target='doctor') for follow-up call. Surfaces as glowing chip in Doctor's hub.
 
-- **Intent confidence pill**: small badge next to chip ("92%") so user sees when AI is unsure → click to refine.
-- **Undo timeline (10s)**: every save shows a slim toast with an Undo bar — feels reversible, reduces fear.
-- **Ambient mode**: when idle 30s, the hub dims and shows a single rotating insight from `agent_alerts` ("3 invoices overdue") — like a smart screensaver.
-- **"Explain this nudge"**: every glowing chip has a `?` that opens a tiny popover citing the exact DB row (kept honest by Grounded-Data rule).
-- **Recent intents tray**: last 5 utterances pinned to right rail, click to re-run.
-- **No-route mode** (opt-in): when enabled, navigations within hub stay on `/command` (URL stays put, widget swaps). Browser back is intercepted to close widget first.
+### B4. Confirm-without-login flow
+- Edge fn `aligner-confirm-token` (verify_jwt=false): GET validates, POST consumes token → increments `current_aligner_number`, marks `aligner_changes.confirmed_at`. If patient back-tracks (clicks older aligner number) or confirms early/late, accept and re-baseline future due dates by `days_per_aligner` from the new confirmation date. Constraint: only `current ± 1` confirmable from email/portal (prevents skipping multiple).
+- Public page `/aligner-confirm` (no auth): shows aligner #, date, two buttons "Yes, I changed today" / "I changed on a different date" (date picker). Updates DB and shows success.
 
-## Cost control
-- All intent classification & brain queries: `google/gemini-2.5-flash` only.
-- Voice transcription: prefer Web Speech (free, on-device) → fallback to edge fn only when unavailable.
-- Debounce intent calls (700ms idle) to avoid spam.
+### B5. Patient Fluidic UI
+- Patient role variant of `IntentBar` (already supports role-scoped chips). Add chip when due exists today/overdue: `Time to change to Aligner #X — Did you do it?` glowing via existing `useProactiveNudge` (extend hook to query `aligner_changes` for patient).
+- Patient hub widget `AlignerProgressWidget.tsx`: circular ring (`Progress` + SVG arc), shows current/total, next due date, "Confirm change" button, "Send message to doctor" button.
 
-## Safety
-- Existing routes/pages untouched — sidebar still navigates anywhere.
-- Feature-flagged behind `app_feature_flags.command_hub` (new row, default true).
-- Voice mic permission requested only when user clicks the mic button.
-- Conflict checks always run server-side before any save.
+### B6. Messaging integration
+- "Send message to doctor" creates a thread in existing `messages` table with subject `Aligner #X — [Patient]` AND triggers transactional email via `send-transactional-email` to assigned doctor. Thread auto-tagged with `treatment_id` so Doctor sees it in Communication Hub filtered.
 
-## Files to create
-- `src/components/hub/IntentBar.tsx`
-- `src/components/hub/ContextChips.tsx`
-- `src/components/hub/WidgetProjection.tsx`
-- `src/components/hub/BrainQueryWidget.tsx`
-- `src/lib/intent-chips.ts`
-- `src/lib/intent-registry.ts`
-- `src/hooks/useProactiveNudge.ts`
-- `src/hooks/useVoiceIntent.ts` (Web Speech wrapper + fallback)
-- `src/pages/CommandHub.tsx`
-- `supabase/functions/classify-intent/index.ts`
-- Migration: add `command_hub` flag row.
+### B7. Visual cues (reuse existing primitives)
+- Circular Progress Ring component `src/components/aligner/AlignerProgressRing.tsx` (SVG, semantic colors: primary for on-track, warning for due today, destructive for overdue).
+- Mounted in: PatientDetail header (when active treatment exists), Doctor Command Hub (per-patient mini-rings on overdue chip click), Patient Portal landing.
+- All driven by semantic tokens — no new colors.
 
-## Files to edit
-- `src/components/Sidebar.tsx` (collapsed mode + auto-collapse on /command)
-- `src/pages/Index.tsx` (route to `/command` for hub)
-- `src/App.tsx` (mount new route component)
+## Part C — Email infrastructure (Lovable-managed, not Resend)
+
+Project has no email domain configured yet. Lovable Cloud + Lovable Email is the right path (built-in queue, retries, suppression, unsubscribe — all required for clinical reliability). Resend would require manual domain setup, no queue, no retry safety.
+
+**One-time setup needed (user action):**
+1. Configure email sender domain (subdomain of `snaponbraces.in`, e.g. `notify.snaponbraces.in`).
+2. Wait for DNS verification (can scaffold templates immediately, sending starts after verify).
+
+After domain is configured I'll:
+- Set up email infrastructure (queues, cron, suppression).
+- Scaffold transactional email function.
+- Add `aligner-change-due` and `aligner-overdue-doctor-alert` templates branded to match existing Snaponbraces emails.
+
+If you'd rather use Resend, I'll respect that — but will flag that it loses queue/retry/suppression and we'll roll our own minimal version.
+
+## Part D — Stability & responsiveness guardrails (your "smooth, glitch-free" ask)
+
+1. **No new global polling.** Realtime subscriptions only for `agent_alerts` and `aligner_changes` (already-cheap channels), filtered by `user_id`/`patient_id`.
+2. **Index everything queried.** Migration adds indexes on: `aligner_changes(due_date, confirmed_at)`, `aligner_treatments(patient_id, status)`, `aligner_confirm_tokens(token)`.
+3. **AI cost ceiling.** All new AI calls = `gemini-2.5-flash` only. Intent classification only on explicit submit. Knowledge queries debounced + cached 60s by hash.
+4. **Lazy routes.** `/command`, `/agent/ingest`, `/aligner-confirm`, patient portal aligner widget — all `React.lazy`.
+5. **ErrorBoundary around every projected widget** so a broken widget never kills the hub.
+6. **Idempotent writes.** Every email send + every cron alert keyed by `(treatment_id, aligner_number, kind)` to prevent duplicates if cron retries.
+7. **Patient back-track integrity.** When confirming a different aligner number, recompute future `aligner_changes.due_date` in a single SQL function (`reschedule_aligner_series`) inside a transaction — no race conditions.
+
+## Part E — My own additions (recommended, low-cost)
+
+- **"Today" peek in Mini Hub** — a single line of next/overdue items for the role, generated from `agent_alerts` (no extra queries).
+- **Voice playback of due reminders** for elderly patients via Web Speech `speechSynthesis` (free, on-device).
+- **Photo upload at confirm** — optional camera prompt on `/aligner-confirm` ("Snap a photo of the new aligner in place"); stored in existing `kb-assets` bucket and linked to `aligner_changes.notes_media`. Doctor sees thumbnail in alert chip.
+- **Compliance score** per patient: % aligners confirmed within ±1 day of due date — surfaced as a small badge on PatientDetail header. Pure derived value, no extra writes.
+- **Auto-generate plan task** on overdue: existing `tasks` table — agent inserts a `Follow-up call: aligner overdue` task scoped to assigned doctor.
+
+## Files (summary)
+
+**New (12)**
+- Migration: `aligner_treatments`, `aligner_changes`, `aligner_confirm_tokens`, indexes, RLS, `reschedule_aligner_series` SQL fn, `app_feature_flags` row `aligner_skill=true`.
+- `src/components/hub/AlignerStartWidget.tsx`, `AlignerProgressWidget.tsx`
+- `src/components/aligner/AlignerProgressRing.tsx`, `TreatmentTimeline.tsx`
+- `src/components/MiniHubPill.tsx`
+- `src/pages/AlignerConfirm.tsx` (public)
+- `src/services/aligner.ts`
+- `supabase/functions/aligner-confirm-token/index.ts`
+- Email template `_shared/transactional-email-templates/aligner-change-due.tsx`
+- Email template `_shared/transactional-email-templates/aligner-overdue-doctor-alert.tsx`
+
+**Edited (6)**
+- `supabase/functions/agent-pulse-monitor/index.ts` (add aligner due-check + overdue alerts)
+- `supabase/functions/classify-intent/index.ts` (add `start_aligner_treatment` intent)
+- `src/lib/intent-registry.ts`, `src/lib/intent-chips.ts` (register widget + role chips)
+- `src/components/hub/IntentBar.tsx` (cmdk live results <3 chars; classify only on submit)
+- `src/components/Layout.tsx` (mount `MiniHubPill`)
+- `src/hooks/useProactiveNudge.ts` (include aligner due/overdue)
+- `src/App.tsx` (route `/aligner-confirm`)
 
 ## Acceptance
-- Type "add patient John Doe" → PatientResolver projects with name pre-filled.
-- Click mic, say "show production load next week" → CapacityHeatmap projects.
-- An overdue-invoice alert exists → "Aging Invoices" chip glows with tooltip "3 invoices >30d overdue".
-- Closing widget returns to clean hub, URL unchanged.
-- Sidebar collapsed to rail on `/command`; clicking it expands; classic pages still work.
+- Doctor types/says "Start aligners for John Doe, 20 stages, every 14 days" → AlignerStartWidget projects with all fields filled, shows Treatment Timeline ring, save creates 20 `aligner_changes` rows.
+- Daily cron: due patients receive a branded email with one-click Confirm button → Confirm increments without login.
+- Patient logs in: hub shows glowing "Time to change to Aligner #N" chip + progress ring widget.
+- 2-day overdue → Doctor's hub shows red glow chip "John Doe overdue on Aligner #N" + auto follow-up task created.
+- Mini Hub Pill visible bottom-right on every authenticated page; ⌘J opens, no AI call until you press Enter.
+- No measurable lag: typing in IntentBar = pure local cmdk; idle pages = zero network.
 
-Approve and I ship in one pass.
+## Open question (one)
+Email domain — proceed with Lovable Email (recommended for queue/retry safety) on `notify.snaponbraces.in`, or do you insist on Resend? I'll trigger the domain setup dialog as part of execution if you go with Lovable Email.
