@@ -255,6 +255,8 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
       setOpenAction(null);
       const fresh = await listChanges(treatment.id);
       setChanges(fresh);
+      // Reload aligner-tagged assets so the Attachments tab reflects new uploads immediately
+      listTreatmentAssets(treatment.id).then((rows) => setTreatmentAssets(rows as never)).catch(() => {});
       const t = await getTreatment(treatment.id);
       if (t) setAllTreatments(allTreatments.map((x) => (x.id === t.id ? t : x)));
     } catch (err) {
