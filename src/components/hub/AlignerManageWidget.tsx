@@ -801,11 +801,11 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>{planName ? 'Change linked plan' : 'Link workbench plan'}</DialogTitle>
+            <DialogDescription>
+              Linking a plan lets the team see which feasibility this aligner series came from, and supports refinement chains.
+            </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
-            <p className="text-xs text-muted-foreground">
-              Linking a plan lets the team see which feasibility this aligner series came from, and supports refinement chains.
-            </p>
             <Select value={pickedPlanId ?? 'none'} onValueChange={(v) => setPickedPlanId(v === 'none' ? null : v)}>
               <SelectTrigger><SelectValue placeholder="Select a plan…" /></SelectTrigger>
               <SelectContent>
@@ -834,6 +834,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
             <DialogTitle className="flex items-center gap-2">
               <Archive className="h-4 w-4" /> Archived aligner series
             </DialogTitle>
+            <DialogDescription>Stage-by-stage record for this past series, including confirmed dates, notes and photos.</DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
             {historyPlanName && (
@@ -867,12 +868,11 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>Start refinement · {ARCH_LABEL[treatment.arch] ?? treatment.arch}</DialogTitle>
+            <DialogDescription>
+              The current series will be marked superseded and a fresh series will start today for the same arch. Confirmed stages on the old series remain in history.
+            </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
-            <p className="text-xs text-muted-foreground">
-              The current series will be marked <strong>superseded</strong> and a fresh series will start today
-              for the same arch. Confirmed stages on the old series remain in history.
-            </p>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label className="text-xs">New total stages</Label>
