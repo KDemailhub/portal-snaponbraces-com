@@ -136,8 +136,8 @@ Deno.serve(async (req) => {
         .single();
 
       if (planErr || !plan) {
-        return new Response(JSON.stringify({ error: "Report not found or not published." }), {
-          status: 404,
+        return new Response(JSON.stringify({ ok: false, error: "Report not found or not published." }), {
+          status: 200,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
