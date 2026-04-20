@@ -188,8 +188,8 @@ Deno.serve(async (req) => {
         .single();
 
       if (phErr || !phase) {
-        return new Response(JSON.stringify({ error: "Phase not found." }), {
-          status: 404,
+        return new Response(JSON.stringify({ ok: false, error: "Phase not found." }), {
+          status: 200,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
