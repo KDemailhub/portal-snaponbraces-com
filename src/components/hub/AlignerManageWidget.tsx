@@ -10,7 +10,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Loader2, CheckCircle2, ChevronLeft, ChevronRight, MessageSquare, Save, Paperclip, X as XIcon, FileText, RefreshCw } from 'lucide-react';
+import { Loader2, CheckCircle2, ChevronLeft, ChevronRight, MessageSquare, Save, Paperclip, X as XIcon, FileText, RefreshCw, Archive, Link2, Image as ImageIcon, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent } from '@/components/ui/card';
@@ -21,8 +21,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import AlignerProgressRing from '@/components/aligner/AlignerProgressRing';
-import { confirmChangeDoctor, getTreatment, listChanges, listActiveTreatments, updateTeam,
-  adjustSchedule, supersedeTreatment, latestPlanForPatient,
+import { confirmChangeDoctor, getTreatment, listChanges, listActiveTreatments, listAllTreatments, updateTeam,
+  adjustSchedule, supersedeTreatment, latestPlanForPatient, linkPlanToTreatment, listPlansForPatient, listTreatmentAssets,
   type AlignerChange, type AlignerTreatment } from '@/services/aligner';
 import { loadAssignableProfiles, type AssigneeOption } from '@/lib/assignee-options';
 import { useAuth } from '@/hooks/useAuth';
