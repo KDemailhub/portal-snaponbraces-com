@@ -18,6 +18,12 @@ import { template as newRemark } from './new-remark.tsx'
 import { template as newMessage } from './new-message.tsx'
 import { template as welcomeUser } from './welcome-user.tsx'
 import { template as notificationTest } from './notification-test.tsx'
+import { template as alignerConfirmed } from './aligner-change-confirmed.tsx'
+import { template as alignerBacktracked } from './aligner-change-backtracked.tsx'
+import { template as alignerFasttracked } from './aligner-change-fasttracked.tsx'
+import { template as appointmentConfirmed } from './appointment-confirmed.tsx'
+import { template as appointmentRejected } from './appointment-rejected.tsx'
+import { template as progressPhotoUploaded } from './progress-photo-uploaded.tsx'
 
 export const TEMPLATES: Record<string, TemplateEntry> = {
   'case-submitted': caseSubmitted,
@@ -29,4 +35,10 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   'new-message': newMessage,
   'welcome-user': welcomeUser,
   'notification-test': notificationTest,
+  'aligner-change-confirmed': alignerConfirmed,
+  'aligner-change-backtracked': alignerBacktracked,
+  'aligner-change-fasttracked': alignerFasttracked,
+  'appointment-confirmed': appointmentConfirmed,
+  'appointment-rejected': appointmentRejected,
+  'progress-photo-uploaded': progressPhotoUploaded,
 }
