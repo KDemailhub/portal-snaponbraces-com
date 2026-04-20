@@ -248,7 +248,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
       const fresh = await listChanges(treatment.id);
       setChanges(fresh);
       const t = await getTreatment(treatment.id);
-      if (t) setTreatments(treatments.map((x) => (x.id === t.id ? t : x)));
+      if (t) setAllTreatments(allTreatments.map((x) => (x.id === t.id ? t : x)));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed');
     } finally { setBusy(null); }
@@ -263,7 +263,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
         assigned_designer_id: designer || null,
         secondary_user_ids: secondary,
       });
-      setTreatments(treatments.map((x) => (x.id === updated.id ? updated : x)));
+      setAllTreatments(allTreatments.map((x) => (x.id === updated.id ? updated : x)));
       toast.success('Team updated');
     } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed'); }
     finally { setSavingTeam(false); }
@@ -340,10 +340,10 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
       }
       toast.success('Refinement series started');
       setRefineOpen(false);
-      // Reload treatments
-      const fresh = await listActiveTreatments(treatment.patient_id);
-      setTreatments(fresh);
-      setActiveId(newId ?? fresh[0]?.id ?? null);
+      // Reload all (so the just-superseded series shows up under History)
+      const fresh = await listAllTreatments(treatment.patient_id);
+      setAllTreatments(fresh);
+      setActiveId(newId ?? fresh.find((t) => t.status === 'active')?.id ?? null);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Refinement failed');
     } finally {
@@ -644,7 +644,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
                     await adjustSchedule(treatment.id, adjTotal, adjDays, adjReason || undefined);
                     toast.success('Schedule adjusted');
                     const [t, fresh] = await Promise.all([getTreatment(treatment.id), listChanges(treatment.id)]);
-                    if (t) setTreatments(treatments.map((x) => (x.id === t.id ? t : x)));
+                    if (t) setAllTreatments(allTreatments.map((x) => (x.id === t.id ? t : x)));
                     setChanges(fresh);
                   } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed'); }
                   finally { setAdjusting(false); }
