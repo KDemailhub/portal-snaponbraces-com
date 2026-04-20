@@ -22,6 +22,7 @@ import ToothMovementChart from '@/components/ToothMovementChart';
 import AudioRecorder from '@/components/AudioRecorder';
 import { resolveMediaUrl, isTemporaryUrl, ensureMediaKey, getStableStoragePath, syncMediaToAssets, softDeleteRemovedMedia } from '@/lib/media-utils';
 import AssetPickerDialog from '@/components/AssetPickerDialog';
+import PlanAlignerCTA from '@/components/aligner/PlanAlignerCTA';
 
 interface SectionItem {
   id?: string;
@@ -1190,6 +1191,13 @@ export default function PlanEditor() {
                         <Label className="text-[10px] text-muted-foreground">Notes</Label>
                         <Textarea value={data.notes || ''} onChange={e => updateFeasibilityField(idx, 'notes', e.target.value)} className="text-xs min-h-[60px]" placeholder="Additional notes..." />
                       </div>
+                      <PlanAlignerCTA
+                        planId={planId}
+                        phaseId={phaseId}
+                        planStatus={planStatus}
+                        upperCount={data.upperAlignersCount}
+                        lowerCount={data.lowerAlignersCount}
+                      />
                     </div>
                   );
                 })}
