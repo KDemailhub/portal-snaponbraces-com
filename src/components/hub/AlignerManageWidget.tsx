@@ -81,6 +81,19 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
   const [designer, setDesigner] = useState('');
   const [secondary, setSecondary] = useState<string[]>([]);
 
+  // Plan link + refinement chain
+  const [planName, setPlanName] = useState<string | null>(null);
+  const [refinementCount, setRefinementCount] = useState<number>(0);
+
+  // Refinement dialog state
+  const [refineOpen, setRefineOpen] = useState(false);
+  const [refineTotal, setRefineTotal] = useState<number>(0);
+  const [refineDays, setRefineDays] = useState<number>(14);
+  const [refineReason, setRefineReason] = useState<string>('refinement');
+  const [refinePlanId, setRefinePlanId] = useState<string | null>(null);
+  const [refinePlanName, setRefinePlanName] = useState<string | null>(null);
+  const [refining, setRefining] = useState(false);
+
   const treatment = useMemo(
     () => treatments.find((t) => t.id === activeId) ?? null,
     [treatments, activeId]
