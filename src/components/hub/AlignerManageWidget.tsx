@@ -380,12 +380,27 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
               <Badge variant="outline">{treatment.status}</Badge>
               <Badge variant="secondary">{ARCH_LABEL[treatment.arch] ?? treatment.arch}</Badge>
               <Badge variant="secondary">Every {treatment.days_per_aligner}d</Badge>
+              {planName && (
+                <Badge variant="outline" className="cursor-pointer gap-1 hover:bg-accent"
+                  onClick={() => treatment.plan_id && navigate(`/plans/${treatment.plan_id}`)}
+                  title="Open source plan">
+                  <FileText className="h-3 w-3" /> Plan: {planName}
+                </Badge>
+              )}
+              {refinementCount > 0 && (
+                <Badge variant="outline">Refinement #{refinementCount + 1}</Badge>
+              )}
               {nextDue && <span className="text-xs text-muted-foreground">Next due: {nextDue.due_date}</span>}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
               Started {treatment.start_date} · {treatment.current_aligner_number} of {treatment.total_aligners}
             </p>
           </div>
+          {canRefine && (
+            <Button size="sm" variant="outline" onClick={openRefineDialog} title="End this series and start a refinement">
+              <RefreshCw className="h-3.5 w-3.5 mr-1" /> Start refinement
+            </Button>
+          )}
         </div>
       </div>
 
