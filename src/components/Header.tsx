@@ -7,6 +7,7 @@ import SnaponLogo from '@/components/SnaponLogo';
 import { useAuth } from '@/hooks/useAuth';
 import ThemeToggle from '@/components/ThemeToggle';
 import NotificationBell from '@/components/NotificationBell';
+import RoleSwitcher from '@/components/RoleSwitcher';
 import { supabase } from '@/integrations/supabase/client';
 
 interface HeaderProps {
