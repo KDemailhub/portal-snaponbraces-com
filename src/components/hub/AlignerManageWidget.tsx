@@ -287,8 +287,9 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
       <Tabs defaultValue="schedule">
         <TabsList>
           <TabsTrigger value="schedule">Schedule</TabsTrigger>
-          <TabsTrigger value="team">Team</TabsTrigger>
+          {canManageTeam && <TabsTrigger value="team">Team</TabsTrigger>}
           <TabsTrigger value="messages">Messages</TabsTrigger>
+          {canManageSchedule && <TabsTrigger value="adjust">Adjust</TabsTrigger>}
         </TabsList>
 
         {/* SCHEDULE */}
