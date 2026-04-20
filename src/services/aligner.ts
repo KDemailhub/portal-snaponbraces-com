@@ -189,6 +189,16 @@ export async function updateTeam(treatment_id: string, team: {
   return t;
 }
 
+export async function adjustSchedule(treatment_id: string, new_total: number, new_days: number, reason?: string) {
+  const { error } = await supabase.rpc('adjust_aligner_schedule', {
+    _treatment_id: treatment_id,
+    _new_total: new_total,
+    _new_days: new_days,
+    _reason: reason ?? null,
+  } as never);
+  if (error) throw error;
+}
+
 export async function pauseTreatment(treatment_id: string) {
   const { error } = await supabase.from('aligner_treatments').update({ status: 'paused' } as never).eq('id', treatment_id);
   if (error) throw error;
