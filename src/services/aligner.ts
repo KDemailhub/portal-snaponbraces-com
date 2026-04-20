@@ -255,6 +255,21 @@ export async function adjustSchedule(treatment_id: string, new_total: number, ne
   if (error) throw error;
 }
 
+/**
+ * Manually move a single unconfirmed aligner stage to a new due date.
+ * All later unconfirmed stages shift by the same delta (interval preserved).
+ * Restricted server-side to admin/doctor/clinical/coordinator.
+ */
+export async function adjustDueDate(treatment_id: string, aligner_number: number, new_due_date: string, reason: string) {
+  const { error } = await supabase.rpc('adjust_aligner_due_date', {
+    _treatment_id: treatment_id,
+    _aligner_number: aligner_number,
+    _new_due_date: new_due_date,
+    _reason: reason,
+  } as never);
+  if (error) throw error;
+}
+
 export async function pauseTreatment(treatment_id: string) {
   const { error } = await supabase.from('aligner_treatments').update({ status: 'paused' } as never).eq('id', treatment_id);
   if (error) throw error;
