@@ -1,7 +1,10 @@
 /**
- * AlignerStartWidget — projects when intent = start_aligner_treatment.
- * Now includes team tagging: primary doctor, secondary team, assigned designer.
- * Saves treatment, pre-populates the schedule, and notifies all tagged users.
+ * AlignerStartWidget — start aligner tracking for a patient.
+ *
+ * Upper and lower arches are managed as INDEPENDENT treatments. When the user
+ * picks "Both arches", the form expands to two independent count + interval
+ * pairs and creates two treatments in one save (each can have a different
+ * total and days-per-aligner).
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Loader2, CheckCircle2, X } from 'lucide-react';
@@ -15,12 +18,13 @@ import { Badge } from '@/components/ui/badge';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import AlignerProgressRing from '@/components/aligner/AlignerProgressRing';
-import { createAlignerTreatment, type Arch } from '@/services/aligner';
+import { createAlignerTreatment } from '@/services/aligner';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserScope } from '@/hooks/useUserScope';
 import { loadAssignableProfiles, type AssigneeOption } from '@/lib/assignee-options';
 import type { WidgetProps } from '@/lib/intent-registry';
 
+type ArchMode = 'upper' | 'lower' | 'both';
 interface PatientLite { id: string; patient_name: string; patient_id_label: string | null }
 
 export default function AlignerStartWidget({ entities = {}, onDone }: WidgetProps) {
@@ -33,9 +37,13 @@ export default function AlignerStartWidget({ entities = {}, onDone }: WidgetProp
   const [patient, setPatient] = useState<PatientLite | null>(
     e.patient_id ? { id: String(e.patient_id), patient_name: String(e.patient_name ?? 'Patient'), patient_id_label: null } : null
   );
-  const [arch, setArch] = useState<Arch>((e.arch as Arch) ?? 'both');
-  const [total, setTotal] = useState<number>(Number(e.total_aligners) || 20);
-  const [days, setDays] = useState<number>(Number(e.days_per_aligner) || 14);
+
+  const [archMode, setArchMode] = useState<ArchMode>((e.arch as ArchMode) ?? 'both');
+  // Independent per-arch settings
+  const [upperTotal, setUpperTotal] = useState<number>(Number(e.total_aligners) || 20);
+  const [upperDays, setUpperDays] = useState<number>(Number(e.days_per_aligner) || 14);
+  const [lowerTotal, setLowerTotal] = useState<number>(Number(e.total_aligners) || 20);
+  const [lowerDays, setLowerDays] = useState<number>(Number(e.days_per_aligner) || 14);
   const [start, setStart] = useState<string>(String(e.start_date ?? new Date().toISOString().slice(0, 10)));
   const [saving, setSaving] = useState(false);
 
@@ -67,9 +75,15 @@ export default function AlignerStartWidget({ entities = {}, onDone }: WidgetProp
   }, [patientQuery, patient]);
 
   const projectedEnd = useMemo(() => {
-    const d = new Date(start); d.setDate(d.getDate() + (total - 1) * days);
-    return d.toISOString().slice(0, 10);
-  }, [start, total, days]);
+    const compute = (t: number, d: number) => {
+      const dt = new Date(start); dt.setDate(dt.getDate() + (t - 1) * d);
+      return dt.toISOString().slice(0, 10);
+    };
+    if (archMode === 'upper') return compute(upperTotal, upperDays);
+    if (archMode === 'lower') return compute(lowerTotal, lowerDays);
+    const u = compute(upperTotal, upperDays); const l = compute(lowerTotal, lowerDays);
+    return u > l ? u : l;
+  }, [archMode, start, upperTotal, upperDays, lowerTotal, lowerDays]);
 
   const profileLabel = (id: string) => {
     const p = profiles.find((x) => x.user_id === id);
@@ -78,21 +92,31 @@ export default function AlignerStartWidget({ entities = {}, onDone }: WidgetProp
 
   const onSave = async () => {
     if (!patient) { toast.error('Pick a patient first'); return; }
-    if (total < 1 || days < 1) { toast.error('Invalid count or interval'); return; }
+    const archesToCreate: Array<{ arch: 'upper' | 'lower'; total: number; days: number }> = [];
+    if (archMode === 'upper' || archMode === 'both') archesToCreate.push({ arch: 'upper', total: upperTotal, days: upperDays });
+    if (archMode === 'lower' || archMode === 'both') archesToCreate.push({ arch: 'lower', total: lowerTotal, days: lowerDays });
+    for (const a of archesToCreate) {
+      if (a.total < 1 || a.days < 1) { toast.error(`Invalid ${a.arch} arch settings`); return; }
+    }
     setSaving(true);
     try {
-      await createAlignerTreatment({
-        patient_id: patient.id,
-        arch, total_aligners: total, days_per_aligner: days, start_date: start,
-        source: e.__voice ? 'voice' : 'manual',
-        primary_doctor_id: primaryDoctor || null,
-        secondary_user_ids: secondary,
-        assigned_designer_id: designer || null,
-        notify_patient: notifyPatient,
-        notify_doctor: notifyDoctor,
-      });
+      for (const a of archesToCreate) {
+        await createAlignerTreatment({
+          patient_id: patient.id,
+          arch: a.arch,
+          total_aligners: a.total,
+          days_per_aligner: a.days,
+          start_date: start,
+          source: e.__voice ? 'voice' : 'manual',
+          primary_doctor_id: primaryDoctor || null,
+          secondary_user_ids: secondary,
+          assigned_designer_id: designer || null,
+          notify_patient: notifyPatient,
+          notify_doctor: notifyDoctor,
+        });
+      }
       toast.success(`Aligner treatment started for ${patient.patient_name}`, {
-        description: `${total} aligners every ${days} days · ends ${projectedEnd}`,
+        description: archesToCreate.map((a) => `${a.arch}: ${a.total} × ${a.days}d`).join(' · '),
       });
       onDone?.();
     } catch (err) {
@@ -102,49 +126,16 @@ export default function AlignerStartWidget({ entities = {}, onDone }: WidgetProp
     }
   };
 
-  return (
-    <div className="space-y-4">
-      <div className="flex items-start gap-4">
-        <AlignerProgressRing current={1} total={total} label={arch} tone="primary" />
-        <div className="flex-1 space-y-3">
-          <div>
-            <Label className="text-xs">Patient</Label>
-            {patient ? (
-              <div className="flex items-center justify-between rounded-md border px-3 py-2 bg-muted/30">
-                <span className="text-sm font-medium">{patient.patient_name}</span>
-                <Button variant="ghost" size="sm" onClick={() => { setPatient(null); setPatientQuery(''); }}>Change</Button>
-              </div>
-            ) : (
-              <>
-                <Input value={patientQuery} onChange={(ev) => setPatientQuery(ev.target.value)} placeholder="Type patient name…" />
-                {matches.length > 0 && (
-                  <div className="mt-1 rounded-md border bg-popover divide-y max-h-40 overflow-auto">
-                    {matches.map((m) => (
-                      <button key={m.id} className="w-full text-left px-3 py-2 hover:bg-accent text-sm"
-                        onClick={() => { setPatient(m); setMatches([]); }}>
-                        {m.patient_name} {m.patient_id_label && <span className="text-xs text-muted-foreground">· {m.patient_id_label}</span>}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        </div>
+  const ArchPanel = ({ label, total, days, setTotal, setDays }: {
+    label: string; total: number; days: number;
+    setTotal: (n: number) => void; setDays: (n: number) => void;
+  }) => (
+    <div className="rounded-md border p-3 space-y-2 bg-muted/20">
+      <div className="flex items-center justify-between">
+        <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{label}</p>
+        <AlignerProgressRing current={1} total={total} label={label.toLowerCase()} tone="primary" />
       </div>
-
-      <Card><CardContent className="p-4 grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div>
-          <Label className="text-xs">Arch</Label>
-          <Select value={arch} onValueChange={(v) => setArch(v as Arch)}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="upper">Upper</SelectItem>
-              <SelectItem value="lower">Lower</SelectItem>
-              <SelectItem value="both">Both</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+      <div className="grid grid-cols-2 gap-2">
         <div>
           <Label className="text-xs">Total aligners</Label>
           <Input type="number" min={1} max={200} value={total} onChange={(ev) => setTotal(Number(ev.target.value) || 0)} />
@@ -153,9 +144,67 @@ export default function AlignerStartWidget({ entities = {}, onDone }: WidgetProp
           <Label className="text-xs">Days per aligner</Label>
           <Input type="number" min={1} max={90} value={days} onChange={(ev) => setDays(Number(ev.target.value) || 0)} />
         </div>
-        <div>
-          <Label className="text-xs">Start date</Label>
-          <Input type="date" value={start} onChange={(ev) => setStart(ev.target.value)} />
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <Label className="text-xs">Patient</Label>
+        {patient ? (
+          <div className="flex items-center justify-between rounded-md border px-3 py-2 bg-muted/30">
+            <span className="text-sm font-medium">{patient.patient_name}</span>
+            <Button variant="ghost" size="sm" onClick={() => { setPatient(null); setPatientQuery(''); }}>Change</Button>
+          </div>
+        ) : (
+          <>
+            <Input value={patientQuery} onChange={(ev) => setPatientQuery(ev.target.value)} placeholder="Type patient name…" />
+            {matches.length > 0 && (
+              <div className="mt-1 rounded-md border bg-popover divide-y max-h-40 overflow-auto">
+                {matches.map((m) => (
+                  <button key={m.id} className="w-full text-left px-3 py-2 hover:bg-accent text-sm"
+                    onClick={() => { setPatient(m); setMatches([]); }}>
+                    {m.patient_name} {m.patient_id_label && <span className="text-xs text-muted-foreground">· {m.patient_id_label}</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      <Card><CardContent className="p-4 space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <Label className="text-xs">Arch(es) to track</Label>
+            <Select value={archMode} onValueChange={(v) => setArchMode(v as ArchMode)}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="upper">Upper only</SelectItem>
+                <SelectItem value="lower">Lower only</SelectItem>
+                <SelectItem value="both">Both (independent)</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-[11px] text-muted-foreground mt-1">
+              Both arches are tracked as separate treatments — each can have its own count and interval.
+            </p>
+          </div>
+          <div>
+            <Label className="text-xs">Start date (both arches)</Label>
+            <Input type="date" value={start} onChange={(ev) => setStart(ev.target.value)} />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {(archMode === 'upper' || archMode === 'both') && (
+            <ArchPanel label="Upper arch" total={upperTotal} days={upperDays}
+              setTotal={setUpperTotal} setDays={setUpperDays} />
+          )}
+          {(archMode === 'lower' || archMode === 'both') && (
+            <ArchPanel label="Lower arch" total={lowerTotal} days={lowerDays}
+              setTotal={setLowerTotal} setDays={setLowerDays} />
+          )}
         </div>
       </CardContent></Card>
 
@@ -165,9 +214,10 @@ export default function AlignerStartWidget({ entities = {}, onDone }: WidgetProp
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div>
             <Label className="text-xs">Primary doctor</Label>
-            <Select value={primaryDoctor} onValueChange={setPrimaryDoctor}>
+            <Select value={primaryDoctor || 'none'} onValueChange={(v) => setPrimaryDoctor(v === 'none' ? '' : v)}>
               <SelectTrigger><SelectValue placeholder="Select doctor" /></SelectTrigger>
               <SelectContent>
+                <SelectItem value="none">— None —</SelectItem>
                 {profiles.map((p) => (
                   <SelectItem key={p.user_id} value={p.user_id}>
                     {p.display_name || p.email || p.user_id.slice(0, 8)}
@@ -229,7 +279,7 @@ export default function AlignerStartWidget({ entities = {}, onDone }: WidgetProp
       </CardContent></Card>
 
       <div className="flex items-center justify-between">
-        <p className="text-xs text-muted-foreground">Projected end date · <span className="font-medium text-foreground">{projectedEnd}</span></p>
+        <p className="text-xs text-muted-foreground">Latest projected end · <span className="font-medium text-foreground">{projectedEnd}</span></p>
         <Button onClick={onSave} disabled={saving || !patient}>
           {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
           Start treatment

@@ -20,10 +20,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import AlignerProgressRing from '@/components/aligner/AlignerProgressRing';
 import { confirmChangeDoctor, getTreatment, listChanges, listActiveTreatments, updateTeam,
-  type AlignerChange, type AlignerTreatment } from '@/services/aligner';
+  adjustSchedule, type AlignerChange, type AlignerTreatment } from '@/services/aligner';
 import { loadAssignableProfiles, type AssigneeOption } from '@/lib/assignee-options';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserScope } from '@/hooks/useUserScope';
+import { useRole } from '@/hooks/useRole';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import type { WidgetProps } from '@/lib/intent-registry';
@@ -35,6 +36,17 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
   const e = entities as Record<string, unknown>;
   const { user } = useAuth();
   const { isAdmin } = useUserScope();
+  const { role, isPatient, isDoctor, isCoordinator } = useRole();
+
+  // Capability matrix
+  const canManageSchedule = isAdmin || isDoctor || isCoordinator || role === 'clinical' as never;
+  const canManageTeam = canManageSchedule;
+  const canSendMessages = !isPatient || true; // patients can also message their team
+  // Patients: confirm current OR backtrack -1 only. No fast-track, no schedule adjust, no team edit.
+  const canConfirmAny = canManageSchedule;
+  const canBacktrack = canManageSchedule || isPatient;
+  const canFastTrack = canManageSchedule;
+  const canPatientConfirm = isPatient;
 
   const [loading, setLoading] = useState(true);
   const [patientName, setPatientName] = useState<string>('');
@@ -46,6 +58,12 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
   const [savingTeam, setSavingTeam] = useState(false);
   const [messageBody, setMessageBody] = useState('');
   const [sending, setSending] = useState(false);
+
+  // Adjust-schedule state
+  const [adjTotal, setAdjTotal] = useState<number>(0);
+  const [adjDays, setAdjDays] = useState<number>(0);
+  const [adjReason, setAdjReason] = useState('');
+  const [adjusting, setAdjusting] = useState(false);
 
   // Per-row action panel
   const [openAction, setOpenAction] = useState<{ n: number; kind: ActionKind } | null>(null);
@@ -95,6 +113,9 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
     setPrimaryDoctor(treatment.primary_doctor_id ?? '');
     setDesigner(treatment.assigned_designer_id ?? '');
     setSecondary(treatment.secondary_user_ids ?? []);
+    setAdjTotal(treatment.total_aligners);
+    setAdjDays(treatment.days_per_aligner);
+    setAdjReason('');
   }, [treatment]);
 
   useEffect(() => {
@@ -266,8 +287,9 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
       <Tabs defaultValue="schedule">
         <TabsList>
           <TabsTrigger value="schedule">Schedule</TabsTrigger>
-          <TabsTrigger value="team">Team</TabsTrigger>
+          {canManageTeam && <TabsTrigger value="team">Team</TabsTrigger>}
           <TabsTrigger value="messages">Messages</TabsTrigger>
+          {canManageSchedule && <TabsTrigger value="adjust">Adjust</TabsTrigger>}
         </TabsList>
 
         {/* SCHEDULE */}
@@ -278,9 +300,14 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
                 const today = new Date().toISOString().slice(0, 10);
                 const overdue = !c.confirmed_at && c.due_date < today;
                 const isCurrent = c.aligner_number === treatment.current_aligner_number;
-                const allowedConfirm = !c.confirmed_at && Math.abs(c.aligner_number - treatment.current_aligner_number) <= 2;
-                const isBackTarget = c.aligner_number === treatment.current_aligner_number - 1;
-                const isForwardTarget = c.aligner_number === treatment.current_aligner_number + 1;
+                // Patients: only confirm CURRENT or backtrack to current-1.
+                const allowedConfirm = !c.confirmed_at && (
+                  canConfirmAny
+                    ? Math.abs(c.aligner_number - treatment.current_aligner_number) <= 2
+                    : (canPatientConfirm && c.aligner_number === treatment.current_aligner_number)
+                );
+                const isBackTarget = c.aligner_number === treatment.current_aligner_number - 1 && canBacktrack;
+                const isForwardTarget = c.aligner_number === treatment.current_aligner_number + 1 && canFastTrack;
                 const rowOpen = openAction?.n === c.aligner_number;
                 return (
                   <li key={c.id} className={isCurrent ? 'bg-accent/40' : ''}>
@@ -299,23 +326,27 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
                         )}
                       </div>
                       <div className="flex items-center gap-1">
-                        <Button size="sm" variant="outline"
-                          disabled={busy === c.aligner_number || !isBackTarget}
-                          onClick={() => openActionPanel(c.aligner_number, 'back')}
-                          title="Backtrack to this aligner">
-                          <ChevronLeft className="h-3.5 w-3.5" />
-                        </Button>
+                        {canBacktrack && (
+                          <Button size="sm" variant="outline"
+                            disabled={busy === c.aligner_number || !isBackTarget}
+                            onClick={() => openActionPanel(c.aligner_number, 'back')}
+                            title="Backtrack to this aligner">
+                            <ChevronLeft className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
                         <Button size="sm" disabled={busy === c.aligner_number || !allowedConfirm}
                           onClick={() => openActionPanel(c.aligner_number, 'confirm')}>
                           {busy === c.aligner_number ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
                           <span className="ml-1 text-xs">Confirm</span>
                         </Button>
-                        <Button size="sm" variant="outline"
-                          disabled={busy === c.aligner_number || !isForwardTarget}
-                          onClick={() => openActionPanel(c.aligner_number, 'forward')}
-                          title="Fast-track to this aligner">
-                          <ChevronRight className="h-3.5 w-3.5" />
-                        </Button>
+                        {canFastTrack && (
+                          <Button size="sm" variant="outline"
+                            disabled={busy === c.aligner_number || !isForwardTarget}
+                            onClick={() => openActionPanel(c.aligner_number, 'forward')}
+                            title="Fast-track to this aligner">
+                            <ChevronRight className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
                       </div>
                     </div>
                     {rowOpen && (
@@ -370,6 +401,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
         </TabsContent>
 
         {/* TEAM */}
+        {canManageTeam && (
         <TabsContent value="team">
           <Card><CardContent className="p-4 space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -431,6 +463,56 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
             </Button>
           </CardContent></Card>
         </TabsContent>
+        )}
+
+        {/* ADJUST SCHEDULE */}
+        {canManageSchedule && (
+        <TabsContent value="adjust">
+          <Card><CardContent className="p-4 space-y-3">
+            <p className="text-xs text-muted-foreground">
+              Change the total number of stages or days per stage mid-treatment. Already-confirmed stages are
+              preserved; future due dates re-baseline from the last confirmed change (or the start date).
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <Label className="text-xs">Total aligners</Label>
+                <Input type="number" min={1} max={200} value={adjTotal}
+                  onChange={(ev) => setAdjTotal(Number(ev.target.value) || 0)} />
+              </div>
+              <div>
+                <Label className="text-xs">Days per aligner</Label>
+                <Input type="number" min={1} max={90} value={adjDays}
+                  onChange={(ev) => setAdjDays(Number(ev.target.value) || 0)} />
+              </div>
+            </div>
+            <div>
+              <Label className="text-xs">Reason (recommended)</Label>
+              <Textarea rows={2} value={adjReason} onChange={(ev) => setAdjReason(ev.target.value)}
+                placeholder="e.g. patient travelling — extending interval to 21 days for next 4 stages" />
+            </div>
+            <div className="flex justify-end">
+              <Button disabled={adjusting || !treatment ||
+                (adjTotal === treatment.total_aligners && adjDays === treatment.days_per_aligner)}
+                onClick={async () => {
+                  if (!treatment) return;
+                  setAdjusting(true);
+                  try {
+                    await adjustSchedule(treatment.id, adjTotal, adjDays, adjReason || undefined);
+                    toast.success('Schedule adjusted');
+                    const [t, fresh] = await Promise.all([getTreatment(treatment.id), listChanges(treatment.id)]);
+                    if (t) setTreatments(treatments.map((x) => (x.id === t.id ? t : x)));
+                    setChanges(fresh);
+                  } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed'); }
+                  finally { setAdjusting(false); }
+                }}>
+                {adjusting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
+                Apply changes
+              </Button>
+            </div>
+          </CardContent></Card>
+        </TabsContent>
+        )}
+
 
         {/* MESSAGES */}
         <TabsContent value="messages">

@@ -2454,6 +2454,15 @@ export type Database = {
       }
     }
     Functions: {
+      adjust_aligner_schedule: {
+        Args: {
+          _new_days: number
+          _new_total: number
+          _reason?: string
+          _treatment_id: string
+        }
+        Returns: undefined
+      }
       can_access_job: {
         Args: { _job_id: string; _user_id: string }
         Returns: boolean

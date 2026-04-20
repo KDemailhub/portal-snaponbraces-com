@@ -303,6 +303,24 @@ export default function CRMHub() {
     <div className="min-h-screen bg-background">
       <Header title="CRM Hub" />
       <main className="container mx-auto px-4 py-6">
+        <div className="flex justify-end mb-3">
+          <Button size="sm" variant="outline" onClick={async () => {
+            try {
+              const { data, error } = await supabase.functions.invoke('seed-demo-users');
+              if (error) throw error;
+              const created = (data?.results ?? []).filter((r: { status: string }) => r.status !== 'error').length;
+              toast.success(`Demo users ready (${created}/9)`, {
+                description: `Password for all: ${data?.password ?? 'Demo@2024!'} · emails: *.demo@kdx.test`,
+                duration: 12000,
+              });
+              fetchEntities();
+            } catch (err) {
+              toast.error(err instanceof Error ? err.message : 'Seed failed');
+            }
+          }}>
+            <Users className="h-3.5 w-3.5 mr-1.5" /> Seed demo users (all roles)
+          </Button>
+        </div>
         <div className="flex gap-4 h-[calc(100vh-140px)]">
           {/* Left panel: Entity list */}
           <div className="w-80 shrink-0 flex flex-col border rounded-lg bg-card">
