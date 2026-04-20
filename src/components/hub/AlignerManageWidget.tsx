@@ -205,19 +205,32 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
 
   const openActionPanel = (n: number, kind: ActionKind) => {
     setOpenAction({ n, kind });
-    setActionDate(new Date().toISOString().slice(0, 10));
+    if (kind === 'adjust') {
+      // Default to the stage's existing due date so the user only changes what they intend to change.
+      const row = changes.find((c) => c.aligner_number === n);
+      setActionDate(row?.due_date ?? new Date().toISOString().slice(0, 10));
+    } else {
+      setActionDate(new Date().toISOString().slice(0, 10));
+    }
     setActionNote('');
     setActionFile(null);
   };
 
   const submitAction = async () => {
     if (!treatment || !openAction) return;
-    const { n } = openAction;
+    const { n, kind } = openAction;
+
+    // Manual adjust requires a reason — it's a clinical decision and must be auditable in chat.
+    if (kind === 'adjust' && !actionNote.trim()) {
+      toast.error('A reason is required when adjusting a stage date');
+      return;
+    }
+
     setBusy(n);
     try {
-      // 1. Optional attachment upload to assets bucket
+      // 1. Optional attachment upload to assets bucket (skipped for adjust — adjust is a date-only edit)
       let photoUrl: string | null = null;
-      if (actionFile) {
+      if (actionFile && kind !== 'adjust') {
         const path = `aligners/${treatment.id}/${n}-${Date.now()}-${actionFile.name}`;
         const { error: upErr } = await supabase.storage.from('case-files').upload(path, actionFile, { upsert: false });
         if (upErr) throw upErr;
@@ -228,31 +241,58 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
           tags: ['aligner', `aligner-${n}`], related_id: treatment.id,
         } as never);
       }
-      // 2. Re-baseline series via existing RPC
-      await confirmChangeDoctor(treatment.id, n, actionDate);
-      // 3. Patch the change row with note + photo
-      if (actionNote || photoUrl) {
-        const patch: Record<string, string | null> = {};
-        if (actionNote) patch.notes = actionNote;
-        if (photoUrl) patch.photo_url = photoUrl;
-        await supabase.from('aligner_changes').update(patch as never)
-          .eq('treatment_id', treatment.id).eq('aligner_number', n);
+
+      // 2. Apply the action
+      if (kind === 'adjust') {
+        // Manual date shift — does NOT confirm the stage. Future stages slide by the same delta.
+        await adjustDueDate(treatment.id, n, actionDate, actionNote.trim());
+      } else {
+        // Confirm / Backtrack / Fast-track — re-baseline series via existing RPC
+        await confirmChangeDoctor(treatment.id, n, actionDate);
+        // Patch the change row with note + photo
+        if (actionNote || photoUrl) {
+          const patch: Record<string, string | null> = {};
+          if (actionNote) patch.notes = actionNote;
+          if (photoUrl) patch.photo_url = photoUrl;
+          await supabase.from('aligner_changes').update(patch as never)
+            .eq('treatment_id', treatment.id).eq('aligner_number', n);
+        }
       }
-      // 4. Notify the team about the change
+
+      // 3. Post the reason / note to the patient's chat history so the team sees the rationale.
+      const archLabel = ARCH_LABEL[treatment.arch] ?? treatment.arch;
+      const verb = kind === 'back' ? 'Backtracked' : kind === 'forward' ? 'Fast-tracked' : kind === 'adjust' ? 'Adjusted' : 'Confirmed';
       const recipients = Array.from(new Set([
         treatment.primary_doctor_id, treatment.assigned_designer_id, ...(treatment.secondary_user_ids ?? []),
       ].filter((x): x is string => !!x && x !== user?.id)));
+
+      const chatSubject = `${archLabel} · Aligner #${n} ${verb.toLowerCase()}`;
+      const chatBody = kind === 'adjust'
+        ? `Stage #${n} due date moved to ${actionDate}. Reason: ${actionNote.trim()}`
+        : `${verb} on ${actionDate}${actionNote ? ` — ${actionNote}` : ''}`;
+
+      // Always log to patient chat hub so it's discoverable in the timeline
+      await supabase.from('communications').insert({
+        sender_id: user?.id ?? '', sender_name: user?.email ?? 'User',
+        case_id: treatment.patient_id,
+        subject: chatSubject, message: chatBody, content: chatBody,
+        recipient_ids: recipients,
+        related_id: treatment.id, related_type: 'aligner_treatment',
+        type: 'internal',
+      } as never);
+
+      // 4. Notify the team
       if (recipients.length) {
         await supabase.from('notifications').insert(
           recipients.map((uid) => ({
             user_id: uid,
-            title: `${patientName || 'Patient'}: aligner #${n} ${openAction.kind === 'back' ? 'backtracked' : openAction.kind === 'forward' ? 'fast-tracked' : 'confirmed'}`,
-            body: actionNote || `Confirmed on ${actionDate}`,
+            title: `${patientName || 'Patient'}: aligner #${n} ${verb.toLowerCase()}`,
+            body: chatBody,
             link: `/patients/${treatment.patient_id}?tab=aligners`,
           })) as never
         );
       }
-      toast.success(`Aligner #${n} updated`);
+      toast.success(`Aligner #${n} ${verb.toLowerCase()}`);
       setOpenAction(null);
       const fresh = await listChanges(treatment.id);
       setChanges(fresh);
