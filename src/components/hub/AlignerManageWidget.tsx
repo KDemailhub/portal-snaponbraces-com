@@ -10,7 +10,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Loader2, CheckCircle2, ChevronLeft, ChevronRight, MessageSquare, Save, Paperclip, X as XIcon, FileText, RefreshCw, Archive, Link2, Image as ImageIcon, ExternalLink, CalendarCog } from 'lucide-react';
+import { Loader2, CheckCircle2, ChevronLeft, ChevronRight, MessageSquare, Save, Paperclip, X as XIcon, FileText, RefreshCw, Archive, Link2, Image as ImageIcon, ExternalLink, CalendarCog, PauseCircle, PlayCircle, Ban } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent } from '@/components/ui/card';
@@ -23,7 +23,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import AlignerProgressRing from '@/components/aligner/AlignerProgressRing';
 import { confirmChangeDoctor, getTreatment, listChanges, listActiveTreatments, listAllTreatments, updateTeam,
   adjustSchedule, adjustDueDate, supersedeTreatment, latestPlanForPatient, linkPlanToTreatment, listPlansForPatient, listTreatmentAssets,
+  pauseTreatment, resumeTreatment, cancelTreatment,
   type AlignerChange, type AlignerTreatment } from '@/services/aligner';
+import ReasonDialog from '@/components/ReasonDialog';
+import { logStateChange } from '@/lib/state-change';
 import { loadAssignableProfiles, type AssigneeOption } from '@/lib/assignee-options';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserScope } from '@/hooks/useUserScope';
@@ -93,6 +96,9 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
   const [refinePlanId, setRefinePlanId] = useState<string | null>(null);
   const [refinePlanName, setRefinePlanName] = useState<string | null>(null);
   const [refining, setRefining] = useState(false);
+
+  // Lifecycle action (pause/resume/cancel) — opens shared ReasonDialog
+  const [lifecycleAction, setLifecycleAction] = useState<'pause' | 'resume' | 'cancel' | null>(null);
 
   // Plan link / change dialog
   const [planDialogOpen, setPlanDialogOpen] = useState(false);
@@ -512,11 +518,28 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
               Started {treatment.start_date} · {treatment.current_aligner_number} of {treatment.total_aligners}
             </p>
           </div>
-          {canRefine && (
-            <Button size="sm" variant="outline" onClick={openRefineDialog} title="End this series and start a refinement">
-              <RefreshCw className="h-3.5 w-3.5 mr-1" /> Start refinement
-            </Button>
-          )}
+          <div className="flex items-center gap-1 flex-wrap">
+            {canManageSchedule && treatment.status === 'active' && (
+              <Button size="sm" variant="outline" onClick={() => setLifecycleAction('pause')} title="Pause this treatment (requires reason)">
+                <PauseCircle className="h-3.5 w-3.5 mr-1" /> Pause
+              </Button>
+            )}
+            {canManageSchedule && treatment.status === 'paused' && (
+              <Button size="sm" variant="outline" onClick={() => setLifecycleAction('resume')} title="Resume this treatment (requires reason)">
+                <PlayCircle className="h-3.5 w-3.5 mr-1" /> Resume
+              </Button>
+            )}
+            {canManageSchedule && (treatment.status === 'active' || treatment.status === 'paused') && (
+              <Button size="sm" variant="outline" className="text-destructive border-destructive/30 hover:bg-destructive/10" onClick={() => setLifecycleAction('cancel')} title="Cancel this treatment (requires reason)">
+                <Ban className="h-3.5 w-3.5 mr-1" /> Cancel
+              </Button>
+            )}
+            {canRefine && (
+              <Button size="sm" variant="outline" onClick={openRefineDialog} title="End this series and start a refinement">
+                <RefreshCw className="h-3.5 w-3.5 mr-1" /> Start refinement
+              </Button>
+            )}
+          </div>
         </div>
       </div>
 

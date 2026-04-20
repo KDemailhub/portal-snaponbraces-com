@@ -278,6 +278,10 @@ export async function resumeTreatment(treatment_id: string) {
   const { error } = await supabase.from('aligner_treatments').update({ status: 'active' } as never).eq('id', treatment_id);
   if (error) throw error;
 }
+export async function cancelTreatment(treatment_id: string) {
+  const { error } = await supabase.from('aligner_treatments').update({ status: 'cancelled' } as never).eq('id', treatment_id);
+  if (error) throw error;
+}
 
 /**
  * Supersede a treatment: end the current one and start a fresh refinement series
