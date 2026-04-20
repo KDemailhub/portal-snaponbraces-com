@@ -175,6 +175,7 @@ Deno.serve(async (req) => {
         ref_table: 'user_capacity',
         ref_id: assignee,
         role_scope: 'production',
+        assignee_user_id: assignee,
         agent_run_id: runId,
       });
       summary.capacity_alerts++;
