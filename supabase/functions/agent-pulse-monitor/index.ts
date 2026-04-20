@@ -84,12 +84,13 @@ Deno.serve(async (req) => {
       .neq('status', 'paid');
 
     for (const inv of invs ?? []) {
-      const refKey = `overdue:${inv.id}`;
       const { data: existingAlert } = await admin.from('agent_alerts')
         .select('id').eq('ref_table', 'invoices').eq('ref_id', inv.id)
         .eq('alert_type', 'overdue_invoice').eq('status', 'open').limit(1);
       if (existingAlert && existingAlert.length) continue;
 
+      // Route to the invoice's owner if available; else broad accounts scope.
+      const assignee = inv.primary_user_id ?? inv.user_id ?? null;
       await admin.from('agent_alerts').insert({
         alert_type: 'overdue_invoice',
         severity: 'warning',
@@ -97,9 +98,52 @@ Deno.serve(async (req) => {
         ref_table: 'invoices',
         ref_id: inv.id,
         role_scope: 'accounts',
+        assignee_user_id: assignee,
         agent_run_id: runId,
       });
       summary.overdue_invoice_alerts++;
+    }
+
+    // 2b. Aligner due / overdue routed to the tagged treatment team
+    const { data: dueChanges } = await admin
+      .from('aligner_changes')
+      .select('id, treatment_id, aligner_number, due_date, confirmed_at, overdue_alert_sent_at')
+      .is('confirmed_at', null)
+      .lte('due_date', today.slice(0, 10));
+
+    for (const ch of dueChanges ?? []) {
+      if (ch.overdue_alert_sent_at) continue;
+      const { data: tr } = await admin.from('aligner_treatments')
+        .select('id, patient_id, primary_doctor_id, secondary_user_ids, assigned_designer_id, notify_doctor')
+        .eq('id', ch.treatment_id).maybeSingle();
+      if (!tr || tr.notify_doctor === false) continue;
+
+      const { data: pat } = await admin.from('patients').select('patient_name').eq('id', tr.patient_id).maybeSingle();
+      const recipients = new Set<string>();
+      if (tr.primary_doctor_id) recipients.add(tr.primary_doctor_id);
+      if (tr.assigned_designer_id) recipients.add(tr.assigned_designer_id);
+      if (Array.isArray(tr.secondary_user_ids)) tr.secondary_user_ids.forEach((u: any) => typeof u === 'string' && recipients.add(u));
+
+      const link = `/command?aligner=${tr.id}`;
+      const summaryText = `Aligner #${ch.aligner_number} for ${pat?.patient_name ?? 'patient'} is due (${ch.due_date}).`;
+
+      for (const uid of recipients) {
+        await admin.from('notifications').insert({
+          user_id: uid, title: 'Aligner change due', body: summaryText, link,
+        });
+      }
+
+      // One alert routed at the primary doctor (or first available)
+      const primary = tr.primary_doctor_id ?? Array.from(recipients)[0] ?? null;
+      if (primary) {
+        await admin.from('agent_alerts').insert({
+          alert_type: 'aligner_due', severity: 'warning',
+          summary: summaryText, ref_table: 'aligner_changes', ref_id: ch.id,
+          role_scope: 'doctor', assignee_user_id: primary, agent_run_id: runId,
+        });
+      }
+
+      await admin.from('aligner_changes').update({ overdue_alert_sent_at: new Date().toISOString() }).eq('id', ch.id);
     }
 
     // 3. Production capacity overload per technician/designer
