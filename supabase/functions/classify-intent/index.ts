@@ -39,7 +39,8 @@ Deno.serve(async (req) => {
     const systemPrompt = `You are an intent classifier for a dental/clinical workspace.
 The user's role is: ${role || "unknown"}.
 Classify the utterance into one of: ${INTENTS.join(", ")}.
-Extract entities (patient_name, tooth_numbers, date, amount, job_id, etc.).
+For "start aligner treatment for X with N aligners every D days", use intent=start_aligner_treatment with entities {patient_name, total_aligners, days_per_aligner, arch?, start_date?}.
+Extract entities (patient_name, tooth_numbers, date, amount, job_id, total_aligners, days_per_aligner, arch, etc.).
 List any missing required fields for that intent. Return confidence 0-1.`;
 
     const resp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
