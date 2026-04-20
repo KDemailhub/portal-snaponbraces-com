@@ -1001,6 +1001,43 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Lifecycle reason dialog — pause/resume/cancel all require an actor-tagged reason
+          which is logged to the patient timeline + audit + team notifications via log_state_change. */}
+      <ReasonDialog
+        open={!!lifecycleAction}
+        onOpenChange={(v) => { if (!v) setLifecycleAction(null); }}
+        title={lifecycleAction === 'pause' ? 'Pause aligner treatment'
+          : lifecycleAction === 'resume' ? 'Resume aligner treatment'
+          : 'Cancel aligner treatment'}
+        description="The reason will appear in the patient's timeline and notify the assigned team."
+        presetReasons={lifecycleAction === 'pause'
+          ? ['Patient travel', 'Fit issue', 'Awaiting refinement', 'Hygiene concern', 'Patient request']
+          : lifecycleAction === 'resume'
+          ? ['Patient returned', 'Issue resolved', 'Refinement received']
+          : ['Patient discontinued', 'Treatment failed', 'Switched to refinement', 'Clinical decision']}
+        confirmLabel={lifecycleAction === 'cancel' ? 'Cancel treatment' : lifecycleAction === 'pause' ? 'Pause' : 'Resume'}
+        destructive={lifecycleAction === 'cancel'}
+        onConfirm={async (reason) => {
+          if (!treatment || !lifecycleAction) return;
+          const oldStatus = treatment.status;
+          const newStatus = lifecycleAction === 'pause' ? 'paused' : lifecycleAction === 'resume' ? 'active' : 'cancelled';
+          if (lifecycleAction === 'pause') await pauseTreatment(treatment.id);
+          else if (lifecycleAction === 'resume') await resumeTreatment(treatment.id);
+          else await cancelTreatment(treatment.id);
+          const recipients = [treatment.primary_doctor_id, treatment.assigned_designer_id, ...(treatment.secondary_user_ids ?? [])]
+            .filter((x): x is string => !!x && x !== user?.id);
+          await logStateChange({
+            entity_type: 'aligner_treatment', entity_id: treatment.id, patient_id: treatment.patient_id,
+            action: lifecycleAction === 'pause' ? 'Paused' : lifecycleAction === 'resume' ? 'Resumed' : 'Cancelled',
+            reason, old_value: oldStatus, new_value: newStatus, recipients,
+            link: `/patient/${treatment.patient_id}?tab=aligners`,
+          });
+          toast.success(`Treatment ${newStatus}`);
+          const fresh = await listAllTreatments(treatment.patient_id);
+          setAllTreatments(fresh);
+        }}
+      />
     </div>
   );
 }
