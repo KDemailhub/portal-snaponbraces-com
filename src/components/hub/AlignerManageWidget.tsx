@@ -401,7 +401,117 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
         </TabsContent>
 
         {/* TEAM */}
+        {canManageTeam && (
         <TabsContent value="team">
+          <Card><CardContent className="p-4 space-y-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <Label className="text-xs">Primary doctor</Label>
+                <Select value={primaryDoctor || 'none'} onValueChange={(v) => setPrimaryDoctor(v === 'none' ? '' : v)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">— none —</SelectItem>
+                    {profiles.map((p) => (
+                      <SelectItem key={p.user_id} value={p.user_id}>{p.display_name || p.email || p.user_id.slice(0, 8)}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label className="text-xs">Assigned designer</Label>
+                <Select value={designer || 'none'} onValueChange={(v) => setDesigner(v === 'none' ? '' : v)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">— none —</SelectItem>
+                    {profiles.map((p) => (
+                      <SelectItem key={p.user_id} value={p.user_id}>{p.display_name || p.email || p.user_id.slice(0, 8)}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div>
+              <Label className="text-xs">Secondary team</Label>
+              <Select
+                value="__add__"
+                onValueChange={(v) => {
+                  if (v && v !== '__add__' && !secondary.includes(v)) setSecondary([...secondary, v]);
+                }}
+              >
+                <SelectTrigger><SelectValue placeholder="Add team member" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__add__" disabled>Pick someone…</SelectItem>
+                  {profiles.filter((p) => p.user_id !== primaryDoctor && !secondary.includes(p.user_id)).map((p) => (
+                    <SelectItem key={p.user_id} value={p.user_id}>{p.display_name || p.email || p.user_id.slice(0, 8)}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {secondary.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {secondary.map((id) => (
+                    <Badge key={id} variant="secondary" className="gap-1">
+                      {profileLabel(id)}
+                      <button onClick={() => setSecondary(secondary.filter((x) => x !== id))}>×</button>
+                    </Badge>
+                  ))}
+                </div>
+              )}
+            </div>
+            <Button onClick={onSaveTeam} disabled={savingTeam}>
+              {savingTeam ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
+              Save team
+            </Button>
+          </CardContent></Card>
+        </TabsContent>
+        )}
+
+        {/* ADJUST SCHEDULE */}
+        {canManageSchedule && (
+        <TabsContent value="adjust">
+          <Card><CardContent className="p-4 space-y-3">
+            <p className="text-xs text-muted-foreground">
+              Change the total number of stages or days per stage mid-treatment. Already-confirmed stages are
+              preserved; future due dates re-baseline from the last confirmed change (or the start date).
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <Label className="text-xs">Total aligners</Label>
+                <Input type="number" min={1} max={200} value={adjTotal}
+                  onChange={(ev) => setAdjTotal(Number(ev.target.value) || 0)} />
+              </div>
+              <div>
+                <Label className="text-xs">Days per aligner</Label>
+                <Input type="number" min={1} max={90} value={adjDays}
+                  onChange={(ev) => setAdjDays(Number(ev.target.value) || 0)} />
+              </div>
+            </div>
+            <div>
+              <Label className="text-xs">Reason (recommended)</Label>
+              <Textarea rows={2} value={adjReason} onChange={(ev) => setAdjReason(ev.target.value)}
+                placeholder="e.g. patient travelling — extending interval to 21 days for next 4 stages" />
+            </div>
+            <div className="flex justify-end">
+              <Button disabled={adjusting || !treatment ||
+                (adjTotal === treatment.total_aligners && adjDays === treatment.days_per_aligner)}
+                onClick={async () => {
+                  if (!treatment) return;
+                  setAdjusting(true);
+                  try {
+                    await adjustSchedule(treatment.id, adjTotal, adjDays, adjReason || undefined);
+                    toast.success('Schedule adjusted');
+                    const [t, fresh] = await Promise.all([getTreatment(treatment.id), listChanges(treatment.id)]);
+                    if (t) setTreatments(treatments.map((x) => (x.id === t.id ? t : x)));
+                    setChanges(fresh);
+                  } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed'); }
+                  finally { setAdjusting(false); }
+                }}>
+                {adjusting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
+                Apply changes
+              </Button>
+            </div>
+          </CardContent></Card>
+        </TabsContent>
+        )}
           <Card><CardContent className="p-4 space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
