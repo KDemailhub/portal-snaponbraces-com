@@ -40,11 +40,13 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
   const { user } = useAuth();
   const { isAdmin } = useUserScope();
   const { role, isPatient, isDoctor, isCoordinator } = useRole();
+  const navigate = useNavigate();
 
   // Capability matrix
   const canManageSchedule = isAdmin || isDoctor || isCoordinator || role === 'clinical' as never;
   const canManageTeam = canManageSchedule;
-  const canSendMessages = !isPatient || true; // patients can also message their team
+  const canSendMessages = true; // patients and team can both message
+  const canRefine = canManageSchedule;
   // Patients: confirm current OR backtrack -1 only. No fast-track, no schedule adjust, no team edit.
   const canConfirmAny = canManageSchedule;
   const canBacktrack = canManageSchedule || isPatient;
