@@ -108,6 +108,7 @@ export default function Header({ title, children, leftActions }: HeaderProps) {
 
           <span className="text-xs text-muted-foreground hidden md:block">{user?.email}</span>
           <ThemeToggle />
+          <RoleSwitcher />
           <NotificationBell />
           <Button variant="ghost" size="icon" onClick={() => navigate('/profile')} title="Profile">
             <User className="w-4 h-4" />
