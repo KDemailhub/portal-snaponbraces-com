@@ -19,18 +19,25 @@ const EMAIL_TEMPLATE_MAP: Record<string, string> = {
   new_message: 'new-message',
   welcome_user: 'welcome-user',
   appointment_requested: 'notification-test',
-  appointment_confirmed: 'notification-test',
-  appointment_rejected: 'notification-test',
+  appointment_confirmed: 'appointment-confirmed',
+  appointment_rejected: 'appointment-rejected',
   kiosk_check_in: 'notification-test',
+  aligner_change_confirmed: 'aligner-change-confirmed',
+  aligner_change_backtracked: 'aligner-change-backtracked',
+  aligner_change_fasttracked: 'aligner-change-fasttracked',
+  progress_photo_uploaded: 'progress-photo-uploaded',
 };
 
 /**
  * Send notification to a specific user, or to all users linked to a patient/project.
  * Also triggers email if the template has is_email_enabled.
+ *
+ * If a patientId is provided AND no patient-role auth user is yet linked, the patient's
+ * demographic email (patients.contact_email) is also emailed directly so that they are
+ * notified before they sign up.
  */
 export async function sendNotification({ userId, eventType, placeholders, link, patientId }: NotificationParams) {
   try {
-    // Fetch template
     const { data: templates } = await supabase
       .from('notification_templates')
       .select('*')
@@ -54,52 +61,52 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
         const regex = new RegExp(`{{${key}}}`, 'g');
         result = result.replace(regex, value || '');
       });
-      return result;
+      // Strip any unresolved placeholders so output is clean
+      return result.replace(/\{\{[a-z_]+\}\}/gi, '').trim();
     };
 
-    // Determine recipients
     const recipientIds: string[] = [];
+    let patientEmail: string | null = null;
+    let patientName: string | null = null;
+    let patientHasAuthUser = false;
 
-    if (userId) {
-      recipientIds.push(userId);
-    }
+    if (userId) recipientIds.push(userId);
 
-    // If patientId provided, also notify all linked users (including patient-role users)
     if (patientId) {
       const { data: patient } = await supabase
         .from('patients')
-        .select('user_id, primary_user_id, secondary_user_id')
+        .select('user_id, primary_user_id, secondary_user_id, contact_email, patient_name')
         .eq('id', patientId)
         .maybeSingle();
 
       if (patient) {
+        patientEmail = patient.contact_email ?? null;
+        patientName = patient.patient_name ?? null;
         [patient.user_id, patient.primary_user_id, patient.secondary_user_id]
           .filter((id): id is string => !!id && !recipientIds.includes(id))
           .forEach(id => recipientIds.push(id));
       }
 
-      // Also notify patient-role users linked via user_assignments
       const { data: patientAssignments } = await supabase
         .from('user_assignments')
         .select('user_id')
         .eq('assignment_type', 'patient')
         .eq('assignment_value', patientId);
 
-      if (patientAssignments) {
+      if (patientAssignments && patientAssignments.length > 0) {
+        patientHasAuthUser = true;
         patientAssignments
           .filter(a => !recipientIds.includes(a.user_id))
           .forEach(a => recipientIds.push(a.user_id));
       }
     }
 
-    // Deduplicate
     const uniqueRecipients = [...new Set(recipientIds)];
+    const title = applyPlaceholders(titleTemplate);
+    const body = applyPlaceholders(bodyTemplate);
 
-    // Send in-app notification to each recipient
+    // 1. In-app + email per resolved recipient
     for (const recipientId of uniqueRecipients) {
-      const title = applyPlaceholders(titleTemplate);
-      const body = applyPlaceholders(bodyTemplate);
-
       await supabase.from('notifications').insert({
         user_id: recipientId,
         title,
@@ -108,7 +115,6 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
         link: link || '',
       });
 
-      // If email enabled, also send transactional email
       if (isEmailEnabled) {
         try {
           const { data: profile } = await supabase
@@ -118,9 +124,7 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
             .maybeSingle();
 
           if (profile?.email) {
-            // Use event-specific template if available, fall back to notification-test
             const templateName = EMAIL_TEMPLATE_MAP[eventType] || 'notification-test';
-            
             await supabase.functions.invoke('send-transactional-email', {
               body: {
                 templateName,
@@ -132,15 +136,40 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
                   event_type: eventType,
                   recipient_name: profile.display_name || '',
                   link: link || '',
+                  patient_name: patientName || placeholders.patient_name || '',
                   ...placeholders,
                 },
               },
             });
           }
         } catch {
-          // Email send failure shouldn't block notification
           console.warn('Email notification failed for', recipientId);
         }
+      }
+    }
+
+    // 2. Demographic-email fallback — patient has no linked auth user yet but we have an email
+    if (isEmailEnabled && patientId && !patientHasAuthUser && patientEmail) {
+      try {
+        const templateName = EMAIL_TEMPLATE_MAP[eventType] || 'notification-test';
+        await supabase.functions.invoke('send-transactional-email', {
+          body: {
+            templateName,
+            recipientEmail: patientEmail,
+            idempotencyKey: `notif-demographic-${eventType}-${patientId}-${Date.now()}`,
+            templateData: {
+              title,
+              body,
+              event_type: eventType,
+              recipient_name: patientName || '',
+              link: link || '',
+              patient_name: patientName || '',
+              ...placeholders,
+            },
+          },
+        });
+      } catch {
+        console.warn('Demographic email failed for patient', patientId);
       }
     }
   } catch (error) {
