@@ -31,14 +31,23 @@ export function useProactiveNudge(roleScope?: string): { nudge: Nudge | null; ch
     let cancelled = false;
 
     const fetchTop = async () => {
+      const { data: u } = await supabase.auth.getUser();
+      const uid = u?.user?.id ?? null;
       let q = supabase
         .from('agent_alerts')
-        .select('id, alert_type, severity, summary, ref_table, ref_id, role_scope')
+        .select('id, alert_type, severity, summary, ref_table, ref_id, role_scope, assignee_user_id')
         .eq('status', 'open')
         .order('severity', { ascending: false })
         .order('created_at', { ascending: false })
         .limit(1);
-      if (roleScope) q = q.or(`role_scope.is.null,role_scope.eq.${roleScope}`);
+      // Prefer alerts targeted at this user; fall back to role-scoped or unscoped.
+      if (uid && roleScope) {
+        q = q.or(`assignee_user_id.eq.${uid},and(assignee_user_id.is.null,or(role_scope.is.null,role_scope.eq.${roleScope}))`);
+      } else if (uid) {
+        q = q.or(`assignee_user_id.eq.${uid},assignee_user_id.is.null`);
+      } else if (roleScope) {
+        q = q.or(`role_scope.is.null,role_scope.eq.${roleScope}`);
+      }
       const { data } = await q;
       if (!cancelled) setNudge((data?.[0] as Nudge) ?? null);
     };
