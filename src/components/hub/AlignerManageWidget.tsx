@@ -649,6 +649,57 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
           </CardContent></Card>
         </TabsContent>
       </Tabs>
+
+      {/* Refinement dialog */}
+      <Dialog open={refineOpen} onOpenChange={setRefineOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Start refinement · {ARCH_LABEL[treatment.arch] ?? treatment.arch}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <p className="text-xs text-muted-foreground">
+              The current series will be marked <strong>superseded</strong> and a fresh series will start today
+              for the same arch. Confirmed stages on the old series remain in history.
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label className="text-xs">New total stages</Label>
+                <Input type="number" min={1} max={200} value={refineTotal}
+                  onChange={(ev) => setRefineTotal(Number(ev.target.value) || 0)} />
+              </div>
+              <div>
+                <Label className="text-xs">Days per aligner</Label>
+                <Input type="number" min={1} max={90} value={refineDays}
+                  onChange={(ev) => setRefineDays(Number(ev.target.value) || 0)} />
+              </div>
+            </div>
+            <div>
+              <Label className="text-xs">Reason</Label>
+              <Select value={refineReason} onValueChange={setRefineReason}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="refinement">Refinement</SelectItem>
+                  <SelectItem value="replan">Re-plan</SelectItem>
+                  <SelectItem value="mid-course correction">Mid-course correction</SelectItem>
+                  <SelectItem value="fit issue">Fit issue / restart</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {refinePlanName && (
+              <p className="text-xs text-muted-foreground">
+                Linked plan: <strong>{refinePlanName}</strong>
+              </p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setRefineOpen(false)} disabled={refining}>Cancel</Button>
+            <Button onClick={submitRefinement} disabled={refining}>
+              {refining ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <RefreshCw className="h-4 w-4 mr-2" />}
+              Start refinement
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
