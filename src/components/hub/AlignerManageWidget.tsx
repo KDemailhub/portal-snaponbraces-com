@@ -10,7 +10,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Loader2, CheckCircle2, ChevronLeft, ChevronRight, MessageSquare, Save, Paperclip, X as XIcon, FileText, RefreshCw, Archive, Link2, Image as ImageIcon, ExternalLink } from 'lucide-react';
+import { Loader2, CheckCircle2, ChevronLeft, ChevronRight, MessageSquare, Save, Paperclip, X as XIcon, FileText, RefreshCw, Archive, Link2, Image as ImageIcon, ExternalLink, CalendarCog } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent } from '@/components/ui/card';
@@ -22,7 +22,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import AlignerProgressRing from '@/components/aligner/AlignerProgressRing';
 import { confirmChangeDoctor, getTreatment, listChanges, listActiveTreatments, listAllTreatments, updateTeam,
-  adjustSchedule, supersedeTreatment, latestPlanForPatient, linkPlanToTreatment, listPlansForPatient, listTreatmentAssets,
+  adjustSchedule, adjustDueDate, supersedeTreatment, latestPlanForPatient, linkPlanToTreatment, listPlansForPatient, listTreatmentAssets,
   type AlignerChange, type AlignerTreatment } from '@/services/aligner';
 import { loadAssignableProfiles, type AssigneeOption } from '@/lib/assignee-options';
 import { useAuth } from '@/hooks/useAuth';
@@ -32,7 +32,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import type { WidgetProps } from '@/lib/intent-registry';
 
-type ActionKind = 'confirm' | 'back' | 'forward';
+type ActionKind = 'confirm' | 'back' | 'forward' | 'adjust';
 const ARCH_LABEL: Record<string, string> = { upper: 'Upper arch', lower: 'Lower arch', both: 'Both arches' };
 
 export default function AlignerManageWidget({ entities = {}, onDone }: WidgetProps) {
