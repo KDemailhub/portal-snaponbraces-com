@@ -444,12 +444,23 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
               <Badge variant="outline">{treatment.status}</Badge>
               <Badge variant="secondary">{ARCH_LABEL[treatment.arch] ?? treatment.arch}</Badge>
               <Badge variant="secondary">Every {treatment.days_per_aligner}d</Badge>
-              {planName && (
+              {planName ? (
                 <Badge variant="outline" className="cursor-pointer gap-1 hover:bg-accent"
-                  onClick={() => treatment.plan_id && navigate(`/plans/${treatment.plan_id}`)}
+                  onClick={() => treatment.plan_id && navigate(`/patients/${treatment.patient_id}?tab=plans&plan=${treatment.plan_id}`)}
                   title="Open source plan">
                   <FileText className="h-3 w-3" /> Plan: {planName}
                 </Badge>
+              ) : (
+                canManageSchedule && (
+                  <Badge variant="outline" className="cursor-pointer gap-1 hover:bg-accent border-dashed"
+                    onClick={() => setPlanDialogOpen(true)} title="Link a workbench plan">
+                    <Link2 className="h-3 w-3" /> Link plan
+                  </Badge>
+                )
+              )}
+              {planName && canManageSchedule && (
+                <Button size="sm" variant="ghost" className="h-5 px-1 text-[10px]"
+                  onClick={() => setPlanDialogOpen(true)}>Change</Button>
               )}
               {refinementCount > 0 && (
                 <Badge variant="outline">Refinement #{refinementCount + 1}</Badge>
