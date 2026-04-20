@@ -66,6 +66,7 @@ const CaseGraph = lazy(() => import("./pages/CaseGraph"));
 const CommandCenter = lazy(() => import("./pages/CommandCenter"));
 const CommandHub = lazy(() => import("./pages/CommandHub"));
 const AgentIngest = lazy(() => import("./pages/AgentIngest"));
+const AlignerConfirm = lazy(() => import("./pages/AlignerConfirm"));
 
 // Single shared QueryClient with sensible defaults: dedupe identical requests,
 // keep data fresh for 30s, retain in cache for 5 min, no aggressive refetching.
@@ -135,6 +136,7 @@ const App = () => (
                     <Route path="/unsubscribe" element={<Unsubscribe />} />
                     <Route path="/email-unsubscribe" element={<EmailUnsubscribe />} />
                     <Route path="/admin-activate" element={<AdminActivate />} />
+                    <Route path="/aligner-confirm" element={<AlignerConfirm />} />
                     <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
                       <Route index element={<Index />} />
                       <Route path="patient/:id" element={<PatientDetail />} />

@@ -26,6 +26,7 @@ export default function Layout() {
       {user && (
         <Suspense fallback={null}>
           <CommandPalette />
+          <MiniHubPill />
         </Suspense>
       )}
     </div>
