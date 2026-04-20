@@ -290,9 +290,14 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
                 const today = new Date().toISOString().slice(0, 10);
                 const overdue = !c.confirmed_at && c.due_date < today;
                 const isCurrent = c.aligner_number === treatment.current_aligner_number;
-                const allowedConfirm = !c.confirmed_at && Math.abs(c.aligner_number - treatment.current_aligner_number) <= 2;
-                const isBackTarget = c.aligner_number === treatment.current_aligner_number - 1;
-                const isForwardTarget = c.aligner_number === treatment.current_aligner_number + 1;
+                // Patients: only confirm CURRENT or backtrack to current-1.
+                const allowedConfirm = !c.confirmed_at && (
+                  canConfirmAny
+                    ? Math.abs(c.aligner_number - treatment.current_aligner_number) <= 2
+                    : (canPatientConfirm && c.aligner_number === treatment.current_aligner_number)
+                );
+                const isBackTarget = c.aligner_number === treatment.current_aligner_number - 1 && canBacktrack;
+                const isForwardTarget = c.aligner_number === treatment.current_aligner_number + 1 && canFastTrack;
                 const rowOpen = openAction?.n === c.aligner_number;
                 return (
                   <li key={c.id} className={isCurrent ? 'bg-accent/40' : ''}>
@@ -311,23 +316,27 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
                         )}
                       </div>
                       <div className="flex items-center gap-1">
-                        <Button size="sm" variant="outline"
-                          disabled={busy === c.aligner_number || !isBackTarget}
-                          onClick={() => openActionPanel(c.aligner_number, 'back')}
-                          title="Backtrack to this aligner">
-                          <ChevronLeft className="h-3.5 w-3.5" />
-                        </Button>
+                        {canBacktrack && (
+                          <Button size="sm" variant="outline"
+                            disabled={busy === c.aligner_number || !isBackTarget}
+                            onClick={() => openActionPanel(c.aligner_number, 'back')}
+                            title="Backtrack to this aligner">
+                            <ChevronLeft className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
                         <Button size="sm" disabled={busy === c.aligner_number || !allowedConfirm}
                           onClick={() => openActionPanel(c.aligner_number, 'confirm')}>
                           {busy === c.aligner_number ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
                           <span className="ml-1 text-xs">Confirm</span>
                         </Button>
-                        <Button size="sm" variant="outline"
-                          disabled={busy === c.aligner_number || !isForwardTarget}
-                          onClick={() => openActionPanel(c.aligner_number, 'forward')}
-                          title="Fast-track to this aligner">
-                          <ChevronRight className="h-3.5 w-3.5" />
-                        </Button>
+                        {canFastTrack && (
+                          <Button size="sm" variant="outline"
+                            disabled={busy === c.aligner_number || !isForwardTarget}
+                            onClick={() => openActionPanel(c.aligner_number, 'forward')}
+                            title="Fast-track to this aligner">
+                            <ChevronRight className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
                       </div>
                     </div>
                     {rowOpen && (
