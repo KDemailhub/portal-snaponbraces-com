@@ -20,10 +20,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import AlignerProgressRing from '@/components/aligner/AlignerProgressRing';
 import { confirmChangeDoctor, getTreatment, listChanges, listActiveTreatments, updateTeam,
-  type AlignerChange, type AlignerTreatment } from '@/services/aligner';
+  adjustSchedule, type AlignerChange, type AlignerTreatment } from '@/services/aligner';
 import { loadAssignableProfiles, type AssigneeOption } from '@/lib/assignee-options';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserScope } from '@/hooks/useUserScope';
+import { useRole } from '@/hooks/useRole';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import type { WidgetProps } from '@/lib/intent-registry';
@@ -35,6 +36,17 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
   const e = entities as Record<string, unknown>;
   const { user } = useAuth();
   const { isAdmin } = useUserScope();
+  const { role, isPatient, isDoctor, isCoordinator } = useRole();
+
+  // Capability matrix
+  const canManageSchedule = isAdmin || isDoctor || isCoordinator || role === 'clinical' as never;
+  const canManageTeam = canManageSchedule;
+  const canSendMessages = !isPatient || true; // patients can also message their team
+  // Patients: confirm current OR backtrack -1 only. No fast-track, no schedule adjust, no team edit.
+  const canConfirmAny = canManageSchedule;
+  const canBacktrack = canManageSchedule || isPatient;
+  const canFastTrack = canManageSchedule;
+  const canPatientConfirm = isPatient;
 
   const [loading, setLoading] = useState(true);
   const [patientName, setPatientName] = useState<string>('');
