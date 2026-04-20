@@ -12,6 +12,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { useVoiceIntent } from '@/hooks/useVoiceIntent';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { HubLiveSearch, type HubSearchPick } from '@/components/hub/HubLiveSearch';
+import { useNavigate } from 'react-router-dom';
 
 export interface ClassifiedIntent {
   intent: string;

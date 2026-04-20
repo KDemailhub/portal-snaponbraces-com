@@ -23,6 +23,7 @@ export const INTENT_WIDGETS: Record<string, WidgetComponent> = {
   asset_check:              lazy(() => import('@/components/hub/AssetCheckWidget')),
   start_aligner_treatment:  lazy(() => import('@/components/hub/AlignerStartWidget')),
   aligner_progress:         lazy(() => import('@/components/hub/AlignerProgressWidget')),
+  aligner_manage:           lazy(() => import('@/components/hub/AlignerManageWidget')),
 };
 
 /** Routes for "view full module" handoff when the user wants the classic page. */
