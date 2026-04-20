@@ -61,6 +61,7 @@ export default function GlobalKanban() {
   const navigate = useNavigate();
   const [plans, setPlans] = useState<EnrichedPlan[]>([]);
   const [caseRequests, setCaseRequests] = useState<CaseItem[]>([]);
+  const [aligners, setAligners] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeView, setActiveView] = useState('plans');
   const [search, setSearch] = useState('');
@@ -72,12 +73,13 @@ export default function GlobalKanban() {
   useEffect(() => {
     if (scopeLoading) return;
     const fetchData = async () => {
-      const [{ data: patients }, { data: phases }, { data: planData }, { data: cases }, { data: remarkCounts }] = await Promise.all([
+      const [{ data: patients }, { data: phases }, { data: planData }, { data: cases }, { data: remarkCounts }, { data: alignerData }] = await Promise.all([
         supabase.from('patients').select('id, patient_name, doctor_name, clinic_name, lab_name, company_name, user_id, primary_user_id, secondary_user_id').is('archived_at', null),
         supabase.from('phases').select('id, patient_id, phase_name').eq('is_deleted', false),
         supabase.from('treatment_plans').select('*').eq('is_deleted', false).order('sort_order'),
         supabase.from('case_requests').select('id, patient_name, status, request_type, created_at, display_id, clinic_name, doctor_name, lab_name, notes, attachments, is_deleted, user_id').eq('is_deleted', false),
         supabase.from('plan_remarks').select('plan_id'),
+        supabase.from('aligner_treatments').select('id, patient_id, arch, status, current_aligner_number, total_aligners, start_date, days_per_aligner').order('created_at', { ascending: false }),
       ]);
 
       const remarkMap: Record<string, number> = {};
@@ -117,6 +119,15 @@ export default function GlobalKanban() {
         });
       });
       setCaseRequests(scopedCases as unknown as CaseItem[]);
+
+      // Aligners — enrich with patient name and apply scope
+      const enrichedAligners = (alignerData || []).map((a: any) => {
+        const p = patients?.find(pt => pt.id === a.patient_id);
+        return { ...a, patient_name: p?.patient_name || 'Unknown', _patient: p };
+      });
+      const scopedAligners = isAdmin ? enrichedAligners : enrichedAligners.filter((a: any) => a._patient && canAccessPatient(a._patient));
+      setAligners(scopedAligners.map(({ _patient, ...rest }: any) => rest));
+
       setLoading(false);
     };
     fetchData();
@@ -273,13 +284,56 @@ export default function GlobalKanban() {
     return { pct, color, daysLeft: Math.max(slaDays - days, 0) };
   };
 
+  const ALIGNER_LANES = [
+    { id: 'active', title: 'Active', color: 'bg-green-500' },
+    { id: 'paused', title: 'Paused', color: 'bg-yellow-500' },
+    { id: 'completed', title: 'Completed', color: 'bg-purple-500' },
+    { id: 'cancelled', title: 'Cancelled', color: 'bg-destructive' },
+    { id: 'superseded', title: 'Superseded', color: 'bg-muted-foreground' },
+  ];
+
+  const filteredAligners = useMemo(() => {
+    let result = aligners;
+    if (search) result = result.filter(a => (a.patient_name || '').toLowerCase().includes(search.toLowerCase()));
+    return result;
+  }, [aligners, search]);
+
+  const alignerColumnsData = useMemo(() => {
+    const data: Record<string, any[]> = {};
+    ALIGNER_LANES.forEach(l => { data[l.id] = filteredAligners.filter(a => a.status === l.id); });
+    return data;
+  }, [filteredAligners]);
+
+  const onAlignerDragEnd = async (result: DropResult) => {
+    if (!isAdmin) return;
+    const { destination, draggableId } = result;
+    if (!destination) return;
+    const item = aligners.find(a => a.id === draggableId);
+    if (!item || item.status === destination.droppableId) return;
+    const newStatus = destination.droppableId;
+    const { error } = await supabase.from('aligner_treatments').update({ status: newStatus }).eq('id', draggableId);
+    if (error) { toast.error('Failed to update'); return; }
+    setAligners(prev => prev.map(a => a.id === draggableId ? { ...a, status: newStatus } : a));
+    await logAction({
+      action: 'Aligner Status Change', target_type: 'aligner_treatment', target_id: draggableId,
+      target_name: `${item.patient_name} · ${item.arch}`, user_id: user?.id || '', user_name: user?.email || '',
+      details: `Aligner moved to ${newStatus}`, old_value: item.status, new_value: newStatus,
+    });
+    toast.success(`Moved to ${newStatus}`);
+  };
+
+
   return (
     <div className="min-h-screen bg-background">
       <Header title="Kanban Board" />
       <main className="p-4">
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-4">
           <Tabs value={activeView} onValueChange={setActiveView} className="w-auto">
-            <TabsList><TabsTrigger value="plans" className="text-xs">Plans</TabsTrigger><TabsTrigger value="cases" className="text-xs">Case Queue</TabsTrigger></TabsList>
+            <TabsList>
+              <TabsTrigger value="plans" className="text-xs">Plans</TabsTrigger>
+              <TabsTrigger value="cases" className="text-xs">Case Queue</TabsTrigger>
+              <TabsTrigger value="aligners" className="text-xs">Aligners</TabsTrigger>
+            </TabsList>
           </Tabs>
           <div className="relative flex-1 max-w-sm">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -325,7 +379,58 @@ export default function GlobalKanban() {
           </Select>
         </div>
 
-        {loading ? <p className="text-center py-10 text-muted-foreground">Loading...</p> : activeView === 'plans' ? (
+        {loading ? <p className="text-center py-10 text-muted-foreground">Loading...</p> : activeView === 'aligners' ? (
+          <DragDropContext onDragEnd={onAlignerDragEnd}>
+            <div className="flex gap-4 overflow-x-auto pb-4 min-h-[400px] md:min-h-[600px] snap-x snap-mandatory md:snap-none">
+              {ALIGNER_LANES.map(lane => (
+                <div key={lane.id} className="flex-shrink-0 w-72 sm:w-80 snap-start flex flex-col gap-3">
+                  <div className="flex items-center gap-2 px-2">
+                    <div className={`w-2 h-2 rounded-full ${lane.color}`} />
+                    <h3 className="font-semibold text-sm">{lane.title}</h3>
+                    <Badge variant="secondary" className="text-[10px] px-1.5 h-4">{alignerColumnsData[lane.id]?.length || 0}</Badge>
+                  </div>
+                  <Droppable droppableId={lane.id}>
+                    {(provided, snapshot) => (
+                      <div {...provided.droppableProps} ref={provided.innerRef}
+                        className={`flex-1 rounded-lg border border-dashed p-2 transition-colors ${snapshot.isDraggingOver ? 'bg-accent/50 border-accent' : 'bg-muted/30 border-border/50'}`}>
+                        <div className="space-y-2">
+                          {alignerColumnsData[lane.id]?.map((a, index) => {
+                            const pct = a.total_aligners > 0 ? Math.round((a.current_aligner_number / a.total_aligners) * 100) : 0;
+                            return (
+                              <Draggable key={a.id} draggableId={a.id} index={index} isDragDisabled={!isAdmin}>
+                                {(provided, snapshot) => (
+                                  <Card ref={provided.innerRef} {...provided.draggableProps} {...provided.dragHandleProps}
+                                    className={`shadow-sm hover:shadow-md transition-shadow cursor-pointer ${snapshot.isDragging ? 'ring-2 ring-primary' : ''}`}
+                                    onClick={() => navigate(`/patient/${a.patient_id}?tab=aligners`)}>
+                                    <CardContent className="p-3 space-y-2">
+                                      <div className="flex items-center justify-between gap-1">
+                                        <h4 className="font-bold text-sm truncate">{a.patient_name}</h4>
+                                        <Badge variant="outline" className="text-[9px] uppercase">{a.arch}</Badge>
+                                      </div>
+                                      <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                                        <span className="tabular-nums">Stage {a.current_aligner_number}/{a.total_aligners}</span>
+                                        <span>{pct}%</span>
+                                      </div>
+                                      <Progress value={pct} className="h-1" />
+                                      <div className="text-[10px] text-muted-foreground">
+                                        Started {formatDate(a.start_date)} · {a.days_per_aligner}d/stage
+                                      </div>
+                                    </CardContent>
+                                  </Card>
+                                )}
+                              </Draggable>
+                            );
+                          })}
+                          {provided.placeholder}
+                        </div>
+                      </div>
+                    )}
+                  </Droppable>
+                </div>
+              ))}
+            </div>
+          </DragDropContext>
+        ) : activeView === 'plans' ? (
           <DragDropContext onDragEnd={onPlanDragEnd}>
             <div className="flex gap-4 overflow-x-auto pb-4 min-h-[400px] md:min-h-[600px] snap-x snap-mandatory md:snap-none">
               {visibleColumns.map(column => (

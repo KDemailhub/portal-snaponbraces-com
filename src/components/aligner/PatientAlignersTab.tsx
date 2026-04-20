@@ -9,11 +9,15 @@ import { Plus } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import AlignerManageWidget from '@/components/hub/AlignerManageWidget';
 import AlignerStartWidget from '@/components/hub/AlignerStartWidget';
+import PatientContextStrip from '@/components/PatientContextStrip';
 
-export default function PatientAlignersTab({ patientId, patientName, canManage }: {
+export default function PatientAlignersTab({ patientId, patientName, canManage, phaseName, planName, planId }: {
   patientId: string;
   patientName: string;
   canManage: boolean;
+  phaseName?: string | null;
+  planName?: string | null;
+  planId?: string | null;
 }) {
   const [openStart, setOpenStart] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -25,6 +29,13 @@ export default function PatientAlignersTab({ patientId, patientName, canManage }
 
   return (
     <div className="space-y-4">
+      <PatientContextStrip
+        patientId={patientId}
+        patientName={patientName}
+        phaseName={phaseName}
+        planName={planName}
+        planId={planId}
+      />
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
           <h2 className="text-lg font-semibold">Aligner tracking</h2>
