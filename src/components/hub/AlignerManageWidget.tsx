@@ -9,7 +9,8 @@
  * - Team tab and Messages tab unchanged.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Loader2, CheckCircle2, ChevronLeft, ChevronRight, MessageSquare, Save, Paperclip, X as XIcon } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Loader2, CheckCircle2, ChevronLeft, ChevronRight, MessageSquare, Save, Paperclip, X as XIcon, FileText, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent } from '@/components/ui/card';
@@ -18,9 +19,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import AlignerProgressRing from '@/components/aligner/AlignerProgressRing';
 import { confirmChangeDoctor, getTreatment, listChanges, listActiveTreatments, updateTeam,
-  adjustSchedule, type AlignerChange, type AlignerTreatment } from '@/services/aligner';
+  adjustSchedule, supersedeTreatment, latestPlanForPatient,
+  type AlignerChange, type AlignerTreatment } from '@/services/aligner';
 import { loadAssignableProfiles, type AssigneeOption } from '@/lib/assignee-options';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserScope } from '@/hooks/useUserScope';
@@ -37,11 +40,13 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
   const { user } = useAuth();
   const { isAdmin } = useUserScope();
   const { role, isPatient, isDoctor, isCoordinator } = useRole();
+  const navigate = useNavigate();
 
   // Capability matrix
   const canManageSchedule = isAdmin || isDoctor || isCoordinator || role === 'clinical' as never;
   const canManageTeam = canManageSchedule;
-  const canSendMessages = !isPatient || true; // patients can also message their team
+  const canSendMessages = true; // patients and team can both message
+  const canRefine = canManageSchedule;
   // Patients: confirm current OR backtrack -1 only. No fast-track, no schedule adjust, no team edit.
   const canConfirmAny = canManageSchedule;
   const canBacktrack = canManageSchedule || isPatient;
@@ -75,6 +80,19 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
   const [primaryDoctor, setPrimaryDoctor] = useState('');
   const [designer, setDesigner] = useState('');
   const [secondary, setSecondary] = useState<string[]>([]);
+
+  // Plan link + refinement chain
+  const [planName, setPlanName] = useState<string | null>(null);
+  const [refinementCount, setRefinementCount] = useState<number>(0);
+
+  // Refinement dialog state
+  const [refineOpen, setRefineOpen] = useState(false);
+  const [refineTotal, setRefineTotal] = useState<number>(0);
+  const [refineDays, setRefineDays] = useState<number>(14);
+  const [refineReason, setRefineReason] = useState<string>('refinement');
+  const [refinePlanId, setRefinePlanId] = useState<string | null>(null);
+  const [refinePlanName, setRefinePlanName] = useState<string | null>(null);
+  const [refining, setRefining] = useState(false);
 
   const treatment = useMemo(
     () => treatments.find((t) => t.id === activeId) ?? null,
@@ -116,7 +134,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
 
   // Load changes whenever active treatment changes
   useEffect(() => {
-    if (!treatment) { setChanges([]); return; }
+    if (!treatment) { setChanges([]); setPlanName(null); setRefinementCount(0); return; }
     listChanges(treatment.id).then(setChanges).catch(() => setChanges([]));
     setPrimaryDoctor(treatment.primary_doctor_id ?? '');
     setDesigner(treatment.assigned_designer_id ?? '');
@@ -124,6 +142,23 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
     setAdjTotal(treatment.total_aligners);
     setAdjDays(treatment.days_per_aligner);
     setAdjReason('');
+    setRefineTotal(treatment.total_aligners);
+    setRefineDays(treatment.days_per_aligner);
+    setRefinePlanId(treatment.plan_id ?? null);
+
+    // Load linked plan name
+    if (treatment.plan_id) {
+      supabase.from('treatment_plans').select('plan_name').eq('id', treatment.plan_id).maybeSingle()
+        .then(({ data }) => setPlanName((data as { plan_name?: string } | null)?.plan_name ?? null));
+    } else {
+      setPlanName(null);
+    }
+    // Refinement chain count: how many treatments superseded back to a root
+    supabase.from('aligner_treatments')
+      .select('id', { count: 'exact', head: true })
+      .eq('patient_id', treatment.patient_id).eq('arch', treatment.arch)
+      .neq('id', treatment.id)
+      .then(({ count }) => setRefinementCount(count ?? 0));
   }, [treatment]);
 
   useEffect(() => {
@@ -180,7 +215,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
             user_id: uid,
             title: `${patientName || 'Patient'}: aligner #${n} ${openAction.kind === 'back' ? 'backtracked' : openAction.kind === 'forward' ? 'fast-tracked' : 'confirmed'}`,
             body: actionNote || `Confirmed on ${actionDate}`,
-            link: `/patient/${treatment.patient_id}?tab=aligners`,
+            link: `/patients/${treatment.patient_id}?tab=aligners`,
           })) as never
         );
       }
@@ -235,6 +270,63 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
 
   const nextDue = useMemo(() => changes.find((c) => !c.confirmed_at) ?? null, [changes]);
 
+  const openRefineDialog = async () => {
+    if (!treatment) return;
+    setRefineTotal(treatment.total_aligners);
+    setRefineDays(treatment.days_per_aligner);
+    setRefineReason('refinement');
+    setRefinePlanId(treatment.plan_id ?? null);
+    setRefinePlanName(planName);
+    // Suggest the latest plan for this patient
+    try {
+      const latest = await latestPlanForPatient(treatment.patient_id);
+      if (latest && !treatment.plan_id) {
+        setRefinePlanId(latest.id);
+        setRefinePlanName(latest.plan_name);
+      }
+    } catch { /* non-blocking */ }
+    setRefineOpen(true);
+  };
+
+  const submitRefinement = async () => {
+    if (!treatment) return;
+    if (refineTotal < 1 || refineDays < 1) { toast.error('Total and days must be at least 1'); return; }
+    setRefining(true);
+    try {
+      const newId = await supersedeTreatment({
+        old_id: treatment.id,
+        new_total: refineTotal,
+        new_days: refineDays,
+        new_plan_id: refinePlanId,
+        reason: refineReason,
+      });
+      // Notify team about the refinement
+      const recipients = Array.from(new Set([
+        treatment.primary_doctor_id, treatment.assigned_designer_id, ...(treatment.secondary_user_ids ?? []),
+      ].filter((x): x is string => !!x && x !== user?.id)));
+      if (recipients.length) {
+        await supabase.from('notifications').insert(
+          recipients.map((uid) => ({
+            user_id: uid,
+            title: `${patientName || 'Patient'}: ${ARCH_LABEL[treatment.arch] ?? treatment.arch} refinement started`,
+            body: `${refineReason} — new series of ${refineTotal} stages every ${refineDays}d`,
+            link: `/patients/${treatment.patient_id}?tab=aligners`,
+          })) as never
+        );
+      }
+      toast.success('Refinement series started');
+      setRefineOpen(false);
+      // Reload treatments
+      const fresh = await listActiveTreatments(treatment.patient_id);
+      setTreatments(fresh);
+      setActiveId(newId ?? fresh[0]?.id ?? null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Refinement failed');
+    } finally {
+      setRefining(false);
+    }
+  };
+
   if (loading) return <div className="flex items-center justify-center py-8 text-muted-foreground">
     <Loader2 className="h-4 w-4 animate-spin mr-2" />Loading…</div>;
   if (accessDenied) return (
@@ -288,12 +380,27 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
               <Badge variant="outline">{treatment.status}</Badge>
               <Badge variant="secondary">{ARCH_LABEL[treatment.arch] ?? treatment.arch}</Badge>
               <Badge variant="secondary">Every {treatment.days_per_aligner}d</Badge>
+              {planName && (
+                <Badge variant="outline" className="cursor-pointer gap-1 hover:bg-accent"
+                  onClick={() => treatment.plan_id && navigate(`/plans/${treatment.plan_id}`)}
+                  title="Open source plan">
+                  <FileText className="h-3 w-3" /> Plan: {planName}
+                </Badge>
+              )}
+              {refinementCount > 0 && (
+                <Badge variant="outline">Refinement #{refinementCount + 1}</Badge>
+              )}
               {nextDue && <span className="text-xs text-muted-foreground">Next due: {nextDue.due_date}</span>}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
               Started {treatment.start_date} · {treatment.current_aligner_number} of {treatment.total_aligners}
             </p>
           </div>
+          {canRefine && (
+            <Button size="sm" variant="outline" onClick={openRefineDialog} title="End this series and start a refinement">
+              <RefreshCw className="h-3.5 w-3.5 mr-1" /> Start refinement
+            </Button>
+          )}
         </div>
       </div>
 
@@ -542,6 +649,57 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
           </CardContent></Card>
         </TabsContent>
       </Tabs>
+
+      {/* Refinement dialog */}
+      <Dialog open={refineOpen} onOpenChange={setRefineOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Start refinement · {ARCH_LABEL[treatment.arch] ?? treatment.arch}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <p className="text-xs text-muted-foreground">
+              The current series will be marked <strong>superseded</strong> and a fresh series will start today
+              for the same arch. Confirmed stages on the old series remain in history.
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label className="text-xs">New total stages</Label>
+                <Input type="number" min={1} max={200} value={refineTotal}
+                  onChange={(ev) => setRefineTotal(Number(ev.target.value) || 0)} />
+              </div>
+              <div>
+                <Label className="text-xs">Days per aligner</Label>
+                <Input type="number" min={1} max={90} value={refineDays}
+                  onChange={(ev) => setRefineDays(Number(ev.target.value) || 0)} />
+              </div>
+            </div>
+            <div>
+              <Label className="text-xs">Reason</Label>
+              <Select value={refineReason} onValueChange={setRefineReason}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="refinement">Refinement</SelectItem>
+                  <SelectItem value="replan">Re-plan</SelectItem>
+                  <SelectItem value="mid-course correction">Mid-course correction</SelectItem>
+                  <SelectItem value="fit issue">Fit issue / restart</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {refinePlanName && (
+              <p className="text-xs text-muted-foreground">
+                Linked plan: <strong>{refinePlanName}</strong>
+              </p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setRefineOpen(false)} disabled={refining}>Cancel</Button>
+            <Button onClick={submitRefinement} disabled={refining}>
+              {refining ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <RefreshCw className="h-4 w-4 mr-2" />}
+              Start refinement
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -33,7 +33,7 @@ export interface AlignerTreatment {
   current_aligner_number: number;
   start_date: string;
   days_per_aligner: number;
-  status: 'active' | 'paused' | 'completed' | 'cancelled';
+  status: 'active' | 'paused' | 'completed' | 'cancelled' | 'superseded';
   source: string;
   plan_id: string | null;
   notes: string | null;
@@ -42,6 +42,8 @@ export interface AlignerTreatment {
   assigned_designer_id: string | null;
   notify_patient: boolean;
   notify_doctor: boolean;
+  superseded_from?: string | null;
+  superseded_by?: string | null;
 }
 
 export interface AlignerChange {
@@ -101,7 +103,14 @@ export async function createAlignerTreatment(input: CreateTreatmentInput) {
     } as never)
     .select()
     .single();
-  if (error) throw error;
+  if (error) {
+    // Friendlier error for the partial-unique (one active per arch) constraint
+    const msg = String((error as { message?: string }).message ?? '');
+    if (msg.toLowerCase().includes('unique') || (error as { code?: string }).code === '23505') {
+      throw new Error(`An active ${input.arch} treatment already exists for this patient. Use "Start refinement" to replace it.`);
+    }
+    throw error;
+  }
 
   const rows = Array.from({ length: input.total_aligners }, (_, i) => ({
     treatment_id: (t as { id: string }).id,
@@ -206,4 +215,43 @@ export async function pauseTreatment(treatment_id: string) {
 export async function resumeTreatment(treatment_id: string) {
   const { error } = await supabase.from('aligner_treatments').update({ status: 'active' } as never).eq('id', treatment_id);
   if (error) throw error;
+}
+
+/**
+ * Supersede a treatment: end the current one and start a fresh refinement series
+ * for the same patient + arch in one transaction. Returns the new treatment id.
+ */
+export async function supersedeTreatment(opts: {
+  old_id: string;
+  new_total: number;
+  new_days: number;
+  new_plan_id?: string | null;
+  reason?: string;
+}): Promise<string> {
+  const { data, error } = await supabase.rpc('supersede_aligner_treatment', {
+    _old_id: opts.old_id,
+    _new_total: opts.new_total,
+    _new_days: opts.new_days,
+    _new_plan_id: opts.new_plan_id ?? null,
+    _reason: opts.reason ?? 'refinement',
+  } as never);
+  if (error) throw error;
+  return data as unknown as string;
+}
+
+/** Returns the latest non-cancelled plan id for a patient, or null. */
+export async function latestPlanForPatient(patient_id: string): Promise<{ id: string; plan_name: string } | null> {
+  const { data: phases } = await supabase
+    .from('phases').select('id').eq('patient_id', patient_id).eq('is_deleted', false);
+  const phaseIds = (phases ?? []).map((p: { id: string }) => p.id);
+  if (phaseIds.length === 0) return null;
+  const { data } = await supabase
+    .from('treatment_plans')
+    .select('id, plan_name')
+    .in('phase_id', phaseIds)
+    .eq('is_deleted', false)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return (data ?? null) as { id: string; plan_name: string } | null;
 }
