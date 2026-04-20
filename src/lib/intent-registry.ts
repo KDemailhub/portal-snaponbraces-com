@@ -13,14 +13,16 @@ export interface WidgetProps {
 type WidgetComponent = LazyExoticComponent<ComponentType<WidgetProps>>;
 
 export const INTENT_WIDGETS: Record<string, WidgetComponent> = {
-  brain_query:        lazy(() => import('@/components/hub/BrainQueryWidget')),
-  capacity_view:      lazy(() => import('@/components/hub/CapacityWidget')),
-  add_patient:        lazy(() => import('@/components/hub/AddPatientWidget')),
-  log_finding:        lazy(() => import('@/components/hub/LogFindingWidget')),
-  check_schedule:     lazy(() => import('@/components/hub/ScheduleWidget')),
-  create_invoice:     lazy(() => import('@/components/hub/InvoiceWidget')),
-  update_job_status:  lazy(() => import('@/components/hub/JobStatusWidget')),
-  asset_check:        lazy(() => import('@/components/hub/AssetCheckWidget')),
+  brain_query:              lazy(() => import('@/components/hub/BrainQueryWidget')),
+  capacity_view:            lazy(() => import('@/components/hub/CapacityWidget')),
+  add_patient:              lazy(() => import('@/components/hub/AddPatientWidget')),
+  log_finding:              lazy(() => import('@/components/hub/LogFindingWidget')),
+  check_schedule:           lazy(() => import('@/components/hub/ScheduleWidget')),
+  create_invoice:           lazy(() => import('@/components/hub/InvoiceWidget')),
+  update_job_status:        lazy(() => import('@/components/hub/JobStatusWidget')),
+  asset_check:              lazy(() => import('@/components/hub/AssetCheckWidget')),
+  start_aligner_treatment:  lazy(() => import('@/components/hub/AlignerStartWidget')),
+  aligner_progress:         lazy(() => import('@/components/hub/AlignerProgressWidget')),
 };
 
 /** Routes for "view full module" handoff when the user wants the classic page. */

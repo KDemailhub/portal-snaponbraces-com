@@ -72,13 +72,11 @@ export function IntentBar({ role, onClassified, className }: Props) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // Cost-control: NO auto-classify. AI runs only on Enter / Send / voice "final".
+  // Local cross-app search (CommandPalette ⌘K) handles instant lookups.
   const handleChange = (v: string) => {
     setText(v);
     if (debounceRef.current) window.clearTimeout(debounceRef.current);
-    // Auto-classify after 700ms idle when text is non-trivial
-    if (v.trim().length > 4) {
-      debounceRef.current = window.setTimeout(() => submit(v), 700);
-    }
   };
 
   const state: 'idle' | 'listening' | 'thinking' = thinking ? 'thinking' : voice.listening ? 'listening' : 'idle';

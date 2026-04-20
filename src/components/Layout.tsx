@@ -6,6 +6,7 @@ import { useAuth } from '@/hooks/useAuth';
 
 // Heavy chrome: lazy-mount on first interaction
 const CommandPalette = lazy(() => import('@/components/CommandPalette'));
+const MiniHubPill = lazy(() => import('@/components/MiniHubPill'));
 
 export default function Layout() {
   const { user } = useAuth();
@@ -26,6 +27,7 @@ export default function Layout() {
       {user && (
         <Suspense fallback={null}>
           <CommandPalette />
+          <MiniHubPill />
         </Suspense>
       )}
     </div>
