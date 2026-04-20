@@ -1,71 +1,75 @@
 
 
-## Revamp aligner module → plan-linked, refinement-aware, embedded everywhere
+## Full-application audit & uplift plan
 
-### Core insight from study
-- `aligner_treatments` already has `plan_id`, but **nothing reads or writes it**. Plans capture `upperAlignersCount` / `lowerAlignersCount` in feasibility, but starting tracking re-asks the same numbers manually.
-- A unique partial index `(patient_id, arch) WHERE status='active'` already enforces "one active arch at a time" — perfect for refinements (must end old series before starting a new one).
-- Patient workbench already has an "Aligners" tab using `PatientAlignersTab` → `AlignerManageWidget`. The "Start new arch" button currently bounces to `/command?intent=start_aligner_treatment` (jarring full-page jump → cause of "not able to add new treatment properly").
-- No "stop / supersede / refinement" path exists. No way to link tracking back to which plan the numbers came from.
+I studied the codebase, RLS, schema, and memory. Here is what I found and what I will do — grouped, concrete, no fluff.
 
-### What changes
+### A. Critical security & correctness (do first)
 
-**1. Plan ↔ aligner two-way link (no new module)**
-- In `PlanEditor` feasibility section, add an inline "Start aligner tracking from this plan" CTA per arch (visible when `upperAlignersCount`/`lowerAlignersCount` set and plan status ≥ approved). Pre-fills count, days, arch, and `plan_id` — no re-typing.
-- In `AlignerManageWidget` header, show a `Plan: {name}` chip linking back to the source plan when `plan_id` set. Cross-module context chip.
+1. **`patient` role is not in `app_role` enum** — `useRole` exposes it and RLS uses `has_role(_, 'patient')`, but the role can never be assigned because the DB enum doesn't include it. Patient portal is effectively dead. **Fix:** add `'patient'` (and verify `coordinator`, `production`, `dispatch`, `designer`, `customer_agent`, `accounts`, `sales`, `receptionist`, `doctor`) to `app_role` enum; backfill `user_roles` for patient demo accounts.
+2. **`recipient_overrides` jsonb on `aligner_treatments` is unused** — trim from inserts (already noted, still present in code). Low risk, code health.
+3. **Linter sweep** — run `supabase--linter`; fix any function search_path / missing RLS warnings it reports (no destructive changes).
+4. **Leaked-password protection** — enable HIBP via `configure_auth` (one toggle, big win).
+5. **Storage policies** — confirm `case-files` bucket policies don't leak across patients for authenticated users (public read for share links is intended; authenticated path needs `can_access_patient`).
 
-**2. Refinement / mid-course supersede flow**
-- New action **"Start refinement"** in `AlignerManageWidget` (RBAC: doctor/admin/coordinator). Opens dialog: pick reason (`refinement` / `replan` / `mid-course correction`), new total, new days, optional new `plan_id` (suggested = latest approved plan for patient).
-- Server-side RPC `supersede_aligner_treatment(_old_id, _new_total, _new_days, _new_plan_id, _reason)`:
-  - Marks old treatment `status='superseded'` (new status value, allowed by relaxed CHECK).
-  - Stamps `notes` with reason + supersession breadcrumb (`superseded_by` written to a new column).
-  - Inserts a fresh `aligner_treatments` row for same arch starting today, total/days from refinement, `plan_id` from picker, with link `superseded_from = old.id`.
-  - Pre-creates the change rows (re-uses existing series-creation logic).
-  - Notifies team + patient (email + in-app) using existing templates.
-- Adds two columns (additive, nullable): `superseded_from uuid`, `superseded_by uuid`. Loosens status CHECK to include `'superseded'`. Backfills nothing.
+### B. Aligner ↔ workbench loop (last 10%)
 
-**3. Inline "Start new arch" — no full-page jump**
-- Replace the `navigate('/command?...')` in `PatientAlignersTab` with an inline `Dialog` that mounts `AlignerStartWidget` directly, pre-filled with `patient_id` and (when invoked from a plan) `plan_id`/counts. Closes on success and refreshes the manage widget. Removes the "lost context" feeling.
-- When the partial-unique constraint blocks a same-arch start, surface a friendly toast that points to "Start refinement" instead.
+6. **Plan-link badge in `PatientAlignersTab`** strip (Patient · Plan · Refinement #N · Active U/L) — already in `AlignerManageWidget`, mirror in tab header for parity.
+7. **`PlanEditor` → "Tracking: U·12/20" chip** when an active treatment exists for that plan, deep-linking to `/patients/:id?tab=aligners`.
+8. **Patient portal Aligners** — confirm read-only stage view, allow only "Confirm current stage + photo + note", hide Refinement/Adjust/Link-plan actions (already gated by RBAC, verify).
 
-**4. Cross-module context chips (consistent everywhere)**
-- `AlignerManageWidget` header gets chips: `Patient`, `Plan` (if linked), `Refinement #N` (count of supersessions), `Active arches: U/L`.
-- `PatientDetail` Aligners tab gets the same chip strip at the top so the tab is self-explanatory.
-- `PlanEditor` feasibility row gets a chip `Tracking: active U·12/20, L·8/18` that deep-links to the patient Aligners tab.
-- `Sidebar` / `BottomNav` already wire to the widget; no change.
+### C. Cross-module relational navigation
 
-**5. Bug & polish pass**
-- `AlignerStartWidget`: switch to `archesToCreate` loop is correct, but on partial failure (e.g. only lower fails because of a leftover active row) the upper still gets created without the user knowing. Wrap in proper error aggregation with per-arch toast.
-- `AlignerManageWidget` line 44: `canSendMessages = !isPatient || true` is dead code → fix to `true` and let the message panel render for everyone.
-- `notifications.link` for aligner events points to `/patient/...` (singular); the actual route is `/patients/:id` (plural) → fix dead link.
-- `PatientAlignersTab`: pass real `canManage` flag (currently hard-coded `false` in PatientPortal usage — patient view; correct — but the workbench passes patient detail's RBAC; verify both).
-- `services/aligner.ts`: `createAlignerTreatment` rethrows the unique-constraint error as raw — translate to "An active {arch} treatment already exists. Use Start refinement instead."
+9. **Context chips parity audit** — every workbench tab (Plans, Notes, Aligners, Billing, Assets, Communications) shows the same chip strip: `Patient · Phase · Plan · Status`. Today, Aligners has it, Notes/Billing/Assets don't. Add a shared `<ContextChips>` component and mount it.
+10. **Notification deep-links** — sweep `src/lib/notifications.ts` and edge functions for `/patient/` (singular), `/plan/`, `/case/` paths and align to actual routes (`/patients/:id`, `/patients/:id?tab=workbench&plan=:id`, etc.).
+11. **Asset relational badges** — `GlobalAssets` already shows context chips; ensure aligner-uploaded photos (stored with `related_id = treatment_id`) get a `Aligner #N` chip and link back to the manage widget.
 
-**6. Speed & code health**
-- Memoise `INTENT_WIDGETS` object — already a const, but ensure no re-import on every IntentBar render (verify).
-- Add an index `aligner_treatments(plan_id) WHERE plan_id IS NOT NULL` is already present — keep.
-- Drop the unused `recipient_overrides` jsonb column from inserts (already defaults `{}`) — no migration needed, just trim payload.
-- `AlignerManageWidget` sub-tabs (Team / Adjust / Messages) lazy-render their content (currently all mount with `<Tabs>`). Move heavy panels behind their respective `TabsContent` only — already so via Radix, fine.
+### D. Kanban & drag-drop
 
-**7. Security**
-- `supersede_aligner_treatment` RPC: SECURITY DEFINER, validates `has_role(admin/doctor/coordinator) AND can_access_patient`.
-- New columns: no separate RLS — inherits `aligner_treatments` policies.
-- Loosened status CHECK keeps existing values + adds `'superseded'` only.
+12. **Global Kanban** (`/kanban`) currently exists for cases. Extend to: Plans (status lanes), Production jobs (already partial), Aligners (Active/Paused/Completed/Superseded). Use existing `@dnd-kit` setup; new lanes only — no new module.
+13. **Drag-drop file uploads** — verify `PageDropZone` is used in: Case Submission ✅, Plan Editor sections, Communications, Aligner stage confirm dialog, Clinical Notes attachments. Add where missing.
 
-### Files touched
-- New SQL migration: 2 columns + CHECK update + new RPC `supersede_aligner_treatment`.
-- `src/services/aligner.ts` — `supersedeTreatment()`, friendlier errors, `plan_id` plumbed.
-- `src/components/hub/AlignerManageWidget.tsx` — Plan chip, Refinement dialog & action, dead-code & link fixes.
-- `src/components/hub/AlignerStartWidget.tsx` — accepts `plan_id` entity, per-arch error aggregation.
-- `src/components/aligner/PatientAlignersTab.tsx` — inline Dialog instead of route jump; refresh-after-save.
-- `src/pages/PlanEditor.tsx` — "Start tracking from this plan" CTA per arch in feasibility section + active-tracking chip.
-- `src/pages/PatientDetail.tsx` — pass through `canManage` correctly.
-- `src/lib/notifications.ts` (or call sites) — fix `/patient/` → `/patients/` link path.
+### E. Presets & templates completeness
 
-### Acceptance test
-1. Open a patient with an approved plan that has `upperAlignersCount=20`. In Plan Editor a "Start tracking · Upper · 20 stages" button appears → click → dialog pre-fills → Save → returns to Plan Editor with chip "Tracking: U 1/20".
-2. In Aligners tab, header shows Patient, Arch, Plan chip. Click Plan chip → navigates to plan.
-3. Click "Start refinement" on Upper → dialog → enter total=14 days=10 reason="refinement" → Save. Old treatment becomes `superseded`, new one starts today at #1 with 14 stages, change rows generated, doctor + patient notified.
-4. Try to "Start new arch · Upper" while one active → toast says "active treatment exists, use Start refinement".
-5. Patient logs in to portal Aligners tab — sees both arches' progress, can confirm current stage with note + photo, sees no Refinement / Adjust buttons.
+14. **Email templates registry** — every domain event must have a template. Audit: `aligner-stage-due`, `aligner-overdue`, `appointment-reminder` (24h before), `consent-required`, `payment-overdue`. Add the missing ones to `transactional-email-templates/registry.ts` + matching tsx.
+15. **Notification templates** (in-app) — same audit against `notification_templates` table; seed missing ones via insert.
+16. **Form/field presets** — verify `tag-presets`, expense items, request types, plan presets, consent templates all seeded and editable in `PresetForms`. Already mostly there per memory; confirm aligner refinement reasons are presets too (currently hard-coded).
+
+### F. Media handling
+
+17. **Stage-confirm photos** flow: patient uploads → goes to `assets` with `related_id = treatment_id`, `tags=['patient-upload','aligner','stage-N']`. Confirm RLS lets patient INSERT (current policy requires `'patient-upload'` tag — verify dialog sets it).
+18. **Audio/voice notes** in clinical capture — confirm `transcribe-audio` edge function still wired and `voice_recording_url` saved on `clinical_notes`.
+
+### G. Speed
+
+19. **Lazy-load** `PatientDetail` heavy tabs (already partially lazy) — verify Aligners, Billing, Assets only mount on tab activation.
+20. **React Query cache** — single `QueryClient` with sensible defaults (`staleTime: 30s`, `gcTime: 5min`); audit `useAuthBootstrap`-shaped hooks for duplicate fetches.
+21. **Index check** — confirm indexes exist on hot filters: `aligner_treatments(patient_id, status)`, `aligner_changes(treatment_id, aligner_number)`, `assets(related_id)`, `notifications(user_id, read_at)`. Add any missing.
+
+### H. RBAC final pass
+
+22. **`ProtectedRoute` allowedRoles** — audit every route in `App.tsx`: patient should only access `/`, `/patients/:id` (own), `/billing` (own invoices, read-only), `/messages` (own threads). Lock down everything else.
+23. **Impersonation banner** — already present; verify it shows for admin viewing as patient.
+
+### I. Polish bugs found while reading
+
+24. `AlignerManageWidget` — verify refinement count query uses `.eq('status','superseded')` (just fixed, confirm).
+25. Notification link path `/patient/` → `/patients/` sweep across edge functions and `notifications.ts`.
+26. `email_templates` table has both `body` and `body_template` — pick one canonical column, deprecate the other in code.
+
+### Execution order (single pass)
+1. Migration: add missing enum values, indexes, drop `recipient_overrides` from default inserts via app code.
+2. `configure_auth` — enable HIBP.
+3. Code: shared `<ContextChips>`, `PlanEditor` tracking chip, `PatientAlignersTab` chip strip, notification path sweep, RBAC route lockdown, missing email templates + tsx.
+4. Kanban lane extension.
+5. Drag-drop coverage.
+6. Linter pass + fix.
+7. Acceptance walkthrough.
+
+### Acceptance
+- Patient demo logs in → sees only own data, can confirm stage with photo, sees overdue email after 1 day.
+- Doctor in Plan Editor sees "Tracking: U·12/20" chip → clicks → lands on patient Aligners.
+- Admin Kanban shows Aligner lane with active/superseded/completed treatments, drag updates status.
+- Linter returns 0 critical; HIBP enabled.
+- Every workbench tab shows the same chip strip.
 
