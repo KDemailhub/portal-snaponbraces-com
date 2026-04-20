@@ -99,28 +99,40 @@ export default function AlignerStartWidget({ entities = {}, onDone }: WidgetProp
       if (a.total < 1 || a.days < 1) { toast.error(`Invalid ${a.arch} arch settings`); return; }
     }
     setSaving(true);
+    const created: string[] = [];
+    const failed: Array<{ arch: string; msg: string }> = [];
     try {
       for (const a of archesToCreate) {
-        await createAlignerTreatment({
-          patient_id: patient.id,
-          arch: a.arch,
-          total_aligners: a.total,
-          days_per_aligner: a.days,
-          start_date: start,
-          source: e.__voice ? 'voice' : 'manual',
-          primary_doctor_id: primaryDoctor || null,
-          secondary_user_ids: secondary,
-          assigned_designer_id: designer || null,
-          notify_patient: notifyPatient,
-          notify_doctor: notifyDoctor,
+        try {
+          await createAlignerTreatment({
+            patient_id: patient.id,
+            plan_id: typeof e.plan_id === 'string' ? e.plan_id : null,
+            arch: a.arch,
+            total_aligners: a.total,
+            days_per_aligner: a.days,
+            start_date: start,
+            source: e.__voice ? 'voice' : 'manual',
+            primary_doctor_id: primaryDoctor || null,
+            secondary_user_ids: secondary,
+            assigned_designer_id: designer || null,
+            notify_patient: notifyPatient,
+            notify_doctor: notifyDoctor,
+          });
+          created.push(`${a.arch}: ${a.total} × ${a.days}d`);
+        } catch (err) {
+          failed.push({ arch: a.arch, msg: err instanceof Error ? err.message : 'Failed' });
+        }
+      }
+      if (created.length > 0) {
+        toast.success(`Aligner treatment started for ${patient.patient_name}`, {
+          description: created.join(' · '),
         });
       }
-      toast.success(`Aligner treatment started for ${patient.patient_name}`, {
-        description: archesToCreate.map((a) => `${a.arch}: ${a.total} × ${a.days}d`).join(' · '),
-      });
-      onDone?.();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not save treatment');
+      for (const f of failed) {
+        toast.error(`${f.arch} arch not started`, { description: f.msg });
+      }
+      if (failed.length === 0) onDone?.();
+      else if (created.length > 0) onDone?.(); // partial success still closes; user reads error toasts
     } finally {
       setSaving(false);
     }

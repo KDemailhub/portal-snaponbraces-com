@@ -1,19 +1,27 @@
 /**
  * PatientAlignersTab — embedded view of AlignerManageWidget for the patient workbench.
- * Provides one entry point per active treatment (per arch) with a "Start new" button
- * that hands off to the Command Hub if no active treatment exists.
+ * Provides one entry point per active treatment (per arch) with an inline "Start new" dialog
+ * that mounts AlignerStartWidget directly so the user never loses workbench context.
  */
-import { useNavigate } from 'react-router-dom';
+import { useState, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Plus } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import AlignerManageWidget from '@/components/hub/AlignerManageWidget';
+import AlignerStartWidget from '@/components/hub/AlignerStartWidget';
 
 export default function PatientAlignersTab({ patientId, patientName, canManage }: {
   patientId: string;
   patientName: string;
   canManage: boolean;
 }) {
-  const navigate = useNavigate();
+  const [openStart, setOpenStart] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const handleDone = useCallback(() => {
+    setOpenStart(false);
+    setRefreshKey((k) => k + 1);
+  }, []);
 
   return (
     <div className="space-y-4">
@@ -25,13 +33,25 @@ export default function PatientAlignersTab({ patientId, patientName, canManage }
           </p>
         </div>
         {canManage && (
-          <Button size="sm" variant="outline"
-            onClick={() => navigate(`/command?intent=start_aligner_treatment&patient_id=${patientId}&patient_name=${encodeURIComponent(patientName)}`)}>
+          <Button size="sm" variant="outline" onClick={() => setOpenStart(true)}>
             <Plus className="h-4 w-4 mr-1" /> Start new arch
           </Button>
         )}
       </div>
-      <AlignerManageWidget entities={{ patient_id: patientId }} />
+
+      <AlignerManageWidget key={refreshKey} entities={{ patient_id: patientId }} />
+
+      <Dialog open={openStart} onOpenChange={setOpenStart}>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Start aligner treatment · {patientName}</DialogTitle>
+          </DialogHeader>
+          <AlignerStartWidget
+            entities={{ patient_id: patientId, patient_name: patientName }}
+            onDone={handleDone}
+          />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
