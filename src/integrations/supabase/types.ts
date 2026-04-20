@@ -2474,6 +2474,15 @@ export type Database = {
       }
     }
     Functions: {
+      adjust_aligner_due_date: {
+        Args: {
+          _aligner_number: number
+          _new_due_date: string
+          _reason?: string
+          _treatment_id: string
+        }
+        Returns: undefined
+      }
       adjust_aligner_schedule: {
         Args: {
           _new_days: number

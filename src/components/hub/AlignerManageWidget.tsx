@@ -10,7 +10,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Loader2, CheckCircle2, ChevronLeft, ChevronRight, MessageSquare, Save, Paperclip, X as XIcon, FileText, RefreshCw, Archive, Link2, Image as ImageIcon, ExternalLink } from 'lucide-react';
+import { Loader2, CheckCircle2, ChevronLeft, ChevronRight, MessageSquare, Save, Paperclip, X as XIcon, FileText, RefreshCw, Archive, Link2, Image as ImageIcon, ExternalLink, CalendarCog } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent } from '@/components/ui/card';
@@ -22,7 +22,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import AlignerProgressRing from '@/components/aligner/AlignerProgressRing';
 import { confirmChangeDoctor, getTreatment, listChanges, listActiveTreatments, listAllTreatments, updateTeam,
-  adjustSchedule, supersedeTreatment, latestPlanForPatient, linkPlanToTreatment, listPlansForPatient, listTreatmentAssets,
+  adjustSchedule, adjustDueDate, supersedeTreatment, latestPlanForPatient, linkPlanToTreatment, listPlansForPatient, listTreatmentAssets,
   type AlignerChange, type AlignerTreatment } from '@/services/aligner';
 import { loadAssignableProfiles, type AssigneeOption } from '@/lib/assignee-options';
 import { useAuth } from '@/hooks/useAuth';
@@ -32,7 +32,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import type { WidgetProps } from '@/lib/intent-registry';
 
-type ActionKind = 'confirm' | 'back' | 'forward';
+type ActionKind = 'confirm' | 'back' | 'forward' | 'adjust';
 const ARCH_LABEL: Record<string, string> = { upper: 'Upper arch', lower: 'Lower arch', both: 'Both arches' };
 
 export default function AlignerManageWidget({ entities = {}, onDone }: WidgetProps) {
@@ -205,19 +205,32 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
 
   const openActionPanel = (n: number, kind: ActionKind) => {
     setOpenAction({ n, kind });
-    setActionDate(new Date().toISOString().slice(0, 10));
+    if (kind === 'adjust') {
+      // Default to the stage's existing due date so the user only changes what they intend to change.
+      const row = changes.find((c) => c.aligner_number === n);
+      setActionDate(row?.due_date ?? new Date().toISOString().slice(0, 10));
+    } else {
+      setActionDate(new Date().toISOString().slice(0, 10));
+    }
     setActionNote('');
     setActionFile(null);
   };
 
   const submitAction = async () => {
     if (!treatment || !openAction) return;
-    const { n } = openAction;
+    const { n, kind } = openAction;
+
+    // Manual adjust requires a reason — it's a clinical decision and must be auditable in chat.
+    if (kind === 'adjust' && !actionNote.trim()) {
+      toast.error('A reason is required when adjusting a stage date');
+      return;
+    }
+
     setBusy(n);
     try {
-      // 1. Optional attachment upload to assets bucket
+      // 1. Optional attachment upload to assets bucket (skipped for adjust — adjust is a date-only edit)
       let photoUrl: string | null = null;
-      if (actionFile) {
+      if (actionFile && kind !== 'adjust') {
         const path = `aligners/${treatment.id}/${n}-${Date.now()}-${actionFile.name}`;
         const { error: upErr } = await supabase.storage.from('case-files').upload(path, actionFile, { upsert: false });
         if (upErr) throw upErr;
@@ -228,31 +241,58 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
           tags: ['aligner', `aligner-${n}`], related_id: treatment.id,
         } as never);
       }
-      // 2. Re-baseline series via existing RPC
-      await confirmChangeDoctor(treatment.id, n, actionDate);
-      // 3. Patch the change row with note + photo
-      if (actionNote || photoUrl) {
-        const patch: Record<string, string | null> = {};
-        if (actionNote) patch.notes = actionNote;
-        if (photoUrl) patch.photo_url = photoUrl;
-        await supabase.from('aligner_changes').update(patch as never)
-          .eq('treatment_id', treatment.id).eq('aligner_number', n);
+
+      // 2. Apply the action
+      if (kind === 'adjust') {
+        // Manual date shift — does NOT confirm the stage. Future stages slide by the same delta.
+        await adjustDueDate(treatment.id, n, actionDate, actionNote.trim());
+      } else {
+        // Confirm / Backtrack / Fast-track — re-baseline series via existing RPC
+        await confirmChangeDoctor(treatment.id, n, actionDate);
+        // Patch the change row with note + photo
+        if (actionNote || photoUrl) {
+          const patch: Record<string, string | null> = {};
+          if (actionNote) patch.notes = actionNote;
+          if (photoUrl) patch.photo_url = photoUrl;
+          await supabase.from('aligner_changes').update(patch as never)
+            .eq('treatment_id', treatment.id).eq('aligner_number', n);
+        }
       }
-      // 4. Notify the team about the change
+
+      // 3. Post the reason / note to the patient's chat history so the team sees the rationale.
+      const archLabel = ARCH_LABEL[treatment.arch] ?? treatment.arch;
+      const verb = kind === 'back' ? 'Backtracked' : kind === 'forward' ? 'Fast-tracked' : kind === 'adjust' ? 'Adjusted' : 'Confirmed';
       const recipients = Array.from(new Set([
         treatment.primary_doctor_id, treatment.assigned_designer_id, ...(treatment.secondary_user_ids ?? []),
       ].filter((x): x is string => !!x && x !== user?.id)));
+
+      const chatSubject = `${archLabel} · Aligner #${n} ${verb.toLowerCase()}`;
+      const chatBody = kind === 'adjust'
+        ? `Stage #${n} due date moved to ${actionDate}. Reason: ${actionNote.trim()}`
+        : `${verb} on ${actionDate}${actionNote ? ` — ${actionNote}` : ''}`;
+
+      // Always log to patient chat hub so it's discoverable in the timeline
+      await supabase.from('communications').insert({
+        sender_id: user?.id ?? '', sender_name: user?.email ?? 'User',
+        case_id: treatment.patient_id,
+        subject: chatSubject, message: chatBody, content: chatBody,
+        recipient_ids: recipients,
+        related_id: treatment.id, related_type: 'aligner_treatment',
+        type: 'internal',
+      } as never);
+
+      // 4. Notify the team
       if (recipients.length) {
         await supabase.from('notifications').insert(
           recipients.map((uid) => ({
             user_id: uid,
-            title: `${patientName || 'Patient'}: aligner #${n} ${openAction.kind === 'back' ? 'backtracked' : openAction.kind === 'forward' ? 'fast-tracked' : 'confirmed'}`,
-            body: actionNote || `Confirmed on ${actionDate}`,
+            title: `${patientName || 'Patient'}: aligner #${n} ${verb.toLowerCase()}`,
+            body: chatBody,
             link: `/patients/${treatment.patient_id}?tab=aligners`,
           })) as never
         );
       }
-      toast.success(`Aligner #${n} updated`);
+      toast.success(`Aligner #${n} ${verb.toLowerCase()}`);
       setOpenAction(null);
       const fresh = await listChanges(treatment.id);
       setChanges(fresh);
@@ -551,6 +591,15 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
                             <ChevronRight className="h-3.5 w-3.5" />
                           </Button>
                         )}
+                        {/* Manual date adjust — superior roles only, on ANY unconfirmed stage. */}
+                        {canManageSchedule && !c.confirmed_at && (
+                          <Button size="sm" variant="ghost"
+                            disabled={busy === c.aligner_number}
+                            onClick={() => openActionPanel(c.aligner_number, 'adjust')}
+                            title="Manually move this stage's due date — interval to later stages stays the same">
+                            <CalendarCog className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
                       </div>
                     </div>
                     {rowOpen && (
@@ -558,38 +607,53 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           <div>
                             <Label className="text-xs">
-                              {openAction.kind === 'back' ? 'Backtrack date' : openAction.kind === 'forward' ? 'Fast-track date' : 'Change date'}
+                              {openAction.kind === 'back' ? 'Backtrack date'
+                                : openAction.kind === 'forward' ? 'Fast-track date'
+                                : openAction.kind === 'adjust' ? 'New due date'
+                                : 'Change date'}
                             </Label>
                             <Input type="date" value={actionDate} onChange={(ev) => setActionDate(ev.target.value)} />
+                            {openAction.kind === 'adjust' && (
+                              <p className="text-[11px] text-muted-foreground mt-1">
+                                All later unconfirmed stages will shift by the same number of days. The interval stays as set.
+                              </p>
+                            )}
                           </div>
-                          <div>
-                            <Label className="text-xs">Attach photo / scan (optional)</Label>
-                            <div className="flex items-center gap-2">
-                              <Input type="file" accept="image/*,.stl,.pdf"
-                                onChange={(ev) => setActionFile(ev.target.files?.[0] ?? null)} />
-                              {actionFile && (
-                                <button type="button" onClick={() => setActionFile(null)}
-                                  className="text-muted-foreground hover:text-foreground" aria-label="Remove file">
-                                  <XIcon className="h-4 w-4" />
-                                </button>
-                              )}
+                          {openAction.kind !== 'adjust' && (
+                            <div>
+                              <Label className="text-xs">Attach photo / scan (optional)</Label>
+                              <div className="flex items-center gap-2">
+                                <Input type="file" accept="image/*,.stl,.pdf"
+                                  onChange={(ev) => setActionFile(ev.target.files?.[0] ?? null)} />
+                                {actionFile && (
+                                  <button type="button" onClick={() => setActionFile(null)}
+                                    className="text-muted-foreground hover:text-foreground" aria-label="Remove file">
+                                    <XIcon className="h-4 w-4" />
+                                  </button>
+                                )}
+                              </div>
                             </div>
-                          </div>
+                          )}
                         </div>
                         <div>
-                          <Label className="text-xs">Note (optional)</Label>
+                          <Label className="text-xs">
+                            {openAction.kind === 'adjust' ? 'Reason (required)' : 'Note (optional)'}
+                          </Label>
                           <Textarea rows={2} value={actionNote} onChange={(ev) => setActionNote(ev.target.value)}
                             placeholder={openAction.kind === 'back'
                               ? 'Why backtrack? e.g. fit issue, retainer not seating fully…'
                               : openAction.kind === 'forward'
                               ? 'Why fast-track? e.g. excellent fit, patient on travel…'
+                              : openAction.kind === 'adjust'
+                              ? 'Why move this date? e.g. patient travel, public holiday, clinic closed…'
                               : 'Anything to note about this change?'} />
                         </div>
                         <div className="flex justify-end gap-2">
                           <Button variant="ghost" size="sm" onClick={() => setOpenAction(null)}>Cancel</Button>
-                          <Button size="sm" onClick={submitAction} disabled={busy === c.aligner_number}>
+                          <Button size="sm" onClick={submitAction}
+                            disabled={busy === c.aligner_number || (openAction.kind === 'adjust' && !actionNote.trim())}>
                             {busy === c.aligner_number ? <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" /> : <Paperclip className="h-3.5 w-3.5 mr-2" />}
-                            Save & notify team
+                            Save & post to chat
                           </Button>
                         </div>
                       </div>
@@ -600,7 +664,9 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
             </ul>
           </CardContent></Card>
           <p className="text-xs text-muted-foreground mt-2">
-            Backtrack/fast-track allowed within ±2 of the current aligner. Future due dates auto-rebase from the saved date.
+            Backtrack/fast-track allowed within ±2 of the current aligner. Use the calendar icon to manually move any
+            future stage to a new date — later stages slide together so the interval stays the same.
+            Every change posts to the patient chat with the reason.
           </p>
         </TabsContent>
 
