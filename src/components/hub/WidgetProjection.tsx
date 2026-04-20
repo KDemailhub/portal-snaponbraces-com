@@ -55,9 +55,11 @@ export function WidgetProjection({ intent, entities, confidence, onClose }: Prop
         </div>
         <div className="p-4">
           {Widget ? (
-            <Suspense fallback={<div className="h-32 rounded bg-muted animate-pulse" />}>
-              <Widget entities={entities} onDone={onClose} />
-            </Suspense>
+            <ErrorBoundary>
+              <Suspense fallback={<div className="h-32 rounded bg-muted animate-pulse" />}>
+                <Widget entities={entities} onDone={onClose} />
+              </Suspense>
+            </ErrorBoundary>
           ) : (
             <div className="text-sm text-muted-foreground">
               No projectable widget for <code>{intent}</code>.
