@@ -209,7 +209,6 @@ export type Database = {
           patient_id: string
           plan_id: string | null
           primary_doctor_id: string | null
-          recipient_overrides: Json
           secondary_user_ids: Json
           source: string
           start_date: string
@@ -233,7 +232,6 @@ export type Database = {
           patient_id: string
           plan_id?: string | null
           primary_doctor_id?: string | null
-          recipient_overrides?: Json
           secondary_user_ids?: Json
           source?: string
           start_date: string
@@ -257,7 +255,6 @@ export type Database = {
           patient_id?: string
           plan_id?: string | null
           primary_doctor_id?: string | null
-          recipient_overrides?: Json
           secondary_user_ids?: Json
           source?: string
           start_date?: string
@@ -955,38 +952,32 @@ export type Database = {
       }
       email_templates: {
         Row: {
-          body: string | null
           body_template: string
           created_at: string
           event_type: string
           id: string
           is_active: boolean | null
           name: string | null
-          subject: string | null
           subject_template: string
           trigger_event: string | null
         }
         Insert: {
-          body?: string | null
           body_template: string
           created_at?: string
           event_type: string
           id?: string
           is_active?: boolean | null
           name?: string | null
-          subject?: string | null
           subject_template: string
           trigger_event?: string | null
         }
         Update: {
-          body?: string | null
           body_template?: string
           created_at?: string
           event_type?: string
           id?: string
           is_active?: boolean | null
           name?: string | null
-          subject?: string | null
           subject_template?: string
           trigger_event?: string | null
         }
@@ -2539,6 +2530,20 @@ export type Database = {
       }
       has_role: { Args: { _role: string; _user_id: string }; Returns: boolean }
       hub_search: { Args: { _limit?: number; _q: string }; Returns: Json }
+      log_state_change: {
+        Args: {
+          _action: string
+          _entity_id: string
+          _entity_type: string
+          _link?: string
+          _new_value?: string
+          _old_value?: string
+          _patient_id: string
+          _reason: string
+          _recipients?: string[]
+        }
+        Returns: undefined
+      }
       move_to_dlq: {
         Args: {
           dlq_name: string

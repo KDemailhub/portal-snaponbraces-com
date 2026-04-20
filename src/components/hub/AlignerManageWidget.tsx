@@ -10,7 +10,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Loader2, CheckCircle2, ChevronLeft, ChevronRight, MessageSquare, Save, Paperclip, X as XIcon, FileText, RefreshCw, Archive, Link2, Image as ImageIcon, ExternalLink, CalendarCog } from 'lucide-react';
+import { Loader2, CheckCircle2, ChevronLeft, ChevronRight, MessageSquare, Save, Paperclip, X as XIcon, FileText, RefreshCw, Archive, Link2, Image as ImageIcon, ExternalLink, CalendarCog, PauseCircle, PlayCircle, Ban } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent } from '@/components/ui/card';
@@ -23,7 +23,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import AlignerProgressRing from '@/components/aligner/AlignerProgressRing';
 import { confirmChangeDoctor, getTreatment, listChanges, listActiveTreatments, listAllTreatments, updateTeam,
   adjustSchedule, adjustDueDate, supersedeTreatment, latestPlanForPatient, linkPlanToTreatment, listPlansForPatient, listTreatmentAssets,
+  pauseTreatment, resumeTreatment, cancelTreatment,
   type AlignerChange, type AlignerTreatment } from '@/services/aligner';
+import ReasonDialog from '@/components/ReasonDialog';
+import { logStateChange } from '@/lib/state-change';
 import { loadAssignableProfiles, type AssigneeOption } from '@/lib/assignee-options';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserScope } from '@/hooks/useUserScope';
@@ -93,6 +96,9 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
   const [refinePlanId, setRefinePlanId] = useState<string | null>(null);
   const [refinePlanName, setRefinePlanName] = useState<string | null>(null);
   const [refining, setRefining] = useState(false);
+
+  // Lifecycle action (pause/resume/cancel) — opens shared ReasonDialog
+  const [lifecycleAction, setLifecycleAction] = useState<'pause' | 'resume' | 'cancel' | null>(null);
 
   // Plan link / change dialog
   const [planDialogOpen, setPlanDialogOpen] = useState(false);
@@ -512,11 +518,28 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
               Started {treatment.start_date} · {treatment.current_aligner_number} of {treatment.total_aligners}
             </p>
           </div>
-          {canRefine && (
-            <Button size="sm" variant="outline" onClick={openRefineDialog} title="End this series and start a refinement">
-              <RefreshCw className="h-3.5 w-3.5 mr-1" /> Start refinement
-            </Button>
-          )}
+          <div className="flex items-center gap-1 flex-wrap">
+            {canManageSchedule && treatment.status === 'active' && (
+              <Button size="sm" variant="outline" onClick={() => setLifecycleAction('pause')} title="Pause this treatment (requires reason)">
+                <PauseCircle className="h-3.5 w-3.5 mr-1" /> Pause
+              </Button>
+            )}
+            {canManageSchedule && treatment.status === 'paused' && (
+              <Button size="sm" variant="outline" onClick={() => setLifecycleAction('resume')} title="Resume this treatment (requires reason)">
+                <PlayCircle className="h-3.5 w-3.5 mr-1" /> Resume
+              </Button>
+            )}
+            {canManageSchedule && (treatment.status === 'active' || treatment.status === 'paused') && (
+              <Button size="sm" variant="outline" className="text-destructive border-destructive/30 hover:bg-destructive/10" onClick={() => setLifecycleAction('cancel')} title="Cancel this treatment (requires reason)">
+                <Ban className="h-3.5 w-3.5 mr-1" /> Cancel
+              </Button>
+            )}
+            {canRefine && (
+              <Button size="sm" variant="outline" onClick={openRefineDialog} title="End this series and start a refinement">
+                <RefreshCw className="h-3.5 w-3.5 mr-1" /> Start refinement
+              </Button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -978,6 +1001,43 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Lifecycle reason dialog — pause/resume/cancel all require an actor-tagged reason
+          which is logged to the patient timeline + audit + team notifications via log_state_change. */}
+      <ReasonDialog
+        open={!!lifecycleAction}
+        onOpenChange={(v) => { if (!v) setLifecycleAction(null); }}
+        title={lifecycleAction === 'pause' ? 'Pause aligner treatment'
+          : lifecycleAction === 'resume' ? 'Resume aligner treatment'
+          : 'Cancel aligner treatment'}
+        description="The reason will appear in the patient's timeline and notify the assigned team."
+        presetReasons={lifecycleAction === 'pause'
+          ? ['Patient travel', 'Fit issue', 'Awaiting refinement', 'Hygiene concern', 'Patient request']
+          : lifecycleAction === 'resume'
+          ? ['Patient returned', 'Issue resolved', 'Refinement received']
+          : ['Patient discontinued', 'Treatment failed', 'Switched to refinement', 'Clinical decision']}
+        confirmLabel={lifecycleAction === 'cancel' ? 'Cancel treatment' : lifecycleAction === 'pause' ? 'Pause' : 'Resume'}
+        destructive={lifecycleAction === 'cancel'}
+        onConfirm={async (reason) => {
+          if (!treatment || !lifecycleAction) return;
+          const oldStatus = treatment.status;
+          const newStatus = lifecycleAction === 'pause' ? 'paused' : lifecycleAction === 'resume' ? 'active' : 'cancelled';
+          if (lifecycleAction === 'pause') await pauseTreatment(treatment.id);
+          else if (lifecycleAction === 'resume') await resumeTreatment(treatment.id);
+          else await cancelTreatment(treatment.id);
+          const recipients = [treatment.primary_doctor_id, treatment.assigned_designer_id, ...(treatment.secondary_user_ids ?? [])]
+            .filter((x): x is string => !!x && x !== user?.id);
+          await logStateChange({
+            entity_type: 'aligner_treatment', entity_id: treatment.id, patient_id: treatment.patient_id,
+            action: lifecycleAction === 'pause' ? 'Paused' : lifecycleAction === 'resume' ? 'Resumed' : 'Cancelled',
+            reason, old_value: oldStatus, new_value: newStatus, recipients,
+            link: `/patient/${treatment.patient_id}?tab=aligners`,
+          });
+          toast.success(`Treatment ${newStatus}`);
+          const fresh = await listAllTreatments(treatment.patient_id);
+          setAllTreatments(fresh);
+        }}
+      />
     </div>
   );
 }
