@@ -2,6 +2,8 @@
  * WidgetProjection — floating, dismissible card that "projects" the right
  * generative widget for a classified intent. Renders nothing when intent is null.
  * No URL change; closing dissolves the widget back into the hub.
+ *
+ * Wrapped in ErrorBoundary so a single broken widget never blanks the hub.
  */
 import { Suspense } from 'react';
 import { X, ExternalLink } from 'lucide-react';
@@ -10,6 +12,7 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { useNavigate } from 'react-router-dom';
 import { INTENT_WIDGETS, INTENT_ROUTES, hasWidget } from '@/lib/intent-registry';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 
 interface Props {
   intent: string | null;
