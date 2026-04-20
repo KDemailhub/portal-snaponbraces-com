@@ -1,68 +1,71 @@
 
-## Goal
-Make the platform truly patient-aware: a real `patient` role linked by demographic email, RBAC-correct portal that mirrors all relevant clinical/billing/aligner data, complete email/notification routing to the patient inbox, and a system-wide speed/security pass.
 
-## What's broken / missing today
+## Revamp aligner module → plan-linked, refinement-aware, embedded everywhere
 
-1. **Patient role linkage is manual** — `patients.contact_email` is captured but no auto-link to a `patient`-role auth user; `user_assignments(type='patient', value=patient.id)` only created by hand. Patient sign-up never matches their case automatically.
-2. **Portal is incomplete** — `PatientPortal` shows appointments/plans/consents/invoices but **no aligner tab, no clinical notes summary, no receipts, no progress photo upload, no RBAC-aware confirm/backtrack from the portal itself**.
-3. **Notifications** — `sendNotification` already deduplicates and includes patient-role users, but **no email template exists for `aligner_change_due` / `aligner_overdue` / `appointment_confirmed`** (they fall back to `notification-test`). Patient demographic email is never directly emailed if no patient-role auth user exists.
-4. **AlignerManageWidget** RBAC is mostly correct, but patient backtrack lacks attachment+note flow parity with doctor; no "this is YOUR aligner" header guard against cross-patient access.
-5. **Edge case**: shared/journey 404 already returns 200 (fixed prior loop).
-6. **Speed**: 35 realtime channel subscriptions across the app, several pages re-subscribe on every render; PatientPortal does 6 sequential look-ups before paint; widget bundle is large.
-7. **Security**: `aligner_changes` UPDATE policy currently allows "self-patient" — needs verification it can't escalate to other patients; `assets` insert from patient role needs RLS check.
+### Core insight from study
+- `aligner_treatments` already has `plan_id`, but **nothing reads or writes it**. Plans capture `upperAlignersCount` / `lowerAlignersCount` in feasibility, but starting tracking re-asks the same numbers manually.
+- A unique partial index `(patient_id, arch) WHERE status='active'` already enforces "one active arch at a time" — perfect for refinements (must end old series before starting a new one).
+- Patient workbench already has an "Aligners" tab using `PatientAlignersTab` → `AlignerManageWidget`. The "Start new arch" button currently bounces to `/command?intent=start_aligner_treatment` (jarring full-page jump → cause of "not able to add new treatment properly").
+- No "stop / supersede / refinement" path exists. No way to link tracking back to which plan the numbers came from.
 
-## Plan (single pass, ordered)
+### What changes
 
-### 1. Auto-link patient demographic to patient-role auth user
-- DB migration: trigger on `patients` insert/update of `contact_email` → if a `user_roles` row with `role='patient'` exists for a profile with that email, upsert `user_assignments(user_id, 'patient', patient.id, is_primary=true)`.
-- Reverse trigger: on new `profiles` row whose user has `patient` role, scan `patients.contact_email` for matches and link.
-- Backfill: one-shot UPDATE to link existing demo patient + any other matching pairs.
+**1. Plan ↔ aligner two-way link (no new module)**
+- In `PlanEditor` feasibility section, add an inline "Start aligner tracking from this plan" CTA per arch (visible when `upperAlignersCount`/`lowerAlignersCount` set and plan status ≥ approved). Pre-fills count, days, arch, and `plan_id` — no re-typing.
+- In `AlignerManageWidget` header, show a `Plan: {name}` chip linking back to the source plan when `plan_id` set. Cross-module context chip.
 
-### 2. Seed proper patient demo data
-- Extend `seed-demo-users` to also: create 3 demo patient cases owned by the doctor demo, with `contact_email = patient.demo@kdx.test`, one with active aligner treatment (upper+lower), one with pending invoice, one with unsigned consent. Trigger from step 1 then auto-links them so logging in as Patient Demo immediately shows real data.
+**2. Refinement / mid-course supersede flow**
+- New action **"Start refinement"** in `AlignerManageWidget` (RBAC: doctor/admin/coordinator). Opens dialog: pick reason (`refinement` / `replan` / `mid-course correction`), new total, new days, optional new `plan_id` (suggested = latest approved plan for patient).
+- Server-side RPC `supersede_aligner_treatment(_old_id, _new_total, _new_days, _new_plan_id, _reason)`:
+  - Marks old treatment `status='superseded'` (new status value, allowed by relaxed CHECK).
+  - Stamps `notes` with reason + supersession breadcrumb (`superseded_by` written to a new column).
+  - Inserts a fresh `aligner_treatments` row for same arch starting today, total/days from refinement, `plan_id` from picker, with link `superseded_from = old.id`.
+  - Pre-creates the change rows (re-uses existing series-creation logic).
+  - Notifies team + patient (email + in-app) using existing templates.
+- Adds two columns (additive, nullable): `superseded_from uuid`, `superseded_by uuid`. Loosens status CHECK to include `'superseded'`. Backfills nothing.
 
-### 3. Patient Portal — complete RBAC view
-Refactor `PatientPortal.tsx`:
-- Add **Aligners tab** that re-uses `AlignerManageWidget` per linked patient, scoped to patient RBAC (confirm current / backtrack -1 only, with attachment+note — already supported).
-- Add **Clinical notes (read-only summary)** tab — patient-friendly text only (no internal codes).
-- Add **Receipts** tab alongside Invoices.
-- Add **Progress uploads** tab — patient can upload photos that land in `assets` tagged `patient-upload` and notify the assigned doctor team.
-- Replace 6 sequential queries with a single `Promise.all` already in place but add per-tab lazy loading so first paint is just the action banner + tabs.
+**3. Inline "Start new arch" — no full-page jump**
+- Replace the `navigate('/command?...')` in `PatientAlignersTab` with an inline `Dialog` that mounts `AlignerStartWidget` directly, pre-filled with `patient_id` and (when invoked from a plan) `plan_id`/counts. Closes on success and refreshes the manage widget. Removes the "lost context" feeling.
+- When the partial-unique constraint blocks a same-arch start, surface a friendly toast that points to "Start refinement" instead.
 
-### 4. AlignerManageWidget hardening
-- Header explicitly shows "Patient: {name} · Arch: Upper/Lower" with arch color band so patients/doctors never act on the wrong arch.
-- Guard in load: if `isPatient` and `treatment.patient_id` is not in their assignments → block + redirect.
-- Patient backtrack already opens action panel with attachment+note (parity ✓ — verify and keep).
+**4. Cross-module context chips (consistent everywhere)**
+- `AlignerManageWidget` header gets chips: `Patient`, `Plan` (if linked), `Refinement #N` (count of supersessions), `Active arches: U/L`.
+- `PatientDetail` Aligners tab gets the same chip strip at the top so the tab is self-explanatory.
+- `PlanEditor` feasibility row gets a chip `Tracking: active U·12/20, L·8/18` that deep-links to the patient Aligners tab.
+- `Sidebar` / `BottomNav` already wire to the widget; no change.
 
-### 5. Notification & email completeness
-- Add three notification templates: `aligner_change_confirmed`, `aligner_change_backtracked`, `aligner_change_fasttracked`, `appointment_confirmed`, `appointment_rejected`, `progress_photo_uploaded`, all with `is_email_enabled=true`.
-- Add corresponding React-Email templates in `_shared/transactional-email-templates/` (re-use existing brand styles), register, and deploy `send-transactional-email`.
-- Update `sendNotification`: when `patientId` provided AND no patient-role user is linked yet, ALSO send a one-off transactional email to `patients.contact_email` directly (so the patient is notified even before they sign up).
-- Update `EMAIL_TEMPLATE_MAP` with the new template names.
+**5. Bug & polish pass**
+- `AlignerStartWidget`: switch to `archesToCreate` loop is correct, but on partial failure (e.g. only lower fails because of a leftover active row) the upper still gets created without the user knowing. Wrap in proper error aggregation with per-arch toast.
+- `AlignerManageWidget` line 44: `canSendMessages = !isPatient || true` is dead code → fix to `true` and let the message panel render for everyone.
+- `notifications.link` for aligner events points to `/patient/...` (singular); the actual route is `/patients/:id` (plural) → fix dead link.
+- `PatientAlignersTab`: pass real `canManage` flag (currently hard-coded `false` in PatientPortal usage — patient view; correct — but the workbench passes patient detail's RBAC; verify both).
+- `services/aligner.ts`: `createAlignerTreatment` rethrows the unique-constraint error as raw — translate to "An active {arch} treatment already exists. Use Start refinement instead."
 
-### 6. Security pass
-- Re-audit `aligner_changes` UPDATE policy → ensure patient can only update rows where `treatment.patient_id` is assigned to them via `user_assignments`. Tighten with helper `can_access_patient`.
-- Add RLS on `assets` insert: patient role can insert only when `case_id` is their assigned patient AND tags include `patient-upload`.
-- Fix the runtime: `aligner_changes` `UPDATE` is currently "self-patient" via existence check — verify with a dummy query and tighten.
-- Run linter + security scan after migration.
+**6. Speed & code health**
+- Memoise `INTENT_WIDGETS` object — already a const, but ensure no re-import on every IntentBar render (verify).
+- Add an index `aligner_treatments(plan_id) WHERE plan_id IS NOT NULL` is already present — keep.
+- Drop the unused `recipient_overrides` jsonb column from inserts (already defaults `{}`) — no migration needed, just trim payload.
+- `AlignerManageWidget` sub-tabs (Team / Adjust / Messages) lazy-render their content (currently all mount with `<Tabs>`). Move heavy panels behind their respective `TabsContent` only — already so via Radix, fine.
 
-### 7. Speed & responsiveness
-- Lazy-load `AlignerManageWidget`, `BulkImportDialog`, heavy widgets via `React.lazy` (already partial — extend).
-- Consolidate the 4 PatientPortal data loads into a single SQL view `patient_portal_summary` returning JSON in one round-trip (RLS-safe via security definer using `can_access_patient`).
-- Convert per-component realtime subscriptions on `notifications` into one shared `NotificationsContext` (avoid 12+ duplicate channels seen in audit).
-- Wrap `WidgetProjection` children in `Suspense` (already done) + memoize INTENT_WIDGETS map.
-- Add `<link rel="preconnect">` for Supabase URL in `index.html`.
+**7. Security**
+- `supersede_aligner_treatment` RPC: SECURITY DEFINER, validates `has_role(admin/doctor/coordinator) AND can_access_patient`.
+- New columns: no separate RLS — inherits `aligner_treatments` policies.
+- Loosened status CHECK keeps existing values + adds `'superseded'` only.
 
-## Files touched
-- New: `supabase/migrations/<ts>_patient_link_and_security.sql`, `supabase/functions/_shared/transactional-email-templates/aligner-change-confirmed.tsx` (+ 5 siblings), updates to `registry.ts`.
-- Edited: `src/pages/PatientPortal.tsx`, `src/components/hub/AlignerManageWidget.tsx`, `src/lib/notifications.ts`, `supabase/functions/seed-demo-users/index.ts`, `supabase/functions/send-transactional-email/index.ts` (registry import), `index.html`.
+### Files touched
+- New SQL migration: 2 columns + CHECK update + new RPC `supersede_aligner_treatment`.
+- `src/services/aligner.ts` — `supersedeTreatment()`, friendlier errors, `plan_id` plumbed.
+- `src/components/hub/AlignerManageWidget.tsx` — Plan chip, Refinement dialog & action, dead-code & link fixes.
+- `src/components/hub/AlignerStartWidget.tsx` — accepts `plan_id` entity, per-arch error aggregation.
+- `src/components/aligner/PatientAlignersTab.tsx` — inline Dialog instead of route jump; refresh-after-save.
+- `src/pages/PlanEditor.tsx` — "Start tracking from this plan" CTA per arch in feasibility section + active-tracking chip.
+- `src/pages/PatientDetail.tsx` — pass through `canManage` correctly.
+- `src/lib/notifications.ts` (or call sites) — fix `/patient/` → `/patients/` link path.
 
-## Acceptance test
-- Click "Seed demo users" → log in as `patient.demo@kdx.test / Demo@2024!` → portal shows real patient demographics, aligner tab with upper+lower arch, ability to confirm current stage with photo+note, pending invoice, unsigned consent, clinical summary.
-- Doctor receives in-app + email notification when patient confirms aligner.
-- Patient receives email at `contact_email` for plan published / invoice / aligner due, even if not yet signed up.
-- Security scan returns 0 new criticals; RLS prevents patient from reading other patients' data via DevTools.
-- First paint of `/` for Patient Demo < 800 ms on cold cache.
+### Acceptance test
+1. Open a patient with an approved plan that has `upperAlignersCount=20`. In Plan Editor a "Start tracking · Upper · 20 stages" button appears → click → dialog pre-fills → Save → returns to Plan Editor with chip "Tracking: U 1/20".
+2. In Aligners tab, header shows Patient, Arch, Plan chip. Click Plan chip → navigates to plan.
+3. Click "Start refinement" on Upper → dialog → enter total=14 days=10 reason="refinement" → Save. Old treatment becomes `superseded`, new one starts today at #1 with 14 stages, change rows generated, doctor + patient notified.
+4. Try to "Start new arch · Upper" while one active → toast says "active treatment exists, use Start refinement".
+5. Patient logs in to portal Aligners tab — sees both arches' progress, can confirm current stage with note + photo, sees no Refinement / Adjust buttons.
 
-Approve and I ship in one pass.
