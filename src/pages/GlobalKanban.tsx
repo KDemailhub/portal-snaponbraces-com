@@ -61,6 +61,7 @@ export default function GlobalKanban() {
   const navigate = useNavigate();
   const [plans, setPlans] = useState<EnrichedPlan[]>([]);
   const [caseRequests, setCaseRequests] = useState<CaseItem[]>([]);
+  const [aligners, setAligners] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeView, setActiveView] = useState('plans');
   const [search, setSearch] = useState('');
@@ -72,12 +73,13 @@ export default function GlobalKanban() {
   useEffect(() => {
     if (scopeLoading) return;
     const fetchData = async () => {
-      const [{ data: patients }, { data: phases }, { data: planData }, { data: cases }, { data: remarkCounts }] = await Promise.all([
+      const [{ data: patients }, { data: phases }, { data: planData }, { data: cases }, { data: remarkCounts }, { data: alignerData }] = await Promise.all([
         supabase.from('patients').select('id, patient_name, doctor_name, clinic_name, lab_name, company_name, user_id, primary_user_id, secondary_user_id').is('archived_at', null),
         supabase.from('phases').select('id, patient_id, phase_name').eq('is_deleted', false),
         supabase.from('treatment_plans').select('*').eq('is_deleted', false).order('sort_order'),
         supabase.from('case_requests').select('id, patient_name, status, request_type, created_at, display_id, clinic_name, doctor_name, lab_name, notes, attachments, is_deleted, user_id').eq('is_deleted', false),
         supabase.from('plan_remarks').select('plan_id'),
+        supabase.from('aligner_treatments').select('id, patient_id, arch, status, current_aligner_number, total_aligners, start_date, days_per_aligner').order('created_at', { ascending: false }),
       ]);
 
       const remarkMap: Record<string, number> = {};
@@ -117,6 +119,15 @@ export default function GlobalKanban() {
         });
       });
       setCaseRequests(scopedCases as unknown as CaseItem[]);
+
+      // Aligners — enrich with patient name and apply scope
+      const enrichedAligners = (alignerData || []).map((a: any) => {
+        const p = patients?.find(pt => pt.id === a.patient_id);
+        return { ...a, patient_name: p?.patient_name || 'Unknown', _patient: p };
+      });
+      const scopedAligners = isAdmin ? enrichedAligners : enrichedAligners.filter((a: any) => a._patient && canAccessPatient(a._patient));
+      setAligners(scopedAligners.map(({ _patient, ...rest }: any) => rest));
+
       setLoading(false);
     };
     fetchData();
