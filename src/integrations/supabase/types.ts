@@ -106,6 +106,150 @@ export type Database = {
         }
         Relationships: []
       }
+      aligner_changes: {
+        Row: {
+          aligner_number: number
+          confirmed_at: string | null
+          confirmed_via: string | null
+          created_at: string
+          due_date: string
+          email_sent_at: string | null
+          id: string
+          notes: string | null
+          overdue_alert_sent_at: string | null
+          photo_url: string | null
+          treatment_id: string
+        }
+        Insert: {
+          aligner_number: number
+          confirmed_at?: string | null
+          confirmed_via?: string | null
+          created_at?: string
+          due_date: string
+          email_sent_at?: string | null
+          id?: string
+          notes?: string | null
+          overdue_alert_sent_at?: string | null
+          photo_url?: string | null
+          treatment_id: string
+        }
+        Update: {
+          aligner_number?: number
+          confirmed_at?: string | null
+          confirmed_via?: string | null
+          created_at?: string
+          due_date?: string
+          email_sent_at?: string | null
+          id?: string
+          notes?: string | null
+          overdue_alert_sent_at?: string | null
+          photo_url?: string | null
+          treatment_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "aligner_changes_treatment_id_fkey"
+            columns: ["treatment_id"]
+            isOneToOne: false
+            referencedRelation: "aligner_treatments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      aligner_confirm_tokens: {
+        Row: {
+          aligner_number: number
+          created_at: string
+          expires_at: string
+          token: string
+          treatment_id: string
+          used_at: string | null
+        }
+        Insert: {
+          aligner_number: number
+          created_at?: string
+          expires_at?: string
+          token?: string
+          treatment_id: string
+          used_at?: string | null
+        }
+        Update: {
+          aligner_number?: number
+          created_at?: string
+          expires_at?: string
+          token?: string
+          treatment_id?: string
+          used_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "aligner_confirm_tokens_treatment_id_fkey"
+            columns: ["treatment_id"]
+            isOneToOne: false
+            referencedRelation: "aligner_treatments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      aligner_treatments: {
+        Row: {
+          arch: string
+          created_at: string
+          created_by: string | null
+          current_aligner_number: number
+          days_per_aligner: number
+          id: string
+          notes: string | null
+          patient_id: string
+          plan_id: string | null
+          source: string
+          start_date: string
+          status: string
+          total_aligners: number
+          updated_at: string
+        }
+        Insert: {
+          arch: string
+          created_at?: string
+          created_by?: string | null
+          current_aligner_number?: number
+          days_per_aligner?: number
+          id?: string
+          notes?: string | null
+          patient_id: string
+          plan_id?: string | null
+          source?: string
+          start_date: string
+          status?: string
+          total_aligners: number
+          updated_at?: string
+        }
+        Update: {
+          arch?: string
+          created_at?: string
+          created_by?: string | null
+          current_aligner_number?: number
+          days_per_aligner?: number
+          id?: string
+          notes?: string | null
+          patient_id?: string
+          plan_id?: string | null
+          source?: string
+          start_date?: string
+          status?: string
+          total_aligners?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "aligner_treatments_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       app_feature_flags: {
         Row: {
           description: string | null
@@ -2351,6 +2495,14 @@ export type Database = {
           msg_id: number
           read_ct: number
         }[]
+      }
+      reschedule_aligner_series: {
+        Args: {
+          _confirmed_aligner: number
+          _confirmed_on: string
+          _treatment_id: string
+        }
+        Returns: undefined
       }
     }
     Enums: {
