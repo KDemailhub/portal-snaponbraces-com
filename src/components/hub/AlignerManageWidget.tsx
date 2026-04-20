@@ -664,7 +664,9 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
             </ul>
           </CardContent></Card>
           <p className="text-xs text-muted-foreground mt-2">
-            Backtrack/fast-track allowed within ±2 of the current aligner. Future due dates auto-rebase from the saved date.
+            Backtrack/fast-track allowed within ±2 of the current aligner. Use the calendar icon to manually move any
+            future stage to a new date — later stages slide together so the interval stays the same.
+            Every change posts to the patient chat with the reason.
           </p>
         </TabsContent>
 
