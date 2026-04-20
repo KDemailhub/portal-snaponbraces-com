@@ -512,66 +512,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
           </CardContent></Card>
         </TabsContent>
         )}
-          <Card><CardContent className="p-4 space-y-3">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div>
-                <Label className="text-xs">Primary doctor</Label>
-                <Select value={primaryDoctor || 'none'} onValueChange={(v) => setPrimaryDoctor(v === 'none' ? '' : v)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">— none —</SelectItem>
-                    {profiles.map((p) => (
-                      <SelectItem key={p.user_id} value={p.user_id}>{p.display_name || p.email || p.user_id.slice(0, 8)}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label className="text-xs">Assigned designer</Label>
-                <Select value={designer || 'none'} onValueChange={(v) => setDesigner(v === 'none' ? '' : v)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">— none —</SelectItem>
-                    {profiles.map((p) => (
-                      <SelectItem key={p.user_id} value={p.user_id}>{p.display_name || p.email || p.user_id.slice(0, 8)}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div>
-              <Label className="text-xs">Secondary team</Label>
-              <Select
-                value="__add__"
-                onValueChange={(v) => {
-                  if (v && v !== '__add__' && !secondary.includes(v)) setSecondary([...secondary, v]);
-                }}
-              >
-                <SelectTrigger><SelectValue placeholder="Add team member" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__add__" disabled>Pick someone…</SelectItem>
-                  {profiles.filter((p) => p.user_id !== primaryDoctor && !secondary.includes(p.user_id)).map((p) => (
-                    <SelectItem key={p.user_id} value={p.user_id}>{p.display_name || p.email || p.user_id.slice(0, 8)}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {secondary.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 mt-2">
-                  {secondary.map((id) => (
-                    <Badge key={id} variant="secondary" className="gap-1">
-                      {profileLabel(id)}
-                      <button onClick={() => setSecondary(secondary.filter((x) => x !== id))}>×</button>
-                    </Badge>
-                  ))}
-                </div>
-              )}
-            </div>
-            <Button onClick={onSaveTeam} disabled={savingTeam}>
-              {savingTeam ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
-              Save team
-            </Button>
-          </CardContent></Card>
-        </TabsContent>
+
 
         {/* MESSAGES */}
         <TabsContent value="messages">
