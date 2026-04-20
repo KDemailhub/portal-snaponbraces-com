@@ -52,7 +52,7 @@ export default function BottomNav() {
   const { user } = useAuth();
   const { isPatient, isReceptionist, isProduction } = useRole();
   const [pendingCount, setPendingCount] = useState(0);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const { unreadCount } = useNotifications();
   const [newSheetOpen, setNewSheetOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
 
@@ -66,26 +66,18 @@ export default function BottomNav() {
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
-    const fetchCounts = async () => {
-      const [pending, unread] = await Promise.all([
-        supabase.from('case_requests').select('*', { count: 'exact', head: true })
-          .eq('status', 'pending').eq('is_deleted', false),
-        supabase.from('notifications').select('*', { count: 'exact', head: true })
-          .eq('user_id', user.id).eq('is_read', false),
-      ]);
-      if (cancelled) return;
-      setPendingCount(pending.count || 0);
-      setUnreadCount(unread.count || 0);
+    const fetchPending = async () => {
+      const { count } = await supabase.from('case_requests').select('*', { count: 'exact', head: true })
+        .eq('status', 'pending').eq('is_deleted', false);
+      if (!cancelled) setPendingCount(count || 0);
     };
-    fetchCounts();
+    fetchPending();
 
-    // Realtime keeps badges live; long fallback poll covers missed events.
     const channel = supabase
-      .channel(`bottomnav-${user.id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` }, fetchCounts)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'case_requests' }, fetchCounts)
+      .channel(`bottomnav-cases-${user.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'case_requests' }, fetchPending)
       .subscribe();
-    const interval = setInterval(fetchCounts, 120_000);
+    const interval = setInterval(fetchPending, 120_000);
     return () => { cancelled = true; clearInterval(interval); supabase.removeChannel(channel); };
   }, [user]);
 
