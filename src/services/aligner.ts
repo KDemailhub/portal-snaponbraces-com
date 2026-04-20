@@ -33,7 +33,7 @@ export interface AlignerTreatment {
   current_aligner_number: number;
   start_date: string;
   days_per_aligner: number;
-  status: 'active' | 'paused' | 'completed' | 'cancelled';
+  status: 'active' | 'paused' | 'completed' | 'cancelled' | 'superseded';
   source: string;
   plan_id: string | null;
   notes: string | null;
@@ -42,6 +42,8 @@ export interface AlignerTreatment {
   assigned_designer_id: string | null;
   notify_patient: boolean;
   notify_doctor: boolean;
+  superseded_from?: string | null;
+  superseded_by?: string | null;
 }
 
 export interface AlignerChange {
