@@ -270,6 +270,63 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
 
   const nextDue = useMemo(() => changes.find((c) => !c.confirmed_at) ?? null, [changes]);
 
+  const openRefineDialog = async () => {
+    if (!treatment) return;
+    setRefineTotal(treatment.total_aligners);
+    setRefineDays(treatment.days_per_aligner);
+    setRefineReason('refinement');
+    setRefinePlanId(treatment.plan_id ?? null);
+    setRefinePlanName(planName);
+    // Suggest the latest plan for this patient
+    try {
+      const latest = await latestPlanForPatient(treatment.patient_id);
+      if (latest && !treatment.plan_id) {
+        setRefinePlanId(latest.id);
+        setRefinePlanName(latest.plan_name);
+      }
+    } catch { /* non-blocking */ }
+    setRefineOpen(true);
+  };
+
+  const submitRefinement = async () => {
+    if (!treatment) return;
+    if (refineTotal < 1 || refineDays < 1) { toast.error('Total and days must be at least 1'); return; }
+    setRefining(true);
+    try {
+      const newId = await supersedeTreatment({
+        old_id: treatment.id,
+        new_total: refineTotal,
+        new_days: refineDays,
+        new_plan_id: refinePlanId,
+        reason: refineReason,
+      });
+      // Notify team about the refinement
+      const recipients = Array.from(new Set([
+        treatment.primary_doctor_id, treatment.assigned_designer_id, ...(treatment.secondary_user_ids ?? []),
+      ].filter((x): x is string => !!x && x !== user?.id)));
+      if (recipients.length) {
+        await supabase.from('notifications').insert(
+          recipients.map((uid) => ({
+            user_id: uid,
+            title: `${patientName || 'Patient'}: ${ARCH_LABEL[treatment.arch] ?? treatment.arch} refinement started`,
+            body: `${refineReason} — new series of ${refineTotal} stages every ${refineDays}d`,
+            link: `/patients/${treatment.patient_id}?tab=aligners`,
+          })) as never
+        );
+      }
+      toast.success('Refinement series started');
+      setRefineOpen(false);
+      // Reload treatments
+      const fresh = await listActiveTreatments(treatment.patient_id);
+      setTreatments(fresh);
+      setActiveId(newId ?? fresh[0]?.id ?? null);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Refinement failed');
+    } finally {
+      setRefining(false);
+    }
+  };
+
   if (loading) return <div className="flex items-center justify-center py-8 text-muted-foreground">
     <Loader2 className="h-4 w-4 animate-spin mr-2" />Loading…</div>;
   if (accessDenied) return (
