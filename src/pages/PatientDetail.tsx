@@ -36,6 +36,7 @@ const MedicalHistoryForm = lazy(() => import('@/components/MedicalHistoryForm'))
 const DentalHistoryForm = lazy(() => import('@/components/DentalHistoryForm'));
 const CommunicationHub = lazy(() => import('@/components/CommunicationHub'));
 const ClinicalWorkflowPanel = lazy(() => import('@/components/ClinicalWorkflowPanel'));
+const PatientAlignersTab = lazy(() => import('@/components/aligner/PatientAlignersTab'));
 import { formatDistanceToNow } from 'date-fns';
 import SnaponLogo from '@/components/SnaponLogo';
 import { logAction } from '@/lib/audit';
@@ -805,6 +806,11 @@ export default function PatientDetail() {
                   <CalendarDays className="w-3 h-3 sm:w-4 sm:h-4" /> Appointments
                 </TabsTrigger>
               )}
+              {(isAdmin || isDoctor || isCoordinator || isPatient) && (
+                <TabsTrigger value="aligners" className="gap-1.5 text-xs sm:text-sm">
+                  <Activity className="w-3 h-3 sm:w-4 sm:h-4" /> Aligners
+                </TabsTrigger>
+              )}
             </TabsList>
           </div>
 
@@ -1547,6 +1553,17 @@ export default function PatientDetail() {
           {/* ===== TAB: PATIENT APPOINTMENTS (Doctor) ===== */}
           <TabsContent value="appointments" className="space-y-6">
             <PatientAppointmentsTab patientId={id!} userId={user?.id || ''} profiles={profiles} navigate={navigate} />
+          </TabsContent>
+
+          {/* ===== TAB: ALIGNERS ===== */}
+          <TabsContent value="aligners" className="space-y-6">
+            <Suspense fallback={<div className="text-sm text-muted-foreground py-8 text-center animate-pulse">Loading aligner tracker…</div>}>
+              <PatientAlignersTab
+                patientId={id!}
+                patientName={patientName || patient?.patient_name || ''}
+                canManage={isAdmin || isDoctor || isCoordinator}
+              />
+            </Suspense>
           </TabsContent>
 
         </Tabs>

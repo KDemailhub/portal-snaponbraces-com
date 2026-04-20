@@ -263,7 +263,22 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
   };
 
   if (loading) return <div className="min-h-screen flex items-center justify-center bg-background"><div className="animate-pulse text-muted-foreground">Loading...</div></div>;
-  if (error || !patient) return <div className="min-h-screen flex items-center justify-center bg-background"><Card className="max-w-md"><CardContent className="p-8 text-center"><p className="text-muted-foreground">{error || 'Not found.'}</p></CardContent></Card></div>;
+  if (error || !patient) return (
+    <div className="min-h-screen flex items-center justify-center bg-background p-4">
+      <Card className="max-w-md w-full">
+        <CardContent className="p-8 text-center space-y-3">
+          <AlertTriangle className="w-10 h-10 text-amber-500 mx-auto" />
+          <h1 className="text-lg font-semibold">Shared report not available</h1>
+          <p className="text-sm text-muted-foreground">
+            {error || 'This link is invalid, expired, or no longer shared.'}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            If you reached this from your dashboard, please use the patient workbench to view the journey.
+          </p>
+        </CardContent>
+      </Card>
+    </div>
+  );
 
   const filteredPhases = searchQuery
     ? phases.filter(phase => {
