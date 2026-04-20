@@ -141,7 +141,11 @@ const App = () => (
                     <Route path="/aligner-confirm" element={<AlignerConfirm />} />
                     <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
                       <Route index element={<Index />} />
-                      <Route path="patient/:id" element={<PatientDetail />} />
+                      <Route path="patient/:id" element={
+                        <ProtectedRoute allowedRoles={['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'receptionist', 'production', 'designer', 'dispatch', 'accounts', 'lab', 'clinic', 'user', 'patient']}>
+                          <PatientDetail />
+                        </ProtectedRoute>
+                      } />
                       <Route path="case/:patientId" element={
                         <ProtectedRoute allowedRoles={['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'receptionist', 'lab', 'clinic', 'user']}>
                           <CaseGraph />

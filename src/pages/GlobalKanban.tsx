@@ -279,7 +279,11 @@ export default function GlobalKanban() {
       <main className="p-4">
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-4">
           <Tabs value={activeView} onValueChange={setActiveView} className="w-auto">
-            <TabsList><TabsTrigger value="plans" className="text-xs">Plans</TabsTrigger><TabsTrigger value="cases" className="text-xs">Case Queue</TabsTrigger></TabsList>
+            <TabsList>
+              <TabsTrigger value="plans" className="text-xs">Plans</TabsTrigger>
+              <TabsTrigger value="cases" className="text-xs">Case Queue</TabsTrigger>
+              <TabsTrigger value="aligners" className="text-xs">Aligners</TabsTrigger>
+            </TabsList>
           </Tabs>
           <div className="relative flex-1 max-w-sm">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
