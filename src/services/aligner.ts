@@ -145,6 +145,53 @@ export async function listActiveTreatments(patient_id: string) {
   return (data ?? []) as unknown as AlignerTreatment[];
 }
 
+/** All treatments for a patient (active + paused + completed + superseded + cancelled). */
+export async function listAllTreatments(patient_id: string) {
+  const { data, error } = await supabase
+    .from('aligner_treatments')
+    .select('*')
+    .eq('patient_id', patient_id)
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as unknown as AlignerTreatment[];
+}
+
+/** Link / change / clear the workbench plan associated with a treatment. */
+export async function linkPlanToTreatment(treatment_id: string, plan_id: string | null) {
+  const { error } = await supabase
+    .from('aligner_treatments')
+    .update({ plan_id } as never)
+    .eq('id', treatment_id);
+  if (error) throw error;
+}
+
+/** All non-cancelled plans for a patient — used in the link picker. */
+export async function listPlansForPatient(patient_id: string): Promise<Array<{ id: string; plan_name: string; status: string | null }>> {
+  const { data: phases } = await supabase
+    .from('phases').select('id').eq('patient_id', patient_id).eq('is_deleted', false);
+  const phaseIds = (phases ?? []).map((p: { id: string }) => p.id);
+  if (phaseIds.length === 0) return [];
+  const { data } = await supabase
+    .from('treatment_plans')
+    .select('id, plan_name, status')
+    .in('phase_id', phaseIds)
+    .eq('is_deleted', false)
+    .order('created_at', { ascending: false });
+  return (data ?? []) as Array<{ id: string; plan_name: string; status: string | null }>;
+}
+
+/** Aligner-tagged assets for a given treatment (uploaded via the change action panel). */
+export async function listTreatmentAssets(treatment_id: string) {
+  const { data, error } = await supabase
+    .from('assets')
+    .select('id, file_url, original_name, file_type, created_at, tags')
+    .eq('related_id', treatment_id)
+    .eq('is_deleted', false)
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return data ?? [];
+}
+
 export async function getTreatment(treatment_id: string) {
   const { data, error } = await supabase
     .from('aligner_treatments')

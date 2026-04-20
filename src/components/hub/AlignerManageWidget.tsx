@@ -10,7 +10,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Loader2, CheckCircle2, ChevronLeft, ChevronRight, MessageSquare, Save, Paperclip, X as XIcon, FileText, RefreshCw } from 'lucide-react';
+import { Loader2, CheckCircle2, ChevronLeft, ChevronRight, MessageSquare, Save, Paperclip, X as XIcon, FileText, RefreshCw, Archive, Link2, Image as ImageIcon, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent } from '@/components/ui/card';
@@ -21,8 +21,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import AlignerProgressRing from '@/components/aligner/AlignerProgressRing';
-import { confirmChangeDoctor, getTreatment, listChanges, listActiveTreatments, updateTeam,
-  adjustSchedule, supersedeTreatment, latestPlanForPatient,
+import { confirmChangeDoctor, getTreatment, listChanges, listActiveTreatments, listAllTreatments, updateTeam,
+  adjustSchedule, supersedeTreatment, latestPlanForPatient, linkPlanToTreatment, listPlansForPatient, listTreatmentAssets,
   type AlignerChange, type AlignerTreatment } from '@/services/aligner';
 import { loadAssignableProfiles, type AssigneeOption } from '@/lib/assignee-options';
 import { useAuth } from '@/hooks/useAuth';
@@ -55,7 +55,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
 
   const [loading, setLoading] = useState(true);
   const [patientName, setPatientName] = useState<string>('');
-  const [treatments, setTreatments] = useState<AlignerTreatment[]>([]);
+  const [allTreatments, setAllTreatments] = useState<AlignerTreatment[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [changes, setChanges] = useState<AlignerChange[]>([]);
   const [profiles, setProfiles] = useState<AssigneeOption[]>([]);
@@ -94,6 +94,28 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
   const [refinePlanName, setRefinePlanName] = useState<string | null>(null);
   const [refining, setRefining] = useState(false);
 
+  // Plan link / change dialog
+  const [planDialogOpen, setPlanDialogOpen] = useState(false);
+  const [planOptions, setPlanOptions] = useState<Array<{ id: string; plan_name: string; status: string | null }>>([]);
+  const [pickedPlanId, setPickedPlanId] = useState<string | null>(null);
+  const [savingLink, setSavingLink] = useState(false);
+
+  // Attachments + history state
+  const [treatmentAssets, setTreatmentAssets] = useState<Array<{ id: string; file_url: string; original_name: string | null; file_type: string | null; created_at: string; tags: string[] | null }>>([]);
+  const [historyOpenId, setHistoryOpenId] = useState<string | null>(null);
+  const [historyChanges, setHistoryChanges] = useState<AlignerChange[]>([]);
+  const [historyPlanName, setHistoryPlanName] = useState<string | null>(null);
+
+  // Active treatments only — drives the arch switcher and main view
+  const treatments = useMemo(
+    () => allTreatments.filter((t) => t.status === 'active'),
+    [allTreatments]
+  );
+  const archivedTreatments = useMemo(
+    () => allTreatments.filter((t) => t.status !== 'active'),
+    [allTreatments]
+  );
+
   const treatment = useMemo(
     () => treatments.find((t) => t.id === activeId) ?? null,
     [treatments, activeId]
@@ -113,7 +135,8 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
           if (t) { list = [t]; pid = t.patient_id; }
         } else if (e.patient_id) {
           pid = String(e.patient_id);
-          list = await listActiveTreatments(pid);
+          // Fetch ALL (active + superseded + completed + paused) so the user can see history
+          list = await listAllTreatments(pid);
         }
         // RBAC guard: a patient must have this patient_id in their assignments
         if (isPatient && pid && user?.id) {
@@ -121,8 +144,9 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
             .eq('user_id', user.id).eq('assignment_type', 'patient').eq('assignment_value', pid).maybeSingle();
           if (!a) { setAccessDenied(true); return; }
         }
-        setTreatments(list);
-        setActiveId(list[0]?.id ?? null);
+        setAllTreatments(list);
+        const firstActive = list.find((t) => t.status === 'active');
+        setActiveId(firstActive?.id ?? list[0]?.id ?? null);
         if (pid) {
           const { data: pat } = await supabase.from('patients').select('patient_name').eq('id', pid).maybeSingle();
           setPatientName(pat?.patient_name ?? '');
@@ -134,8 +158,9 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
 
   // Load changes whenever active treatment changes
   useEffect(() => {
-    if (!treatment) { setChanges([]); setPlanName(null); setRefinementCount(0); return; }
+    if (!treatment) { setChanges([]); setPlanName(null); setRefinementCount(0); setTreatmentAssets([]); return; }
     listChanges(treatment.id).then(setChanges).catch(() => setChanges([]));
+    listTreatmentAssets(treatment.id).then((rows) => setTreatmentAssets(rows as never)).catch(() => setTreatmentAssets([]));
     setPrimaryDoctor(treatment.primary_doctor_id ?? '');
     setDesigner(treatment.assigned_designer_id ?? '');
     setSecondary(treatment.secondary_user_ids ?? []);
@@ -145,6 +170,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
     setRefineTotal(treatment.total_aligners);
     setRefineDays(treatment.days_per_aligner);
     setRefinePlanId(treatment.plan_id ?? null);
+    setPickedPlanId(treatment.plan_id ?? null);
 
     // Load linked plan name
     if (treatment.plan_id) {
@@ -160,6 +186,12 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
       .neq('id', treatment.id)
       .then(({ count }) => setRefinementCount(count ?? 0));
   }, [treatment]);
+
+  // Load plan candidates once per patient (for the link dialog)
+  useEffect(() => {
+    if (!treatment?.patient_id) return;
+    listPlansForPatient(treatment.patient_id).then(setPlanOptions).catch(() => setPlanOptions([]));
+  }, [treatment?.patient_id]);
 
   useEffect(() => {
     loadAssignableProfiles(user?.id, isAdmin).then(setProfiles).catch(() => setProfiles([]));
@@ -223,8 +255,10 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
       setOpenAction(null);
       const fresh = await listChanges(treatment.id);
       setChanges(fresh);
+      // Reload aligner-tagged assets so the Attachments tab reflects new uploads immediately
+      listTreatmentAssets(treatment.id).then((rows) => setTreatmentAssets(rows as never)).catch(() => {});
       const t = await getTreatment(treatment.id);
-      if (t) setTreatments(treatments.map((x) => (x.id === t.id ? t : x)));
+      if (t) setAllTreatments(allTreatments.map((x) => (x.id === t.id ? t : x)));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed');
     } finally { setBusy(null); }
@@ -239,7 +273,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
         assigned_designer_id: designer || null,
         secondary_user_ids: secondary,
       });
-      setTreatments(treatments.map((x) => (x.id === updated.id ? updated : x)));
+      setAllTreatments(allTreatments.map((x) => (x.id === updated.id ? updated : x)));
       toast.success('Team updated');
     } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed'); }
     finally { setSavingTeam(false); }
@@ -316,15 +350,45 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
       }
       toast.success('Refinement series started');
       setRefineOpen(false);
-      // Reload treatments
-      const fresh = await listActiveTreatments(treatment.patient_id);
-      setTreatments(fresh);
-      setActiveId(newId ?? fresh[0]?.id ?? null);
+      // Reload all (so the just-superseded series shows up under History)
+      const fresh = await listAllTreatments(treatment.patient_id);
+      setAllTreatments(fresh);
+      setActiveId(newId ?? fresh.find((t) => t.status === 'active')?.id ?? null);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Refinement failed');
     } finally {
       setRefining(false);
     }
+  };
+
+  // Link / change / clear the workbench plan attached to this treatment
+  const submitPlanLink = async () => {
+    if (!treatment) return;
+    setSavingLink(true);
+    try {
+      await linkPlanToTreatment(treatment.id, pickedPlanId);
+      const t = await getTreatment(treatment.id);
+      if (t) setAllTreatments(allTreatments.map((x) => (x.id === t.id ? t : x)));
+      toast.success(pickedPlanId ? 'Plan linked' : 'Plan link removed');
+      setPlanDialogOpen(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed to update link');
+    } finally { setSavingLink(false); }
+  };
+
+  // Open archived series detail (changes list + linked plan label)
+  const openHistory = async (t: AlignerTreatment) => {
+    setHistoryOpenId(t.id);
+    setHistoryChanges([]);
+    setHistoryPlanName(null);
+    const [chs, pl] = await Promise.all([
+      listChanges(t.id),
+      t.plan_id
+        ? supabase.from('treatment_plans').select('plan_name').eq('id', t.plan_id).maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
+    setHistoryChanges(chs);
+    setHistoryPlanName((pl?.data as { plan_name?: string } | null)?.plan_name ?? null);
   };
 
   if (loading) return <div className="flex items-center justify-center py-8 text-muted-foreground">
@@ -380,12 +444,23 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
               <Badge variant="outline">{treatment.status}</Badge>
               <Badge variant="secondary">{ARCH_LABEL[treatment.arch] ?? treatment.arch}</Badge>
               <Badge variant="secondary">Every {treatment.days_per_aligner}d</Badge>
-              {planName && (
+              {planName ? (
                 <Badge variant="outline" className="cursor-pointer gap-1 hover:bg-accent"
-                  onClick={() => treatment.plan_id && navigate(`/plans/${treatment.plan_id}`)}
+                  onClick={() => treatment.plan_id && navigate(`/patients/${treatment.patient_id}?tab=plans&plan=${treatment.plan_id}`)}
                   title="Open source plan">
                   <FileText className="h-3 w-3" /> Plan: {planName}
                 </Badge>
+              ) : (
+                canManageSchedule && (
+                  <Badge variant="outline" className="cursor-pointer gap-1 hover:bg-accent border-dashed"
+                    onClick={() => setPlanDialogOpen(true)} title="Link a workbench plan">
+                    <Link2 className="h-3 w-3" /> Link plan
+                  </Badge>
+                )
+              )}
+              {planName && canManageSchedule && (
+                <Button size="sm" variant="ghost" className="h-5 px-1 text-[10px]"
+                  onClick={() => setPlanDialogOpen(true)}>Change</Button>
               )}
               {refinementCount > 0 && (
                 <Badge variant="outline">Refinement #{refinementCount + 1}</Badge>
@@ -405,11 +480,19 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
       </div>
 
       <Tabs defaultValue="schedule">
-        <TabsList>
+        <TabsList className="flex-wrap h-auto">
           <TabsTrigger value="schedule">Schedule</TabsTrigger>
           {canManageTeam && <TabsTrigger value="team">Team</TabsTrigger>}
           <TabsTrigger value="messages">Messages</TabsTrigger>
+          <TabsTrigger value="attachments">
+            Attachments {treatmentAssets.length > 0 && <Badge variant="secondary" className="ml-1 h-4 text-[10px]">{treatmentAssets.length}</Badge>}
+          </TabsTrigger>
           {canManageSchedule && <TabsTrigger value="adjust">Adjust</TabsTrigger>}
+          {archivedTreatments.length > 0 && (
+            <TabsTrigger value="history">
+              History <Badge variant="secondary" className="ml-1 h-4 text-[10px]">{archivedTreatments.length}</Badge>
+            </TabsTrigger>
+          )}
         </TabsList>
 
         {/* SCHEDULE */}
@@ -620,7 +703,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
                     await adjustSchedule(treatment.id, adjTotal, adjDays, adjReason || undefined);
                     toast.success('Schedule adjusted');
                     const [t, fresh] = await Promise.all([getTreatment(treatment.id), listChanges(treatment.id)]);
-                    if (t) setTreatments(treatments.map((x) => (x.id === t.id ? t : x)));
+                    if (t) setAllTreatments(allTreatments.map((x) => (x.id === t.id ? t : x)));
                     setChanges(fresh);
                   } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed'); }
                   finally { setAdjusting(false); }
@@ -648,7 +731,135 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
             </div>
           </CardContent></Card>
         </TabsContent>
+
+        {/* ATTACHMENTS — aligner-tagged assets uploaded via Confirm/Backtrack/Fast-track panels */}
+        <TabsContent value="attachments">
+          <Card><CardContent className="p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <p className="text-xs text-muted-foreground">
+                Photos, scans and notes attached to aligner change events for this series.
+                Files also appear in the patient's <button onClick={() => navigate(`/patients/${treatment.patient_id}?tab=files`)} className="underline">Files tab</button> and
+                {' '}<button onClick={() => navigate(`/assets`)} className="underline">Global Assets</button>.
+              </p>
+            </div>
+            {treatmentAssets.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No attachments yet. Use the Confirm / Backtrack / Fast-track buttons on the Schedule tab to attach a photo or note.</p>
+            ) : (
+              <ul className="divide-y border rounded-md">
+                {treatmentAssets.map((a) => (
+                  <li key={a.id} className="flex items-center gap-3 p-2">
+                    <ImageIcon className="h-4 w-4 text-muted-foreground shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm truncate">{a.original_name || 'Attachment'}</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {new Date(a.created_at).toISOString().slice(0, 10)} · {(a.tags || []).join(', ')}
+                      </p>
+                    </div>
+                    <a href={a.file_url} target="_blank" rel="noopener noreferrer"
+                      className="text-xs underline inline-flex items-center gap-1">
+                      Open <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="text-[11px] text-muted-foreground">
+              Team chat for this series → use the <strong>Messages</strong> tab. All messages are also saved in the patient's chat hub with <code>aligner_treatment</code> context.
+            </p>
+          </CardContent></Card>
+        </TabsContent>
+
+        {/* HISTORY — superseded / completed / paused / cancelled series */}
+        {archivedTreatments.length > 0 && (
+        <TabsContent value="history">
+          <Card><CardContent className="p-4 space-y-2">
+            <p className="text-xs text-muted-foreground">
+              Past series for this patient (refinements, completed, or cancelled). Click a row to view its stage-by-stage record.
+            </p>
+            <ul className="divide-y border rounded-md">
+              {archivedTreatments.map((t) => (
+                <li key={t.id} className="p-2 hover:bg-accent/40 cursor-pointer" onClick={() => openHistory(t)}>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Badge variant="outline" className="capitalize">{t.status}</Badge>
+                    <Badge variant="secondary">{ARCH_LABEL[t.arch] ?? t.arch}</Badge>
+                    <span className="text-sm">{t.total_aligners} stages × {t.days_per_aligner}d</span>
+                    <span className="text-xs text-muted-foreground">started {t.start_date}</span>
+                    {t.plan_id && <Badge variant="outline" className="gap-1"><FileText className="h-3 w-3" />Plan linked</Badge>}
+                    {t.notes && <span className="text-xs text-muted-foreground italic line-clamp-1">— {t.notes}</span>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </CardContent></Card>
+        </TabsContent>
+        )}
       </Tabs>
+
+      {/* Plan link / change dialog */}
+      <Dialog open={planDialogOpen} onOpenChange={setPlanDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{planName ? 'Change linked plan' : 'Link workbench plan'}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2">
+            <p className="text-xs text-muted-foreground">
+              Linking a plan lets the team see which feasibility this aligner series came from, and supports refinement chains.
+            </p>
+            <Select value={pickedPlanId ?? 'none'} onValueChange={(v) => setPickedPlanId(v === 'none' ? null : v)}>
+              <SelectTrigger><SelectValue placeholder="Select a plan…" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">— Not linked —</SelectItem>
+                {planOptions.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>{p.plan_name}{p.status ? ` · ${p.status}` : ''}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {planOptions.length === 0 && <p className="text-[11px] text-muted-foreground">No plans found for this patient yet.</p>}
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setPlanDialogOpen(false)} disabled={savingLink}>Cancel</Button>
+            <Button onClick={submitPlanLink} disabled={savingLink}>
+              {savingLink ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Link2 className="h-4 w-4 mr-2" />}
+              Save link
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Archived series detail dialog */}
+      <Dialog open={!!historyOpenId} onOpenChange={(o) => !o && setHistoryOpenId(null)}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Archive className="h-4 w-4" /> Archived aligner series
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2">
+            {historyPlanName && (
+              <p className="text-xs text-muted-foreground">Linked plan: <strong>{historyPlanName}</strong></p>
+            )}
+            {historyChanges.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Loading…</p>
+            ) : (
+              <ul className="divide-y border rounded-md">
+                {historyChanges.map((c) => (
+                  <li key={c.id} className="flex items-center gap-3 p-2 text-sm">
+                    <span className="w-10 font-mono">#{c.aligner_number}</span>
+                    <span className="flex-1">{c.due_date}</span>
+                    {c.confirmed_at ? (
+                      <Badge variant="outline" className="text-[10px]">✓ {new Date(c.confirmed_at).toISOString().slice(0, 10)}</Badge>
+                    ) : (
+                      <Badge variant="secondary" className="text-[10px]">pending</Badge>
+                    )}
+                    {c.notes && <span className="text-xs text-muted-foreground italic line-clamp-1 max-w-[40%]">{c.notes}</span>}
+                    {c.photo_url && <a href={c.photo_url} target="_blank" rel="noopener noreferrer" className="text-xs underline">photo</a>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Refinement dialog */}
       <Dialog open={refineOpen} onOpenChange={setRefineOpen}>

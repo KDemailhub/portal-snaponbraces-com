@@ -18,7 +18,8 @@ import { Badge } from '@/components/ui/badge';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import AlignerProgressRing from '@/components/aligner/AlignerProgressRing';
-import { createAlignerTreatment } from '@/services/aligner';
+import { createAlignerTreatment, listPlansForPatient, latestPlanForPatient } from '@/services/aligner';
+import { FileText } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserScope } from '@/hooks/useUserScope';
 import { loadAssignableProfiles, type AssigneeOption } from '@/lib/assignee-options';
@@ -55,9 +56,26 @@ export default function AlignerStartWidget({ entities = {}, onDone }: WidgetProp
   const [notifyPatient, setNotifyPatient] = useState(true);
   const [notifyDoctor, setNotifyDoctor] = useState(true);
 
+  // Workbench plan link
+  const [planId, setPlanId] = useState<string | null>(typeof e.plan_id === 'string' ? (e.plan_id as string) : null);
+  const [planOptions, setPlanOptions] = useState<Array<{ id: string; plan_name: string; status: string | null }>>([]);
+
   useEffect(() => {
     loadAssignableProfiles(user?.id, isAdmin).then(setProfiles).catch(() => setProfiles([]));
   }, [user?.id, isAdmin]);
+
+  // Load plan candidates whenever the patient changes; suggest latest if nothing pre-set
+  useEffect(() => {
+    if (!patient) { setPlanOptions([]); return; }
+    listPlansForPatient(patient.id).then(async (opts) => {
+      setPlanOptions(opts);
+      if (!planId) {
+        const latest = await latestPlanForPatient(patient.id).catch(() => null);
+        if (latest) setPlanId(latest.id);
+      }
+    }).catch(() => setPlanOptions([]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [patient?.id]);
 
   // Live patient lookup
   useEffect(() => {
@@ -106,7 +124,7 @@ export default function AlignerStartWidget({ entities = {}, onDone }: WidgetProp
         try {
           await createAlignerTreatment({
             patient_id: patient.id,
-            plan_id: typeof e.plan_id === 'string' ? e.plan_id : null,
+            plan_id: planId,
             arch: a.arch,
             total_aligners: a.total,
             days_per_aligner: a.days,
@@ -220,7 +238,34 @@ export default function AlignerStartWidget({ entities = {}, onDone }: WidgetProp
         </div>
       </CardContent></Card>
 
-      {/* Team tagging */}
+      {/* Workbench plan link */}
+      <Card><CardContent className="p-4 space-y-2">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Workbench plan</p>
+            <p className="text-[11px] text-muted-foreground">
+              Link this aligner series to a treatment plan so feasibility, notes, and refinements stay in one story.
+            </p>
+          </div>
+          <FileText className="h-4 w-4 text-muted-foreground" />
+        </div>
+        <Select value={planId ?? 'none'} onValueChange={(v) => setPlanId(v === 'none' ? null : v)} disabled={!patient}>
+          <SelectTrigger><SelectValue placeholder={patient ? 'Select a plan…' : 'Pick a patient first'} /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">— Not linked to any plan —</SelectItem>
+            {planOptions.map((p) => (
+              <SelectItem key={p.id} value={p.id}>
+                {p.plan_name}{p.status ? ` · ${p.status}` : ''}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {patient && planOptions.length === 0 && (
+          <p className="text-[11px] text-muted-foreground">No treatment plans found for this patient yet.</p>
+        )}
+      </CardContent></Card>
+
+
       <Card><CardContent className="p-4 space-y-3">
         <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Team & notifications</p>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
