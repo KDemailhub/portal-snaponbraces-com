@@ -135,7 +135,8 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
           if (t) { list = [t]; pid = t.patient_id; }
         } else if (e.patient_id) {
           pid = String(e.patient_id);
-          list = await listActiveTreatments(pid);
+          // Fetch ALL (active + superseded + completed + paused) so the user can see history
+          list = await listAllTreatments(pid);
         }
         // RBAC guard: a patient must have this patient_id in their assignments
         if (isPatient && pid && user?.id) {
@@ -143,8 +144,9 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
             .eq('user_id', user.id).eq('assignment_type', 'patient').eq('assignment_value', pid).maybeSingle();
           if (!a) { setAccessDenied(true); return; }
         }
-        setTreatments(list);
-        setActiveId(list[0]?.id ?? null);
+        setAllTreatments(list);
+        const firstActive = list.find((t) => t.status === 'active');
+        setActiveId(firstActive?.id ?? list[0]?.id ?? null);
         if (pid) {
           const { data: pat } = await supabase.from('patients').select('patient_name').eq('id', pid).maybeSingle();
           setPatientName(pat?.patient_name ?? '');
