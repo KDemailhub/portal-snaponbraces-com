@@ -20,6 +20,7 @@ export type Database = {
           acknowledged_by: string | null
           agent_run_id: string | null
           alert_type: string
+          assignee_user_id: string | null
           created_at: string
           id: string
           ref_id: string | null
@@ -34,6 +35,7 @@ export type Database = {
           acknowledged_by?: string | null
           agent_run_id?: string | null
           alert_type: string
+          assignee_user_id?: string | null
           created_at?: string
           id?: string
           ref_id?: string | null
@@ -48,6 +50,7 @@ export type Database = {
           acknowledged_by?: string | null
           agent_run_id?: string | null
           alert_type?: string
+          assignee_user_id?: string | null
           created_at?: string
           id?: string
           ref_id?: string | null
@@ -194,14 +197,20 @@ export type Database = {
       aligner_treatments: {
         Row: {
           arch: string
+          assigned_designer_id: string | null
           created_at: string
           created_by: string | null
           current_aligner_number: number
           days_per_aligner: number
           id: string
           notes: string | null
+          notify_doctor: boolean
+          notify_patient: boolean
           patient_id: string
           plan_id: string | null
+          primary_doctor_id: string | null
+          recipient_overrides: Json
+          secondary_user_ids: Json
           source: string
           start_date: string
           status: string
@@ -210,14 +219,20 @@ export type Database = {
         }
         Insert: {
           arch: string
+          assigned_designer_id?: string | null
           created_at?: string
           created_by?: string | null
           current_aligner_number?: number
           days_per_aligner?: number
           id?: string
           notes?: string | null
+          notify_doctor?: boolean
+          notify_patient?: boolean
           patient_id: string
           plan_id?: string | null
+          primary_doctor_id?: string | null
+          recipient_overrides?: Json
+          secondary_user_ids?: Json
           source?: string
           start_date: string
           status?: string
@@ -226,14 +241,20 @@ export type Database = {
         }
         Update: {
           arch?: string
+          assigned_designer_id?: string | null
           created_at?: string
           created_by?: string | null
           current_aligner_number?: number
           days_per_aligner?: number
           id?: string
           notes?: string | null
+          notify_doctor?: boolean
+          notify_patient?: boolean
           patient_id?: string
           plan_id?: string | null
+          primary_doctor_id?: string | null
+          recipient_overrides?: Json
+          secondary_user_ids?: Json
           source?: string
           start_date?: string
           status?: string
@@ -2479,6 +2500,7 @@ export type Database = {
         }[]
       }
       has_role: { Args: { _role: string; _user_id: string }; Returns: boolean }
+      hub_search: { Args: { _limit?: number; _q: string }; Returns: Json }
       move_to_dlq: {
         Args: {
           dlq_name: string
@@ -2504,6 +2526,8 @@ export type Database = {
         }
         Returns: undefined
       }
+      show_limit: { Args: never; Returns: number }
+      show_trgm: { Args: { "": string }; Returns: string[] }
     }
     Enums: {
       [_ in never]: never

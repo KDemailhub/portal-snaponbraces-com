@@ -12,6 +12,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { useVoiceIntent } from '@/hooks/useVoiceIntent';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { HubLiveSearch, type HubSearchPick } from '@/components/hub/HubLiveSearch';
+import { useNavigate } from 'react-router-dom';
 
 export interface ClassifiedIntent {
   intent: string;
@@ -25,10 +27,11 @@ export interface ClassifiedIntent {
 interface Props {
   role?: string | null;
   onClassified: (result: ClassifiedIntent, utterance: string) => void;
+  onPickEntity?: (pick: HubSearchPick) => void;
   className?: string;
 }
 
-export function IntentBar({ role, onClassified, className }: Props) {
+export function IntentBar({ role, onClassified, onPickEntity, className }: Props) {
   const [text, setText] = useState('');
   const [thinking, setThinking] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -81,6 +84,16 @@ export function IntentBar({ role, onClassified, className }: Props) {
 
   const state: 'idle' | 'listening' | 'thinking' = thinking ? 'thinking' : voice.listening ? 'listening' : 'idle';
 
+  const navigate = useNavigate();
+  const handlePick = (p: HubSearchPick) => {
+    if (onPickEntity) { onPickEntity(p); setText(''); return; }
+    // Sensible defaults if no parent handler
+    if (p.type === 'patient') navigate(`/patients/${p.id}`);
+    else if (p.type === 'invoice') navigate(`/billing/${p.id}`);
+    else if (p.patient_id) navigate(`/patients/${p.patient_id}`);
+    setText('');
+  };
+
   return (
     <div className={cn('w-full max-w-2xl mx-auto', className)}>
       <div className="relative flex items-center gap-2 rounded-2xl border bg-card/80 backdrop-blur-xl px-3 py-2 shadow-lg">
@@ -90,12 +103,17 @@ export function IntentBar({ role, onClassified, className }: Props) {
           value={text}
           onChange={(e) => handleChange(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') {
+            if (e.key === 'Enter' && text.trim().endsWith('?')) {
+              e.preventDefault();
+              submit(text.replace(/\?\s*$/, ''));
+            } else if (e.key === 'Enter' && text.trim().length < 2) {
               e.preventDefault();
               submit(text);
             }
+            // For 2+ chars without trailing '?', HubLiveSearch's keydown handler
+            // intercepts Enter to open the active result.
           }}
-          placeholder='Speak or type — e.g. "add patient John Doe"   ( press / )'
+          placeholder='Search patients, invoices… or end with "?" to ask AI   ( press / )'
           className="border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 text-base"
           aria-label="Intent bar"
         />
@@ -115,9 +133,10 @@ export function IntentBar({ role, onClassified, className }: Props) {
             {voice.listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
           </Button>
         )}
-        <Button size="icon" onClick={() => submit(text)} disabled={!text.trim() || thinking} aria-label="Submit intent">
+        <Button size="icon" onClick={() => submit(text)} disabled={!text.trim() || thinking} aria-label="Ask AI">
           <Send className="h-4 w-4" />
         </Button>
+        <HubLiveSearch query={text} open={!thinking} onPick={handlePick} />
       </div>
     </div>
   );
