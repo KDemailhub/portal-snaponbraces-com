@@ -115,8 +115,8 @@ Deno.serve(async (req) => {
     const type = url.searchParams.get("type");
 
     if (!token || !type) {
-      return new Response(JSON.stringify({ error: "Missing token or type" }), {
-        status: 400,
+      return new Response(JSON.stringify({ ok: false, error: "Missing token or type" }), {
+        status: 200,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -136,8 +136,8 @@ Deno.serve(async (req) => {
         .single();
 
       if (planErr || !plan) {
-        return new Response(JSON.stringify({ error: "Report not found or not published." }), {
-          status: 404,
+        return new Response(JSON.stringify({ ok: false, error: "Report not found or not published." }), {
+          status: 200,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
@@ -188,8 +188,8 @@ Deno.serve(async (req) => {
         .single();
 
       if (phErr || !phase) {
-        return new Response(JSON.stringify({ error: "Phase not found." }), {
-          status: 404,
+        return new Response(JSON.stringify({ ok: false, error: "Phase not found." }), {
+          status: 200,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
@@ -239,8 +239,8 @@ Deno.serve(async (req) => {
         .single();
 
       if (pErr || !patient) {
-        return new Response(JSON.stringify({ error: "Patient journey not found." }), {
-          status: 404,
+        return new Response(JSON.stringify({ ok: false, error: "Patient journey not found." }), {
+          status: 200,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
@@ -282,6 +282,7 @@ Deno.serve(async (req) => {
       }
 
       return new Response(JSON.stringify({
+        ok: true,
         patient: { patient_name: patient.patient_name, patient_id_label: patient.patient_id_label },
         phases: phases || [],
         plans,
@@ -292,13 +293,13 @@ Deno.serve(async (req) => {
       });
     }
 
-    return new Response(JSON.stringify({ error: "Invalid type" }), {
-      status: 400,
+    return new Response(JSON.stringify({ ok: false, error: "Invalid type" }), {
+      status: 200,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (err) {
-    return new Response(JSON.stringify({ error: "Internal error" }), {
-      status: 500,
+    return new Response(JSON.stringify({ ok: false, error: "Internal error" }), {
+      status: 200,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
