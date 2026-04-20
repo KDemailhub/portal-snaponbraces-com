@@ -115,8 +115,8 @@ Deno.serve(async (req) => {
     const type = url.searchParams.get("type");
 
     if (!token || !type) {
-      return new Response(JSON.stringify({ error: "Missing token or type" }), {
-        status: 400,
+      return new Response(JSON.stringify({ ok: false, error: "Missing token or type" }), {
+        status: 200,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
