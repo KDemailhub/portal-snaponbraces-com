@@ -1,14 +1,15 @@
 /**
- * AlignerManageWidget — open an active treatment to confirm/backtrack/fast-track,
- * re-tag the team, send messages, or attach assets — without leaving the hub.
+ * AlignerManageWidget — manage one or more active aligner treatments per patient.
  *
- * Tabs:
- *   - Schedule: per-row Confirm / Backtrack (–1) / Fast-track (+1) / pick date
- *   - Team:     re-tag primary doctor, designer, secondary team
- *   - Messages: open a thread tagged with this treatment
+ * - Patient name shown prominently in the header.
+ * - When a patient has BOTH arches active (separate treatments), an arch switcher
+ *   lets the doctor flip between Upper and Lower without leaving the widget.
+ * - Per-row Confirm / Backtrack (-1) / Fast-track (+1) buttons each open an inline
+ *   action panel where the user can attach files and add a note before saving.
+ * - Team tab and Messages tab unchanged.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Loader2, CheckCircle2, ChevronLeft, ChevronRight, MessageSquare, Save } from 'lucide-react';
+import { Loader2, CheckCircle2, ChevronLeft, ChevronRight, MessageSquare, Save, Paperclip, X as XIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent } from '@/components/ui/card';
@@ -27,13 +28,18 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import type { WidgetProps } from '@/lib/intent-registry';
 
+type ActionKind = 'confirm' | 'back' | 'forward';
+const ARCH_LABEL: Record<string, string> = { upper: 'Upper arch', lower: 'Lower arch', both: 'Both arches' };
+
 export default function AlignerManageWidget({ entities = {}, onDone }: WidgetProps) {
   const e = entities as Record<string, unknown>;
   const { user } = useAuth();
   const { isAdmin } = useUserScope();
 
   const [loading, setLoading] = useState(true);
-  const [treatment, setTreatment] = useState<AlignerTreatment | null>(null);
+  const [patientName, setPatientName] = useState<string>('');
+  const [treatments, setTreatments] = useState<AlignerTreatment[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(null);
   const [changes, setChanges] = useState<AlignerChange[]>([]);
   const [profiles, setProfiles] = useState<AssigneeOption[]>([]);
   const [busy, setBusy] = useState<number | null>(null);
@@ -41,50 +47,123 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
   const [messageBody, setMessageBody] = useState('');
   const [sending, setSending] = useState(false);
 
+  // Per-row action panel
+  const [openAction, setOpenAction] = useState<{ n: number; kind: ActionKind } | null>(null);
+  const [actionDate, setActionDate] = useState<string>(new Date().toISOString().slice(0, 10));
+  const [actionNote, setActionNote] = useState('');
+  const [actionFile, setActionFile] = useState<File | null>(null);
+
   // Team form state
   const [primaryDoctor, setPrimaryDoctor] = useState('');
   const [designer, setDesigner] = useState('');
   const [secondary, setSecondary] = useState<string[]>([]);
 
-  const load = async (treatmentId?: string) => {
-    setLoading(true);
-    try {
-      let t: AlignerTreatment | null = null;
-      if (treatmentId) {
-        t = await getTreatment(treatmentId);
-      } else if (e.patient_id) {
-        const list = await listActiveTreatments(String(e.patient_id));
-        t = list[0] ?? null;
-      }
-      setTreatment(t);
-      if (t) {
-        const c = await listChanges(t.id);
-        setChanges(c);
-        setPrimaryDoctor(t.primary_doctor_id ?? '');
-        setDesigner(t.assigned_designer_id ?? '');
-        setSecondary(t.secondary_user_ids ?? []);
-      }
-    } finally { setLoading(false); }
-  };
+  const treatment = useMemo(
+    () => treatments.find((t) => t.id === activeId) ?? null,
+    [treatments, activeId]
+  );
 
-  useEffect(() => { load(typeof e.treatment_id === 'string' ? e.treatment_id : undefined); /* eslint-disable-next-line */ }, []);
-  useEffect(() => { loadAssignableProfiles(user?.id, isAdmin).then(setProfiles).catch(() => setProfiles([])); }, [user?.id, isAdmin]);
+  // Initial load
+  useEffect(() => {
+    (async () => {
+      setLoading(true);
+      try {
+        let list: AlignerTreatment[] = [];
+        let pid = '';
+        if (typeof e.treatment_id === 'string') {
+          const t = await getTreatment(e.treatment_id);
+          if (t) { list = [t]; pid = t.patient_id; }
+        } else if (e.patient_id) {
+          pid = String(e.patient_id);
+          list = await listActiveTreatments(pid);
+        }
+        setTreatments(list);
+        setActiveId(list[0]?.id ?? null);
+        if (pid) {
+          const { data: pat } = await supabase.from('patients').select('patient_name').eq('id', pid).maybeSingle();
+          setPatientName(pat?.patient_name ?? '');
+        }
+      } finally { setLoading(false); }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Load changes whenever active treatment changes
+  useEffect(() => {
+    if (!treatment) { setChanges([]); return; }
+    listChanges(treatment.id).then(setChanges).catch(() => setChanges([]));
+    setPrimaryDoctor(treatment.primary_doctor_id ?? '');
+    setDesigner(treatment.assigned_designer_id ?? '');
+    setSecondary(treatment.secondary_user_ids ?? []);
+  }, [treatment]);
+
+  useEffect(() => {
+    loadAssignableProfiles(user?.id, isAdmin).then(setProfiles).catch(() => setProfiles([]));
+  }, [user?.id, isAdmin]);
 
   const profileLabel = (id: string) => {
     const p = profiles.find((x) => x.user_id === id);
     return p?.display_name || p?.email || id.slice(0, 8);
   };
 
-  const onConfirm = async (n: number, dateStr?: string) => {
-    if (!treatment) return;
+  const openActionPanel = (n: number, kind: ActionKind) => {
+    setOpenAction({ n, kind });
+    setActionDate(new Date().toISOString().slice(0, 10));
+    setActionNote('');
+    setActionFile(null);
+  };
+
+  const submitAction = async () => {
+    if (!treatment || !openAction) return;
+    const { n } = openAction;
     setBusy(n);
     try {
-      const on = dateStr || new Date().toISOString().slice(0, 10);
-      await confirmChangeDoctor(treatment.id, n, on);
-      toast.success(`Aligner #${n} confirmed`);
-      await load(treatment.id);
-    } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed'); }
-    finally { setBusy(null); }
+      // 1. Optional attachment upload to assets bucket
+      let photoUrl: string | null = null;
+      if (actionFile) {
+        const path = `aligners/${treatment.id}/${n}-${Date.now()}-${actionFile.name}`;
+        const { error: upErr } = await supabase.storage.from('case-files').upload(path, actionFile, { upsert: false });
+        if (upErr) throw upErr;
+        photoUrl = supabase.storage.from('case-files').getPublicUrl(path).data.publicUrl;
+        await supabase.from('assets').insert({
+          file_url: photoUrl, original_name: actionFile.name, file_size: actionFile.size,
+          file_type: actionFile.type, category: 'Aligner', case_id: treatment.patient_id,
+          tags: ['aligner', `aligner-${n}`], related_id: treatment.id,
+        } as never);
+      }
+      // 2. Re-baseline series via existing RPC
+      await confirmChangeDoctor(treatment.id, n, actionDate);
+      // 3. Patch the change row with note + photo
+      if (actionNote || photoUrl) {
+        const patch: Record<string, string | null> = {};
+        if (actionNote) patch.notes = actionNote;
+        if (photoUrl) patch.photo_url = photoUrl;
+        await supabase.from('aligner_changes').update(patch as never)
+          .eq('treatment_id', treatment.id).eq('aligner_number', n);
+      }
+      // 4. Notify the team about the change
+      const recipients = Array.from(new Set([
+        treatment.primary_doctor_id, treatment.assigned_designer_id, ...(treatment.secondary_user_ids ?? []),
+      ].filter((x): x is string => !!x && x !== user?.id)));
+      if (recipients.length) {
+        await supabase.from('notifications').insert(
+          recipients.map((uid) => ({
+            user_id: uid,
+            title: `${patientName || 'Patient'}: aligner #${n} ${openAction.kind === 'back' ? 'backtracked' : openAction.kind === 'forward' ? 'fast-tracked' : 'confirmed'}`,
+            body: actionNote || `Confirmed on ${actionDate}`,
+            link: `/patient/${treatment.patient_id}?tab=aligners`,
+          })) as never
+        );
+      }
+      toast.success(`Aligner #${n} updated`);
+      setOpenAction(null);
+      const fresh = await listChanges(treatment.id);
+      setChanges(fresh);
+      const t = await getTreatment(treatment.id);
+      if (t) setTreatments(treatments.map((x) => (x.id === t.id ? t : x)));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Failed');
+    } finally { setBusy(null); }
   };
 
   const onSaveTeam = async () => {
@@ -96,7 +175,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
         assigned_designer_id: designer || null,
         secondary_user_ids: secondary,
       });
-      setTreatment(updated);
+      setTreatments(treatments.map((x) => (x.id === updated.id ? updated : x)));
       toast.success('Team updated');
     } catch (err) { toast.error(err instanceof Error ? err.message : 'Failed'); }
     finally { setSavingTeam(false); }
@@ -109,7 +188,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
       const recipients = Array.from(new Set([
         treatment.primary_doctor_id, treatment.assigned_designer_id, ...(treatment.secondary_user_ids ?? []),
       ].filter((x): x is string => !!x && x !== user?.id)));
-      const subject = `Aligner #${treatment.current_aligner_number}/${treatment.total_aligners}`;
+      const subject = `${patientName || 'Patient'} · ${ARCH_LABEL[treatment.arch] ?? treatment.arch} · Aligner #${treatment.current_aligner_number}/${treatment.total_aligners}`;
       const { error } = await supabase.from('communications').insert({
         sender_id: user?.id ?? '', sender_name: user?.email ?? 'User',
         case_id: treatment.patient_id,
@@ -129,26 +208,58 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
 
   if (loading) return <div className="flex items-center justify-center py-8 text-muted-foreground">
     <Loader2 className="h-4 w-4 animate-spin mr-2" />Loading…</div>;
-  if (!treatment) return <p className="text-sm text-muted-foreground">No active aligner treatment found. Start one from the hub.</p>;
+  if (treatments.length === 0) return (
+    <div className="text-sm text-muted-foreground space-y-2">
+      <p>No active aligner treatment found for {patientName || 'this patient'}.</p>
+      <p className="text-xs">Use <strong>Start Aligners</strong> from the Command Hub to begin tracking.</p>
+    </div>
+  );
+  if (!treatment) return null;
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-4">
-        <AlignerProgressRing
-          current={treatment.current_aligner_number}
-          total={treatment.total_aligners}
-          label={treatment.arch}
-          tone={nextDue && nextDue.due_date < new Date().toISOString().slice(0, 10) ? 'destructive' : 'primary'}
-        />
-        <div className="flex-1">
-          <div className="flex items-center gap-2">
-            <Badge variant="outline">{treatment.status}</Badge>
-            <Badge variant="secondary">Every {treatment.days_per_aligner}d</Badge>
-            {nextDue && <span className="text-xs text-muted-foreground">Next due: {nextDue.due_date}</span>}
+      {/* Patient + arch header */}
+      <div className="flex flex-col gap-3 rounded-lg border bg-card p-3 sm:p-4">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div>
+            <p className="text-xs uppercase tracking-wider text-muted-foreground">Patient</p>
+            <h3 className="text-base sm:text-lg font-semibold">{patientName || 'Unknown patient'}</h3>
           </div>
-          <p className="text-xs text-muted-foreground mt-1">
-            Started {treatment.start_date} · Source {treatment.source}
-          </p>
+          {treatments.length > 1 && (
+            <div className="flex items-center gap-1 rounded-md border p-1 bg-muted/40">
+              {treatments.map((t) => (
+                <Button
+                  key={t.id}
+                  size="sm"
+                  variant={t.id === activeId ? 'default' : 'ghost'}
+                  className="h-7 px-3 text-xs"
+                  onClick={() => setActiveId(t.id)}
+                >
+                  {ARCH_LABEL[t.arch] ?? t.arch}
+                </Button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center gap-4">
+          <AlignerProgressRing
+            current={treatment.current_aligner_number}
+            total={treatment.total_aligners}
+            label={treatment.arch}
+            tone={nextDue && nextDue.due_date < new Date().toISOString().slice(0, 10) ? 'destructive' : 'primary'}
+          />
+          <div className="flex-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <Badge variant="outline">{treatment.status}</Badge>
+              <Badge variant="secondary">{ARCH_LABEL[treatment.arch] ?? treatment.arch}</Badge>
+              <Badge variant="secondary">Every {treatment.days_per_aligner}d</Badge>
+              {nextDue && <span className="text-xs text-muted-foreground">Next due: {nextDue.due_date}</span>}
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Started {treatment.start_date} · {treatment.current_aligner_number} of {treatment.total_aligners}
+            </p>
+          </div>
         </div>
       </div>
 
@@ -167,43 +278,94 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
                 const today = new Date().toISOString().slice(0, 10);
                 const overdue = !c.confirmed_at && c.due_date < today;
                 const isCurrent = c.aligner_number === treatment.current_aligner_number;
-                const allowed = Math.abs(c.aligner_number - treatment.current_aligner_number) <= 2;
+                const allowedConfirm = !c.confirmed_at && Math.abs(c.aligner_number - treatment.current_aligner_number) <= 2;
+                const isBackTarget = c.aligner_number === treatment.current_aligner_number - 1;
+                const isForwardTarget = c.aligner_number === treatment.current_aligner_number + 1;
+                const rowOpen = openAction?.n === c.aligner_number;
                 return (
-                  <li key={c.id} className={`flex items-center gap-3 px-3 py-2 ${isCurrent ? 'bg-accent/40' : ''}`}>
-                    <div className="w-12 text-sm font-mono">#{c.aligner_number}</div>
-                    <div className="flex-1 text-sm">
-                      <span className={overdue ? 'text-destructive font-medium' : ''}>{c.due_date}</span>
-                      {c.confirmed_at && (
-                        <span className="ml-2 text-xs text-muted-foreground">
-                          ✓ {new Date(c.confirmed_at).toISOString().slice(0, 10)} via {c.confirmed_via ?? '—'}
-                        </span>
-                      )}
-                      {c.photo_url && (
-                        <a href={c.photo_url} target="_blank" rel="noopener noreferrer" className="ml-2 text-xs underline">photo</a>
-                      )}
+                  <li key={c.id} className={isCurrent ? 'bg-accent/40' : ''}>
+                    <div className="flex items-center gap-3 px-3 py-2 flex-wrap">
+                      <div className="w-12 text-sm font-mono">#{c.aligner_number}</div>
+                      <div className="flex-1 text-sm min-w-[140px]">
+                        <span className={overdue ? 'text-destructive font-medium' : ''}>{c.due_date}</span>
+                        {c.confirmed_at && (
+                          <span className="ml-2 text-xs text-muted-foreground">
+                            ✓ {new Date(c.confirmed_at).toISOString().slice(0, 10)} via {c.confirmed_via ?? '—'}
+                          </span>
+                        )}
+                        {c.notes && <p className="text-xs text-muted-foreground italic mt-0.5 line-clamp-1">{c.notes}</p>}
+                        {c.photo_url && (
+                          <a href={c.photo_url} target="_blank" rel="noopener noreferrer" className="text-xs underline">photo</a>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <Button size="sm" variant="outline"
+                          disabled={busy === c.aligner_number || !isBackTarget}
+                          onClick={() => openActionPanel(c.aligner_number, 'back')}
+                          title="Backtrack to this aligner">
+                          <ChevronLeft className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button size="sm" disabled={busy === c.aligner_number || !allowedConfirm}
+                          onClick={() => openActionPanel(c.aligner_number, 'confirm')}>
+                          {busy === c.aligner_number ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+                          <span className="ml-1 text-xs">Confirm</span>
+                        </Button>
+                        <Button size="sm" variant="outline"
+                          disabled={busy === c.aligner_number || !isForwardTarget}
+                          onClick={() => openActionPanel(c.aligner_number, 'forward')}
+                          title="Fast-track to this aligner">
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1">
-                      <Button size="sm" variant="outline" disabled={busy === c.aligner_number || !allowed || c.aligner_number !== treatment.current_aligner_number - 1}
-                        onClick={() => onConfirm(c.aligner_number)} title="Backtrack to this aligner">
-                        <ChevronLeft className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button size="sm" disabled={busy === c.aligner_number || !!c.confirmed_at || !allowed}
-                        onClick={() => onConfirm(c.aligner_number)}>
-                        {busy === c.aligner_number ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
-                        <span className="ml-1 text-xs">Confirm</span>
-                      </Button>
-                      <Button size="sm" variant="outline" disabled={busy === c.aligner_number || !allowed || c.aligner_number !== treatment.current_aligner_number + 1}
-                        onClick={() => onConfirm(c.aligner_number)} title="Fast-track to this aligner">
-                        <ChevronRight className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
+                    {rowOpen && (
+                      <div className="px-3 pb-3 pt-1 space-y-2 bg-muted/30">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <div>
+                            <Label className="text-xs">
+                              {openAction.kind === 'back' ? 'Backtrack date' : openAction.kind === 'forward' ? 'Fast-track date' : 'Change date'}
+                            </Label>
+                            <Input type="date" value={actionDate} onChange={(ev) => setActionDate(ev.target.value)} />
+                          </div>
+                          <div>
+                            <Label className="text-xs">Attach photo / scan (optional)</Label>
+                            <div className="flex items-center gap-2">
+                              <Input type="file" accept="image/*,.stl,.pdf"
+                                onChange={(ev) => setActionFile(ev.target.files?.[0] ?? null)} />
+                              {actionFile && (
+                                <button type="button" onClick={() => setActionFile(null)}
+                                  className="text-muted-foreground hover:text-foreground" aria-label="Remove file">
+                                  <XIcon className="h-4 w-4" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                        <div>
+                          <Label className="text-xs">Note (optional)</Label>
+                          <Textarea rows={2} value={actionNote} onChange={(ev) => setActionNote(ev.target.value)}
+                            placeholder={openAction.kind === 'back'
+                              ? 'Why backtrack? e.g. fit issue, retainer not seating fully…'
+                              : openAction.kind === 'forward'
+                              ? 'Why fast-track? e.g. excellent fit, patient on travel…'
+                              : 'Anything to note about this change?'} />
+                        </div>
+                        <div className="flex justify-end gap-2">
+                          <Button variant="ghost" size="sm" onClick={() => setOpenAction(null)}>Cancel</Button>
+                          <Button size="sm" onClick={submitAction} disabled={busy === c.aligner_number}>
+                            {busy === c.aligner_number ? <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" /> : <Paperclip className="h-3.5 w-3.5 mr-2" />}
+                            Save & notify team
+                          </Button>
+                        </div>
+                      </div>
+                    )}
                   </li>
                 );
               })}
             </ul>
           </CardContent></Card>
           <p className="text-xs text-muted-foreground mt-2">
-            Backtrack/fast-track allowed within ±2 of the current aligner. Future due dates auto-rebase from the confirmed date.
+            Backtrack/fast-track allowed within ±2 of the current aligner. Future due dates auto-rebase from the saved date.
           </p>
         </TabsContent>
 
@@ -238,9 +400,15 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
             </div>
             <div>
               <Label className="text-xs">Secondary team</Label>
-              <Select value="" onValueChange={(v) => v && !secondary.includes(v) && setSecondary([...secondary, v])}>
+              <Select
+                value="__add__"
+                onValueChange={(v) => {
+                  if (v && v !== '__add__' && !secondary.includes(v)) setSecondary([...secondary, v]);
+                }}
+              >
                 <SelectTrigger><SelectValue placeholder="Add team member" /></SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="__add__" disabled>Pick someone…</SelectItem>
                   {profiles.filter((p) => p.user_id !== primaryDoctor && !secondary.includes(p.user_id)).map((p) => (
                     <SelectItem key={p.user_id} value={p.user_id}>{p.display_name || p.email || p.user_id.slice(0, 8)}</SelectItem>
                   ))}

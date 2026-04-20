@@ -36,6 +36,7 @@ const MedicalHistoryForm = lazy(() => import('@/components/MedicalHistoryForm'))
 const DentalHistoryForm = lazy(() => import('@/components/DentalHistoryForm'));
 const CommunicationHub = lazy(() => import('@/components/CommunicationHub'));
 const ClinicalWorkflowPanel = lazy(() => import('@/components/ClinicalWorkflowPanel'));
+const PatientAlignersTab = lazy(() => import('@/components/aligner/PatientAlignersTab'));
 import { formatDistanceToNow } from 'date-fns';
 import SnaponLogo from '@/components/SnaponLogo';
 import { logAction } from '@/lib/audit';
