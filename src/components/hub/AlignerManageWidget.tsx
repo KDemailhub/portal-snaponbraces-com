@@ -591,6 +591,15 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
                             <ChevronRight className="h-3.5 w-3.5" />
                           </Button>
                         )}
+                        {/* Manual date adjust — superior roles only, on ANY unconfirmed stage. */}
+                        {canManageSchedule && !c.confirmed_at && (
+                          <Button size="sm" variant="ghost"
+                            disabled={busy === c.aligner_number}
+                            onClick={() => openActionPanel(c.aligner_number, 'adjust')}
+                            title="Manually move this stage's due date — interval to later stages stays the same">
+                            <CalendarCog className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
                       </div>
                     </div>
                     {rowOpen && (
@@ -598,38 +607,53 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           <div>
                             <Label className="text-xs">
-                              {openAction.kind === 'back' ? 'Backtrack date' : openAction.kind === 'forward' ? 'Fast-track date' : 'Change date'}
+                              {openAction.kind === 'back' ? 'Backtrack date'
+                                : openAction.kind === 'forward' ? 'Fast-track date'
+                                : openAction.kind === 'adjust' ? 'New due date'
+                                : 'Change date'}
                             </Label>
                             <Input type="date" value={actionDate} onChange={(ev) => setActionDate(ev.target.value)} />
+                            {openAction.kind === 'adjust' && (
+                              <p className="text-[11px] text-muted-foreground mt-1">
+                                All later unconfirmed stages will shift by the same number of days. The interval stays as set.
+                              </p>
+                            )}
                           </div>
-                          <div>
-                            <Label className="text-xs">Attach photo / scan (optional)</Label>
-                            <div className="flex items-center gap-2">
-                              <Input type="file" accept="image/*,.stl,.pdf"
-                                onChange={(ev) => setActionFile(ev.target.files?.[0] ?? null)} />
-                              {actionFile && (
-                                <button type="button" onClick={() => setActionFile(null)}
-                                  className="text-muted-foreground hover:text-foreground" aria-label="Remove file">
-                                  <XIcon className="h-4 w-4" />
-                                </button>
-                              )}
+                          {openAction.kind !== 'adjust' && (
+                            <div>
+                              <Label className="text-xs">Attach photo / scan (optional)</Label>
+                              <div className="flex items-center gap-2">
+                                <Input type="file" accept="image/*,.stl,.pdf"
+                                  onChange={(ev) => setActionFile(ev.target.files?.[0] ?? null)} />
+                                {actionFile && (
+                                  <button type="button" onClick={() => setActionFile(null)}
+                                    className="text-muted-foreground hover:text-foreground" aria-label="Remove file">
+                                    <XIcon className="h-4 w-4" />
+                                  </button>
+                                )}
+                              </div>
                             </div>
-                          </div>
+                          )}
                         </div>
                         <div>
-                          <Label className="text-xs">Note (optional)</Label>
+                          <Label className="text-xs">
+                            {openAction.kind === 'adjust' ? 'Reason (required)' : 'Note (optional)'}
+                          </Label>
                           <Textarea rows={2} value={actionNote} onChange={(ev) => setActionNote(ev.target.value)}
                             placeholder={openAction.kind === 'back'
                               ? 'Why backtrack? e.g. fit issue, retainer not seating fully…'
                               : openAction.kind === 'forward'
                               ? 'Why fast-track? e.g. excellent fit, patient on travel…'
+                              : openAction.kind === 'adjust'
+                              ? 'Why move this date? e.g. patient travel, public holiday, clinic closed…'
                               : 'Anything to note about this change?'} />
                         </div>
                         <div className="flex justify-end gap-2">
                           <Button variant="ghost" size="sm" onClick={() => setOpenAction(null)}>Cancel</Button>
-                          <Button size="sm" onClick={submitAction} disabled={busy === c.aligner_number}>
+                          <Button size="sm" onClick={submitAction}
+                            disabled={busy === c.aligner_number || (openAction.kind === 'adjust' && !actionNote.trim())}>
                             {busy === c.aligner_number ? <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" /> : <Paperclip className="h-3.5 w-3.5 mr-2" />}
-                            Save & notify team
+                            Save & post to chat
                           </Button>
                         </div>
                       </div>
