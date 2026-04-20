@@ -55,7 +55,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
 
   const [loading, setLoading] = useState(true);
   const [patientName, setPatientName] = useState<string>('');
-  const [treatments, setTreatments] = useState<AlignerTreatment[]>([]);
+  const [allTreatments, setAllTreatments] = useState<AlignerTreatment[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [changes, setChanges] = useState<AlignerChange[]>([]);
   const [profiles, setProfiles] = useState<AssigneeOption[]>([]);
@@ -93,6 +93,28 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
   const [refinePlanId, setRefinePlanId] = useState<string | null>(null);
   const [refinePlanName, setRefinePlanName] = useState<string | null>(null);
   const [refining, setRefining] = useState(false);
+
+  // Plan link / change dialog
+  const [planDialogOpen, setPlanDialogOpen] = useState(false);
+  const [planOptions, setPlanOptions] = useState<Array<{ id: string; plan_name: string; status: string | null }>>([]);
+  const [pickedPlanId, setPickedPlanId] = useState<string | null>(null);
+  const [savingLink, setSavingLink] = useState(false);
+
+  // Attachments + history state
+  const [treatmentAssets, setTreatmentAssets] = useState<Array<{ id: string; file_url: string; original_name: string | null; file_type: string | null; created_at: string; tags: string[] | null }>>([]);
+  const [historyOpenId, setHistoryOpenId] = useState<string | null>(null);
+  const [historyChanges, setHistoryChanges] = useState<AlignerChange[]>([]);
+  const [historyPlanName, setHistoryPlanName] = useState<string | null>(null);
+
+  // Active treatments only — drives the arch switcher and main view
+  const treatments = useMemo(
+    () => allTreatments.filter((t) => t.status === 'active'),
+    [allTreatments]
+  );
+  const archivedTreatments = useMemo(
+    () => allTreatments.filter((t) => t.status !== 'active'),
+    [allTreatments]
+  );
 
   const treatment = useMemo(
     () => treatments.find((t) => t.id === activeId) ?? null,
