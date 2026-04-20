@@ -480,11 +480,19 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
       </div>
 
       <Tabs defaultValue="schedule">
-        <TabsList>
+        <TabsList className="flex-wrap h-auto">
           <TabsTrigger value="schedule">Schedule</TabsTrigger>
           {canManageTeam && <TabsTrigger value="team">Team</TabsTrigger>}
           <TabsTrigger value="messages">Messages</TabsTrigger>
+          <TabsTrigger value="attachments">
+            Attachments {treatmentAssets.length > 0 && <Badge variant="secondary" className="ml-1 h-4 text-[10px]">{treatmentAssets.length}</Badge>}
+          </TabsTrigger>
           {canManageSchedule && <TabsTrigger value="adjust">Adjust</TabsTrigger>}
+          {archivedTreatments.length > 0 && (
+            <TabsTrigger value="history">
+              History <Badge variant="secondary" className="ml-1 h-4 text-[10px]">{archivedTreatments.length}</Badge>
+            </TabsTrigger>
+          )}
         </TabsList>
 
         {/* SCHEDULE */}
@@ -723,7 +731,135 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
             </div>
           </CardContent></Card>
         </TabsContent>
+
+        {/* ATTACHMENTS — aligner-tagged assets uploaded via Confirm/Backtrack/Fast-track panels */}
+        <TabsContent value="attachments">
+          <Card><CardContent className="p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <p className="text-xs text-muted-foreground">
+                Photos, scans and notes attached to aligner change events for this series.
+                Files also appear in the patient's <button onClick={() => navigate(`/patients/${treatment.patient_id}?tab=files`)} className="underline">Files tab</button> and
+                {' '}<button onClick={() => navigate(`/assets`)} className="underline">Global Assets</button>.
+              </p>
+            </div>
+            {treatmentAssets.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No attachments yet. Use the Confirm / Backtrack / Fast-track buttons on the Schedule tab to attach a photo or note.</p>
+            ) : (
+              <ul className="divide-y border rounded-md">
+                {treatmentAssets.map((a) => (
+                  <li key={a.id} className="flex items-center gap-3 p-2">
+                    <ImageIcon className="h-4 w-4 text-muted-foreground shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm truncate">{a.original_name || 'Attachment'}</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {new Date(a.created_at).toISOString().slice(0, 10)} · {(a.tags || []).join(', ')}
+                      </p>
+                    </div>
+                    <a href={a.file_url} target="_blank" rel="noopener noreferrer"
+                      className="text-xs underline inline-flex items-center gap-1">
+                      Open <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="text-[11px] text-muted-foreground">
+              Team chat for this series → use the <strong>Messages</strong> tab. All messages are also saved in the patient's chat hub with <code>aligner_treatment</code> context.
+            </p>
+          </CardContent></Card>
+        </TabsContent>
+
+        {/* HISTORY — superseded / completed / paused / cancelled series */}
+        {archivedTreatments.length > 0 && (
+        <TabsContent value="history">
+          <Card><CardContent className="p-4 space-y-2">
+            <p className="text-xs text-muted-foreground">
+              Past series for this patient (refinements, completed, or cancelled). Click a row to view its stage-by-stage record.
+            </p>
+            <ul className="divide-y border rounded-md">
+              {archivedTreatments.map((t) => (
+                <li key={t.id} className="p-2 hover:bg-accent/40 cursor-pointer" onClick={() => openHistory(t)}>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Badge variant="outline" className="capitalize">{t.status}</Badge>
+                    <Badge variant="secondary">{ARCH_LABEL[t.arch] ?? t.arch}</Badge>
+                    <span className="text-sm">{t.total_aligners} stages × {t.days_per_aligner}d</span>
+                    <span className="text-xs text-muted-foreground">started {t.start_date}</span>
+                    {t.plan_id && <Badge variant="outline" className="gap-1"><FileText className="h-3 w-3" />Plan linked</Badge>}
+                    {t.notes && <span className="text-xs text-muted-foreground italic line-clamp-1">— {t.notes}</span>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </CardContent></Card>
+        </TabsContent>
+        )}
       </Tabs>
+
+      {/* Plan link / change dialog */}
+      <Dialog open={planDialogOpen} onOpenChange={setPlanDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{planName ? 'Change linked plan' : 'Link workbench plan'}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2">
+            <p className="text-xs text-muted-foreground">
+              Linking a plan lets the team see which feasibility this aligner series came from, and supports refinement chains.
+            </p>
+            <Select value={pickedPlanId ?? 'none'} onValueChange={(v) => setPickedPlanId(v === 'none' ? null : v)}>
+              <SelectTrigger><SelectValue placeholder="Select a plan…" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">— Not linked —</SelectItem>
+                {planOptions.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>{p.plan_name}{p.status ? ` · ${p.status}` : ''}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {planOptions.length === 0 && <p className="text-[11px] text-muted-foreground">No plans found for this patient yet.</p>}
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setPlanDialogOpen(false)} disabled={savingLink}>Cancel</Button>
+            <Button onClick={submitPlanLink} disabled={savingLink}>
+              {savingLink ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Link2 className="h-4 w-4 mr-2" />}
+              Save link
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Archived series detail dialog */}
+      <Dialog open={!!historyOpenId} onOpenChange={(o) => !o && setHistoryOpenId(null)}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Archive className="h-4 w-4" /> Archived aligner series
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2">
+            {historyPlanName && (
+              <p className="text-xs text-muted-foreground">Linked plan: <strong>{historyPlanName}</strong></p>
+            )}
+            {historyChanges.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Loading…</p>
+            ) : (
+              <ul className="divide-y border rounded-md">
+                {historyChanges.map((c) => (
+                  <li key={c.id} className="flex items-center gap-3 p-2 text-sm">
+                    <span className="w-10 font-mono">#{c.aligner_number}</span>
+                    <span className="flex-1">{c.due_date}</span>
+                    {c.confirmed_at ? (
+                      <Badge variant="outline" className="text-[10px]">✓ {new Date(c.confirmed_at).toISOString().slice(0, 10)}</Badge>
+                    ) : (
+                      <Badge variant="secondary" className="text-[10px]">pending</Badge>
+                    )}
+                    {c.notes && <span className="text-xs text-muted-foreground italic line-clamp-1 max-w-[40%]">{c.notes}</span>}
+                    {c.photo_url && <a href={c.photo_url} target="_blank" rel="noopener noreferrer" className="text-xs underline">photo</a>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Refinement dialog */}
       <Dialog open={refineOpen} onOpenChange={setRefineOpen}>
