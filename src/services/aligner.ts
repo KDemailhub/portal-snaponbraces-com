@@ -1,8 +1,9 @@
 /**
  * Aligner service — thin client over Supabase for aligner treatments.
- * - Creates a treatment + pre-populates the entire `aligner_changes` series.
- * - Reschedules future due dates via the SQL function `reschedule_aligner_series`.
- * - All writes go through RLS; only clinical/admin roles with patient access.
+ * - Creates treatments + pre-populates the entire `aligner_changes` series.
+ * - Reschedules future due dates via `reschedule_aligner_series`.
+ * - Manages team tagging (primary doctor, secondary team, designer).
+ * - Emits scoped notifications to tagged team members on lifecycle events.
  */
 import { supabase } from '@/integrations/supabase/client';
 
@@ -14,9 +15,14 @@ export interface CreateTreatmentInput {
   arch: Arch;
   total_aligners: number;
   days_per_aligner: number;
-  start_date: string; // ISO date
+  start_date: string;
   source?: 'manual' | 'plan_feasibility' | 'voice';
   notes?: string;
+  primary_doctor_id?: string | null;
+  secondary_user_ids?: string[];
+  assigned_designer_id?: string | null;
+  notify_patient?: boolean;
+  notify_doctor?: boolean;
 }
 
 export interface AlignerTreatment {
@@ -31,6 +37,11 @@ export interface AlignerTreatment {
   source: string;
   plan_id: string | null;
   notes: string | null;
+  primary_doctor_id: string | null;
+  secondary_user_ids: string[];
+  assigned_designer_id: string | null;
+  notify_patient: boolean;
+  notify_doctor: boolean;
 }
 
 export interface AlignerChange {
@@ -50,6 +61,24 @@ function addDaysISO(iso: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+function uniqueIds(ids: (string | null | undefined)[]): string[] {
+  return Array.from(new Set(ids.filter((x): x is string => !!x)));
+}
+
+async function notifyTeam(opts: {
+  recipients: string[];
+  title: string;
+  body: string;
+  link: string;
+}) {
+  const ids = uniqueIds(opts.recipients);
+  if (ids.length === 0) return;
+  const rows = ids.map((user_id) => ({
+    user_id, title: opts.title, body: opts.body, link: opts.link,
+  }));
+  await supabase.from('notifications').insert(rows);
+}
+
 export async function createAlignerTreatment(input: CreateTreatmentInput) {
   const { data: { user } } = await supabase.auth.getUser();
   const { data: t, error } = await supabase
@@ -64,20 +93,36 @@ export async function createAlignerTreatment(input: CreateTreatmentInput) {
       source: input.source ?? 'manual',
       notes: input.notes ?? null,
       created_by: user?.id ?? null,
-    })
+      primary_doctor_id: input.primary_doctor_id ?? user?.id ?? null,
+      secondary_user_ids: input.secondary_user_ids ?? [],
+      assigned_designer_id: input.assigned_designer_id ?? null,
+      notify_patient: input.notify_patient ?? true,
+      notify_doctor: input.notify_doctor ?? true,
+    } as never)
     .select()
     .single();
   if (error) throw error;
 
   const rows = Array.from({ length: input.total_aligners }, (_, i) => ({
-    treatment_id: t.id,
+    treatment_id: (t as { id: string }).id,
     aligner_number: i + 1,
     due_date: addDaysISO(input.start_date, i * input.days_per_aligner),
   }));
   const { error: cErr } = await supabase.from('aligner_changes').insert(rows);
   if (cErr) throw cErr;
 
-  return t as AlignerTreatment;
+  // Notify the tagged team
+  const treatment = t as AlignerTreatment;
+  const { data: pat } = await supabase.from('patients').select('patient_name').eq('id', input.patient_id).maybeSingle();
+  const name = pat?.patient_name ?? 'patient';
+  await notifyTeam({
+    recipients: [treatment.primary_doctor_id, treatment.assigned_designer_id, ...(treatment.secondary_user_ids ?? [])],
+    title: 'Added to aligner treatment',
+    body: `${name}: ${input.total_aligners} aligners every ${input.days_per_aligner} days (${input.arch}).`,
+    link: `/patients/${input.patient_id}`,
+  });
+
+  return treatment;
 }
 
 export async function listActiveTreatments(patient_id: string) {
@@ -88,7 +133,17 @@ export async function listActiveTreatments(patient_id: string) {
     .eq('status', 'active')
     .order('created_at', { ascending: false });
   if (error) throw error;
-  return (data ?? []) as AlignerTreatment[];
+  return (data ?? []) as unknown as AlignerTreatment[];
+}
+
+export async function getTreatment(treatment_id: string) {
+  const { data, error } = await supabase
+    .from('aligner_treatments')
+    .select('*')
+    .eq('id', treatment_id)
+    .maybeSingle();
+  if (error) throw error;
+  return (data ?? null) as unknown as AlignerTreatment | null;
 }
 
 export async function listChanges(treatment_id: string) {
@@ -106,6 +161,39 @@ export async function confirmChangeDoctor(treatment_id: string, aligner_number: 
     _treatment_id: treatment_id,
     _confirmed_aligner: aligner_number,
     _confirmed_on: on,
+  } as never);
+  if (error) throw error;
+}
+
+export async function updateTeam(treatment_id: string, team: {
+  primary_doctor_id?: string | null;
+  secondary_user_ids?: string[];
+  assigned_designer_id?: string | null;
+  notify_patient?: boolean;
+  notify_doctor?: boolean;
+}) {
+  const { error, data } = await supabase
+    .from('aligner_treatments')
+    .update(team as never)
+    .eq('id', treatment_id)
+    .select()
+    .single();
+  if (error) throw error;
+  const t = data as unknown as AlignerTreatment;
+  await notifyTeam({
+    recipients: [t.primary_doctor_id, t.assigned_designer_id, ...(t.secondary_user_ids ?? [])],
+    title: 'Aligner team updated',
+    body: 'You were added or remain on this aligner treatment.',
+    link: `/patients/${t.patient_id}`,
   });
+  return t;
+}
+
+export async function pauseTreatment(treatment_id: string) {
+  const { error } = await supabase.from('aligner_treatments').update({ status: 'paused' } as never).eq('id', treatment_id);
+  if (error) throw error;
+}
+export async function resumeTreatment(treatment_id: string) {
+  const { error } = await supabase.from('aligner_treatments').update({ status: 'active' } as never).eq('id', treatment_id);
   if (error) throw error;
 }
