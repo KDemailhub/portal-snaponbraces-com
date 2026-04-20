@@ -59,6 +59,12 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
   const [messageBody, setMessageBody] = useState('');
   const [sending, setSending] = useState(false);
 
+  // Adjust-schedule state
+  const [adjTotal, setAdjTotal] = useState<number>(0);
+  const [adjDays, setAdjDays] = useState<number>(0);
+  const [adjReason, setAdjReason] = useState('');
+  const [adjusting, setAdjusting] = useState(false);
+
   // Per-row action panel
   const [openAction, setOpenAction] = useState<{ n: number; kind: ActionKind } | null>(null);
   const [actionDate, setActionDate] = useState<string>(new Date().toISOString().slice(0, 10));
