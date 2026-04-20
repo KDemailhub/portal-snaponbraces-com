@@ -214,6 +214,8 @@ export type Database = {
           source: string
           start_date: string
           status: string
+          superseded_by: string | null
+          superseded_from: string | null
           total_aligners: number
           updated_at: string
         }
@@ -236,6 +238,8 @@ export type Database = {
           source?: string
           start_date: string
           status?: string
+          superseded_by?: string | null
+          superseded_from?: string | null
           total_aligners: number
           updated_at?: string
         }
@@ -258,6 +262,8 @@ export type Database = {
           source?: string
           start_date?: string
           status?: string
+          superseded_by?: string | null
+          superseded_from?: string | null
           total_aligners?: number
           updated_at?: string
         }
@@ -267,6 +273,20 @@ export type Database = {
             columns: ["patient_id"]
             isOneToOne: false
             referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "aligner_treatments_superseded_by_fkey"
+            columns: ["superseded_by"]
+            isOneToOne: false
+            referencedRelation: "aligner_treatments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "aligner_treatments_superseded_from_fkey"
+            columns: ["superseded_from"]
+            isOneToOne: false
+            referencedRelation: "aligner_treatments"
             referencedColumns: ["id"]
           },
         ]
@@ -2538,6 +2558,16 @@ export type Database = {
       }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
+      supersede_aligner_treatment: {
+        Args: {
+          _new_days: number
+          _new_plan_id: string
+          _new_total: number
+          _old_id: string
+          _reason: string
+        }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never
