@@ -158,8 +158,9 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
 
   // Load changes whenever active treatment changes
   useEffect(() => {
-    if (!treatment) { setChanges([]); setPlanName(null); setRefinementCount(0); return; }
+    if (!treatment) { setChanges([]); setPlanName(null); setRefinementCount(0); setTreatmentAssets([]); return; }
     listChanges(treatment.id).then(setChanges).catch(() => setChanges([]));
+    listTreatmentAssets(treatment.id).then((rows) => setTreatmentAssets(rows as never)).catch(() => setTreatmentAssets([]));
     setPrimaryDoctor(treatment.primary_doctor_id ?? '');
     setDesigner(treatment.assigned_designer_id ?? '');
     setSecondary(treatment.secondary_user_ids ?? []);
@@ -169,6 +170,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
     setRefineTotal(treatment.total_aligners);
     setRefineDays(treatment.days_per_aligner);
     setRefinePlanId(treatment.plan_id ?? null);
+    setPickedPlanId(treatment.plan_id ?? null);
 
     // Load linked plan name
     if (treatment.plan_id) {
@@ -184,6 +186,12 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
       .neq('id', treatment.id)
       .then(({ count }) => setRefinementCount(count ?? 0));
   }, [treatment]);
+
+  // Load plan candidates once per patient (for the link dialog)
+  useEffect(() => {
+    if (!treatment?.patient_id) return;
+    listPlansForPatient(treatment.patient_id).then(setPlanOptions).catch(() => setPlanOptions([]));
+  }, [treatment?.patient_id]);
 
   useEffect(() => {
     loadAssignableProfiles(user?.id, isAdmin).then(setProfiles).catch(() => setProfiles([]));
