@@ -390,6 +390,9 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
     setHistoryChanges(chs);
     setHistoryPlanName((pl?.data as { plan_name?: string } | null)?.plan_name ?? null);
   };
+
+  if (loading) return <div className="flex items-center justify-center py-8 text-muted-foreground">
+    <Loader2 className="h-4 w-4 animate-spin mr-2" />Loading…</div>;
   if (accessDenied) return (
     <div className="p-4 text-sm rounded border border-destructive/30 bg-destructive/5 text-destructive">
       You don't have access to this patient's aligner treatment.
