@@ -113,6 +113,9 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
     setPrimaryDoctor(treatment.primary_doctor_id ?? '');
     setDesigner(treatment.assigned_designer_id ?? '');
     setSecondary(treatment.secondary_user_ids ?? []);
+    setAdjTotal(treatment.total_aligners);
+    setAdjDays(treatment.days_per_aligner);
+    setAdjReason('');
   }, [treatment]);
 
   useEffect(() => {
