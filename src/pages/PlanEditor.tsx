@@ -23,6 +23,7 @@ import AudioRecorder from '@/components/AudioRecorder';
 import { resolveMediaUrl, isTemporaryUrl, ensureMediaKey, getStableStoragePath, syncMediaToAssets, softDeleteRemovedMedia } from '@/lib/media-utils';
 import AssetPickerDialog from '@/components/AssetPickerDialog';
 import PlanAlignerCTA from '@/components/aligner/PlanAlignerCTA';
+import PlanTrackingChip from '@/components/aligner/PlanTrackingChip';
 
 interface SectionItem {
   id?: string;
@@ -1005,6 +1006,7 @@ export default function PlanEditor() {
             <Button variant="ghost" size="icon" onClick={goBack}><ArrowLeft className="w-4 h-4" /></Button>
             <SnaponLogo size={24} showText={false} />
             <span className="font-semibold text-sm">{isNew ? 'New Plan' : planName}</span>
+            {!isNew && id && <PlanTrackingChip planId={id} />}
           </div>
           <div className="flex items-center gap-2">
             {!isEditing && !isNew && (

@@ -142,7 +142,11 @@ const App = () => (
                     <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
                       <Route index element={<Index />} />
                       <Route path="patient/:id" element={<PatientDetail />} />
-                      <Route path="case/:patientId" element={<CaseGraph />} />
+                      <Route path="case/:patientId" element={
+                        <ProtectedRoute allowedRoles={['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'receptionist', 'lab', 'clinic', 'user']}>
+                          <CaseGraph />
+                        </ProtectedRoute>
+                      } />
                       <Route path="plan/:id" element={
                         <ProtectedRoute allowedRoles={['admin', 'coordinator', 'doctor']} moduleAccess={{ coordinator: 'read', doctor: 'read' }}>
                           <PlanEditor />
@@ -170,10 +174,26 @@ const App = () => (
                       } />
                       <Route path="settings" element={<ProtectedRoute requireAdmin><Settings /></ProtectedRoute>} />
                       <Route path="preset-forms" element={<ProtectedRoute requireAdmin><PresetForms /></ProtectedRoute>} />
-                      <Route path="case-submission" element={<CaseSubmission />} />
-                      <Route path="case-submission/:id" element={<CaseSubmission />} />
-                      <Route path="submitted-cases" element={<SubmittedCases />} />
-                      <Route path="work-order/:id" element={<WorkOrderDetail />} />
+                      <Route path="case-submission" element={
+                        <ProtectedRoute allowedRoles={['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'receptionist', 'lab', 'clinic', 'user']}>
+                          <CaseSubmission />
+                        </ProtectedRoute>
+                      } />
+                      <Route path="case-submission/:id" element={
+                        <ProtectedRoute allowedRoles={['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'receptionist', 'lab', 'clinic', 'user']}>
+                          <CaseSubmission />
+                        </ProtectedRoute>
+                      } />
+                      <Route path="submitted-cases" element={
+                        <ProtectedRoute allowedRoles={['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'receptionist', 'lab', 'clinic', 'user']}>
+                          <SubmittedCases />
+                        </ProtectedRoute>
+                      } />
+                      <Route path="work-order/:id" element={
+                        <ProtectedRoute allowedRoles={['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'production', 'designer', 'lab', 'clinic', 'user']}>
+                          <WorkOrderDetail />
+                        </ProtectedRoute>
+                      } />
                       <Route path="messages" element={<Messages />} />
                       <Route path="assets" element={
                         <ProtectedRoute
@@ -333,8 +353,16 @@ const App = () => (
                           <ProcedureExecution />
                         </ProtectedRoute>
                       } />
-                      <Route path="command" element={<CommandHub />} />
-                      <Route path="command/classic" element={<CommandCenter />} />
+                      <Route path="command" element={
+                        <ProtectedRoute allowedRoles={['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'production', 'designer', 'dispatch', 'accounts', 'receptionist', 'lab', 'clinic', 'user']}>
+                          <CommandHub />
+                        </ProtectedRoute>
+                      } />
+                      <Route path="command/classic" element={
+                        <ProtectedRoute allowedRoles={['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'production', 'designer', 'dispatch', 'accounts', 'receptionist', 'lab', 'clinic', 'user']}>
+                          <CommandCenter />
+                        </ProtectedRoute>
+                      } />
                       <Route path="agent/ingest" element={<ProtectedRoute requireAdmin><AgentIngest /></ProtectedRoute>} />
                       <Route path="finance" element={
                         <ProtectedRoute
