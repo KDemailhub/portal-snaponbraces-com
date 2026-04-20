@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
+import { useNotifications } from '@/hooks/useNotifications';
 import MoreDrawer from './MoreDrawer';
 
 interface TabDef {
