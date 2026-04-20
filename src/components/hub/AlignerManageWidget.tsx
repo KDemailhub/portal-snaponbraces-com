@@ -134,7 +134,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
 
   // Load changes whenever active treatment changes
   useEffect(() => {
-    if (!treatment) { setChanges([]); return; }
+    if (!treatment) { setChanges([]); setPlanName(null); setRefinementCount(0); return; }
     listChanges(treatment.id).then(setChanges).catch(() => setChanges([]));
     setPrimaryDoctor(treatment.primary_doctor_id ?? '');
     setDesigner(treatment.assigned_designer_id ?? '');
@@ -142,6 +142,23 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
     setAdjTotal(treatment.total_aligners);
     setAdjDays(treatment.days_per_aligner);
     setAdjReason('');
+    setRefineTotal(treatment.total_aligners);
+    setRefineDays(treatment.days_per_aligner);
+    setRefinePlanId(treatment.plan_id ?? null);
+
+    // Load linked plan name
+    if (treatment.plan_id) {
+      supabase.from('treatment_plans').select('plan_name').eq('id', treatment.plan_id).maybeSingle()
+        .then(({ data }) => setPlanName((data as { plan_name?: string } | null)?.plan_name ?? null));
+    } else {
+      setPlanName(null);
+    }
+    // Refinement chain count: how many treatments superseded back to a root
+    supabase.from('aligner_treatments')
+      .select('id', { count: 'exact', head: true })
+      .eq('patient_id', treatment.patient_id).eq('arch', treatment.arch)
+      .neq('id', treatment.id)
+      .then(({ count }) => setRefinementCount(count ?? 0));
   }, [treatment]);
 
   useEffect(() => {
@@ -198,7 +215,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
             user_id: uid,
             title: `${patientName || 'Patient'}: aligner #${n} ${openAction.kind === 'back' ? 'backtracked' : openAction.kind === 'forward' ? 'fast-tracked' : 'confirmed'}`,
             body: actionNote || `Confirmed on ${actionDate}`,
-            link: `/patient/${treatment.patient_id}?tab=aligners`,
+            link: `/patients/${treatment.patient_id}?tab=aligners`,
           })) as never
         );
       }
