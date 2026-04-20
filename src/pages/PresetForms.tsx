@@ -167,7 +167,12 @@ export default function PresetForms() {
       })));
     });
     supabase.from('email_templates').select('*').order('trigger_event').then(({ data }) => {
-      setEmailTemplates((data || []) as EmailTemplate[]);
+      // Map canonical *_template columns onto the local EmailTemplate shape (subject/body)
+      setEmailTemplates((data || []).map((d: any) => ({
+        id: d.id, name: d.name, trigger_event: d.trigger_event,
+        subject: d.subject_template || '', body: d.body_template || '',
+        is_active: d.is_active,
+      })));
     });
   }, []);
 
@@ -503,7 +508,6 @@ export default function PresetForms() {
     const payload = {
       name: editTemplate.name!, trigger_event: editTemplate.trigger_event!,
       event_type: editTemplate.trigger_event!,
-      subject: editTemplate.subject || '', body: editTemplate.body || '',
       subject_template: editTemplate.subject || '',
       body_template: editTemplate.body || '',
       is_active: editTemplate.is_active ?? true,
@@ -511,14 +515,19 @@ export default function PresetForms() {
     if (selectedTemplate) {
       const { error } = await supabase.from('email_templates').update(payload).eq('id', selectedTemplate.id);
       if (!error) {
-        setEmailTemplates(prev => prev.map(t => t.id === selectedTemplate.id ? { ...t, ...payload } : t));
+        setEmailTemplates(prev => prev.map(t => t.id === selectedTemplate.id ? { ...t, subject: payload.subject_template, body: payload.body_template, name: payload.name, trigger_event: payload.trigger_event, is_active: payload.is_active } : t));
         toast.success('Template saved');
       }
     } else {
       const { data, error } = await supabase.from('email_templates').insert(payload as any).select().single();
       if (!error && data) {
-        setEmailTemplates(prev => [...prev, data as EmailTemplate]);
-        setSelectedTemplate(data as EmailTemplate);
+        const mapped: EmailTemplate = {
+          id: (data as any).id, name: (data as any).name, trigger_event: (data as any).trigger_event,
+          subject: (data as any).subject_template || '', body: (data as any).body_template || '',
+          is_active: (data as any).is_active,
+        };
+        setEmailTemplates(prev => [...prev, mapped]);
+        setSelectedTemplate(mapped);
         toast.success('Template created');
       }
     }
