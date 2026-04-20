@@ -379,7 +379,58 @@ export default function GlobalKanban() {
           </Select>
         </div>
 
-        {loading ? <p className="text-center py-10 text-muted-foreground">Loading...</p> : activeView === 'plans' ? (
+        {loading ? <p className="text-center py-10 text-muted-foreground">Loading...</p> : activeView === 'aligners' ? (
+          <DragDropContext onDragEnd={onAlignerDragEnd}>
+            <div className="flex gap-4 overflow-x-auto pb-4 min-h-[400px] md:min-h-[600px] snap-x snap-mandatory md:snap-none">
+              {ALIGNER_LANES.map(lane => (
+                <div key={lane.id} className="flex-shrink-0 w-72 sm:w-80 snap-start flex flex-col gap-3">
+                  <div className="flex items-center gap-2 px-2">
+                    <div className={`w-2 h-2 rounded-full ${lane.color}`} />
+                    <h3 className="font-semibold text-sm">{lane.title}</h3>
+                    <Badge variant="secondary" className="text-[10px] px-1.5 h-4">{alignerColumnsData[lane.id]?.length || 0}</Badge>
+                  </div>
+                  <Droppable droppableId={lane.id}>
+                    {(provided, snapshot) => (
+                      <div {...provided.droppableProps} ref={provided.innerRef}
+                        className={`flex-1 rounded-lg border border-dashed p-2 transition-colors ${snapshot.isDraggingOver ? 'bg-accent/50 border-accent' : 'bg-muted/30 border-border/50'}`}>
+                        <div className="space-y-2">
+                          {alignerColumnsData[lane.id]?.map((a, index) => {
+                            const pct = a.total_aligners > 0 ? Math.round((a.current_aligner_number / a.total_aligners) * 100) : 0;
+                            return (
+                              <Draggable key={a.id} draggableId={a.id} index={index} isDragDisabled={!isAdmin}>
+                                {(provided, snapshot) => (
+                                  <Card ref={provided.innerRef} {...provided.draggableProps} {...provided.dragHandleProps}
+                                    className={`shadow-sm hover:shadow-md transition-shadow cursor-pointer ${snapshot.isDragging ? 'ring-2 ring-primary' : ''}`}
+                                    onClick={() => navigate(`/patient/${a.patient_id}?tab=aligners`)}>
+                                    <CardContent className="p-3 space-y-2">
+                                      <div className="flex items-center justify-between gap-1">
+                                        <h4 className="font-bold text-sm truncate">{a.patient_name}</h4>
+                                        <Badge variant="outline" className="text-[9px] uppercase">{a.arch}</Badge>
+                                      </div>
+                                      <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                                        <span className="tabular-nums">Stage {a.current_aligner_number}/{a.total_aligners}</span>
+                                        <span>{pct}%</span>
+                                      </div>
+                                      <Progress value={pct} className="h-1" />
+                                      <div className="text-[10px] text-muted-foreground">
+                                        Started {formatDate(a.start_date)} · {a.days_per_aligner}d/stage
+                                      </div>
+                                    </CardContent>
+                                  </Card>
+                                )}
+                              </Draggable>
+                            );
+                          })}
+                          {provided.placeholder}
+                        </div>
+                      </div>
+                    )}
+                  </Droppable>
+                </div>
+              ))}
+            </div>
+          </DragDropContext>
+        ) : activeView === 'plans' ? (
           <DragDropContext onDragEnd={onPlanDragEnd}>
             <div className="flex gap-4 overflow-x-auto pb-4 min-h-[400px] md:min-h-[600px] snap-x snap-mandatory md:snap-none">
               {visibleColumns.map(column => (
