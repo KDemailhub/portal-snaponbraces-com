@@ -12,10 +12,15 @@ export interface IntentChip {
 
 export const ROLE_CHIPS: Record<string, IntentChip[]> = {
   clinical: [
-    { key: 'add_patient',   label: 'Add Patient',       hint: 'add a new patient',           icon: 'UserPlus' },
-    { key: 'log_finding',   label: 'Log Finding',       hint: 'log a clinical finding',      icon: 'Stethoscope' },
-    { key: 'check_schedule',label: 'Check Schedule',    hint: 'show today schedule',         icon: 'Calendar' },
-    { key: 'brain_query',   label: 'Ask the Brain',     hint: 'ask the knowledge base',      icon: 'Brain' },
+    { key: 'add_patient',             label: 'Add Patient',         hint: 'add a new patient',                           icon: 'UserPlus' },
+    { key: 'log_finding',             label: 'Log Finding',         hint: 'log a clinical finding',                      icon: 'Stethoscope' },
+    { key: 'check_schedule',          label: 'Check Schedule',      hint: 'show today schedule',                         icon: 'Calendar' },
+    { key: 'start_aligner_treatment', label: 'Start Aligners',      hint: 'start aligner treatment',                     icon: 'Activity' },
+    { key: 'brain_query',             label: 'Ask the Brain',       hint: 'ask the knowledge base',                      icon: 'Brain' },
+  ],
+  patient: [
+    { key: 'aligner_progress',        label: 'My Aligners',         hint: 'show my aligner progress',                    icon: 'Activity' },
+    { key: 'brain_query',             label: 'Ask',                 hint: 'ask the knowledge base',                      icon: 'Brain' },
   ],
   production: [
     { key: 'asset_check',     label: 'Asset Check',     hint: 'check inventory',             icon: 'Package' },
@@ -42,6 +47,7 @@ export function roleBucket(role?: string | null): keyof typeof ROLE_CHIPS {
   if (['admin'].includes(role)) return 'admin';
   if (['accounts', 'sales'].includes(role)) return 'accounts';
   if (['production', 'designer', 'dispatch'].includes(role)) return 'production';
+  if (['patient'].includes(role)) return 'patient';
   return 'clinical';
 }
 

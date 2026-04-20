@@ -16,6 +16,8 @@ const INTENTS = [
   "brain_query",
   "open_module",
   "view_full",
+  "start_aligner_treatment",
+  "aligner_progress",
   "unknown",
 ] as const;
 
