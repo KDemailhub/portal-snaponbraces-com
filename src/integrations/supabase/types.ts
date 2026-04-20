@@ -2519,6 +2519,7 @@ export type Database = {
         }
         Returns: number
       }
+      patient_portal_summary: { Args: { _user_id?: string }; Returns: Json }
       read_email_batch: {
         Args: { batch_size: number; queue_name: string; vt: number }
         Returns: {
