@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -6,31 +6,43 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
-import { Calendar, FileText, ClipboardList, Stethoscope, Receipt, Bell, CheckCircle, CalendarPlus, Clock } from 'lucide-react';
+import { Calendar, FileText, ClipboardList, Stethoscope, Receipt, Bell, CheckCircle, CalendarPlus, Clock, Smile, Camera, Upload } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { useNotifications } from '@/hooks/useNotifications';
 import { toast } from 'sonner';
 import { format, differenceInMinutes, addDays } from 'date-fns';
 import { sendNotification } from '@/lib/notifications';
 
-interface SlotInfo {
-  slot_start: string;
-  slot_end: string;
-  is_available: boolean;
-}
+// Heavy widget — only mount when user opens its tab.
+const PatientAlignersTab = lazy(() => import('@/components/aligner/PatientAlignersTab'));
+
+interface SlotInfo { slot_start: string; slot_end: string; is_available: boolean; }
+
+const TabFallback = () => (
+  <div className="p-6 space-y-2">
+    <div className="h-6 w-40 bg-muted animate-pulse rounded" />
+    <div className="h-32 bg-muted animate-pulse rounded" />
+  </div>
+);
 
 export default function PatientPortal() {
   const { user } = useAuth();
+  const { notifications, unreadCount, markRead } = useNotifications();
+
   const [appointments, setAppointments] = useState<any[]>([]);
   const [treatmentPlans, setTreatmentPlans] = useState<any[]>([]);
   const [consents, setConsents] = useState<any[]>([]);
   const [procedures, setProcedures] = useState<any[]>([]);
   const [invoices, setInvoices] = useState<any[]>([]);
-  const [notifications, setNotifications] = useState<any[]>([]);
-  const [patientIds, setPatientIds] = useState<string[]>([]);
+  const [receipts, setReceipts] = useState<any[]>([]);
+  const [clinicalNotes, setClinicalNotes] = useState<any[]>([]);
+  const [progressAssets, setProgressAssets] = useState<any[]>([]);
+  const [patients, setPatients] = useState<{ id: string; patient_name: string }[]>([]);
   const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
 
-  // Slot booking state
+  // Slot booking
   const [providers, setProviders] = useState<{ user_id: string; display_name: string }[]>([]);
   const [selectedProvider, setSelectedProvider] = useState('');
   const [selectedDate, setSelectedDate] = useState(format(addDays(new Date(), 1), 'yyyy-MM-dd'));
@@ -40,41 +52,54 @@ export default function PatientPortal() {
   const [bookingType, setBookingType] = useState('consultation');
   const [bookingSaving, setBookingSaving] = useState(false);
 
-  useEffect(() => {
-    if (user) loadData();
-  }, [user]);
+  useEffect(() => { if (user) loadData(); }, [user]);
 
   const loadData = async () => {
     const { data: assignments } = await supabase.from('user_assignments')
       .select('assignment_value').eq('user_id', user!.id).eq('assignment_type', 'patient');
-
     const pIds = (assignments || []).map(a => a.assignment_value);
-    setPatientIds(pIds);
 
-    // Load providers (doctors)
-    const { data: doctorRoles } = await supabase.from('user_roles').select('user_id').in('role', ['doctor', 'admin']);
-    if (doctorRoles) {
-      const uids = doctorRoles.map(r => r.user_id);
-      const { data: profs } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', uids);
-      setProviders((profs || []).map(p => ({ user_id: p.user_id, display_name: p.display_name || 'Doctor' })));
+    if (pIds.length === 0) {
+      setLoading(false);
+      // Still load providers so the booking tab is functional even with no linked patient yet.
+      const { data: doctorRoles } = await supabase.from('user_roles').select('user_id').in('role', ['doctor', 'admin']);
+      if (doctorRoles) {
+        const uids = doctorRoles.map(r => r.user_id);
+        const { data: profs } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', uids);
+        setProviders((profs || []).map(p => ({ user_id: p.user_id, display_name: p.display_name || 'Doctor' })));
+      }
+      return;
     }
 
-    if (pIds.length === 0) { setLoading(false); return; }
-
-    const [appts, plans, consentsRes, procs, invoicesRes, notifsRes] = await Promise.all([
+    const [
+      patientsRes, appts, plans, consentsRes, procs, invoicesRes, receiptsRes, notesRes, assetsRes, doctorRoles
+    ] = await Promise.all([
+      supabase.from('patients').select('id, patient_name').in('id', pIds),
       supabase.from('appointments').select('*').in('patient_id', pIds).eq('is_deleted', false).order('appointment_date', { ascending: false }),
       supabase.from('treatment_plan_options').select('*').in('patient_id', pIds).neq('status', 'draft').eq('is_deleted', false),
       supabase.from('patient_consents').select('*').in('patient_id', pIds).eq('is_deleted', false).order('created_at', { ascending: false }),
       supabase.from('procedure_records').select('*').in('patient_id', pIds).eq('is_deleted', false).order('created_at', { ascending: false }),
       supabase.from('invoices').select('*').in('patient_id', pIds).eq('is_deleted', false).order('created_at', { ascending: false }),
-      supabase.from('notifications').select('*').eq('user_id', user!.id).order('created_at', { ascending: false }).limit(20),
+      supabase.from('receipts').select('*').in('patient_id', pIds).eq('is_deleted', false).order('created_at', { ascending: false }),
+      supabase.from('clinical_notes').select('*').in('patient_id', pIds).eq('is_deleted', false).order('created_at', { ascending: false }).limit(20),
+      supabase.from('assets').select('*').in('case_id', pIds).contains('tags', ['patient-upload']).eq('is_deleted', false).order('created_at', { ascending: false }),
+      supabase.from('user_roles').select('user_id').in('role', ['doctor', 'admin']),
     ]);
 
+    setPatients(patientsRes.data || []);
     setAppointments(appts.data || []);
     setTreatmentPlans(plans.data || []);
     setProcedures(procs.data || []);
     setInvoices(invoicesRes.data || []);
-    setNotifications(notifsRes.data || []);
+    setReceipts(receiptsRes.data || []);
+    setClinicalNotes(notesRes.data || []);
+    setProgressAssets(assetsRes.data || []);
+
+    if (doctorRoles.data) {
+      const uids = doctorRoles.data.map(r => r.user_id);
+      const { data: profs } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', uids);
+      setProviders((profs || []).map(p => ({ user_id: p.user_id, display_name: p.display_name || 'Doctor' })));
+    }
 
     const consentData = consentsRes.data || [];
     if (consentData.length > 0) {
@@ -83,9 +108,7 @@ export default function PatientPortal() {
       const tMap: Record<string, string> = {};
       (templateNames || []).forEach(t => { tMap[t.id] = t.name; });
       setConsents(consentData.map(c => ({ ...c, template_name: tMap[c.template_id] || 'Consent Form' })));
-    } else {
-      setConsents([]);
-    }
+    } else setConsents([]);
 
     setLoading(false);
   };
@@ -94,8 +117,7 @@ export default function PatientPortal() {
     if (!selectedProvider || !selectedDate) return;
     setSlotsLoading(true);
     const { data, error } = await supabase.rpc('get_available_slots', {
-      _provider_id: selectedProvider,
-      _date: selectedDate,
+      _provider_id: selectedProvider, _date: selectedDate,
     });
     if (error) { toast.error('Failed to load availability'); console.error(error); }
     setSlots((data as SlotInfo[]) || []);
@@ -103,18 +125,14 @@ export default function PatientPortal() {
     setSlotsLoading(false);
   };
 
-  useEffect(() => {
-    if (selectedProvider && selectedDate) loadSlots();
-  }, [selectedProvider, selectedDate]);
+  useEffect(() => { if (selectedProvider && selectedDate) loadSlots(); }, [selectedProvider, selectedDate]);
 
   const requestAppointment = async () => {
-    if (!user || !selectedSlot || !selectedProvider || patientIds.length === 0) return;
+    if (!user || !selectedSlot || !selectedProvider || patients.length === 0) return;
     setBookingSaving(true);
-
     const providerName = providers.find(p => p.user_id === selectedProvider)?.display_name || null;
-
     const { error } = await supabase.from('appointments').insert({
-      patient_id: patientIds[0],
+      patient_id: patients[0].id,
       provider_id: selectedProvider,
       provider_name: providerName,
       appointment_date: selectedDate,
@@ -124,58 +142,40 @@ export default function PatientPortal() {
       status: 'pending_confirmation',
       created_by: user.id,
     });
-
-    if (error) {
-      toast.error('Failed to request appointment');
-      console.error(error);
-    } else {
+    if (error) { toast.error('Failed to request appointment'); console.error(error); }
+    else {
       toast.success('Appointment requested! You will be notified once confirmed.');
-
-      // Notify provider
       sendNotification({
         userId: selectedProvider,
         eventType: 'appointment_requested',
-        placeholders: {
-          patient_name: 'Patient',
-          date: selectedDate,
-          time: selectedSlot,
-          type: bookingType,
-        },
+        placeholders: { patient_name: patients[0].patient_name, date: selectedDate, time: selectedSlot, type: bookingType },
         link: '/appointments',
       });
-
-      setSelectedSlot(null);
-      loadSlots();
-      loadData();
+      setSelectedSlot(null); loadSlots(); loadData();
     }
     setBookingSaving(false);
   };
 
   const handleCheckIn = async (appointmentId: string) => {
     const { error } = await supabase.from('appointments').update({
-      checked_in_at: new Date().toISOString(),
-      checked_in_by: user!.id,
-      status: 'checked_in',
+      checked_in_at: new Date().toISOString(), checked_in_by: user!.id, status: 'checked_in',
     }).eq('id', appointmentId);
     if (error) { toast.error('Check-in failed'); return; }
-    toast.success('Checked in successfully!');
-    loadData();
+    toast.success('Checked in successfully!'); loadData();
   };
 
   const handleSignConsent = async (consentId: string) => {
     const consent = consents.find(c => c.id === consentId);
     const { error } = await supabase.from('patient_consents').update({
-      status: 'signed',
-      signed_at: new Date().toISOString(),
+      status: 'signed', signed_at: new Date().toISOString(),
     }).eq('id', consentId);
     if (error) { toast.error('Failed to sign consent'); return; }
     toast.success('Consent signed successfully');
-    if (consent && patientIds.length > 0) {
+    if (consent && patients.length > 0) {
       sendNotification({
         eventType: 'consent_signed',
-        placeholders: { patient_name: 'Patient', consent_name: consent.template_name || 'Consent Form' },
-        link: `/patient/${patientIds[0]}`,
-        patientId: patientIds[0],
+        placeholders: { patient_name: patients[0].patient_name, consent_name: consent.template_name || 'Consent Form' },
+        link: `/patient/${patients[0].id}`, patientId: patients[0].id,
       });
     }
     loadData();
@@ -187,13 +187,44 @@ export default function PatientPortal() {
       ...(action === 'approved' ? { finalized_at: new Date().toISOString(), finalized_by: user!.id } : {}),
     }).eq('id', planId);
     if (error) { toast.error(`Failed to ${action === 'approved' ? 'approve' : 'reject'} plan`); return; }
-    toast.success(`Plan ${action}`);
-    loadData();
+    toast.success(`Plan ${action}`); loadData();
   };
 
-  const markNotifRead = async (id: string) => {
-    await supabase.from('notifications').update({ is_read: true }).eq('id', id);
-    setNotifications(prev => prev.map(n => n.id === id ? { ...n, is_read: true } : n));
+  const handleProgressUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !user || patients.length === 0) return;
+    setUploading(true);
+    try {
+      const ext = file.name.split('.').pop() || 'jpg';
+      const path = `${patients[0].id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+      const { error: upErr } = await supabase.storage.from('case-files').upload(path, file, { contentType: file.type });
+      if (upErr) throw upErr;
+      const { data: pub } = supabase.storage.from('case-files').getPublicUrl(path);
+
+      const { error: insErr } = await supabase.from('assets').insert({
+        case_id: patients[0].id,
+        file_url: pub.publicUrl,
+        file_type: file.type,
+        file_size: file.size,
+        original_name: file.name,
+        category: 'Progress Photo',
+        tags: ['patient-upload', 'progress'],
+      });
+      if (insErr) throw insErr;
+
+      sendNotification({
+        eventType: 'progress_photo_uploaded',
+        placeholders: { patient_name: patients[0].patient_name, file_name: file.name },
+        link: `/patient/${patients[0].id}`,
+        patientId: patients[0].id,
+      });
+
+      toast.success('Photo uploaded — your care team has been notified');
+      e.target.value = '';
+      loadData();
+    } catch (err: any) {
+      toast.error(err?.message || 'Upload failed');
+    } finally { setUploading(false); }
   };
 
   const canCheckIn = (appt: any) => {
@@ -203,18 +234,23 @@ export default function PatientPortal() {
     return diff <= 30 && diff >= -60;
   };
 
-  const unreadCount = notifications.filter(n => !n.is_read).length;
   const unsignedConsents = consents.filter(c => c.status === 'draft');
   const pendingPlans = treatmentPlans.filter(p => p.status === 'finalized' || p.status === 'published');
   const outstandingInvoices = invoices.filter(i => ['sent', 'partially_paid'].includes(i.status));
 
   if (loading) return <div className="min-h-screen flex items-center justify-center"><div className="animate-pulse text-muted-foreground">Loading your portal...</div></div>;
 
+  const primaryPatient = patients[0];
+
   return (
     <div className="space-y-4 p-1">
       <div>
         <h1 className="text-xl font-bold">My Health Portal</h1>
-        <p className="text-sm text-muted-foreground">Your appointments, plans, records and documents</p>
+        {primaryPatient ? (
+          <p className="text-sm text-muted-foreground">Welcome, <span className="font-medium text-foreground">{primaryPatient.patient_name}</span></p>
+        ) : (
+          <p className="text-sm text-muted-foreground">Your portal — your care team will link your records shortly.</p>
+        )}
       </div>
 
       {(unsignedConsents.length > 0 || pendingPlans.length > 0 || outstandingInvoices.length > 0) && (
@@ -234,10 +270,14 @@ export default function PatientPortal() {
         <TabsList className="h-auto flex-wrap gap-1">
           <TabsTrigger value="appointments" className="text-xs gap-1 h-8"><Calendar className="w-3 h-3" /> Appointments</TabsTrigger>
           <TabsTrigger value="book" className="text-xs gap-1 h-8"><CalendarPlus className="w-3 h-3" /> Book Slot</TabsTrigger>
+          <TabsTrigger value="aligners" className="text-xs gap-1 h-8"><Smile className="w-3 h-3" /> Aligners</TabsTrigger>
           <TabsTrigger value="plans" className="text-xs gap-1 h-8"><ClipboardList className="w-3 h-3" /> Plans</TabsTrigger>
+          <TabsTrigger value="notes" className="text-xs gap-1 h-8"><FileText className="w-3 h-3" /> Notes</TabsTrigger>
           <TabsTrigger value="procedures" className="text-xs gap-1 h-8"><Stethoscope className="w-3 h-3" /> Procedures</TabsTrigger>
           <TabsTrigger value="consents" className="text-xs gap-1 h-8"><FileText className="w-3 h-3" /> Consents</TabsTrigger>
           <TabsTrigger value="invoices" className="text-xs gap-1 h-8"><Receipt className="w-3 h-3" /> Invoices</TabsTrigger>
+          <TabsTrigger value="receipts" className="text-xs gap-1 h-8"><Receipt className="w-3 h-3" /> Receipts</TabsTrigger>
+          <TabsTrigger value="progress" className="text-xs gap-1 h-8"><Camera className="w-3 h-3" /> Progress</TabsTrigger>
           <TabsTrigger value="notifications" className="text-xs gap-1 h-8 relative">
             <Bell className="w-3 h-3" /> Alerts
             {unreadCount > 0 && <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-destructive text-[8px] text-destructive-foreground flex items-center justify-center">{unreadCount}</span>}
@@ -277,28 +317,21 @@ export default function PatientPortal() {
           <Card>
             <CardContent className="p-4 space-y-4">
               <h3 className="text-sm font-semibold">Request an Appointment</h3>
-              
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="space-y-1">
                   <Label className="text-xs">Provider</Label>
                   <Select value={selectedProvider} onValueChange={setSelectedProvider}>
                     <SelectTrigger className="h-10"><SelectValue placeholder="Select doctor..." /></SelectTrigger>
                     <SelectContent>
-                      {providers.map(p => (
-                        <SelectItem key={p.user_id} value={p.user_id}>{p.display_name}</SelectItem>
-                      ))}
+                      {providers.map(p => <SelectItem key={p.user_id} value={p.user_id}>{p.display_name}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs">Date</Label>
-                  <Input
-                    type="date"
-                    className="h-10"
-                    value={selectedDate}
+                  <Input type="date" className="h-10" value={selectedDate}
                     min={format(addDays(new Date(), 1), 'yyyy-MM-dd')}
-                    onChange={e => setSelectedDate(e.target.value)}
-                  />
+                    onChange={e => setSelectedDate(e.target.value)} />
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs">Type</Label>
@@ -312,33 +345,25 @@ export default function PatientPortal() {
                   </Select>
                 </div>
               </div>
-
-              {/* Slot grid */}
               {selectedProvider && selectedDate && (
                 <div className="space-y-2">
                   <p className="text-xs font-medium text-muted-foreground">Available Slots</p>
-                  {slotsLoading ? (
-                    <p className="text-xs text-muted-foreground text-center py-4">Loading availability...</p>
-                  ) : slots.length === 0 ? (
-                    <p className="text-xs text-muted-foreground text-center py-4">No slots available</p>
-                  ) : (
-                    <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
-                      {slots.map(slot => (
-                        <Button
-                          key={slot.slot_start}
-                          variant={selectedSlot === slot.slot_start ? 'default' : slot.is_available ? 'outline' : 'ghost'}
-                          size="sm"
-                          className={`h-10 text-xs ${!slot.is_available ? 'opacity-40 cursor-not-allowed line-through' : ''} ${selectedSlot === slot.slot_start ? '' : ''}`}
-                          disabled={!slot.is_available}
-                          onClick={() => setSelectedSlot(slot.slot_start)}
-                        >
-                          <Clock className="w-3 h-3 mr-1" />
-                          {slot.slot_start.substring(0, 5)}
-                        </Button>
-                      ))}
-                    </div>
-                  )}
-
+                  {slotsLoading ? <p className="text-xs text-muted-foreground text-center py-4">Loading availability...</p>
+                    : slots.length === 0 ? <p className="text-xs text-muted-foreground text-center py-4">No slots available</p>
+                    : (
+                      <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
+                        {slots.map(slot => (
+                          <Button key={slot.slot_start}
+                            variant={selectedSlot === slot.slot_start ? 'default' : slot.is_available ? 'outline' : 'ghost'}
+                            size="sm"
+                            className={`h-10 text-xs ${!slot.is_available ? 'opacity-40 cursor-not-allowed line-through' : ''}`}
+                            disabled={!slot.is_available}
+                            onClick={() => setSelectedSlot(slot.slot_start)}>
+                            <Clock className="w-3 h-3 mr-1" />{slot.slot_start.substring(0, 5)}
+                          </Button>
+                        ))}
+                      </div>
+                    )}
                   {selectedSlot && (
                     <div className="flex items-center gap-3 pt-2 border-t">
                       <div className="flex-1">
@@ -348,7 +373,7 @@ export default function PatientPortal() {
                           <span className="font-medium">{providers.find(p => p.user_id === selectedProvider)?.display_name}</span>
                         </p>
                       </div>
-                      <Button className="h-10 gap-1" onClick={requestAppointment} disabled={bookingSaving}>
+                      <Button className="h-10 gap-1" onClick={requestAppointment} disabled={bookingSaving || patients.length === 0}>
                         <CalendarPlus className="w-4 h-4" />
                         {bookingSaving ? 'Requesting...' : 'Request Appointment'}
                       </Button>
@@ -356,12 +381,23 @@ export default function PatientPortal() {
                   )}
                 </div>
               )}
-
-              {!selectedProvider && (
-                <p className="text-xs text-muted-foreground text-center py-6">Select a provider and date to see available slots</p>
-              )}
             </CardContent>
           </Card>
+        </TabsContent>
+
+        {/* Aligners — lazy-loaded */}
+        <TabsContent value="aligners">
+          {patients.length === 0 ? (
+            <Card className="p-8 text-center"><p className="text-muted-foreground text-sm">No aligner treatments — your care team will set this up.</p></Card>
+          ) : (
+            <div className="space-y-6">
+              {patients.map(p => (
+                <Suspense key={p.id} fallback={<TabFallback />}>
+                  <PatientAlignersTab patientId={p.id} patientName={p.patient_name} canManage={false} />
+                </Suspense>
+              ))}
+            </div>
+          )}
         </TabsContent>
 
         {/* Treatment Plans */}
@@ -393,6 +429,24 @@ export default function PatientPortal() {
                     </Button>
                   </div>
                 )}
+              </CardContent>
+            </Card>
+          ))}
+        </TabsContent>
+
+        {/* Clinical Notes — patient-friendly summary */}
+        <TabsContent value="notes" className="space-y-2">
+          {clinicalNotes.length === 0 && <Card className="p-8 text-center"><p className="text-muted-foreground text-sm">No visit notes yet</p></Card>}
+          {clinicalNotes.map(n => (
+            <Card key={n.id}>
+              <CardContent className="p-4 space-y-1">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-medium capitalize">{n.note_type || 'Visit'} note</p>
+                  <span className="text-[10px] text-muted-foreground">{format(new Date(n.created_at), 'dd/MM/yyyy HH:mm')}</span>
+                </div>
+                {n.subjective && <p className="text-xs"><span className="font-medium">Reported: </span>{n.subjective}</p>}
+                {n.assessment && <p className="text-xs"><span className="font-medium">Assessment: </span>{n.assessment}</p>}
+                {n.plan_text && <p className="text-xs"><span className="font-medium">Next steps: </span>{n.plan_text}</p>}
               </CardContent>
             </Card>
           ))}
@@ -470,11 +524,65 @@ export default function PatientPortal() {
           ))}
         </TabsContent>
 
-        {/* Notifications */}
+        {/* Receipts */}
+        <TabsContent value="receipts" className="space-y-2">
+          {receipts.length === 0 && <Card className="p-8 text-center"><p className="text-muted-foreground text-sm">No payment receipts yet</p></Card>}
+          {receipts.map(r => (
+            <Card key={r.id}>
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium">{r.receipt_number || r.display_id || 'Receipt'}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {format(new Date(r.payment_date || r.created_at), 'dd/MM/yyyy')}
+                      {r.payment_method && ` • ${r.payment_method}`}
+                    </p>
+                  </div>
+                  <p className="text-sm font-bold">₹{(r.amount || 0).toLocaleString()}</p>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </TabsContent>
+
+        {/* Progress photos */}
+        <TabsContent value="progress" className="space-y-3">
+          <Card>
+            <CardContent className="p-4 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium">Share progress photos</p>
+                <p className="text-xs text-muted-foreground">Upload pictures for your care team to review.</p>
+              </div>
+              <label className="cursor-pointer">
+                <input type="file" accept="image/*" className="hidden" onChange={handleProgressUpload} disabled={uploading || patients.length === 0} />
+                <span className="inline-flex items-center gap-1 px-3 h-9 text-xs rounded-md bg-primary text-primary-foreground hover:opacity-90">
+                  <Upload className="w-3 h-3" /> {uploading ? 'Uploading…' : 'Upload photo'}
+                </span>
+              </label>
+            </CardContent>
+          </Card>
+          {progressAssets.length === 0 ? (
+            <Card className="p-8 text-center"><p className="text-muted-foreground text-sm">No progress photos uploaded yet</p></Card>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+              {progressAssets.map(a => (
+                <a key={a.id} href={a.file_url} target="_blank" rel="noreferrer" className="block group">
+                  <div className="aspect-square rounded-md overflow-hidden bg-muted">
+                    <img src={a.file_url} alt={a.original_name || 'Progress'} loading="lazy"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                  </div>
+                  <p className="text-[10px] text-muted-foreground mt-1 truncate">{format(new Date(a.created_at), 'dd/MM/yyyy HH:mm')}</p>
+                </a>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* Notifications — uses shared context */}
         <TabsContent value="notifications" className="space-y-2">
           {notifications.length === 0 && <Card className="p-8 text-center"><p className="text-muted-foreground text-sm">No notifications</p></Card>}
           {notifications.map(n => (
-            <Card key={n.id} className={`cursor-pointer transition-colors ${!n.is_read ? 'border-primary/30 bg-primary/5' : ''}`} onClick={() => markNotifRead(n.id)}>
+            <Card key={n.id} className={`cursor-pointer transition-colors ${!n.is_read ? 'border-primary/30 bg-primary/5' : ''}`} onClick={() => markRead(n.id)}>
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div>
