@@ -284,6 +284,45 @@ export default function GlobalKanban() {
     return { pct, color, daysLeft: Math.max(slaDays - days, 0) };
   };
 
+  const ALIGNER_LANES = [
+    { id: 'active', title: 'Active', color: 'bg-green-500' },
+    { id: 'paused', title: 'Paused', color: 'bg-yellow-500' },
+    { id: 'completed', title: 'Completed', color: 'bg-purple-500' },
+    { id: 'cancelled', title: 'Cancelled', color: 'bg-destructive' },
+    { id: 'superseded', title: 'Superseded', color: 'bg-muted-foreground' },
+  ];
+
+  const filteredAligners = useMemo(() => {
+    let result = aligners;
+    if (search) result = result.filter(a => (a.patient_name || '').toLowerCase().includes(search.toLowerCase()));
+    return result;
+  }, [aligners, search]);
+
+  const alignerColumnsData = useMemo(() => {
+    const data: Record<string, any[]> = {};
+    ALIGNER_LANES.forEach(l => { data[l.id] = filteredAligners.filter(a => a.status === l.id); });
+    return data;
+  }, [filteredAligners]);
+
+  const onAlignerDragEnd = async (result: DropResult) => {
+    if (!isAdmin) return;
+    const { destination, draggableId } = result;
+    if (!destination) return;
+    const item = aligners.find(a => a.id === draggableId);
+    if (!item || item.status === destination.droppableId) return;
+    const newStatus = destination.droppableId;
+    const { error } = await supabase.from('aligner_treatments').update({ status: newStatus }).eq('id', draggableId);
+    if (error) { toast.error('Failed to update'); return; }
+    setAligners(prev => prev.map(a => a.id === draggableId ? { ...a, status: newStatus } : a));
+    await logAction({
+      action: 'Aligner Status Change', target_type: 'aligner_treatment', target_id: draggableId,
+      target_name: `${item.patient_name} · ${item.arch}`, user_id: user?.id || '', user_name: user?.email || '',
+      details: `Aligner moved to ${newStatus}`, old_value: item.status, new_value: newStatus,
+    });
+    toast.success(`Moved to ${newStatus}`);
+  };
+
+
   return (
     <div className="min-h-screen bg-background">
       <Header title="Kanban Board" />
