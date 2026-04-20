@@ -19,7 +19,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import AlignerProgressRing from '@/components/aligner/AlignerProgressRing';
 import { confirmChangeDoctor, getTreatment, listChanges, listActiveTreatments, listAllTreatments, updateTeam,
   adjustSchedule, supersedeTreatment, latestPlanForPatient, linkPlanToTreatment, listPlansForPatient, listTreatmentAssets,
@@ -179,10 +179,11 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
     } else {
       setPlanName(null);
     }
-    // Refinement chain count: how many treatments superseded back to a root
+    // Refinement chain count: only past superseded series for the same arch (excludes paused/cancelled).
     supabase.from('aligner_treatments')
       .select('id', { count: 'exact', head: true })
       .eq('patient_id', treatment.patient_id).eq('arch', treatment.arch)
+      .eq('status', 'superseded')
       .neq('id', treatment.id)
       .then(({ count }) => setRefinementCount(count ?? 0));
   }, [treatment]);
@@ -446,7 +447,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
               <Badge variant="secondary">Every {treatment.days_per_aligner}d</Badge>
               {planName ? (
                 <Badge variant="outline" className="cursor-pointer gap-1 hover:bg-accent"
-                  onClick={() => treatment.plan_id && navigate(`/patients/${treatment.patient_id}?tab=plans&plan=${treatment.plan_id}`)}
+                  onClick={() => treatment.plan_id && navigate(`/patients/${treatment.patient_id}?tab=workbench&plan=${treatment.plan_id}`)}
                   title="Open source plan">
                   <FileText className="h-3 w-3" /> Plan: {planName}
                 </Badge>
@@ -738,7 +739,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
             <div className="flex items-center justify-between">
               <p className="text-xs text-muted-foreground">
                 Photos, scans and notes attached to aligner change events for this series.
-                Files also appear in the patient's <button onClick={() => navigate(`/patients/${treatment.patient_id}?tab=files`)} className="underline">Files tab</button> and
+                Files also appear in the patient's <button onClick={() => navigate(`/patients/${treatment.patient_id}?tab=assets`)} className="underline">Files tab</button> and
                 {' '}<button onClick={() => navigate(`/assets`)} className="underline">Global Assets</button>.
               </p>
             </div>
