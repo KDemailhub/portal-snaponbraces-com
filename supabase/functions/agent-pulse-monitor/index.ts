@@ -41,7 +41,7 @@ Deno.serve(async (req) => {
   const runId = runRow?.id ?? null;
 
   const summary: Record<string, number> = {
-    appointment_reminders: 0, overdue_invoice_alerts: 0, capacity_alerts: 0,
+    appointment_reminders: 0, overdue_invoice_alerts: 0, capacity_alerts: 0, aligner_due_alerts: 0,
   };
 
   try {
