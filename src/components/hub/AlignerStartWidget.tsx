@@ -56,9 +56,26 @@ export default function AlignerStartWidget({ entities = {}, onDone }: WidgetProp
   const [notifyPatient, setNotifyPatient] = useState(true);
   const [notifyDoctor, setNotifyDoctor] = useState(true);
 
+  // Workbench plan link
+  const [planId, setPlanId] = useState<string | null>(typeof e.plan_id === 'string' ? (e.plan_id as string) : null);
+  const [planOptions, setPlanOptions] = useState<Array<{ id: string; plan_name: string; status: string | null }>>([]);
+
   useEffect(() => {
     loadAssignableProfiles(user?.id, isAdmin).then(setProfiles).catch(() => setProfiles([]));
   }, [user?.id, isAdmin]);
+
+  // Load plan candidates whenever the patient changes; suggest latest if nothing pre-set
+  useEffect(() => {
+    if (!patient) { setPlanOptions([]); return; }
+    listPlansForPatient(patient.id).then(async (opts) => {
+      setPlanOptions(opts);
+      if (!planId) {
+        const latest = await latestPlanForPatient(patient.id).catch(() => null);
+        if (latest) setPlanId(latest.id);
+      }
+    }).catch(() => setPlanOptions([]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [patient?.id]);
 
   // Live patient lookup
   useEffect(() => {
