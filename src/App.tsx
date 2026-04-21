@@ -74,6 +74,7 @@ const Dashboard = lazy(() => import("./pages/Dashboard"));
 const DoctorDashboard = lazy(() => import("./pages/DoctorDashboard"));
 const ClientDashboard = lazy(() => import("./pages/ClientDashboard"));
 const UserDashboard = lazy(() => import("./pages/UserDashboard"));
+const Analytics = lazy(() => import("./pages/Analytics"));
 
 // Single shared QueryClient with sensible defaults: dedupe identical requests,
 // keep data fresh for 30s, retain in cache for 5 min, no aggressive refetching.
@@ -389,6 +390,14 @@ const App = () => (
                           moduleAccess={{ accounts: 'full', coordinator: 'read' }}
                         >
                           <FinancialDashboard />
+                        </ProtectedRoute>
+                      } />
+                      <Route path="analytics" element={
+                        <ProtectedRoute
+                          allowedRoles={['admin', 'accounts', 'coordinator']}
+                          moduleAccess={{ accounts: 'full', coordinator: 'read' }}
+                        >
+                          <Analytics />
                         </ProtectedRoute>
                       } />
                     </Route>

@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Sparkles, History } from 'lucide-react';
 import type { IntentChip } from '@/lib/intent-chips';
 import type { HubSearchPick } from '@/components/hub/HubLiveSearch';
+import { routeForModuleKey } from '@/lib/route-resolver';
 
 const CommandCenter = lazy(() => import('@/pages/CommandCenter'));
 
@@ -66,19 +67,13 @@ export default function CommandHub() {
       return;
     }
 
-    // open_module → route to module page (incl. graph alias)
+    // open_module → route via single-source nav catalogue.
     if (result.intent === 'open_module') {
       const mod = (result.entities as { module?: string })?.module;
-      const moduleRoutes: Record<string, string> = {
-        billing: '/billing', expenses: '/billing/expenses', receipts: '/billing/receipts',
-        messages: '/messages', notifications: '/notifications',
-        kanban: '/kanban', dashboard: '/dashboard', appointments: '/appointments',
-        inventory: '/inventory', assets: '/assets', crm: '/crm', team: '/team',
-        settings: '/settings', presets: '/preset-forms', consents: '/consent-forms',
-        production: '/production', dispatch: '/dispatch', finance: '/finance',
-        graph: '/graph',
-      };
-      if (mod && moduleRoutes[mod]) { navigate(moduleRoutes[mod]); return; }
+      if (mod) {
+        const route = routeForModuleKey(mod, { patientId: pinned?.id });
+        if (route) { navigate(route); return; }
+      }
     }
     if (result.intent === 'open_graph') { navigate('/graph'); return; }
 
