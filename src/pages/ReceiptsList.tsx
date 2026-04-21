@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { format } from 'date-fns';
 import { Search, Receipt } from 'lucide-react';
+import { ExportMenu } from '@/components/ExportMenu';
 
 interface ReceiptRow {
   id: string;
@@ -109,6 +110,11 @@ export default function ReceiptsList() {
               <SelectItem value="cheque">Cheque</SelectItem>
             </SelectContent>
           </Select>
+          <ExportMenu title="Receipts" rows={filtered} columns={[
+            { key: 'patient_name', label: 'Project' }, { key: 'invoice_number', label: 'Invoice #' },
+            { key: 'amount', label: 'Amount' }, { key: 'payment_method', label: 'Method' },
+            { key: 'payment_date', label: 'Paid On' }, { key: 'reference_number', label: 'Reference' },
+          ]} />
         </div>
 
         {loading ? <p className="text-center py-10 text-muted-foreground">Loading...</p> : filtered.length === 0 ? (

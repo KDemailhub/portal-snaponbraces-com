@@ -19,6 +19,7 @@ import { logAction } from '@/lib/audit';
 import ReAuthDialog, { requiresReAuth } from '@/components/ReAuthDialog';
 import { Plus, Search, Trash2, Receipt, FileText, User } from 'lucide-react';
 import { useRelationalNav } from '@/hooks/useRelationalNav';
+import { ExportMenu } from '@/components/ExportMenu';
 
 interface ExpenseRow {
   id: string;
@@ -201,6 +202,11 @@ export default function ExpensesList() {
               {CATEGORIES.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
             </SelectContent>
           </Select>
+          <ExportMenu title="Expenses" rows={filtered} columns={[
+            { key: 'vendor_name', label: 'Vendor' }, { key: 'description', label: 'Description' },
+            { key: 'amount', label: 'Amount' }, { key: 'currency', label: 'Currency' },
+            { key: 'category', label: 'Category' }, { key: 'created_at', label: 'Date' },
+          ]} />
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogTrigger asChild>
               <Button size="sm" className="h-8 text-xs"><Plus className="w-3 h-3 mr-1" /> Add Expense</Button>
