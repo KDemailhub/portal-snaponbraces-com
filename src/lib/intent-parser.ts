@@ -9,7 +9,7 @@
  * Zero hallucination: this never invents IDs or columns — it just returns
  * { intent, entities }. Resolution to actual records happens in the widgets.
  */
-
+import { routeForModuleKey } from './route-resolver';
 export interface LocalIntent {
   intent: string;
   entities: Record<string, unknown>;
@@ -188,29 +188,19 @@ export function parseIntent(raw: string): LocalIntent | null {
   // ──────────────────────────────────────────────────────────────────
   // Open known modules ("open billing", "go to messages", "show kanban")
   // ──────────────────────────────────────────────────────────────────
-  const moduleMap: Record<string, string> = {
-    billing: 'billing', invoices: 'billing', expenses: 'expenses', receipts: 'receipts',
-    messages: 'messages', chat: 'messages', notifications: 'notifications',
-    kanban: 'kanban', cases: 'kanban', dashboard: 'dashboard',
-    appointments: 'appointments', calendar: 'appointments',
-    inventory: 'inventory', assets: 'assets', files: 'assets',
-    crm: 'crm', team: 'team', settings: 'settings', presets: 'presets',
-    consents: 'consents', 'consent forms': 'consents',
-    production: 'production', dispatch: 'dispatch',
-    finance: 'finance', financial: 'finance', reports: 'finance',
-    graph: 'graph', relationships: 'graph',
-  };
+  // Catalogue-driven: any module key registered in route-resolver works.
   m = lower.match(/^(?:open|go\s+to|show|view|take\s+me\s+to)\s+(?:the\s+)?([a-z\s]+?)(?:\s+(?:page|module|view))?$/i);
   if (m) {
     const key = clean(m[1]).toLowerCase();
-    const mod = moduleMap[key];
-    if (mod) return { intent: 'open_module', entities: { module: mod }, missing_fields: [], confidence: 0.95, source: 'local' };
+    if (routeForModuleKey(key)) {
+      return { intent: 'open_module', entities: { module: key }, missing_fields: [], confidence: 0.95, source: 'local' };
+    }
   }
 
   // Bare module name — "billing", "kanban", "production" (no verb required)
   const bare = lower.replace(/^the\s+/, '').trim();
-  if (moduleMap[bare]) {
-    return { intent: 'open_module', entities: { module: moduleMap[bare] }, missing_fields: [], confidence: 0.92, source: 'local' };
+  if (routeForModuleKey(bare)) {
+    return { intent: 'open_module', entities: { module: bare }, missing_fields: [], confidence: 0.92, source: 'local' };
   }
 
   // ──────────────────────────────────────────────────────────────────
