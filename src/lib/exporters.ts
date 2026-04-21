@@ -66,18 +66,27 @@ export function toJson<T>(rows: T[], columns: ExportColumn<T>[], title = 'export
 }
 
 /* ---------- XLSX (lazy SheetJS) ---------- */
-let sheetJsPromise: Promise<typeof import('xlsx')> | null = null;
-async function loadSheetJs(): Promise<typeof import('xlsx')> {
+// Minimal subset of SheetJS we use; loaded from CDN at runtime so no bundle cost.
+interface SheetJsLib {
+  utils: {
+    aoa_to_sheet(data: unknown[][]): unknown;
+    book_new(): { SheetNames: string[]; Sheets: Record<string, unknown> };
+    book_append_sheet(wb: unknown, ws: unknown, name: string): void;
+  };
+  write(wb: unknown, opts: { type: 'array'; bookType: 'xlsx' }): ArrayBuffer;
+}
+
+let sheetJsPromise: Promise<SheetJsLib> | null = null;
+async function loadSheetJs(): Promise<SheetJsLib> {
   if (sheetJsPromise) return sheetJsPromise;
   sheetJsPromise = new Promise((resolve, reject) => {
-    // Try ESM CDN — works in modern browsers without extra build config.
-    const existing = (window as unknown as { XLSX?: typeof import('xlsx') }).XLSX;
+    const existing = (window as unknown as { XLSX?: SheetJsLib }).XLSX;
     if (existing) { resolve(existing); return; }
     const script = document.createElement('script');
     script.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.20.3/dist/xlsx.full.min.js';
     script.async = true;
     script.onload = () => {
-      const X = (window as unknown as { XLSX?: typeof import('xlsx') }).XLSX;
+      const X = (window as unknown as { XLSX?: SheetJsLib }).XLSX;
       if (X) resolve(X);
       else reject(new Error('SheetJS failed to load'));
     };
@@ -94,7 +103,7 @@ export async function toXlsx<T>(rows: T[], columns: ExportColumn<T>[], title = '
   const ws = X.utils.aoa_to_sheet(data);
   const wb = X.utils.book_new();
   X.utils.book_append_sheet(wb, ws, title.slice(0, 30) || 'Sheet1');
-  const out = X.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
+  const out = X.write(wb, { type: 'array', bookType: 'xlsx' });
   const blob = new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   triggerDownload(blob, safeFilename(title, 'xlsx'));
 }
