@@ -65,6 +65,23 @@ export default function CommandHub() {
       toast.message('Not sure what you meant', { description: 'Try a chip below or rephrase.' });
       return;
     }
+
+    // open_module → route to module page (incl. graph alias)
+    if (result.intent === 'open_module') {
+      const mod = (result.entities as { module?: string })?.module;
+      const moduleRoutes: Record<string, string> = {
+        billing: '/billing', expenses: '/billing/expenses', receipts: '/billing/receipts',
+        messages: '/messages', notifications: '/notifications',
+        kanban: '/kanban', dashboard: '/dashboard', appointments: '/appointments',
+        inventory: '/inventory', assets: '/assets', crm: '/crm', team: '/team',
+        settings: '/settings', presets: '/preset-forms', consents: '/consent-forms',
+        production: '/production', dispatch: '/dispatch', finance: '/finance',
+        graph: '/graph',
+      };
+      if (mod && moduleRoutes[mod]) { navigate(moduleRoutes[mod]); return; }
+    }
+    if (result.intent === 'open_graph') { navigate('/graph'); return; }
+
     // Inject pinned patient as entity if not already provided
     const enriched = pinned && !result.entities?.patient_id
       ? { ...result, entities: { ...result.entities, patient_id: pinned.id, patient_name: pinned.name } }

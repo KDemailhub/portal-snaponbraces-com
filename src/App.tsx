@@ -64,6 +64,7 @@ const ConsentForms = lazy(() => import("./pages/ConsentForms"));
 const ProcedureExecution = lazy(() => import("./pages/ProcedureExecution"));
 const KioskCheckIn = lazy(() => import("./pages/KioskCheckIn"));
 const CaseGraph = lazy(() => import("./pages/CaseGraph"));
+const GraphIndex = lazy(() => import("./pages/GraphIndex"));
 const CommandCenter = lazy(() => import("./pages/CommandCenter"));
 const CommandHub = lazy(() => import("./pages/CommandHub"));
 const AgentIngest = lazy(() => import("./pages/AgentIngest"));
