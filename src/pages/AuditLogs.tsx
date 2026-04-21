@@ -11,7 +11,8 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { formatDateTime } from '@/lib/utils';
-import { History, User, Tag, Activity, Archive, Search, ChevronRight, Download, Shield, AlertTriangle } from 'lucide-react';
+import { History, User, Tag, Activity, Archive, Search, ChevronRight, Shield, AlertTriangle } from 'lucide-react';
+import { ExportMenu } from '@/components/ExportMenu';
 import { AuditLog } from '@/types';
 
 const TARGET_TYPES = [
@@ -74,21 +75,17 @@ export default function AuditLogs() {
     });
   }, [logs, searchQuery, targetTypeFilter, severityFilter, dateFrom, dateTo]);
 
-  const exportCsv = () => {
-    const headers = ['Date', 'Action', 'Severity', 'User', 'Target Type', 'Target', 'Details', 'Old Value', 'New Value'];
-    const rows = filteredLogs.map(l => [
-      l.created_at, l.action, (l as any).severity || 'normal', l.user_name,
-      l.target_type, l.target_name, l.details || '', l.old_value || '', l.new_value || '',
-    ]);
-    const csv = [headers.join(','), ...rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(','))].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `audit-logs-${new Date().toISOString().split('T')[0]}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+  const auditColumns = [
+    { key: 'created_at' as const, label: 'Date' },
+    { key: 'action' as const, label: 'Action' },
+    { key: 'severity' as any, label: 'Severity' },
+    { key: 'user_name' as const, label: 'User' },
+    { key: 'target_type' as const, label: 'Target Type' },
+    { key: 'target_name' as const, label: 'Target' },
+    { key: 'details' as const, label: 'Details' },
+    { key: 'old_value' as const, label: 'Old' },
+    { key: 'new_value' as const, label: 'New' },
+  ];
 
   const renderLog = (log: AuditLog) => {
     const severity = (log as any).severity || 'normal';
@@ -134,9 +131,7 @@ export default function AuditLogs() {
           <CardHeader>
             <div className="flex items-center justify-between flex-wrap gap-2">
               <CardTitle className="flex items-center gap-2"><History className="w-5 h-5 text-primary" /> System Activity Logs</CardTitle>
-              <Button variant="outline" size="sm" className="h-8 text-xs gap-1" onClick={exportCsv}>
-                <Download className="w-3 h-3" /> Export CSV
-              </Button>
+              <ExportMenu title="Audit Logs" rows={filteredLogs as any} columns={auditColumns as any} />
             </div>
           </CardHeader>
           <CardContent>

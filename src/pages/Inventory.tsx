@@ -15,7 +15,8 @@ import { useRole } from '@/hooks/useRole';
 import { toast } from 'sonner';
 import { logAction } from '@/lib/audit';
 import { format } from 'date-fns';
-import { Package, Plus, AlertTriangle, ArrowDownCircle, ArrowUpCircle, RefreshCw, Search, LayoutGrid, List, Download } from 'lucide-react';
+import { Package, Plus, AlertTriangle, ArrowDownCircle, ArrowUpCircle, RefreshCw, Search, LayoutGrid, List } from 'lucide-react';
+import { ExportMenu } from '@/components/ExportMenu';
 
 interface InventoryItem {
   id: string;
@@ -168,16 +169,15 @@ export default function Inventory() {
     fetchData();
   };
 
-  const exportCSV = () => {
-    const headers = ['Name', 'Category', 'Unit', 'Stock', 'Min Stock', 'Cost/Unit', 'Supplier', 'Value'];
-    const rows = filteredItems.map(i => [i.name, i.category, i.unit, i.current_stock, i.min_stock, i.cost_per_unit, i.supplier || '', (i.current_stock * i.cost_per_unit).toFixed(2)]);
-    const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = `inventory-${format(new Date(), 'yyyy-MM-dd')}.csv`; a.click();
-    URL.revokeObjectURL(url);
-  };
+  const exportColumns = [
+    { key: 'name' as const, label: 'Name' },
+    { key: 'category' as const, label: 'Category' },
+    { key: 'unit' as const, label: 'Unit' },
+    { key: 'current_stock' as const, label: 'Stock' },
+    { key: 'min_stock' as const, label: 'Min Stock' },
+    { key: 'cost_per_unit' as const, label: 'Cost/Unit' },
+    { key: 'supplier' as const, label: 'Supplier' },
+  ];
 
   const lowStockItems = items.filter(i => i.current_stock <= i.min_stock);
 
@@ -198,7 +198,7 @@ export default function Inventory() {
             </>
           )}
           {canEdit && <Button size="sm" onClick={openAdd}><Plus className="h-4 w-4 mr-1" /> Add Item</Button>}
-          <Button variant="outline" size="sm" onClick={exportCSV}><Download className="h-4 w-4 mr-1" /> CSV</Button>
+          <ExportMenu title="Inventory" rows={filteredItems} columns={exportColumns} />
         </div>
       </div>
 

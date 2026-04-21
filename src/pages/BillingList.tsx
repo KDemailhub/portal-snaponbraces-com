@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { formatDate } from '@/lib/utils';
 import { toast } from 'sonner';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { useUserScope } from '@/hooks/useUserScope';
@@ -15,8 +15,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Separator } from '@/components/ui/separator';
 import { format } from 'date-fns';
-import { Search, CreditCard, Download, ArrowUpDown, Plus, TrendingUp, CheckCircle, Clock, AlertCircle, BookOpen, Trash2, LayoutGrid, List } from 'lucide-react';
+import { Search, CreditCard, ArrowUpDown, Plus, TrendingUp, CheckCircle, Clock, AlertCircle, BookOpen, Trash2, LayoutGrid, List } from 'lucide-react';
 import { useRelationalNav } from '@/hooks/useRelationalNav';
+import { ExportMenu } from '@/components/ExportMenu';
 
 type SortOption = 'date_desc' | 'date_asc' | 'amount_asc' | 'amount_desc' | 'name_az' | 'name_za';
 
@@ -49,7 +50,8 @@ export default function BillingList() {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [sortBy, setSortBy] = useState<SortOption>('date_desc');
-  const [filterStatus, setFilterStatus] = useState('all');
+  const [searchParams] = useSearchParams();
+  const [filterStatus, setFilterStatus] = useState(searchParams.get('status') ?? 'all');
   const [filterClinic, setFilterClinic] = useState('all');
   const [filterLab, setFilterLab] = useState('all');
   const [filterCompany, setFilterCompany] = useState('all');
@@ -190,13 +192,17 @@ export default function BillingList() {
     return map[s] || 'bg-muted text-muted-foreground';
   };
 
-  const exportCSV = () => {
-    const headers = ['Invoice #', 'Project', 'Amount', 'Balance', 'Status', 'Date', 'Due'];
-    const rows = filtered.map(i => [i.invoice_number || '', i.patient_name, i.amount_usd.toFixed(2), (i.balance_due || 0).toFixed(2), i.status, format(new Date(i.created_at), 'yyyy-MM-dd'), i.due_date || '']);
-    const csv = [headers, ...rows].map(r => r.join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'invoices.csv'; a.click();
-  };
+  const exportColumns = [
+    { key: 'invoice_number' as const, label: 'Invoice #' },
+    { key: 'patient_name' as const, label: 'Project' },
+    { key: 'amount_usd' as const, label: 'Amount', format: (v: unknown) => Number(v ?? 0).toFixed(2) },
+    { key: 'balance_due' as const, label: 'Balance', format: (v: unknown) => Number(v ?? 0).toFixed(2) },
+    { key: 'status' as const, label: 'Status' },
+    { key: 'created_at' as const, label: 'Date', format: (v: unknown) => format(new Date(String(v)), 'yyyy-MM-dd') },
+    { key: 'due_date' as const, label: 'Due' },
+    { key: 'clinic_name' as const, label: 'Clinic' },
+    { key: 'lab_name' as const, label: 'Lab' },
+  ];
 
   const hasActiveFilters = filterClinic !== 'all' || filterLab !== 'all' || filterCompany !== 'all' || filterProject !== 'all';
 
@@ -291,7 +297,7 @@ export default function BillingList() {
               <Button variant={viewMode === 'list' ? 'secondary' : 'ghost'} size="sm" className="h-8 rounded-none" onClick={() => setViewMode('list')}><List className="w-3 h-3" /></Button>
               <Button variant={viewMode === 'grid' ? 'secondary' : 'ghost'} size="sm" className="h-8 rounded-none" onClick={() => setViewMode('grid')}><LayoutGrid className="w-3 h-3" /></Button>
             </div>
-            {isAdmin && <Button variant="outline" size="sm" className="h-8 text-xs" onClick={exportCSV}><Download className="w-3 h-3 mr-1" /> CSV</Button>}
+            {isAdmin && <ExportMenu title="Invoices" rows={filtered} columns={exportColumns} />}
             {isAdmin && <Button size="sm" className="h-8 text-xs" onClick={() => navigate('/billing/new')}><Plus className="w-3 h-3 mr-1" /> New Invoice</Button>}
           </div>
         </div>
