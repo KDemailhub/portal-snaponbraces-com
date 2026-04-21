@@ -243,6 +243,7 @@ export default function DispatchDashboard() {
             </div>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       {/* Ready for Dispatch */}
