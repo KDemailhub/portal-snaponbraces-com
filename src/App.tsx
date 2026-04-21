@@ -68,6 +68,10 @@ const CommandCenter = lazy(() => import("./pages/CommandCenter"));
 const CommandHub = lazy(() => import("./pages/CommandHub"));
 const AgentIngest = lazy(() => import("./pages/AgentIngest"));
 const AlignerConfirm = lazy(() => import("./pages/AlignerConfirm"));
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const DoctorDashboard = lazy(() => import("./pages/DoctorDashboard"));
+const ClientDashboard = lazy(() => import("./pages/ClientDashboard"));
+const UserDashboard = lazy(() => import("./pages/UserDashboard"));
 
 // Single shared QueryClient with sensible defaults: dedupe identical requests,
 // keep data fresh for 30s, retain in cache for 5 min, no aggressive refetching.
@@ -368,6 +372,11 @@ const App = () => (
                         </ProtectedRoute>
                       } />
                       <Route path="agent/ingest" element={<ProtectedRoute requireAdmin><AgentIngest /></ProtectedRoute>} />
+                      {/* Classic dashboards remain reachable as fallback destinations */}
+                      <Route path="dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+                      <Route path="doctor-dashboard" element={<ProtectedRoute allowedRoles={['admin','doctor']}><DoctorDashboard /></ProtectedRoute>} />
+                      <Route path="client-dashboard" element={<ProtectedRoute><ClientDashboard /></ProtectedRoute>} />
+                      <Route path="user-dashboard" element={<ProtectedRoute><UserDashboard /></ProtectedRoute>} />
                       <Route path="finance" element={
                         <ProtectedRoute
                           allowedRoles={['admin', 'accounts', 'coordinator']}
