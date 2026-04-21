@@ -94,8 +94,9 @@ export default function MiniHubPill({ className }: { className?: string }) {
     setOpen(false);
     setQuery('');
     if (p.type === 'invoice') navigate(`/billing/${p.id}`);
-    else if (p.type === 'patient') navigate(`/patients/${p.id}`);
-    else if (p.patient_id) navigate(`/patients/${p.patient_id}`);
+    else if (p.type === 'patient') navigate(`/patient/${p.id}`);
+    else if (p.type === 'case') navigate(`/case-submission/${p.id}`);
+    else if (p.patient_id) navigate(`/patient/${p.patient_id}`);
     else navigate('/command');
   };
 

@@ -12,6 +12,7 @@ import { AuthBootstrapProvider } from "@/hooks/useAuthBootstrap";
 import { NotificationsProvider } from "@/hooks/useNotifications";
 import { useRootAdminBoot } from "@/hooks/useRootAdminBoot";
 import RelationalPreviewDrawer from "@/components/RelationalPreviewDrawer";
+import ScrollToTop from "@/components/ScrollToTop";
 import ImpersonationBanner from "@/components/ImpersonationBanner";
 import ConnectionPill from "@/components/ConnectionPill";
 import ShortcutsOverlay from "@/components/ShortcutsOverlay";
@@ -131,6 +132,7 @@ const App = () => (
                 <Toaster />
                 <Sonner />
                 <BrowserRouter>
+                  <ScrollToTop />
                   <ImpersonationBanner />
                   <RelationalPreviewDrawer />
                   <ConnectionPill />

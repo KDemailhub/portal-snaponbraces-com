@@ -99,10 +99,11 @@ export function IntentBar({ role, onClassified, onPickEntity, className }: Props
   const navigate = useNavigate();
   const handlePick = (p: HubSearchPick) => {
     if (onPickEntity) { onPickEntity(p); setText(''); return; }
-    // Sensible defaults if no parent handler
-    if (p.type === 'patient') navigate(`/patients/${p.id}`);
+    // Sensible defaults if no parent handler — match real route names (singular).
+    if (p.type === 'patient') navigate(`/patient/${p.id}`);
     else if (p.type === 'invoice') navigate(`/billing/${p.id}`);
-    else if (p.patient_id) navigate(`/patients/${p.patient_id}`);
+    else if (p.type === 'case') navigate(`/case-submission/${p.id}`);
+    else if (p.patient_id) navigate(`/patient/${p.patient_id}`);
     setText('');
   };
 
