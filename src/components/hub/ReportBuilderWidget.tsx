@@ -49,19 +49,21 @@ export default function ReportBuilderWidget({ entities }: Props) {
     setLoading(true);
     try {
       const meta = REPORT_ENTITIES[s.entity];
-      let q = supabase.from(s.entity).select(s.columns.join(',')).limit(s.limit);
+      // Dynamic entity → use loose typing; the Zod schema + allowlist already
+      // guarantee `s.entity` and `s.columns` are safe.
+      let q: any = (supabase.from(s.entity as any) as any).select(s.columns.join(',')).limit(s.limit);
       if (s.date_from) q = q.gte(meta.date_field, s.date_from);
       if (s.date_to) q = q.lte(meta.date_field, s.date_to);
       for (const f of s.filters ?? []) {
-        if (f.op === 'eq') q = q.eq(f.field, f.value as never);
-        else if (f.op === 'neq') q = q.neq(f.field, f.value as never);
-        else if (f.op === 'gt') q = q.gt(f.field, f.value as never);
-        else if (f.op === 'lt') q = q.lt(f.field, f.value as never);
-        else if (f.op === 'in' && Array.isArray(f.value)) q = q.in(f.field, f.value as never[]);
+        if (f.op === 'eq') q = q.eq(f.field, f.value);
+        else if (f.op === 'neq') q = q.neq(f.field, f.value);
+        else if (f.op === 'gt') q = q.gt(f.field, f.value);
+        else if (f.op === 'lt') q = q.lt(f.field, f.value);
+        else if (f.op === 'in' && Array.isArray(f.value)) q = q.in(f.field, f.value);
       }
-      const { data, error } = await q;
-      if (error) throw error;
-      setRows((data as Record<string, unknown>[]) ?? []);
+      const res = await q;
+      if (res.error) throw res.error;
+      setRows((res.data as Record<string, unknown>[] | null) ?? []);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Could not load report');
       setRows([]);
