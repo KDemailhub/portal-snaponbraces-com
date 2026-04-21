@@ -585,6 +585,14 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
                 const today = new Date().toISOString().slice(0, 10);
                 const overdue = !c.confirmed_at && c.due_date < today;
                 const isCurrent = c.aligner_number === treatment.current_aligner_number;
+                // Deviation: confirmed earlier (fast) or later (back) than the originally-due date.
+                const confirmedDate = c.confirmed_at ? new Date(c.confirmed_at).toISOString().slice(0, 10) : null;
+                const deviationDays = confirmedDate
+                  ? Math.round((new Date(confirmedDate).getTime() - new Date(c.due_date).getTime()) / 86400000)
+                  : 0;
+                const wasFast = deviationDays < 0; // confirmed before due
+                const wasLate = deviationDays > 0; // confirmed after due
+                const wasAdjusted = adjustedStages.has(c.aligner_number);
                 // Patients: only confirm CURRENT or backtrack to current-1.
                 const allowedConfirm = !c.confirmed_at && (
                   canConfirmAny
@@ -594,8 +602,13 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
                 const isBackTarget = c.aligner_number === treatment.current_aligner_number - 1 && canBacktrack;
                 const isForwardTarget = c.aligner_number === treatment.current_aligner_number + 1 && canFastTrack;
                 const rowOpen = openAction?.n === c.aligner_number;
+                // Compose row tint: deviations win over the "current" highlight to make them obvious.
+                const rowTint = wasLate ? 'bg-destructive/5 border-l-4 border-l-destructive'
+                  : wasFast ? 'bg-amber-500/5 border-l-4 border-l-amber-500'
+                  : wasAdjusted ? 'bg-sky-500/5 border-l-4 border-l-sky-500'
+                  : isCurrent ? 'bg-accent/40' : '';
                 return (
-                  <li key={c.id} className={isCurrent ? 'bg-accent/40' : ''}>
+                  <li key={c.id} className={rowTint}>
                     <div className="flex items-center gap-3 px-3 py-2 flex-wrap">
                       <div className="w-12 text-sm font-mono">#{c.aligner_number}</div>
                       <div className="flex-1 text-sm min-w-[140px]">
@@ -604,6 +617,15 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
                           <span className="ml-2 text-xs text-muted-foreground">
                             ✓ {new Date(c.confirmed_at).toISOString().slice(0, 10)} via {c.confirmed_via ?? '—'}
                           </span>
+                        )}
+                        {wasLate && (
+                          <Badge variant="outline" className="ml-2 h-4 text-[10px] border-destructive/40 text-destructive">+{deviationDays}d late</Badge>
+                        )}
+                        {wasFast && (
+                          <Badge variant="outline" className="ml-2 h-4 text-[10px] border-amber-500/40 text-amber-700 dark:text-amber-400">{deviationDays}d early</Badge>
+                        )}
+                        {wasAdjusted && !c.confirmed_at && (
+                          <Badge variant="outline" className="ml-2 h-4 text-[10px] border-sky-500/40 text-sky-700 dark:text-sky-400">manually adjusted</Badge>
                         )}
                         {c.notes && <p className="text-xs text-muted-foreground italic mt-0.5 line-clamp-1">{c.notes}</p>}
                         {c.photo_url && (
