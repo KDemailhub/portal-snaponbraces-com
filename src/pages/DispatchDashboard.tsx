@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import { logAction } from '@/lib/audit';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
+import { ExportMenu } from '@/components/ExportMenu';
 
 interface Shipment {
   id: string;
@@ -161,6 +162,23 @@ export default function DispatchDashboard() {
           <h1 className="text-2xl font-bold">Dispatch Dashboard</h1>
           <p className="text-sm text-muted-foreground">{readyJobs.length} jobs ready for dispatch</p>
         </div>
+        <div className="flex items-center gap-2 flex-wrap">
+        <ExportMenu
+          title="Shipments"
+          rows={shipments}
+          columns={[
+            { key: 'created_at', label: 'Created' },
+            { key: 'courier_name', label: 'Courier' },
+            { key: 'tracking_number', label: 'Tracking #' },
+            { key: 'recipient_name', label: 'Recipient' },
+            { key: 'recipient_phone', label: 'Phone' },
+            { key: 'destination_address', label: 'Destination' },
+            { key: 'ship_date', label: 'Ship Date' },
+            { key: 'delivery_date', label: 'Delivery Date' },
+            { key: 'status', label: 'Status' },
+            { key: 'job_ids', label: 'Job IDs', format: (v: string[]) => (Array.isArray(v) ? v.join(', ') : '') },
+          ]}
+        />
         <Dialog open={createOpen} onOpenChange={setCreateOpen}>
           <DialogTrigger asChild>
             <Button disabled={readyJobs.length === 0}>

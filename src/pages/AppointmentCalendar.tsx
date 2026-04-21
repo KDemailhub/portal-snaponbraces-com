@@ -19,6 +19,7 @@ import { sendNotification } from '@/lib/notifications';
 import { logAction } from '@/lib/audit';
 import ReasonDialog from '@/components/ReasonDialog';
 import { logStateChange } from '@/lib/state-change';
+import { ExportMenu } from '@/components/ExportMenu';
 
 interface Appointment {
   id: string;
@@ -361,6 +362,20 @@ export default function AppointmentCalendar() {
               <SelectItem value="month">Month</SelectItem>
             </SelectContent>
           </Select>
+          <ExportMenu
+            title="Appointments"
+            rows={filteredAppointments.map(a => ({ ...a, patient_name: getPatientName(a.patient_id) }))}
+            columns={[
+              { key: 'appointment_date', label: 'Date' },
+              { key: 'start_time', label: 'Start' },
+              { key: 'patient_name', label: 'Patient' },
+              { key: 'provider_name', label: 'Provider' },
+              { key: 'type', label: 'Type' },
+              { key: 'status', label: 'Status' },
+              { key: 'duration_minutes', label: 'Duration (min)' },
+              { key: 'room', label: 'Room' },
+            ]}
+          />
           <Button size="sm" onClick={() => setDialogOpen(true)} className="gap-1">
             <Plus className="w-3 h-3" /> New
           </Button>

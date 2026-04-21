@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { ExportMenu } from '@/components/ExportMenu';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -58,9 +59,10 @@ export default function ProductionDashboard() {
   const { access } = useModuleAccess();
   const [jobs, setJobs] = useState<ProductionJob[]>([]);
   const [loading, setLoading] = useState(true);
+  const [searchParams] = useSearchParams();
   const [searchQuery, setSearchQuery] = useState('');
-  const [filterStatus, setFilterStatus] = useState<string>('all');
-  const [filterPriority, setFilterPriority] = useState<string>('all');
+  const [filterStatus, setFilterStatus] = useState<string>(searchParams.get('status') || 'all');
+  const [filterPriority, setFilterPriority] = useState<string>(searchParams.get('priority') || 'all');
 
   const isReadOnly = access === 'read';
   const isExternalView = isCustomerAgent || isAccounts || isDispatch;
@@ -167,6 +169,25 @@ export default function ProductionDashboard() {
               <Plus className="h-4 w-4 mr-2" /> New Job
             </Button>
           )}
+          <ExportMenu
+            title="Production Jobs"
+            rows={jobs.map(j => ({
+              ...j,
+              patient_name: j.case_requests?.patient_name || j.patients?.patient_name || '',
+            }))}
+            columns={[
+              { key: 'display_id', label: 'Job #' },
+              { key: 'patient_name', label: 'Patient' },
+              { key: 'job_type', label: 'Type' },
+              { key: 'arch', label: 'Arch' },
+              { key: 'current_stage', label: 'Stage' },
+              { key: 'status', label: 'Status' },
+              { key: 'priority', label: 'Priority' },
+              { key: 'material', label: 'Material' },
+              { key: 'expected_ship_date', label: 'Expected Ship' },
+              { key: 'created_at', label: 'Created' },
+            ]}
+          />
         </div>
       </div>
 
