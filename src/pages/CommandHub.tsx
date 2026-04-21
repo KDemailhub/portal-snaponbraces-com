@@ -28,9 +28,27 @@ export default function CommandHub() {
   const { role } = useRole();
   const navigate = useNavigate();
   const [enabled, setEnabled] = useState<boolean | null>(null);
-  const [active, setActive] = useState<ClassifiedIntent | null>(null);
+  const [stack, setStack] = useState<StackCard[]>([]);
   const [recent, setRecent] = useState<Recent[]>([]);
   const [pinned, setPinned] = useState<PinnedEntity | null>(null);
+
+  // Add a card to the stack — dedupe by intent+patient so the same widget
+  // doesn't pile up. Cap at 6 simultaneous cards (older non-pinned drop off).
+  const pushCard = useCallback((card: Omit<StackCard, 'id'>) => {
+    setStack((prev) => {
+      const key = `${card.intent}:${(card.entities as { patient_id?: string } | undefined)?.patient_id ?? ''}`;
+      const filtered = prev.filter((c) => `${c.intent}:${(c.entities as { patient_id?: string } | undefined)?.patient_id ?? ''}` !== key);
+      const next = [...filtered, { ...card, id: `${key}-${Date.now()}` }];
+      // Drop the oldest non-pinned if we exceed 6
+      if (next.length > 6) {
+        const idx = next.findIndex((c) => !c.pinned);
+        if (idx >= 0) next.splice(idx, 1);
+      }
+      return next;
+    });
+  }, []);
+  const closeCard = useCallback((id: string) => setStack((prev) => prev.filter((c) => c.id !== id)), []);
+  const togglePin = useCallback((id: string) => setStack((prev) => prev.map((c) => c.id === id ? { ...c, pinned: !c.pinned } : c)), []);
 
   useEffect(() => { isEnabled('command_hub').then(setEnabled); }, []);
 
