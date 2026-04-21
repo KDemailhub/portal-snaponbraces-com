@@ -2,6 +2,7 @@
  * Living UI — animated ring conveying urgency. Semantic tokens only.
  * Use for overdue tasks, urgent findings, etc.
  */
+import { forwardRef } from 'react';
 import { cn } from '@/lib/utils';
 
 export type PulseSeverity = 'info' | 'warning' | 'critical';
