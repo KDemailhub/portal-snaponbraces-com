@@ -20,6 +20,8 @@ import { toast } from 'sonner';
 import { PlanWithContext } from '@/types';
 import { logAction } from '@/lib/audit';
 import { sendNotification } from '@/lib/notifications';
+import { logStateChange } from '@/lib/state-change';
+import ReasonDialog from '@/components/ReasonDialog';
 
 const PLAN_COLUMNS = [
   { id: 'draft', title: 'Draft', color: 'bg-muted-foreground' },
