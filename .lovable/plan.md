@@ -1,78 +1,83 @@
 
 
-## Performance, Polish & Versatility Pass
+## Generative Navigation + Holistic Reports Pass
 
-The app is functionally complete but feels slow because the landing hub fires too many parallel queries on every render, the sidebar re-subscribes to realtime aggressively, and search has no caching layer. Here's a focused plan to make it snappy without losing features.
+Make Quick Find a self-suggesting navigator and add unified exports + analytics across every module. All additive — nothing existing breaks.
+
+**Defaults locked in** (you can override): SheetJS lazy-loaded for Excel · RLS-scoped analytics for non-admins · print-stylesheet PDF for list exports.
 
 ---
 
-### Part A — Speed (the biggest wins)
+### Part 1 — Generative Navigation ("self-help" Quick Find)
 
-1. **Tame the landing hub waterfall.** On `/`, today we fire ~12 HEAD/GET counts in parallel (case_requests, agent_alerts, feature_flags, production_jobs, clinical_findings, appointments, consents, invoices ×3, etc.). Consolidate into:
-   - One `dashboard_counts` Postgres RPC that returns all counts in a single round-trip (server-side aggregation, ~1 query vs 12).
-   - React Query `staleTime: 60_000` + `gcTime: 5min` so revisiting the hub is instant.
-2. **Lazy-mount sidebar data.** Sidebar currently fetches patients/phases/plans/case_requests on mount even when the side panes are closed. Defer those queries until the user opens the panel (`enabled: panelOpen`). Realtime subscription already exists — keep it but debounce to 2s.
-3. **Search cache + prefetch.** `HubLiveSearch` already has a 30s in-memory cache; extend it:
-   - Persist last 50 picks in `sessionStorage` so reopening the hub shows recents instantly.
-   - Prefetch patient detail on row hover (250ms delay) using existing `prefetchPatient` helper.
-4. **Realtime scoped to pinned entity only.** `useRealtimePatient` is correct; audit `Layout.tsx` and `Sidebar.tsx` to remove any global table-wide channel subscriptions that fire on every row change.
-5. **Bundle trimming.** Audit `App.tsx` for routes that aren't lazy-loaded; convert the heavy ones (PlanEditor, CaseGraph, ProductionPipeline, CRMHub, ReportView) to `React.lazy` with Suspense skeletons.
-6. **React Query defaults.** Set global `defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false, retry: 1 } }` in `main.tsx`. Today every refocus triggers a full refetch storm.
+1. **Module catalogue** `src/lib/nav-catalogue.ts` — single source of truth registering every navigable surface as `{ id, label, keywords[], route, group, requiresPatient, suggests[] }`. Covers patient workbench tabs (Workbench, Medical, Dental, Clinical, Assets, Plans, Aligner Tracking, Execution, Billing-for-patient), top-level modules (Billing, Expenses, Receipts, Inventory, CRM, Production, Dispatch, Reports, Messages, Notifications, Appointments, Kanban, Graph, Analytics), and report shortcuts (Financial, Patient, Aligner Adherence, Production Throughput).
+2. **Local fuzzy matcher** `matchCatalogue(query)` — tiny scorer over keywords + label, no dependency, <1ms. Runs **before** any RPC.
+3. **Grouped HubLiveSearch** — three sections in one dropdown:
+   - **Suggestions** (catalogue, instant, zero network)
+   - **Records** (existing `hub_search` RPC results)
+   - **Next steps** — context-aware actions for the highlighted row. Patient highlighted → "Open workbench · Aligner tracking · Billing · Messages · Generate report". Module highlighted → relevant sub-options.
+4. **Two-step picker for ambiguous intents.** Picking a module that needs a patient (e.g. "Aligner Tracking") morphs the dropdown into "Which patient?" — same RPC, scoped to patients only. Same drop-down chrome, no new screens. Esc steps back; breadcrumb shown at top.
+5. **Catalogue-driven routing.** Replace hand-coded `moduleRoutes` in `CommandHub.tsx` and `intent-parser.ts`'s `moduleMap` with `nav-catalogue.ts` lookups. Less drift, more keywords.
+6. **Patient sub-route deep-links.** Catalogue entries for workbench tabs route to `/patient/{id}#aligner`, `#clinical`, `#assets`, etc. (PatientDetail already supports tab hashes).
+7. **Recents persistence.** Last 50 picks stored in `sessionStorage`; surfaced as a "Recents" group when query is empty.
 
-### Part B — Search & navigation behaviour
+### Part 2 — Holistic Export Engine
 
-7. **Local-first search routing (no AI unless needed).** `IntentBar` already short-circuits with the local parser — extend the parser dictionary so common navigation phrases ("billing", "invoices", "patient sarah", "graph", "kanban", "production") never touch the AI gateway. AI fires only on `?` suffix or when the local parser confidence < 0.6.
-8. **Context-chip cross-module jumps.** When a patient is pinned, all chips (Billing, Schedule, Findings, Aligners, Graph) become one-click jumps that include the patient context — no re-search needed.
-9. **Recents row in the hub.** Surface the last 6 visited entities (already tracked in `useRecentlyViewed`) right under the intent bar for instant re-entry.
+8. **Universal exporter** `src/lib/exporters.ts` with three pure functions:
+   - `toCsv(rows, columns)` — pure JS, no dependency
+   - `toJson(rows)` — `JSON.stringify` with a download trigger
+   - `toXlsx(rows, columns, sheetName)` — **lazy-loads SheetJS** from CDN on first use (zero impact on initial bundle)
+   - PDF reuses existing print engine (`exportCasePdf` pattern → generic `exportListPdf(title, columns, rows)`)
+9. **`<ExportMenu>` component** — single dropdown button (CSV / Excel / JSON / PDF) wired into Billing, Expenses, Receipts, Inventory, Patients, Production, Dispatch, Appointments, Audit Logs, ReportBuilderWidget, and Analytics cards. Replaces ad-hoc CSV buttons.
+10. **ReportBuilderWidget upgrade** — gains Excel + JSON + PDF alongside existing CSV.
 
-### Part C — Versatility additions
+### Part 3 — Analytics Dashboard
 
-10. **Universal "Open in stack" action.** From any page (Patient detail, Billing, Production), a small floating button stacks that entity into the hub workspace — letting users pivot between modules without losing state.
-11. **Keyboard map overlay.** `?` from anywhere opens a shortcuts cheatsheet (already partly built in `ShortcutsOverlay.tsx` — wire `?` key globally).
-12. **Quick-create from chips.** Long-press / right-click on a chip opens an inline create form (new patient, new invoice, new task) without leaving the hub.
+11. **`/analytics` page** (visible to admin / accounts / coordinator) with tabs:
+    - **Financial** — revenue trend, balance-due aging, expenses by category, top clinics
+    - **Clinical** — active patients, findings by severity, plan approvals, consents pending
+    - **Production** — pipeline by stage, overdue jobs, throughput, designer workload
+    - **Aligners** — adherence (on-time confirms %), overdue stages, treatments by status
+    - **Operations** — appointments today/week, no-show rate, dispatch status
+12. **Single backend RPC** `analytics_summary(_range_days int)` — all tabs in one round-trip, `SECURITY INVOKER` so RLS scopes counts to what the caller can see. Mirrors the `dashboard_counts` pattern.
+13. **Drill-through.** Every chart segment clickable → routes to underlying list with filter (`/billing?status=overdue`, `/production?status=overdue`, etc.). List pages parse query string and pre-filter.
+14. **Export-anything** — every analytics card has `<ExportMenu>` for its dataset.
 
-### Part D — Security hardening
+### Part 4 — Speed, polish, security
 
-13. **Run the Supabase linter** and fix anything it flags (especially missing RLS, function search_path warnings).
-14. **Enforce schema-locked report builder.** Confirm `report-spec.ts` rejects any column not in the allowlist — add Zod parse + unit test.
-15. **Confirm-diff on AI mutations.** `ConfirmDiffDialog` exists; wire it into every AI-proposed write path (currently only a few).
-16. **Rate-limit `classify-intent`.** Add a simple per-user `EdgeRuntime.waitUntil`-friendly counter (e.g., 30 calls/min) to prevent abuse.
-17. **Tighten RLS audit** on the new `agent_alerts` table — verify role_scope filter is enforced server-side, not just in the query.
-
-### Part E — What's still missing / nice-to-have
-
-- **Offline cache for static lookups** (presets, tag lists) via React Query `persistQueryClient`. Big perceived speed win.
-- **Optimistic UI** on pin/unpin, task toggle, invoice mark-paid (instant feedback).
-- **Toast → undo** for destructive actions (already started in `undo-toast.ts` — extend to all delete flows).
-- **Empty states with CTAs** on every list page when data is sparse, instead of blank screens.
-- **Mobile pass:** the WidgetStack drawer on mobile needs swipe-to-dismiss and one-card-at-a-time mode.
+15. **Zero-network suggestions** — Suggestions group never hits the wire, instant typing feel.
+16. **Section windowing** — long groups slice to first 30, "Show more" reveals rest (no library).
+17. **AI rate-limit** — `classify-intent` checks `agent_runs` count for current user in last 60 s; rejects above 30/min with a friendly toast.
+18. **RLS audit** — confirm `analytics_summary` returns only counts for entities the caller can access; document expected behaviour for each role.
 
 ---
 
 ### Execution order (single pass, no breakage)
 
 ```text
-1. Hub: dashboard_counts RPC + React Query defaults     (biggest perceived win)
-2. Sidebar: defer queries + debounce realtime           (eliminates idle work)
-3. Lazy-load heavy routes + Suspense skeletons          (faster first paint)
-4. Search: extend local parser + recents + prefetch     (zero-AI navigation)
-5. Universal "open in stack" + keyboard overlay         (versatility)
-6. Supabase linter sweep + RLS audit + rate limit        (security)
-7. Optimistic UI + undo toasts + empty states           (polish)
+1. nav-catalogue.ts + matchCatalogue()        [foundation]
+2. HubLiveSearch grouped + sub-picker         [biggest UX win]
+3. CommandHub + intent-parser routing via catalogue
+4. exporters.ts + <ExportMenu>                [reusable]
+5. Wire ExportMenu into all list pages
+6. analytics_summary RPC + /analytics page
+7. Drill-through filters on list pages
+8. Rate-limit + RLS audit
 ```
 
 ### Acceptance checks
 
-- Landing hub renders in <500 ms on warm cache; <1.2 s cold.
-- Typing a known module name ("billing", "kanban") routes instantly with zero network call.
-- Sidebar opens with no extra fetches until a pane is expanded.
-- Linter returns 0 errors; RLS audit clean.
-- AI gateway hit count drops by ~70% in normal navigation.
-- All existing features remain reachable; no regression in routes.
+- Typing "aligner" returns Aligner Tracking module, Start Aligners action, Aligner Progress action, plus matching records — all in one dropdown.
+- Picking "Messages" with no patient context offers "Global Messages" or "Messages for a patient → pick one" inline.
+- Picking "Aligner Tracking" → "Sarah Mitchell" lands on `/patient/{id}#aligner` directly.
+- Every list page (Billing, Inventory, Patients, Audit, Production, Dispatch, Appointments, Reports) has one Export menu with CSV / Excel / JSON / PDF.
+- `/analytics` renders 5 tabs in <1 s warm; every chart drill-clicks to a filtered list.
+- `classify-intent` rejects 31st call/min/user with a friendly toast.
+- Supabase linter clean; no new RLS warnings.
 
-### Out of scope (still deferred)
+### Out of scope (deferred)
 
-- Local LLM (covered by extended deterministic parser).
-- Framework migration.
-- Patient-facing command bar.
+- Replacing Recharts.
+- Realtime analytics streaming (refresh on visit + manual refresh).
+- Custom report-builder UI beyond existing AI schema-locked flow.
 
