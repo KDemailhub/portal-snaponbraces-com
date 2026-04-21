@@ -346,18 +346,21 @@ export function HubLiveSearch({ query, open, onPick, patientContext, className }
       {/* Next steps */}
       {!pendingEntry && nextSteps.length > 0 && (
         <Section title="Next steps" icon={<ArrowRight className="h-3.5 w-3.5" />} muted>
-          {nextSteps.map((n) => (
-            <Row
-              key={n.key}
-              active={false}
-              onMouseEnter={() => { /* no-op, keep parent active */ }}
-              onClick={() => handleSelect(n)}
-              icon={<CatalogueIcon entry={n.entry} />}
-              label={n.entry.label}
-              hint={n.entry.requiresPatient && !patientContext ? 'Pick a patient next' : undefined}
-              badge="next"
-            />
-          ))}
+          {nextSteps.map((n) => {
+            if (n.kind !== 'next') return null;
+            return (
+              <Row
+                key={n.key}
+                active={false}
+                onMouseEnter={() => { /* no-op, keep parent active */ }}
+                onClick={() => handleSelect(n)}
+                icon={<CatalogueIcon entry={n.entry} />}
+                label={n.entry.label}
+                hint={n.entry.requiresPatient && !patientContext ? 'Pick a patient next' : undefined}
+                badge="next"
+              />
+            );
+          })}
         </Section>
       )}
     </div>
