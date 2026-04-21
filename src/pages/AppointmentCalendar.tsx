@@ -17,6 +17,8 @@ import { toast } from 'sonner';
 import { format, addDays, startOfWeek, isSameDay, parseISO, startOfMonth, endOfMonth, eachDayOfInterval, addMonths, getDay } from 'date-fns';
 import { sendNotification } from '@/lib/notifications';
 import { logAction } from '@/lib/audit';
+import ReasonDialog from '@/components/ReasonDialog';
+import { logStateChange } from '@/lib/state-change';
 
 interface Appointment {
   id: string;
@@ -272,6 +274,23 @@ export default function AppointmentCalendar() {
     if (appt && user) {
       const patientName = getPatientName(appt.patient_id);
 
+      // Unified state-change log: posts to patient timeline + audit + team notifications
+      if (['cancelled', 'rejected', 'no_show'].includes(status)) {
+        try {
+          await logStateChange({
+            entity_type: 'appointment',
+            entity_id: id,
+            patient_id: appt.patient_id,
+            action: status,
+            reason: reason || `Appointment marked ${status}`,
+            old_value: appt.status,
+            new_value: status,
+            recipients: [appt.provider_id].filter(Boolean) as string[],
+            link: '/appointments',
+          });
+        } catch { /* non-blocking */ }
+      }
+
       if (status === 'cancelled') {
         sendNotification({
           userId: appt.provider_id,
@@ -317,6 +336,9 @@ export default function AppointmentCalendar() {
   const filteredAppointments = search
     ? appointments.filter(a => getPatientName(a.patient_id).toLowerCase().includes(search.toLowerCase()))
     : appointments;
+
+  // Cancel-with-reason wiring
+  const [cancelTarget, setCancelTarget] = useState<string | null>(null);
 
   return (
     <div className="space-y-4">
@@ -478,7 +500,7 @@ export default function AppointmentCalendar() {
                           <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5" onClick={() => updateStatus(appt.id, 'completed')}>Complete</Button>
                         )}
                         {['scheduled', 'confirmed', 'pending_confirmation'].includes(appt.status) && (
-                          <Button size="sm" variant="ghost" className="h-5 text-[9px] px-1.5 text-destructive" onClick={() => updateStatus(appt.id, 'cancelled')}>Cancel</Button>
+                          <Button size="sm" variant="ghost" className="h-5 text-[9px] px-1.5 text-destructive" onClick={() => setCancelTarget(appt.id)}>Cancel</Button>
                         )}
                       </div>
                     </div>
@@ -718,6 +740,21 @@ export default function AppointmentCalendar() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ReasonDialog
+        open={!!cancelTarget}
+        onOpenChange={(o) => !o && setCancelTarget(null)}
+        title="Cancel appointment"
+        description="A reason is required and will be visible in the patient timeline and audit log."
+        presetReasons={['Patient request', 'Doctor unavailable', 'Clinic closed', 'Rescheduled', 'No-show risk']}
+        confirmLabel="Cancel appointment"
+        destructive
+        onConfirm={async (reason) => {
+          if (!cancelTarget) return;
+          await updateStatus(cancelTarget, 'cancelled', reason);
+          setCancelTarget(null);
+        }}
+      />
     </div>
   );
 }

@@ -20,6 +20,8 @@ import { toast } from 'sonner';
 import { PlanWithContext } from '@/types';
 import { logAction } from '@/lib/audit';
 import { sendNotification } from '@/lib/notifications';
+import { logStateChange } from '@/lib/state-change';
+import ReasonDialog from '@/components/ReasonDialog';
 
 const PLAN_COLUMNS = [
   { id: 'draft', title: 'Draft', color: 'bg-muted-foreground' },
@@ -311,16 +313,27 @@ export default function GlobalKanban() {
     const item = aligners.find(a => a.id === draggableId);
     if (!item || item.status === destination.droppableId) return;
     const newStatus = destination.droppableId;
+    // For sensitive transitions, ask for a reason and route through logStateChange
+    if (['paused', 'cancelled'].includes(newStatus)) {
+      setPendingMove({ id: draggableId, oldStatus: item.status, newStatus, label: `${item.patient_name} · ${item.arch}`, patient_id: item.patient_id });
+      return;
+    }
     const { error } = await supabase.from('aligner_treatments').update({ status: newStatus }).eq('id', draggableId);
     if (error) { toast.error('Failed to update'); return; }
     setAligners(prev => prev.map(a => a.id === draggableId ? { ...a, status: newStatus } : a));
-    await logAction({
-      action: 'Aligner Status Change', target_type: 'aligner_treatment', target_id: draggableId,
-      target_name: `${item.patient_name} · ${item.arch}`, user_id: user?.id || '', user_name: user?.email || '',
-      details: `Aligner moved to ${newStatus}`, old_value: item.status, new_value: newStatus,
-    });
+    try {
+      await logStateChange({
+        entity_type: 'aligner_treatment', entity_id: draggableId, patient_id: item.patient_id,
+        action: `status: ${newStatus}`, reason: `Kanban drag-drop`,
+        old_value: item.status, new_value: newStatus,
+        link: `/patient/${item.patient_id}?tab=aligners`,
+      });
+    } catch { /* non-blocking */ }
     toast.success(`Moved to ${newStatus}`);
   };
+
+  // Pending sensitive Kanban move that needs a reason captured
+  const [pendingMove, setPendingMove] = useState<{ id: string; oldStatus: string; newStatus: string; label: string; patient_id: string } | null>(null);
 
 
   return (
@@ -608,6 +621,31 @@ export default function GlobalKanban() {
           </div>
         )}
       </main>
+      <ReasonDialog
+        open={!!pendingMove}
+        onOpenChange={(o) => !o && setPendingMove(null)}
+        title={pendingMove ? `Move ${pendingMove.label} → ${pendingMove.newStatus}` : ''}
+        description="A reason is required for pause / cancel transitions and will be posted to the patient timeline."
+        presetReasons={pendingMove?.newStatus === 'paused'
+          ? ['Patient on travel', 'Awaiting payment', 'Awaiting refinement', 'Doctor advised pause']
+          : ['Treatment abandoned', 'Replaced by refinement', 'Unsuitable case', 'Patient request']}
+        confirmLabel="Confirm move"
+        destructive={pendingMove?.newStatus === 'cancelled'}
+        onConfirm={async (reason) => {
+          if (!pendingMove) return;
+          const { error } = await supabase.from('aligner_treatments').update({ status: pendingMove.newStatus }).eq('id', pendingMove.id);
+          if (error) throw error;
+          setAligners(prev => prev.map(a => a.id === pendingMove.id ? { ...a, status: pendingMove.newStatus } : a));
+          await logStateChange({
+            entity_type: 'aligner_treatment', entity_id: pendingMove.id, patient_id: pendingMove.patient_id,
+            action: pendingMove.newStatus, reason,
+            old_value: pendingMove.oldStatus, new_value: pendingMove.newStatus,
+            link: `/patient/${pendingMove.patient_id}?tab=aligners`,
+          });
+          toast.success(`Moved to ${pendingMove.newStatus}`);
+          setPendingMove(null);
+        }}
+      />
     </div>
   );
 }

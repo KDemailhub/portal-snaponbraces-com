@@ -112,6 +112,10 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
   const [historyChanges, setHistoryChanges] = useState<AlignerChange[]>([]);
   const [historyPlanName, setHistoryPlanName] = useState<string | null>(null);
 
+  // Adjusted stages — set of aligner_numbers whose due_date was manually moved.
+  // Populated from edit_history (entity_type='aligner_change', field_name='aligner_<n>_due_date').
+  const [adjustedStages, setAdjustedStages] = useState<Set<number>>(new Set());
+
   // Active treatments only — drives the arch switcher and main view
   const treatments = useMemo(
     () => allTreatments.filter((t) => t.status === 'active'),
@@ -164,9 +168,23 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
 
   // Load changes whenever active treatment changes
   useEffect(() => {
-    if (!treatment) { setChanges([]); setPlanName(null); setRefinementCount(0); setTreatmentAssets([]); return; }
+    if (!treatment) { setChanges([]); setPlanName(null); setRefinementCount(0); setTreatmentAssets([]); setAdjustedStages(new Set()); return; }
     listChanges(treatment.id).then(setChanges).catch(() => setChanges([]));
     listTreatmentAssets(treatment.id).then((rows) => setTreatmentAssets(rows as never)).catch(() => setTreatmentAssets([]));
+    // Pull manual-adjust history for this treatment so we can flag deviated rows
+    supabase.from('edit_history')
+      .select('field_name')
+      .eq('entity_type', 'aligner_change')
+      .eq('entity_id', treatment.id)
+      .like('field_name', 'aligner_%_due_date')
+      .then(({ data }) => {
+        const set = new Set<number>();
+        (data ?? []).forEach((row: { field_name: string }) => {
+          const m = row.field_name.match(/^aligner_(\d+)_due_date$/);
+          if (m) set.add(parseInt(m[1], 10));
+        });
+        setAdjustedStages(set);
+      });
     setPrimaryDoctor(treatment.primary_doctor_id ?? '');
     setDesigner(treatment.assigned_designer_id ?? '');
     setSecondary(treatment.secondary_user_ids ?? []);
@@ -512,6 +530,16 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
               {refinementCount > 0 && (
                 <Badge variant="outline">Refinement #{refinementCount + 1}</Badge>
               )}
+              {(() => {
+                const dev = changes.filter((c) => c.confirmed_at && new Date(c.confirmed_at).toISOString().slice(0,10) !== c.due_date).length;
+                const adj = adjustedStages.size;
+                if (dev + adj === 0) return null;
+                return (
+                  <Badge variant="outline" className="border-sky-500/40 text-sky-700 dark:text-sky-400" title="Stages where the patient deviated from schedule, or staff manually moved a date">
+                    {dev > 0 && `${dev} deviated`}{dev > 0 && adj > 0 && ' · '}{adj > 0 && `${adj} adjusted`}
+                  </Badge>
+                );
+              })()}
               {nextDue && <span className="text-xs text-muted-foreground">Next due: {nextDue.due_date}</span>}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
@@ -567,6 +595,14 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
                 const today = new Date().toISOString().slice(0, 10);
                 const overdue = !c.confirmed_at && c.due_date < today;
                 const isCurrent = c.aligner_number === treatment.current_aligner_number;
+                // Deviation: confirmed earlier (fast) or later (back) than the originally-due date.
+                const confirmedDate = c.confirmed_at ? new Date(c.confirmed_at).toISOString().slice(0, 10) : null;
+                const deviationDays = confirmedDate
+                  ? Math.round((new Date(confirmedDate).getTime() - new Date(c.due_date).getTime()) / 86400000)
+                  : 0;
+                const wasFast = deviationDays < 0; // confirmed before due
+                const wasLate = deviationDays > 0; // confirmed after due
+                const wasAdjusted = adjustedStages.has(c.aligner_number);
                 // Patients: only confirm CURRENT or backtrack to current-1.
                 const allowedConfirm = !c.confirmed_at && (
                   canConfirmAny
@@ -576,8 +612,13 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
                 const isBackTarget = c.aligner_number === treatment.current_aligner_number - 1 && canBacktrack;
                 const isForwardTarget = c.aligner_number === treatment.current_aligner_number + 1 && canFastTrack;
                 const rowOpen = openAction?.n === c.aligner_number;
+                // Compose row tint: deviations win over the "current" highlight to make them obvious.
+                const rowTint = wasLate ? 'bg-destructive/5 border-l-4 border-l-destructive'
+                  : wasFast ? 'bg-amber-500/5 border-l-4 border-l-amber-500'
+                  : wasAdjusted ? 'bg-sky-500/5 border-l-4 border-l-sky-500'
+                  : isCurrent ? 'bg-accent/40' : '';
                 return (
-                  <li key={c.id} className={isCurrent ? 'bg-accent/40' : ''}>
+                  <li key={c.id} className={rowTint}>
                     <div className="flex items-center gap-3 px-3 py-2 flex-wrap">
                       <div className="w-12 text-sm font-mono">#{c.aligner_number}</div>
                       <div className="flex-1 text-sm min-w-[140px]">
@@ -586,6 +627,15 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
                           <span className="ml-2 text-xs text-muted-foreground">
                             ✓ {new Date(c.confirmed_at).toISOString().slice(0, 10)} via {c.confirmed_via ?? '—'}
                           </span>
+                        )}
+                        {wasLate && (
+                          <Badge variant="outline" className="ml-2 h-4 text-[10px] border-destructive/40 text-destructive">+{deviationDays}d late</Badge>
+                        )}
+                        {wasFast && (
+                          <Badge variant="outline" className="ml-2 h-4 text-[10px] border-amber-500/40 text-amber-700 dark:text-amber-400">{deviationDays}d early</Badge>
+                        )}
+                        {wasAdjusted && !c.confirmed_at && (
+                          <Badge variant="outline" className="ml-2 h-4 text-[10px] border-sky-500/40 text-sky-700 dark:text-sky-400">manually adjusted</Badge>
                         )}
                         {c.notes && <p className="text-xs text-muted-foreground italic mt-0.5 line-clamp-1">{c.notes}</p>}
                         {c.photo_url && (
