@@ -621,6 +621,31 @@ export default function GlobalKanban() {
           </div>
         )}
       </main>
+      <ReasonDialog
+        open={!!pendingMove}
+        onOpenChange={(o) => !o && setPendingMove(null)}
+        title={pendingMove ? `Move ${pendingMove.label} → ${pendingMove.newStatus}` : ''}
+        description="A reason is required for pause / cancel transitions and will be posted to the patient timeline."
+        presetReasons={pendingMove?.newStatus === 'paused'
+          ? ['Patient on travel', 'Awaiting payment', 'Awaiting refinement', 'Doctor advised pause']
+          : ['Treatment abandoned', 'Replaced by refinement', 'Unsuitable case', 'Patient request']}
+        confirmLabel="Confirm move"
+        destructive={pendingMove?.newStatus === 'cancelled'}
+        onConfirm={async (reason) => {
+          if (!pendingMove) return;
+          const { error } = await supabase.from('aligner_treatments').update({ status: pendingMove.newStatus }).eq('id', pendingMove.id);
+          if (error) throw error;
+          setAligners(prev => prev.map(a => a.id === pendingMove.id ? { ...a, status: pendingMove.newStatus } : a));
+          await logStateChange({
+            entity_type: 'aligner_treatment', entity_id: pendingMove.id, patient_id: pendingMove.patient_id,
+            action: pendingMove.newStatus, reason,
+            old_value: pendingMove.oldStatus, new_value: pendingMove.newStatus,
+            link: `/patient/${pendingMove.patient_id}?tab=aligners`,
+          });
+          toast.success(`Moved to ${pendingMove.newStatus}`);
+          setPendingMove(null);
+        }}
+      />
     </div>
   );
 }
