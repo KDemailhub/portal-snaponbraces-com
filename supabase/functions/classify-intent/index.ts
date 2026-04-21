@@ -15,17 +15,30 @@ const INTENTS = [
   "capacity_view",
   "brain_query",
   "open_module",
+  "open_graph",
   "view_full",
   "start_aligner_treatment",
   "aligner_progress",
+  "aligner_manage",
+  "report_build",
   "unknown",
 ] as const;
+
+// Schema-locked allowlist mirrored from src/lib/report-spec.ts so the AI can
+// never invent a column name.
+const REPORT_SCHEMA = `
+- invoices: cols [display_id, patient_name, amount_usd, balance_due, status, created_at, due_date, currency_local]; group_by [status, currency_local, patient_name]; date_field=created_at
+- expenses: cols [vendor_name, category, amount, currency, created_at, is_billable]; group_by [vendor_name, category, currency]; date_field=created_at
+- patients: cols [patient_name, patient_age, patient_sex, clinic_name, doctor_name, country, created_at]; group_by [clinic_name, doctor_name, patient_sex, country]; date_field=created_at
+- production_jobs: cols [display_id, job_type, status, priority, arch, current_stage, created_at, expected_ship_date]; group_by [status, priority, job_type, current_stage, arch]; date_field=created_at
+- appointments: cols [appointment_date, start_time, status, type, provider_name, duration_minutes]; group_by [status, type, provider_name]; date_field=appointment_date
+`.trim();
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { utterance, role } = await req.json();
+    const { utterance, role, report_mode } = await req.json();
     if (!utterance || typeof utterance !== "string") {
       return new Response(JSON.stringify({ error: "utterance required" }), {
         status: 400,
@@ -36,12 +49,20 @@ Deno.serve(async (req) => {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
 
-    const systemPrompt = `You are an intent classifier for a dental/clinical workspace.
+    const baseSystem = `You are an intent classifier for a dental/clinical workspace.
 The user's role is: ${role || "unknown"}.
 Classify the utterance into one of: ${INTENTS.join(", ")}.
 For "start aligner treatment for X with N aligners every D days", use intent=start_aligner_treatment with entities {patient_name, total_aligners, days_per_aligner, arch?, start_date?}.
+For analytics/report questions ("revenue by clinic", "top vendors last month") use intent=report_build with entities.spec matching the SCHEMA below — ONLY use listed entity/column names; never invent columns.
 Extract entities (patient_name, tooth_numbers, date, amount, job_id, total_aligners, days_per_aligner, arch, etc.).
-List any missing required fields for that intent. Return confidence 0-1.`;
+List any missing required fields for that intent. Return confidence 0-1.
+
+REPORT SCHEMA (allowlist — required for report_build):
+${REPORT_SCHEMA}`;
+
+    const systemPrompt = report_mode
+      ? `${baseSystem}\n\nReport mode: ALWAYS return intent=report_build with a complete entities.spec {entity, title, columns, group_by?, aggregate?, aggregate_field?, date_from?, date_to?, filters?, chart, limit}.`
+      : baseSystem;
 
     const resp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
