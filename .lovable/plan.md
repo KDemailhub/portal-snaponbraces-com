@@ -1,75 +1,70 @@
 
 
-## Full-application audit & uplift plan
+## Conversational Clinical OS — Phased Rollout
 
-I studied the codebase, RLS, schema, and memory. Here is what I found and what I will do — grouped, concrete, no fluff.
+Goal: evolve the existing app into a "one bar, everything" workspace without losing any feature. Voice + type everywhere, fast, responsive, secure. All work is additive — old routes keep working as fallback destinations.
 
-### A. Critical security & correctness (do first)
+---
 
-1. **`patient` role is not in `app_role` enum** — `useRole` exposes it and RLS uses `has_role(_, 'patient')`, but the role can never be assigned because the DB enum doesn't include it. Patient portal is effectively dead. **Fix:** add `'patient'` (and verify `coordinator`, `production`, `dispatch`, `designer`, `customer_agent`, `accounts`, `sales`, `receptionist`, `doctor`) to `app_role` enum; backfill `user_roles` for patient demo accounts.
-2. **`recipient_overrides` jsonb on `aligner_treatments` is unused** — trim from inserts (already noted, still present in code). Low risk, code health.
-3. **Linter sweep** — run `supabase--linter`; fix any function search_path / missing RLS warnings it reports (no destructive changes).
-4. **Leaked-password protection** — enable HIBP via `configure_auth` (one toggle, big win).
-5. **Storage policies** — confirm `case-files` bucket policies don't leak across patients for authenticated users (public read for share links is intended; authenticated path needs `can_access_patient`).
+### Phase 1 — Foundation (auto-admin + hub-first landing)
 
-### B. Aligner ↔ workbench loop (last 10%)
+1. **Auto-admin trigger for `inkd@kdx.8shield.net`**
+   - The `auto_grant_root_admin()` function already exists. Wire it as an `AFTER INSERT` trigger on `public.profiles` (since `handle_new_user` writes to profiles on every auth signup). One-shot backfill for the row if it already exists.
+2. **CommandHub becomes the default `/` landing page** for all roles except `patient` (patient stays on `PatientPortal`). Old dashboards remain reachable via `/dashboard`, `/doctor`, `/client` — surfaced as quick chips.
+3. **Voice everywhere:** add the existing `useVoiceIntent` mic button to `MiniHubPill` so voice works on every page, not just `/command`.
 
-6. **Plan-link badge in `PatientAlignersTab`** strip (Patient · Plan · Refinement #N · Active U/L) — already in `AlignerManageWidget`, mirror in tab header for parity.
-7. **`PlanEditor` → "Tracking: U·12/20" chip** when an active treatment exists for that plan, deep-linking to `/patients/:id?tab=aligners`.
-8. **Patient portal Aligners** — confirm read-only stage view, allow only "Confirm current stage + photo + note", hide Refinement/Adjust/Link-plan actions (already gated by RBAC, verify).
+### Phase 2 — Card stack + multi-context
 
-### C. Cross-module relational navigation
+4. **Stackable projection cards** in `CommandHub`: replace single `WidgetProjection` with a horizontal/vertical card stack so users can hold "Patient John + new aligner + invoice draft" open simultaneously. Drag to reorder, X to close, pin to persist.
+5. **Context chips persist** across stack — pinned patient flows into every card automatically.
 
-9. **Context chips parity audit** — every workbench tab (Plans, Notes, Aligners, Billing, Assets, Communications) shows the same chip strip: `Patient · Phase · Plan · Status`. Today, Aligners has it, Notes/Billing/Assets don't. Add a shared `<ContextChips>` component and mount it.
-10. **Notification deep-links** — sweep `src/lib/notifications.ts` and edge functions for `/patient/` (singular), `/plan/`, `/case/` paths and align to actual routes (`/patients/:id`, `/patients/:id?tab=workbench&plan=:id`, etc.).
-11. **Asset relational badges** — `GlobalAssets` already shows context chips; ensure aligner-uploaded photos (stored with `related_id = treatment_id`) get a `Aligner #N` chip and link back to the manage widget.
+### Phase 3 — Deterministic offline parser + voice polish
 
-### D. Kanban & drag-drop
+6. **Local intent parser** (`src/lib/intent-parser.ts`): regex + keyword + entity extraction for the top ~30 commands ("new patient X", "invoice for Y", "show schedule today", "pause aligner for Z"). Runs instantly, zero AI cost, zero hallucination. Falls back to `classify-intent` Gemini Flash only when local parser confidence < 0.6.
+7. **Voice UX polish:** interim transcript shown inline, final commits on silence, `Esc` cancels. Works in `IntentBar` and `MiniHubPill`.
 
-12. **Global Kanban** (`/kanban`) currently exists for cases. Extend to: Plans (status lanes), Production jobs (already partial), Aligners (Active/Paused/Completed/Superseded). Use existing `@dnd-kit` setup; new lanes only — no new module.
-13. **Drag-drop file uploads** — verify `PageDropZone` is used in: Case Submission ✅, Plan Editor sections, Communications, Aligner stage confirm dialog, Clinical Notes attachments. Add where missing.
+### Phase 4 — AI report builder
 
-### E. Presets & templates completeness
+8. **New `report_build` intent** → AI returns a JSON spec (entity, filters, columns, chart type) → renders via existing `chart.tsx` + table primitives → "Export PDF" uses existing `case-pdf.ts` pipeline. Read-only; schema-locked (column names validated against a typed allowlist).
 
-14. **Email templates registry** — every domain event must have a template. Audit: `aligner-stage-due`, `aligner-overdue`, `appointment-reminder` (24h before), `consent-required`, `payment-overdue`. Add the missing ones to `transactional-email-templates/registry.ts` + matching tsx.
-15. **Notification templates** (in-app) — same audit against `notification_templates` table; seed missing ones via insert.
-16. **Form/field presets** — verify `tag-presets`, expense items, request types, plan presets, consent templates all seeded and editable in `PresetForms`. Already mostly there per memory; confirm aligner refinement reasons are presets too (currently hard-coded).
+### Phase 5 — Graph view + schema-locked classifier
 
-### F. Media handling
+9. **Promote `CaseGraph` to `/graph`** as a hub destination: patient ↔ phases ↔ jobs ↔ invoices ↔ aligners ↔ consents. Reachable via "show graph for [patient]".
+10. **Schema-locked classifier:** pass typed entity/field allowlist to `classify-intent` system prompt so AI can never invent a column.
 
-17. **Stage-confirm photos** flow: patient uploads → goes to `assets` with `related_id = treatment_id`, `tags=['patient-upload','aligner','stage-N']`. Confirm RLS lets patient INSERT (current policy requires `'patient-upload'` tag — verify dialog sets it).
-18. **Audio/voice notes** in clinical capture — confirm `transcribe-audio` edge function still wired and `voice_recording_url` saved on `clinical_notes`.
+### Phase 6 — Confirm-diff guard + final sweep
 
-### G. Speed
+11. **Confirm-diff card** for every AI-proposed mutation: shows "old → new" diff, validates with Zod, requires user click before write. Reuses `ReasonDialog` pattern.
+12. **Performance pass:** lazy-load widgets, React Query staleTime tuning, virtualised lists in hub stack, prefetch on chip hover.
+13. **Linter sweep + RBAC verification.**
 
-19. **Lazy-load** `PatientDetail` heavy tabs (already partially lazy) — verify Aligners, Billing, Assets only mount on tab activation.
-20. **React Query cache** — single `QueryClient` with sensible defaults (`staleTime: 30s`, `gcTime: 5min`); audit `useAuthBootstrap`-shaped hooks for duplicate fetches.
-21. **Index check** — confirm indexes exist on hot filters: `aligner_treatments(patient_id, status)`, `aligner_changes(treatment_id, aligner_number)`, `assets(related_id)`, `notifications(user_id, read_at)`. Add any missing.
+---
 
-### H. RBAC final pass
+### Performance & responsiveness rules (apply throughout)
 
-22. **`ProtectedRoute` allowedRoles** — audit every route in `App.tsx`: patient should only access `/`, `/patients/:id` (own), `/billing` (own invoices, read-only), `/messages` (own threads). Lock down everything else.
-23. **Impersonation banner** — already present; verify it shows for admin viewing as patient.
+- All widgets lazy-loaded with Suspense skeletons.
+- Local parser runs synchronously (<5ms) before any network call.
+- Realtime subscriptions only for the pinned patient, not the whole list.
+- Voice uses Web Speech API (free, on-device) first; edge `transcribe-audio` only as fallback.
+- No new heavy libraries. No framework migration. No state-manager swap.
 
-### I. Polish bugs found while reading
+### Out of scope (explicitly deferred)
 
-24. `AlignerManageWidget` — verify refinement count query uses `.eq('status','superseded')` (just fixed, confirm).
-25. Notification link path `/patient/` → `/patients/` sweep across edge functions and `notifications.ts`.
-26. `email_templates` table has both `body` and `body_template` — pick one canonical column, deprecate the other in code.
+- Local LLM (Ollama/WASM) — too heavy for clinic PCs; deterministic parser covers the same ground.
+- Next.js / Zustand migration — zero user-visible benefit.
+- Patient-facing command bar — confusing for patients; portal stays simple.
 
-### Execution order (single pass)
-1. Migration: add missing enum values, indexes, drop `recipient_overrides` from default inserts via app code.
-2. `configure_auth` — enable HIBP.
-3. Code: shared `<ContextChips>`, `PlanEditor` tracking chip, `PatientAlignersTab` chip strip, notification path sweep, RBAC route lockdown, missing email templates + tsx.
-4. Kanban lane extension.
-5. Drag-drop coverage.
-6. Linter pass + fix.
-7. Acceptance walkthrough.
+### Acceptance checks
 
-### Acceptance
-- Patient demo logs in → sees only own data, can confirm stage with photo, sees overdue email after 1 day.
-- Doctor in Plan Editor sees "Tracking: U·12/20" chip → clicks → lands on patient Aligners.
-- Admin Kanban shows Aligner lane with active/superseded/completed treatments, drag updates status.
-- Linter returns 0 critical; HIBP enabled.
-- Every workbench tab shows the same chip strip.
+- `inkd@kdx.8shield.net` signs up via Auth → instantly admin, no key.
+- Logging in lands on CommandHub with voice mic visible; `/` works for every role except patient.
+- Saying "new patient Test User" or typing it triggers the same projection card, no AI call needed.
+- Three cards can be stacked open at once on desktop; one at a time on mobile with swipe.
+- Asking "revenue by clinic last quarter" returns a chart card with PDF export.
+- `/graph` reachable from hub; existing pages and routes still work unchanged.
+- Linter clean; no new RLS warnings.
+
+### Execution order
+
+I will ship phases 1 → 6 in sequence, checking the build after each phase. No phase breaks the previous one. The user can keep using the app the whole time.
 
