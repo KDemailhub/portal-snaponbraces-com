@@ -373,6 +373,9 @@ const App = () => (
                         </ProtectedRoute>
                       } />
                       <Route path="agent/ingest" element={<ProtectedRoute requireAdmin><AgentIngest /></ProtectedRoute>} />
+                      {/* Relational graph — hub destination */}
+                      <Route path="graph" element={<ProtectedRoute><GraphIndex /></ProtectedRoute>} />
+                      <Route path="graph/:patientId" element={<ProtectedRoute><CaseGraph /></ProtectedRoute>} />
                       {/* Classic dashboards remain reachable as fallback destinations */}
                       <Route path="dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
                       <Route path="doctor-dashboard" element={<ProtectedRoute allowedRoles={['admin','doctor']}><DoctorDashboard /></ProtectedRoute>} />
