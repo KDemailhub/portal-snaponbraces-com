@@ -35,6 +35,21 @@ export default function MiniHubPill({ className }: { className?: string }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
 
+  // Voice dictation: stream transcript directly into the search input.
+  const onTranscript = useCallback((text: string, isFinal: boolean) => {
+    setQuery(text);
+    if (isFinal) setTimeout(() => inputRef.current?.focus(), 30);
+  }, []);
+  const voice = useVoiceIntent(onTranscript);
+  const handleMicClick = () => {
+    if (!voice.supported) {
+      toast.error('Voice not supported in this browser. Try Chrome or Edge.');
+      return;
+    }
+    if (voice.listening) voice.stop();
+    else { setQuery(''); voice.start(); }
+  };
+
   // Open / close shortcuts
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
