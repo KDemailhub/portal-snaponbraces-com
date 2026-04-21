@@ -70,7 +70,7 @@ export default function CommandHub() {
       ? { ...result, entities: { ...result.entities, patient_id: pinned.id, patient_name: pinned.name } }
       : result;
 
-    if (hasWidget(enriched.intent)) setActive(enriched);
+    if (hasWidget(enriched.intent)) pushCard({ intent: enriched.intent, entities: enriched.entities, confidence: enriched.confidence });
     else if (INTENT_ROUTES[enriched.intent]) navigate(INTENT_ROUTES[enriched.intent]);
     else toast.message('No projection for this intent yet.');
   };
@@ -79,7 +79,7 @@ export default function CommandHub() {
     const utterance = chip.hint ?? chip.label;
     const baseEntities = pinned ? { patient_id: pinned.id, patient_name: pinned.name } : {};
     if (hasWidget(chip.key)) {
-      setActive({ intent: chip.key, entities: baseEntities, missing_fields: [], confidence: 1, role_context: role ?? undefined });
+      pushCard({ intent: chip.key, entities: baseEntities, confidence: 1 });
       setRecent((prev) => [{ utterance, intent: chip.key, ts: Date.now() }, ...prev].slice(0, 5));
     } else if (INTENT_ROUTES[chip.key]) {
       navigate(INTENT_ROUTES[chip.key]);
@@ -94,7 +94,7 @@ export default function CommandHub() {
     }
     if (p.type === 'aligner' && p.patient_id) {
       setPinned({ type: 'patient', id: p.patient_id, name: p.patient_name ?? 'Patient', meta: 'Aligner active' });
-      setActive({ intent: 'aligner_manage', entities: { patient_id: p.patient_id, treatment_id: p.id }, missing_fields: [], confidence: 1 });
+      pushCard({ intent: 'aligner_manage', entities: { patient_id: p.patient_id, treatment_id: p.id }, confidence: 1 });
       return;
     }
     if (p.type === 'invoice') { navigate(`/billing/${p.id}`); return; }
@@ -110,10 +110,10 @@ export default function CommandHub() {
       log_finding: 'log_finding',
       create_invoice: 'create_invoice',
     } as const;
-    setActive({
+    pushCard({
       intent: intentMap[action],
       entities: { patient_id: pinned.id, patient_name: pinned.name },
-      missing_fields: [], confidence: 1,
+      confidence: 1,
     });
   };
 
@@ -155,7 +155,7 @@ export default function CommandHub() {
                 {recent.map((r, i) => (
                   <Button
                     key={i} variant="ghost" size="sm" className="text-xs h-7"
-                    onClick={() => setActive({ intent: r.intent, entities: pinned ? { patient_id: pinned.id } : {}, missing_fields: [], confidence: 1 })}
+                    onClick={() => pushCard({ intent: r.intent, entities: pinned ? { patient_id: pinned.id } : {}, confidence: 1 })}
                     title={r.utterance}
                   >
                     <span className="opacity-60 mr-1.5">{r.intent}</span>
@@ -185,11 +185,10 @@ export default function CommandHub() {
         </aside>
       </div>
 
-      <WidgetProjection
-        intent={active?.intent ?? null}
-        entities={active?.entities}
-        confidence={active?.confidence}
-        onClose={() => setActive(null)}
+      <WidgetStack
+        cards={stack}
+        onClose={closeCard}
+        onTogglePin={togglePin}
       />
     </div>
   );
