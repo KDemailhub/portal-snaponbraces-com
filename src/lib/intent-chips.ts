@@ -31,11 +31,14 @@ export const ROLE_CHIPS: Record<string, IntentChip[]> = {
   accounts: [
     { key: 'create_invoice',  label: 'Draft Invoice',   hint: 'create a new invoice',        icon: 'Receipt' },
     { key: 'view_full',       label: 'Aging Invoices',  hint: 'show overdue invoices',       icon: 'AlertTriangle' },
+    { key: 'report_build',    label: 'Build Report',    hint: 'report invoices last month',  icon: 'BarChart3' },
     { key: 'brain_query',     label: 'Ask the Brain',   hint: 'ask the knowledge base',      icon: 'Brain' },
   ],
   admin: [
     { key: 'brain_query',     label: 'Ask the Brain',   hint: 'ask the knowledge base',      icon: 'Brain' },
     { key: 'capacity_view',   label: 'Pulse Feed',      hint: 'show pulse feed',             icon: 'Activity' },
+    { key: 'report_build',    label: 'Build Report',    hint: 'report invoices last month',  icon: 'BarChart3' },
+    { key: 'open_graph',      label: 'Relational Graph',hint: 'show graph',                  icon: 'Network' },
     { key: 'add_patient',     label: 'Add Patient',     hint: 'add a new patient',           icon: 'UserPlus' },
     { key: 'create_invoice',  label: 'Draft Invoice',   hint: 'create a new invoice',        icon: 'Receipt' },
   ],

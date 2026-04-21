@@ -157,11 +157,32 @@ export function parseIntent(raw: string): LocalIntent | null {
   }
 
   // ──────────────────────────────────────────────────────────────────
+  // Reports — "report invoices last month", "revenue by clinic", etc.
+  // ──────────────────────────────────────────────────────────────────
+  m = lower.match(/^(?:report|build\s+report|chart)\s+(?:on\s+|of\s+|for\s+)?(invoices|expenses|patients|production\s*jobs?|appointments)(?:\s+(.*))?$/i);
+  if (m) {
+    const ent = m[1].replace(/\s+/g, '_');
+    const entity = ent === 'production_jobs' || ent === 'production_job' ? 'production_jobs' : ent;
+    return {
+      intent: 'report_build',
+      entities: { entity, question: u },
+      missing_fields: [], confidence: 0.9, source: 'local',
+    };
+  }
+  if (/^(?:revenue|sales|earnings|income)\s+(?:by|per|for)/i.test(lower)) {
+    return { intent: 'report_build', entities: { entity: 'invoices', question: u }, missing_fields: [], confidence: 0.85, source: 'local' };
+  }
+  if (/^(?:expenses?|spend|spending)\s+(?:by|per|for)/i.test(lower)) {
+    return { intent: 'report_build', entities: { entity: 'expenses', question: u }, missing_fields: [], confidence: 0.85, source: 'local' };
+  }
+
+  // ──────────────────────────────────────────────────────────────────
   // Graph / relationships
   // ──────────────────────────────────────────────────────────────────
-  m = lower.match(/^(?:show|view|open)\s+graph\s+(?:for\s+)?(.+?)$/i);
+  m = lower.match(/^(?:show|view|open)\s+(?:the\s+)?graph(?:\s+(?:for|of)\s+(.+))?$/i);
   if (m) {
-    return { intent: 'open_module', entities: { module: 'graph', patient_name: clean(m[1]) }, missing_fields: [], confidence: 0.9, source: 'local' };
+    if (m[1]) return { intent: 'open_module', entities: { module: 'graph', patient_name: clean(m[1]) }, missing_fields: [], confidence: 0.9, source: 'local' };
+    return { intent: 'open_graph', entities: {}, missing_fields: [], confidence: 0.9, source: 'local' };
   }
 
   // ──────────────────────────────────────────────────────────────────
@@ -177,6 +198,7 @@ export function parseIntent(raw: string): LocalIntent | null {
     consents: 'consents', 'consent forms': 'consents',
     production: 'production', dispatch: 'dispatch',
     finance: 'finance', financial: 'finance', reports: 'finance',
+    graph: 'graph', relationships: 'graph',
   };
   m = lower.match(/^(?:open|go\s+to|show|view|take\s+me\s+to)\s+(?:the\s+)?([a-z\s]+?)(?:\s+(?:page|module|view))?$/i);
   if (m) {

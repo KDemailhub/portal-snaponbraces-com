@@ -64,6 +64,7 @@ const ConsentForms = lazy(() => import("./pages/ConsentForms"));
 const ProcedureExecution = lazy(() => import("./pages/ProcedureExecution"));
 const KioskCheckIn = lazy(() => import("./pages/KioskCheckIn"));
 const CaseGraph = lazy(() => import("./pages/CaseGraph"));
+const GraphIndex = lazy(() => import("./pages/GraphIndex"));
 const CommandCenter = lazy(() => import("./pages/CommandCenter"));
 const CommandHub = lazy(() => import("./pages/CommandHub"));
 const AgentIngest = lazy(() => import("./pages/AgentIngest"));
@@ -372,6 +373,9 @@ const App = () => (
                         </ProtectedRoute>
                       } />
                       <Route path="agent/ingest" element={<ProtectedRoute requireAdmin><AgentIngest /></ProtectedRoute>} />
+                      {/* Relational graph — hub destination */}
+                      <Route path="graph" element={<ProtectedRoute><GraphIndex /></ProtectedRoute>} />
+                      <Route path="graph/:patientId" element={<ProtectedRoute><CaseGraph /></ProtectedRoute>} />
                       {/* Classic dashboards remain reachable as fallback destinations */}
                       <Route path="dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
                       <Route path="doctor-dashboard" element={<ProtectedRoute allowedRoles={['admin','doctor']}><DoctorDashboard /></ProtectedRoute>} />

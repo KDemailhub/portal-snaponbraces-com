@@ -24,6 +24,7 @@ export const INTENT_WIDGETS: Record<string, WidgetComponent> = {
   start_aligner_treatment:  lazy(() => import('@/components/hub/AlignerStartWidget')),
   aligner_progress:         lazy(() => import('@/components/hub/AlignerProgressWidget')),
   aligner_manage:           lazy(() => import('@/components/hub/AlignerManageWidget')),
+  report_build:             lazy(() => import('@/components/hub/ReportBuilderWidget')),
 };
 
 /** Routes for "view full module" handoff when the user wants the classic page. */
@@ -37,6 +38,8 @@ export const INTENT_ROUTES: Record<string, string> = {
   capacity_view:     '/production',
   brain_query:       '/agent/ingest',
   view_full:         '/',
+  open_graph:        '/graph',
+  report_build:      '/finance',
 };
 
 export function hasWidget(intent: string): boolean {
