@@ -29,10 +29,12 @@ interface Props {
   role?: string | null;
   onClassified: (result: ClassifiedIntent, utterance: string) => void;
   onPickEntity?: (pick: HubSearchPick) => void;
+  /** Optional pinned-patient context — drives next-step suggestions in HubLiveSearch. */
+  patientContext?: { id: string; name: string } | null;
   className?: string;
 }
 
-export function IntentBar({ role, onClassified, onPickEntity, className }: Props) {
+export function IntentBar({ role, onClassified, onPickEntity, patientContext, className }: Props) {
   const [text, setText] = useState('');
   const [thinking, setThinking] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -149,7 +151,7 @@ export function IntentBar({ role, onClassified, onPickEntity, className }: Props
         <Button size="icon" onClick={() => submit(text)} disabled={!text.trim() || thinking} aria-label="Ask AI">
           <Send className="h-4 w-4" />
         </Button>
-        <HubLiveSearch query={text} open={!thinking} onPick={handlePick} />
+        <HubLiveSearch query={text} open={!thinking} onPick={handlePick} patientContext={patientContext} />
       </div>
     </div>
   );
