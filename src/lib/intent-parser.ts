@@ -9,7 +9,7 @@
  * Zero hallucination: this never invents IDs or columns — it just returns
  * { intent, entities }. Resolution to actual records happens in the widgets.
  */
-
+import { routeForModuleKey } from './route-resolver';
 export interface LocalIntent {
   intent: string;
   entities: Record<string, unknown>;
@@ -189,8 +189,6 @@ export function parseIntent(raw: string): LocalIntent | null {
   // Open known modules ("open billing", "go to messages", "show kanban")
   // ──────────────────────────────────────────────────────────────────
   // Catalogue-driven: any module key registered in route-resolver works.
-  // Lazy import to avoid circular deps at module load.
-  const { routeForModuleKey } = require('./route-resolver') as typeof import('./route-resolver');
   m = lower.match(/^(?:open|go\s+to|show|view|take\s+me\s+to)\s+(?:the\s+)?([a-z\s]+?)(?:\s+(?:page|module|view))?$/i);
   if (m) {
     const key = clean(m[1]).toLowerCase();
