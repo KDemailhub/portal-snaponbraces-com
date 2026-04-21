@@ -135,11 +135,21 @@ export default function MiniHubPill({ className }: { className?: string }) {
               ref={inputRef}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search patients, invoices, cases…"
+              placeholder={voice.listening ? 'Listening…' : 'Search or speak — patients, invoices, cases…'}
               className="border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 h-9"
               aria-label="Quick find"
             />
-            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setOpen(false); setQuery(''); }} aria-label="Close">
+            <Button
+              variant={voice.listening ? 'default' : 'ghost'}
+              size="icon"
+              className={cn('h-7 w-7', voice.listening && 'animate-pulse')}
+              onClick={handleMicClick}
+              aria-label={voice.listening ? 'Stop dictation' : 'Start voice dictation'}
+              title={voice.supported ? (voice.listening ? 'Stop dictation' : 'Voice search') : 'Voice not supported'}
+            >
+              {voice.listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+            </Button>
+            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { voice.stop(); setOpen(false); setQuery(''); }} aria-label="Close">
               <X className="h-4 w-4" />
             </Button>
           </div>
