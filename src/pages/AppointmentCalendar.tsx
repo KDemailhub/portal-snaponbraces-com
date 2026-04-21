@@ -17,6 +17,8 @@ import { toast } from 'sonner';
 import { format, addDays, startOfWeek, isSameDay, parseISO, startOfMonth, endOfMonth, eachDayOfInterval, addMonths, getDay } from 'date-fns';
 import { sendNotification } from '@/lib/notifications';
 import { logAction } from '@/lib/audit';
+import ReasonDialog from '@/components/ReasonDialog';
+import { logStateChange } from '@/lib/state-change';
 
 interface Appointment {
   id: string;
@@ -271,6 +273,23 @@ export default function AppointmentCalendar() {
 
     if (appt && user) {
       const patientName = getPatientName(appt.patient_id);
+
+      // Unified state-change log: posts to patient timeline + audit + team notifications
+      if (['cancelled', 'rejected', 'no_show'].includes(status)) {
+        try {
+          await logStateChange({
+            entity_type: 'appointment',
+            entity_id: id,
+            patient_id: appt.patient_id,
+            action: status,
+            reason: reason || `Appointment marked ${status}`,
+            old_value: appt.status,
+            new_value: status,
+            recipients: [appt.provider_id].filter(Boolean) as string[],
+            link: '/appointments',
+          });
+        } catch { /* non-blocking */ }
+      }
 
       if (status === 'cancelled') {
         sendNotification({
