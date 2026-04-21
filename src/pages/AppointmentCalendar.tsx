@@ -740,6 +740,21 @@ export default function AppointmentCalendar() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ReasonDialog
+        open={!!cancelTarget}
+        onOpenChange={(o) => !o && setCancelTarget(null)}
+        title="Cancel appointment"
+        description="A reason is required and will be visible in the patient timeline and audit log."
+        presetReasons={['Patient request', 'Doctor unavailable', 'Clinic closed', 'Rescheduled', 'No-show risk']}
+        confirmLabel="Cancel appointment"
+        destructive
+        onConfirm={async (reason) => {
+          if (!cancelTarget) return;
+          await updateStatus(cancelTarget, 'cancelled', reason);
+          setCancelTarget(null);
+        }}
+      />
     </div>
   );
 }
