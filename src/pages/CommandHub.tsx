@@ -6,7 +6,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState, useCallback } from 'react';
 import { IntentBar, type ClassifiedIntent } from '@/components/hub/IntentBar';
 import { ContextChips } from '@/components/hub/ContextChips';
-import { WidgetProjection } from '@/components/hub/WidgetProjection';
+import { WidgetStack, type StackCard } from '@/components/hub/WidgetStack';
 import { HubContextRail, type PinnedEntity } from '@/components/hub/HubContextRail';
 import { useRole } from '@/hooks/useRole';
 import { useAuth } from '@/hooks/useAuth';
