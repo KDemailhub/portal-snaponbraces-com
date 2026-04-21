@@ -14,6 +14,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { HubLiveSearch, type HubSearchPick } from '@/components/hub/HubLiveSearch';
 import { useNavigate } from 'react-router-dom';
+import { parseIntent } from '@/lib/intent-parser';
 
 export interface ClassifiedIntent {
   intent: string;
@@ -39,6 +40,16 @@ export function IntentBar({ role, onClassified, onPickEntity, className }: Props
 
   const submit = useCallback(async (utterance: string) => {
     if (!utterance.trim() || thinking) return;
+
+    // 1) Local deterministic parser — runs in <1ms, zero AI cost.
+    const local = parseIntent(utterance);
+    if (local && local.confidence >= 0.6) {
+      onClassified({ ...local, role_context: role ?? undefined }, utterance);
+      setText('');
+      return;
+    }
+
+    // 2) Fallback to AI gateway only when local parser can't decide.
     setThinking(true);
     try {
       const { data, error } = await supabase.functions.invoke('classify-intent', {
@@ -47,6 +58,7 @@ export function IntentBar({ role, onClassified, onPickEntity, className }: Props
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       onClassified(data as ClassifiedIntent, utterance);
+      setText('');
     } catch (e: any) {
       toast.error(e?.message || 'Could not classify intent');
     } finally {

@@ -11,13 +11,15 @@
  *  - `Esc`: close.
  *  - `⌘J` / `Ctrl+J`: open as well.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Search, X } from 'lucide-react';
+import { Search, X, Mic, MicOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { HubLiveSearch, type HubSearchPick } from '@/components/hub/HubLiveSearch';
+import { useVoiceIntent } from '@/hooks/useVoiceIntent';
+import { toast } from 'sonner';
 
 const HIDDEN_PREFIXES = [
   '/command', '/auth', '/reset-password', '/aligner-confirm',
@@ -32,6 +34,21 @@ export default function MiniHubPill({ className }: { className?: string }) {
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+
+  // Voice dictation: stream transcript directly into the search input.
+  const onTranscript = useCallback((text: string, isFinal: boolean) => {
+    setQuery(text);
+    if (isFinal) setTimeout(() => inputRef.current?.focus(), 30);
+  }, []);
+  const voice = useVoiceIntent(onTranscript);
+  const handleMicClick = () => {
+    if (!voice.supported) {
+      toast.error('Voice not supported in this browser. Try Chrome or Edge.');
+      return;
+    }
+    if (voice.listening) voice.stop();
+    else { setQuery(''); voice.start(); }
+  };
 
   // Open / close shortcuts
   useEffect(() => {
@@ -118,11 +135,21 @@ export default function MiniHubPill({ className }: { className?: string }) {
               ref={inputRef}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search patients, invoices, cases…"
+              placeholder={voice.listening ? 'Listening…' : 'Search or speak — patients, invoices, cases…'}
               className="border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 h-9"
               aria-label="Quick find"
             />
-            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setOpen(false); setQuery(''); }} aria-label="Close">
+            <Button
+              variant={voice.listening ? 'default' : 'ghost'}
+              size="icon"
+              className={cn('h-7 w-7', voice.listening && 'animate-pulse')}
+              onClick={handleMicClick}
+              aria-label={voice.listening ? 'Stop dictation' : 'Start voice dictation'}
+              title={voice.supported ? (voice.listening ? 'Stop dictation' : 'Voice search') : 'Voice not supported'}
+            >
+              {voice.listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+            </Button>
+            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { voice.stop(); setOpen(false); setQuery(''); }} aria-label="Close">
               <X className="h-4 w-4" />
             </Button>
           </div>
