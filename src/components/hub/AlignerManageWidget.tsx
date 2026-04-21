@@ -530,6 +530,16 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
               {refinementCount > 0 && (
                 <Badge variant="outline">Refinement #{refinementCount + 1}</Badge>
               )}
+              {(() => {
+                const dev = changes.filter((c) => c.confirmed_at && new Date(c.confirmed_at).toISOString().slice(0,10) !== c.due_date).length;
+                const adj = adjustedStages.size;
+                if (dev + adj === 0) return null;
+                return (
+                  <Badge variant="outline" className="border-sky-500/40 text-sky-700 dark:text-sky-400" title="Stages where the patient deviated from schedule, or staff manually moved a date">
+                    {dev > 0 && `${dev} deviated`}{dev > 0 && adj > 0 && ' · '}{adj > 0 && `${adj} adjusted`}
+                  </Badge>
+                );
+              })()}
               {nextDue && <span className="text-xs text-muted-foreground">Next due: {nextDue.due_date}</span>}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
