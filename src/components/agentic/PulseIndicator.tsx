@@ -2,6 +2,7 @@
  * Living UI — animated ring conveying urgency. Semantic tokens only.
  * Use for overdue tasks, urgent findings, etc.
  */
+import { forwardRef } from 'react';
 import { cn } from '@/lib/utils';
 
 export type PulseSeverity = 'info' | 'warning' | 'critical';
@@ -19,10 +20,13 @@ interface Props {
   label?: string;
 }
 
-export function PulseIndicator({ severity = 'info', size = 'sm', className, label }: Props) {
+export const PulseIndicator = forwardRef<HTMLSpanElement, Props>(function PulseIndicator(
+  { severity = 'info', size = 'sm', className, label },
+  ref,
+) {
   const dot = size === 'sm' ? 'h-2.5 w-2.5' : 'h-3.5 w-3.5';
   return (
-    <span className={cn('relative inline-flex items-center gap-2', className)} aria-label={label}>
+    <span ref={ref} className={cn('relative inline-flex items-center gap-2', className)} aria-label={label}>
       <span className={cn('relative inline-flex', dot)}>
         <span className={cn('absolute inline-flex h-full w-full rounded-full opacity-60 animate-ping', styles[severity])} />
         <span className={cn('relative inline-flex rounded-full ring-2', dot, styles[severity])} />
@@ -30,4 +34,4 @@ export function PulseIndicator({ severity = 'info', size = 'sm', className, labe
       {label && <span className="text-xs text-muted-foreground">{label}</span>}
     </span>
   );
-}
+});

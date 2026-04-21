@@ -12,6 +12,7 @@ import { Loader2, User, Receipt, FileText, ClipboardList, Activity } from 'lucid
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { hubSearch, totalHits, type HubSearchResult } from '@/lib/hub-search';
+import { prefetchPatient, prefetchInvoice } from '@/lib/prefetch';
 
 export interface HubSearchPick {
   type: 'patient' | 'invoice' | 'case' | 'note' | 'aligner';
@@ -134,7 +135,15 @@ export function HubLiveSearch({ query, open, onPick, className }: Props) {
             <li key={`${p.type}-${p.id}`}>
               <button
                 type="button"
-                onMouseEnter={() => setActive(idx)}
+                onMouseEnter={() => {
+                  setActive(idx);
+                  // Hover-prefetch — warms cache so click feels instant.
+                  if (p.type === 'patient' || p.patient_id) {
+                    prefetchPatient(p.patient_id ?? p.id);
+                  } else if (p.type === 'invoice') {
+                    prefetchInvoice(p.id);
+                  }
+                }}
                 onClick={() => onPick(p)}
                 className={cn(
                   'w-full flex items-center gap-3 px-4 py-2.5 text-left text-sm transition-colors',

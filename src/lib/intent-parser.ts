@@ -207,6 +207,12 @@ export function parseIntent(raw: string): LocalIntent | null {
     if (mod) return { intent: 'open_module', entities: { module: mod }, missing_fields: [], confidence: 0.95, source: 'local' };
   }
 
+  // Bare module name — "billing", "kanban", "production" (no verb required)
+  const bare = lower.replace(/^the\s+/, '').trim();
+  if (moduleMap[bare]) {
+    return { intent: 'open_module', entities: { module: moduleMap[bare] }, missing_fields: [], confidence: 0.92, source: 'local' };
+  }
+
   // ──────────────────────────────────────────────────────────────────
   // Brain / knowledge query — defer to remote AI
   // ──────────────────────────────────────────────────────────────────
