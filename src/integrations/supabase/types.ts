@@ -2483,6 +2483,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      analytics_summary: { Args: { _range_days?: number }; Returns: Json }
       can_access_job: {
         Args: { _job_id: string; _user_id: string }
         Returns: boolean
@@ -2498,6 +2499,10 @@ export type Database = {
       can_access_plan_by_id: {
         Args: { _plan_id: string; _user_id: string }
         Returns: boolean
+      }
+      check_intent_rate_limit: {
+        Args: { _limit?: number; _user_id: string }
+        Returns: Json
       }
       dashboard_counts: { Args: never; Returns: Json }
       delete_email: {
