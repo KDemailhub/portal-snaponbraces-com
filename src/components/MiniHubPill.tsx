@@ -11,13 +11,15 @@
  *  - `Esc`: close.
  *  - `⌘J` / `Ctrl+J`: open as well.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Search, X } from 'lucide-react';
+import { Search, X, Mic, MicOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { HubLiveSearch, type HubSearchPick } from '@/components/hub/HubLiveSearch';
+import { useVoiceIntent } from '@/hooks/useVoiceIntent';
+import { toast } from 'sonner';
 
 const HIDDEN_PREFIXES = [
   '/command', '/auth', '/reset-password', '/aligner-confirm',
