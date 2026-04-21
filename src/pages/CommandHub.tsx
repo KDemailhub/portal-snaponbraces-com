@@ -154,7 +154,7 @@ export default function CommandHub() {
             <p className="text-sm text-muted-foreground">Type to search · end with "?" to ask AI · pin a patient for fast actions.</p>
           </header>
 
-          <IntentBar role={role ?? undefined} onClassified={handleClassified} onPickEntity={handlePickEntity} />
+          <IntentBar role={role ?? undefined} onClassified={handleClassified} onPickEntity={handlePickEntity} patientContext={pinned ? { id: pinned.id, name: pinned.name } : null} />
 
           <ContextChips role={role ?? undefined} onPick={handleChip} />
 
