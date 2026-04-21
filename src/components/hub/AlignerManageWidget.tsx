@@ -112,6 +112,10 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
   const [historyChanges, setHistoryChanges] = useState<AlignerChange[]>([]);
   const [historyPlanName, setHistoryPlanName] = useState<string | null>(null);
 
+  // Adjusted stages — set of aligner_numbers whose due_date was manually moved.
+  // Populated from edit_history (entity_type='aligner_change', field_name='aligner_<n>_due_date').
+  const [adjustedStages, setAdjustedStages] = useState<Set<number>>(new Set());
+
   // Active treatments only — drives the arch switcher and main view
   const treatments = useMemo(
     () => allTreatments.filter((t) => t.status === 'active'),
@@ -164,9 +168,23 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
 
   // Load changes whenever active treatment changes
   useEffect(() => {
-    if (!treatment) { setChanges([]); setPlanName(null); setRefinementCount(0); setTreatmentAssets([]); return; }
+    if (!treatment) { setChanges([]); setPlanName(null); setRefinementCount(0); setTreatmentAssets([]); setAdjustedStages(new Set()); return; }
     listChanges(treatment.id).then(setChanges).catch(() => setChanges([]));
     listTreatmentAssets(treatment.id).then((rows) => setTreatmentAssets(rows as never)).catch(() => setTreatmentAssets([]));
+    // Pull manual-adjust history for this treatment so we can flag deviated rows
+    supabase.from('edit_history')
+      .select('field_name')
+      .eq('entity_type', 'aligner_change')
+      .eq('entity_id', treatment.id)
+      .like('field_name', 'aligner_%_due_date')
+      .then(({ data }) => {
+        const set = new Set<number>();
+        (data ?? []).forEach((row: { field_name: string }) => {
+          const m = row.field_name.match(/^aligner_(\d+)_due_date$/);
+          if (m) set.add(parseInt(m[1], 10));
+        });
+        setAdjustedStages(set);
+      });
     setPrimaryDoctor(treatment.primary_doctor_id ?? '');
     setDesigner(treatment.assigned_designer_id ?? '');
     setSecondary(treatment.secondary_user_ids ?? []);
