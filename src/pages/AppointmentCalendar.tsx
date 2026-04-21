@@ -337,6 +337,9 @@ export default function AppointmentCalendar() {
     ? appointments.filter(a => getPatientName(a.patient_id).toLowerCase().includes(search.toLowerCase()))
     : appointments;
 
+  // Cancel-with-reason wiring
+  const [cancelTarget, setCancelTarget] = useState<string | null>(null);
+
   return (
     <div className="space-y-4">
       {/* Header */}
@@ -497,7 +500,7 @@ export default function AppointmentCalendar() {
                           <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5" onClick={() => updateStatus(appt.id, 'completed')}>Complete</Button>
                         )}
                         {['scheduled', 'confirmed', 'pending_confirmation'].includes(appt.status) && (
-                          <Button size="sm" variant="ghost" className="h-5 text-[9px] px-1.5 text-destructive" onClick={() => updateStatus(appt.id, 'cancelled')}>Cancel</Button>
+                          <Button size="sm" variant="ghost" className="h-5 text-[9px] px-1.5 text-destructive" onClick={() => setCancelTarget(appt.id)}>Cancel</Button>
                         )}
                       </div>
                     </div>
