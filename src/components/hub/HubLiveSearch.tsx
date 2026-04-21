@@ -12,6 +12,7 @@ import { Loader2, User, Receipt, FileText, ClipboardList, Activity } from 'lucid
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { hubSearch, totalHits, type HubSearchResult } from '@/lib/hub-search';
+import { prefetchPatient, prefetchInvoice } from '@/lib/prefetch';
 
 export interface HubSearchPick {
   type: 'patient' | 'invoice' | 'case' | 'note' | 'aligner';
