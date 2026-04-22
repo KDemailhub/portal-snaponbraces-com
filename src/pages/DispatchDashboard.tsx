@@ -48,6 +48,7 @@ export default function DispatchDashboard() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState(searchParams.get('status') || 'all');
+  useEffect(() => { setStatusFilter(searchParams.get('status') || 'all'); }, [searchParams]);
   const [createOpen, setCreateOpen] = useState(false);
 
   // New shipment form

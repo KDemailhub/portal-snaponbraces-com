@@ -152,13 +152,15 @@ export default function Analytics() {
         </div>
 
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsList className="grid grid-cols-5 w-full max-w-2xl">
-            <TabsTrigger value="financial">Financial</TabsTrigger>
-            <TabsTrigger value="clinical">Clinical</TabsTrigger>
-            <TabsTrigger value="production">Production</TabsTrigger>
-            <TabsTrigger value="aligners">Aligners</TabsTrigger>
-            <TabsTrigger value="operations">Operations</TabsTrigger>
-          </TabsList>
+          <div className="overflow-x-auto -mx-4 px-4 pb-1">
+            <TabsList className="inline-flex w-auto sm:grid sm:grid-cols-5 sm:w-full sm:max-w-2xl">
+              <TabsTrigger value="financial">Financial</TabsTrigger>
+              <TabsTrigger value="clinical">Clinical</TabsTrigger>
+              <TabsTrigger value="production">Production</TabsTrigger>
+              <TabsTrigger value="aligners">Aligners</TabsTrigger>
+              <TabsTrigger value="operations">Operations</TabsTrigger>
+            </TabsList>
+          </div>
 
           {/* ───── Financial ───── */}
           <TabsContent value="financial" className="space-y-4 mt-4">
@@ -201,9 +203,14 @@ export default function Analytics() {
                 <CardContent className="h-64">
                   <ResponsiveContainer>
                     <PieChart>
-                      <Pie data={data?.financial.expenses_by_category ?? []} dataKey="total" nameKey="category" outerRadius={80} onClick={() => navigate('/billing/expenses')}>
-                        {(data?.financial.expenses_by_category ?? []).map((_, i) => (
-                          <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+                      <Pie data={data?.financial.expenses_by_category ?? []} dataKey="total" nameKey="category" outerRadius={80}>
+                        {(data?.financial.expenses_by_category ?? []).map((entry, i) => (
+                          <Cell
+                            key={i}
+                            fill={PIE_COLORS[i % PIE_COLORS.length]}
+                            className="cursor-pointer"
+                            onClick={() => navigate(`/billing/expenses?category=${encodeURIComponent(entry.category)}`)}
+                          />
                         ))}
                       </Pie>
                       <Tooltip />
@@ -285,7 +292,12 @@ export default function Analytics() {
                       <XAxis dataKey="stage" tick={{ fontSize: 9 }} angle={-25} textAnchor="end" height={60} />
                       <YAxis tick={{ fontSize: 10 }} />
                       <Tooltip />
-                      <Bar dataKey="n" fill="hsl(var(--primary))" onClick={() => navigate('/production/pipeline')} />
+                      <Bar
+                        dataKey="n"
+                        fill="hsl(var(--primary))"
+                        className="cursor-pointer"
+                        onClick={(d: any) => navigate(`/production?stage=${encodeURIComponent(d?.stage ?? '')}`)}
+                      />
                     </BarChart>
                   </ResponsiveContainer>
                 </CardContent>

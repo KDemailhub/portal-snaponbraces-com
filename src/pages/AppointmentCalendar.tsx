@@ -68,6 +68,7 @@ export default function AppointmentCalendar() {
   const [viewMode, setViewMode] = useState<'day' | 'week' | 'month'>('week');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [search, setSearch] = useState(searchParams.get('q') || '');
+  useEffect(() => { setSearch(searchParams.get('q') || ''); }, [searchParams]);
 
   // Doctors list for check-in assignment
   const [doctors, setDoctors] = useState<{ user_id: string; display_name: string }[]>([]);
