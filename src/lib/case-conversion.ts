@@ -197,7 +197,44 @@ export async function convertCaseToProject(
     }
   }
 
-  // 6. Link case request to patient and mark as converted
+  // 6b. Materialise unified tooth-chart flags into clinical_findings
+  // Shape: dynamic_data.tooth_chart_unified = { "11": { flags: ["extraction"], ... } }
+  const unified = ((caseReq.dynamic_data as Record<string, any> | undefined)?.tooth_chart_unified) as
+    | Record<string, { flags?: string[]; notes?: string }>
+    | undefined;
+  if (unified && typeof unified === 'object' && Object.keys(unified).length > 0 && patientId) {
+    const SEVERITY: Record<string, string> = {
+      extraction: 'severe',
+      missing: 'severe',
+      restrict: 'moderate',
+      restoration: 'mild',
+      ipr: 'mild',
+      no_attach: 'mild',
+    };
+    // Group teeth by flag so each flag becomes one finding row
+    const byFlag = new Map<string, string[]>();
+    Object.entries(unified).forEach(([tooth, entry]) => {
+      (entry?.flags || []).forEach((f) => {
+        const arr = byFlag.get(f) || [];
+        arr.push(tooth);
+        byFlag.set(f, arr);
+      });
+    });
+    if (byFlag.size > 0) {
+      const findingRows = Array.from(byFlag.entries()).map(([flag, teeth]) => ({
+        patient_id: patientId!,
+        provider_id: currentUserId,
+        tooth_numbers: teeth.sort(),
+        finding_description: `Auto-generated from case request: ${flag.replace('_', ' ')}`,
+        severity: SEVERITY[flag] || 'moderate',
+        status: 'active',
+        created_by: currentUserId,
+      }));
+      await supabase.from('clinical_findings').insert(findingRows as any);
+    }
+  }
+
+  // 6c. Link case request to patient and mark as converted
   await supabase.from('case_requests').update({
     patient_id: patientId,
     status: 'accepted',
