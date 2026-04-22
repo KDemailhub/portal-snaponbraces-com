@@ -67,7 +67,11 @@ export default function Header({ title, children, leftActions }: HeaderProps) {
           <div className="shrink-0 cursor-pointer" onClick={() => navigate('/')} title="Home">
             <SnaponLogo size={28} />
           </div>
-          {title && <span className="font-semibold text-sm truncate hidden sm:inline-block sm:max-w-xs">{title}</span>}
+          {title && (
+            <span className="font-semibold text-sm truncate hidden sm:inline-block max-w-[40vw] sm:max-w-xs">
+              {title}
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-1 sm:gap-2 shrink-0 ml-2">
           {children}
@@ -78,7 +82,7 @@ export default function Header({ title, children, leftActions }: HeaderProps) {
               <Search className="w-4 h-4" />
             </Button>
             {showQuickNav && (
-              <div className="absolute right-0 top-10 w-72 sm:w-80 bg-popover border rounded-lg shadow-lg z-50">
+              <div className="absolute right-0 top-10 w-[calc(100vw-1rem)] sm:w-80 bg-popover border rounded-lg shadow-lg z-50">
                 <div className="p-2 border-b">
                   <Input
                     placeholder="Search cases, patients..."
@@ -106,14 +110,14 @@ export default function Header({ title, children, leftActions }: HeaderProps) {
             )}
           </div>
 
-          <span className="text-xs text-muted-foreground hidden md:block">{user?.email}</span>
-          <ThemeToggle />
-          <RoleSwitcher />
+          <span className="text-xs text-muted-foreground hidden lg:block max-w-[180px] truncate">{user?.email}</span>
+          <div className="hidden sm:block"><ThemeToggle /></div>
+          <div className="hidden sm:block"><RoleSwitcher /></div>
           <NotificationBell />
           <Button variant="ghost" size="icon" onClick={() => navigate('/profile')} title="Profile">
             <User className="w-4 h-4" />
           </Button>
-          <Button variant="ghost" size="icon" onClick={signOut} title="Sign out">
+          <Button variant="ghost" size="icon" onClick={signOut} title="Sign out" className="hidden sm:inline-flex">
             <LogOut className="w-4 h-4" />
           </Button>
         </div>
