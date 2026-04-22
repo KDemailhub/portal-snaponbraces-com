@@ -67,6 +67,7 @@ export default function CaseSubmission() {
   const [dynamicFormData, setDynamicFormData] = useState<Record<string, Record<string, any>>>({});
   const [billingDiscountPct, setBillingDiscountPct] = useState<number>(0);
   const [billingTaxPct, setBillingTaxPct] = useState<number>(0);
+  const [unifiedToothChart, setUnifiedToothChart] = useState<ToothChartMap>({});
 
   // Existing patient search for linking
   const [patientSearch, setPatientSearch] = useState('');
