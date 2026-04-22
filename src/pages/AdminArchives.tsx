@@ -274,7 +274,7 @@ export default function AdminArchives() {
           invoice: 'invoices', asset: 'assets', finding: 'clinical_findings',
           procedure: 'procedure_records', plan_option: 'treatment_plan_options',
           clinical_note: 'clinical_notes', consent: 'patient_consents',
-          appointment: 'appointments',
+          appointment: 'appointments', quick_capture: 'quick_captures',
         };
         const table = tableMap[item.type];
         if (table) {
@@ -295,14 +295,16 @@ export default function AdminArchives() {
     entity: 'Entities', invoice: 'Invoices', asset: 'Assets',
     finding: 'Findings', procedure: 'Procedures', plan_option: 'Plan Options',
     clinical_note: 'Clinical Notes', consent: 'Consents', appointment: 'Appointments',
+    quick_capture: 'Quick Captures',
   };
 
-  const tabs = ['cases', 'plans', 'phases', 'case_requests', 'entities', 'invoices', 'assets', 'findings', 'procedures', 'plan_options', 'clinical_notes', 'consents', 'appointments'];
+  const tabs = ['cases', 'plans', 'phases', 'case_requests', 'entities', 'invoices', 'assets', 'findings', 'procedures', 'plan_options', 'clinical_notes', 'consents', 'appointments', 'quick_captures'];
   const tabTypeMap: Record<string, string> = {
     cases: 'case', plans: 'plan', phases: 'phase', case_requests: 'case_request',
     entities: 'entity', invoices: 'invoice', assets: 'asset',
     findings: 'finding', procedures: 'procedure', plan_options: 'plan_option',
     clinical_notes: 'clinical_note', consents: 'consent', appointments: 'appointment',
+    quick_captures: 'quick_capture',
   };
 
   const renderItems = (type: string) => {
