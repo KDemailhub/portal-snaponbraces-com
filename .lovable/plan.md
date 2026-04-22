@@ -1,115 +1,197 @@
 
 
-## Adopting the lab work-order HTML — analysis & integration plan
+## Rules-driven Case Request items — one engine for every dental & ortho service
 
-### What's good in your uploaded HTML (worth taking)
-1. **Service catalog as data** — a single `serviceCatalog` object (orthodontic + dental groups → items with `name, category, subcategory, unit, price, qtyDefault, description`). Selecting a service automatically drives qty fields, billing lines, and conditional spec sections.
-2. **Single shared Palmer chart with per-tooth flag set** — `state.teeth[id] = { flags: ['missing'|'extraction'|'restrict'|'no-attach'|'ipr'|'prostho'], contexts: [serviceKey] }`. One chart, six clinically meaningful colour-coded states, tied to the active service.
-3. **5-step wizard** (Intake → Services → Charting → Specifications → Billing) with persistent right-side **Order Summary** (KPIs + live billing lines + totals).
-4. **Templates / quick-presets** ("Comprehensive Aligner", "Mixed Dentition Expansion", "Retainer Only", "Fixed Prostho Case") that hydrate selected services + qty + spec defaults in one click.
-5. **Conditional spec cards** that only render for selected services — no irrelevant fields.
-6. **Editable billing matrix** (`name | qty | unit rate | line total`) where each row is overrideable, plus order-level discount and tax-%.
-
-### What's not good / does not fit our app
-- Single-file vanilla JS, global mutable `state`, `document.getElementById`, `innerHTML` rendering, no auth, no DB, no RBAC, no audit, no realtime, no relational links.
-- Hard-coded INR fees on the catalog itself — our prices live in `presets` (admin-editable) with multi-currency.
-- Tooth chart geometry is a flat 16-button row per arch, not Palmer arch geometry — clashes with the unified `PalmerToothPicker` we just standardised.
-- Chart "flags" are clinical findings (missing, extraction…) but stored only on the order — they should flow into `clinical_findings` so the workbench, plans, procedures, and reports stay in sync.
-- No notion of patient/CRM/assignment/primary user, no tags, no attachments, no notifications, no quick capture, no kanban, no production handoff.
+Replace the current "one-form-per-request-type" model with a single **Item Spec registry** stored in `presets`. The form renders dynamically from each spec; case requests store one structured row per item; on acceptance each item becomes one phase + one invoice line.
 
 ---
 
-### Integration approach — adapt, don't replace
+### 1. The Item Spec — single source of truth
 
-We keep our existing `CaseSubmission.tsx` as the form host (it already has CRM resolution, assignments, attachments, autosave, voice, drafts, RBAC). We **adopt the HTML's strongest patterns** as additive features behind data, not new pages.
+Each `presets` row of `category='request_type'` carries an **Item Spec** in `applies_to` (jsonb) plus its existing `fields` (jsonb). One row defines everything the UI and backend need:
 
-#### 1. Service catalog → presets (no new schema)
-- Already modelled: `presets.category = 'request_type' | 'fee' | 'item' | 'work_order' | 'plan_preset' | 'tax' | 'discount'`. We currently have 18 request types, 27 fees, 30 items, 33 work orders.
-- **Add**: optional `presets.subcategory` (text) + `presets.applies_to` (jsonb: which dentition / arch / service group) so admins can group services in the picker exactly like the HTML's `orthodontic` / `dental` panes.
-- **Seed defaults** (idempotent in `PresetForms` "Reseed defaults"): the 13 services from the HTML (`aligners, refinement, retainers, fixed_ortho, removable_ortho, indirect_bonding, crowns_bridge, implants, removable_prostho, splints_guards, waxup_mockup, models_prints, trays_jigs`) as `request_type` rows with sensible default `unit`, `unit_price`, and a `subcategory` ("Orthodontic services" / "Dental lab services").
+```jsonc
+{
+  // applies_to (rules)
+  "code": "ALIGNERS_FULL",                  // stable item code
+  "group": "orthodontic",                   // grouping for picker
+  "subcategory": "Orthodontic services",
+  "requires_chart": true,                   // shows tooth chart?
+  "requires_arch": true,                    // shows Upper/Lower/Both?
+  "param_tabs": ["clinical","technical","attachments"],
+  "qty_rule": { "kind": "arch_count" },     // auto-derive qty
+  // alternatives: { "kind":"tooth_count" } | { "kind":"manual" } | { "kind":"fixed", "value":1 }
+  "phase_template": "Aligner Therapy",      // workbench phase name
+  "plan_preset_id": "<uuid>",               // hydrates plan sections
+  "billing": { "unit":"set", "tax_pct":18 },
+  "is_template": false
+}
+```
 
-#### 2. Multi-service selection in CaseSubmission
-- We **already** have `selectedRequestTypes[]` driving line items + dynamic forms per item. What we add:
-  - A **service picker grid** at the top (chip cards grouped by subcategory, qty stepper inline, base-rate badge) — visually inspired by the HTML's service-card layout.
-  - Selecting a service auto-adds a `request_items` row with preset name + qty + fee, and lazy-loads the linked work-order form into the existing tab strip.
-- Right-side **Order Summary panel** (sticky on desktop, collapsible drawer on mobile): selected count, qty total, arch scope, **live currency total**. Pulls from `selectedRequestTypes` × preset price, respects user currency.
+`fields` continues to hold the per-tab field list (label, type, options, required, default, tab). The picker, chart, qty, phase, billing all read from one place — no hardcoded branches.
 
-#### 3. Single shared Palmer chart with clinical flags
-- One `<PalmerToothPicker>` instance per case-request (replaces today's per-work-order tooth field). State stored in `case_requests.dynamic_data.tooth_chart`:
-  ```jsonc
-  { "11": { "flags": ["extraction"], "services": ["aligners"] }, "23": { "flags": ["ipr"] }, ... }
-  ```
-- Add a **flag toolbar** above the chart — Missing / Extraction / Restricted / No-attach / IPR / Restoration — same six the HTML uses, mapped to colour tokens.
-- Reuse the chart in the workbench's clinical tab (today it already renders Palmer for findings); the same flag taxonomy works for both.
+**Bundled defaults** (idempotent reseed): 30 canonical specs covering Orthodontic (aligners, refinement, retainers, IPR planning, fixed appliances, removable appliances, indirect bonding, bite plates, expanders, space maintainers), Dental Lab (crowns & bridges, implant prosthesis, veneers, inlay/onlay, dentures full/partial, frameworks, wax-ups, surgical guides, splints, night guards), Diagnostic & Misc (models & prints, study models, mock-ups, trays/jigs, photography review, scan review, custom abutment, occlusal splint).
 
-#### 4. Findings sync — keep modules linked (you flagged this)
-When a clinician marks teeth on the chart with a flag, write a **draft `clinical_findings` row** linked to the patient (only after case conversion / when patient_id exists). Severity defaults: `extraction → severe`, `restrict → moderate`, `missing → severe`, `ipr/no-attach/restoration → mild`. The "Add to…" dropdown we shipped already supports this — extend with auto-flagging.
-
-Result: the same charting drives **case request + finding + plan procedure + production job + invoice line**, exactly the relational ecosystem your memory document describes.
-
-#### 5. Billing matrix
-- Today our line items live in `request_items` / `case_requests.request_items` and become invoice lines on conversion. Add the editable `name | qty | rate | line total` matrix from the HTML directly to the case-request right rail. On submit, the same array hydrates the draft invoice (already done by `case-conversion.ts`).
-- Currency stays per-user (USD/INR/AED…); discount + tax % override fields already exist on `invoices` (`discount_data`, `tax_data`).
-
-#### 6. Templates / quick-presets
-- Reuse `presets` rows of `category='plan_preset'` (we have 18). Add an optional **template manifest** (`presets.fields[].defaults`) so loading a plan preset hydrates: arch scope, dentition, selected services, default qty, attachment preset, IPR defaults, retainer material, etc. Surfaces as the HTML's "Load preset" button.
-
-#### 7. ICD-10 + procedure code coverage (you flagged this)
-- **`clinical_codes` table is empty in production right now.** That's why the ICD-10 picker shows nothing.
-- Seed it with: 
-  - **ICD-10-CM dental K00–K14** (~120 codes — caries, pulp, periodontal, gingival, malocclusion, jaw, salivary, oral mucosa).
-  - **CDT 2024 procedure codes** (~700 — D0xxx diagnostic, D1xxx preventive, D2xxx restorative, D3xxx endo, D4xxx perio, D5xxx prostho, D6xxx implants, D7xxx oral surgery, D8xxx ortho, D9xxx adjunct).
-  - Mark ~50 as `is_common = true` for the quick-pick row.
-- Admin **add/edit/delete** UI in `PresetForms` (new "Clinical Codes" tab) — same grid pattern as other presets, with bulk CSV import for future code-set updates.
+Admins add/edit any spec (including chart requirement, qty rule, fields, fees, tax, phase mapping) in the existing **Settings → Presets → Request Types** screen, augmented with the new rule fields.
 
 ---
 
-### Anticipated issues / limitations / advantages
+### 2. Schema (one migration, additive)
 
-| Area | Notes |
+```sql
+-- Structured per-item rows (replaces the flat request_items jsonb)
+CREATE TABLE public.case_request_items (
+  id uuid primary key default gen_random_uuid(),
+  case_request_id uuid not null references public.case_requests(id) on delete cascade,
+  preset_id uuid references public.presets(id),
+  item_code text,                    -- snapshot of preset.applies_to.code
+  item_name text not null,           -- snapshot
+  qty numeric not null default 1,
+  unit text,                         -- snapshot
+  rate numeric not null default 0,
+  arch_scope text,                   -- 'upper' | 'lower' | 'both' | null
+  tooth_selection jsonb default '[]'::jsonb,   -- per-item teeth (FDI codes)
+  parameters jsonb default '{}'::jsonb,        -- per-tab field values
+  attachments jsonb default '[]'::jsonb,
+  notes text,
+  sort_order int default 0,
+  -- linkage produced after acceptance
+  linked_phase_id uuid references public.phases(id),
+  linked_invoice_id uuid references public.invoices(id),
+  linked_invoice_line_idx int,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+```
+
+RLS: same model as `case_requests` (admin all; owner via `can_access_patient`). Realtime: enabled.
+
+`case_requests.request_items` (legacy jsonb) stays for backward read; new code writes only to `case_request_items` and a one-time backfill migrates existing draft rows.
+
+---
+
+### 3. CaseSubmission UX (rules-driven render)
+
+```text
+┌──────────────────────────────── Case Request ────────────────────────────────┐
+│  Patient · Provider · Tags                                                    │
+├───────────────────────────────────────────────────────────────────────────────┤
+│  ➕ Add item   [ServicePicker grouped by subcategory]   [Templates ▾]         │
+│                                                                               │
+│  ┌── Item 1: Aligners (full)                                       qty 2  ▾ ─┤
+│  │   ╔═══ tabs: Clinical | Technical | Chart | Attachments ════════╗       │
+│  │   ║  (fields rendered from preset.fields filtered by tab)        ║       │
+│  │   ║  Arch ◉ Upper ◯ Lower ◉ Both     ← shown only if requires_arch║      │
+│  │   ║  [Palmer Tooth Chart — same component used in clinical]      ║       │
+│  │   ║  ← shown only if requires_chart; qty auto-updates from rule  ║       │
+│  │   ╚═══════════════════════════════════════════════════════════════╝       │
+│  │   ✏ edit   ⎘ duplicate   🗑 remove        Line total: $120                 │
+│  ├──────────────────────────────────────────────────────────────────────────┤
+│  │   Item 2: Crown & Bridge   qty 3   ...                                    │
+│  └──────────────────────────────────────────────────────────────────────────┘│
+│                                                                               │
+│  Order Summary (sticky right rail)  ·  Discount %  Tax %  Submit               │
+└───────────────────────────────────────────────────────────────────────────────┘
+```
+
+Behaviour rules (all derived from the spec, no hardcoding):
+- **Service picker** is the only entry point. Selecting a service appends a new `case_request_items` row pre-filled with default qty/unit/rate.
+- **Per-item tabs** are computed from `preset.applies_to.param_tabs`. If a tab has no fields it's hidden.
+- **Chart** renders inside the *Chart* tab using the existing `<PalmerToothPicker>` (same component, same FDI numbering as Clinical Workflow). Selection is per item, persisted in `tooth_selection`.
+- **Arch selector** appears only when `requires_arch=true`.
+- **Qty derivation**:
+  - `arch_count` → 1 if Upper or Lower, 2 if Both
+  - `tooth_count` → length of `tooth_selection`
+  - `fixed` → constant
+  - `manual` → user-edited stepper
+- **Each item is independently reviewable**: collapsible card with edit/duplicate/remove and a per-item validation badge.
+- The previous "main" tooth chart and the multi-WO `Tabs` are removed; the unified chart still exists but only as the per-item Chart tab to keep clinical findings sync intact.
+
+Mobile (≤640px): items stack as accordions; chart switches to bottom-sheet; Order Summary collapses to a CTA pill.
+
+---
+
+### 4. Acceptance → workbench mapping
+
+`convertCaseToProject` rewritten to iterate `case_request_items`:
+
+For each item (in `sort_order`):
+1. Insert one **Phase** named `preset.applies_to.phase_template` (fallback: item_name). Set `phase.case_request_item_id = item.id` (new fk).
+2. Hydrate **Treatment Plan** from `plan_preset_id` if set, copying tooth_selection into the appropriate plan section (IPR, attachments, restorative).
+3. Materialise **clinical_findings** from tooth flags (already wired in current code).
+4. Append one **invoice line** to the auto-draft invoice with `description = item_name`, `qty`, `rate`, `tax_pct`. Write back `linked_invoice_id` + `linked_invoice_line_idx` to the item row so each billed phase resolves back to its invoice line.
+
+Result: 1 case request item ⇄ 1 phase ⇄ 1 plan ⇄ 1 invoice line, queryable both directions.
+
+---
+
+### 5. Settings / Presets screen updates
+
+`PresetForms` → Request Types tab gains:
+- **Rules** card per preset: chart-required, arch-required, qty rule, phase template, tax %, plan-preset link.
+- **Field builder** already exists; add a per-field `tab` dropdown so admins assign each field to one of the spec's `param_tabs` (Clinical, Technical, Chart, Attachments, or any custom tab name).
+- **Reseed defaults** button refreshes the 30-item canonical catalogue without overwriting admin edits (matches by `applies_to.code`).
+- **Fee linkage**: each spec's `unit_price`/`fee_usd` flows to invoice line rate; tax % flows to invoice tax_data.
+
+Identical edits propagate everywhere (case submission picker, billing, plan-preset hydration, kanban filters, command-centre intent chips).
+
+---
+
+### 6. Cross-module consistency
+
+| Module | What changes |
 |---|---|
-| **Limitations** | The HTML mutates one giant `state` object — we cannot port that. We map each concern to its right table (presets, request_items, dynamic_data, clinical_findings, invoices). |
-| **Migration risk** | Existing case requests have `dynamic_data.tooth_chart` in legacy shape (an array). The migration in `CaseSubmission` already handles legacy → new; we extend the same shim. |
-| **Schema additions** | Only optional/nullable: `presets.subcategory`, `presets.applies_to`. No destructive changes. Backfill via the same "Reseed defaults" button. |
-| **Mobile UX** | Right-rail summary becomes a swipe-up sheet < 900px (matches the HTML's responsive break). |
-| **AI** | No new AI surfaces required. Existing `extract-case-from-voice` already populates services + qty; we just pass it the new catalog. |
-| **RBAC** | All additions inherit existing RLS. Editing presets/clinical codes is admin-only (already enforced). |
-| **Critical issue** | `clinical_codes` is empty in prod — must seed before any ICD-10 UI is meaningful. |
-| **Advantages** | One charting language across modules; same service taxonomy in case-request, plan, procedure, invoice, kanban; admin-editable everywhere; no separate "lab order" silo. |
+| **Case submission** | Rules-driven items, single chart language, auto qty |
+| **Workbench (PatientDetail)** | Each phase tile shows linked case_request_item_id badge; deep link back |
+| **Plans / Plan Editor** | Hydrated from `plan_preset_id` carried by the item |
+| **Clinical workflow** | Same `<PalmerToothPicker>` + flag taxonomy; findings already auto-created from chart flags |
+| **Production** | `production_jobs` already created on conversion; now also linked to `case_request_item_id` for per-item job tracking |
+| **Billing** | One invoice line per item with snapshot rate/qty/tax; line ↔ item ↔ phase navigable |
+| **Inventory / Expenses / Assets / CRM / Communications / Notifications / Quick Capture / Kanban / Command Centre / Activity** | Read item_code from the item row to drive intent chips, badges, kanban grouping, notification templates, and quick-capture "attach to" targets |
+
+Redundancy removed:
+- Drop the `formData.request_type` single-select scalar (kept only for back-compat read).
+- Drop `dynamic_data.work_order_forms` (parameters now live on each item).
+- Drop the per-WO tooth chart; only per-item chart remains.
+- Legacy 13 duplicate "Crown & Bridge"/"Implant" preset rows (with null subcategory) are archived in the migration.
 
 ---
 
-### Implementation plan (4 batches, sequenced for safe verification)
+### 7. Implementation batches
 
-**Batch 1 — Catalog & seed**
-- Migration: `presets.subcategory text`, `presets.applies_to jsonb`.
-- Seed: 13 service `request_type` presets from the HTML (idempotent).
-- Seed: ~120 ICD-10 dental codes + ~700 CDT 2024 procedure codes into `clinical_codes`, with `is_common` flags.
-- `PresetForms` gains a **Clinical Codes** tab (CRUD + CSV import) and a **Service Catalog** view grouped by subcategory.
+**Batch A — Schema + spec registry**
+- Migration: `case_request_items` table + `phases.case_request_item_id` fk + reseed of 30 canonical specs with `applies_to` rules.
+- `PresetForms` Rules card UI; per-field tab assignment.
 
-**Batch 2 — CaseSubmission UX upgrade**
-- Service picker grid at top (chip cards, qty stepper, base-rate badge, grouped by subcategory).
-- Right-side sticky Order Summary panel (KPIs + editable billing matrix + totals); collapsible drawer on mobile.
-- Conditional spec cards driven by linked work-order presets — only render for selected services.
-- Wizard step pills (Intake → Services → Charting → Specs → Billing) optional toggle for users who prefer guided flow; existing single-page form remains the default.
+**Batch B — CaseSubmission rewrite**
+- New `<CaseItemEditor>` per-item card driven by spec; remove WO-form Tabs and the "main" chart.
+- Save flow writes `case_request_items` rows.
 
-**Batch 3 — Unified charting + findings sync**
-- Replace per-work-order tooth fields with one `PalmerToothPicker` instance + flag toolbar (Missing / Extraction / Restricted / No-attach / IPR / Restoration).
-- Persist into `case_requests.dynamic_data.tooth_chart` as the new shape; legacy shim keeps old cases readable.
-- On case conversion, materialise flagged teeth into `clinical_findings` (severity mapping above), `procedure_records` for restorative flags, and propagate to plan sections — closing the loop.
+**Batch C — Acceptance + linkage**
+- `convertCaseToProject` iterates items → phase + plan + invoice line + write-back ids.
+- Workbench phase tiles + billing list show linkage badges.
 
-**Batch 4 — Templates, billing, polish**
-- Plan-preset templates load services + defaults via `presets.fields[].defaults` manifest.
-- Editable billing matrix syncs with `request_items`; on conversion, lines flow into the auto-draft invoice (already wired).
-- Smoke tests + `audit-report.md` update.
+**Batch D — Cleanup + docs**
+- Backfill legacy draft `request_items` jsonb → new table.
+- Drop dead helpers; smoke test; update `audit-report.md`.
 
 ---
 
-### What I need from you before starting (one decision)
+### Anticipated risks
 
-The HTML defaults all prices in INR. Do you want:
-1. **Per-currency presets** (one preset row per currency, admin picks at runtime), or
-2. **One preset row with a base price + currency conversion** (today's pattern — multiplied by `exchange_rate`)?
+| Risk | Mitigation |
+|---|---|
+| Existing drafts using `dynamic_data.work_order_forms` | One-time backfill on first open: synthesize one item per legacy row |
+| Admins relying on existing fee presets | Rules card layered on top; existing prices preserved |
+| Chart consistency with clinical | Single component `<PalmerToothPicker>`; flag taxonomy already unified in Batch 3 |
+| Spec drift across env | "Reseed defaults" idempotent by `applies_to.code`; never overwrites custom rules |
 
-If you don't reply, I'll go with **option 2** (matches the existing `invoices.exchange_rate` pattern and keeps preset CRUD simple).
+### Verification
+
+- Add 3 items (Aligners, Crown, Surgical Guide) in one request → chart appears only on the first; qty auto-sets to 2 when both arches selected.
+- Edit each item independently; remove middle item; re-order persists.
+- On acceptance: 3 phases created, 3 plans hydrated, 1 invoice with 3 lines, each phase tile links back to its case_request_item.
+- Edit a spec in Settings → new rule reflected on next case submission without code change.
+
+Out of scope: AI re-extraction (existing `extract-case-from-voice` keeps working since it already produces `request_items[]` — adapter maps to new rows), notification template overhaul, RLS rewrites.
 
