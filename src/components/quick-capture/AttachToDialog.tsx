@@ -424,7 +424,7 @@ export default function AttachToDialog({ open, onOpenChange, captures: capturesP
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Attach {captures.length === 1 ? 'capture' : `${captures.length} captures`} to…</DialogTitle>
+          <DialogTitle>Attach {isAdHoc ? 'selection' : (captures.length === 1 ? 'capture' : `${captures.length} captures`)} to…</DialogTitle>
           <DialogDescription>
             Pick a destination. Original media stays in your inbox for audit; status flips to &quot;attached&quot;.
           </DialogDescription>

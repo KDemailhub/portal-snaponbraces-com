@@ -37,6 +37,7 @@ export default function QuickCaptureSheet({ open, onOpenChange }: QuickCaptureSh
   const { user } = useAuth();
   const { createCapture } = useQuickCaptures({ status: 'pending' });
 
+  const [eventName, setEventName] = useState('');
   const [text, setText] = useState('');
   const [teeth, setTeeth] = useState<ToothSelection[]>([]);
   const [showTeeth, setShowTeeth] = useState(false);
@@ -58,7 +59,7 @@ export default function QuickCaptureSheet({ open, onOpenChange }: QuickCaptureSh
   // Reset on close
   useEffect(() => {
     if (!open) {
-      setText(''); setTeeth([]); setShowTeeth(false); setFiles([]);
+      setEventName(''); setText(''); setTeeth([]); setShowTeeth(false); setFiles([]);
       setLabels([]); setLabelDraft(''); setPatientQuery('');
       setPatientHits([]); setPickedPatient(null); setCapturedAt('');
       voice.stop();
@@ -116,12 +117,14 @@ export default function QuickCaptureSheet({ open, onOpenChange }: QuickCaptureSh
     if (!user || !canSave) return;
     setBusy(true);
     try {
+      const finalEventName = eventName.trim() || `Capture · ${new Date().toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '')}`;
       const created = await createCapture.mutateAsync({
         body_text: text.trim() || null,
         teeth: teeth as never,
         labels,
         suggested_patient_id: pickedPatient?.id ?? null,
         captured_at: capturedAt || null,
+        event_name: finalEventName,
       });
 
       // Upload attachments + insert metadata rows
@@ -161,6 +164,16 @@ export default function QuickCaptureSheet({ open, onOpenChange }: QuickCaptureSh
 
   const Body = (
     <div className="space-y-4 px-1">
+      {/* Event name */}
+      <div className="space-y-1.5">
+        <span className="text-xs font-medium text-muted-foreground">Event name (optional)</span>
+        <Input
+          value={eventName}
+          onChange={(e) => setEventName(e.target.value)}
+          placeholder="e.g. Morning OPG · 11 caries"
+          className="h-8 text-xs"
+        />
+      </div>
       {/* Text + voice */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
