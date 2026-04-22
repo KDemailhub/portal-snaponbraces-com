@@ -15,6 +15,7 @@ import { toast } from 'sonner';
 import { logAction } from '@/lib/audit';
 import SnaponLogo from '@/components/SnaponLogo';
 import ThemeToggle from '@/components/ThemeToggle';
+import FeatureFlagsCard from '@/components/FeatureFlagsCard';
 
 interface Entity {
   id: string;
@@ -315,6 +316,8 @@ export default function Settings() {
             </TabsContent>
           ))}
         </Tabs>
+
+        {isAdmin && <FeatureFlagsCard />}
 
         {isAdmin && (
           <Card>
