@@ -254,26 +254,45 @@ export default function CaseSubmission() {
           }
           // Legacy fallback — synthesize from request_items + work_order_forms
           const legacyItems = (((data as any).request_items as any[]) || []);
-          if (legacyItems.length > 0) {
-            const loaded: CaseItemDraft[] = legacyItems.map((it: any, idx: number) => {
-              const preset = currentPresets.find(p => p.id === it.preset_id) ||
-                currentPresets.find(p => p.category === 'request_type' && p.name === it.request_type);
-              const draft = preset
-                ? buildItemFromPreset(preset, idx)
-                : {
-                    id: `it-${itemIdCounter.current++}-leg-${idx}`,
-                    presetId: '', itemCode: '', name: it.request_type || 'Item',
-                    qty: 1, rate: 0, archScope: null, toothSelection: [], parameters: {}, notes: '', sortOrder: idx,
-                  } as CaseItemDraft;
-              draft.qty = Number(it.qty) || draft.qty;
-              draft.rate = Number(it.rate) || draft.rate;
-              if (savedWorkOrderForms?.[draft.id]) draft.parameters = savedWorkOrderForms[draft.id];
-              return draft;
+          const finalItems: CaseItemDraft[] = (() => {
+            if (legacyItems.length > 0) {
+              return legacyItems.map((it: any, idx: number) => {
+                const preset = currentPresets.find(p => p.id === it.preset_id) ||
+                  currentPresets.find(p => p.category === 'request_type' && p.name === it.request_type);
+                const draft = preset
+                  ? buildItemFromPreset(preset, idx)
+                  : {
+                      id: `it-${itemIdCounter.current++}-leg-${idx}`,
+                      presetId: '', itemCode: '', name: it.request_type || 'Item',
+                      qty: 1, rate: 0, archScope: null, toothSelection: [], parameters: {}, notes: '', sortOrder: idx,
+                    } as CaseItemDraft;
+                draft.qty = Number(it.qty) || draft.qty;
+                draft.rate = Number(it.rate) || draft.rate;
+                if (savedWorkOrderForms?.[draft.id]) draft.parameters = savedWorkOrderForms[draft.id];
+                return draft;
+              });
+            }
+            if (data.request_type) {
+              const preset = currentPresets.find(p => p.category === 'request_type' && p.name === data.request_type);
+              if (preset) return [buildItemFromPreset(preset, 0)];
+            }
+            return [];
+          })();
+          setItems(finalItems);
+
+          // Hydrate the unified Palmer tooth-parameter map after items exist.
+          if (legacyToothParamMapRaw && typeof legacyToothParamMapRaw === 'object') {
+            setToothParamMap(legacyToothParamMapRaw as ToothParamMap);
+          } else if (legacyUnifiedChart && typeof legacyUnifiedChart === 'object' && finalItems.length > 0) {
+            // Migrate `tooth_chart_unified` → `tooth_param_map` by attaching each
+            // flag to the first item (best-effort; older data didn't track item links).
+            const firstItemId = finalItems[0].id;
+            const migrated: ToothParamMap = {};
+            Object.entries(legacyUnifiedChart as Record<string, { flags?: string[] }>).forEach(([tooth, entry]) => {
+              const flags = entry?.flags || [];
+              migrated[tooth] = flags.map(f => ({ itemId: firstItemId, paramKey: f }));
             });
-            setItems(loaded);
-          } else if (data.request_type) {
-            const preset = currentPresets.find(p => p.category === 'request_type' && p.name === data.request_type);
-            if (preset) setItems([buildItemFromPreset(preset, 0)]);
+            setToothParamMap(migrated);
           }
         });
 
