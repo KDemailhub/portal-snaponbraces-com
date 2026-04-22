@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -59,13 +60,14 @@ export default function AppointmentCalendar() {
   const { effectiveUserId } = useEffectiveUser();
   const { isAdmin, isDoctor } = useRole();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [patients, setPatients] = useState<{ id: string; patient_name: string }[]>([]);
   const [profiles, setProfiles] = useState<Record<string, string>>({});
   const [currentDate, setCurrentDate] = useState(new Date());
   const [viewMode, setViewMode] = useState<'day' | 'week' | 'month'>('week');
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(searchParams.get('q') || '');
 
   // Doctors list for check-in assignment
   const [doctors, setDoctors] = useState<{ user_id: string; display_name: string }[]>([]);

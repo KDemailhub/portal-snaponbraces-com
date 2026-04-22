@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { sendNotification } from '@/lib/notifications';
 import { useModuleAccess } from '@/hooks/useModuleAccess';
@@ -62,9 +63,10 @@ export default function Inventory() {
   const [txForm, setTxForm] = useState({ item_id: '', qty: 0, transaction_type: 'restock', notes: '' });
 
   // Search, sort, view mode
+  const [searchParams] = useSearchParams();
   const [search, setSearch] = useState('');
-  const [sortBy, setSortBy] = useState<string>('name');
-  const [filterCat, setFilterCat] = useState<string>('all');
+  const [sortBy, setSortBy] = useState<string>(searchParams.get('sort') || 'name');
+  const [filterCat, setFilterCat] = useState<string>(searchParams.get('category') || 'all');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
 
   const fetchData = async () => {

@@ -63,6 +63,7 @@ export function HubLiveSearch({ query, open, onPick, patientContext, className }
   // Two-step picker state: when truthy we're collecting a patient for `pendingEntry`.
   const [pendingEntry, setPendingEntry] = useState<NavEntry | null>(null);
   const [subQuery, setSubQuery] = useState('');
+  const [showAllRecords, setShowAllRecords] = useState(false);
   const subInputRef = useRef<HTMLInputElement>(null);
 
   const effectiveQuery = pendingEntry ? subQuery : query;
@@ -70,6 +71,7 @@ export function HubLiveSearch({ query, open, onPick, patientContext, className }
   /* -------- Records RPC (only when there's actually a query) -------- */
   useEffect(() => {
     setActive(0);
+    setShowAllRecords(false);
     const q = effectiveQuery.trim();
     if (!open || q.length < 2) { setData(null); return; }
 
@@ -315,7 +317,7 @@ export function HubLiveSearch({ query, open, onPick, patientContext, className }
       {/* Records */}
       {!loading && hitCount > 0 && recordPicks.length > 0 && (
         <Section title={pendingEntry ? 'Patients' : 'Records'} icon={<User className="h-3.5 w-3.5" />}>
-          {recordPicks.slice(0, 30).map((p) => {
+          {(showAllRecords ? recordPicks : recordPicks.slice(0, 30)).map((p) => {
             const flatIdx = flat.findIndex((f) => f.kind === 'record' && (f as Extract<FlatItem,{kind:'record'}>).pick === p);
             return (
               <Row
@@ -333,6 +335,17 @@ export function HubLiveSearch({ query, open, onPick, patientContext, className }
               />
             );
           })}
+          {!showAllRecords && recordPicks.length > 30 && (
+            <li>
+              <button
+                type="button"
+                onClick={() => setShowAllRecords(true)}
+                className="w-full px-4 py-1.5 text-xs text-muted-foreground hover:bg-accent/50 text-center"
+              >
+                Show {recordPicks.length - 30} more…
+              </button>
+            </li>
+          )}
         </Section>
       )}
 
