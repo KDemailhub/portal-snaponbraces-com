@@ -352,7 +352,12 @@ export default function CaseSubmission() {
     request_items: selectedRequestTypes.map(rt => ({
       request_type: rt.name, qty: rt.qty, rate: rt.fee, preset_id: rt.presetId,
     })),
-    dynamic_data: dynamicFormData,
+    dynamic_data: {
+      ...dynamicFormData,
+      ...(billingDiscountPct || billingTaxPct
+        ? { billing_overrides: { discount_pct: billingDiscountPct, tax_pct: billingTaxPct } }
+        : {}),
+    },
   });
 
   const { status: autosaveStatus, savedAt, scheduleSave } = useDraftAutosave({
@@ -368,7 +373,7 @@ export default function CaseSubmission() {
     if (isViewMode) return;
     scheduleSave();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formData, existingAttachments, selectedRequestTypes, dynamicFormData, selectedPatientId]);
+  }, [formData, existingAttachments, selectedRequestTypes, dynamicFormData, selectedPatientId, billingDiscountPct, billingTaxPct]);
 
   useEffect(() => {
     if (autosaveStatus === 'saved') setDraftRefreshKey(k => k + 1);
