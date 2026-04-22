@@ -71,6 +71,7 @@ const ParameterChart: React.FC<Props> = ({ items, presets, value, onChange, read
   const [activeItemId, setActiveItemId] = useState<string | null>(items[0]?.id || null);
   const [activeParam, setActiveParam] = useState<string>('');
   const [showDeciduous, setShowDeciduous] = useState(false);
+  const [showAllServices, setShowAllServices] = useState(false);
 
   // Sync active item when items change
   React.useEffect(() => {
@@ -107,16 +108,21 @@ const ParameterChart: React.FC<Props> = ({ items, presets, value, onChange, read
     return list.find((p) => p.key === key)?.color || 'hsl(var(--primary))';
   };
 
-  /** For PalmerToothPicker — first tag drives display colour. */
+  /** For PalmerToothPicker — only the active item's tags drive primary colour
+   * by default; others are surfaced as faded indicators when showAllServices. */
   const assignedMap = useMemo(() => {
-    const map = new Map<string, { color: string; label?: string }>();
+    const map = new Map<string, { color: string; label?: string; faded?: boolean }>();
     Object.entries(value || {}).forEach(([tooth, tags]) => {
-      const first = tags[0];
-      if (first) map.set(tooth, { color: paramColor(first.itemId, first.paramKey), label: first.paramKey });
+      const own = tags.find((t) => t.itemId === activeItemId);
+      if (own) {
+        map.set(tooth, { color: paramColor(own.itemId, own.paramKey), label: own.paramKey });
+      } else if (showAllServices && tags[0]) {
+        map.set(tooth, { color: paramColor(tags[0].itemId, tags[0].paramKey), label: tags[0].paramKey, faded: true });
+      }
     });
     return map;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value, items, presets]);
+  }, [value, items, presets, activeItemId, showAllServices]);
 
   const [picked, setPicked] = useState<Set<string>>(new Set());
 
@@ -262,10 +268,17 @@ const ParameterChart: React.FC<Props> = ({ items, presets, value, onChange, read
         </div>
       )}
 
+      <div className="flex items-center justify-end gap-3 text-[10px]">
+        <label className="flex items-center gap-1 cursor-pointer">
+          <input type="checkbox" checked={showAllServices} onChange={(e) => setShowAllServices(e.target.checked)} />
+          <span>Show other services (faded)</span>
+        </label>
+      </div>
+
       <PalmerToothPicker
         selected={picked}
         onChange={setPicked}
-        assignedTeeth={assignedMap}
+        assignedTeeth={assignedMap as any}
         readOnly={readOnly}
         showDeciduous={showDeciduous}
         onShowDeciduousChange={setShowDeciduous}

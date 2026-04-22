@@ -46,6 +46,14 @@ export interface ItemSpec {
   billing: ItemBillingRule;
   /** True when this row is a multi-service template, not a service. */
   is_template: boolean;
+  /**
+   * When true, qty auto-tracks the count of teeth tagged for this item on the
+   * shared Palmer chart. When false, chart selections never change qty
+   * (qty stays under arch_count / fixed / manual).
+   * Restorative services (Crown, Veneer, Inlay, Implant) ship `true`;
+   * arch-based services (Aligner, Retainer, Splint) ship `false`.
+   */
+  units_follow_teeth: boolean;
 }
 
 const DEFAULT_TABS = ['clinical', 'attachments'];
@@ -71,6 +79,7 @@ export function getItemSpec(preset: Preset | null | undefined): ItemSpec {
       tax_pct: typeof ap.billing?.tax_pct === 'number' ? ap.billing.tax_pct : (preset?.tax_rate ?? 0),
     },
     is_template: !!ap.is_template,
+    units_follow_teeth: !!ap.units_follow_teeth,
   };
 }
 

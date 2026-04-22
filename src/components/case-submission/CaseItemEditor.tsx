@@ -19,8 +19,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { ChevronDown, Trash2, Copy, Minus, Plus } from 'lucide-react';
-// PalmerToothPicker no longer used here — chart is global (ParameterChart)
+import { ChevronDown, Trash2, Copy } from 'lucide-react';
 import type { Preset } from '@/types';
 import { deriveQty, getFieldsForTab, getItemSpec, tabLabel } from '@/lib/item-spec';
 import { cn } from '@/lib/utils';
@@ -79,15 +78,25 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
     if (!visibleTabs.includes(openTab)) setOpenTab(visibleTabs[0] || 'clinical');
   }, [visibleTabs, openTab]);
 
-  // Auto-derive qty when arch / tooth selection / spec changes
+  // Auto-derive qty when arch / tooth selection / spec changes.
+  // When `units_follow_teeth=true`, qty mirrors the per-item tooth tag count
+  // (driven by the unified ParameterChart). Otherwise honour the spec's
+  // qty_rule (arch_count / fixed) and stay manual when nothing else applies.
   useEffect(() => {
     if (readOnly) return;
+    if (spec.units_follow_teeth) {
+      const tagCount = item.toothSelection.length;
+      if (tagCount > 0 && tagCount !== item.qty) {
+        onChange(item.id, { qty: tagCount });
+      }
+      return;
+    }
     const derived = deriveQty(spec, item.archScope, item.toothSelection.length);
     if (derived !== null && derived !== item.qty) {
       onChange(item.id, { qty: derived });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [spec.qty_rule.kind, item.archScope, item.toothSelection.length]);
+  }, [spec.qty_rule.kind, spec.units_follow_teeth, item.archScope, item.toothSelection.length]);
 
   const lineTotal = (item.qty || 0) * (item.rate || 0);
   const taxPct = spec.billing.tax_pct ?? 0;
@@ -178,71 +187,32 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
 
         <CollapsibleContent>
           <CardContent className="p-3 space-y-3">
-            {/* Arch + qty/rate strip */}
-            <div className="flex flex-wrap items-end gap-3">
-              {spec.requires_arch && (
-                <div className="space-y-1">
-                  <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">Arch</Label>
-                  <div className="flex gap-1">
-                    {ARCH_OPTIONS.map((a) => (
-                      <Button
-                        key={a.value}
-                        type="button" size="sm" variant={item.archScope === a.value ? 'default' : 'outline'}
-                        className="h-7 text-[11px] px-2"
-                        disabled={readOnly}
-                        onClick={() => onChange(item.id, { archScope: item.archScope === a.value ? null : a.value })}
-                      >
-                        {a.label}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-              )}
+            {/* Arch selector only — billing matrix lives in the OrderSummaryRail.
+                Qty/rate/line-total were duplicated here previously and have been
+                removed to keep the per-item editor focused on parameters. */}
+            {spec.requires_arch && (
               <div className="space-y-1">
-                <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">Qty</Label>
-                <div className="flex items-center gap-1">
-                  <Button
-                    type="button" size="icon" variant="outline" className="h-7 w-7"
-                    disabled={readOnly || spec.qty_rule.kind !== 'manual'}
-                    onClick={() => onChange(item.id, { qty: Math.max(1, (item.qty || 1) - 1) })}
-                  ><Minus className="h-3 w-3" /></Button>
-                  <Input
-                    type="number" min={1}
-                    className="h-7 w-14 text-xs text-center px-1"
-                    disabled={readOnly || spec.qty_rule.kind !== 'manual'}
-                    value={item.qty}
-                    onChange={(e) => onChange(item.id, { qty: parseInt(e.target.value) || 1 })}
-                  />
-                  <Button
-                    type="button" size="icon" variant="outline" className="h-7 w-7"
-                    disabled={readOnly || spec.qty_rule.kind !== 'manual'}
-                    onClick={() => onChange(item.id, { qty: (item.qty || 1) + 1 })}
-                  ><Plus className="h-3 w-3" /></Button>
-                </div>
-                {spec.qty_rule.kind !== 'manual' && (
-                  <span className="text-[9px] text-muted-foreground italic">auto: {spec.qty_rule.kind.replace('_', ' ')}</span>
-                )}
-              </div>
-              <div className="space-y-1">
-                <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">Rate ({currency})</Label>
-                <Input
-                  type="number" min={0}
-                  className="h-7 w-24 text-xs"
-                  disabled={readOnly}
-                  value={item.rate}
-                  onChange={(e) => onChange(item.id, { rate: parseFloat(e.target.value) || 0 })}
-                />
-              </div>
-              <div className="space-y-1 ml-auto text-right">
-                <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">Line</Label>
-                <div className="text-sm font-semibold tabular-nums">
-                  {currency} {lineTotal.toFixed(2)}
-                  {taxPct > 0 && (
-                    <span className="ml-1 text-[10px] text-muted-foreground">+{taxPct}% tax</span>
-                  )}
+                <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">Arch</Label>
+                <div className="flex flex-wrap gap-1">
+                  {ARCH_OPTIONS.map((a) => (
+                    <Button
+                      key={a.value}
+                      type="button" size="sm" variant={item.archScope === a.value ? 'default' : 'outline'}
+                      className="h-7 text-[11px] px-2"
+                      disabled={readOnly}
+                      onClick={() => onChange(item.id, { archScope: item.archScope === a.value ? null : a.value })}
+                    >
+                      {a.label}
+                    </Button>
+                  ))}
                 </div>
               </div>
-            </div>
+            )}
+            {spec.units_follow_teeth && (
+              <p className="text-[10px] text-muted-foreground italic">
+                Qty auto-tracks the tooth tags on the chart above. Tag teeth with this service to update.
+              </p>
+            )}
 
             {visibleTabs.length > 0 && (
               <Tabs value={openTab} onValueChange={setOpenTab}>

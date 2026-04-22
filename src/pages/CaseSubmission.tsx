@@ -23,7 +23,7 @@ import { sendNotification } from '@/lib/notifications';
 import { FileAttachment, Preset, CaseRequest } from '@/types';
 import FilePreviewModal from '@/components/FilePreviewModal';
 import ToothChartSelector, { ToothSelection } from '@/components/ToothChartSelector';
-import ServicePickerGrid from '@/components/case-submission/ServicePickerGrid';
+import ServicePickerCombobox from '@/components/case-submission/ServicePickerCombobox';
 import OrderSummaryRail from '@/components/case-submission/OrderSummaryRail';
 import ParameterChart, { ToothParamMap } from '@/components/case-submission/ParameterChart';
 import CaseItemEditor, { CaseItemDraft } from '@/components/case-submission/CaseItemEditor';
@@ -133,17 +133,17 @@ export default function CaseSubmission() {
     });
   };
 
-  /** Toggle a service preset on/off (used by ServicePickerGrid). */
-  const toggleServicePreset = (preset: Preset) => {
+  /**
+   * Append a service from the picker (no-op if already present).
+   * Replaces the older toggle-card grid behaviour — duplicates use the
+   * per-item Duplicate button instead of tapping a card twice.
+   */
+  const addServicePreset = (preset: Preset) => {
     setItems(prev => {
-      const exists = prev.find(it => it.presetId === preset.id);
-      if (exists) return prev.filter(it => it.id !== exists.id).map((it, i) => ({ ...it, sortOrder: i }));
+      if (prev.some(it => it.presetId === preset.id)) return prev;
       return [...prev, buildItemFromPreset(preset, prev.length)];
     });
   };
-
-  // (Removed CaseTemplatePicker — services are now selected once via the
-  // ServicePickerGrid; templates were a redundant entry point.)
 
   // Effect 1: Load presets and settings entities (run ONCE on mount)
   useEffect(() => {
@@ -1176,18 +1176,16 @@ export default function CaseSubmission() {
               </Card>
             )}
 
-            {/* Service Picker — chip-card grid grouped by subcategory.
-                This is the single entry point: tap a card → it becomes a
-                configurable item below. No separate Request Type / Template
-                pickers (they were redundant with this grid). */}
+            {/* Service Picker — single live-search dropdown grouped by
+                subcategory. Replaces the older chip-card grid; duplicates use
+                the per-item Duplicate button. */}
             {!isViewMode && (
               <div className="space-y-2">
-                <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Select Services</Label>
-                <ServicePickerGrid
+                <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Add Services</Label>
+                <ServicePickerCombobox
                   presets={presets}
-                  selected={items.map(it => ({ id: it.id, presetId: it.presetId, name: it.name, qty: it.qty, fee: it.rate }))}
-                  onToggle={toggleServicePreset}
-                  onQtyChange={(itemId, qty) => patchItem(itemId, { qty })}
+                  selectedPresetIds={items.map(it => it.presetId).filter(Boolean)}
+                  onPick={addServicePreset}
                   currency="USD"
                 />
               </div>
