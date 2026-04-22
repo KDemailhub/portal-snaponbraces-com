@@ -33,6 +33,36 @@ export default function Inbox() {
       (c.body_text ?? '').toLowerCase().includes(q);
   }), [captures, labelFilter]);
 
+  // Group by event_group_id (or capture id when missing) — descending by latest in group.
+  const groups = useMemo(() => {
+    const map = new Map<string, { key: string; name: string; createdAt: string; rows: typeof filtered }>();
+    for (const c of filtered) {
+      const key = c.event_group_id || c.id;
+      const existing = map.get(key);
+      if (existing) {
+        existing.rows.push(c);
+        if (c.created_at > existing.createdAt) existing.createdAt = c.created_at;
+      } else {
+        map.set(key, {
+          key,
+          name: c.event_name || `Capture · ${new Date(c.created_at).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '')}`,
+          createdAt: c.created_at,
+          rows: [c],
+        });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }, [filtered]);
+
+  const toggleSelectGroup = (groupRows: typeof filtered) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      const allIn = groupRows.every((r) => next.has(r.id));
+      groupRows.forEach((r) => { if (allIn) next.delete(r.id); else next.add(r.id); });
+      return next;
+    });
+  };
+
   const toggleSelect = (id: string) => {
     setSelected((prev) => {
       const next = new Set(prev);
@@ -91,17 +121,39 @@ export default function Inbox() {
                 Nothing here. Use the <strong>+ Capture</strong> button (bottom-left) to dump notes, photos, or teeth charts.
               </Card>
             )}
-            {filtered.map((c) => (
-              <CaptureCard
-                key={c.id}
-                capture={c}
-                selected={selected.has(c.id)}
-                onToggleSelect={tab === 'pending' ? () => toggleSelect(c.id) : undefined}
-                onAttach={() => openAttachOne(c)}
-                onArchive={() => archiveCapture.mutate(c.id)}
-                onDelete={() => { if (confirm('Delete this capture?')) deleteCapture.mutate(c.id); }}
-              />
-            ))}
+            {groups.map((g) => {
+              const allSelected = g.rows.every((r) => selected.has(r.id));
+              return (
+                <div key={g.key} className="rounded-md border bg-card/40">
+                  <div className="flex items-center gap-2 px-3 py-1.5 border-b bg-muted/30">
+                    {tab === 'pending' && (
+                      <input
+                        type="checkbox"
+                        checked={allSelected}
+                        onChange={() => toggleSelectGroup(g.rows)}
+                        className="h-3.5 w-3.5 cursor-pointer"
+                        aria-label={`Select event ${g.name}`}
+                      />
+                    )}
+                    <span className="text-xs font-medium truncate flex-1">{g.name}</span>
+                    <span className="text-[10px] text-muted-foreground">{g.rows.length} item{g.rows.length === 1 ? '' : 's'}</span>
+                  </div>
+                  <div className="p-2 space-y-2">
+                    {g.rows.map((c) => (
+                      <CaptureCard
+                        key={c.id}
+                        capture={c}
+                        selected={selected.has(c.id)}
+                        onToggleSelect={tab === 'pending' ? () => toggleSelect(c.id) : undefined}
+                        onAttach={() => openAttachOne(c)}
+                        onArchive={() => archiveCapture.mutate(c.id)}
+                        onDelete={() => { if (confirm('Delete this capture?')) deleteCapture.mutate(c.id); }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
           </TabsContent>
         </Tabs>
       </main>

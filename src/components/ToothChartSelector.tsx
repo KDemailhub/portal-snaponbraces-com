@@ -1,26 +1,24 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+/**
+ * ToothChartSelector — workflow wrapper around PalmerToothPicker.
+ * Keeps the existing API (value/onChange of ToothSelection[]) so all
+ * call-sites continue to work; the SVG body is now the canonical
+ * Palmer-style picker shared with the clinical IPR diagram.
+ *
+ * Optional `onAttachTo` exposes a small "Add to…" dropdown that lets
+ * a caller route the current selection (or all saved selections) into
+ * a Finding, Plan section, Procedure, or Case Request — wired by the
+ * caller via AttachToDialog with an ad-hoc payload.
+ */
+import React, { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Switch } from '@/components/ui/switch';
-import { Label } from '@/components/ui/label';
-import { Trash2, Plus } from 'lucide-react';
-
-// Permanent teeth
-const UPPER_TEETH = ['18','17','16','15','14','13','12','11','21','22','23','24','25','26','27','28'];
-const LOWER_TEETH = ['48','47','46','45','44','43','42','41','31','32','33','34','35','36','37','38'];
-
-// Deciduous (primary) teeth
-const UPPER_DECIDUOUS = ['55','54','53','52','51','61','62','63','64','65'];
-const LOWER_DECIDUOUS = ['85','84','83','82','81','71','72','73','74','75'];
-
-const ALL_ARCHES = [UPPER_TEETH, LOWER_TEETH, UPPER_DECIDUOUS, LOWER_DECIDUOUS];
-
-const WORK_TYPES = [
-  'Crown', 'Bridge', 'Veneer', 'Inlay', 'Onlay', 'Implant', 'Extraction',
-  'Root Canal', 'Splint', 'Denture', 'Retainer', 'Night Guard', 'Other',
-];
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Trash2, Plus, ChevronDown, Stethoscope, FileText, ClipboardList, FilePlus } from 'lucide-react';
+import PalmerToothPicker from './PalmerToothPicker';
 
 export interface ToothSelection {
   id: string;
@@ -29,37 +27,21 @@ export interface ToothSelection {
   notes: string;
 }
 
+export type AttachTarget = 'finding' | 'plan_section' | 'procedure' | 'case_request_new';
+
 interface ToothChartSelectorProps {
   value: ToothSelection[];
   onChange: (selections: ToothSelection[]) => void;
   readOnly?: boolean;
   highlightedTeeth?: Set<string>;
+  /** When provided, shows an "Add to…" dropdown on the selections row. */
+  onAttachTo?: (target: AttachTarget, teeth: string[], notes?: string) => void;
 }
 
-function getToothPositions(teeth: string[], arch: 'upper' | 'lower', compact?: boolean) {
-  const centerX = compact ? 200 : 280;
-  const positions: { tooth: string; x: number; y: number }[] = [];
-  const archWidth = compact ? 150 : 220;
-  const archDepth = compact ? (arch === 'upper' ? 100 : 85) : (arch === 'upper' ? 140 : 120);
-  const baseY = arch === 'upper' ? (compact ? 130 : 180) : (compact ? 40 : 50);
-
-  for (let i = 0; i < teeth.length; i++) {
-    const t = i / (teeth.length - 1);
-    const angle = Math.PI * t;
-    const x = centerX - archWidth * Math.cos(angle);
-    const yOffset = archDepth * Math.sin(angle);
-    const y = arch === 'upper' ? baseY - yOffset : baseY + yOffset;
-    positions.push({ tooth: teeth[i], x, y });
-  }
-  return positions;
-}
-
-function findArch(tooth: string): string[] | null {
-  for (const arch of ALL_ARCHES) {
-    if (arch.includes(tooth)) return arch;
-  }
-  return null;
-}
+const WORK_TYPES = [
+  'Crown', 'Bridge', 'Veneer', 'Inlay', 'Onlay', 'Implant', 'Extraction',
+  'Root Canal', 'Splint', 'Denture', 'Retainer', 'Night Guard', 'Other',
+];
 
 const WORK_TYPE_COLORS: Record<string, string> = {
   Crown: 'hsl(var(--primary))',
@@ -77,169 +59,80 @@ const WORK_TYPE_COLORS: Record<string, string> = {
   Other: 'hsl(var(--muted-foreground))',
 };
 
-const ToothChartSelector: React.FC<ToothChartSelectorProps> = ({ value, onChange, readOnly, highlightedTeeth }) => {
+const ATTACH_OPTIONS: { key: AttachTarget; label: string; icon: typeof Stethoscope }[] = [
+  { key: 'finding', label: 'Clinical Finding', icon: Stethoscope },
+  { key: 'plan_section', label: 'Treatment Plan', icon: FileText },
+  { key: 'procedure', label: 'Procedure Execution', icon: ClipboardList },
+  { key: 'case_request_new', label: 'New Case Request', icon: FilePlus },
+];
+
+const ToothChartSelector: React.FC<ToothChartSelectorProps> = ({
+  value, onChange, readOnly, highlightedTeeth, onAttachTo,
+}) => {
   const [selectedTeeth, setSelectedTeeth] = useState<Set<string>>(new Set());
   const [currentWorkType, setCurrentWorkType] = useState('Crown');
   const [currentNotes, setCurrentNotes] = useState('');
   const [showDeciduous, setShowDeciduous] = useState(false);
-  const anchorToothRef = useRef<string | null>(null);
 
-  const upperPositions = useMemo(() => getToothPositions(UPPER_TEETH, 'upper'), []);
-  const lowerPositions = useMemo(() => getToothPositions(LOWER_TEETH, 'lower'), []);
-  const upperDecPositions = useMemo(() => getToothPositions(UPPER_DECIDUOUS, 'upper', true), []);
-  const lowerDecPositions = useMemo(() => getToothPositions(LOWER_DECIDUOUS, 'lower', true), []);
-
-  const assignedTeethMap = useMemo(() => {
-    const map = new Map<string, { workType: string; selectionId: string }>();
-    value.forEach(sel => {
-      sel.teeth.forEach(t => map.set(t, { workType: sel.workType, selectionId: sel.id }));
+  const assignedMap = useMemo(() => {
+    const map = new Map<string, { color: string; label?: string }>();
+    value.forEach((sel) => {
+      const color = WORK_TYPE_COLORS[sel.workType] || 'hsl(var(--primary))';
+      sel.teeth.forEach((t) => map.set(t, { color, label: sel.workType }));
     });
     return map;
   }, [value]);
 
-  const toggleTooth = useCallback((tooth: string, event: React.MouseEvent) => {
-    if (readOnly) return;
-    event.preventDefault();
-    setSelectedTeeth(prev => {
-      const next = new Set(prev);
-      if (event.shiftKey && anchorToothRef.current) {
-        const anchorArch = findArch(anchorToothRef.current);
-        const toothArch = findArch(tooth);
-        if (anchorArch && toothArch && anchorArch === toothArch) {
-          const startIdx = anchorArch.indexOf(anchorToothRef.current);
-          const endIdx = anchorArch.indexOf(tooth);
-          if (startIdx !== -1 && endIdx !== -1) {
-            const [from, to] = startIdx < endIdx ? [startIdx, endIdx] : [endIdx, startIdx];
-            for (let i = from; i <= to; i++) next.add(anchorArch[i]);
-            return next;
-          }
-        }
-      }
-      if (next.has(tooth)) next.delete(tooth); else next.add(tooth);
-      anchorToothRef.current = tooth;
-      return next;
-    });
-  }, [readOnly]);
-
-  const selectFullArch = (arch: string[]) => {
-    if (readOnly) return;
-    setSelectedTeeth(prev => {
-      const next = new Set(prev);
-      arch.forEach(t => next.add(t));
-      return next;
-    });
-  };
-
   const addSelection = () => {
     if (selectedTeeth.size === 0) return;
-    const newSelection: ToothSelection = {
-      id: crypto.randomUUID(),
-      teeth: Array.from(selectedTeeth).sort(),
-      workType: currentWorkType,
-      notes: currentNotes,
-    };
-    onChange([...value, newSelection]);
+    onChange([
+      ...value,
+      {
+        id: crypto.randomUUID(),
+        teeth: Array.from(selectedTeeth).sort(),
+        workType: currentWorkType,
+        notes: currentNotes,
+      },
+    ]);
     setSelectedTeeth(new Set());
     setCurrentNotes('');
-    anchorToothRef.current = null;
   };
 
-  const removeSelection = (id: string) => { onChange(value.filter(s => s.id !== id)); };
+  const removeSelection = (id: string) => onChange(value.filter((s) => s.id !== id));
 
-  const renderTooth = (pos: { tooth: string; x: number; y: number }, isDeciduous?: boolean) => {
-    const isSelected = selectedTeeth.has(pos.tooth);
-    const assigned = assignedTeethMap.get(pos.tooth);
-    const isHighlighted = highlightedTeeth?.has(pos.tooth);
-    const anteriorPermanent = ['11','12','13','21','22','23','31','32','33','41','42','43'];
-    const anteriorDeciduous = ['51','52','53','61','62','63','71','72','73','81','82','83'];
-    const isAnterior = isDeciduous ? anteriorDeciduous.includes(pos.tooth) : anteriorPermanent.includes(pos.tooth);
-    const w = isDeciduous ? (isAnterior ? 12 : 14) : (isAnterior ? 16 : 18);
-    const h = isDeciduous ? (isAnterior ? 14 : 16) : (isAnterior ? 20 : 22);
+  const allSelectedTeeth = useMemo(() => {
+    const set = new Set<string>();
+    selectedTeeth.forEach((t) => set.add(t));
+    value.forEach((s) => s.teeth.forEach((t) => set.add(t)));
+    return Array.from(set).sort();
+  }, [selectedTeeth, value]);
 
-    let fill = 'hsl(var(--card))';
-    let stroke = 'hsl(var(--border))';
-    let strokeWidth = 1.5;
-
-    if (isSelected) {
-      fill = 'hsl(var(--primary) / 0.3)';
-      stroke = 'hsl(var(--primary))';
-      strokeWidth = 2.5;
-    } else if (assigned) {
-      fill = WORK_TYPE_COLORS[assigned.workType] || 'hsl(var(--primary))';
-      stroke = fill;
-      strokeWidth = 2;
-    } else if (isHighlighted) {
-      fill = 'hsl(35, 92%, 50%)';
-      stroke = 'hsl(35, 92%, 40%)';
-      strokeWidth = 2;
-    }
-
-    return (
-      <g key={pos.tooth} className={readOnly ? '' : 'cursor-pointer'}
-        onMouseDown={(e) => toggleTooth(pos.tooth, e)} style={{ userSelect: 'none' }}>
-        <rect x={pos.x - w / 2} y={pos.y - h / 2} width={w} height={h} rx={4}
-          fill={fill} stroke={stroke} strokeWidth={strokeWidth}
-          opacity={(assigned || isHighlighted) && !isSelected ? 0.85 : 1} />
-        <text x={pos.x} y={pos.y + 1} textAnchor="middle" dominantBaseline="middle"
-          fill={(assigned || isHighlighted) && !isSelected ? 'white' : 'hsl(var(--foreground))'}
-          fontSize={isDeciduous ? '7' : '8'} fontWeight="600"
-          style={{ pointerEvents: 'none', userSelect: 'none' }}>
-          {pos.tooth}
-        </text>
-      </g>
-    );
+  const handleAttach = (target: AttachTarget) => {
+    if (!onAttachTo) return;
+    const teeth = allSelectedTeeth;
+    if (!teeth.length) return;
+    const notes = value.map((s) => `${s.workType}: ${s.teeth.join(',')}${s.notes ? ` — ${s.notes}` : ''}`).join('\n');
+    onAttachTo(target, teeth, notes || currentNotes || undefined);
   };
 
   return (
     <div className="space-y-4">
-      {!readOnly && (
-        <div className="flex items-center gap-2 flex-wrap">
-          <Switch checked={showDeciduous} onCheckedChange={setShowDeciduous} className="h-4 w-7" />
-          <Label className="text-xs text-muted-foreground">Deciduous</Label>
-          <div className="ml-auto flex gap-1">
-            <Button size="sm" variant="outline" className="h-6 text-[9px] px-2" onClick={() => selectFullArch(UPPER_TEETH)}>Full Upper</Button>
-            <Button size="sm" variant="outline" className="h-6 text-[9px] px-2" onClick={() => selectFullArch(LOWER_TEETH)}>Full Lower</Button>
-            {showDeciduous && (
-              <>
-                <Button size="sm" variant="outline" className="h-6 text-[9px] px-2" onClick={() => selectFullArch(UPPER_DECIDUOUS)}>Upper Dec.</Button>
-                <Button size="sm" variant="outline" className="h-6 text-[9px] px-2" onClick={() => selectFullArch(LOWER_DECIDUOUS)}>Lower Dec.</Button>
-              </>
-            )}
-          </div>
-          <span className="text-[10px] text-muted-foreground">Shift+Click for range</span>
-        </div>
-      )}
-
-      <div className="flex flex-col items-center">
-        <span className="text-xs font-medium text-muted-foreground mb-1">Permanent — Maxilla (Upper)</span>
-        <svg viewBox="0 0 560 240" className="w-full max-w-lg" style={{ minHeight: 100, userSelect: 'none' }}>
-          {upperPositions.map(p => renderTooth(p))}
-        </svg>
-        <svg viewBox="0 0 560 200" className="w-full max-w-lg" style={{ minHeight: 90, userSelect: 'none' }}>
-          {lowerPositions.map(p => renderTooth(p))}
-        </svg>
-        <span className="text-xs font-medium text-muted-foreground mt-1">Permanent — Mandible (Lower)</span>
-      </div>
-
-      {showDeciduous && (
-        <div className="flex flex-col items-center border-t border-border/50 pt-4">
-          <span className="text-xs font-medium text-muted-foreground mb-1">Deciduous — Maxilla (Upper)</span>
-          <svg viewBox="0 0 400 180" className="w-full max-w-sm" style={{ minHeight: 80, userSelect: 'none' }}>
-            {upperDecPositions.map(p => renderTooth(p, true))}
-          </svg>
-          <svg viewBox="0 0 400 150" className="w-full max-w-sm" style={{ minHeight: 70, userSelect: 'none' }}>
-            {lowerDecPositions.map(p => renderTooth(p, true))}
-          </svg>
-          <span className="text-xs font-medium text-muted-foreground mt-1">Deciduous — Mandible (Lower)</span>
-        </div>
-      )}
+      <PalmerToothPicker
+        selected={selectedTeeth}
+        onChange={setSelectedTeeth}
+        assignedTeeth={assignedMap}
+        highlightedTeeth={highlightedTeeth}
+        readOnly={readOnly}
+        showDeciduous={showDeciduous}
+        onShowDeciduousChange={readOnly ? undefined : setShowDeciduous}
+      />
 
       {!readOnly && (
         <div className="flex flex-wrap items-end gap-2 p-3 rounded-lg border border-border/50 bg-muted/20">
           <div className="space-y-1 flex-1 min-w-[140px]">
             <span className="text-xs text-muted-foreground">Selected: {selectedTeeth.size} teeth</span>
             <div className="flex flex-wrap gap-1 max-h-16 overflow-y-auto">
-              {Array.from(selectedTeeth).sort().map(t => (
+              {Array.from(selectedTeeth).sort().map((t) => (
                 <Badge key={t} variant="secondary" className="text-[10px] h-5">{t}</Badge>
               ))}
             </div>
@@ -247,11 +140,15 @@ const ToothChartSelector: React.FC<ToothChartSelectorProps> = ({ value, onChange
           <Select value={currentWorkType} onValueChange={setCurrentWorkType}>
             <SelectTrigger className="w-32 h-8 text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
-              {WORK_TYPES.map(wt => <SelectItem key={wt} value={wt}>{wt}</SelectItem>)}
+              {WORK_TYPES.map((wt) => <SelectItem key={wt} value={wt}>{wt}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Input value={currentNotes} onChange={e => setCurrentNotes(e.target.value)}
-            placeholder="Notes..." className="h-8 text-xs w-32" />
+          <Input
+            value={currentNotes}
+            onChange={(e) => setCurrentNotes(e.target.value)}
+            placeholder="Notes..."
+            className="h-8 text-xs w-32"
+          />
           <Button size="sm" className="h-8" onClick={addSelection} disabled={selectedTeeth.size === 0}>
             <Plus className="w-3 h-3 mr-1" /> Add
           </Button>
@@ -270,11 +167,11 @@ const ToothChartSelector: React.FC<ToothChartSelectorProps> = ({ value, onChange
               </tr>
             </thead>
             <tbody>
-              {value.map(sel => (
+              {value.map((sel) => (
                 <tr key={sel.id} className="border-t border-border/50">
                   <td className="p-2">
                     <div className="flex flex-wrap gap-0.5">
-                      {sel.teeth.map(t => (<Badge key={t} variant="outline" className="text-[9px] h-4 px-1">{t}</Badge>))}
+                      {sel.teeth.map((t) => (<Badge key={t} variant="outline" className="text-[9px] h-4 px-1">{t}</Badge>))}
                     </div>
                   </td>
                   <td className="p-2">
@@ -298,13 +195,31 @@ const ToothChartSelector: React.FC<ToothChartSelectorProps> = ({ value, onChange
       )}
 
       {value.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {[...new Set(value.map(v => v.workType))].map(wt => (
+        <div className="flex flex-wrap items-center gap-2">
+          {[...new Set(value.map((v) => v.workType))].map((wt) => (
             <div key={wt} className="flex items-center gap-1">
               <div className="w-3 h-3 rounded" style={{ backgroundColor: WORK_TYPE_COLORS[wt] }} />
               <span className="text-[10px] text-muted-foreground">{wt}</span>
             </div>
           ))}
+
+          {onAttachTo && allSelectedTeeth.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="outline" className="ml-auto h-7 text-xs gap-1">
+                  Add to… <ChevronDown className="w-3 h-3" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                {ATTACH_OPTIONS.map((opt) => (
+                  <DropdownMenuItem key={opt.key} onClick={() => handleAttach(opt.key)} className="text-xs gap-2">
+                    <opt.icon className="h-3.5 w-3.5 text-primary" />
+                    {opt.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
       )}
     </div>

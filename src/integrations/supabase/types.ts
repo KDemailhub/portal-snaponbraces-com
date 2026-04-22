@@ -2067,6 +2067,8 @@ export type Database = {
           body_text: string | null
           captured_at: string | null
           created_at: string
+          event_group_id: string
+          event_name: string | null
           id: string
           is_deleted: boolean
           labels: string[]
@@ -2081,6 +2083,8 @@ export type Database = {
           body_text?: string | null
           captured_at?: string | null
           created_at?: string
+          event_group_id?: string
+          event_name?: string | null
           id?: string
           is_deleted?: boolean
           labels?: string[]
@@ -2095,6 +2099,8 @@ export type Database = {
           body_text?: string | null
           captured_at?: string | null
           created_at?: string
+          event_group_id?: string
+          event_name?: string | null
           id?: string
           is_deleted?: boolean
           labels?: string[]

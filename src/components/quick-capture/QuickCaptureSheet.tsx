@@ -18,7 +18,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { useVoiceIntent } from '@/hooks/useVoiceIntent';
 import { useQuickCaptures } from '@/hooks/useQuickCaptures';
-import ToothChartSelector, { ToothSelection } from '@/components/ToothChartSelector';
+import ToothChartSelector, { ToothSelection, AttachTarget } from '@/components/ToothChartSelector';
+import AttachToDialog, { AdHocCapturePayload } from '@/components/quick-capture/AttachToDialog';
 
 interface QuickCaptureSheetProps {
   open: boolean;
@@ -37,6 +38,7 @@ export default function QuickCaptureSheet({ open, onOpenChange }: QuickCaptureSh
   const { user } = useAuth();
   const { createCapture } = useQuickCaptures({ status: 'pending' });
 
+  const [eventName, setEventName] = useState('');
   const [text, setText] = useState('');
   const [teeth, setTeeth] = useState<ToothSelection[]>([]);
   const [showTeeth, setShowTeeth] = useState(false);
@@ -48,6 +50,7 @@ export default function QuickCaptureSheet({ open, onOpenChange }: QuickCaptureSh
   const [pickedPatient, setPickedPatient] = useState<PatientHit | null>(null);
   const [capturedAt, setCapturedAt] = useState<string>('');
   const [busy, setBusy] = useState(false);
+  const [adHocPayload, setAdHocPayload] = useState<AdHocCapturePayload | null>(null);
 
   const onTranscript = useCallback((t: string, isFinal: boolean) => {
     if (isFinal) setText((prev) => (prev ? prev + ' ' : '') + t);
@@ -58,7 +61,7 @@ export default function QuickCaptureSheet({ open, onOpenChange }: QuickCaptureSh
   // Reset on close
   useEffect(() => {
     if (!open) {
-      setText(''); setTeeth([]); setShowTeeth(false); setFiles([]);
+      setEventName(''); setText(''); setTeeth([]); setShowTeeth(false); setFiles([]);
       setLabels([]); setLabelDraft(''); setPatientQuery('');
       setPatientHits([]); setPickedPatient(null); setCapturedAt('');
       voice.stop();
@@ -116,12 +119,14 @@ export default function QuickCaptureSheet({ open, onOpenChange }: QuickCaptureSh
     if (!user || !canSave) return;
     setBusy(true);
     try {
+      const finalEventName = eventName.trim() || `Capture · ${new Date().toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '')}`;
       const created = await createCapture.mutateAsync({
         body_text: text.trim() || null,
         teeth: teeth as never,
         labels,
         suggested_patient_id: pickedPatient?.id ?? null,
         captured_at: capturedAt || null,
+        event_name: finalEventName,
       });
 
       // Upload attachments + insert metadata rows
@@ -161,6 +166,16 @@ export default function QuickCaptureSheet({ open, onOpenChange }: QuickCaptureSh
 
   const Body = (
     <div className="space-y-4 px-1">
+      {/* Event name */}
+      <div className="space-y-1.5">
+        <span className="text-xs font-medium text-muted-foreground">Event name (optional)</span>
+        <Input
+          value={eventName}
+          onChange={(e) => setEventName(e.target.value)}
+          placeholder="e.g. Morning OPG · 11 caries"
+          className="h-8 text-xs"
+        />
+      </div>
       {/* Text + voice */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
@@ -197,7 +212,19 @@ export default function QuickCaptureSheet({ open, onOpenChange }: QuickCaptureSh
         </div>
         {showTeeth && (
           <div className="rounded-md border p-2 bg-muted/30">
-            <ToothChartSelector value={teeth} onChange={setTeeth} />
+            <ToothChartSelector
+              value={teeth}
+              onChange={setTeeth}
+              onAttachTo={(target: AttachTarget, selectedTeeth, notes) => {
+                setAdHocPayload({
+                  teeth: selectedTeeth,
+                  body_text: [text.trim(), notes].filter(Boolean).join('\n\n') || undefined,
+                  labels,
+                  suggested_patient_id: pickedPatient?.id ?? null,
+                });
+                void target;
+              }}
+            />
           </div>
         )}
       </div>
@@ -313,28 +340,48 @@ export default function QuickCaptureSheet({ open, onOpenChange }: QuickCaptureSh
 
   if (isMobile) {
     return (
-      <Drawer open={open} onOpenChange={onOpenChange}>
-        <DrawerContent className="max-h-[92vh]">
-          <DrawerHeader className="text-left">
-            <DrawerTitle>Quick Capture</DrawerTitle>
-          </DrawerHeader>
-          <ScrollArea className="px-3 pb-3 max-h-[68vh]">{Body}</ScrollArea>
-          <div className="px-3 pb-4">{Footer}</div>
-        </DrawerContent>
-      </Drawer>
+      <>
+        <Drawer open={open} onOpenChange={onOpenChange}>
+          <DrawerContent className="max-h-[92vh]">
+            <DrawerHeader className="text-left">
+              <DrawerTitle>Quick Capture</DrawerTitle>
+            </DrawerHeader>
+            <ScrollArea className="px-3 pb-3 max-h-[68vh]">{Body}</ScrollArea>
+            <div className="px-3 pb-4">{Footer}</div>
+          </DrawerContent>
+        </Drawer>
+        {adHocPayload && (
+          <AttachToDialog
+            open={!!adHocPayload}
+            onOpenChange={(v) => { if (!v) setAdHocPayload(null); }}
+            adHoc={adHocPayload}
+            onAttached={() => setAdHocPayload(null)}
+          />
+        )}
+      </>
     );
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Quick Capture</DialogTitle>
-        </DialogHeader>
-        <ScrollArea className="max-h-[68vh] pr-3">{Body}</ScrollArea>
-        {Footer}
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Quick Capture</DialogTitle>
+          </DialogHeader>
+          <ScrollArea className="max-h-[68vh] pr-3">{Body}</ScrollArea>
+          {Footer}
+        </DialogContent>
+      </Dialog>
+      {adHocPayload && (
+        <AttachToDialog
+          open={!!adHocPayload}
+          onOpenChange={(v) => { if (!v) setAdHocPayload(null); }}
+          adHoc={adHocPayload}
+          onAttached={() => setAdHocPayload(null)}
+        />
+      )}
+    </>
   );
 }
 

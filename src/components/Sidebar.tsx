@@ -305,9 +305,9 @@ export default function Sidebar({ onClose }: SidebarProps) {
                     </button>
                   </div>
 
-                  {/* Projects - label navigates, icon opens pane */}
+                  {/* Projects - label navigates to dashboard grid, icon opens pane */}
                   <div className="flex items-center justify-between w-full p-2 rounded-md text-sm hover:bg-muted">
-                    <Link to="/" onClick={onClose} className="flex items-center gap-2 flex-1 min-w-0">
+                    <Link to="/dashboard" onClick={onClose} className="flex items-center gap-2 flex-1 min-w-0">
                       <FolderOpen className="h-4 w-4 text-muted-foreground" /> Projects
                     </Link>
                     <button onClick={(e) => { e.stopPropagation(); setProjectsPaneOpen(true); }}>
