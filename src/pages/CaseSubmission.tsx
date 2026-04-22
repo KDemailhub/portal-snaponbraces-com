@@ -17,7 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { toast } from 'sonner';
-import { FileUp, X, Loader2, ArrowLeft, FileText, Image, Film, Music, Box, CheckCircle2, XCircle, Play, Pause, CircleCheck, Ban, ExternalLink, Download, UserPlus, Trash2, Plus, Hash, Library } from 'lucide-react';
+import { FileUp, X, Loader2, ArrowLeft, FileText, Image, Film, Music, Box, CheckCircle2, XCircle, Play, Pause, CircleCheck, Ban, ExternalLink, Download, UserPlus, Trash2, Plus, Hash, Library, Pencil } from 'lucide-react';
 import { logAction } from '@/lib/audit';
 import { sendNotification } from '@/lib/notifications';
 import { FileAttachment, Preset, CaseRequest } from '@/types';
@@ -27,6 +27,7 @@ import ServicePickerCombobox from '@/components/case-submission/ServicePickerCom
 import OrderSummaryRail from '@/components/case-submission/OrderSummaryRail';
 import ParameterChart, { ToothParamMap } from '@/components/case-submission/ParameterChart';
 import CaseItemEditor, { CaseItemDraft } from '@/components/case-submission/CaseItemEditor';
+import SubmittedItemsCard, { SubmittedItem } from '@/components/case-submission/SubmittedItemsCard';
 import { getItemSpec } from '@/lib/item-spec';
 import { convertCaseToProject } from '@/lib/case-conversion';
 import { resolveCrmContacts } from '@/lib/crm-resolve';
@@ -66,6 +67,7 @@ export default function CaseSubmission() {
 
   // Rules-driven case-request items (one row per service)
   const [items, setItems] = useState<CaseItemDraft[]>([]);
+  const [submittedItems, setSubmittedItems] = useState<SubmittedItem[]>([]);
   const [billingDiscountPct, setBillingDiscountPct] = useState<number>(0);
   const [billingTaxPct, setBillingTaxPct] = useState<number>(0);
   // Unified Palmer chart — one tooth → many { itemId, paramKey } tags.
@@ -235,6 +237,22 @@ export default function CaseSubmission() {
         // Load structured items from case_request_items (preferred) with legacy fallback
         supabase.from('case_request_items').select('*').eq('case_request_id', id).order('sort_order').then(({ data: rows }) => {
           if (rows && rows.length > 0) {
+            setSubmittedItems(rows.map((r: any) => ({
+              id: r.id,
+              preset_id: r.preset_id,
+              item_code: r.item_code,
+              item_name: r.item_name,
+              qty: Number(r.qty) || 0,
+              unit: r.unit,
+              rate: Number(r.rate) || 0,
+              arch_scope: r.arch_scope,
+              tooth_selection: Array.isArray(r.tooth_selection) ? r.tooth_selection.map(String) : [],
+              parameters: (r.parameters && typeof r.parameters === 'object') ? r.parameters : {},
+              notes: r.notes,
+              sort_order: r.sort_order ?? 0,
+              linked_phase_id: r.linked_phase_id,
+              linked_invoice_id: r.linked_invoice_id,
+            })));
             const loaded: CaseItemDraft[] = rows.map((r: any, idx: number) => ({
               id: `it-${itemIdCounter.current++}-${r.id}`,
               presetId: r.preset_id || '',
@@ -342,6 +360,32 @@ export default function CaseSubmission() {
       return [...prev, buildItemFromPreset(preset, prev.length)];
     });
   }, [formData.request_type, presetsReady]);
+
+  // Reflect unified toothParamMap → per-item toothSelection so qty derivation
+  // (units_follow_teeth) updates live as the user tags teeth on the chart.
+  // Skips items flagged qtyLocked (manual qty override) until user re-syncs.
+  useEffect(() => {
+    const teethByItem = new Map<string, string[]>();
+    Object.entries(toothParamMap).forEach(([tooth, tags]) => {
+      tags.forEach(tg => {
+        const arr = teethByItem.get(tg.itemId) || [];
+        if (!arr.includes(tooth)) arr.push(tooth);
+        teethByItem.set(tg.itemId, arr);
+      });
+    });
+    setItems(prev => {
+      let changed = false;
+      const next = prev.map(it => {
+        if ((it as any).qtyLocked) return it;
+        const teeth = (teethByItem.get(it.id) || []).slice().sort();
+        const cur = (it.toothSelection || []).slice().sort();
+        if (cur.length === teeth.length && cur.every((t, i) => t === teeth[i])) return it;
+        changed = true;
+        return { ...it, toothSelection: teeth };
+      });
+      return changed ? next : prev;
+    });
+  }, [toothParamMap]);
 
   // Patient search (RBAC-scoped) — show dropdown on focus, filter as user types
   useEffect(() => {
@@ -774,6 +818,17 @@ export default function CaseSubmission() {
 
                 {isAdmin && (
                   <div className="flex flex-wrap gap-1">
+                    <Button size="sm" variant="outline" className="text-primary" onClick={async () => {
+                      setIsViewMode(false);
+                      await logAction({
+                        action: 'Edit Submitted Case', target_type: 'case_request',
+                        target_id: id!, target_name: caseData.patient_name,
+                        user_id: user!.id, user_name: user!.email || '',
+                        details: 'Admin opened submitted case for editing.',
+                      });
+                    }}>
+                      <Pencil className="w-3.5 h-3.5 mr-1" /> Edit
+                    </Button>
                     {caseData.status === 'pending' && (
                       <>
                         <Button size="sm" variant="outline" className="text-green-600 border-green-200" onClick={() => updateStatus('accepted')}>
@@ -863,6 +918,9 @@ export default function CaseSubmission() {
               )}
             </CardContent>
           </Card>
+
+          {/* Services & Parameters — structured per-item view */}
+          <SubmittedItemsCard items={submittedItems} patientId={caseData.patient_id} currency="USD" />
 
           {/* Attachments */}
           {allAttachments.length > 0 && (
@@ -1301,7 +1359,11 @@ export default function CaseSubmission() {
               services={items.map(it => ({ id: it.id, presetId: it.presetId, name: it.name, qty: it.qty, fee: it.rate }))}
               onUpdate={(idItem, patch) => {
                 const mapped: Partial<CaseItemDraft> = {};
-                if (patch.qty !== undefined) mapped.qty = patch.qty;
+                if (patch.qty !== undefined) {
+                  mapped.qty = patch.qty;
+                  // Manual qty edit locks chart-driven autosync until user clicks ↺
+                  mapped.qtyLocked = true;
+                }
                 if (patch.fee !== undefined) mapped.rate = patch.fee;
                 if (patch.name !== undefined) mapped.name = patch.name;
                 patchItem(idItem, mapped);

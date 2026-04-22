@@ -21,7 +21,8 @@
  *   time so case-conversion + downstream consumers keep working.
  */
 import React, { useMemo, useState } from 'react';
-import PalmerToothPicker from '@/components/PalmerToothPicker';
+import PalmerToothGrid from '@/components/PalmerToothGrid';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Eraser } from 'lucide-react';
@@ -275,14 +276,17 @@ const ParameterChart: React.FC<Props> = ({ items, presets, value, onChange, read
         </label>
       </div>
 
-      <PalmerToothPicker
-        selected={picked}
-        onChange={setPicked}
-        assignedTeeth={assignedMap as any}
-        readOnly={readOnly}
-        showDeciduous={showDeciduous}
-        onShowDeciduousChange={setShowDeciduous}
-      />
+      <TooltipProvider delayDuration={200}>
+        <PalmerToothGrid
+          selected={picked}
+          onChange={setPicked}
+          assignedTeeth={assignedMap}
+          readOnly={readOnly}
+          showDeciduous={showDeciduous}
+          onShowDeciduousChange={setShowDeciduous}
+          legend={false}
+        />
+      </TooltipProvider>
 
       {/* Per-tooth summary — small chips showing every parameter on that tooth */}
       {Object.keys(value || {}).length > 0 && (

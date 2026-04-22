@@ -19,7 +19,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { ChevronDown, Trash2, Copy } from 'lucide-react';
+import { ChevronDown, Trash2, Copy, RotateCcw } from 'lucide-react';
 import type { Preset } from '@/types';
 import { deriveQty, getFieldsForTab, getItemSpec, tabLabel } from '@/lib/item-spec';
 import { cn } from '@/lib/utils';
@@ -37,6 +37,9 @@ export interface CaseItemDraft {
   parameters: Record<string, any>;
   notes: string;
   sortOrder: number;
+  /** When true, the user typed qty manually so chart-driven autosync skips
+   * this item until they click "Sync to chart". */
+  qtyLocked?: boolean;
 }
 
 interface Props {
@@ -84,6 +87,7 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
   // qty_rule (arch_count / fixed) and stay manual when nothing else applies.
   useEffect(() => {
     if (readOnly) return;
+    if (item.qtyLocked) return;
     if (spec.units_follow_teeth) {
       const tagCount = item.toothSelection.length;
       if (tagCount > 0 && tagCount !== item.qty) {
@@ -96,7 +100,7 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
       onChange(item.id, { qty: derived });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [spec.qty_rule.kind, spec.units_follow_teeth, item.archScope, item.toothSelection.length]);
+  }, [spec.qty_rule.kind, spec.units_follow_teeth, item.archScope, item.toothSelection.length, item.qtyLocked]);
 
   const lineTotal = (item.qty || 0) * (item.rate || 0);
   const taxPct = spec.billing.tax_pct ?? 0;
@@ -171,7 +175,19 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
           <span className="font-medium text-sm truncate flex-1" title={item.name}>{item.name}</span>
           {spec.is_template && <Badge variant="outline" className="text-[9px] h-5">tpl</Badge>}
           <span className="text-[10px] text-muted-foreground hidden sm:inline shrink-0">{spec.code}</span>
-          <Badge variant="outline" className="text-[10px] h-5 shrink-0">qty {item.qty}</Badge>
+          <Badge variant="outline" className="text-[10px] h-5 shrink-0 gap-1">
+            qty {item.qty}
+            {item.qtyLocked && spec.units_follow_teeth && !readOnly && (
+              <button
+                type="button"
+                className="text-primary hover:text-primary/80"
+                title="Sync qty to chart selection"
+                onClick={(e) => { e.stopPropagation(); onChange(item.id, { qtyLocked: false }); }}
+              >
+                <RotateCcw className="h-2.5 w-2.5" />
+              </button>
+            )}
+          </Badge>
           <Badge variant="outline" className="text-[10px] h-5 shrink-0">{currency} {lineTotal.toFixed(2)}</Badge>
           {!readOnly && (
             <>
