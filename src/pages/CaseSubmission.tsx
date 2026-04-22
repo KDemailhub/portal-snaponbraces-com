@@ -27,6 +27,8 @@ import ServicePickerGrid from '@/components/case-submission/ServicePickerGrid';
 import OrderSummaryRail from '@/components/case-submission/OrderSummaryRail';
 import UnifiedToothChart, { ToothChartMap } from '@/components/case-submission/UnifiedToothChart';
 import CaseTemplatePicker, { TemplateApply } from '@/components/case-submission/CaseTemplatePicker';
+import CaseItemEditor, { CaseItemDraft } from '@/components/case-submission/CaseItemEditor';
+import { getItemSpec } from '@/lib/item-spec';
 import { convertCaseToProject } from '@/lib/case-conversion';
 import { resolveCrmContacts } from '@/lib/crm-resolve';
 import { mergeUserIds, parseAssignmentSelection } from '@/lib/case-assignment';
