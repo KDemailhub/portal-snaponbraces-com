@@ -3,7 +3,7 @@
  * Per-user scoped via RLS; admins automatically see all rows.
  * Uses React Query + a realtime channel for live badge counts.
  */
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
@@ -31,6 +31,10 @@ export interface QuickCapture {
   is_deleted: boolean;
   created_at: string;
   updated_at: string;
+  /** Optional human label for the capture session ("event"). */
+  event_name: string | null;
+  /** Auto-generated UUID linking captures saved together. */
+  event_group_id: string | null;
   quick_capture_attachments?: QuickCaptureAttachment[];
 }
 
@@ -67,25 +71,42 @@ export function useQuickCaptures(opts: UseQuickCapturesOpts = {}) {
   });
 
   // Realtime: refresh on any change to capture rows.
+  // Build channel + chain .on() calls BEFORE .subscribe() to avoid
+  // "tried to add postgres_changes callback after subscribe()" runtime errors.
+  // Gated behind a ref so React StrictMode / re-renders don't re-subscribe.
+  const channelKeyRef = useRef<string | null>(null);
   useEffect(() => {
     if (!user) return;
-    const ch = supabase
-      .channel(`quick_captures:${user.id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'quick_captures' }, () => {
+    const key = `qc:${user.id}`;
+    if (channelKeyRef.current === key) return;
+    channelKeyRef.current = key;
+
+    const ch = supabase.channel(key);
+    ch.on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'quick_captures' },
+      () => {
         qc.invalidateQueries({ queryKey: ['quick_captures'] });
         qc.invalidateQueries({ queryKey: ['quick_captures_count'] });
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'quick_capture_attachments' }, () => {
+      },
+    ).on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'quick_capture_attachments' },
+      () => {
         qc.invalidateQueries({ queryKey: ['quick_captures'] });
-      })
-      .subscribe();
-    return () => { supabase.removeChannel(ch); };
-  }, [user, qc]);
+      },
+    ).subscribe();
+
+    return () => {
+      channelKeyRef.current = null;
+      supabase.removeChannel(ch);
+    };
+  }, [user?.id, qc]);
 
   const createCapture = useMutation({
     mutationFn: async (input: Partial<QuickCapture>) => {
       if (!user) throw new Error('not authenticated');
-      const payload = {
+      const payload: Record<string, unknown> = {
         user_id: user.id,
         body_text: input.body_text ?? null,
         teeth: (input.teeth as object) ?? [],
@@ -93,7 +114,9 @@ export function useQuickCaptures(opts: UseQuickCapturesOpts = {}) {
         suggested_patient_id: input.suggested_patient_id ?? null,
         labels: input.labels ?? [],
         status: 'pending',
+        event_name: input.event_name ?? null,
       };
+      if (input.event_group_id) payload.event_group_id = input.event_group_id;
       const { data, error } = await supabase
         .from('quick_captures')
         .insert(payload as never)
