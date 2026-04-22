@@ -15,7 +15,7 @@ import AttachToDialog from '@/components/quick-capture/AttachToDialog';
 import { useRole } from '@/hooks/useRole';
 import { supabase } from '@/integrations/supabase/client';
 
-interface UserHit { user_id: string; email: string | null; full_name: string | null; }
+interface UserHit { user_id: string; email: string | null; display_name: string | null; }
 
 export default function InboxAll() {
   const { isAdmin, loading } = useRole();

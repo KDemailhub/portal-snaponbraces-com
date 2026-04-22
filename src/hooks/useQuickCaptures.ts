@@ -96,7 +96,7 @@ export function useQuickCaptures(opts: UseQuickCapturesOpts = {}) {
       };
       const { data, error } = await supabase
         .from('quick_captures')
-        .insert(payload)
+        .insert(payload as never)
         .select('*')
         .single();
       if (error) throw error;
