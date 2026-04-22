@@ -25,6 +25,7 @@ import FilePreviewModal from '@/components/FilePreviewModal';
 import ToothChartSelector, { ToothSelection } from '@/components/ToothChartSelector';
 import ServicePickerGrid from '@/components/case-submission/ServicePickerGrid';
 import OrderSummaryRail from '@/components/case-submission/OrderSummaryRail';
+import UnifiedToothChart, { ToothChartMap } from '@/components/case-submission/UnifiedToothChart';
 import { convertCaseToProject } from '@/lib/case-conversion';
 import { resolveCrmContacts } from '@/lib/crm-resolve';
 import { mergeUserIds, parseAssignmentSelection } from '@/lib/case-assignment';
@@ -66,6 +67,7 @@ export default function CaseSubmission() {
   const [dynamicFormData, setDynamicFormData] = useState<Record<string, Record<string, any>>>({});
   const [billingDiscountPct, setBillingDiscountPct] = useState<number>(0);
   const [billingTaxPct, setBillingTaxPct] = useState<number>(0);
+  const [unifiedToothChart, setUnifiedToothChart] = useState<ToothChartMap>({});
 
   // Existing patient search for linking
   const [patientSearch, setPatientSearch] = useState('');
@@ -198,6 +200,34 @@ export default function CaseSubmission() {
           setBillingTaxPct(Number(savedDynamic.billing_overrides.tax_pct) || 0);
         }
         delete legacyDynamic.billing_overrides;
+
+        // Restore unified tooth-chart (new shape) or migrate from legacy/per-WO ToothSelection[]
+        if (savedDynamic.tooth_chart_unified && typeof savedDynamic.tooth_chart_unified === 'object') {
+          setUnifiedToothChart(savedDynamic.tooth_chart_unified as ToothChartMap);
+        } else {
+          const migrated: ToothChartMap = {};
+          const ingestSelections = (sels: any[]) => {
+            sels.forEach((s: any) => {
+              const flag = (s.workType || '').toLowerCase().includes('extract')
+                ? 'extraction'
+                : (s.workType || '').toLowerCase().includes('implant')
+                ? 'extraction'
+                : 'restoration';
+              (s.teeth || []).forEach((t: string) => {
+                const existing = migrated[t]?.flags || [];
+                migrated[t] = { flags: existing.includes(flag as any) ? existing : [...existing, flag as any] };
+              });
+            });
+          };
+          if (legacyToothChart) ingestSelections(legacyToothChart);
+          if (savedWorkOrderForms) {
+            Object.values(savedWorkOrderForms).forEach((wf: any) => {
+              if (Array.isArray(wf?.tooth_chart)) ingestSelections(wf.tooth_chart);
+            });
+          }
+          if (Object.keys(migrated).length > 0) setUnifiedToothChart(migrated);
+        }
+        delete legacyDynamic.tooth_chart_unified;
 
         setCaseData(typed);
         setFormData({
@@ -354,6 +384,9 @@ export default function CaseSubmission() {
     })),
     dynamic_data: {
       ...dynamicFormData,
+      ...(Object.keys(unifiedToothChart).length > 0
+        ? { tooth_chart_unified: unifiedToothChart }
+        : {}),
       ...(billingDiscountPct || billingTaxPct
         ? { billing_overrides: { discount_pct: billingDiscountPct, tax_pct: billingTaxPct } }
         : {}),
@@ -373,7 +406,7 @@ export default function CaseSubmission() {
     if (isViewMode) return;
     scheduleSave();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formData, existingAttachments, selectedRequestTypes, dynamicFormData, selectedPatientId, billingDiscountPct, billingTaxPct]);
+  }, [formData, existingAttachments, selectedRequestTypes, dynamicFormData, selectedPatientId, billingDiscountPct, billingTaxPct, unifiedToothChart]);
 
   useEffect(() => {
     if (autosaveStatus === 'saved') setDraftRefreshKey(k => k + 1);
@@ -513,6 +546,7 @@ export default function CaseSubmission() {
           ...(assignedPrimaryUserId ? { primary_user_id: assignedPrimaryUserId } : {}),
           ...(assignedSecondaryUserIds.length > 0 ? { secondary_user_ids: assignedSecondaryUserIds } : {}),
           ...(Object.keys(cleanedWorkOrderForms).length > 0 ? { work_order_forms: cleanedWorkOrderForms } : {}),
+          ...(Object.keys(unifiedToothChart).length > 0 ? { tooth_chart_unified: unifiedToothChart } : {}),
           ...(billingDiscountPct || billingTaxPct
             ? { billing_overrides: { discount_pct: billingDiscountPct, tax_pct: billingTaxPct } }
             : {}),
@@ -1131,6 +1165,25 @@ export default function CaseSubmission() {
               </div>
             )}
 
+            {/* Unified Tooth Chart — single Palmer chart with clinical flag toolbar */}
+            <Card className="border-primary/20 bg-primary/5">
+              <CardContent className="p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    🦷 Tooth Chart — Clinical Flags
+                  </Label>
+                  <span className="text-[10px] text-muted-foreground hidden sm:inline">
+                    Pick teeth → choose a flag → Apply. Flags sync to findings on conversion.
+                  </span>
+                </div>
+                <UnifiedToothChart
+                  value={unifiedToothChart}
+                  onChange={setUnifiedToothChart}
+                  readOnly={isViewMode}
+                />
+              </CardContent>
+            </Card>
+
             {/* Request Items (qty + billing) */}
             <Card className="border-border/50">
               <CardContent className="p-4 space-y-3">
@@ -1392,14 +1445,17 @@ export default function CaseSubmission() {
               onUpdate={(idItem, patch) => patchSelectedItem(idItem, patch)}
               onRemove={removeRequestTypeItem}
               archScope={(() => {
-                // Derive arch hint from any tooth_chart with selections
+                // Derive arch from unified tooth-chart (preferred) + legacy per-WO selections
                 const archs = new Set<string>();
+                const addFromTooth = (t: string) => {
+                  const q = t.charAt(0);
+                  if (q === '1' || q === '2' || q === '5' || q === '6') archs.add('Upper');
+                  else if (q === '3' || q === '4' || q === '7' || q === '8') archs.add('Lower');
+                };
+                Object.keys(unifiedToothChart).forEach(addFromTooth);
                 Object.values(dynamicFormData).forEach((d: any) => {
                   const tc = d?.tooth_chart;
-                  if (Array.isArray(tc)) tc.forEach((s: any) => (s.teeth || []).forEach((t: string) => {
-                    if (/^[1-4]/.test(t)) archs.add('Upper'); else if (/^[5-8]/.test(t)) archs.add('Lower');
-                    if (/^[12]/.test(t)) archs.add('Upper'); if (/^[34]/.test(t)) archs.add('Lower');
-                  }));
+                  if (Array.isArray(tc)) tc.forEach((s: any) => (s.teeth || []).forEach(addFromTooth));
                 });
                 return archs.size === 0 ? '—' : Array.from(archs).join(' + ');
               })()}
