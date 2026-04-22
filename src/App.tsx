@@ -17,6 +17,7 @@ import ImpersonationBanner from "@/components/ImpersonationBanner";
 import ConnectionPill from "@/components/ConnectionPill";
 import ShortcutsOverlay from "@/components/ShortcutsOverlay";
 import RecentlyViewedStrip from "@/components/RecentlyViewedStrip";
+import QuickCaptureFAB from "@/components/quick-capture/QuickCaptureFAB";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import SessionGuard from "@/components/SessionGuard";
 import Layout from "@/components/Layout";
@@ -75,6 +76,8 @@ const DoctorDashboard = lazy(() => import("./pages/DoctorDashboard"));
 const ClientDashboard = lazy(() => import("./pages/ClientDashboard"));
 const UserDashboard = lazy(() => import("./pages/UserDashboard"));
 const Analytics = lazy(() => import("./pages/Analytics"));
+const Inbox = lazy(() => import("./pages/Inbox"));
+const InboxAll = lazy(() => import("./pages/InboxAll"));
 
 // Single shared QueryClient with sensible defaults: dedupe identical requests,
 // keep data fresh for 30s, retain in cache for 5 min, no aggressive refetching.
@@ -139,6 +142,7 @@ const App = () => (
                   <ConnectionPill />
                   <ShortcutsOverlay />
                   <RecentlyViewedStrip />
+                  <QuickCaptureFAB />
                   <Suspense fallback={<PageLoader />}>
                   <Routes>
                     <Route path="/auth" element={<Auth />} />
@@ -392,6 +396,8 @@ const App = () => (
                           <FinancialDashboard />
                         </ProtectedRoute>
                       } />
+                      <Route path="inbox" element={<ProtectedRoute><Inbox /></ProtectedRoute>} />
+                      <Route path="inbox/all" element={<ProtectedRoute requireAdmin><InboxAll /></ProtectedRoute>} />
                       <Route path="analytics" element={
                         <ProtectedRoute
                           allowedRoles={['admin', 'accounts', 'coordinator']}
