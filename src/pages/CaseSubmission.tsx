@@ -513,6 +513,9 @@ export default function CaseSubmission() {
           ...(assignedPrimaryUserId ? { primary_user_id: assignedPrimaryUserId } : {}),
           ...(assignedSecondaryUserIds.length > 0 ? { secondary_user_ids: assignedSecondaryUserIds } : {}),
           ...(Object.keys(cleanedWorkOrderForms).length > 0 ? { work_order_forms: cleanedWorkOrderForms } : {}),
+          ...(billingDiscountPct || billingTaxPct
+            ? { billing_overrides: { discount_pct: billingDiscountPct, tax_pct: billingTaxPct } }
+            : {}),
         } as any,
       };
 
