@@ -27,6 +27,7 @@ import ServicePickerCombobox from '@/components/case-submission/ServicePickerCom
 import OrderSummaryRail from '@/components/case-submission/OrderSummaryRail';
 import ParameterChart, { ToothParamMap } from '@/components/case-submission/ParameterChart';
 import CaseItemEditor, { CaseItemDraft } from '@/components/case-submission/CaseItemEditor';
+import SubmittedItemsCard, { SubmittedItem } from '@/components/case-submission/SubmittedItemsCard';
 import { getItemSpec } from '@/lib/item-spec';
 import { convertCaseToProject } from '@/lib/case-conversion';
 import { resolveCrmContacts } from '@/lib/crm-resolve';
