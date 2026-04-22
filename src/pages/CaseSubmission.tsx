@@ -1280,11 +1280,17 @@ export default function CaseSubmission() {
         {!isViewMode && (
           <div>
             <OrderSummaryRail
-              services={selectedRequestTypes}
-              onUpdate={(idItem, patch) => patchSelectedItem(idItem, patch)}
-              onRemove={removeRequestTypeItem}
+              services={items.map(it => ({ id: it.id, presetId: it.presetId, name: it.name, qty: it.qty, fee: it.rate }))}
+              onUpdate={(idItem, patch) => {
+                const mapped: Partial<CaseItemDraft> = {};
+                if (patch.qty !== undefined) mapped.qty = patch.qty;
+                if (patch.fee !== undefined) mapped.rate = patch.fee;
+                if (patch.name !== undefined) mapped.name = patch.name;
+                patchItem(idItem, mapped);
+              }}
+              onRemove={removeItem}
               archScope={(() => {
-                // Derive arch from unified tooth-chart (preferred) + legacy per-WO selections
+                // Derive arch from unified tooth-chart (preferred) + per-item arch selections + per-item teeth
                 const archs = new Set<string>();
                 const addFromTooth = (t: string) => {
                   const q = t.charAt(0);
@@ -1292,9 +1298,11 @@ export default function CaseSubmission() {
                   else if (q === '3' || q === '4' || q === '7' || q === '8') archs.add('Lower');
                 };
                 Object.keys(unifiedToothChart).forEach(addFromTooth);
-                Object.values(dynamicFormData).forEach((d: any) => {
-                  const tc = d?.tooth_chart;
-                  if (Array.isArray(tc)) tc.forEach((s: any) => (s.teeth || []).forEach(addFromTooth));
+                items.forEach(it => {
+                  if (it.archScope === 'upper') archs.add('Upper');
+                  else if (it.archScope === 'lower') archs.add('Lower');
+                  else if (it.archScope === 'both') { archs.add('Upper'); archs.add('Lower'); }
+                  (it.toothSelection || []).forEach(addFromTooth);
                 });
                 return archs.size === 0 ? '—' : Array.from(archs).join(' + ');
               })()}
