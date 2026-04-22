@@ -2,75 +2,70 @@ import { supabase } from '@/integrations/supabase/client';
 import { CaseRequest, Preset } from '@/types';
 import { resolveCrmContacts } from '@/lib/crm-resolve';
 import { mergeUserIds, normalizeAssignmentSelection, parseAssignmentSelection } from '@/lib/case-assignment';
+import { getItemSpec } from '@/lib/item-spec';
 
 export interface ConversionResult {
   patientId: string;
-  phaseId: string;
+  phaseId: string;        // first phase id (back-compat)
   planIds: string[];
   invoiceId?: string;
 }
 
 /**
- * Centralised case request → project conversion.
- * Creates patient (or links existing), phase, plan(s), copies attachments,
- * and optionally creates a draft invoice from request_items.
+ * Rules-driven case request → project conversion.
+ *
+ * Reads structured rows from `case_request_items` (preferred) and creates
+ *   1 case_request_item ⇄ 1 phase ⇄ 1 plan ⇄ 1 invoice line
+ * writing the linkage IDs back to the item row so each billed phase resolves
+ * to its invoice line and back.
+ *
+ * Falls back to the legacy `request_items` jsonb when no rows exist (so old
+ * drafts continue to work). Idempotent via `case_requests.converted_at`.
  */
 export async function convertCaseToProject(
   caseReq: CaseRequest,
   presets: Preset[],
   currentUserId: string,
 ): Promise<ConversionResult | null> {
-  // Idempotency: prevent double conversion
-  if ((caseReq as any).converted_at) {
-    return null;
-  }
+  if ((caseReq as any).converted_at) return null;
 
+  // ── 1. Resolve / create patient ──────────────────────────────────────────
   let patientId = caseReq.patient_id || null;
+  const dyn = (caseReq.dynamic_data as Record<string, any> | undefined) || {};
+  const companyName = (dyn.company_name as string | null)?.trim() || null;
 
   if (!patientId) {
-    // Normalize empty strings to null for matching
     const clinicVal = caseReq.clinic_name?.trim() || null;
     const doctorVal = caseReq.doctor_name?.trim() || null;
     const labVal = caseReq.lab_name?.trim() || null;
-    const companyVal = ((caseReq.dynamic_data as Record<string, any> | undefined)?.company_name as string | null)?.trim() || null;
 
     let matchQuery = supabase
       .from('patients')
       .select('id')
       .eq('patient_name', caseReq.patient_name)
       .eq('user_id', caseReq.user_id);
-
-    // Handle null vs empty for each field
     if (clinicVal) { matchQuery = matchQuery.eq('clinic_name', clinicVal); } else { matchQuery = matchQuery.or('clinic_name.is.null,clinic_name.eq.'); }
     if (doctorVal) { matchQuery = matchQuery.eq('doctor_name', doctorVal); } else { matchQuery = matchQuery.or('doctor_name.is.null,doctor_name.eq.'); }
     if (labVal) { matchQuery = matchQuery.eq('lab_name', labVal); } else { matchQuery = matchQuery.or('lab_name.is.null,lab_name.eq.'); }
-    if (companyVal) { matchQuery = matchQuery.eq('company_name', companyVal); } else { matchQuery = matchQuery.or('company_name.is.null,company_name.eq.'); }
+    if (companyName) { matchQuery = matchQuery.eq('company_name', companyName); } else { matchQuery = matchQuery.or('company_name.is.null,company_name.eq.'); }
 
-    const { data: existingConverted } = await matchQuery
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (existingConverted?.id) {
-      patientId = existingConverted.id;
-    }
+    const { data: existingMatch } = await matchQuery.order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (existingMatch?.id) patientId = existingMatch.id;
   }
 
-  // Resolve CRM contacts early for primary/secondary user tagging
-  const companyName = ((caseReq.dynamic_data as Record<string, any> | undefined)?.company_name as string | null)?.trim() || null;
+  // CRM + assignment resolution
   const crm = await resolveCrmContacts({
     company_name: companyName,
     clinic_name: caseReq.clinic_name,
     doctor_name: caseReq.doctor_name,
     lab_name: caseReq.lab_name,
   });
-  const explicitAssignments = parseAssignmentSelection((caseReq.dynamic_data as Record<string, any> | undefined) || null);
+  const explicitAssignments = parseAssignmentSelection(dyn);
   const resolvedAssignments = normalizeAssignmentSelection(
     explicitAssignments.primaryUserId || crm.primaryUserId || null,
     mergeUserIds(explicitAssignments.secondaryUserIds, crm.entityCircleUserIds, caseReq.user_id),
   );
 
-  // 1. Create patient if not linked
   if (!patientId) {
     const { data: newPatient, error } = await supabase.from('patients').insert({
       patient_name: caseReq.patient_name,
@@ -93,67 +88,121 @@ export async function convertCaseToProject(
     }).eq('id', patientId);
   }
 
-  // 2. Determine next phase order
+  // ── 2. Load structured items (preferred) with legacy fallback ────────────
+  const { data: itemRows } = await supabase
+    .from('case_request_items')
+    .select('*')
+    .eq('case_request_id', caseReq.id)
+    .order('sort_order', { ascending: true });
+
+  type WorkItem = {
+    rowId: string | null;       // case_request_items.id (null for legacy)
+    preset: Preset | null;
+    name: string;
+    qty: number;
+    rate: number;
+    unit: string | null;
+    archScope: string | null;
+    toothSelection: string[];
+    parameters: Record<string, any>;
+    notes: string | null;
+    sortOrder: number;
+  };
+
+  const presetById = new Map(presets.map(p => [p.id, p]));
+  const presetByName = new Map(presets.filter(p => p.category === 'request_type').map(p => [p.name, p]));
+
+  let workItems: WorkItem[] = [];
+  if (itemRows && itemRows.length > 0) {
+    workItems = itemRows.map((r: any, idx: number) => ({
+      rowId: r.id,
+      preset: r.preset_id ? (presetById.get(r.preset_id) || null) : null,
+      name: r.item_name,
+      qty: Number(r.qty) || 1,
+      rate: Number(r.rate) || 0,
+      unit: r.unit || null,
+      archScope: r.arch_scope || null,
+      toothSelection: Array.isArray(r.tooth_selection) ? r.tooth_selection.map(String) : [],
+      parameters: (r.parameters && typeof r.parameters === 'object') ? r.parameters : {},
+      notes: r.notes || null,
+      sortOrder: r.sort_order ?? idx,
+    }));
+  } else {
+    // Legacy fallback: derive from case_requests.request_items jsonb
+    const legacy = (((caseReq as any).request_items as any[]) || []);
+    if (legacy.length > 0) {
+      workItems = legacy.map((it: any, idx: number) => ({
+        rowId: null,
+        preset: it.preset_id ? (presetById.get(it.preset_id) || null) : (presetByName.get(it.request_type) || null),
+        name: it.request_type || 'Treatment',
+        qty: Number(it.qty) || 1,
+        rate: Number(it.rate) || 0,
+        unit: null, archScope: null, toothSelection: [], parameters: {}, notes: null,
+        sortOrder: idx,
+      }));
+    } else if (caseReq.request_type) {
+      workItems = [{
+        rowId: null,
+        preset: presetByName.get(caseReq.request_type) || null,
+        name: caseReq.request_type,
+        qty: 1, rate: 0, unit: null, archScope: null, toothSelection: [], parameters: {}, notes: null,
+        sortOrder: 0,
+      }];
+    }
+  }
+
+  if (workItems.length === 0) {
+    // Nothing to convert — still create a minimal phase so the patient page works.
+    workItems = [{
+      rowId: null, preset: null, name: caseReq.patient_name, qty: 1, rate: 0,
+      unit: null, archScope: null, toothSelection: [], parameters: {}, notes: null, sortOrder: 0,
+    }];
+  }
+
+  // ── 3. Determine starting phase order ────────────────────────────────────
   const { data: existingPhases } = await supabase
     .from('phases')
     .select('phase_order')
     .eq('patient_id', patientId)
     .order('phase_order', { ascending: false })
     .limit(1);
-  const nextOrder = (existingPhases?.[0]?.phase_order ?? -1) + 1;
+  let nextOrder = (existingPhases?.[0]?.phase_order ?? -1) + 1;
 
-  // 3. Create phase named after the request
-  const phaseName = (caseReq as any).request_name || caseReq.patient_name;
-  const { data: newPhase, error: phaseErr } = await supabase.from('phases').insert({
-    patient_id: patientId,
-    phase_name: phaseName,
-    phase_order: nextOrder,
-  }).select('id').single();
-  if (phaseErr || !newPhase) return null;
-
-  // 4. Create plan(s) from request items or fallback to single request_type
+  // ── 4. Per-item: phase + plan ────────────────────────────────────────────
   const planIds: string[] = [];
-  const requestItems = ((caseReq as any).request_items as any[]) || [];
+  const phaseIds: string[] = [];
+  const itemLinkUpdates: Array<{ rowId: string; phaseId: string }> = [];
 
-  if (requestItems.length > 0) {
-    for (const item of requestItems) {
-      const reqTypePreset = presets.find(p => p.category === 'request_type' && p.name === item.request_type);
-      const planPresetId = reqTypePreset?.description;
-      const planPreset = planPresetId ? presets.find(p => p.id === planPresetId) : null;
-      const planName = planPreset?.name || item.request_type || 'Treatment Plan';
+  for (const wi of workItems) {
+    const spec = wi.preset ? getItemSpec(wi.preset) : null;
+    const phaseName = spec?.phase_template || wi.name || `Phase ${nextOrder + 1}`;
 
-      const notesJson = JSON.stringify({
-        source: 'case_request',
-        case_request_id: caseReq.id,
-        request_type: item.request_type,
-        plan_preset_id: planPresetId || null,
-        qty: item.qty,
-        rate: item.rate,
-      });
+    const { data: newPhase, error: phaseErr } = await supabase.from('phases').insert({
+      patient_id: patientId!,
+      phase_name: phaseName,
+      phase_order: nextOrder++,
+      case_request_item_id: wi.rowId,
+    } as any).select('id').single();
+    if (phaseErr || !newPhase) continue;
+    phaseIds.push(newPhase.id);
+    if (wi.rowId) itemLinkUpdates.push({ rowId: wi.rowId, phaseId: newPhase.id });
 
-      const { data: plan } = await supabase.from('treatment_plans').insert({
-        phase_id: newPhase.id,
-        plan_name: planName,
-        plan_date: new Date().toISOString().split('T')[0],
-        notes: notesJson,
-        status: 'draft',
-        case_request_id: caseReq.id,
-        sort_order: planIds.length,
-      }).select('id').single();
-      if (plan) planIds.push(plan.id);
-    }
-  } else {
-    // Fallback: single plan from request_type
-    const reqTypePreset = presets.find(p => p.category === 'request_type' && p.name === caseReq.request_type);
-    const planPresetId = reqTypePreset?.description;
-    const planPreset = planPresetId ? presets.find(p => p.id === planPresetId) : null;
-    const planName = planPreset?.name || caseReq.request_type || 'Treatment Plan';
+    // Hydrate plan from plan_preset_id (spec) if present, else from preset.description
+    const planPresetId = spec?.plan_preset_id || (wi.preset?.description as string | undefined) || null;
+    const planPreset = planPresetId ? presetById.get(planPresetId) : null;
+    const planName = planPreset?.name || wi.name || 'Treatment Plan';
 
     const notesJson = JSON.stringify({
       source: 'case_request',
       case_request_id: caseReq.id,
-      request_type: caseReq.request_type,
+      case_request_item_id: wi.rowId,
+      item_code: spec?.code || null,
       plan_preset_id: planPresetId || null,
+      qty: wi.qty,
+      rate: wi.rate,
+      arch_scope: wi.archScope,
+      tooth_selection: wi.toothSelection,
+      parameters: wi.parameters,
     });
 
     const { data: plan } = await supabase.from('treatment_plans').insert({
@@ -163,19 +212,17 @@ export async function convertCaseToProject(
       notes: notesJson,
       status: 'draft',
       case_request_id: caseReq.id,
-      sort_order: 0,
-    }).select('id').single();
+      sort_order: planIds.length,
+    } as any).select('id').single();
     if (plan) planIds.push(plan.id);
   }
 
-  // 5. Copy attachments to assets (deduplicate by file_url)
+  // ── 5. Copy attachments to assets (deduplicate by file_url) ──────────────
   const caseAttachments = caseReq.attachments || [];
-  if (caseAttachments.length > 0) {
+  if (caseAttachments.length > 0 && patientId) {
     const urls = caseAttachments.map((att: any) => att.url).filter(Boolean);
     const { data: existingAssets } = await supabase.from('assets')
-      .select('file_url')
-      .eq('case_id', patientId!)
-      .in('file_url', urls);
+      .select('file_url').eq('case_id', patientId).in('file_url', urls);
     const existingUrls = new Set((existingAssets || []).map(a => a.file_url));
     const seenUrls = new Set<string>();
     const newAttachments = caseAttachments.filter((att: any) => {
@@ -184,7 +231,7 @@ export async function convertCaseToProject(
       return true;
     });
     if (newAttachments.length > 0) {
-      const assetInserts = newAttachments.map((att: any) => ({
+      await supabase.from('assets').insert(newAttachments.map((att: any) => ({
         case_id: patientId!,
         file_url: att.url,
         file_type: att.type || 'application/octet-stream',
@@ -192,26 +239,17 @@ export async function convertCaseToProject(
         category: 'case_request_attachment',
         is_viewable: true,
         is_downloadable: true,
-      }));
-      await supabase.from('assets').insert(assetInserts);
+      })));
     }
   }
 
-  // 6b. Materialise unified tooth-chart flags into clinical_findings
-  // Shape: dynamic_data.tooth_chart_unified = { "11": { flags: ["extraction"], ... } }
-  const unified = ((caseReq.dynamic_data as Record<string, any> | undefined)?.tooth_chart_unified) as
-    | Record<string, { flags?: string[]; notes?: string }>
-    | undefined;
+  // ── 6. Materialise unified tooth-chart flags into clinical_findings ──────
+  const unified = (dyn.tooth_chart_unified) as Record<string, { flags?: string[]; notes?: string }> | undefined;
   if (unified && typeof unified === 'object' && Object.keys(unified).length > 0 && patientId) {
     const SEVERITY: Record<string, string> = {
-      extraction: 'severe',
-      missing: 'severe',
-      restrict: 'moderate',
-      restoration: 'mild',
-      ipr: 'mild',
-      no_attach: 'mild',
+      extraction: 'severe', missing: 'severe', restrict: 'moderate',
+      restoration: 'mild', ipr: 'mild', no_attach: 'mild',
     };
-    // Group teeth by flag so each flag becomes one finding row
     const byFlag = new Map<string, string[]>();
     Object.entries(unified).forEach(([tooth, entry]) => {
       (entry?.flags || []).forEach((f) => {
@@ -221,74 +259,65 @@ export async function convertCaseToProject(
       });
     });
     if (byFlag.size > 0) {
-      const findingRows = Array.from(byFlag.entries()).map(([flag, teeth]) => ({
-        patient_id: patientId!,
-        provider_id: currentUserId,
-        tooth_numbers: teeth.sort(),
-        finding_description: `Auto-generated from case request: ${flag.replace('_', ' ')}`,
-        severity: SEVERITY[flag] || 'moderate',
-        status: 'active',
-        created_by: currentUserId,
-      }));
-      await supabase.from('clinical_findings').insert(findingRows as any);
+      await supabase.from('clinical_findings').insert(
+        Array.from(byFlag.entries()).map(([flag, teeth]) => ({
+          patient_id: patientId!,
+          provider_id: currentUserId,
+          tooth_numbers: teeth.sort(),
+          finding_description: `Auto-generated from case request: ${flag.replace('_', ' ')}`,
+          severity: SEVERITY[flag] || 'moderate',
+          status: 'active',
+          created_by: currentUserId,
+        })) as any,
+      );
     }
   }
 
-  // 6c. Link case request to patient and mark as converted
+  // ── 7. Mark request as converted + linked ────────────────────────────────
   await supabase.from('case_requests').update({
     patient_id: patientId,
     status: 'accepted',
     converted_at: new Date().toISOString(),
   } as any).eq('id', caseReq.id);
 
-  // 7. Create draft invoice from request_items (honors billing overrides on the case)
+  // ── 8. Single draft invoice with one line per item ───────────────────────
   let invoiceId: string | undefined;
-  if (requestItems.length > 0) {
-    // Pull discount/tax overrides set by user on the case-request right rail.
-    // Stored at dynamic_data.billing_overrides = { discount_pct, tax_pct }
-    const billingOverrides = ((caseReq.dynamic_data as Record<string, any> | undefined)?.billing_overrides) as
-      | { discount_pct?: number; tax_pct?: number }
-      | undefined;
+  if (workItems.some(w => w.rate > 0 || w.qty > 0)) {
+    const billingOverrides = (dyn.billing_overrides) as { discount_pct?: number; tax_pct?: number } | undefined;
     const orderDiscountPct = Math.max(0, Math.min(100, Number(billingOverrides?.discount_pct ?? 0)));
-    const orderTaxPct = Math.max(0, Math.min(100, Number(billingOverrides?.tax_pct ?? 18)));
+    const fallbackTaxPct = Math.max(0, Math.min(100, Number(billingOverrides?.tax_pct ?? 18)));
 
-    const lineItems = requestItems.map((item: any) => ({
-      description: item.request_type || 'Service',
-      hsn: '9993',
-      qty: item.qty || 1,
-      rate: item.rate || 0,
-      disc_pct: 0,
-      gst_pct: orderTaxPct,
-    }));
-    const subtotal = lineItems.reduce((s: number, li: any) => s + li.qty * li.rate, 0);
+    const lineItems = workItems.map((wi) => {
+      const spec = wi.preset ? getItemSpec(wi.preset) : null;
+      const taxPct = typeof spec?.billing.tax_pct === 'number' ? spec.billing.tax_pct : fallbackTaxPct;
+      return {
+        description: wi.name || 'Service',
+        hsn: '9993',
+        qty: wi.qty || 1,
+        rate: wi.rate || 0,
+        disc_pct: 0,
+        gst_pct: taxPct,
+        unit: wi.unit || spec?.billing.unit || 'unit',
+      };
+    });
+
+    const subtotal = lineItems.reduce((s, li) => s + li.qty * li.rate, 0);
     const discountAmt = subtotal * (orderDiscountPct / 100);
     const afterDiscount = subtotal - discountAmt;
-    const taxAmt = afterDiscount * (orderTaxPct / 100);
+    // Aggregate tax: per-line, weighted; for header use the request-level fallback.
+    const taxAmt = lineItems.reduce((s, li) => s + (li.qty * li.rate * (1 - orderDiscountPct / 100)) * (li.gst_pct / 100), 0);
     const totalAmount = afterDiscount + taxAmt;
 
-    // Use already-resolved CRM contacts from step 1
-
-    // Auto-populate CRM details with primary user email fallback
     let clientEmail = crm.client?.email || '';
     if (!clientEmail && crm.primaryUserId) {
       const { data: puProfile } = await supabase.from('profiles').select('email').eq('user_id', crm.primaryUserId).single();
       if (puProfile?.email) clientEmail = puProfile.email;
     }
-    let clientDetails: any = { name: crm.client?.name || caseReq.patient_name, email: clientEmail, address: crm.client?.address || '' };
-    let merchantDetails: any = { name: '', email: '', address: '', bank_details: '' };
-    let gstNumber = crm.client?.gstNumber || '';
-    let placeOfSupply = crm.client?.state || '';
+    const clientDetails: any = { name: crm.client?.name || caseReq.patient_name, email: clientEmail, address: crm.client?.address || '' };
+    const merchantDetails: any = crm.merchant
+      ? { name: crm.merchant.name || '', email: crm.merchant.email || '', address: crm.merchant.address || '', bank_details: '' }
+      : { name: '', email: '', address: '', bank_details: '' };
 
-    if (crm.merchant) {
-      merchantDetails = {
-        name: crm.merchant.name || '',
-        email: crm.merchant.email || '',
-        address: crm.merchant.address || '',
-        bank_details: '',
-      };
-    }
-
-    // Generate invoice number
     const { data: lastInv } = await supabase.from('invoices')
       .select('invoice_number')
       .like('invoice_number', `INV-${new Date().getFullYear()}-%`)
@@ -300,35 +329,53 @@ export async function convertCaseToProject(
     const { data: inv } = await supabase.from('invoices').insert({
       patient_name: caseReq.patient_name,
       patient_id: patientId,
-      phase_id: newPhase.id,
+      phase_id: phaseIds[0] || null,
       user_id: currentUserId,
       status: 'draft',
       amount_usd: totalAmount,
       items: lineItems as any,
-      merchant_details: merchantDetails as any,
-      client_details: clientDetails as any,
+      merchant_details: merchantDetails,
+      client_details: clientDetails,
       invoice_number: invoiceNumber,
       display_id: invoiceNumber,
       case_request_id: caseReq.id,
       balance_due: totalAmount,
       currency_local: 'INR',
       exchange_rate: 1,
-      gst_number: gstNumber || null,
-      place_of_supply: placeOfSupply || null,
+      gst_number: crm.client?.gstNumber || null,
+      place_of_supply: crm.client?.state || null,
       hsn_code: '9993',
       discount_data: { type: 'percent', value: orderDiscountPct } as any,
-      tax_data: { rate: orderTaxPct } as any,
+      tax_data: { rate: fallbackTaxPct } as any,
       primary_user_id: resolvedAssignments.primaryUserId,
       secondary_user_ids: resolvedAssignments.secondaryUserIds.length > 0 ? resolvedAssignments.secondaryUserIds as any : null,
     }).select('id').single();
     if (inv) invoiceId = inv.id;
+
+    // Write back invoice linkage to each item row
+    if (invoiceId) {
+      for (let i = 0; i < workItems.length; i++) {
+        const wi = workItems[i];
+        if (!wi.rowId) continue;
+        await supabase.from('case_request_items').update({
+          linked_invoice_id: invoiceId,
+          linked_invoice_line_idx: i,
+        } as any).eq('id', wi.rowId);
+      }
+    }
   }
 
-  // 8. Auto-create production job linked to case request and patient
-  const jobType = caseReq.request_type?.toLowerCase().includes('aligner') ? 'aligner'
-    : caseReq.request_type?.toLowerCase().includes('retainer') ? 'retainer'
-    : caseReq.request_type?.toLowerCase().includes('splint') ? 'splint'
-    : caseReq.request_type?.toLowerCase().includes('model') ? 'model'
+  // ── 9. Write back phase linkage to item rows ─────────────────────────────
+  for (const upd of itemLinkUpdates) {
+    await supabase.from('case_request_items').update({ linked_phase_id: upd.phaseId } as any).eq('id', upd.rowId);
+  }
+
+  // ── 10. Auto-create production job (single, covering all items) ──────────
+  const firstReqType = (workItems[0]?.name || caseReq.request_type || '').toLowerCase();
+  const jobType = firstReqType.includes('aligner') ? 'aligner'
+    : firstReqType.includes('retainer') ? 'retainer'
+    : firstReqType.includes('splint') ? 'splint'
+    : firstReqType.includes('model') ? 'model'
     : 'other';
 
   const { data: newJob } = await supabase.from('production_jobs').insert({
@@ -344,7 +391,6 @@ export async function convertCaseToProject(
     created_by: currentUserId,
   }).select('id').single();
 
-  // Auto-create initial production stages
   if (newJob) {
     const stages = ['scan_received', 'design', 'design_approval', 'printing', 'thermoforming', 'trimming', 'qc', 'packing', 'ready_dispatch'];
     await supabase.from('production_stages').insert(
@@ -354,9 +400,9 @@ export async function convertCaseToProject(
         stage_order: i,
         status: i === 0 ? 'in_progress' : 'pending',
         ...(i === 0 ? { started_at: new Date().toISOString() } : {}),
-      }))
+      })),
     );
   }
 
-  return { patientId: patientId!, phaseId: newPhase.id, planIds, invoiceId };
+  return { patientId: patientId!, phaseId: phaseIds[0] || '', planIds, invoiceId };
 }
