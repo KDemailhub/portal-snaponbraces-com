@@ -7,7 +7,7 @@ import {
   LayoutGrid, Columns3, FolderOpen, CreditCard, BarChart3,
   UserCog, Settings, Archive, History, FileText, Bell,
   User, LogOut, Factory, Truck, Package, Contact, DollarSign, Receipt,
-  Calendar, ClipboardList, Sparkles, Brain, Inbox
+  Calendar, ClipboardList, Sparkles, Brain, Inbox, Users
 } from 'lucide-react';
 import { Badge as BadgeUI } from '@/components/ui/badge';
 import { usePendingCaptureCount } from '@/hooks/useQuickCaptures';
@@ -60,6 +60,9 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
         <div className="space-y-0.5 mb-3">
           <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/')}>
             <LayoutGrid className="h-4 w-4 text-primary" /> Dashboard
+          </Button>
+          <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/dashboard')}>
+            <Users className="h-4 w-4 text-primary" /> Patients
           </Button>
           <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/command')}>
             <Sparkles className="h-4 w-4 text-primary" /> Command Center

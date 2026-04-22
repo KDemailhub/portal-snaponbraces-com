@@ -17,7 +17,7 @@ import ImpersonationBanner from "@/components/ImpersonationBanner";
 import ConnectionPill from "@/components/ConnectionPill";
 import ShortcutsOverlay from "@/components/ShortcutsOverlay";
 import RecentlyViewedStrip from "@/components/RecentlyViewedStrip";
-import QuickCaptureFAB from "@/components/quick-capture/QuickCaptureFAB";
+import FloatingDock from "@/components/FloatingDock";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import SessionGuard from "@/components/SessionGuard";
 import Layout from "@/components/Layout";
@@ -142,7 +142,7 @@ const App = () => (
                   <ConnectionPill />
                   <ShortcutsOverlay />
                   <RecentlyViewedStrip />
-                  <QuickCaptureFAB />
+                  <FloatingDock />
                   <Suspense fallback={<PageLoader />}>
                   <Routes>
                     <Route path="/auth" element={<Auth />} />
