@@ -59,16 +59,15 @@ const ARCH_OPTIONS: { value: 'upper' | 'lower' | 'both'; label: string }[] = [
 
 const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD', readOnly, onChange, onDuplicate, onRemove }) => {
   const spec = useMemo(() => getItemSpec(preset), [preset]);
-  // Build the visible tabs: filter to ones that have content (chart always counts; arch handled separately)
+  // Build the visible tabs. Chart is now global (one chart per case request),
+  // so we never render a per-item Chart tab — the toolbar at the top of the
+  // items section drives tooth-parameter mapping for whichever item is active.
   const visibleTabs = useMemo(() => {
-    const wanted = [...spec.param_tabs];
-    if (spec.requires_chart && !wanted.some((t) => t.toLowerCase() === 'chart')) wanted.push('chart');
+    const wanted = spec.param_tabs.filter((t) => t.toLowerCase() !== 'chart');
     if (!wanted.some((t) => t.toLowerCase() === 'attachments')) wanted.push('attachments');
-    // Strip tabs that have no fields (except chart/attachments which always render structural UI)
     return wanted.filter((t) => {
       const tk = t.toLowerCase();
-      if (tk === 'chart') return spec.requires_chart;
-      if (tk === 'attachments') return true; // attachments tab shows notes + per-item notes always
+      if (tk === 'attachments') return true;
       return getFieldsForTab(preset, t, wanted).length > 0;
     });
   }, [preset, spec]);
