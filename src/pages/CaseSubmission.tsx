@@ -422,7 +422,7 @@ export default function CaseSubmission() {
     patient_name: formData.patient_name,
     patient_age: formData.patient_age ? parseInt(formData.patient_age) : null,
     patient_sex: formData.patient_sex,
-    request_type: formData.request_type,
+    request_type: formData.request_type || (items[0]?.name ?? ''),
     request_name: formData.request_name,
     notes: formData.notes,
     clinic_name: formData.clinic_name,
@@ -430,11 +430,11 @@ export default function CaseSubmission() {
     lab_name: formData.lab_name,
     attachments: existingAttachments,
     patient_id: selectedPatientId,
-    request_items: selectedRequestTypes.map(rt => ({
-      request_type: rt.name, qty: rt.qty, rate: rt.fee, preset_id: rt.presetId,
+    // Legacy mirror for back-compat readers
+    request_items: items.map(it => ({
+      request_type: it.name, qty: it.qty, rate: it.rate, preset_id: it.presetId,
     })),
     dynamic_data: {
-      ...dynamicFormData,
       ...(Object.keys(unifiedToothChart).length > 0
         ? { tooth_chart_unified: unifiedToothChart }
         : {}),
