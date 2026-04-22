@@ -18,6 +18,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { toast } from 'sonner';
 import { Plus, Trash2, GripVertical, ChevronDown, HelpCircle, Mail, Eye, Send, Save } from 'lucide-react';
 import ToothChartSelector, { ToothSelection } from '@/components/ToothChartSelector';
+import ItemSpecEditor from '@/components/preset/ItemSpecEditor';
 
 interface PresetField {
   id: string;
@@ -43,6 +44,8 @@ interface PresetRecord {
   discount_value?: number;
   tax_rate?: number;
   fields?: PresetField[];
+  applies_to?: any;
+  subcategory?: string;
 }
 
 interface EmailTemplate {
@@ -137,6 +140,7 @@ export default function PresetForms() {
   const [editLinkWo, setEditLinkWo] = useState('');
   const [editLinkPlan, setEditLinkPlan] = useState('');
   const [editingPresetId, setEditingPresetId] = useState<string | null>(null);
+  const [specEditorPreset, setSpecEditorPreset] = useState<PresetRecord | null>(null);
 
   // New preset form state
   const [newName, setNewName] = useState('');
@@ -1173,6 +1177,11 @@ export default function PresetForms() {
                             {isEditingThis ? 'Cancel' : '🔗 Links'}
                           </Button>
                         )}
+                        {activeTab === 'request_type' && (
+                          <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setSpecEditorPreset(p)}>
+                            ⚙ Spec
+                          </Button>
+                        )}
                         <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => loadPresetForEdit(p)}>
                           ✏️ Edit
                         </Button>
@@ -1232,6 +1241,24 @@ export default function PresetForms() {
           </div>
         )}
       </main>
+
+      {specEditorPreset && (
+        <ItemSpecEditor
+          open={!!specEditorPreset}
+          onOpenChange={(o) => { if (!o) setSpecEditorPreset(null); }}
+          presetId={specEditorPreset.id}
+          presetName={specEditorPreset.name}
+          initialAppliesTo={specEditorPreset.applies_to}
+          initialUnit={specEditorPreset.unit || null}
+          initialTaxRate={specEditorPreset.tax_rate ?? null}
+          planPresets={presets.filter(p => p.category === 'plan_preset').map(p => ({ id: p.id, name: p.name }))}
+          onSaved={() => {
+            supabase.from('presets').select('*').order('name').then(({ data }) => {
+              setPresets((data || []).map((d: any) => ({ ...d, fields: (d.fields as any as PresetField[]) || [] })));
+            });
+          }}
+        />
+      )}
     </div>
   );
 }
