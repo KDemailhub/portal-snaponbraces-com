@@ -1173,7 +1173,14 @@ export default function CaseSubmission() {
             {/* Service Picker — chip-card grid grouped by subcategory */}
             {!isViewMode && (
               <div className="space-y-2">
-                <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Select Services</Label>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Select Services</Label>
+                  <CaseTemplatePicker
+                    presets={presets}
+                    onApply={applyCaseTemplate}
+                    disabled={isViewMode}
+                  />
+                </div>
                 <ServicePickerGrid
                   presets={presets}
                   selected={selectedRequestTypes}
