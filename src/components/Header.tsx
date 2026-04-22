@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LogOut, User, Search } from 'lucide-react';
+import { LogOut, User, Search, MoreHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import SnaponLogo from '@/components/SnaponLogo';
 import { useAuth } from '@/hooks/useAuth';
 import ThemeToggle from '@/components/ThemeToggle';
@@ -120,6 +121,27 @@ export default function Header({ title, children, leftActions }: HeaderProps) {
           <Button variant="ghost" size="icon" onClick={signOut} title="Sign out" className="hidden sm:inline-flex">
             <LogOut className="w-4 h-4" />
           </Button>
+          {/* Mobile overflow — collapses theme/role/sign-out under sm */}
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="ghost" size="icon" className="sm:hidden" title="More">
+                <MoreHorizontal className="w-4 h-4" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-56 p-2 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-muted-foreground">Theme</span>
+                <ThemeToggle />
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-muted-foreground">Role</span>
+                <RoleSwitcher />
+              </div>
+              <Button variant="outline" size="sm" className="w-full justify-start gap-2" onClick={signOut}>
+                <LogOut className="w-3.5 h-3.5" /> Sign out
+              </Button>
+            </PopoverContent>
+          </Popover>
         </div>
       </div>
     </header>

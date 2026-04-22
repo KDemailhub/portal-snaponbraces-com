@@ -919,6 +919,9 @@ export default function CaseSubmission() {
             </CardContent>
           </Card>
 
+          {/* Services & Parameters — structured per-item view */}
+          <SubmittedItemsCard items={submittedItems} patientId={caseData.patient_id} currency="USD" />
+
           {/* Attachments */}
           {allAttachments.length > 0 && (
             <Card>
