@@ -497,6 +497,87 @@ export type Database = {
           },
         ]
       }
+      case_request_items: {
+        Row: {
+          arch_scope: string | null
+          attachments: Json
+          case_request_id: string
+          created_at: string
+          id: string
+          item_code: string | null
+          item_name: string
+          linked_invoice_id: string | null
+          linked_invoice_line_idx: number | null
+          linked_phase_id: string | null
+          notes: string | null
+          parameters: Json
+          preset_id: string | null
+          qty: number
+          rate: number
+          sort_order: number
+          tooth_selection: Json
+          unit: string | null
+          updated_at: string
+        }
+        Insert: {
+          arch_scope?: string | null
+          attachments?: Json
+          case_request_id: string
+          created_at?: string
+          id?: string
+          item_code?: string | null
+          item_name: string
+          linked_invoice_id?: string | null
+          linked_invoice_line_idx?: number | null
+          linked_phase_id?: string | null
+          notes?: string | null
+          parameters?: Json
+          preset_id?: string | null
+          qty?: number
+          rate?: number
+          sort_order?: number
+          tooth_selection?: Json
+          unit?: string | null
+          updated_at?: string
+        }
+        Update: {
+          arch_scope?: string | null
+          attachments?: Json
+          case_request_id?: string
+          created_at?: string
+          id?: string
+          item_code?: string | null
+          item_name?: string
+          linked_invoice_id?: string | null
+          linked_invoice_line_idx?: number | null
+          linked_phase_id?: string | null
+          notes?: string | null
+          parameters?: Json
+          preset_id?: string | null
+          qty?: number
+          rate?: number
+          sort_order?: number
+          tooth_selection?: Json
+          unit?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "case_request_items_case_request_id_fkey"
+            columns: ["case_request_id"]
+            isOneToOne: false
+            referencedRelation: "case_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "case_request_items_preset_id_fkey"
+            columns: ["preset_id"]
+            isOneToOne: false
+            referencedRelation: "presets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       case_requests: {
         Row: {
           attachments: Json | null
@@ -1164,6 +1245,7 @@ export type Database = {
           amount_usd: number
           balance_due: number | null
           case_request_id: string | null
+          case_request_item_id: string | null
           client_details: Json | null
           created_at: string
           currency_local: string | null
@@ -1198,6 +1280,7 @@ export type Database = {
           amount_usd?: number
           balance_due?: number | null
           case_request_id?: string | null
+          case_request_item_id?: string | null
           client_details?: Json | null
           created_at?: string
           currency_local?: string | null
@@ -1232,6 +1315,7 @@ export type Database = {
           amount_usd?: number
           balance_due?: number | null
           case_request_id?: string | null
+          case_request_item_id?: string | null
           client_details?: Json | null
           created_at?: string
           currency_local?: string | null
@@ -1606,6 +1690,7 @@ export type Database = {
       }
       phases: {
         Row: {
+          case_request_item_id: string | null
           created_at: string
           id: string
           is_deleted: boolean | null
@@ -1617,6 +1702,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          case_request_item_id?: string | null
           created_at?: string
           id?: string
           is_deleted?: boolean | null
@@ -1628,6 +1714,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          case_request_item_id?: string | null
           created_at?: string
           id?: string
           is_deleted?: boolean | null
