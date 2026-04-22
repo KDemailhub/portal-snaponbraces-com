@@ -28,10 +28,21 @@ import { toast } from 'sonner';
 import type { QuickCapture } from '@/hooks/useQuickCaptures';
 import { useNavigate } from 'react-router-dom';
 
+/** Ad-hoc payload (e.g. teeth picked in ToothChartSelector outside the inbox). */
+export interface AdHocCapturePayload {
+  teeth?: string[];
+  body_text?: string;
+  labels?: string[];
+  suggested_patient_id?: string | null;
+}
+
 interface AttachToDialogProps {
   open: boolean;
   onOpenChange: (v: boolean) => void;
-  captures: QuickCapture[]; // 1+ rows
+  /** Existing capture rows from the inbox. Provide either this OR adHoc. */
+  captures?: QuickCapture[];
+  /** Ad-hoc one-shot payload (no row in quick_captures yet); skips status flip. */
+  adHoc?: AdHocCapturePayload;
   onAttached: () => void;
 }
 
@@ -50,12 +61,41 @@ interface PlanRow { id: string; plan_name: string }
 interface PhaseRow { id: string; phase_name: string }
 interface InvoiceRow { id: string; invoice_number: string | null; display_id: string | null }
 
-export default function AttachToDialog({ open, onOpenChange, captures, onAttached }: AttachToDialogProps) {
+export default function AttachToDialog({ open, onOpenChange, captures: capturesProp, adHoc, onAttached }: AttachToDialogProps) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [patientQuery, setPatientQuery] = useState('');
   const [hits, setHits] = useState<PatientHit[]>([]);
   const [busy, setBusy] = useState(false);
+
+  // Synthesize a virtual capture row for ad-hoc payloads so the rest of the
+  // flow (suggestions, finding aggregation, etc.) works unchanged.
+  const captures = useMemo<QuickCapture[]>(() => {
+    if (capturesProp && capturesProp.length) return capturesProp;
+    if (!adHoc) return [];
+    const teethSel = adHoc.teeth?.length
+      ? [{ id: 'adhoc', teeth: adHoc.teeth, workType: 'Note', notes: '' }]
+      : [];
+    return [{
+      id: 'adhoc',
+      user_id: user?.id ?? '',
+      body_text: adHoc.body_text ?? null,
+      teeth: teethSel,
+      captured_at: null,
+      suggested_patient_id: adHoc.suggested_patient_id ?? null,
+      labels: adHoc.labels ?? [],
+      status: 'pending',
+      attached_to: null,
+      is_deleted: false,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      event_name: null,
+      event_group_id: null,
+      quick_capture_attachments: [],
+    }];
+  }, [capturesProp, adHoc, user?.id]);
+
+  const isAdHoc = !capturesProp || capturesProp.length === 0;
 
   // Suggested patient = the one shared by all captures (or the first one set)
   const suggestedPatientId = useMemo(() => {
