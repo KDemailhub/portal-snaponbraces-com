@@ -1165,6 +1165,25 @@ export default function CaseSubmission() {
               </div>
             )}
 
+            {/* Unified Tooth Chart — single Palmer chart with clinical flag toolbar */}
+            <Card className="border-primary/20 bg-primary/5">
+              <CardContent className="p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    🦷 Tooth Chart — Clinical Flags
+                  </Label>
+                  <span className="text-[10px] text-muted-foreground hidden sm:inline">
+                    Pick teeth → choose a flag → Apply. Flags sync to findings on conversion.
+                  </span>
+                </div>
+                <UnifiedToothChart
+                  value={unifiedToothChart}
+                  onChange={setUnifiedToothChart}
+                  readOnly={isViewMode}
+                />
+              </CardContent>
+            </Card>
+
             {/* Request Items (qty + billing) */}
             <Card className="border-border/50">
               <CardContent className="p-4 space-y-3">
