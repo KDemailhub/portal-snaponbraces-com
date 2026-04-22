@@ -14,6 +14,7 @@ import { CaseRequest } from '@/types';
 import { prefetchPatient } from '@/lib/prefetch';
 import { supabase } from '@/integrations/supabase/client';
 import { checkAccess, getUserAssignments } from '@/lib/access-control';
+import { usePendingCaptureCount } from '@/hooks/useQuickCaptures';
 
 interface SidebarProps {
   onClose?: () => void;
