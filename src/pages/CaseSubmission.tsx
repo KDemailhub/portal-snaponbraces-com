@@ -25,6 +25,7 @@ import FilePreviewModal from '@/components/FilePreviewModal';
 import ToothChartSelector, { ToothSelection } from '@/components/ToothChartSelector';
 import ServicePickerGrid from '@/components/case-submission/ServicePickerGrid';
 import OrderSummaryRail from '@/components/case-submission/OrderSummaryRail';
+import UnifiedToothChart, { ToothChartMap } from '@/components/case-submission/UnifiedToothChart';
 import { convertCaseToProject } from '@/lib/case-conversion';
 import { resolveCrmContacts } from '@/lib/crm-resolve';
 import { mergeUserIds, parseAssignmentSelection } from '@/lib/case-assignment';
