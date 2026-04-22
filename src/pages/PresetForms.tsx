@@ -18,6 +18,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { toast } from 'sonner';
 import { Plus, Trash2, GripVertical, ChevronDown, HelpCircle, Mail, Eye, Send, Save } from 'lucide-react';
 import ToothChartSelector, { ToothSelection } from '@/components/ToothChartSelector';
+import ItemSpecEditor from '@/components/preset/ItemSpecEditor';
 
 interface PresetField {
   id: string;
@@ -43,6 +44,8 @@ interface PresetRecord {
   discount_value?: number;
   tax_rate?: number;
   fields?: PresetField[];
+  applies_to?: any;
+  subcategory?: string;
 }
 
 interface EmailTemplate {
