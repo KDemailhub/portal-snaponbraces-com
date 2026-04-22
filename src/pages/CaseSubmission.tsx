@@ -590,12 +590,14 @@ export default function CaseSubmission() {
       };
 
       let saveError: any = null;
-      if (id) {
-        const { error } = await supabase.from('case_requests').update(payload).eq('id', id);
+      let savedCaseId: string | null = id || autosaveCaseId || null;
+      if (savedCaseId) {
+        const { error } = await supabase.from('case_requests').update(payload).eq('id', savedCaseId);
         saveError = error;
       } else {
-        const { error } = await supabase.from('case_requests').insert(payload);
+        const { data: inserted, error } = await supabase.from('case_requests').insert(payload).select('id').single();
         saveError = error;
+        if (inserted?.id) savedCaseId = inserted.id;
       }
 
       if (saveError) {
@@ -603,6 +605,36 @@ export default function CaseSubmission() {
         console.error('Save error:', saveError);
         setIsSubmitting(false);
         return;
+      }
+
+      // Persist structured items to case_request_items (replace-all strategy).
+      // Drives downstream conversion (1 item → 1 phase → 1 plan → 1 invoice line).
+      if (savedCaseId) {
+        await supabase.from('case_request_items').delete().eq('case_request_id', savedCaseId);
+        if (items.length > 0) {
+          const itemRows = items.map((it, idx) => ({
+            case_request_id: savedCaseId!,
+            preset_id: it.presetId || null,
+            item_code: it.itemCode || null,
+            item_name: it.name,
+            qty: it.qty,
+            unit: it.unit || null,
+            rate: it.rate,
+            arch_scope: it.archScope || null,
+            tooth_selection: (it.toothSelection || []) as any,
+            parameters: (it.parameters || {}) as any,
+            attachments: [] as any,
+            notes: it.notes || null,
+            sort_order: it.sortOrder ?? idx,
+          }));
+          const { error: itemsError } = await supabase.from('case_request_items').insert(itemRows);
+          if (itemsError) {
+            console.error('Item save error:', itemsError);
+            toast.error('Failed to save case items');
+            setIsSubmitting(false);
+            return;
+          }
+        }
       }
 
       if (isSubmitted) {
