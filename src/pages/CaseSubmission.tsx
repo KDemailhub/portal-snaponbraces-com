@@ -237,6 +237,22 @@ export default function CaseSubmission() {
         // Load structured items from case_request_items (preferred) with legacy fallback
         supabase.from('case_request_items').select('*').eq('case_request_id', id).order('sort_order').then(({ data: rows }) => {
           if (rows && rows.length > 0) {
+            setSubmittedItems(rows.map((r: any) => ({
+              id: r.id,
+              preset_id: r.preset_id,
+              item_code: r.item_code,
+              item_name: r.item_name,
+              qty: Number(r.qty) || 0,
+              unit: r.unit,
+              rate: Number(r.rate) || 0,
+              arch_scope: r.arch_scope,
+              tooth_selection: Array.isArray(r.tooth_selection) ? r.tooth_selection.map(String) : [],
+              parameters: (r.parameters && typeof r.parameters === 'object') ? r.parameters : {},
+              notes: r.notes,
+              sort_order: r.sort_order ?? 0,
+              linked_phase_id: r.linked_phase_id,
+              linked_invoice_id: r.linked_invoice_id,
+            })));
             const loaded: CaseItemDraft[] = rows.map((r: any, idx: number) => ({
               id: `it-${itemIdCounter.current++}-${r.id}`,
               presetId: r.preset_id || '',
