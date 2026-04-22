@@ -241,18 +241,30 @@ export async function convertCaseToProject(
     converted_at: new Date().toISOString(),
   } as any).eq('id', caseReq.id);
 
-  // 7. Create draft invoice from request_items
+  // 7. Create draft invoice from request_items (honors billing overrides on the case)
   let invoiceId: string | undefined;
   if (requestItems.length > 0) {
+    // Pull discount/tax overrides set by user on the case-request right rail.
+    // Stored at dynamic_data.billing_overrides = { discount_pct, tax_pct }
+    const billingOverrides = ((caseReq.dynamic_data as Record<string, any> | undefined)?.billing_overrides) as
+      | { discount_pct?: number; tax_pct?: number }
+      | undefined;
+    const orderDiscountPct = Math.max(0, Math.min(100, Number(billingOverrides?.discount_pct ?? 0)));
+    const orderTaxPct = Math.max(0, Math.min(100, Number(billingOverrides?.tax_pct ?? 18)));
+
     const lineItems = requestItems.map((item: any) => ({
       description: item.request_type || 'Service',
       hsn: '9993',
       qty: item.qty || 1,
       rate: item.rate || 0,
       disc_pct: 0,
-      gst_pct: 18,
+      gst_pct: orderTaxPct,
     }));
-    const totalAmount = lineItems.reduce((s: number, li: any) => s + li.qty * li.rate, 0);
+    const subtotal = lineItems.reduce((s: number, li: any) => s + li.qty * li.rate, 0);
+    const discountAmt = subtotal * (orderDiscountPct / 100);
+    const afterDiscount = subtotal - discountAmt;
+    const taxAmt = afterDiscount * (orderTaxPct / 100);
+    const totalAmount = afterDiscount + taxAmt;
 
     // Use already-resolved CRM contacts from step 1
 
@@ -304,6 +316,8 @@ export async function convertCaseToProject(
       gst_number: gstNumber || null,
       place_of_supply: placeOfSupply || null,
       hsn_code: '9993',
+      discount_data: { type: 'percent', value: orderDiscountPct } as any,
+      tax_data: { rate: orderTaxPct } as any,
       primary_user_id: resolvedAssignments.primaryUserId,
       secondary_user_ids: resolvedAssignments.secondaryUserIds.length > 0 ? resolvedAssignments.secondaryUserIds as any : null,
     }).select('id').single();

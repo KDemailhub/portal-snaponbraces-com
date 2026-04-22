@@ -26,6 +26,7 @@ import ToothChartSelector, { ToothSelection } from '@/components/ToothChartSelec
 import ServicePickerGrid from '@/components/case-submission/ServicePickerGrid';
 import OrderSummaryRail from '@/components/case-submission/OrderSummaryRail';
 import UnifiedToothChart, { ToothChartMap } from '@/components/case-submission/UnifiedToothChart';
+import CaseTemplatePicker, { TemplateApply } from '@/components/case-submission/CaseTemplatePicker';
 import { convertCaseToProject } from '@/lib/case-conversion';
 import { resolveCrmContacts } from '@/lib/crm-resolve';
 import { mergeUserIds, parseAssignmentSelection } from '@/lib/case-assignment';
@@ -133,6 +134,24 @@ export default function CaseSubmission() {
   /** Patch a selected request item (qty / fee / name) by id. */
   const patchSelectedItem = (itemId: string, patch: Partial<{ qty: number; fee: number; name: string; presetId: string }>) => {
     setSelectedRequestTypes(prev => prev.map(r => r.id === itemId ? { ...r, ...patch } : r));
+  };
+
+  /**
+   * Hydrate the form from a case template (plan_preset.applies_to.is_template).
+   * Adds resolved services to selectedRequestTypes (avoiding duplicates by presetId)
+   * and applies billing overrides if the manifest provides them.
+   */
+  const applyCaseTemplate = (applied: TemplateApply) => {
+    setSelectedRequestTypes(prev => {
+      const existingPresetIds = new Set(prev.map(r => r.presetId).filter(Boolean));
+      const additions = applied.services
+        .filter(s => !existingPresetIds.has(s.presetId))
+        .map(s => createRequestTypeItem(s.name, s.presetId, s.qty, s.fee));
+      return [...prev, ...additions];
+    });
+    if (typeof applied.discountPct === 'number') setBillingDiscountPct(applied.discountPct);
+    if (typeof applied.taxPct === 'number') setBillingTaxPct(applied.taxPct);
+    toast.success(`Loaded "${applied.templateName}" — ${applied.services.length} service(s) added`);
   };
 
   // Effect 1: Load presets and settings entities (run ONCE on mount)
@@ -1154,7 +1173,14 @@ export default function CaseSubmission() {
             {/* Service Picker — chip-card grid grouped by subcategory */}
             {!isViewMode && (
               <div className="space-y-2">
-                <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Select Services</Label>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Select Services</Label>
+                  <CaseTemplatePicker
+                    presets={presets}
+                    onApply={applyCaseTemplate}
+                    disabled={isViewMode}
+                  />
+                </div>
                 <ServicePickerGrid
                   presets={presets}
                   selected={selectedRequestTypes}
