@@ -150,21 +150,65 @@ export default function AgentIngest() {
           </Button>
         </CardHeader>
         <CardContent>
-          {(docs.data ?? []).length === 0 && <p className="text-sm text-muted-foreground">Nothing yet.</p>}
+          {(docs.data ?? []).length === 0 && <p className="text-sm text-muted-foreground">Nothing yet — ingest a manual, protocol or note above to start your brain.</p>}
           <div className="space-y-2">
-            {(docs.data ?? []).map((d: any) => (
-              <div key={d.id} className="flex items-start justify-between gap-2 border rounded-md p-2">
-                <div className="min-w-0">
-                  <p className="text-sm font-medium truncate">{d.title ?? 'Untitled'}</p>
-                  <p className="text-xs text-muted-foreground truncate">{d.summary ?? '—'}</p>
-                  <p className="text-[11px] text-muted-foreground">{new Date(d.created_at).toLocaleString()}</p>
+            {(docs.data ?? []).map((d: any) => {
+              const isEditing = editingId === d.id;
+              return (
+                <div key={d.id} className="border rounded-md p-2 space-y-2">
+                  {isEditing ? (
+                    <div className="space-y-2">
+                      <Input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} placeholder="Title" />
+                      <Textarea value={editSummary} onChange={(e) => setEditSummary(e.target.value)} placeholder="Summary" rows={3} />
+                      <div className="flex gap-2 justify-end">
+                        <Button size="sm" variant="ghost" onClick={() => setEditingId(null)}><X className="h-3.5 w-3.5 mr-1" />Cancel</Button>
+                        <Button size="sm" onClick={saveEdit}><Check className="h-3.5 w-3.5 mr-1" />Save</Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium truncate">{d.title ?? 'Untitled'}</p>
+                        <p className="text-xs text-muted-foreground line-clamp-2">{d.summary ?? '—'}</p>
+                        <p className="text-[11px] text-muted-foreground mt-1">{new Date(d.created_at).toLocaleString()} · {d.source_type}</p>
+                      </div>
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        <Badge variant={d.status === 'ready' ? 'secondary' : d.status === 'processing' ? 'outline' : 'destructive'}>{d.status}</Badge>
+                        <div className="flex gap-1">
+                          <Button size="icon" variant="ghost" className="h-7 w-7" title="Edit title/summary" onClick={() => startEdit(d)}>
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button size="icon" variant="ghost" className="h-7 w-7" title="Re-ingest (re-chunk)" onClick={() => reIngest(d)}>
+                            <RefreshCw className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive hover:text-destructive" title="Delete" onClick={() => setDeleteId(d.id)}>
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
-                <Badge variant={d.status === 'ready' ? 'secondary' : d.status === 'processing' ? 'outline' : 'destructive'}>{d.status}</Badge>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </CardContent>
       </Card>
+
+      <AlertDialog open={!!deleteId} onOpenChange={(o) => !o && setDeleteId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete from the brain?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes the document, its chunks and tags. The brain will no longer cite it. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
