@@ -1,132 +1,191 @@
 
 
-## Three fixes + one new feature
+## Restore patients grid + floating dock + full-app audit (with KB management & AI surface map)
 
-### Part 1 — Why "Command Center disabled" & navigation feels dead (root cause)
+This work is split into **(A) immediate UX restoration** and **(B) a structured 13-pass audit**. Each pass is concrete, files are named, and nothing is hand-waved. After all passes are green, we connect the email domain.
 
-The `app_feature_flags` table is **empty in the database**. The code reads each flag (`command_hub`, `command_center`, `knowledge_engine`) and treats "missing row" as `false` → so:
-- `/command` shows the "disabled" card,
-- `CommandHub` falls through to `CommandCenter` (also disabled),
-- `/agent/ingest` (Knowledge Engine) shows its "disabled" card,
-- the navigation pane in the Hub is rendered but most actions silently no-op.
+---
 
-There is **no admin UI** to toggle flags today, so even an admin can't enable them from the app.
+## Part A — Immediate UX restoration
 
-**Fix:**
-1. Seed the three flags as `enabled = true` (database insert): `command_hub`, `command_center`, `knowledge_engine`.
-2. Add a small **Feature Flags** card in `Settings` (admin-only) listing all rows from `app_feature_flags` with a switch per flag — calls `update` on the row and `refreshFlags()` to bust the in-memory cache. So future flags are toggle-able without DB access.
-3. After enable, the Hub becomes the active landing surface for every non-patient role; admins and users both see the same intent bar + chips + widget stack (RBAC continues to gate which chips/modules appear, exactly as designed).
+### A1. Bring back the patients grid as a first-class destination
+Today the Sidebar "Cases" entry only opens a slide-out pane; the rich grid in `Dashboard.tsx` (filters, group-by, doctor/clinic/lab chips, archive toggle) is reachable only at `/dashboard`.
 
-### Part 2 — Knowledge Engine made functional
+- Add **"Patients"** entry in Sidebar core links → routes to `/dashboard`.
+- Same entry in `MoreDrawer` (mobile) and `BottomNav` (mobile primary tab).
+- Keep the slide-out pane as a *secondary* "Quick browse" chevron next to "Patients" — no behaviour removal.
+- Hidden for `isPatient` role.
 
-Currently the brain has **0 documents and 0 chunks**, so every query returns "No matching context".
+Files: `Sidebar.tsx`, `BottomNav.tsx`, `MoreDrawer.tsx`.
 
-**Fix in two parts:**
-- **Surface it for everyone (read), admin-only ingest** (already correct): keep `/agent/ingest` admin-only, but expose **"Ask the Knowledge Engine"** widget on the Hub for all staff roles (already wired in `BrainQueryWidget` / `CommandCenter`).
-- **Empty-state UX**: when `kb-query` returns `{ empty: true }`, show a friendly inline panel with a one-click "Open ingestion" link (admins) or "Ask an admin to upload knowledge" (others) — replaces the silent "No information found." string.
-- **Quick seed path**: in the new Settings flag panel, add an "Ingest sample SOPs" button (admin only) that posts a few starter notes via `kb-ingest` so the engine isn't empty on first use. (Optional — only runs when admin clicks.)
+### A2. Consolidate floating tools into one bottom-right dock
+Today `QuickCaptureFAB` is bottom-left and `MiniHubPill` is bottom-right — two islands fighting for space on mobile.
 
-### Part 3 — Sidebar / browse-all-cases on `/`
+New `FloatingDock.tsx` (bottom-right, vertical stack):
+1. Quick Find pill (existing `MiniHubPill`)
+2. Quick Capture "+"
+3. Inbox badge (only when `count > 0`)
+4. Command Center shortcut (small icon button → `/command`)
 
-You can press `/` to focus the intent bar but can't see the full list of cases from the Hub. The **Sidebar already exists** with "Cases" and the patient browser, but on the Hub (`/`) the layout hides it for non-mobile in some renders. Confirm via `Layout.tsx` → ensure the Sidebar mounts on `/` for staff (it does today, but the Hub page wraps itself in a fullscreen gradient that visually competes). Add a small **"Browse all cases →"** link in the Hub header that opens the existing Sidebar **Projects pane** (sets `projectsPaneOpen=true`) so users have an obvious entry point without learning the keyboard shortcut.
+- Mobile: sits at `bottom-20` so it never overlaps `BottomNav`.
+- Desktop: `bottom-4 right-4`.
+- Remove standalone mounts of `QuickCaptureFAB` and `MiniHubPill` from `App.tsx`/`Layout.tsx`; mount them inside the dock only.
 
-### Part 4 — New feature: **Quick Capture Inbox** (the "data dump" you described)
+Files: new `src/components/FloatingDock.tsx`; edits to `App.tsx`, `Layout.tsx`, delete bottom-left placement of `QuickCaptureFAB`.
 
-A per-user scratch area to dump fragments now and triage to the right place later. Mobile-first, admin-supervisable, fully RBAC.
+### A3. Sidebar consistency
+Every Sidebar entry navigates to a real page (no entries that only open panels). Slide-out panes become opt-in chevrons.
 
-#### Capture shape
-Each capture row holds **any combination** of:
-- Free text note
-- Teeth notations (reusing existing `ToothChartSelector` with `ToothSelection[]`)
-- Media attachments (images/audio/video/files via existing `case-files` bucket)
-- Optional date/time tag
-- Optional patient hint (typeahead; not required — captures can be unassigned)
-- Free-form labels (chips)
+---
 
-Status lifecycle: `pending` → `attached` (auto when assigned somewhere) → `archived` (manual) → `is_deleted` (soft).
+## Part B — 13-pass full-app audit
 
-#### Where it can be attached (one click from a capture row)
-- New Project / Case Request (prefills patient, attaches media)
-- Existing Patient → Asset (with tags)
-- Plan section (image/video/audio/notes)
-- Phase note / Procedure execution finding
-- Clinical Finding (uses tooth notations directly)
-- Communication / Plan comment
+Each pass is a focused review-and-fix cycle. I will execute them in order so we can verify between passes.
 
-The "attach" action **moves** the media references and copies the text into the destination, then flips the capture's status to `attached` with a back-link (`attached_to: { type, id }`). Originals stay in `case-files` for audit.
+### Pass 1 — RBAC & route guards
+- Walk every `<Route>` in `App.tsx`; cross-check `allowedRoles` against `useRole.tsx` (admin, user, lab, clinic, doctor, production, coordinator, dispatch, designer, customer_agent, accounts, sales, patient).
+- Verify Sidebar `show` flags match route guards (no "visible but blocked" entries).
+- Confirm `useUserScope` filtering is applied on every list page (Patients, Billing, Production, Assets, CRM, Appointments).
+- Audit `ProtectedRoute moduleAccess` map vs actual write actions on each page.
 
-#### Database (new tables)
-- `quick_captures(id, user_id, body_text, teeth jsonb, captured_at, suggested_patient_id, labels text[], status text, attached_to jsonb, created_at, updated_at, is_deleted)`
-- `quick_capture_attachments(id, capture_id, file_url, file_name, file_type, file_size, created_at)`
+### Pass 2 — Team Management & Roles mapping
+- Confirm `TeamManagement.tsx` lists all 14 roles with descriptions.
+- Verify `user_assignments` persistence for clinic/lab/company/doctor/patient.
+- Verify "Primary user" toggle persists `is_primary` and shows on case ownership badges.
+- Add missing role chips (designer, customer_agent, accounts, sales) wherever the role list appears.
 
-Indexes: `(user_id, status, created_at desc)`, `(suggested_patient_id)`.
+### Pass 3 — Presets coverage + admin management everywhere
+- Inventory `PresetForms.tsx` against `tag-presets.ts`: 14 tag presets, plan presets, work-order presets, request types, expense items, vendors, notification templates.
+- Add **"Reseed defaults"** button (admin) that idempotently inserts any missing standard preset.
+- Audit every settings-like surface for **edit/delete affordances for admin** (you flagged this): presets, templates, feature flags, feature catalogue, user assignments, KB documents (see Pass 12).
 
-#### RLS
-- `SELECT/INSERT/UPDATE/DELETE` allowed where `user_id = auth.uid()`.
-- Admin can `SELECT/UPDATE/DELETE` everyone's rows (`has_role(auth.uid(), 'admin')`).
-- Attachments inherit access via `EXISTS (capture)` policy.
+### Pass 4 — Quick Capture → attach mapping
+- Verify `AttachToDialog` destinations cover: Patient asset, Plan section, Phase note, Procedure finding, Clinical Finding, Communication thread, Invoice attachment, New Case Request.
+- Add "Attach from inbox" buttons in `PlanEditor`, `CaseSubmission`, `PatientDetail` upload zones.
+- After attach: set `attached_to` JSON, flip status to `attached`, write `audit_logs` row.
+- Surface archived/deleted captures in `AdminArchives` "Captures" tab with restore.
 
-#### UI surfaces
-- **Floating Capture button** (mobile FAB / desktop pill) on every page except `/auth`, `/kiosk`, public share routes — opens a sheet with the form (text, ToothChart, media uploader, date/time, optional patient picker, labels). Voice dictation reuses `useVoiceIntent` for the text field.
-- **Inbox page** at `/inbox`:
-  - Card list of pending captures (latest first), filterable by label / has-media / date / has-teeth.
-  - Per-card actions: **Edit**, **Attach to…** (modal with destination chooser + smart suggestions based on patient hint and labels), **Archive**, **Delete** (soft).
-  - Bulk select to attach the same destination.
-- **Admin "All users' inbox"** at `/inbox/all`:
-  - Live-search filter by user (typeahead from `profiles`), status filter, label filter, date range.
-  - Same edit/delete/attach actions on any user's row.
-  - Aggregate counts ("12 pending across 4 users").
-- **Sidebar entry**: new "Quick Capture" item under the user section with a numeric badge (count of own pending captures); admins additionally see "Inbox – all users" under admin section.
-- **Allied module touchpoints**:
-  - In Plan Editor, Case Submission, Patient workbench → an **"Attach from inbox"** button next to existing upload controls; opens the user's pending captures filtered to relevant media type.
-  - **Archives page** gains a "Captures" tab listing `archived` + `is_deleted = true` captures with restore.
+### Pass 5 — Context chips & relational navigation
+- Confirm `ContextChips` renders for each role from `getRoleChips`.
+- Confirm `useRelationalNav` opens drawer for: patient ↔ invoice ↔ plan ↔ phase ↔ production job ↔ asset ↔ case-request ↔ aligner treatment ↔ appointment ↔ consent.
+- Verify badge clicks on Billing / Production / Assets / Appointments / CRM all open the drawer.
+- Add missing badges on Receipts list and Expenses list (per relational-links memory).
 
-#### Smart suggestions (deterministic — no AI hallucination)
-When user clicks "Attach to…", we compute candidate targets:
-- If `suggested_patient_id` set → suggest that patient's most-recent open phase, draft case request, or active plan.
-- If labels include `xray`, `intraoral`, `stl`, etc. → suggest matching plan section types.
-- If teeth notations present → suggest "Create Clinical Finding".
-Suggestions appear as the top 3 chips above the full destination picker.
+### Pass 6 — Activity logs & audit completeness
+- Walk every mutation site (create/update/delete/archive/restore/sign/approve/publish/dispatch/pay) and confirm it calls `log_state_change` or `audit.log()`.
+- Add missing log calls for: consent sign, plan approve/reject, dispatch handoff, inventory adjustments, preset edits, feature-flag toggles, capture attach, KB ingest/delete.
+- Confirm `auto_archive_audit_logs` trigger is **attached** to `audit_logs` (function exists; trigger is missing).
 
-#### Performance & responsiveness
-- All capture queries scoped by `user_id` with index → O(log n).
-- Mobile-first sheet (`Drawer` on `<md`, `Dialog` on ≥`md`).
-- Attachments upload directly to `case-files` (existing bucket) using stable storage paths; the Inbox card uses a thumbnail strip with lazy-loaded `<img loading="lazy">`.
-- React Query caches captures with `staleTime: 30s` + realtime channel `quick_captures:${user.id}` to update badges instantly.
+### Pass 7 — Notifications & emails coverage (full event matrix)
+Cross-check `transactional-email-templates/registry.ts` against events that should email:
+- Already wired: case submitted, case converted, plan published, invoice created, payment recorded, new message, new remark, appointment confirmed/rejected, aligner change confirmed/fast/back, progress photo uploaded, welcome.
+- **Missing — add templates + wiring:** plan approved, plan rejected, consent signed, dispatch shipped (with tracking), production stage change, inventory low-stock, capture attached, KB document published, role granted, password reset.
+- Verify multi-recipient logic (primary + secondary + clinic admins) per `recipient-logic` memo.
+- Pre-flight before any send: `email_domain--check_email_domain_status` — surface a banner if `awaiting_dns`.
 
-#### Security
-- Tight RLS as above.
-- No row leaks across users (admin-only via `has_role`).
-- Storage uses existing `case-files` (public bucket — already accepted in your project's storage memory). Attachments go under `quick-capture/${user_id}/...` so admin cleanups can scope by prefix.
+### Pass 8 — CRM Hub completeness
+- Confirm `CRMHub` shows: users, clinics, labs, companies, doctors with linked projects/billing/assignments/assets/activity/comms/expenses/receipts.
+- **Add:** "Quick Captures by user" tab (admin) tying into the new inbox.
+- **Add:** "KB ownership" column showing how many KB docs each admin uploaded.
+- Verify edit/delete soft-delete via `settings_entities` re-syncs assignments.
 
-### Files touched
+### Pass 9 — Appointments / Clinical / Consent
+- `AppointmentCalendar` slot picker uses `get_available_slots`; conflicts respected.
+- `ConsentForms` placeholder substitution covers `{{patient_name}}, {{doctor}}, {{clinic}}, {{date}}, {{procedure}}, {{teeth}}, {{plan_name}}, {{invoice_total}}` — add any missing; show preview.
+- `ClinicalNotes` SOAP save → audit log + "attach to plan" action.
+- Procedure execution → confirm `tg_finding_auto_task` trigger is attached.
 
-- **DB migrations**: seed feature flags row; create `quick_captures` + `quick_capture_attachments` tables, indexes, RLS, realtime publication.
-- **New pages**: `src/pages/Inbox.tsx`, `src/pages/InboxAll.tsx` (admin).
-- **New components**: `src/components/quick-capture/QuickCaptureFAB.tsx`, `QuickCaptureSheet.tsx`, `CaptureCard.tsx`, `AttachToDialog.tsx`.
-- **New hook**: `src/hooks/useQuickCaptures.ts` (list, create, update, attach, archive).
-- **Edits**:
-  - `src/App.tsx` — add `/inbox`, `/inbox/all` routes; mount `<QuickCaptureFAB />` globally (with same hidden-route filter as `MiniHubPill`).
-  - `src/components/Sidebar.tsx` — Quick Capture entry + admin "All users' inbox" + count badge.
-  - `src/components/MoreDrawer.tsx` — same entries on mobile.
-  - `src/pages/CommandCenter.tsx` — improve KB empty state with admin link.
-  - `src/components/hub/BrainQueryWidget.tsx` — same empty-state polish.
-  - `src/pages/CommandHub.tsx` — add "Browse all cases" header link that opens Sidebar projects pane.
-  - `src/pages/Settings.tsx` — admin **Feature Flags** card (toggle command_hub / command_center / knowledge_engine and any future flags).
-  - `src/pages/AdminArchives.tsx` — add "Captures" tab.
-  - `src/pages/PlanEditor.tsx`, `src/pages/CaseSubmission.tsx`, `src/pages/PatientDetail.tsx` — small "Attach from inbox" buttons next to media uploaders (non-disruptive additions).
+### Pass 10 — Production / Dispatch / Inventory / Kanban
+- Walk pipeline stages; confirm each transition writes audit + state-change row.
+- Kanban filters by doctor; SLA badges colored per `style/semantic-colors`.
+- Inventory: low-stock threshold notification + reorder action; **admin edit/delete on every row**.
+- Dispatch: tracking number captured; `dispatch_ready` → `shipped` transition emails recipients.
 
-### Out of scope (flag for later, won't touch this pass)
+### Pass 11 — Billing / Expenses / Receipts / Case Requests
+- Verify `case_requests → invoice` populates line items from `request_items` when fee preset exists.
+- Confirm GST/HSN per-line, currency conversion, "view-only" mode default.
+- Receipts list filters by clinic/doctor; expenses list shows admin-only delete.
+- Add **negative-balance / credit indicator** badge wherever invoices appear.
+- Confirm draft-invoice visibility scoping per `access-control/billing-drafts` memo.
 
-- Vector embeddings for `kb_chunks` (M2.5 already noted in `kb-query`).
-- AI auto-routing of captures to suggested destinations (current plan uses deterministic rule chips).
-- Push notifications for new admin-inbox items.
+### Pass 12 — Knowledge Engine: management + AI surface map
+**Management (you flagged):**
+- `/agent/ingest`: add per-row **Edit title/summary**, **Re-ingest** (re-chunk), **Delete** (admin) — currently list is read-only.
+- New `KbDocumentDetail` drawer: shows chunks, tags, source file, can edit summary + tags, delete chunk-by-chunk.
+- Storage cleanup: deleting a doc removes its `kb-assets` file too.
+- **RBAC:** ingest/edit/delete = admin only; query = all staff roles; patient role excluded.
 
-### Expected outcome
+**AI surface map (where AI is used today and where it should be added):**
 
-- Command Hub, Command Center and Knowledge Engine become live for everyone (RBAC unchanged).
-- Admins gain a one-click toggle UI for feature flags.
-- A grounded brain with a clean empty-state when no docs uploaded.
-- A complete, mobile-friendly Quick Capture system with per-user privacy, admin oversight, smart attach suggestions, and integration with archives + plan/case/asset/finding modules.
-- No regressions to existing performance work; new tables are user-scoped and indexed.
+| Surface | Today | After this pass |
+|---|---|---|
+| Quick Find pill | deterministic search (no AI) | unchanged — fast, no AI |
+| `classify-intent` edge fn | falls back when local parser confidence <0.6 | unchanged |
+| `extract-clinical-from-voice`, `extract-case-from-voice` | Gemini Flash transcript → structured fields | unchanged |
+| `auto-tag-image` | Gemini vision → tags on upload | unchanged |
+| `ai-clinical-notes` | Gemini summarises SOAP | unchanged |
+| Plan Editor PDF parser | Gemini 2.5 Flash | unchanged |
+| `kb-ingest` / `kb-query` | Gemini Flash for summary + answer | unchanged |
+| **NEW — Plan Editor "Suggest references"** | — | button calls `kb-query` with current section title + teeth context → returns top 3 KB chunks (text + any image/pdf citations) the clinician can drop into the section. Admin-gated by `knowledge_engine` flag; visible to clinical roles. |
+| **NEW — Case Submission "Suggest similar past cases"** | — | calls `kb-query` scoped to KB tag `case-precedent`; surfaces matching reference images from `kb-assets`. |
+| **NEW — Consent draft assist** | — | given template + patient context, suggests placeholder values pulled from the patient row + last finding. Admin-gated. |
+| **NEW — Notification body assist** | — | when admin edits a notification template, "Polish wording" button uses Lovable AI to rewrite while preserving placeholders. |
+| **NEW — Quick Capture "Smart suggestions"** | deterministic chips today | optional AI re-rank using KB context when `knowledge_engine` flag is on; falls back to deterministic if disabled or empty. |
+
+All AI calls go through Lovable AI Gateway (`google/gemini-2.5-flash` for low-latency, `gemini-2.5-pro` only for plan parsing). No new API keys.
+
+### Pass 13 — Performance, security, final verification
+- `npm run build` clean.
+- `supabase--linter` clean.
+- `security--run_security_scan` clean (or with documented accepted findings — e.g. `case-files` public bucket per storage memory).
+- Confirm no duplicate realtime channels per page (one channel per logical entity).
+- Mobile sweep at 375×812: Sidebar drawer, BottomNav, FloatingDock, Patient grid, Plan editor, Inbox, KB management.
+- Generate **`/mnt/documents/audit-report.md`** — acceptance checklist for you to tick before connecting email domain.
+
+---
+
+## Files touched (summary)
+
+**New**
+- `src/components/FloatingDock.tsx`
+- `src/components/knowledge/KbDocumentDetail.tsx`
+- `src/components/knowledge/SuggestReferencesButton.tsx`
+- `audit-report.md` (in `/mnt/documents/`)
+
+**Edited (UX restoration + audit)**
+- `src/App.tsx`, `src/components/Layout.tsx`
+- `src/components/Sidebar.tsx`, `src/components/BottomNav.tsx`, `src/components/MoreDrawer.tsx`
+- `src/pages/AgentIngest.tsx` (edit/delete/re-ingest)
+- `src/pages/PlanEditor.tsx`, `src/pages/CaseSubmission.tsx`, `src/pages/PatientDetail.tsx` (Attach-from-inbox + Suggest references)
+- `src/pages/ConsentForms.tsx` (placeholder coverage + draft assist)
+- `src/pages/CRMHub.tsx` (Captures-by-user + KB ownership)
+- `src/pages/AdminArchives.tsx` (Captures tab)
+- `src/pages/PresetForms.tsx` (Reseed defaults)
+- `src/components/quick-capture/AttachToDialog.tsx` (full destination coverage)
+- `src/lib/notifications.ts` + new email templates in `_shared/transactional-email-templates/`
+- New edge functions: none required (re-uses `kb-query`, `kb-ingest`, `send-transactional-email`)
+
+**DB migrations**
+- Attach `auto_archive_audit_logs` trigger on `audit_logs`
+- Add `kb_documents.summary` editable + `kb_documents.is_deleted` if missing
+- Add missing `notification_templates` rows for the new events
+
+---
+
+## Out of scope (deferred, not silently dropped)
+- Vector embeddings for `kb_chunks` (separate epic; current keyword retrieval works for M1).
+- AI auto-routing of captures (deterministic-first; AI re-rank optional and behind flag).
+- Migrating `case-files` bucket to private + signed URLs (high regression risk; memory says keep public).
+- Push notifications (web-push/FCM) — email + in-app bell remain the channels.
+
+---
+
+## Honest sequencing
+This is **one Part A pass + 13 audit passes**. I'll bundle them into 4 implementation messages so you can verify between batches:
+- **Batch 1:** Part A + Passes 1-3 (UX, RBAC, Team, Presets)
+- **Batch 2:** Passes 4-6 (Capture mapping, Relational nav, Activity logs)
+- **Batch 3:** Passes 7-9 (Notifications/emails, CRM, Clinical/Consent)
+- **Batch 4:** Passes 10-13 (Production/Inventory, Billing, KB management + AI surfaces, final verification + audit-report.md)
+
+After Batch 4 is verified clean, we connect the email domain.
 
