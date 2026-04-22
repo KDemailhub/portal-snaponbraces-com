@@ -457,7 +457,7 @@ export default function CaseSubmission() {
     if (isViewMode) return;
     scheduleSave();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formData, existingAttachments, selectedRequestTypes, dynamicFormData, selectedPatientId, billingDiscountPct, billingTaxPct, unifiedToothChart]);
+  }, [formData, existingAttachments, items, selectedPatientId, billingDiscountPct, billingTaxPct, unifiedToothChart]);
 
   useEffect(() => {
     if (autosaveStatus === 'saved') setDraftRefreshKey(k => k + 1);
@@ -553,33 +553,19 @@ export default function CaseSubmission() {
         attachments.push({ name: file.name, url: urlData.publicUrl, type: file.type, size: file.size });
       }
 
-      // Build request_items from selectedRequestTypes
-      const requestItems = selectedRequestTypes.map(rt => ({
-        request_type: rt.name,
-        qty: rt.qty,
-        rate: rt.fee,
-        preset_id: rt.presetId,
+      // Build legacy mirror from items (back-compat for older readers)
+      const requestItems = items.map(it => ({
+        request_type: it.name,
+        qty: it.qty,
+        rate: it.rate,
+        preset_id: it.presetId,
       }));
-
-      const cleanedWorkOrderForms = Object.fromEntries(
-        Object.entries(dynamicFormData)
-          .map(([formKey, values]) => {
-            const cleanedValues = Object.fromEntries(
-              Object.entries(values || {}).filter(([, value]) => {
-                if (Array.isArray(value)) return value.length > 0;
-                return value !== '' && value !== null && value !== undefined;
-              }),
-            );
-            return [formKey, cleanedValues];
-          })
-          .filter(([, values]) => Object.keys(values).length > 0),
-      );
 
       const payload: any = {
         patient_name: formData.patient_name,
         patient_age: formData.patient_age ? parseInt(formData.patient_age) : null,
         patient_sex: formData.patient_sex,
-        request_type: formData.request_type,
+        request_type: formData.request_type || (items[0]?.name ?? ''),
         request_name: formData.request_name || formData.patient_name,
         request_items: requestItems.length > 0 ? requestItems : null,
         notes: formData.notes,
@@ -591,12 +577,11 @@ export default function CaseSubmission() {
         doctor_name: formData.doctor_name,
         lab_name: formData.lab_name,
         patient_id: selectedPatientId,
-        work_order_type: formData.request_type || null,
+        work_order_type: formData.request_type || items[0]?.name || null,
         dynamic_data: {
           ...(formData.company_name ? { company_name: formData.company_name } : {}),
           ...(assignedPrimaryUserId ? { primary_user_id: assignedPrimaryUserId } : {}),
           ...(assignedSecondaryUserIds.length > 0 ? { secondary_user_ids: assignedSecondaryUserIds } : {}),
-          ...(Object.keys(cleanedWorkOrderForms).length > 0 ? { work_order_forms: cleanedWorkOrderForms } : {}),
           ...(Object.keys(unifiedToothChart).length > 0 ? { tooth_chart_unified: unifiedToothChart } : {}),
           ...(billingDiscountPct || billingTaxPct
             ? { billing_overrides: { discount_pct: billingDiscountPct, tax_pct: billingTaxPct } }
