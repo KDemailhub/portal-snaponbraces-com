@@ -23,7 +23,7 @@ import { Badge } from '@/components/ui/badge';
 import { hubSearch, totalHits, type HubSearchResult } from '@/lib/hub-search';
 import { prefetchPatient, prefetchInvoice } from '@/lib/prefetch';
 import {
-  matchCatalogue, resolveRoute, getRecents, pushRecent,
+  matchCatalogue, resolveRoute, getRecents, pushRecent, getEntry,
   type NavEntry, type RecentPick,
 } from '@/lib/nav-catalogue';
 
@@ -382,9 +382,6 @@ export function HubLiveSearch({ query, open, onPick, patientContext, className }
 
 /* ----- Helpers ----- */
 function getById(id: string): NavEntry | undefined {
-  // Lazy local import to avoid circular dep
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const { getEntry } = require('@/lib/nav-catalogue') as typeof import('@/lib/nav-catalogue');
   return getEntry(id);
 }
 
