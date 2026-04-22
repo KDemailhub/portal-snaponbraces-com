@@ -212,7 +212,19 @@ export default function QuickCaptureSheet({ open, onOpenChange }: QuickCaptureSh
         </div>
         {showTeeth && (
           <div className="rounded-md border p-2 bg-muted/30">
-            <ToothChartSelector value={teeth} onChange={setTeeth} />
+            <ToothChartSelector
+              value={teeth}
+              onChange={setTeeth}
+              onAttachTo={(target: AttachTarget, selectedTeeth, notes) => {
+                setAdHocPayload({
+                  teeth: selectedTeeth,
+                  body_text: [text.trim(), notes].filter(Boolean).join('\n\n') || undefined,
+                  labels,
+                  suggested_patient_id: pickedPatient?.id ?? null,
+                });
+                void target;
+              }}
+            />
           </div>
         )}
       </div>
