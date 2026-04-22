@@ -1117,6 +1117,20 @@ export default function CaseSubmission() {
               </Card>
             )}
 
+            {/* Service Picker — chip-card grid grouped by subcategory */}
+            {!isViewMode && (
+              <div className="space-y-2">
+                <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Select Services</Label>
+                <ServicePickerGrid
+                  presets={presets}
+                  selected={selectedRequestTypes}
+                  onToggle={toggleServicePreset}
+                  onQtyChange={(itemId, qty) => patchSelectedItem(itemId, { qty })}
+                  currency="USD"
+                />
+              </div>
+            )}
+
             {/* Request Items (qty + billing) */}
             <Card className="border-border/50">
               <CardContent className="p-4 space-y-3">
@@ -1370,6 +1384,34 @@ export default function CaseSubmission() {
             </div>
           </CardContent>
         </Card>
+
+        {!isViewMode && (
+          <div>
+            <OrderSummaryRail
+              services={selectedRequestTypes}
+              onUpdate={(idItem, patch) => patchSelectedItem(idItem, patch)}
+              onRemove={removeRequestTypeItem}
+              archScope={(() => {
+                // Derive arch hint from any tooth_chart with selections
+                const archs = new Set<string>();
+                Object.values(dynamicFormData).forEach((d: any) => {
+                  const tc = d?.tooth_chart;
+                  if (Array.isArray(tc)) tc.forEach((s: any) => (s.teeth || []).forEach((t: string) => {
+                    if (/^[1-4]/.test(t)) archs.add('Upper'); else if (/^[5-8]/.test(t)) archs.add('Lower');
+                    if (/^[12]/.test(t)) archs.add('Upper'); if (/^[34]/.test(t)) archs.add('Lower');
+                  }));
+                });
+                return archs.size === 0 ? '—' : Array.from(archs).join(' + ');
+              })()}
+              currency="USD"
+              discountPct={billingDiscountPct}
+              onDiscountChange={setBillingDiscountPct}
+              taxPct={billingTaxPct}
+              onTaxChange={setBillingTaxPct}
+            />
+          </div>
+        )}
+        </div>
       </main>
 
       {previewFile && (
