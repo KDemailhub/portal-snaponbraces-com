@@ -864,6 +864,12 @@ export default function CaseSubmission() {
                         const result = await convertCaseToProject(caseData, presets, user!.id);
                         if (result) {
                           toast.success('Project created with phase, plan, and draft invoice');
+                          await logAction({
+                            action: 'Manual Convert to Project', target_type: 'case_request',
+                            target_id: caseData.id, target_name: caseData.patient_name,
+                            user_id: user!.id, user_name: user!.email || '',
+                            details: 'Manually converted case to project from case detail page',
+                          });
                           navigate(`/patient/${result.patientId}`);
                         } else { toast.error('Failed to create project'); }
                       }}>

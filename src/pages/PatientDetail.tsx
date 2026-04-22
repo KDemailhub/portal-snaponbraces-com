@@ -888,6 +888,7 @@ export default function PatientDetail() {
                   {phases.map((phase, i) =>
                 <Button
                   key={phase.id}
+                  id={`phase-${phase.id}`}
                   variant={activePhaseId === phase.id ? 'default' : 'outline'}
                   size="sm"
                   className="shrink-0 text-xs gap-1.5"
