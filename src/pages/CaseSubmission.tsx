@@ -273,28 +273,52 @@ export default function CaseSubmission() {
         setSelectedPatientId(data.patient_id || null);
         lastSyncedRequestType.current = data.request_type || '';
         const currentPresets = presetsRef.current;
-        const savedItems = (((data as any).request_items as any[]) || []).map((item: any) => createRequestTypeItem(
-          item.request_type || '',
-          item.preset_id || '',
-          item.qty || 1,
-          item.rate || 0,
-        ));
-        if (savedItems.length > 0) {
-          setSelectedRequestTypes(savedItems);
-        } else if (data.request_type) {
-          const preset = currentPresets.find(p => p.category === 'request_type' && p.name === data.request_type);
-          setSelectedRequestTypes([createRequestTypeItem(data.request_type, preset?.id || '', 1, preset?.fee_usd || preset?.unit_price || 0)]);
-        }
-        if (savedWorkOrderForms) {
-          setDynamicFormData(savedWorkOrderForms);
-        } else if (Object.keys(legacyDynamic).length > 0 || legacyToothChart) {
-          setDynamicFormData({
-            main: {
-              ...legacyDynamic,
-              ...(legacyToothChart ? { tooth_chart: legacyToothChart } : {}),
-            },
-          });
-        }
+
+        // Load structured items from case_request_items (preferred) with legacy fallback
+        supabase.from('case_request_items').select('*').eq('case_request_id', id).order('sort_order').then(({ data: rows }) => {
+          if (rows && rows.length > 0) {
+            const loaded: CaseItemDraft[] = rows.map((r: any, idx: number) => ({
+              id: `it-${itemIdCounter.current++}-${r.id}`,
+              presetId: r.preset_id || '',
+              itemCode: r.item_code || '',
+              name: r.item_name,
+              qty: Number(r.qty) || 1,
+              rate: Number(r.rate) || 0,
+              unit: r.unit || undefined,
+              archScope: (r.arch_scope as any) || null,
+              toothSelection: Array.isArray(r.tooth_selection) ? r.tooth_selection.map(String) : [],
+              parameters: (r.parameters && typeof r.parameters === 'object') ? r.parameters : {},
+              notes: r.notes || '',
+              sortOrder: r.sort_order ?? idx,
+            }));
+            setItems(loaded);
+            return;
+          }
+          // Legacy fallback — synthesize from request_items + work_order_forms
+          const legacyItems = (((data as any).request_items as any[]) || []);
+          if (legacyItems.length > 0) {
+            const loaded: CaseItemDraft[] = legacyItems.map((it: any, idx: number) => {
+              const preset = currentPresets.find(p => p.id === it.preset_id) ||
+                currentPresets.find(p => p.category === 'request_type' && p.name === it.request_type);
+              const draft = preset
+                ? buildItemFromPreset(preset, idx)
+                : {
+                    id: `it-${itemIdCounter.current++}-leg-${idx}`,
+                    presetId: '', itemCode: '', name: it.request_type || 'Item',
+                    qty: 1, rate: 0, archScope: null, toothSelection: [], parameters: {}, notes: '', sortOrder: idx,
+                  } as CaseItemDraft;
+              draft.qty = Number(it.qty) || draft.qty;
+              draft.rate = Number(it.rate) || draft.rate;
+              if (savedWorkOrderForms?.[draft.id]) draft.parameters = savedWorkOrderForms[draft.id];
+              return draft;
+            });
+            setItems(loaded);
+          } else if (data.request_type) {
+            const preset = currentPresets.find(p => p.category === 'request_type' && p.name === data.request_type);
+            if (preset) setItems([buildItemFromPreset(preset, 0)]);
+          }
+        });
+
         setAssignedPrimaryUserId(savedAssignments.primaryUserId);
         setAssignedSecondaryUserIds(savedAssignments.secondaryUserIds);
         if (data.status !== 'draft') {
@@ -328,21 +352,17 @@ export default function CaseSubmission() {
 
   const profileLabel = formatAssigneeLabel;
 
-  // Auto-sync: when request_type changes, add it to selectedRequestTypes (guarded by ref to prevent flicker)
+  // Auto-sync: when request_type scalar changes (legacy entry point), append it to items as a new draft.
   useEffect(() => {
     if (!formData.request_type || formData.request_type === 'Other') return;
     if (formData.request_type === lastSyncedRequestType.current) return;
     if (!presetsReady) return;
     lastSyncedRequestType.current = formData.request_type;
-    setSelectedRequestTypes(prev => {
-      if (prev.some(rt => rt.name === formData.request_type)) return prev;
+    setItems(prev => {
       const preset = presetsRef.current.find(p => p.category === 'request_type' && p.name === formData.request_type);
-      return [...prev, createRequestTypeItem(
-        formData.request_type,
-        preset?.id || '',
-        1,
-        preset?.fee_usd || preset?.unit_price || 0,
-      )];
+      if (!preset) return prev;
+      if (prev.some(it => it.presetId === preset.id)) return prev;
+      return [...prev, buildItemFromPreset(preset, prev.length)];
     });
   }, [formData.request_type, presetsReady]);
 
