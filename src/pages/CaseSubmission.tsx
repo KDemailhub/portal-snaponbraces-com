@@ -1176,18 +1176,16 @@ export default function CaseSubmission() {
               </Card>
             )}
 
-            {/* Service Picker — chip-card grid grouped by subcategory.
-                This is the single entry point: tap a card → it becomes a
-                configurable item below. No separate Request Type / Template
-                pickers (they were redundant with this grid). */}
+            {/* Service Picker — single live-search dropdown grouped by
+                subcategory. Replaces the older chip-card grid; duplicates use
+                the per-item Duplicate button. */}
             {!isViewMode && (
               <div className="space-y-2">
-                <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Select Services</Label>
-                <ServicePickerGrid
+                <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Add Services</Label>
+                <ServicePickerCombobox
                   presets={presets}
-                  selected={items.map(it => ({ id: it.id, presetId: it.presetId, name: it.name, qty: it.qty, fee: it.rate }))}
-                  onToggle={toggleServicePreset}
-                  onQtyChange={(itemId, qty) => patchItem(itemId, { qty })}
+                  selectedPresetIds={items.map(it => it.presetId).filter(Boolean)}
+                  onPick={addServicePreset}
                   currency="USD"
                 />
               </div>
