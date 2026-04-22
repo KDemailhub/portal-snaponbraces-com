@@ -7,8 +7,10 @@ import {
   LayoutGrid, Columns3, FolderOpen, CreditCard, BarChart3,
   UserCog, Settings, Archive, History, FileText, Bell,
   User, LogOut, Factory, Truck, Package, Contact, DollarSign, Receipt,
-  Calendar, ClipboardList, Sparkles, Brain
+  Calendar, ClipboardList, Sparkles, Brain, Inbox
 } from 'lucide-react';
+import { Badge as BadgeUI } from '@/components/ui/badge';
+import { usePendingCaptureCount } from '@/hooks/useQuickCaptures';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import ThemeToggle from './ThemeToggle';
@@ -22,6 +24,7 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
   const { isAdmin, isStaff, isProduction, isCoordinator, isDispatch, isDesigner, isAccounts, isCustomerAgent, isSales, isReceptionist, isDentist, role } = useRole();
+  const { data: captureCount = 0 } = usePendingCaptureCount();
 
   const go = (route: string) => {
     onOpenChange(false);
@@ -69,6 +72,16 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
           {(isAdmin || isCoordinator || isCustomerAgent || isSales) && (
             <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/kanban')}>
               <Columns3 className="h-4 w-4 text-primary" /> Kanban Board
+            </Button>
+          )}
+          <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/inbox')}>
+            <Inbox className="h-4 w-4 text-primary" />
+            <span className="flex-1 text-left">Quick Capture Inbox</span>
+            {captureCount > 0 && <BadgeUI variant="destructive" className="h-4 px-1.5 text-[10px]">{captureCount}</BadgeUI>}
+          </Button>
+          {isAdmin && (
+            <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/inbox/all')}>
+              <Inbox className="h-4 w-4 text-primary" /> Inbox — All Users
             </Button>
           )}
           <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/submitted-cases')}>
