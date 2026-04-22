@@ -23,6 +23,8 @@ import { sendNotification } from '@/lib/notifications';
 import { FileAttachment, Preset, CaseRequest } from '@/types';
 import FilePreviewModal from '@/components/FilePreviewModal';
 import ToothChartSelector, { ToothSelection } from '@/components/ToothChartSelector';
+import ServicePickerGrid from '@/components/case-submission/ServicePickerGrid';
+import OrderSummaryRail from '@/components/case-submission/OrderSummaryRail';
 import { convertCaseToProject } from '@/lib/case-conversion';
 import { resolveCrmContacts } from '@/lib/crm-resolve';
 import { mergeUserIds, parseAssignmentSelection } from '@/lib/case-assignment';
@@ -62,6 +64,8 @@ export default function CaseSubmission() {
   // Multi-request type support
   const [selectedRequestTypes, setSelectedRequestTypes] = useState<{ id: string; presetId: string; name: string; qty: number; fee: number }[]>([]);
   const [dynamicFormData, setDynamicFormData] = useState<Record<string, Record<string, any>>>({});
+  const [billingDiscountPct, setBillingDiscountPct] = useState<number>(0);
+  const [billingTaxPct, setBillingTaxPct] = useState<number>(0);
 
   // Existing patient search for linking
   const [patientSearch, setPatientSearch] = useState('');
@@ -106,6 +110,27 @@ export default function CaseSubmission() {
       delete next[itemId];
       return next;
     });
+  };
+
+  /** Toggle a service preset on/off in `selectedRequestTypes` (used by ServicePickerGrid). */
+  const toggleServicePreset = (preset: Preset) => {
+    setSelectedRequestTypes(prev => {
+      const exists = prev.find(r => r.presetId === preset.id);
+      if (exists) {
+        // remove + clean its dynamic form data
+        setDynamicFormData(d => { const n = { ...d }; delete n[exists.id]; return n; });
+        return prev.filter(r => r.id !== exists.id);
+      }
+      return [
+        ...prev,
+        createRequestTypeItem(preset.name, preset.id, 1, preset.fee_usd || preset.unit_price || 0),
+      ];
+    });
+  };
+
+  /** Patch a selected request item (qty / fee / name) by id. */
+  const patchSelectedItem = (itemId: string, patch: Partial<{ qty: number; fee: number; name: string; presetId: string }>) => {
+    setSelectedRequestTypes(prev => prev.map(r => r.id === itemId ? { ...r, ...patch } : r));
   };
 
   // Effect 1: Load presets and settings entities (run ONCE on mount)
@@ -167,6 +192,12 @@ export default function CaseSubmission() {
         const legacyToothChart = Array.isArray(legacyDynamic.tooth_chart) ? legacyDynamic.tooth_chart : undefined;
         delete legacyDynamic.tooth_chart;
         delete legacyDynamic.company_name;
+        // Restore billing-overrides (discount/tax %) if previously saved
+        if (savedDynamic.billing_overrides && typeof savedDynamic.billing_overrides === 'object') {
+          setBillingDiscountPct(Number(savedDynamic.billing_overrides.discount_pct) || 0);
+          setBillingTaxPct(Number(savedDynamic.billing_overrides.tax_pct) || 0);
+        }
+        delete legacyDynamic.billing_overrides;
 
         setCaseData(typed);
         setFormData({
@@ -321,7 +352,12 @@ export default function CaseSubmission() {
     request_items: selectedRequestTypes.map(rt => ({
       request_type: rt.name, qty: rt.qty, rate: rt.fee, preset_id: rt.presetId,
     })),
-    dynamic_data: dynamicFormData,
+    dynamic_data: {
+      ...dynamicFormData,
+      ...(billingDiscountPct || billingTaxPct
+        ? { billing_overrides: { discount_pct: billingDiscountPct, tax_pct: billingTaxPct } }
+        : {}),
+    },
   });
 
   const { status: autosaveStatus, savedAt, scheduleSave } = useDraftAutosave({
@@ -337,7 +373,7 @@ export default function CaseSubmission() {
     if (isViewMode) return;
     scheduleSave();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formData, existingAttachments, selectedRequestTypes, dynamicFormData, selectedPatientId]);
+  }, [formData, existingAttachments, selectedRequestTypes, dynamicFormData, selectedPatientId, billingDiscountPct, billingTaxPct]);
 
   useEffect(() => {
     if (autosaveStatus === 'saved') setDraftRefreshKey(k => k + 1);
@@ -477,6 +513,9 @@ export default function CaseSubmission() {
           ...(assignedPrimaryUserId ? { primary_user_id: assignedPrimaryUserId } : {}),
           ...(assignedSecondaryUserIds.length > 0 ? { secondary_user_ids: assignedSecondaryUserIds } : {}),
           ...(Object.keys(cleanedWorkOrderForms).length > 0 ? { work_order_forms: cleanedWorkOrderForms } : {}),
+          ...(billingDiscountPct || billingTaxPct
+            ? { billing_overrides: { discount_pct: billingDiscountPct, tax_pct: billingTaxPct } }
+            : {}),
         } as any,
       };
 
@@ -884,8 +923,9 @@ export default function CaseSubmission() {
           </div>
         )}
       </Header>
-      <main className="container mx-auto px-4 py-6 max-w-3xl">
-        <Card>
+      <main className="container mx-auto px-4 py-6 max-w-7xl">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)] gap-4">
+          <Card>
           <CardHeader>
             <CardTitle>{id ? 'Edit Case Request' : 'Submit New Case Request'}</CardTitle>
             <CardDescription>Fill in project details — drop files anywhere to attach</CardDescription>
@@ -1075,6 +1115,20 @@ export default function CaseSubmission() {
                   )}
                 </CardContent>
               </Card>
+            )}
+
+            {/* Service Picker — chip-card grid grouped by subcategory */}
+            {!isViewMode && (
+              <div className="space-y-2">
+                <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Select Services</Label>
+                <ServicePickerGrid
+                  presets={presets}
+                  selected={selectedRequestTypes}
+                  onToggle={toggleServicePreset}
+                  onQtyChange={(itemId, qty) => patchSelectedItem(itemId, { qty })}
+                  currency="USD"
+                />
+              </div>
             )}
 
             {/* Request Items (qty + billing) */}
@@ -1330,6 +1384,34 @@ export default function CaseSubmission() {
             </div>
           </CardContent>
         </Card>
+
+        {!isViewMode && (
+          <div>
+            <OrderSummaryRail
+              services={selectedRequestTypes}
+              onUpdate={(idItem, patch) => patchSelectedItem(idItem, patch)}
+              onRemove={removeRequestTypeItem}
+              archScope={(() => {
+                // Derive arch hint from any tooth_chart with selections
+                const archs = new Set<string>();
+                Object.values(dynamicFormData).forEach((d: any) => {
+                  const tc = d?.tooth_chart;
+                  if (Array.isArray(tc)) tc.forEach((s: any) => (s.teeth || []).forEach((t: string) => {
+                    if (/^[1-4]/.test(t)) archs.add('Upper'); else if (/^[5-8]/.test(t)) archs.add('Lower');
+                    if (/^[12]/.test(t)) archs.add('Upper'); if (/^[34]/.test(t)) archs.add('Lower');
+                  }));
+                });
+                return archs.size === 0 ? '—' : Array.from(archs).join(' + ');
+              })()}
+              currency="USD"
+              discountPct={billingDiscountPct}
+              onDiscountChange={setBillingDiscountPct}
+              taxPct={billingTaxPct}
+              onTaxChange={setBillingTaxPct}
+            />
+          </div>
+        )}
+        </div>
       </main>
 
       {previewFile && (
