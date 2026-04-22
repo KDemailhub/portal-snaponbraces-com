@@ -152,13 +152,15 @@ export default function Analytics() {
         </div>
 
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsList className="grid grid-cols-5 w-full max-w-2xl">
-            <TabsTrigger value="financial">Financial</TabsTrigger>
-            <TabsTrigger value="clinical">Clinical</TabsTrigger>
-            <TabsTrigger value="production">Production</TabsTrigger>
-            <TabsTrigger value="aligners">Aligners</TabsTrigger>
-            <TabsTrigger value="operations">Operations</TabsTrigger>
-          </TabsList>
+          <div className="overflow-x-auto -mx-4 px-4 pb-1">
+            <TabsList className="inline-flex w-auto sm:grid sm:grid-cols-5 sm:w-full sm:max-w-2xl">
+              <TabsTrigger value="financial">Financial</TabsTrigger>
+              <TabsTrigger value="clinical">Clinical</TabsTrigger>
+              <TabsTrigger value="production">Production</TabsTrigger>
+              <TabsTrigger value="aligners">Aligners</TabsTrigger>
+              <TabsTrigger value="operations">Operations</TabsTrigger>
+            </TabsList>
+          </div>
 
           {/* ───── Financial ───── */}
           <TabsContent value="financial" className="space-y-4 mt-4">
