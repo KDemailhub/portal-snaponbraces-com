@@ -63,6 +63,12 @@ export default function ProductionDashboard() {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>(searchParams.get('status') || 'all');
   const [filterPriority, setFilterPriority] = useState<string>(searchParams.get('priority') || 'all');
+  const [filterStage, setFilterStage] = useState<string>(searchParams.get('stage') || 'all');
+  useEffect(() => {
+    setFilterStatus(searchParams.get('status') || 'all');
+    setFilterPriority(searchParams.get('priority') || 'all');
+    setFilterStage(searchParams.get('stage') || 'all');
+  }, [searchParams]);
 
   const isReadOnly = access === 'read';
   const isExternalView = isCustomerAgent || isAccounts || isDispatch;

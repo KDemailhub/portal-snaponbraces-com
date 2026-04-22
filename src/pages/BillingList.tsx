@@ -52,6 +52,7 @@ export default function BillingList() {
   const [sortBy, setSortBy] = useState<SortOption>('date_desc');
   const [searchParams] = useSearchParams();
   const [filterStatus, setFilterStatus] = useState(searchParams.get('status') ?? 'all');
+  useEffect(() => { setFilterStatus(searchParams.get('status') ?? 'all'); }, [searchParams]);
   const [filterClinic, setFilterClinic] = useState('all');
   const [filterLab, setFilterLab] = useState('all');
   const [filterCompany, setFilterCompany] = useState('all');

@@ -59,6 +59,7 @@ export default function ExpensesList() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filterCat, setFilterCat] = useState(searchParams.get('category') || 'all');
+  useEffect(() => { setFilterCat(searchParams.get('category') || 'all'); }, [searchParams]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [expensePresets, setExpensePresets] = useState<ExpensePreset[]>([]);
 

@@ -68,6 +68,10 @@ export default function Inventory() {
   const [sortBy, setSortBy] = useState<string>(searchParams.get('sort') || 'name');
   const [filterCat, setFilterCat] = useState<string>(searchParams.get('category') || 'all');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  useEffect(() => {
+    setSortBy(searchParams.get('sort') || 'name');
+    setFilterCat(searchParams.get('category') || 'all');
+  }, [searchParams]);
 
   const fetchData = async () => {
     const [{ data: itemsData }, { data: txData }] = await Promise.all([
