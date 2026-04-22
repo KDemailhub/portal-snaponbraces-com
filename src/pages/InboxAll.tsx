@@ -1,6 +1,5 @@
 /**
  * InboxAll — admin oversight of every user's Quick Captures.
- * Live user filter (typeahead from profiles), status filter, label/text filter.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -39,27 +38,27 @@ export default function InboxAll() {
     userIdFilter: pickedUser?.user_id ?? null,
   });
 
-  // User typeahead
   useEffect(() => {
     if (!userQuery.trim() || pickedUser) { setUserHits([]); return; }
     const t = setTimeout(async () => {
       const { data } = await supabase
-        .from('profiles').select('user_id, email, full_name')
-        .or(`email.ilike.%${userQuery}%,full_name.ilike.%${userQuery}%`)
+        .from('profiles').select('user_id, email, display_name')
+        .or(`email.ilike.%${userQuery}%,display_name.ilike.%${userQuery}%`)
         .limit(8);
-      setUserHits((data ?? []) as UserHit[]);
+      setUserHits(((data ?? []) as unknown) as UserHit[]);
     }, 200);
     return () => clearTimeout(t);
   }, [userQuery, pickedUser]);
 
-  // Resolve owner labels for the visible captures
   useEffect(() => {
     const ids = Array.from(new Set(captures.map((c) => c.user_id)));
     const missing = ids.filter((id) => !(id in profileMap));
     if (!missing.length) return;
-    supabase.from('profiles').select('user_id, email, full_name').in('user_id', missing).then(({ data }) => {
+    supabase.from('profiles').select('user_id, email, display_name').in('user_id', missing).then(({ data }) => {
       const next = { ...profileMap };
-      for (const r of (data ?? []) as UserHit[]) next[r.user_id] = r.full_name || r.email || r.user_id.slice(0, 8);
+      for (const r of ((data ?? []) as unknown) as UserHit[]) {
+        next[r.user_id] = r.display_name || r.email || r.user_id.slice(0, 8);
+      }
       setProfileMap(next);
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -99,7 +98,7 @@ export default function InboxAll() {
             <UsersIcon className="absolute left-2 top-2 h-3 w-3 text-muted-foreground" />
             {pickedUser ? (
               <div className="flex items-center gap-2 rounded-md border bg-muted/30 pl-7 pr-2 py-1.5 text-xs h-8">
-                <span className="font-medium flex-1 truncate">{pickedUser.full_name || pickedUser.email}</span>
+                <span className="font-medium flex-1 truncate">{pickedUser.display_name || pickedUser.email}</span>
                 <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => { setPickedUser(null); setUserQuery(''); }}>clear</Button>
               </div>
             ) : (
@@ -108,10 +107,10 @@ export default function InboxAll() {
             {userHits.length > 0 && (
               <div className="absolute z-10 mt-1 w-full rounded-md border bg-popover shadow-md">
                 {userHits.map((h) => (
-                  <button key={h.user_id} onClick={() => { setPickedUser(h); setUserQuery(h.full_name || h.email || ''); setUserHits([]); }}
+                  <button key={h.user_id} onClick={() => { setPickedUser(h); setUserQuery(h.display_name || h.email || ''); setUserHits([]); }}
                     className="block w-full text-left px-2 py-1.5 text-xs hover:bg-muted">
-                    <div className="font-medium">{h.full_name || h.email}</div>
-                    {h.full_name && h.email && <div className="text-[10px] text-muted-foreground">{h.email}</div>}
+                    <div className="font-medium">{h.display_name || h.email}</div>
+                    {h.display_name && h.email && <div className="text-[10px] text-muted-foreground">{h.email}</div>}
                   </button>
                 ))}
               </div>

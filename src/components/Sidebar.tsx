@@ -14,6 +14,7 @@ import { CaseRequest } from '@/types';
 import { prefetchPatient } from '@/lib/prefetch';
 import { supabase } from '@/integrations/supabase/client';
 import { checkAccess, getUserAssignments } from '@/lib/access-control';
+import { usePendingCaptureCount } from '@/hooks/useQuickCaptures';
 
 interface SidebarProps {
   onClose?: () => void;
@@ -26,6 +27,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
   const qc = useQueryClient();
   const location = useLocation();
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const { data: pendingCaptureCount = 0 } = usePendingCaptureCount();
   const [isCasesExpanded, setIsCasesExpanded] = useState(false);
   const [isBillingExpanded, setIsBillingExpanded] = useState(location.pathname.startsWith('/billing'));
   const [requestsPaneOpen, setRequestsPaneOpen] = useState(false);
@@ -147,6 +149,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
     { to: '/kanban', icon: Columns3, label: 'Kanban Board', show: !isPatient && (isAdmin || isCoordinator || isCustomerAgent || isSales) },
     ...(patients[0] ? [{ to: `/case/${patients[0].id}`, icon: Stethoscope, label: 'CaseGraph', show: true }] : []),
     { to: '/messages', icon: MessageSquare, label: 'Messages', show: true },
+    { to: '/inbox', icon: Inbox, label: 'Quick Capture Inbox', show: true, badge: pendingCaptureCount },
     { to: '/notifications', icon: Bell, label: 'Notifications', show: true },
     { to: '/profile', icon: User, label: 'My Profile', show: true },
     { to: '/assets', icon: FolderOpen, label: 'Global Assets', show: !isPatient && !isDentist && (isAdmin || isDesigner || isCoordinator) },
@@ -170,6 +173,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
 
   const adminLinks = [
     { to: '/team', icon: UserCog, label: 'Team', show: isAdmin },
+    { to: '/inbox/all', icon: Inbox, label: 'Inbox — All Users', show: isAdmin },
     { to: '/settings', icon: SettingsIcon, label: 'Settings', show: isAdmin },
     { to: '/archives', icon: Archive, label: 'Archives', show: isAdmin },
     { to: '/preset-forms', icon: SettingsIcon, label: 'Presets', show: isAdmin },
@@ -186,12 +190,16 @@ export default function Sidebar({ onClose }: SidebarProps) {
     );
   }
 
-  const renderNavLink = (link: { to: string; icon: any; label: string }) => {
+  const renderNavLink = (link: { to: string; icon: any; label: string; badge?: number }) => {
     const isActive = link.to === '/' ? location.pathname === '/' : location.pathname.startsWith(link.to);
     return (
       <Link key={link.to} to={link.to} onClick={onClose}
         className={`flex items-center gap-2 p-2 rounded-md text-sm font-medium transition-colors ${isActive ? 'bg-accent text-accent-foreground' : 'hover:bg-muted'}`}>
-        <link.icon className={`h-4 w-4 ${isActive ? 'text-accent-foreground' : 'text-primary'}`} /> {link.label}
+        <link.icon className={`h-4 w-4 ${isActive ? 'text-accent-foreground' : 'text-primary'}`} />
+        <span className="flex-1">{link.label}</span>
+        {link.badge && link.badge > 0 ? (
+          <Badge variant="destructive" className="h-4 px-1.5 text-[10px]">{link.badge}</Badge>
+        ) : null}
       </Link>
     );
   };

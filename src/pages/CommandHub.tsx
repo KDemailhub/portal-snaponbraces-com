@@ -15,7 +15,8 @@ import { hasWidget, INTENT_ROUTES } from '@/lib/intent-registry';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Sparkles, History } from 'lucide-react';
+import { Sparkles, History, FolderOpen } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import type { IntentChip } from '@/lib/intent-chips';
 import type { HubSearchPick } from '@/components/hub/HubLiveSearch';
 import { routeForModuleKey } from '@/lib/route-resolver';
@@ -152,6 +153,11 @@ export default function CommandHub() {
               {greeting}{user?.email ? `, ${user.email.split('@')[0]}` : ''}.
             </h1>
             <p className="text-sm text-muted-foreground">Type to search · end with "?" to ask AI · pin a patient for fast actions.</p>
+            <div className="flex items-center justify-center gap-2 pt-1">
+              <Button asChild variant="ghost" size="sm" className="text-xs h-7 gap-1.5">
+                <Link to="/submitted-cases"><FolderOpen className="h-3.5 w-3.5" /> Browse all cases →</Link>
+              </Button>
+            </div>
           </header>
 
           <IntentBar role={role ?? undefined} onClassified={handleClassified} onPickEntity={handlePickEntity} patientContext={pinned ? { id: pinned.id, name: pinned.name } : null} />
