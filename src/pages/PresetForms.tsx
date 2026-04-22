@@ -1241,6 +1241,24 @@ export default function PresetForms() {
           </div>
         )}
       </main>
+
+      {specEditorPreset && (
+        <ItemSpecEditor
+          open={!!specEditorPreset}
+          onOpenChange={(o) => { if (!o) setSpecEditorPreset(null); }}
+          presetId={specEditorPreset.id}
+          presetName={specEditorPreset.name}
+          initialAppliesTo={specEditorPreset.applies_to}
+          initialUnit={specEditorPreset.unit || null}
+          initialTaxRate={specEditorPreset.tax_rate ?? null}
+          planPresets={presets.filter(p => p.category === 'plan_preset').map(p => ({ id: p.id, name: p.name }))}
+          onSaved={() => {
+            supabase.from('presets').select('*').order('name').then(({ data }) => {
+              setPresets((data || []).map((d: any) => ({ ...d, fields: (d.fields as any as PresetField[]) || [] })));
+            });
+          }}
+        />
+      )}
     </div>
   );
 }
