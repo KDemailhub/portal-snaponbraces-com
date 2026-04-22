@@ -1177,6 +1177,11 @@ export default function PresetForms() {
                             {isEditingThis ? 'Cancel' : '🔗 Links'}
                           </Button>
                         )}
+                        {activeTab === 'request_type' && (
+                          <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setSpecEditorPreset(p)}>
+                            ⚙ Spec
+                          </Button>
+                        )}
                         <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => loadPresetForEdit(p)}>
                           ✏️ Edit
                         </Button>
