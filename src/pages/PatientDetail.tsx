@@ -233,20 +233,14 @@ export default function PatientDetail() {
   // Reduces WebSocket overhead and prevents duplicate event handlers.
   useEffect(() => {
     if (!id || isNew) return;
+    // Note: invoices listener removed — useRealtimePatient(id) below already
+    // subscribes to `invoices` for this patient and invalidates the react-query
+    // cache. Keeping it here too caused a duplicate WebSocket subscription per
+    // patient page open.
     const ch = supabase
       .channel(`patient-detail-${id}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'assets', filter: `case_id=eq.${id}` },
         (payload) => { setAssets(prev => [payload.new as AssetRow, ...prev.filter(a => a.id !== (payload.new as any).id)]); })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'invoices', filter: `patient_id=eq.${id}` },
-        (payload) => {
-          if (payload.eventType === 'INSERT') {
-            const inv = payload.new as any;
-            setInvoices(prev => [{ id: inv.id, amount_usd: inv.amount_usd, status: inv.status, created_at: inv.created_at, patient_name: inv.patient_name, display_id: inv.display_id, type: inv.type }, ...prev]);
-          } else if (payload.eventType === 'UPDATE') {
-            const inv = payload.new as any;
-            setInvoices(prev => prev.map(i => i.id === inv.id ? { ...i, amount_usd: inv.amount_usd, status: inv.status } : i));
-          }
-        })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'plan_sections' },
         (payload) => {
           const sec = payload.new as PlanSection;

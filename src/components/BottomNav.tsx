@@ -8,6 +8,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { useNotifications } from '@/hooks/useNotifications';
+import { useIsMobile } from '@/hooks/use-mobile';
 import MoreDrawer from './MoreDrawer';
 
 interface TabDef {
@@ -47,6 +48,15 @@ const productionTabs: TabDef[] = [
 ];
 
 export default function BottomNav() {
+  const isMobile = useIsMobile();
+  // Desktop short-circuit: component is `md:hidden` in CSS but without this guard
+  // it still opens a WebSocket channel + polls case_requests every 2 minutes for
+  // every desktop session. Returning null here makes it fully inert above `md`.
+  if (!isMobile) return null;
+  return <BottomNavMobile />;
+}
+
+function BottomNavMobile() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();

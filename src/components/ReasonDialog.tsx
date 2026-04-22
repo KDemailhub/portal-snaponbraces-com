@@ -4,7 +4,7 @@
  * The reason is forwarded to logStateChange() so it appears in the patient timeline,
  * audit log, and team notifications atomically.
  */
-import { useState } from 'react';
+import { forwardRef, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -25,10 +25,16 @@ interface Props {
   onConfirm: (reason: string) => Promise<void> | void;
 }
 
-export default function ReasonDialog({
+/**
+ * forwardRef wrapper silences the "Function components cannot be given refs"
+ * warning emitted when Radix Dialog machinery forwards an internal ref through
+ * the tree. The ref is intentionally accepted-and-ignored — Radix Dialog Root
+ * does not require a DOM ref for behavior.
+ */
+const ReasonDialog = forwardRef<HTMLDivElement, Props>(function ReasonDialog({
   open, onOpenChange, title, description, presetReasons,
   confirmLabel = 'Confirm', destructive, onConfirm,
-}: Props) {
+}, _ref) {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -97,4 +103,6 @@ export default function ReasonDialog({
       </DialogContent>
     </Dialog>
   );
-}
+});
+
+export default ReasonDialog;
