@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { LayoutGrid, FolderOpen, PlusCircle, MessageSquare, Menu, CalendarDays, Factory, Bell, User } from 'lucide-react';
+import { LayoutGrid, FolderOpen, PlusCircle, MessageSquare, Menu, CalendarDays, Factory, Bell, User, Users } from 'lucide-react';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -20,9 +20,9 @@ interface TabDef {
 
 const defaultTabs: TabDef[] = [
   { id: 'home', label: 'Home', icon: LayoutGrid, route: '/' },
-  { id: 'cases', label: 'Cases', icon: FolderOpen, route: '/submitted-cases' },
+  { id: 'patients', label: 'Patients', icon: Users, route: '/dashboard' },
   { id: 'new', label: 'New', icon: PlusCircle, route: null },
-  { id: 'messages', label: 'Messages', icon: MessageSquare, route: '/messages' },
+  { id: 'cases', label: 'Cases', icon: FolderOpen, route: '/submitted-cases' },
   { id: 'more', label: 'More', icon: Menu, route: null },
 ];
 
