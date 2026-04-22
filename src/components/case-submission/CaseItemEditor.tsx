@@ -19,7 +19,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { ChevronDown, Trash2, Copy } from 'lucide-react';
+import { ChevronDown, Trash2, Copy, RotateCcw } from 'lucide-react';
 import type { Preset } from '@/types';
 import { deriveQty, getFieldsForTab, getItemSpec, tabLabel } from '@/lib/item-spec';
 import { cn } from '@/lib/utils';
@@ -37,6 +37,9 @@ export interface CaseItemDraft {
   parameters: Record<string, any>;
   notes: string;
   sortOrder: number;
+  /** When true, the user typed qty manually so chart-driven autosync skips
+   * this item until they click "Sync to chart". */
+  qtyLocked?: boolean;
 }
 
 interface Props {
