@@ -1726,6 +1726,7 @@ export type Database = {
       }
       presets: {
         Row: {
+          applies_to: Json | null
           category: string | null
           created_at: string
           description: string | null
@@ -1735,6 +1736,7 @@ export type Database = {
           fields: Json | null
           id: string
           name: string
+          subcategory: string | null
           tax_rate: number | null
           type: string | null
           unit: string | null
@@ -1742,6 +1744,7 @@ export type Database = {
           user_id: string | null
         }
         Insert: {
+          applies_to?: Json | null
           category?: string | null
           created_at?: string
           description?: string | null
@@ -1751,6 +1754,7 @@ export type Database = {
           fields?: Json | null
           id?: string
           name: string
+          subcategory?: string | null
           tax_rate?: number | null
           type?: string | null
           unit?: string | null
@@ -1758,6 +1762,7 @@ export type Database = {
           user_id?: string | null
         }
         Update: {
+          applies_to?: Json | null
           category?: string | null
           created_at?: string
           description?: string | null
@@ -1767,6 +1772,7 @@ export type Database = {
           fields?: Json | null
           id?: string
           name?: string
+          subcategory?: string | null
           tax_rate?: number | null
           type?: string | null
           unit?: string | null
