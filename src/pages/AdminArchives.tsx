@@ -22,6 +22,8 @@ interface ArchiveItem {
   detail: string;
   archived_at: string;
   type: string;
+  /** For captures: their owner user_id, so admins can see context. */
+  owner_user_id?: string | null;
 }
 
 /** Cascading restore: when restoring a parent item, also restore all linked children */
@@ -150,6 +152,14 @@ export default function AdminArchives() {
     const { data: apptData } = await supabase.from('appointments').select('id, type, appointment_date, provider_name').eq('is_deleted', true);
     (apptData || []).forEach(a => results.push({ id: a.id, name: `${a.type || 'Appointment'} - ${a.provider_name || ''}`, detail: a.appointment_date, archived_at: a.appointment_date, type: 'appointment' }));
 
+    // Quick Captures (admins see all users' deleted captures)
+    const { data: capData } = await supabase.from('quick_captures').select('id, body_text, labels, created_at, user_id').eq('is_deleted', true);
+    (capData || []).forEach(c => {
+      const labels = Array.isArray(c.labels) ? (c.labels as string[]).join(', ') : '';
+      const preview = (c.body_text || 'Quick capture').slice(0, 60);
+      results.push({ id: c.id, name: preview, detail: labels, archived_at: c.created_at, type: 'quick_capture', owner_user_id: c.user_id });
+    });
+
     setItems(results);
     setLoading(false);
   };
@@ -164,7 +174,7 @@ export default function AdminArchives() {
       invoice: 'invoices', asset: 'assets', finding: 'clinical_findings',
       procedure: 'procedure_records', plan_option: 'treatment_plan_options',
       clinical_note: 'clinical_notes', consent: 'patient_consents',
-      appointment: 'appointments',
+      appointment: 'appointments', quick_capture: 'quick_captures',
     };
     const table = tableMap[item.type];
     if (!table) return;
@@ -172,6 +182,8 @@ export default function AdminArchives() {
     if (item.type === 'case') {
       ({ error } = await supabase.from('patients').update({ archived_at: null }).eq('id', item.id));
       if (!error) await restoreLinkedAssets('case', item.id);
+    } else if (item.type === 'quick_capture') {
+      ({ error } = await supabase.from('quick_captures').update({ is_deleted: false, status: 'pending' } as never).eq('id', item.id));
     } else {
       ({ error } = await supabase.from(table as any).update({ is_deleted: false } as any).eq('id', item.id));
       if (!error && ['plan', 'phase', 'case_request'].includes(item.type)) {
@@ -212,7 +224,7 @@ export default function AdminArchives() {
       invoice: 'invoices', asset: 'assets', finding: 'clinical_findings',
       procedure: 'procedure_records', plan_option: 'treatment_plan_options',
       clinical_note: 'clinical_notes', consent: 'patient_consents',
-      appointment: 'appointments',
+      appointment: 'appointments', quick_capture: 'quick_captures',
     };
     const table = tableMap[deleteTarget.type];
     if (!table) return;
@@ -262,7 +274,7 @@ export default function AdminArchives() {
           invoice: 'invoices', asset: 'assets', finding: 'clinical_findings',
           procedure: 'procedure_records', plan_option: 'treatment_plan_options',
           clinical_note: 'clinical_notes', consent: 'patient_consents',
-          appointment: 'appointments',
+          appointment: 'appointments', quick_capture: 'quick_captures',
         };
         const table = tableMap[item.type];
         if (table) {
@@ -283,14 +295,16 @@ export default function AdminArchives() {
     entity: 'Entities', invoice: 'Invoices', asset: 'Assets',
     finding: 'Findings', procedure: 'Procedures', plan_option: 'Plan Options',
     clinical_note: 'Clinical Notes', consent: 'Consents', appointment: 'Appointments',
+    quick_capture: 'Quick Captures',
   };
 
-  const tabs = ['cases', 'plans', 'phases', 'case_requests', 'entities', 'invoices', 'assets', 'findings', 'procedures', 'plan_options', 'clinical_notes', 'consents', 'appointments'];
+  const tabs = ['cases', 'plans', 'phases', 'case_requests', 'entities', 'invoices', 'assets', 'findings', 'procedures', 'plan_options', 'clinical_notes', 'consents', 'appointments', 'quick_captures'];
   const tabTypeMap: Record<string, string> = {
     cases: 'case', plans: 'plan', phases: 'phase', case_requests: 'case_request',
     entities: 'entity', invoices: 'invoice', assets: 'asset',
     findings: 'finding', procedures: 'procedure', plan_options: 'plan_option',
     clinical_notes: 'clinical_note', consents: 'consent', appointments: 'appointment',
+    quick_captures: 'quick_capture',
   };
 
   const renderItems = (type: string) => {

@@ -10,8 +10,9 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { format } from 'date-fns';
-import { Search, Receipt } from 'lucide-react';
+import { Search, Receipt, FileText, User } from 'lucide-react';
 import { ExportMenu } from '@/components/ExportMenu';
+import { useRelationalNav } from '@/hooks/useRelationalNav';
 
 interface ReceiptRow {
   id: string;
@@ -24,12 +25,14 @@ interface ReceiptRow {
   created_at: string;
   invoice_number?: string;
   patient_name?: string;
+  patient_id?: string | null;
 }
 
 export default function ReceiptsList() {
   const { user } = useAuth();
   const { isAdmin } = useRole();
   const navigate = useNavigate();
+  const { openPreview } = useRelationalNav();
   const [receipts, setReceipts] = useState<ReceiptRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -52,6 +55,7 @@ export default function ReceiptsList() {
           ...r,
           invoice_number: inv?.invoice_number || '',
           patient_name: inv?.patient_name || '',
+          patient_id: inv?.patient_id ?? null,
         } as ReceiptRow;
       });
 
@@ -125,20 +129,28 @@ export default function ReceiptsList() {
         ) : (
           <div className="space-y-2">
             {filtered.map(rec => (
-              <Card key={rec.id} className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => navigate(`/billing/${rec.invoice_id}?view=true`)}>
+              <Card key={rec.id} className="hover:shadow-md transition-shadow">
                 <CardContent className="p-3 flex items-center justify-between gap-3">
-                  <div className="flex-1 min-w-0">
+                  <div className="flex-1 min-w-0 cursor-pointer" onClick={() => navigate(`/billing/${rec.invoice_id}?view=true`)}>
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-medium text-sm">{rec.patient_name}</span>
                       <span className="text-[10px] font-mono text-muted-foreground">{rec.invoice_number}</span>
                       <Badge variant="outline" className="text-[10px]">{rec.payment_method.replace('_', ' ')}</Badge>
                     </div>
-                    <div className="text-xs text-muted-foreground mt-0.5">
-                      {formatDate(rec.payment_date)}
-                      {rec.reference_number && ` • Ref: ${rec.reference_number}`}
+                    <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1 flex-wrap">
+                      <span>{formatDate(rec.payment_date)}</span>
+                      {rec.reference_number && <span>• Ref: {rec.reference_number}</span>}
+                      <Badge variant="outline" className="text-[9px] cursor-pointer hover:bg-accent h-4 px-1" onClick={(e) => { e.stopPropagation(); navigate(`/billing/${rec.invoice_id}?view=true`); }}>
+                        <FileText className="w-2.5 h-2.5 mr-0.5" /> Invoice
+                      </Badge>
+                      {rec.patient_id && (
+                        <Badge variant="outline" className="text-[9px] cursor-pointer hover:bg-accent h-4 px-1" onClick={(e) => { e.stopPropagation(); openPreview('patient', rec.patient_id!); }}>
+                          <User className="w-2.5 h-2.5 mr-0.5" /> Project
+                        </Badge>
+                      )}
                     </div>
                   </div>
-                  <span className="font-bold text-sm text-green-600 shrink-0">₹{rec.amount.toLocaleString()}</span>
+                  <span className="font-bold text-sm text-success shrink-0">₹{rec.amount.toLocaleString()}</span>
                 </CardContent>
               </Card>
             ))}
