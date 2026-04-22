@@ -64,6 +64,8 @@ export default function CaseSubmission() {
   // Multi-request type support
   const [selectedRequestTypes, setSelectedRequestTypes] = useState<{ id: string; presetId: string; name: string; qty: number; fee: number }[]>([]);
   const [dynamicFormData, setDynamicFormData] = useState<Record<string, Record<string, any>>>({});
+  const [billingDiscountPct, setBillingDiscountPct] = useState<number>(0);
+  const [billingTaxPct, setBillingTaxPct] = useState<number>(0);
 
   // Existing patient search for linking
   const [patientSearch, setPatientSearch] = useState('');
