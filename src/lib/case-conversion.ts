@@ -3,6 +3,7 @@ import { CaseRequest, Preset } from '@/types';
 import { resolveCrmContacts } from '@/lib/crm-resolve';
 import { mergeUserIds, normalizeAssignmentSelection, parseAssignmentSelection } from '@/lib/case-assignment';
 import { getItemSpec } from '@/lib/item-spec';
+import { logAction } from '@/lib/audit';
 
 export interface ConversionResult {
   patientId: string;
@@ -454,6 +455,34 @@ export async function convertCaseToProject(
         ...(i === 0 ? { started_at: new Date().toISOString() } : {}),
       })),
     );
+  }
+
+  // ── 11. Audit: case → project conversion (single summary entry) ──────────
+  try {
+    await logAction({
+      action: 'Case Converted to Project',
+      target_type: 'case_request',
+      target_id: caseReq.id,
+      target_name: caseReq.patient_name,
+      user_id: currentUserId,
+      user_name: '',
+      details: `Converted to project · ${workItems.length} service${workItems.length !== 1 ? 's' : ''} → ${phaseIds.length} phase${phaseIds.length !== 1 ? 's' : ''}, ${planIds.length} plan${planIds.length !== 1 ? 's' : ''}${invoiceId ? ', 1 draft invoice' : ''}${newJob ? ', 1 production job' : ''}`,
+      new_value: 'accepted',
+      old_value: caseReq.status,
+    });
+    if (invoiceId) {
+      await logAction({
+        action: 'Draft Invoice Created',
+        target_type: 'invoice',
+        target_id: invoiceId,
+        target_name: caseReq.patient_name,
+        user_id: currentUserId,
+        user_name: '',
+        details: `Auto-generated draft invoice from case conversion (${workItems.length} line${workItems.length !== 1 ? 's' : ''})`,
+      });
+    }
+  } catch (e) {
+    console.warn('Audit log for conversion failed', e);
   }
 
   return { patientId: patientId!, phaseId: phaseIds[0] || '', planIds, invoiceId };

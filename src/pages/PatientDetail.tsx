@@ -524,6 +524,22 @@ export default function PatientDetail() {
     }
   };
 
+  // Activate phase from URL hash (e.g. #phase-<id>) for cross-module deep links
+  useEffect(() => {
+    const hash = window.location.hash;
+    if (!hash || phases.length === 0) return;
+    const m = hash.match(/^#phase-([0-9a-f-]+)/i);
+    if (!m) return;
+    const target = phases.find((p) => p.id === m[1]);
+    if (target && target.id !== activePhaseId) {
+      setActivePhaseId(target.id);
+      setActiveTab('workbench');
+      setTimeout(() => {
+        document.getElementById(`phase-${target.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 200);
+    }
+  }, [phases, activePhaseId]);
+
   // Get plans for active phase
   const activePhase = phases.find((ph) => ph.id === activePhaseId);
   const activePhasePlans = plans.filter((pl) => pl.phase_id === activePhaseId);
@@ -872,6 +888,7 @@ export default function PatientDetail() {
                   {phases.map((phase, i) =>
                 <Button
                   key={phase.id}
+                  id={`phase-${phase.id}`}
                   variant={activePhaseId === phase.id ? 'default' : 'outline'}
                   size="sm"
                   className="shrink-0 text-xs gap-1.5"

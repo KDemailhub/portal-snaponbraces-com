@@ -864,6 +864,12 @@ export default function CaseSubmission() {
                         const result = await convertCaseToProject(caseData, presets, user!.id);
                         if (result) {
                           toast.success('Project created with phase, plan, and draft invoice');
+                          await logAction({
+                            action: 'Manual Convert to Project', target_type: 'case_request',
+                            target_id: caseData.id, target_name: caseData.patient_name,
+                            user_id: user!.id, user_name: user!.email || '',
+                            details: 'Manually converted case to project from case detail page',
+                          });
                           navigate(`/patient/${result.patientId}`);
                         } else { toast.error('Failed to create project'); }
                       }}>
@@ -872,7 +878,16 @@ export default function CaseSubmission() {
                     )}
                     <Button size="sm" variant="outline" className="text-destructive" onClick={async () => {
                       const { error } = await supabase.from('case_requests').update({ is_deleted: true }).eq('id', id);
-                      if (!error) { toast.success('Moved to archives'); navigate('/submitted-cases'); }
+                      if (!error) {
+                        toast.success('Moved to archives');
+                        await logAction({
+                          action: 'Case Archived', target_type: 'case_request',
+                          target_id: id!, target_name: caseData.patient_name,
+                          user_id: user!.id, user_name: user!.email || '',
+                          details: 'Case archived from detail page', severity: 'critical',
+                        });
+                        navigate('/submitted-cases');
+                      }
                       else toast.error('Failed to delete');
                     }}>
                       <Trash2 className="w-3.5 h-3.5 mr-1" /> Delete
