@@ -353,15 +353,25 @@ export default function QuickCaptureSheet({ open, onOpenChange }: QuickCaptureSh
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Quick Capture</DialogTitle>
-        </DialogHeader>
-        <ScrollArea className="max-h-[68vh] pr-3">{Body}</ScrollArea>
-        {Footer}
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Quick Capture</DialogTitle>
+          </DialogHeader>
+          <ScrollArea className="max-h-[68vh] pr-3">{Body}</ScrollArea>
+          {Footer}
+        </DialogContent>
+      </Dialog>
+      {adHocPayload && (
+        <AttachToDialog
+          open={!!adHocPayload}
+          onOpenChange={(v) => { if (!v) setAdHocPayload(null); }}
+          adHoc={adHocPayload}
+          onAttached={() => setAdHocPayload(null)}
+        />
+      )}
+    </>
   );
 }
 
