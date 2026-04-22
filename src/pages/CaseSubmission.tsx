@@ -89,65 +89,76 @@ export default function CaseSubmission() {
   const autoFilledScope = useRef(false);
   const presetsRef = useRef<Preset[]>([]);
 
-  const createRequestTypeItem = (name = '', presetId = '', qty = 1, fee = 0) => ({
-    id: `rt-${name}-${itemIdCounter.current++}`,
-    presetId,
-    name,
-    qty,
-    fee,
-  });
-
-  const setWorkOrderFieldValue = (formKey: string, fieldLabel: string, value: any) => {
-    setDynamicFormData(prev => ({
-      ...prev,
-      [formKey]: {
-        ...(prev[formKey] || {}),
-        [fieldLabel]: value,
-      },
-    }));
+  /** Build a fresh CaseItemDraft from a preset, applying spec defaults. */
+  const buildItemFromPreset = (preset: Preset, sortOrder = 0): CaseItemDraft => {
+    const spec = getItemSpec(preset);
+    const defaultParams: Record<string, any> = {};
+    ((preset as any).fields as any[] | undefined)?.forEach((f: any) => {
+      if (f.default !== undefined) defaultParams[f.label] = f.default;
+    });
+    return {
+      id: `it-${itemIdCounter.current++}-${Date.now()}`,
+      presetId: preset.id,
+      itemCode: spec.code,
+      name: preset.name,
+      qty: spec.qty_rule.kind === 'fixed' ? (spec.qty_rule.value ?? 1) : 1,
+      rate: preset.fee_usd ?? preset.unit_price ?? 0,
+      unit: spec.billing.unit,
+      archScope: null,
+      toothSelection: [],
+      parameters: defaultParams,
+      notes: '',
+      sortOrder,
+    };
   };
 
-  const removeRequestTypeItem = (itemId: string) => {
-    setSelectedRequestTypes(prev => prev.filter(item => item.id !== itemId));
-    setDynamicFormData(prev => {
-      const next = { ...prev };
-      delete next[itemId];
-      return next;
+  const patchItem = (id: string, patch: Partial<CaseItemDraft>) => {
+    setItems(prev => prev.map(it => it.id === id ? { ...it, ...patch } : it));
+  };
+
+  const removeItem = (id: string) => {
+    setItems(prev => prev.filter(it => it.id !== id).map((it, i) => ({ ...it, sortOrder: i })));
+  };
+
+  const duplicateItem = (id: string) => {
+    setItems(prev => {
+      const idx = prev.findIndex(it => it.id === id);
+      if (idx < 0) return prev;
+      const clone: CaseItemDraft = {
+        ...prev[idx],
+        id: `it-${itemIdCounter.current++}-${Date.now()}`,
+      };
+      const next = [...prev.slice(0, idx + 1), clone, ...prev.slice(idx + 1)];
+      return next.map((it, i) => ({ ...it, sortOrder: i }));
     });
   };
 
-  /** Toggle a service preset on/off in `selectedRequestTypes` (used by ServicePickerGrid). */
+  /** Toggle a service preset on/off (used by ServicePickerGrid). */
   const toggleServicePreset = (preset: Preset) => {
-    setSelectedRequestTypes(prev => {
-      const exists = prev.find(r => r.presetId === preset.id);
-      if (exists) {
-        // remove + clean its dynamic form data
-        setDynamicFormData(d => { const n = { ...d }; delete n[exists.id]; return n; });
-        return prev.filter(r => r.id !== exists.id);
-      }
-      return [
-        ...prev,
-        createRequestTypeItem(preset.name, preset.id, 1, preset.fee_usd || preset.unit_price || 0),
-      ];
+    setItems(prev => {
+      const exists = prev.find(it => it.presetId === preset.id);
+      if (exists) return prev.filter(it => it.id !== exists.id).map((it, i) => ({ ...it, sortOrder: i }));
+      return [...prev, buildItemFromPreset(preset, prev.length)];
     });
-  };
-
-  /** Patch a selected request item (qty / fee / name) by id. */
-  const patchSelectedItem = (itemId: string, patch: Partial<{ qty: number; fee: number; name: string; presetId: string }>) => {
-    setSelectedRequestTypes(prev => prev.map(r => r.id === itemId ? { ...r, ...patch } : r));
   };
 
   /**
-   * Hydrate the form from a case template (plan_preset.applies_to.is_template).
-   * Adds resolved services to selectedRequestTypes (avoiding duplicates by presetId)
+   * Hydrate from a case template — adds resolved services (no duplicates by presetId)
    * and applies billing overrides if the manifest provides them.
    */
   const applyCaseTemplate = (applied: TemplateApply) => {
-    setSelectedRequestTypes(prev => {
-      const existingPresetIds = new Set(prev.map(r => r.presetId).filter(Boolean));
-      const additions = applied.services
-        .filter(s => !existingPresetIds.has(s.presetId))
-        .map(s => createRequestTypeItem(s.name, s.presetId, s.qty, s.fee));
+    setItems(prev => {
+      const existingPresetIds = new Set(prev.map(it => it.presetId).filter(Boolean));
+      const additions: CaseItemDraft[] = [];
+      applied.services.forEach((s, i) => {
+        if (existingPresetIds.has(s.presetId)) return;
+        const preset = presetsRef.current.find(p => p.id === s.presetId);
+        if (!preset) return;
+        const draft = buildItemFromPreset(preset, prev.length + additions.length);
+        draft.qty = s.qty || draft.qty;
+        draft.rate = s.fee || draft.rate;
+        additions.push(draft);
+      });
       return [...prev, ...additions];
     });
     if (typeof applied.discountPct === 'number') setBillingDiscountPct(applied.discountPct);
