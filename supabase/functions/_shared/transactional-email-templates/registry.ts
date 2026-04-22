@@ -24,6 +24,11 @@ import { template as alignerFasttracked } from './aligner-change-fasttracked.tsx
 import { template as appointmentConfirmed } from './appointment-confirmed.tsx'
 import { template as appointmentRejected } from './appointment-rejected.tsx'
 import { template as progressPhotoUploaded } from './progress-photo-uploaded.tsx'
+import { template as planApproved } from './plan-approved.tsx'
+import { template as planRejected } from './plan-rejected.tsx'
+import { template as consentSigned } from './consent-signed.tsx'
+import { template as dispatchShipped } from './dispatch-shipped.tsx'
+import { template as lowStockAlert } from './low-stock-alert.tsx'
 
 export const TEMPLATES: Record<string, TemplateEntry> = {
   'case-submitted': caseSubmitted,
@@ -41,4 +46,9 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   'appointment-confirmed': appointmentConfirmed,
   'appointment-rejected': appointmentRejected,
   'progress-photo-uploaded': progressPhotoUploaded,
+  'plan-approved': planApproved,
+  'plan-rejected': planRejected,
+  'consent-signed': consentSigned,
+  'dispatch-shipped': dispatchShipped,
+  'low-stock-alert': lowStockAlert,
 }

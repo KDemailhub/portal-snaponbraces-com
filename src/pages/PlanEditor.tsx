@@ -24,6 +24,7 @@ import { resolveMediaUrl, isTemporaryUrl, ensureMediaKey, getStableStoragePath, 
 import AssetPickerDialog from '@/components/AssetPickerDialog';
 import PlanAlignerCTA from '@/components/aligner/PlanAlignerCTA';
 import PlanTrackingChip from '@/components/aligner/PlanTrackingChip';
+import SuggestReferencesButton from '@/components/knowledge/SuggestReferencesButton';
 
 interface SectionItem {
   id?: string;
@@ -1134,7 +1135,15 @@ export default function PlanEditor() {
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <Label>Notes</Label>
+                  <div className="flex items-center justify-between">
+                    <Label>Notes</Label>
+                    {isEditing && (
+                      <SuggestReferencesButton
+                        context={`${planName} ${notes}`.trim() || planName}
+                        onInsertCitation={(text) => setNotes((n) => (n ? `${n}\n\n${text}` : text))}
+                      />
+                    )}
+                  </div>
                   <Textarea value={notes} onChange={e => setNotes(e.target.value)} placeholder="Treatment plan notes..." rows={3} disabled={!isEditing} />
                 </div>
               </CardContent>

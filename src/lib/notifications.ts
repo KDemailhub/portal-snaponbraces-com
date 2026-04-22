@@ -26,6 +26,11 @@ const EMAIL_TEMPLATE_MAP: Record<string, string> = {
   aligner_change_backtracked: 'aligner-change-backtracked',
   aligner_change_fasttracked: 'aligner-change-fasttracked',
   progress_photo_uploaded: 'progress-photo-uploaded',
+  plan_approved: 'plan-approved',
+  plan_rejected: 'plan-rejected',
+  consent_signed: 'consent-signed',
+  dispatch_shipped: 'dispatch-shipped',
+  low_stock_alert: 'low-stock-alert',
 };
 
 /**
