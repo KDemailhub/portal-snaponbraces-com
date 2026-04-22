@@ -343,6 +343,32 @@ export default function CaseSubmission() {
     });
   }, [formData.request_type, presetsReady]);
 
+  // Reflect unified toothParamMap → per-item toothSelection so qty derivation
+  // (units_follow_teeth) updates live as the user tags teeth on the chart.
+  // Skips items flagged qtyLocked (manual qty override) until user re-syncs.
+  useEffect(() => {
+    const teethByItem = new Map<string, string[]>();
+    Object.entries(toothParamMap).forEach(([tooth, tags]) => {
+      tags.forEach(tg => {
+        const arr = teethByItem.get(tg.itemId) || [];
+        if (!arr.includes(tooth)) arr.push(tooth);
+        teethByItem.set(tg.itemId, arr);
+      });
+    });
+    setItems(prev => {
+      let changed = false;
+      const next = prev.map(it => {
+        if ((it as any).qtyLocked) return it;
+        const teeth = (teethByItem.get(it.id) || []).slice().sort();
+        const cur = (it.toothSelection || []).slice().sort();
+        if (cur.length === teeth.length && cur.every((t, i) => t === teeth[i])) return it;
+        changed = true;
+        return { ...it, toothSelection: teeth };
+      });
+      return changed ? next : prev;
+    });
+  }, [toothParamMap]);
+
   // Patient search (RBAC-scoped) — show dropdown on focus, filter as user types
   useEffect(() => {
     if (!patientSearchFocused) { setPatientResults([]); setPatientSearching(false); return; }
