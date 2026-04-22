@@ -2023,6 +2023,89 @@ export type Database = {
         }
         Relationships: []
       }
+      quick_capture_attachments: {
+        Row: {
+          capture_id: string
+          created_at: string
+          file_name: string | null
+          file_size: number | null
+          file_type: string | null
+          file_url: string
+          id: string
+        }
+        Insert: {
+          capture_id: string
+          created_at?: string
+          file_name?: string | null
+          file_size?: number | null
+          file_type?: string | null
+          file_url: string
+          id?: string
+        }
+        Update: {
+          capture_id?: string
+          created_at?: string
+          file_name?: string | null
+          file_size?: number | null
+          file_type?: string | null
+          file_url?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quick_capture_attachments_capture_id_fkey"
+            columns: ["capture_id"]
+            isOneToOne: false
+            referencedRelation: "quick_captures"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quick_captures: {
+        Row: {
+          attached_to: Json | null
+          body_text: string | null
+          captured_at: string | null
+          created_at: string
+          id: string
+          is_deleted: boolean
+          labels: string[]
+          status: string
+          suggested_patient_id: string | null
+          teeth: Json
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          attached_to?: Json | null
+          body_text?: string | null
+          captured_at?: string | null
+          created_at?: string
+          id?: string
+          is_deleted?: boolean
+          labels?: string[]
+          status?: string
+          suggested_patient_id?: string | null
+          teeth?: Json
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          attached_to?: Json | null
+          body_text?: string | null
+          captured_at?: string | null
+          created_at?: string
+          id?: string
+          is_deleted?: boolean
+          labels?: string[]
+          status?: string
+          suggested_patient_id?: string | null
+          teeth?: Json
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       receipts: {
         Row: {
           amount: number

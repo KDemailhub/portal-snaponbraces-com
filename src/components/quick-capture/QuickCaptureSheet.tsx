@@ -1,0 +1,342 @@
+/**
+ * QuickCaptureSheet — mobile-first form (Drawer on small screens, Dialog on desktop)
+ * for jotting a fragment now: text + teeth notations + media + optional patient hint + labels.
+ * Uploads media to the existing case-files bucket under quick-capture/<user_id>/.
+ */
+import { useEffect, useMemo, useState, useCallback } from 'react';
+import { Mic, MicOff, Plus, Trash2, Upload, X, Loader2, Search as SearchIcon } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
+import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { useAuth } from '@/hooks/useAuth';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
+import { useVoiceIntent } from '@/hooks/useVoiceIntent';
+import { useQuickCaptures } from '@/hooks/useQuickCaptures';
+import ToothChartSelector, { ToothSelection } from '@/components/ToothChartSelector';
+
+interface QuickCaptureSheetProps {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+}
+
+interface PendingFile {
+  file: File;
+  previewUrl?: string;
+}
+
+interface PatientHit { id: string; patient_name: string; }
+
+export default function QuickCaptureSheet({ open, onOpenChange }: QuickCaptureSheetProps) {
+  const isMobile = useIsMobile();
+  const { user } = useAuth();
+  const { createCapture } = useQuickCaptures({ status: 'pending' });
+
+  const [text, setText] = useState('');
+  const [teeth, setTeeth] = useState<ToothSelection[]>([]);
+  const [showTeeth, setShowTeeth] = useState(false);
+  const [files, setFiles] = useState<PendingFile[]>([]);
+  const [labels, setLabels] = useState<string[]>([]);
+  const [labelDraft, setLabelDraft] = useState('');
+  const [patientQuery, setPatientQuery] = useState('');
+  const [patientHits, setPatientHits] = useState<PatientHit[]>([]);
+  const [pickedPatient, setPickedPatient] = useState<PatientHit | null>(null);
+  const [capturedAt, setCapturedAt] = useState<string>('');
+  const [busy, setBusy] = useState(false);
+
+  const onTranscript = useCallback((t: string, isFinal: boolean) => {
+    if (isFinal) setText((prev) => (prev ? prev + ' ' : '') + t);
+    else setText(t);
+  }, []);
+  const voice = useVoiceIntent(onTranscript);
+
+  // Reset on close
+  useEffect(() => {
+    if (!open) {
+      setText(''); setTeeth([]); setShowTeeth(false); setFiles([]);
+      setLabels([]); setLabelDraft(''); setPatientQuery('');
+      setPatientHits([]); setPickedPatient(null); setCapturedAt('');
+      voice.stop();
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  // Patient typeahead
+  useEffect(() => {
+    if (!patientQuery.trim() || pickedPatient) { setPatientHits([]); return; }
+    const t = setTimeout(async () => {
+      const { data } = await supabase
+        .from('patients').select('id, patient_name')
+        .is('archived_at', null)
+        .ilike('patient_name', `%${patientQuery}%`)
+        .limit(5);
+      setPatientHits((data ?? []) as PatientHit[]);
+    }, 200);
+    return () => clearTimeout(t);
+  }, [patientQuery, pickedPatient]);
+
+  const addLabel = () => {
+    const v = labelDraft.trim().toLowerCase();
+    if (!v) return;
+    if (!labels.includes(v)) setLabels([...labels, v]);
+    setLabelDraft('');
+  };
+
+  const onFilePick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const incoming = Array.from(e.target.files ?? []);
+    if (!incoming.length) return;
+    const mapped: PendingFile[] = incoming.map((f) => ({
+      file: f,
+      previewUrl: f.type.startsWith('image/') ? URL.createObjectURL(f) : undefined,
+    }));
+    setFiles((prev) => [...prev, ...mapped]);
+    e.target.value = '';
+  };
+
+  const removeFile = (i: number) => {
+    setFiles((prev) => {
+      const next = [...prev];
+      const [removed] = next.splice(i, 1);
+      if (removed?.previewUrl) URL.revokeObjectURL(removed.previewUrl);
+      return next;
+    });
+  };
+
+  const canSave = useMemo(
+    () => !!user && (text.trim().length > 0 || files.length > 0 || teeth.length > 0),
+    [user, text, files, teeth],
+  );
+
+  const submit = async () => {
+    if (!user || !canSave) return;
+    setBusy(true);
+    try {
+      const created = await createCapture.mutateAsync({
+        body_text: text.trim() || null,
+        teeth: teeth as never,
+        labels,
+        suggested_patient_id: pickedPatient?.id ?? null,
+        captured_at: capturedAt || null,
+      });
+
+      // Upload attachments + insert metadata rows
+      if (files.length > 0) {
+        const rows: { capture_id: string; file_url: string; file_name: string; file_type: string; file_size: number }[] = [];
+        for (const pf of files) {
+          const safe = pf.file.name.replace(/[^\w.\-]+/g, '_');
+          const path = `quick-capture/${user.id}/${created.id}/${Date.now()}_${safe}`;
+          const { error: upErr } = await supabase.storage.from('case-files').upload(path, pf.file, {
+            cacheControl: '3600', upsert: false, contentType: pf.file.type,
+          });
+          if (upErr) { console.error('[capture] upload failed', upErr); continue; }
+          const { data: pub } = supabase.storage.from('case-files').getPublicUrl(path);
+          rows.push({
+            capture_id: created.id,
+            file_url: pub.publicUrl,
+            file_name: pf.file.name,
+            file_type: pf.file.type,
+            file_size: pf.file.size,
+          });
+        }
+        if (rows.length) {
+          const { error } = await supabase.from('quick_capture_attachments').insert(rows);
+          if (error) console.error('[capture] attachments insert failed', error);
+        }
+      }
+
+      toast.success('Captured to your inbox');
+      onOpenChange(false);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Failed to save';
+      toast.error(msg);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const Body = (
+    <div className="space-y-4 px-1">
+      {/* Text + voice */}
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-medium text-muted-foreground">Note</span>
+          {voice.supported && (
+            <Button
+              type="button"
+              size="sm"
+              variant={voice.listening ? 'default' : 'ghost'}
+              onClick={() => (voice.listening ? voice.stop() : voice.start())}
+              className={voice.listening ? 'animate-pulse h-7 px-2' : 'h-7 px-2'}
+            >
+              {voice.listening ? <MicOff className="h-3.5 w-3.5 mr-1" /> : <Mic className="h-3.5 w-3.5 mr-1" />}
+              {voice.listening ? 'Stop' : 'Dictate'}
+            </Button>
+          )}
+        </div>
+        <Textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Type or dictate. e.g. 11 mesial caries, take BW…"
+          rows={3}
+          className="resize-none"
+        />
+      </div>
+
+      {/* Teeth */}
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-medium text-muted-foreground">Teeth notations {teeth.length > 0 && `(${teeth.length})`}</span>
+          <Button type="button" size="sm" variant="ghost" className="h-7 px-2" onClick={() => setShowTeeth((v) => !v)}>
+            {showTeeth ? 'Hide chart' : 'Open chart'}
+          </Button>
+        </div>
+        {showTeeth && (
+          <div className="rounded-md border p-2 bg-muted/30">
+            <ToothChartSelector value={teeth} onChange={setTeeth} />
+          </div>
+        )}
+      </div>
+
+      {/* Files */}
+      <div className="space-y-1.5">
+        <span className="text-xs font-medium text-muted-foreground">Attachments {files.length > 0 && `(${files.length})`}</span>
+        <div>
+          <label className="inline-flex items-center gap-2 text-xs px-3 py-2 rounded-md border bg-card hover:bg-muted cursor-pointer">
+            <Upload className="h-3.5 w-3.5" />
+            Add files (image, audio, video, doc)
+            <input type="file" multiple className="hidden" onChange={onFilePick} accept="image/*,audio/*,video/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt,.stl,.zip" />
+          </label>
+        </div>
+        {files.length > 0 && (
+          <div className="grid grid-cols-3 gap-2">
+            {files.map((pf, i) => (
+              <div key={i} className="relative rounded-md border bg-card overflow-hidden text-[10px]">
+                {pf.previewUrl ? (
+                  <img src={pf.previewUrl} alt={pf.file.name} className="w-full h-20 object-cover" loading="lazy" />
+                ) : (
+                  <div className="h-20 flex items-center justify-center bg-muted text-muted-foreground p-2 text-center break-all">{pf.file.name}</div>
+                )}
+                <button onClick={() => removeFile(i)} className="absolute top-1 right-1 rounded-full bg-background/80 p-0.5 hover:bg-background" aria-label="Remove">
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Labels */}
+      <div className="space-y-1.5">
+        <span className="text-xs font-medium text-muted-foreground">Labels</span>
+        <div className="flex gap-2">
+          <Input
+            value={labelDraft}
+            onChange={(e) => setLabelDraft(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addLabel(); } }}
+            placeholder="e.g. xray, intraoral, stl, urgent"
+            className="h-8 text-xs"
+          />
+          <Button type="button" size="sm" variant="outline" className="h-8" onClick={addLabel}><Plus className="h-3.5 w-3.5" /></Button>
+        </div>
+        {labels.length > 0 && (
+          <div className="flex flex-wrap gap-1">
+            {labels.map((l) => (
+              <Badge key={l} variant="secondary" className="text-[10px] gap-1">
+                {l}
+                <button onClick={() => setLabels((prev) => prev.filter((x) => x !== l))} aria-label={`Remove ${l}`}>
+                  <X className="h-2.5 w-2.5" />
+                </button>
+              </Badge>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Patient hint */}
+      <div className="space-y-1.5">
+        <span className="text-xs font-medium text-muted-foreground">Patient hint (optional)</span>
+        {pickedPatient ? (
+          <div className="flex items-center gap-2 rounded-md border bg-muted/30 px-2 py-1.5 text-xs">
+            <span className="font-medium flex-1 truncate">{pickedPatient.patient_name}</span>
+            <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => { setPickedPatient(null); setPatientQuery(''); }}>
+              <X className="h-3 w-3" />
+            </Button>
+          </div>
+        ) : (
+          <div className="relative">
+            <SearchIcon className="absolute left-2 top-2 h-3 w-3 text-muted-foreground" />
+            <Input
+              value={patientQuery}
+              onChange={(e) => setPatientQuery(e.target.value)}
+              placeholder="Search patient name…"
+              className="pl-7 h-8 text-xs"
+            />
+            {patientHits.length > 0 && (
+              <div className="absolute z-10 mt-1 w-full rounded-md border bg-popover shadow-md">
+                {patientHits.map((h) => (
+                  <button
+                    key={h.id}
+                    onClick={() => { setPickedPatient(h); setPatientQuery(h.patient_name); setPatientHits([]); }}
+                    className="block w-full text-left px-2 py-1.5 text-xs hover:bg-muted"
+                  >
+                    {h.patient_name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Captured at */}
+      <div className="space-y-1.5">
+        <span className="text-xs font-medium text-muted-foreground">Captured at (optional)</span>
+        <Input type="datetime-local" value={capturedAt} onChange={(e) => setCapturedAt(e.target.value)} className="h-8 text-xs" />
+      </div>
+    </div>
+  );
+
+  const Footer = (
+    <div className="flex items-center justify-end gap-2 pt-3 border-t mt-3">
+      <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>Cancel</Button>
+      <Button onClick={submit} disabled={!canSave || busy}>
+        {busy ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : null}
+        Save to inbox
+      </Button>
+    </div>
+  );
+
+  if (isMobile) {
+    return (
+      <Drawer open={open} onOpenChange={onOpenChange}>
+        <DrawerContent className="max-h-[92vh]">
+          <DrawerHeader className="text-left">
+            <DrawerTitle>Quick Capture</DrawerTitle>
+          </DrawerHeader>
+          <ScrollArea className="px-3 pb-3 max-h-[68vh]">{Body}</ScrollArea>
+          <div className="px-3 pb-4">{Footer}</div>
+        </DrawerContent>
+      </Drawer>
+    );
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Quick Capture</DialogTitle>
+        </DialogHeader>
+        <ScrollArea className="max-h-[68vh] pr-3">{Body}</ScrollArea>
+        {Footer}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// Small unused-import suppressor for Trash2 (kept for future quick-actions row).
+void Trash2;

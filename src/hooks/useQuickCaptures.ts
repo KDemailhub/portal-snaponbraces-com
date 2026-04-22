@@ -1,0 +1,184 @@
+/**
+ * useQuickCaptures — list/create/update/archive/delete capture entries.
+ * Per-user scoped via RLS; admins automatically see all rows.
+ * Uses React Query + a realtime channel for live badge counts.
+ */
+import { useEffect } from 'react';
+import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from './useAuth';
+
+export interface QuickCaptureAttachment {
+  id: string;
+  capture_id: string;
+  file_url: string;
+  file_name: string | null;
+  file_type: string | null;
+  file_size: number | null;
+  created_at: string;
+}
+
+export interface QuickCapture {
+  id: string;
+  user_id: string;
+  body_text: string | null;
+  teeth: unknown;
+  captured_at: string | null;
+  suggested_patient_id: string | null;
+  labels: string[];
+  status: 'pending' | 'attached' | 'archived';
+  attached_to: { type: string; id: string; label?: string } | null;
+  is_deleted: boolean;
+  created_at: string;
+  updated_at: string;
+  quick_capture_attachments?: QuickCaptureAttachment[];
+}
+
+export interface UseQuickCapturesOpts {
+  status?: 'pending' | 'attached' | 'archived' | 'all';
+  /** When true and current user is admin, list every user's rows. */
+  allUsers?: boolean;
+  userIdFilter?: string | null;
+}
+
+export function useQuickCaptures(opts: UseQuickCapturesOpts = {}) {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  const status = opts.status ?? 'pending';
+  const scope = opts.allUsers ? 'all' : 'me';
+
+  const query = useQuery<QuickCapture[]>({
+    queryKey: ['quick_captures', scope, status, opts.userIdFilter ?? null, user?.id],
+    enabled: !!user,
+    staleTime: 30_000,
+    queryFn: async () => {
+      let q = supabase
+        .from('quick_captures')
+        .select('*, quick_capture_attachments(*)')
+        .eq('is_deleted', false)
+        .order('created_at', { ascending: false });
+      if (status !== 'all') q = q.eq('status', status);
+      if (!opts.allUsers && user) q = q.eq('user_id', user.id);
+      if (opts.userIdFilter) q = q.eq('user_id', opts.userIdFilter);
+      const { data, error } = await q;
+      if (error) throw error;
+      return (data ?? []) as unknown as QuickCapture[];
+    },
+  });
+
+  // Realtime: refresh on any change to capture rows.
+  useEffect(() => {
+    if (!user) return;
+    const ch = supabase
+      .channel(`quick_captures:${user.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'quick_captures' }, () => {
+        qc.invalidateQueries({ queryKey: ['quick_captures'] });
+        qc.invalidateQueries({ queryKey: ['quick_captures_count'] });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'quick_capture_attachments' }, () => {
+        qc.invalidateQueries({ queryKey: ['quick_captures'] });
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [user, qc]);
+
+  const createCapture = useMutation({
+    mutationFn: async (input: Partial<QuickCapture>) => {
+      if (!user) throw new Error('not authenticated');
+      const payload = {
+        user_id: user.id,
+        body_text: input.body_text ?? null,
+        teeth: (input.teeth as object) ?? [],
+        captured_at: input.captured_at ?? null,
+        suggested_patient_id: input.suggested_patient_id ?? null,
+        labels: input.labels ?? [],
+        status: 'pending',
+      };
+      const { data, error } = await supabase
+        .from('quick_captures')
+        .insert(payload as never)
+        .select('*')
+        .single();
+      if (error) throw error;
+      return data as unknown as QuickCapture;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['quick_captures'] }),
+  });
+
+  const updateCapture = useMutation({
+    mutationFn: async ({ id, patch }: { id: string; patch: Partial<QuickCapture> }) => {
+      const { data, error } = await supabase
+        .from('quick_captures')
+        .update(patch as never)
+        .eq('id', id)
+        .select('*')
+        .single();
+      if (error) throw error;
+      return data as unknown as QuickCapture;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['quick_captures'] }),
+  });
+
+  const archiveCapture = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase
+        .from('quick_captures')
+        .update({ status: 'archived' } as never)
+        .eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['quick_captures'] }),
+  });
+
+  const restoreCapture = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase
+        .from('quick_captures')
+        .update({ status: 'pending', is_deleted: false } as never)
+        .eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['quick_captures'] }),
+  });
+
+  const deleteCapture = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase
+        .from('quick_captures')
+        .update({ is_deleted: true } as never)
+        .eq('id', id);
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['quick_captures'] }),
+  });
+
+  return {
+    captures: query.data ?? [],
+    isLoading: query.isLoading,
+    refetch: query.refetch,
+    createCapture,
+    updateCapture,
+    archiveCapture,
+    restoreCapture,
+    deleteCapture,
+  };
+}
+
+/** Lightweight count hook for sidebar badge — own pending only. */
+export function usePendingCaptureCount() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ['quick_captures_count', user?.id],
+    enabled: !!user,
+    staleTime: 30_000,
+    queryFn: async () => {
+      const { count } = await supabase
+        .from('quick_captures')
+        .select('*', { count: 'exact', head: true })
+        .eq('user_id', user!.id)
+        .eq('status', 'pending')
+        .eq('is_deleted', false);
+      return count ?? 0;
+    },
+  });
+}
