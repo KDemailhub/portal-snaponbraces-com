@@ -201,6 +201,21 @@ export default function AttachToDialog({ open, onOpenChange, captures: capturesP
   });
 
   const flipToAttached = async (target: { type: string; id: string; label?: string }) => {
+    if (isAdHoc) {
+      // Ad-hoc payloads have no quick_captures row to flip. Audit only.
+      if (user) {
+        await logAction({
+          action: 'Ad-hoc Attach',
+          target_type: target.type,
+          target_id: target.id,
+          target_name: target.label ?? target.id,
+          user_id: user.id,
+          user_name: user.email ?? '',
+          details: `Attached ad-hoc payload to ${target.type}: ${target.label ?? target.id}`,
+        });
+      }
+      return;
+    }
     const ids = captures.map((c) => c.id);
     const { error } = await supabase
       .from('quick_captures')
