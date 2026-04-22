@@ -192,6 +192,12 @@ export default function CaseSubmission() {
         const legacyToothChart = Array.isArray(legacyDynamic.tooth_chart) ? legacyDynamic.tooth_chart : undefined;
         delete legacyDynamic.tooth_chart;
         delete legacyDynamic.company_name;
+        // Restore billing-overrides (discount/tax %) if previously saved
+        if (savedDynamic.billing_overrides && typeof savedDynamic.billing_overrides === 'object') {
+          setBillingDiscountPct(Number(savedDynamic.billing_overrides.discount_pct) || 0);
+          setBillingTaxPct(Number(savedDynamic.billing_overrides.tax_pct) || 0);
+        }
+        delete legacyDynamic.billing_overrides;
 
         setCaseData(typed);
         setFormData({
