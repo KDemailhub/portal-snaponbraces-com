@@ -18,7 +18,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { useVoiceIntent } from '@/hooks/useVoiceIntent';
 import { useQuickCaptures } from '@/hooks/useQuickCaptures';
-import ToothChartSelector, { ToothSelection } from '@/components/ToothChartSelector';
+import ToothChartSelector, { ToothSelection, AttachTarget } from '@/components/ToothChartSelector';
+import AttachToDialog, { AdHocCapturePayload } from '@/components/quick-capture/AttachToDialog';
 
 interface QuickCaptureSheetProps {
   open: boolean;
@@ -49,6 +50,7 @@ export default function QuickCaptureSheet({ open, onOpenChange }: QuickCaptureSh
   const [pickedPatient, setPickedPatient] = useState<PatientHit | null>(null);
   const [capturedAt, setCapturedAt] = useState<string>('');
   const [busy, setBusy] = useState(false);
+  const [adHocPayload, setAdHocPayload] = useState<AdHocCapturePayload | null>(null);
 
   const onTranscript = useCallback((t: string, isFinal: boolean) => {
     if (isFinal) setText((prev) => (prev ? prev + ' ' : '') + t);
