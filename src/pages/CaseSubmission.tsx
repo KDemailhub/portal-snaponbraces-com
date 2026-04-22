@@ -590,6 +590,15 @@ export default function CaseSubmission() {
       if (savedCaseId) {
         await supabase.from('case_request_items').delete().eq('case_request_id', savedCaseId);
         if (items.length > 0) {
+          // Derive each item's tooth_selection from the unified param map so
+          // downstream conversion (1 item → 1 phase → 1 plan) keeps working.
+          const itemTeeth = new Map<string, Set<string>>();
+          Object.entries(toothParamMap).forEach(([tooth, tags]) => {
+            tags.forEach(t => {
+              if (!itemTeeth.has(t.itemId)) itemTeeth.set(t.itemId, new Set());
+              itemTeeth.get(t.itemId)!.add(tooth);
+            });
+          });
           const itemRows = items.map((it, idx) => ({
             case_request_id: savedCaseId!,
             preset_id: it.presetId || null,
@@ -599,7 +608,7 @@ export default function CaseSubmission() {
             unit: it.unit || null,
             rate: it.rate,
             arch_scope: it.archScope || null,
-            tooth_selection: (it.toothSelection || []) as any,
+            tooth_selection: Array.from(itemTeeth.get(it.id) || it.toothSelection || []) as any,
             parameters: (it.parameters || {}) as any,
             attachments: [] as any,
             notes: it.notes || null,
