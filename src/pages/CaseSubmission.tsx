@@ -112,6 +112,27 @@ export default function CaseSubmission() {
     });
   };
 
+  /** Toggle a service preset on/off in `selectedRequestTypes` (used by ServicePickerGrid). */
+  const toggleServicePreset = (preset: Preset) => {
+    setSelectedRequestTypes(prev => {
+      const exists = prev.find(r => r.presetId === preset.id);
+      if (exists) {
+        // remove + clean its dynamic form data
+        setDynamicFormData(d => { const n = { ...d }; delete n[exists.id]; return n; });
+        return prev.filter(r => r.id !== exists.id);
+      }
+      return [
+        ...prev,
+        createRequestTypeItem(preset.name, preset.id, 1, preset.fee_usd || preset.unit_price || 0),
+      ];
+    });
+  };
+
+  /** Patch a selected request item (qty / fee / name) by id. */
+  const patchSelectedItem = (itemId: string, patch: Partial<{ qty: number; fee: number; name: string; presetId: string }>) => {
+    setSelectedRequestTypes(prev => prev.map(r => r.id === itemId ? { ...r, ...patch } : r));
+  };
+
   // Effect 1: Load presets and settings entities (run ONCE on mount)
   useEffect(() => {
     supabase.from('presets').select('*').order('name').then(({ data }) => {
