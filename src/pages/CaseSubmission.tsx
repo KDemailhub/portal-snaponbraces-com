@@ -133,17 +133,17 @@ export default function CaseSubmission() {
     });
   };
 
-  /** Toggle a service preset on/off (used by ServicePickerGrid). */
-  const toggleServicePreset = (preset: Preset) => {
+  /**
+   * Append a service from the picker (no-op if already present).
+   * Replaces the older toggle-card grid behaviour — duplicates use the
+   * per-item Duplicate button instead of tapping a card twice.
+   */
+  const addServicePreset = (preset: Preset) => {
     setItems(prev => {
-      const exists = prev.find(it => it.presetId === preset.id);
-      if (exists) return prev.filter(it => it.id !== exists.id).map((it, i) => ({ ...it, sortOrder: i }));
+      if (prev.some(it => it.presetId === preset.id)) return prev;
       return [...prev, buildItemFromPreset(preset, prev.length)];
     });
   };
-
-  // (Removed CaseTemplatePicker — services are now selected once via the
-  // ServicePickerGrid; templates were a redundant entry point.)
 
   // Effect 1: Load presets and settings entities (run ONCE on mount)
   useEffect(() => {
