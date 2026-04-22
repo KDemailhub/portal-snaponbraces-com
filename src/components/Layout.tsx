@@ -4,9 +4,9 @@ import Sidebar from '@/components/Sidebar';
 import BottomNav from '@/components/BottomNav';
 import { useAuth } from '@/hooks/useAuth';
 
-// Heavy chrome: lazy-mount on first interaction
+// Heavy chrome: lazy-mount on first interaction.
+// Note: MiniHubPill is now mounted by <FloatingDock /> in App.tsx (one source of truth).
 const CommandPalette = lazy(() => import('@/components/CommandPalette'));
-const MiniHubPill = lazy(() => import('@/components/MiniHubPill'));
 
 export default function Layout() {
   const { user } = useAuth();
@@ -27,7 +27,6 @@ export default function Layout() {
       {user && (
         <Suspense fallback={null}>
           <CommandPalette />
-          <MiniHubPill />
         </Suspense>
       )}
     </div>
