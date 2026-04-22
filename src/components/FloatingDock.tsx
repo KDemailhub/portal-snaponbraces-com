@@ -39,17 +39,14 @@ export default function FloatingDock() {
 
   return (
     <>
-      {/* Bottom-right dock. Lifted above BottomNav on mobile (bottom-20),
-          pinned at bottom-4 on desktop. */}
-      <div className="fixed right-3 md:right-4 bottom-20 md:bottom-4 z-40 flex flex-col items-end gap-2 pointer-events-none">
-        {/* 1. Quick Find pill (its own positioning is inside; we wrap to keep stack order) */}
-        <div className="pointer-events-auto">
-          <Suspense fallback={null}>
-            <MiniHubPill embedded />
-          </Suspense>
-        </div>
+      {/* MiniHubPill self-positions; we override its position so it sits in the dock stack.
+          Desktop: lifted above our FAB row. Mobile: lifted above BottomNav + FAB. */}
+      <Suspense fallback={null}>
+        <MiniHubPill className="!bottom-32 md:!bottom-20 !right-3 md:!right-4" />
+      </Suspense>
 
-        {/* 2. Quick Capture "+" — primary action, prominent */}
+      {/* Lower stack: Inbox badge (when count>0), Capture FAB, Command shortcut */}
+      <div className="fixed right-3 md:right-4 bottom-20 md:bottom-4 z-40 flex flex-col items-end gap-2 pointer-events-none">
         <div className="pointer-events-auto flex items-center gap-2">
           {count > 0 && (
             <Button
@@ -73,7 +70,6 @@ export default function FloatingDock() {
           </Button>
         </div>
 
-        {/* 3. Command Center shortcut — only for non-patient roles */}
         {!isPatient && (
           <div className="pointer-events-auto">
             <Button
