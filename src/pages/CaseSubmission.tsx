@@ -67,6 +67,7 @@ export default function CaseSubmission() {
 
   // Rules-driven case-request items (one row per service)
   const [items, setItems] = useState<CaseItemDraft[]>([]);
+  const [submittedItems, setSubmittedItems] = useState<SubmittedItem[]>([]);
   const [billingDiscountPct, setBillingDiscountPct] = useState<number>(0);
   const [billingTaxPct, setBillingTaxPct] = useState<number>(0);
   // Unified Palmer chart — one tooth → many { itemId, paramKey } tags.
