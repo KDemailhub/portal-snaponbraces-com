@@ -1055,27 +1055,7 @@ export default function CaseSubmission() {
               </div>
               <div className="space-y-2">
                 <Label>Request Type *</Label>
-                <Select value={formData.request_type} onValueChange={v => {
-                  setFormData(p => ({ ...p, request_type: v }));
-                  // Load linked work order form fields
-                  const reqType = presets.find(p => p.category === 'request_type' && p.name === v);
-                  if (reqType && reqType.unit) {
-                    // unit stores linked work order ID
-                    const wo = presets.find(p => p.id === reqType.unit);
-                    if (wo?.fields) {
-                      // Pre-populate dynamic form keys
-                      const keys: Record<string, any> = {};
-                      (wo.fields as any[]).forEach((f: any) => { keys[f.label] = f.type === 'checkbox' ? [] : ''; });
-                      setDynamicFormData(prev => ({
-                        ...prev,
-                        main: {
-                          ...keys,
-                          ...(prev.main || {}),
-                        },
-                      }));
-                    }
-                  }
-                }}>
+                <Select value={formData.request_type} onValueChange={v => setFormData(p => ({ ...p, request_type: v }))}>
                   <SelectTrigger><SelectValue placeholder="Select type..." /></SelectTrigger>
                   <SelectContent>
                     {presets.filter(p => p.category === 'request_type').map(p => (
