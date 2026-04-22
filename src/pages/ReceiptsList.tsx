@@ -10,8 +10,9 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { format } from 'date-fns';
-import { Search, Receipt } from 'lucide-react';
+import { Search, Receipt, FileText, User } from 'lucide-react';
 import { ExportMenu } from '@/components/ExportMenu';
+import { useRelationalNav } from '@/hooks/useRelationalNav';
 
 interface ReceiptRow {
   id: string;
@@ -24,6 +25,7 @@ interface ReceiptRow {
   created_at: string;
   invoice_number?: string;
   patient_name?: string;
+  patient_id?: string | null;
 }
 
 export default function ReceiptsList() {
