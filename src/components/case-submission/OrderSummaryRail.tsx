@@ -15,7 +15,15 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { ShoppingCart, Trash2, Receipt } from 'lucide-react';
-import type { SelectedService } from './ServicePickerGrid';
+
+export interface SelectedService {
+  id: string;
+  presetId: string;
+  name: string;
+  qty: number;
+  fee: number;
+}
+
 
 interface Props {
   services: SelectedService[];
