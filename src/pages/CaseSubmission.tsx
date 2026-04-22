@@ -1180,227 +1180,43 @@ export default function CaseSubmission() {
                 </div>
                 <ServicePickerGrid
                   presets={presets}
-                  selected={selectedRequestTypes}
+                  selected={items.map(it => ({ id: it.id, presetId: it.presetId, name: it.name, qty: it.qty, fee: it.rate }))}
                   onToggle={toggleServicePreset}
-                  onQtyChange={(itemId, qty) => patchSelectedItem(itemId, { qty })}
+                  onQtyChange={(itemId, qty) => patchItem(itemId, { qty })}
                   currency="USD"
                 />
               </div>
             )}
 
-            {/* Unified Tooth Chart — single Palmer chart with clinical flag toolbar */}
-            <Card className="border-primary/20 bg-primary/5">
-              <CardContent className="p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                    🦷 Tooth Chart — Clinical Flags
-                  </Label>
-                  <span className="text-[10px] text-muted-foreground hidden sm:inline">
-                    Pick teeth → choose a flag → Apply. Flags sync to findings on conversion.
-                  </span>
-                </div>
-                <UnifiedToothChart
-                  value={unifiedToothChart}
-                  onChange={setUnifiedToothChart}
-                  readOnly={isViewMode}
-                />
-              </CardContent>
-            </Card>
-
-            {/* Request Items (qty + billing) */}
-            <Card className="border-border/50">
-              <CardContent className="p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Request Items (Qty &amp; Billing)</Label>
-                  <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => {
-                    const reqTypePresets = presets.filter(p => p.category === 'request_type');
-                    if (reqTypePresets.length > 0) {
-                      const first = reqTypePresets[0];
-                        setSelectedRequestTypes(prev => [...prev, createRequestTypeItem(first.name, first.id, 1, first.fee_usd || first.unit_price || 0)]);
-                    } else {
-                        setSelectedRequestTypes(prev => [...prev, createRequestTypeItem(formData.request_type || 'Service', '', 1, 0)]);
-                    }
-                  }}>
-                    <Plus className="w-3 h-3 mr-1" /> Add Item
-                  </Button>
-                </div>
-                {selectedRequestTypes.length === 0 && (
-                  <p className="text-xs text-muted-foreground">No items added. Click "Add Item" to include request types with quantities for billing.</p>
-                )}
-                {selectedRequestTypes.map((rt, idx) => (
-                  <div key={rt.id} className="flex items-center gap-2">
-                    <Select value={rt.name} onValueChange={v => {
-                      const preset = presets.find(p => p.category === 'request_type' && p.name === v);
-                      setSelectedRequestTypes(prev => prev.map((r, i) => i === idx ? { ...r, name: v, presetId: preset?.id || '', fee: preset?.fee_usd || preset?.unit_price || r.fee } : r));
-                    }}>
-                      <SelectTrigger className="flex-1 h-8 text-xs"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        {presets.filter(p => p.category === 'request_type').map(p => (
-                          <SelectItem key={p.id} value={p.name}>{p.name}</SelectItem>
-                        ))}
-                        <SelectItem value="Other">Other</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <div className="flex items-center gap-1">
-                      <Label className="text-[10px] text-muted-foreground">Qty</Label>
-                      <Input type="number" className="w-16 h-8 text-xs" min={1} value={rt.qty}
-                        onChange={e => setSelectedRequestTypes(prev => prev.map((r, i) => i === idx ? { ...r, qty: parseInt(e.target.value) || 1 } : r))} />
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <Label className="text-[10px] text-muted-foreground">Rate</Label>
-                      <Input type="number" className="w-20 h-8 text-xs" value={rt.fee}
-                        onChange={e => setSelectedRequestTypes(prev => prev.map((r, i) => i === idx ? { ...r, fee: parseFloat(e.target.value) || 0 } : r))} />
-                    </div>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive shrink-0"
-                      onClick={() => removeRequestTypeItem(rt.id)}>
-                      <Trash2 className="w-3 h-3" />
-                    </Button>
-                  </div>
+            {/* Per-item editor cards — rules-driven */}
+            {items.length === 0 ? (
+              <Card className="border-dashed border-border/60">
+                <CardContent className="p-6 text-center text-sm text-muted-foreground">
+                  No services selected. Pick one or more services above to configure each as an independent item.
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="space-y-3">
+                {items.map((it, idx) => (
+                  <CaseItemEditor
+                    key={it.id}
+                    index={idx}
+                    preset={presets.find(p => p.id === it.presetId) || null}
+                    item={it}
+                    currency="USD"
+                    readOnly={isViewMode}
+                    onChange={patchItem}
+                    onRemove={removeItem}
+                    onDuplicate={duplicateItem}
+                  />
                 ))}
-                {selectedRequestTypes.length > 0 && (
-                  <div className="text-xs text-right text-muted-foreground">
-                    Total: {selectedRequestTypes.reduce((s, r) => s + r.qty * r.fee, 0).toFixed(2)}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+              </div>
+            )}
 
             <div className="space-y-2">
               <Label>Notes</Label>
               <Textarea value={formData.notes} onChange={e => setFormData(p => ({ ...p, notes: e.target.value }))} rows={4} placeholder="Treatment notes, special instructions..." />
             </div>
-
-            {/* Dynamic Work Order Form Fields — multi-item tabs */}
-            {(() => {
-              // Collect all work order forms from selectedRequestTypes + formData.request_type
-              const woForms: { id: string; name: string; wo: Preset }[] = [];
-              
-              // From selected request items
-              selectedRequestTypes.forEach((rt) => {
-                const reqType = presets.find(p => p.category === 'request_type' && p.name === rt.name);
-                const linkedWoId = reqType?.unit;
-                const wo = linkedWoId ? presets.find(p => p.id === linkedWoId) : presets.find(p => p.category === 'work_order' && p.name === rt.name);
-                if (wo?.fields && (wo.fields as any[]).length > 0) {
-                  woForms.push({ id: rt.id, name: rt.name, wo });
-                }
-              });
-
-              // Fallback: if no items but request_type is set
-              if (woForms.length === 0 && formData.request_type) {
-                const reqType = presets.find(p => p.category === 'request_type' && p.name === formData.request_type);
-                const linkedWoId = reqType?.unit;
-                const wo = linkedWoId ? presets.find(p => p.id === linkedWoId) : presets.find(p => p.category === 'work_order' && p.name === formData.request_type);
-                if (wo?.fields && (wo.fields as any[]).length > 0) {
-                  woForms.push({ id: 'main', name: formData.request_type, wo });
-                }
-              }
-
-              if (woForms.length === 0) return null;
-
-              const renderWoFields = (wo: Preset, dataKey: string) => (
-                <div className="space-y-3">
-                  {(wo.fields as any[]).map((field: any) => {
-                      const fieldValue = dynamicFormData[dataKey]?.[field.label];
-                      if (field.type === 'tooth_chart') {
-                        return (
-                          <div key={field.id} className="space-y-1">
-                            <Label className="text-xs">{field.label || 'Tooth Selection'}</Label>
-                            <ToothChartSelector value={(dynamicFormData[dataKey]?.tooth_chart as ToothSelection[]) || []} onChange={value => setWorkOrderFieldValue(dataKey, 'tooth_chart', value)} />
-                          </div>
-                        );
-                      }
-                      if (field.type === 'radio' && field.options) {
-                        return (
-                          <div key={field.id} className="space-y-1">
-                            <Label className="text-xs">{field.label}{field.required && ' *'}</Label>
-                            <Select value={fieldValue || ''} onValueChange={v => setWorkOrderFieldValue(dataKey, field.label, v)}>
-                              <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select..." /></SelectTrigger>
-                              <SelectContent>{field.options.map((o: string) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
-                            </Select>
-                          </div>
-                        );
-                      }
-                      if (field.type === 'dropdown' && field.options) {
-                        return (
-                          <div key={field.id} className="space-y-1">
-                            <Label className="text-xs">{field.label}{field.required && ' *'}</Label>
-                            <Select value={fieldValue || ''} onValueChange={v => setWorkOrderFieldValue(dataKey, field.label, v)}>
-                              <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select..." /></SelectTrigger>
-                              <SelectContent>{field.options.map((o: string) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
-                            </Select>
-                          </div>
-                        );
-                      }
-                      if (field.type === 'checkbox' && field.options) {
-                        const selectedValues = Array.isArray(fieldValue) ? fieldValue : [];
-                        return (
-                          <div key={field.id} className="space-y-1">
-                            <Label className="text-xs">{field.label}</Label>
-                            <div className="flex flex-wrap gap-2">
-                              {field.options.map((o: string) => (
-                                <label key={o} className="flex items-center gap-1 text-xs">
-                                  <input type="checkbox" checked={selectedValues.includes(o)} onChange={e => {
-                                    const current = Array.isArray(dynamicFormData[dataKey]?.[field.label]) ? dynamicFormData[dataKey][field.label] : [];
-                                    setWorkOrderFieldValue(dataKey, field.label, e.target.checked ? [...current, o] : current.filter((x: string) => x !== o));
-                                  }} />
-                                  {o}
-                                </label>
-                              ))}
-                            </div>
-                          </div>
-                        );
-                      }
-                      if (field.type === 'textarea') {
-                        return (
-                          <div key={field.id} className="space-y-1">
-                            <Label className="text-xs">{field.label}{field.required && ' *'}</Label>
-                            <Textarea className="text-xs" rows={3} value={fieldValue || ''} onChange={e => setWorkOrderFieldValue(dataKey, field.label, e.target.value)} />
-                          </div>
-                        );
-                      }
-                      return (
-                        <div key={field.id} className="space-y-1">
-                          <Label className="text-xs">{field.label}{field.required && ' *'}</Label>
-                          <Input className="h-8 text-xs" value={fieldValue || ''} onChange={e => setWorkOrderFieldValue(dataKey, field.label, e.target.value)} />
-                        </div>
-                      );
-                    })}
-                </div>
-              );
-
-              if (woForms.length === 1) {
-                const { wo, id: dataKey } = woForms[0];
-                return (
-                  <Card className="border-primary/20 bg-primary/5">
-                    <CardContent className="p-4 space-y-3">
-                      <h4 className="text-sm font-semibold">📋 {wo.name} — Work Order Form</h4>
-                      {renderWoFields(wo, dataKey)}
-                    </CardContent>
-                  </Card>
-                );
-              }
-
-              // Multiple work order forms in tabs
-              return (
-                <Card className="border-primary/20 bg-primary/5">
-                  <CardContent className="p-4 space-y-3">
-                    <Tabs defaultValue={woForms[0]?.id}>
-                      <TabsList className="w-full flex-wrap h-auto">
-                        {woForms.map((wf) => (
-                          <TabsTrigger key={wf.id} value={wf.id} className="text-xs">{wf.name}</TabsTrigger>
-                        ))}
-                      </TabsList>
-                      {woForms.map((wf) => (
-                        <TabsContent key={wf.id} value={wf.id}>
-                          <h4 className="text-sm font-semibold mb-2">📋 {wf.wo.name}</h4>
-                          {renderWoFields(wf.wo, wf.id)}
-                        </TabsContent>
-                      ))}
-                    </Tabs>
-                  </CardContent>
-                </Card>
-              );
-            })()}
 
             {/* File Upload */}
             <div className="space-y-2">
@@ -1464,11 +1280,17 @@ export default function CaseSubmission() {
         {!isViewMode && (
           <div>
             <OrderSummaryRail
-              services={selectedRequestTypes}
-              onUpdate={(idItem, patch) => patchSelectedItem(idItem, patch)}
-              onRemove={removeRequestTypeItem}
+              services={items.map(it => ({ id: it.id, presetId: it.presetId, name: it.name, qty: it.qty, fee: it.rate }))}
+              onUpdate={(idItem, patch) => {
+                const mapped: Partial<CaseItemDraft> = {};
+                if (patch.qty !== undefined) mapped.qty = patch.qty;
+                if (patch.fee !== undefined) mapped.rate = patch.fee;
+                if (patch.name !== undefined) mapped.name = patch.name;
+                patchItem(idItem, mapped);
+              }}
+              onRemove={removeItem}
               archScope={(() => {
-                // Derive arch from unified tooth-chart (preferred) + legacy per-WO selections
+                // Derive arch from unified tooth-chart (preferred) + per-item arch selections + per-item teeth
                 const archs = new Set<string>();
                 const addFromTooth = (t: string) => {
                   const q = t.charAt(0);
@@ -1476,9 +1298,11 @@ export default function CaseSubmission() {
                   else if (q === '3' || q === '4' || q === '7' || q === '8') archs.add('Lower');
                 };
                 Object.keys(unifiedToothChart).forEach(addFromTooth);
-                Object.values(dynamicFormData).forEach((d: any) => {
-                  const tc = d?.tooth_chart;
-                  if (Array.isArray(tc)) tc.forEach((s: any) => (s.teeth || []).forEach(addFromTooth));
+                items.forEach(it => {
+                  if (it.archScope === 'upper') archs.add('Upper');
+                  else if (it.archScope === 'lower') archs.add('Lower');
+                  else if (it.archScope === 'both') { archs.add('Upper'); archs.add('Lower'); }
+                  (it.toothSelection || []).forEach(addFromTooth);
                 });
                 return archs.size === 0 ? '—' : Array.from(archs).join(' + ');
               })()}
