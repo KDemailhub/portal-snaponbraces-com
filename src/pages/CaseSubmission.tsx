@@ -1445,14 +1445,17 @@ export default function CaseSubmission() {
               onUpdate={(idItem, patch) => patchSelectedItem(idItem, patch)}
               onRemove={removeRequestTypeItem}
               archScope={(() => {
-                // Derive arch hint from any tooth_chart with selections
+                // Derive arch from unified tooth-chart (preferred) + legacy per-WO selections
                 const archs = new Set<string>();
+                const addFromTooth = (t: string) => {
+                  const q = t.charAt(0);
+                  if (q === '1' || q === '2' || q === '5' || q === '6') archs.add('Upper');
+                  else if (q === '3' || q === '4' || q === '7' || q === '8') archs.add('Lower');
+                };
+                Object.keys(unifiedToothChart).forEach(addFromTooth);
                 Object.values(dynamicFormData).forEach((d: any) => {
                   const tc = d?.tooth_chart;
-                  if (Array.isArray(tc)) tc.forEach((s: any) => (s.teeth || []).forEach((t: string) => {
-                    if (/^[1-4]/.test(t)) archs.add('Upper'); else if (/^[5-8]/.test(t)) archs.add('Lower');
-                    if (/^[12]/.test(t)) archs.add('Upper'); if (/^[34]/.test(t)) archs.add('Lower');
-                  }));
+                  if (Array.isArray(tc)) tc.forEach((s: any) => (s.teeth || []).forEach(addFromTooth));
                 });
                 return archs.size === 0 ? '—' : Array.from(archs).join(' + ');
               })()}
