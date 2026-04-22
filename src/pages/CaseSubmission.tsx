@@ -23,7 +23,7 @@ import { sendNotification } from '@/lib/notifications';
 import { FileAttachment, Preset, CaseRequest } from '@/types';
 import FilePreviewModal from '@/components/FilePreviewModal';
 import ToothChartSelector, { ToothSelection } from '@/components/ToothChartSelector';
-import ServicePickerGrid from '@/components/case-submission/ServicePickerGrid';
+import ServicePickerCombobox from '@/components/case-submission/ServicePickerCombobox';
 import OrderSummaryRail from '@/components/case-submission/OrderSummaryRail';
 import ParameterChart, { ToothParamMap } from '@/components/case-submission/ParameterChart';
 import CaseItemEditor, { CaseItemDraft } from '@/components/case-submission/CaseItemEditor';
