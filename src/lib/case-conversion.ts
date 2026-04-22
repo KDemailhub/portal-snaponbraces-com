@@ -415,12 +415,20 @@ export async function convertCaseToProject(
   }
 
   // ── 10. Auto-create production job (single, covering all items) ──────────
-  const firstReqType = (workItems[0]?.name || caseReq.request_type || '').toLowerCase();
+  const firstReqName = workItems[0]?.name || caseReq.request_type || '';
+  const firstReqType = firstReqName.toLowerCase();
   const jobType = firstReqType.includes('aligner') ? 'aligner'
     : firstReqType.includes('retainer') ? 'retainer'
     : firstReqType.includes('splint') ? 'splint'
     : firstReqType.includes('model') ? 'model'
     : 'other';
+
+  const jobNotes = [
+    workItems.length > 1
+      ? `Items: ${workItems.map(w => w.name).join(' · ')}`
+      : `Item: ${firstReqName}`,
+    caseReq.notes || null,
+  ].filter(Boolean).join('\n');
 
   const { data: newJob } = await supabase.from('production_jobs').insert({
     case_request_id: caseReq.id,
@@ -431,7 +439,7 @@ export async function convertCaseToProject(
     status: 'in_progress',
     current_stage: 'scan_received',
     display_id: (caseReq as any).display_id || null,
-    notes: caseReq.notes || null,
+    notes: jobNotes,
     created_by: currentUserId,
   }).select('id').single();
 
