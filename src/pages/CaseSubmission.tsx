@@ -68,7 +68,8 @@ export default function CaseSubmission() {
   const [items, setItems] = useState<CaseItemDraft[]>([]);
   const [billingDiscountPct, setBillingDiscountPct] = useState<number>(0);
   const [billingTaxPct, setBillingTaxPct] = useState<number>(0);
-  const [unifiedToothChart, setUnifiedToothChart] = useState<ToothChartMap>({});
+  // Unified Palmer chart — one tooth → many { itemId, paramKey } tags.
+  const [toothParamMap, setToothParamMap] = useState<ToothParamMap>({});
 
   // Existing patient search for linking
   const [patientSearch, setPatientSearch] = useState('');
@@ -141,29 +142,8 @@ export default function CaseSubmission() {
     });
   };
 
-  /**
-   * Hydrate from a case template — adds resolved services (no duplicates by presetId)
-   * and applies billing overrides if the manifest provides them.
-   */
-  const applyCaseTemplate = (applied: TemplateApply) => {
-    setItems(prev => {
-      const existingPresetIds = new Set(prev.map(it => it.presetId).filter(Boolean));
-      const additions: CaseItemDraft[] = [];
-      applied.services.forEach((s, i) => {
-        if (existingPresetIds.has(s.presetId)) return;
-        const preset = presetsRef.current.find(p => p.id === s.presetId);
-        if (!preset) return;
-        const draft = buildItemFromPreset(preset, prev.length + additions.length);
-        draft.qty = s.qty || draft.qty;
-        draft.rate = s.fee || draft.rate;
-        additions.push(draft);
-      });
-      return [...prev, ...additions];
-    });
-    if (typeof applied.discountPct === 'number') setBillingDiscountPct(applied.discountPct);
-    if (typeof applied.taxPct === 'number') setBillingTaxPct(applied.taxPct);
-    toast.success(`Loaded "${applied.templateName}" — ${applied.services.length} service(s) added`);
-  };
+  // (Removed CaseTemplatePicker — services are now selected once via the
+  // ServicePickerGrid; templates were a redundant entry point.)
 
   // Effect 1: Load presets and settings entities (run ONCE on mount)
   useEffect(() => {
