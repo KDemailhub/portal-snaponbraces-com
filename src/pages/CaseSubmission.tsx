@@ -211,32 +211,11 @@ export default function CaseSubmission() {
         }
         delete legacyDynamic.billing_overrides;
 
-        // Restore unified tooth-chart (new shape) or migrate from legacy/per-WO ToothSelection[]
-        if (savedDynamic.tooth_chart_unified && typeof savedDynamic.tooth_chart_unified === 'object') {
-          setUnifiedToothChart(savedDynamic.tooth_chart_unified as ToothChartMap);
-        } else {
-          const migrated: ToothChartMap = {};
-          const ingestSelections = (sels: any[]) => {
-            sels.forEach((s: any) => {
-              const flag = (s.workType || '').toLowerCase().includes('extract')
-                ? 'extraction'
-                : (s.workType || '').toLowerCase().includes('implant')
-                ? 'extraction'
-                : 'restoration';
-              (s.teeth || []).forEach((t: string) => {
-                const existing = migrated[t]?.flags || [];
-                migrated[t] = { flags: existing.includes(flag as any) ? existing : [...existing, flag as any] };
-              });
-            });
-          };
-          if (legacyToothChart) ingestSelections(legacyToothChart);
-          if (savedWorkOrderForms) {
-            Object.values(savedWorkOrderForms).forEach((wf: any) => {
-              if (Array.isArray(wf?.tooth_chart)) ingestSelections(wf.tooth_chart);
-            });
-          }
-          if (Object.keys(migrated).length > 0) setUnifiedToothChart(migrated);
-        }
+        // Restore unified tooth-parameter map (saved as `tooth_param_map`).
+        // Legacy `tooth_chart_unified` / per-WO `tooth_chart` migrate after items load.
+        const legacyToothParamMapRaw = savedDynamic.tooth_param_map;
+        const legacyUnifiedChart = savedDynamic.tooth_chart_unified;
+        delete legacyDynamic.tooth_param_map;
         delete legacyDynamic.tooth_chart_unified;
 
         setCaseData(typed);
