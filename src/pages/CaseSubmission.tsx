@@ -1327,7 +1327,11 @@ export default function CaseSubmission() {
               services={items.map(it => ({ id: it.id, presetId: it.presetId, name: it.name, qty: it.qty, fee: it.rate }))}
               onUpdate={(idItem, patch) => {
                 const mapped: Partial<CaseItemDraft> = {};
-                if (patch.qty !== undefined) mapped.qty = patch.qty;
+                if (patch.qty !== undefined) {
+                  mapped.qty = patch.qty;
+                  // Manual qty edit locks chart-driven autosync until user clicks ↺
+                  mapped.qtyLocked = true;
+                }
                 if (patch.fee !== undefined) mapped.rate = patch.fee;
                 if (patch.name !== undefined) mapped.name = patch.name;
                 patchItem(idItem, mapped);
