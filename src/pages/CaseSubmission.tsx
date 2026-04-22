@@ -65,9 +65,8 @@ export default function CaseSubmission() {
   const [assetPickerOpen, setAssetPickerOpen] = useState(false);
   const [fileTags, setFileTags] = useState<Map<number, string[]>>(new Map());
 
-  // Multi-request type support
-  const [selectedRequestTypes, setSelectedRequestTypes] = useState<{ id: string; presetId: string; name: string; qty: number; fee: number }[]>([]);
-  const [dynamicFormData, setDynamicFormData] = useState<Record<string, Record<string, any>>>({});
+  // Rules-driven case-request items (one row per service)
+  const [items, setItems] = useState<CaseItemDraft[]>([]);
   const [billingDiscountPct, setBillingDiscountPct] = useState<number>(0);
   const [billingTaxPct, setBillingTaxPct] = useState<number>(0);
   const [unifiedToothChart, setUnifiedToothChart] = useState<ToothChartMap>({});
