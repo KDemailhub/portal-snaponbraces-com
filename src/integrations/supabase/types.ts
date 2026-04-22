@@ -1692,6 +1692,7 @@ export type Database = {
         Row: {
           case_request_item_id: string | null
           created_at: string
+          description: string | null
           id: string
           is_deleted: boolean | null
           patient_id: string
@@ -1704,6 +1705,7 @@ export type Database = {
         Insert: {
           case_request_item_id?: string | null
           created_at?: string
+          description?: string | null
           id?: string
           is_deleted?: boolean | null
           patient_id: string
@@ -1716,6 +1718,7 @@ export type Database = {
         Update: {
           case_request_item_id?: string | null
           created_at?: string
+          description?: string | null
           id?: string
           is_deleted?: boolean | null
           patient_id?: string
