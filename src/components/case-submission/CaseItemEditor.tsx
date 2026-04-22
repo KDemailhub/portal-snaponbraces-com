@@ -20,7 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/components/ui/badge';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { ChevronDown, Trash2, Copy, Minus, Plus } from 'lucide-react';
-import PalmerToothPicker from '@/components/PalmerToothPicker';
+// PalmerToothPicker no longer used here — chart is global (ParameterChart)
 import type { Preset } from '@/types';
 import { deriveQty, getFieldsForTab, getItemSpec, tabLabel } from '@/lib/item-spec';
 import { cn } from '@/lib/utils';
@@ -59,16 +59,15 @@ const ARCH_OPTIONS: { value: 'upper' | 'lower' | 'both'; label: string }[] = [
 
 const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD', readOnly, onChange, onDuplicate, onRemove }) => {
   const spec = useMemo(() => getItemSpec(preset), [preset]);
-  // Build the visible tabs: filter to ones that have content (chart always counts; arch handled separately)
+  // Build the visible tabs. Chart is now global (one chart per case request),
+  // so we never render a per-item Chart tab — the toolbar at the top of the
+  // items section drives tooth-parameter mapping for whichever item is active.
   const visibleTabs = useMemo(() => {
-    const wanted = [...spec.param_tabs];
-    if (spec.requires_chart && !wanted.some((t) => t.toLowerCase() === 'chart')) wanted.push('chart');
+    const wanted = spec.param_tabs.filter((t) => t.toLowerCase() !== 'chart');
     if (!wanted.some((t) => t.toLowerCase() === 'attachments')) wanted.push('attachments');
-    // Strip tabs that have no fields (except chart/attachments which always render structural UI)
     return wanted.filter((t) => {
       const tk = t.toLowerCase();
-      if (tk === 'chart') return spec.requires_chart;
-      if (tk === 'attachments') return true; // attachments tab shows notes + per-item notes always
+      if (tk === 'attachments') return true;
       return getFieldsForTab(preset, t, wanted).length > 0;
     });
   }, [preset, spec]);
@@ -255,21 +254,6 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
 
                 {visibleTabs.map((t) => {
                   const tk = t.toLowerCase();
-                  if (tk === 'chart') {
-                    const selectedSet = new Set(item.toothSelection);
-                    return (
-                      <TabsContent key={t} value={t} className="pt-2">
-                        <PalmerToothPicker
-                          selected={selectedSet}
-                          onChange={(next) => onChange(item.id, { toothSelection: Array.from(next) })}
-                          readOnly={readOnly}
-                        />
-                        <p className="text-[10px] text-muted-foreground mt-1">
-                          Same Palmer chart used in Clinical Workflow. Selection persists per item.
-                        </p>
-                      </TabsContent>
-                    );
-                  }
                   if (tk === 'attachments') {
                     return (
                       <TabsContent key={t} value={t} className="pt-2 space-y-2">

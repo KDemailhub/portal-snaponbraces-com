@@ -25,8 +25,7 @@ import FilePreviewModal from '@/components/FilePreviewModal';
 import ToothChartSelector, { ToothSelection } from '@/components/ToothChartSelector';
 import ServicePickerGrid from '@/components/case-submission/ServicePickerGrid';
 import OrderSummaryRail from '@/components/case-submission/OrderSummaryRail';
-import UnifiedToothChart, { ToothChartMap } from '@/components/case-submission/UnifiedToothChart';
-import CaseTemplatePicker, { TemplateApply } from '@/components/case-submission/CaseTemplatePicker';
+import ParameterChart, { ToothParamMap } from '@/components/case-submission/ParameterChart';
 import CaseItemEditor, { CaseItemDraft } from '@/components/case-submission/CaseItemEditor';
 import { getItemSpec } from '@/lib/item-spec';
 import { convertCaseToProject } from '@/lib/case-conversion';
@@ -69,7 +68,8 @@ export default function CaseSubmission() {
   const [items, setItems] = useState<CaseItemDraft[]>([]);
   const [billingDiscountPct, setBillingDiscountPct] = useState<number>(0);
   const [billingTaxPct, setBillingTaxPct] = useState<number>(0);
-  const [unifiedToothChart, setUnifiedToothChart] = useState<ToothChartMap>({});
+  // Unified Palmer chart — one tooth → many { itemId, paramKey } tags.
+  const [toothParamMap, setToothParamMap] = useState<ToothParamMap>({});
 
   // Existing patient search for linking
   const [patientSearch, setPatientSearch] = useState('');
@@ -142,29 +142,8 @@ export default function CaseSubmission() {
     });
   };
 
-  /**
-   * Hydrate from a case template — adds resolved services (no duplicates by presetId)
-   * and applies billing overrides if the manifest provides them.
-   */
-  const applyCaseTemplate = (applied: TemplateApply) => {
-    setItems(prev => {
-      const existingPresetIds = new Set(prev.map(it => it.presetId).filter(Boolean));
-      const additions: CaseItemDraft[] = [];
-      applied.services.forEach((s, i) => {
-        if (existingPresetIds.has(s.presetId)) return;
-        const preset = presetsRef.current.find(p => p.id === s.presetId);
-        if (!preset) return;
-        const draft = buildItemFromPreset(preset, prev.length + additions.length);
-        draft.qty = s.qty || draft.qty;
-        draft.rate = s.fee || draft.rate;
-        additions.push(draft);
-      });
-      return [...prev, ...additions];
-    });
-    if (typeof applied.discountPct === 'number') setBillingDiscountPct(applied.discountPct);
-    if (typeof applied.taxPct === 'number') setBillingTaxPct(applied.taxPct);
-    toast.success(`Loaded "${applied.templateName}" — ${applied.services.length} service(s) added`);
-  };
+  // (Removed CaseTemplatePicker — services are now selected once via the
+  // ServicePickerGrid; templates were a redundant entry point.)
 
   // Effect 1: Load presets and settings entities (run ONCE on mount)
   useEffect(() => {
@@ -232,32 +211,11 @@ export default function CaseSubmission() {
         }
         delete legacyDynamic.billing_overrides;
 
-        // Restore unified tooth-chart (new shape) or migrate from legacy/per-WO ToothSelection[]
-        if (savedDynamic.tooth_chart_unified && typeof savedDynamic.tooth_chart_unified === 'object') {
-          setUnifiedToothChart(savedDynamic.tooth_chart_unified as ToothChartMap);
-        } else {
-          const migrated: ToothChartMap = {};
-          const ingestSelections = (sels: any[]) => {
-            sels.forEach((s: any) => {
-              const flag = (s.workType || '').toLowerCase().includes('extract')
-                ? 'extraction'
-                : (s.workType || '').toLowerCase().includes('implant')
-                ? 'extraction'
-                : 'restoration';
-              (s.teeth || []).forEach((t: string) => {
-                const existing = migrated[t]?.flags || [];
-                migrated[t] = { flags: existing.includes(flag as any) ? existing : [...existing, flag as any] };
-              });
-            });
-          };
-          if (legacyToothChart) ingestSelections(legacyToothChart);
-          if (savedWorkOrderForms) {
-            Object.values(savedWorkOrderForms).forEach((wf: any) => {
-              if (Array.isArray(wf?.tooth_chart)) ingestSelections(wf.tooth_chart);
-            });
-          }
-          if (Object.keys(migrated).length > 0) setUnifiedToothChart(migrated);
-        }
+        // Restore unified tooth-parameter map (saved as `tooth_param_map`).
+        // Legacy `tooth_chart_unified` / per-WO `tooth_chart` migrate after items load.
+        const legacyToothParamMapRaw = savedDynamic.tooth_param_map;
+        const legacyUnifiedChart = savedDynamic.tooth_chart_unified;
+        delete legacyDynamic.tooth_param_map;
         delete legacyDynamic.tooth_chart_unified;
 
         setCaseData(typed);
@@ -296,26 +254,45 @@ export default function CaseSubmission() {
           }
           // Legacy fallback — synthesize from request_items + work_order_forms
           const legacyItems = (((data as any).request_items as any[]) || []);
-          if (legacyItems.length > 0) {
-            const loaded: CaseItemDraft[] = legacyItems.map((it: any, idx: number) => {
-              const preset = currentPresets.find(p => p.id === it.preset_id) ||
-                currentPresets.find(p => p.category === 'request_type' && p.name === it.request_type);
-              const draft = preset
-                ? buildItemFromPreset(preset, idx)
-                : {
-                    id: `it-${itemIdCounter.current++}-leg-${idx}`,
-                    presetId: '', itemCode: '', name: it.request_type || 'Item',
-                    qty: 1, rate: 0, archScope: null, toothSelection: [], parameters: {}, notes: '', sortOrder: idx,
-                  } as CaseItemDraft;
-              draft.qty = Number(it.qty) || draft.qty;
-              draft.rate = Number(it.rate) || draft.rate;
-              if (savedWorkOrderForms?.[draft.id]) draft.parameters = savedWorkOrderForms[draft.id];
-              return draft;
+          const finalItems: CaseItemDraft[] = (() => {
+            if (legacyItems.length > 0) {
+              return legacyItems.map((it: any, idx: number) => {
+                const preset = currentPresets.find(p => p.id === it.preset_id) ||
+                  currentPresets.find(p => p.category === 'request_type' && p.name === it.request_type);
+                const draft = preset
+                  ? buildItemFromPreset(preset, idx)
+                  : {
+                      id: `it-${itemIdCounter.current++}-leg-${idx}`,
+                      presetId: '', itemCode: '', name: it.request_type || 'Item',
+                      qty: 1, rate: 0, archScope: null, toothSelection: [], parameters: {}, notes: '', sortOrder: idx,
+                    } as CaseItemDraft;
+                draft.qty = Number(it.qty) || draft.qty;
+                draft.rate = Number(it.rate) || draft.rate;
+                if (savedWorkOrderForms?.[draft.id]) draft.parameters = savedWorkOrderForms[draft.id];
+                return draft;
+              });
+            }
+            if (data.request_type) {
+              const preset = currentPresets.find(p => p.category === 'request_type' && p.name === data.request_type);
+              if (preset) return [buildItemFromPreset(preset, 0)];
+            }
+            return [];
+          })();
+          setItems(finalItems);
+
+          // Hydrate the unified Palmer tooth-parameter map after items exist.
+          if (legacyToothParamMapRaw && typeof legacyToothParamMapRaw === 'object') {
+            setToothParamMap(legacyToothParamMapRaw as ToothParamMap);
+          } else if (legacyUnifiedChart && typeof legacyUnifiedChart === 'object' && finalItems.length > 0) {
+            // Migrate `tooth_chart_unified` → `tooth_param_map` by attaching each
+            // flag to the first item (best-effort; older data didn't track item links).
+            const firstItemId = finalItems[0].id;
+            const migrated: ToothParamMap = {};
+            Object.entries(legacyUnifiedChart as Record<string, { flags?: string[] }>).forEach(([tooth, entry]) => {
+              const flags = entry?.flags || [];
+              migrated[tooth] = flags.map(f => ({ itemId: firstItemId, paramKey: f }));
             });
-            setItems(loaded);
-          } else if (data.request_type) {
-            const preset = currentPresets.find(p => p.category === 'request_type' && p.name === data.request_type);
-            if (preset) setItems([buildItemFromPreset(preset, 0)]);
+            setToothParamMap(migrated);
           }
         });
 
@@ -435,8 +412,8 @@ export default function CaseSubmission() {
       request_type: it.name, qty: it.qty, rate: it.rate, preset_id: it.presetId,
     })),
     dynamic_data: {
-      ...(Object.keys(unifiedToothChart).length > 0
-        ? { tooth_chart_unified: unifiedToothChart }
+      ...(Object.keys(toothParamMap).length > 0
+        ? { tooth_param_map: toothParamMap }
         : {}),
       ...(billingDiscountPct || billingTaxPct
         ? { billing_overrides: { discount_pct: billingDiscountPct, tax_pct: billingTaxPct } }
@@ -457,7 +434,7 @@ export default function CaseSubmission() {
     if (isViewMode) return;
     scheduleSave();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formData, existingAttachments, items, selectedPatientId, billingDiscountPct, billingTaxPct, unifiedToothChart]);
+  }, [formData, existingAttachments, items, selectedPatientId, billingDiscountPct, billingTaxPct, toothParamMap]);
 
   useEffect(() => {
     if (autosaveStatus === 'saved') setDraftRefreshKey(k => k + 1);
@@ -535,8 +512,9 @@ export default function CaseSubmission() {
 
   const handleSubmit = async (isSubmitted: boolean) => {
     if (isSubmitting || !user) return;
-    if (!formData.patient_name || !formData.request_type) {
-      toast.error('Please fill required fields'); return;
+    if (!formData.patient_name || items.length === 0) {
+      toast.error('Please fill the project name and select at least one service');
+      return;
     }
     setIsSubmitting(true);
     try {
@@ -582,7 +560,7 @@ export default function CaseSubmission() {
           ...(formData.company_name ? { company_name: formData.company_name } : {}),
           ...(assignedPrimaryUserId ? { primary_user_id: assignedPrimaryUserId } : {}),
           ...(assignedSecondaryUserIds.length > 0 ? { secondary_user_ids: assignedSecondaryUserIds } : {}),
-          ...(Object.keys(unifiedToothChart).length > 0 ? { tooth_chart_unified: unifiedToothChart } : {}),
+          ...(Object.keys(toothParamMap).length > 0 ? { tooth_param_map: toothParamMap } : {}),
           ...(billingDiscountPct || billingTaxPct
             ? { billing_overrides: { discount_pct: billingDiscountPct, tax_pct: billingTaxPct } }
             : {}),
@@ -612,6 +590,15 @@ export default function CaseSubmission() {
       if (savedCaseId) {
         await supabase.from('case_request_items').delete().eq('case_request_id', savedCaseId);
         if (items.length > 0) {
+          // Derive each item's tooth_selection from the unified param map so
+          // downstream conversion (1 item → 1 phase → 1 plan) keeps working.
+          const itemTeeth = new Map<string, Set<string>>();
+          Object.entries(toothParamMap).forEach(([tooth, tags]) => {
+            tags.forEach(t => {
+              if (!itemTeeth.has(t.itemId)) itemTeeth.set(t.itemId, new Set());
+              itemTeeth.get(t.itemId)!.add(tooth);
+            });
+          });
           const itemRows = items.map((it, idx) => ({
             case_request_id: savedCaseId!,
             preset_id: it.presetId || null,
@@ -621,7 +608,7 @@ export default function CaseSubmission() {
             unit: it.unit || null,
             rate: it.rate,
             arch_scope: it.archScope || null,
-            tooth_selection: (it.toothSelection || []) as any,
+            tooth_selection: Array.from(itemTeeth.get(it.id) || it.toothSelection || []) as any,
             parameters: (it.parameters || {}) as any,
             attachments: [] as any,
             notes: it.notes || null,
@@ -1085,18 +1072,8 @@ export default function CaseSubmission() {
                 <Label>Project Name *</Label>
                 <Input value={formData.patient_name} onChange={e => setFormData(p => ({ ...p, patient_name: e.target.value }))} placeholder="Project name" />
               </div>
-              <div className="space-y-2">
-                <Label>Request Type *</Label>
-                <Select value={formData.request_type} onValueChange={v => setFormData(p => ({ ...p, request_type: v }))}>
-                  <SelectTrigger><SelectValue placeholder="Select type..." /></SelectTrigger>
-                  <SelectContent>
-                    {presets.filter(p => p.category === 'request_type').map(p => (
-                      <SelectItem key={`rt-${p.id}`} value={p.name}>{p.name}{p.fee_usd ? ` (${p.fee_usd})` : ''}</SelectItem>
-                    ))}
-                    <SelectItem value="Other">Other</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+              {/* Request Type dropdown removed — services are picked from the
+                  Service grid below; this avoided two redundant entry points. */}
               <div className="space-y-2">
                 <Label>Age</Label>
                 <Input type="number" value={formData.patient_age} onChange={e => setFormData(p => ({ ...p, patient_age: e.target.value }))} />
@@ -1199,23 +1176,34 @@ export default function CaseSubmission() {
               </Card>
             )}
 
-            {/* Service Picker — chip-card grid grouped by subcategory */}
+            {/* Service Picker — chip-card grid grouped by subcategory.
+                This is the single entry point: tap a card → it becomes a
+                configurable item below. No separate Request Type / Template
+                pickers (they were redundant with this grid). */}
             {!isViewMode && (
               <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Select Services</Label>
-                  <CaseTemplatePicker
-                    presets={presets}
-                    onApply={applyCaseTemplate}
-                    disabled={isViewMode}
-                  />
-                </div>
+                <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Select Services</Label>
                 <ServicePickerGrid
                   presets={presets}
                   selected={items.map(it => ({ id: it.id, presetId: it.presetId, name: it.name, qty: it.qty, fee: it.rate }))}
                   onToggle={toggleServicePreset}
                   onQtyChange={(itemId, qty) => patchItem(itemId, { qty })}
                   currency="USD"
+                />
+              </div>
+            )}
+
+            {/* Unified Palmer chart — one chart for the whole case request.
+                Each tooth can carry many { itemId, paramKey } tags so the
+                same tooth can be mapped to multiple services + parameters. */}
+            {!isViewMode && items.length > 0 && (
+              <div className="space-y-2">
+                <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Tooth Chart (Palmer)</Label>
+                <ParameterChart
+                  items={items}
+                  presets={presets}
+                  value={toothParamMap}
+                  onChange={setToothParamMap}
                 />
               </div>
             )}
@@ -1329,7 +1317,7 @@ export default function CaseSubmission() {
                   if (q === '1' || q === '2' || q === '5' || q === '6') archs.add('Upper');
                   else if (q === '3' || q === '4' || q === '7' || q === '8') archs.add('Lower');
                 };
-                Object.keys(unifiedToothChart).forEach(addFromTooth);
+                Object.keys(toothParamMap).forEach(addFromTooth);
                 items.forEach(it => {
                   if (it.archScope === 'upper') archs.add('Upper');
                   else if (it.archScope === 'lower') archs.add('Lower');
