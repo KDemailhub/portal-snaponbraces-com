@@ -254,21 +254,6 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
 
                 {visibleTabs.map((t) => {
                   const tk = t.toLowerCase();
-                  if (tk === 'chart') {
-                    const selectedSet = new Set(item.toothSelection);
-                    return (
-                      <TabsContent key={t} value={t} className="pt-2">
-                        <PalmerToothPicker
-                          selected={selectedSet}
-                          onChange={(next) => onChange(item.id, { toothSelection: Array.from(next) })}
-                          readOnly={readOnly}
-                        />
-                        <p className="text-[10px] text-muted-foreground mt-1">
-                          Same Palmer chart used in Clinical Workflow. Selection persists per item.
-                        </p>
-                      </TabsContent>
-                    );
-                  }
                   if (tk === 'attachments') {
                     return (
                       <TabsContent key={t} value={t} className="pt-2 space-y-2">
