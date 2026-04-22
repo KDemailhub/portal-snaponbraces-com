@@ -33,6 +33,9 @@ Deno.serve(async (req) => {
       userId = existing.id;
       // DO NOT update — would invalidate the caller's session.
     } else {
+      if (!ROOT_PASSWORD) {
+        throw new Error('ROOT_ADMIN_PASSWORD secret is not configured; cannot create root admin');
+      }
       const { data: created, error: createErr } = await supabase.auth.admin.createUser({
         email: ROOT_EMAIL,
         password: ROOT_PASSWORD,
