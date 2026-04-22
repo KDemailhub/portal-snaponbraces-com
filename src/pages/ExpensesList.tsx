@@ -3,7 +3,7 @@ import { formatDate } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import Header from '@/components/Header';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -54,10 +54,11 @@ export default function ExpensesList() {
   const { isAdmin } = useRole();
   const navigate = useNavigate();
   const { openPreview } = useRelationalNav();
+  const [searchParams] = useSearchParams();
   const [expenses, setExpenses] = useState<ExpenseRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
-  const [filterCat, setFilterCat] = useState('all');
+  const [filterCat, setFilterCat] = useState(searchParams.get('category') || 'all');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [expensePresets, setExpensePresets] = useState<ExpensePreset[]>([]);
 
