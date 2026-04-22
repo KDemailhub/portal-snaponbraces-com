@@ -818,6 +818,17 @@ export default function CaseSubmission() {
 
                 {isAdmin && (
                   <div className="flex flex-wrap gap-1">
+                    <Button size="sm" variant="outline" className="text-primary" onClick={async () => {
+                      setIsViewMode(false);
+                      await logAction({
+                        action: 'Edit Submitted Case', target_type: 'case_request',
+                        target_id: id!, target_name: caseData.patient_name,
+                        user_id: user!.id, user_name: user!.email || '',
+                        details: 'Admin opened submitted case for editing.',
+                      });
+                    }}>
+                      <Pencil className="w-3.5 h-3.5 mr-1" /> Edit
+                    </Button>
                     {caseData.status === 'pending' && (
                       <>
                         <Button size="sm" variant="outline" className="text-green-600 border-green-200" onClick={() => updateStatus('accepted')}>
