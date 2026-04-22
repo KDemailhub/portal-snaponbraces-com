@@ -17,6 +17,7 @@ import { format } from 'date-fns';
 import { Search, CheckCircle2, XCircle, Eye, Download, ArrowUpDown, Ban, Play, Pause, CircleCheck, Trash2, UserPlus, LayoutGrid, List } from 'lucide-react';
 import { CaseRequest, Preset } from '@/types';
 import { convertCaseToProject } from '@/lib/case-conversion';
+import { logAction } from '@/lib/audit';
 
 type SortOption = 'date_desc' | 'date_asc' | 'name_az' | 'name_za';
 
@@ -119,10 +120,22 @@ export default function SubmittedCases() {
         setConvertingIds(prev => { const next = new Set(prev); next.delete(id); return next; });
       }
     }
+    const caseReq = cases.find(c => c.id === id);
+    const oldStatus = caseReq?.status;
     const { error } = await supabase.from('case_requests').update({ status: newStatus }).eq('id', id);
     if (!error) {
       setCases(prev => prev.map(c => c.id === id ? { ...c, status: newStatus } : c));
       toast.success(`Case ${newStatus.replace('_', ' ')}`);
+      if (user && caseReq) {
+        await logAction({
+          action: `Case ${newStatus.replace('_', ' ')}`,
+          target_type: 'case_request', target_id: id,
+          target_name: caseReq.patient_name,
+          user_id: user.id, user_name: user.email || '',
+          details: `Status changed from ${oldStatus} to ${newStatus}`,
+          old_value: oldStatus, new_value: newStatus,
+        });
+      }
     } else {
       toast.error('Failed to update status');
     }
@@ -131,10 +144,19 @@ export default function SubmittedCases() {
 
 
   const softDelete = async (id: string) => {
+    const caseReq = cases.find(c => c.id === id);
     const { error } = await supabase.from('case_requests').update({ is_deleted: true }).eq('id', id);
     if (!error) {
       setCases(prev => prev.filter(c => c.id !== id));
       toast.success('Moved to archives');
+      if (user && caseReq) {
+        await logAction({
+          action: 'Case Archived', target_type: 'case_request', target_id: id,
+          target_name: caseReq.patient_name,
+          user_id: user.id, user_name: user.email || '',
+          details: 'Case request moved to archives', severity: 'critical',
+        });
+      }
     } else {
       toast.error('Failed to delete');
     }
