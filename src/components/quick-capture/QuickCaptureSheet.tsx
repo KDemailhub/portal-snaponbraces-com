@@ -340,15 +340,25 @@ export default function QuickCaptureSheet({ open, onOpenChange }: QuickCaptureSh
 
   if (isMobile) {
     return (
-      <Drawer open={open} onOpenChange={onOpenChange}>
-        <DrawerContent className="max-h-[92vh]">
-          <DrawerHeader className="text-left">
-            <DrawerTitle>Quick Capture</DrawerTitle>
-          </DrawerHeader>
-          <ScrollArea className="px-3 pb-3 max-h-[68vh]">{Body}</ScrollArea>
-          <div className="px-3 pb-4">{Footer}</div>
-        </DrawerContent>
-      </Drawer>
+      <>
+        <Drawer open={open} onOpenChange={onOpenChange}>
+          <DrawerContent className="max-h-[92vh]">
+            <DrawerHeader className="text-left">
+              <DrawerTitle>Quick Capture</DrawerTitle>
+            </DrawerHeader>
+            <ScrollArea className="px-3 pb-3 max-h-[68vh]">{Body}</ScrollArea>
+            <div className="px-3 pb-4">{Footer}</div>
+          </DrawerContent>
+        </Drawer>
+        {adHocPayload && (
+          <AttachToDialog
+            open={!!adHocPayload}
+            onOpenChange={(v) => { if (!v) setAdHocPayload(null); }}
+            adHoc={adHocPayload}
+            onAttached={() => setAdHocPayload(null)}
+          />
+        )}
+      </>
     );
   }
 
