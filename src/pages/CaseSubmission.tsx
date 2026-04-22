@@ -27,6 +27,8 @@ import ServicePickerGrid from '@/components/case-submission/ServicePickerGrid';
 import OrderSummaryRail from '@/components/case-submission/OrderSummaryRail';
 import UnifiedToothChart, { ToothChartMap } from '@/components/case-submission/UnifiedToothChart';
 import CaseTemplatePicker, { TemplateApply } from '@/components/case-submission/CaseTemplatePicker';
+import CaseItemEditor, { CaseItemDraft } from '@/components/case-submission/CaseItemEditor';
+import { getItemSpec } from '@/lib/item-spec';
 import { convertCaseToProject } from '@/lib/case-conversion';
 import { resolveCrmContacts } from '@/lib/crm-resolve';
 import { mergeUserIds, parseAssignmentSelection } from '@/lib/case-assignment';
@@ -63,9 +65,8 @@ export default function CaseSubmission() {
   const [assetPickerOpen, setAssetPickerOpen] = useState(false);
   const [fileTags, setFileTags] = useState<Map<number, string[]>>(new Map());
 
-  // Multi-request type support
-  const [selectedRequestTypes, setSelectedRequestTypes] = useState<{ id: string; presetId: string; name: string; qty: number; fee: number }[]>([]);
-  const [dynamicFormData, setDynamicFormData] = useState<Record<string, Record<string, any>>>({});
+  // Rules-driven case-request items (one row per service)
+  const [items, setItems] = useState<CaseItemDraft[]>([]);
   const [billingDiscountPct, setBillingDiscountPct] = useState<number>(0);
   const [billingTaxPct, setBillingTaxPct] = useState<number>(0);
   const [unifiedToothChart, setUnifiedToothChart] = useState<ToothChartMap>({});
@@ -88,65 +89,76 @@ export default function CaseSubmission() {
   const autoFilledScope = useRef(false);
   const presetsRef = useRef<Preset[]>([]);
 
-  const createRequestTypeItem = (name = '', presetId = '', qty = 1, fee = 0) => ({
-    id: `rt-${name}-${itemIdCounter.current++}`,
-    presetId,
-    name,
-    qty,
-    fee,
-  });
-
-  const setWorkOrderFieldValue = (formKey: string, fieldLabel: string, value: any) => {
-    setDynamicFormData(prev => ({
-      ...prev,
-      [formKey]: {
-        ...(prev[formKey] || {}),
-        [fieldLabel]: value,
-      },
-    }));
+  /** Build a fresh CaseItemDraft from a preset, applying spec defaults. */
+  const buildItemFromPreset = (preset: Preset, sortOrder = 0): CaseItemDraft => {
+    const spec = getItemSpec(preset);
+    const defaultParams: Record<string, any> = {};
+    ((preset as any).fields as any[] | undefined)?.forEach((f: any) => {
+      if (f.default !== undefined) defaultParams[f.label] = f.default;
+    });
+    return {
+      id: `it-${itemIdCounter.current++}-${Date.now()}`,
+      presetId: preset.id,
+      itemCode: spec.code,
+      name: preset.name,
+      qty: spec.qty_rule.kind === 'fixed' ? (spec.qty_rule.value ?? 1) : 1,
+      rate: preset.fee_usd ?? preset.unit_price ?? 0,
+      unit: spec.billing.unit,
+      archScope: null,
+      toothSelection: [],
+      parameters: defaultParams,
+      notes: '',
+      sortOrder,
+    };
   };
 
-  const removeRequestTypeItem = (itemId: string) => {
-    setSelectedRequestTypes(prev => prev.filter(item => item.id !== itemId));
-    setDynamicFormData(prev => {
-      const next = { ...prev };
-      delete next[itemId];
-      return next;
+  const patchItem = (id: string, patch: Partial<CaseItemDraft>) => {
+    setItems(prev => prev.map(it => it.id === id ? { ...it, ...patch } : it));
+  };
+
+  const removeItem = (id: string) => {
+    setItems(prev => prev.filter(it => it.id !== id).map((it, i) => ({ ...it, sortOrder: i })));
+  };
+
+  const duplicateItem = (id: string) => {
+    setItems(prev => {
+      const idx = prev.findIndex(it => it.id === id);
+      if (idx < 0) return prev;
+      const clone: CaseItemDraft = {
+        ...prev[idx],
+        id: `it-${itemIdCounter.current++}-${Date.now()}`,
+      };
+      const next = [...prev.slice(0, idx + 1), clone, ...prev.slice(idx + 1)];
+      return next.map((it, i) => ({ ...it, sortOrder: i }));
     });
   };
 
-  /** Toggle a service preset on/off in `selectedRequestTypes` (used by ServicePickerGrid). */
+  /** Toggle a service preset on/off (used by ServicePickerGrid). */
   const toggleServicePreset = (preset: Preset) => {
-    setSelectedRequestTypes(prev => {
-      const exists = prev.find(r => r.presetId === preset.id);
-      if (exists) {
-        // remove + clean its dynamic form data
-        setDynamicFormData(d => { const n = { ...d }; delete n[exists.id]; return n; });
-        return prev.filter(r => r.id !== exists.id);
-      }
-      return [
-        ...prev,
-        createRequestTypeItem(preset.name, preset.id, 1, preset.fee_usd || preset.unit_price || 0),
-      ];
+    setItems(prev => {
+      const exists = prev.find(it => it.presetId === preset.id);
+      if (exists) return prev.filter(it => it.id !== exists.id).map((it, i) => ({ ...it, sortOrder: i }));
+      return [...prev, buildItemFromPreset(preset, prev.length)];
     });
-  };
-
-  /** Patch a selected request item (qty / fee / name) by id. */
-  const patchSelectedItem = (itemId: string, patch: Partial<{ qty: number; fee: number; name: string; presetId: string }>) => {
-    setSelectedRequestTypes(prev => prev.map(r => r.id === itemId ? { ...r, ...patch } : r));
   };
 
   /**
-   * Hydrate the form from a case template (plan_preset.applies_to.is_template).
-   * Adds resolved services to selectedRequestTypes (avoiding duplicates by presetId)
+   * Hydrate from a case template — adds resolved services (no duplicates by presetId)
    * and applies billing overrides if the manifest provides them.
    */
   const applyCaseTemplate = (applied: TemplateApply) => {
-    setSelectedRequestTypes(prev => {
-      const existingPresetIds = new Set(prev.map(r => r.presetId).filter(Boolean));
-      const additions = applied.services
-        .filter(s => !existingPresetIds.has(s.presetId))
-        .map(s => createRequestTypeItem(s.name, s.presetId, s.qty, s.fee));
+    setItems(prev => {
+      const existingPresetIds = new Set(prev.map(it => it.presetId).filter(Boolean));
+      const additions: CaseItemDraft[] = [];
+      applied.services.forEach((s, i) => {
+        if (existingPresetIds.has(s.presetId)) return;
+        const preset = presetsRef.current.find(p => p.id === s.presetId);
+        if (!preset) return;
+        const draft = buildItemFromPreset(preset, prev.length + additions.length);
+        draft.qty = s.qty || draft.qty;
+        draft.rate = s.fee || draft.rate;
+        additions.push(draft);
+      });
       return [...prev, ...additions];
     });
     if (typeof applied.discountPct === 'number') setBillingDiscountPct(applied.discountPct);
@@ -261,28 +273,52 @@ export default function CaseSubmission() {
         setSelectedPatientId(data.patient_id || null);
         lastSyncedRequestType.current = data.request_type || '';
         const currentPresets = presetsRef.current;
-        const savedItems = (((data as any).request_items as any[]) || []).map((item: any) => createRequestTypeItem(
-          item.request_type || '',
-          item.preset_id || '',
-          item.qty || 1,
-          item.rate || 0,
-        ));
-        if (savedItems.length > 0) {
-          setSelectedRequestTypes(savedItems);
-        } else if (data.request_type) {
-          const preset = currentPresets.find(p => p.category === 'request_type' && p.name === data.request_type);
-          setSelectedRequestTypes([createRequestTypeItem(data.request_type, preset?.id || '', 1, preset?.fee_usd || preset?.unit_price || 0)]);
-        }
-        if (savedWorkOrderForms) {
-          setDynamicFormData(savedWorkOrderForms);
-        } else if (Object.keys(legacyDynamic).length > 0 || legacyToothChart) {
-          setDynamicFormData({
-            main: {
-              ...legacyDynamic,
-              ...(legacyToothChart ? { tooth_chart: legacyToothChart } : {}),
-            },
-          });
-        }
+
+        // Load structured items from case_request_items (preferred) with legacy fallback
+        supabase.from('case_request_items').select('*').eq('case_request_id', id).order('sort_order').then(({ data: rows }) => {
+          if (rows && rows.length > 0) {
+            const loaded: CaseItemDraft[] = rows.map((r: any, idx: number) => ({
+              id: `it-${itemIdCounter.current++}-${r.id}`,
+              presetId: r.preset_id || '',
+              itemCode: r.item_code || '',
+              name: r.item_name,
+              qty: Number(r.qty) || 1,
+              rate: Number(r.rate) || 0,
+              unit: r.unit || undefined,
+              archScope: (r.arch_scope as any) || null,
+              toothSelection: Array.isArray(r.tooth_selection) ? r.tooth_selection.map(String) : [],
+              parameters: (r.parameters && typeof r.parameters === 'object') ? r.parameters : {},
+              notes: r.notes || '',
+              sortOrder: r.sort_order ?? idx,
+            }));
+            setItems(loaded);
+            return;
+          }
+          // Legacy fallback — synthesize from request_items + work_order_forms
+          const legacyItems = (((data as any).request_items as any[]) || []);
+          if (legacyItems.length > 0) {
+            const loaded: CaseItemDraft[] = legacyItems.map((it: any, idx: number) => {
+              const preset = currentPresets.find(p => p.id === it.preset_id) ||
+                currentPresets.find(p => p.category === 'request_type' && p.name === it.request_type);
+              const draft = preset
+                ? buildItemFromPreset(preset, idx)
+                : {
+                    id: `it-${itemIdCounter.current++}-leg-${idx}`,
+                    presetId: '', itemCode: '', name: it.request_type || 'Item',
+                    qty: 1, rate: 0, archScope: null, toothSelection: [], parameters: {}, notes: '', sortOrder: idx,
+                  } as CaseItemDraft;
+              draft.qty = Number(it.qty) || draft.qty;
+              draft.rate = Number(it.rate) || draft.rate;
+              if (savedWorkOrderForms?.[draft.id]) draft.parameters = savedWorkOrderForms[draft.id];
+              return draft;
+            });
+            setItems(loaded);
+          } else if (data.request_type) {
+            const preset = currentPresets.find(p => p.category === 'request_type' && p.name === data.request_type);
+            if (preset) setItems([buildItemFromPreset(preset, 0)]);
+          }
+        });
+
         setAssignedPrimaryUserId(savedAssignments.primaryUserId);
         setAssignedSecondaryUserIds(savedAssignments.secondaryUserIds);
         if (data.status !== 'draft') {
@@ -316,21 +352,17 @@ export default function CaseSubmission() {
 
   const profileLabel = formatAssigneeLabel;
 
-  // Auto-sync: when request_type changes, add it to selectedRequestTypes (guarded by ref to prevent flicker)
+  // Auto-sync: when request_type scalar changes (legacy entry point), append it to items as a new draft.
   useEffect(() => {
     if (!formData.request_type || formData.request_type === 'Other') return;
     if (formData.request_type === lastSyncedRequestType.current) return;
     if (!presetsReady) return;
     lastSyncedRequestType.current = formData.request_type;
-    setSelectedRequestTypes(prev => {
-      if (prev.some(rt => rt.name === formData.request_type)) return prev;
+    setItems(prev => {
       const preset = presetsRef.current.find(p => p.category === 'request_type' && p.name === formData.request_type);
-      return [...prev, createRequestTypeItem(
-        formData.request_type,
-        preset?.id || '',
-        1,
-        preset?.fee_usd || preset?.unit_price || 0,
-      )];
+      if (!preset) return prev;
+      if (prev.some(it => it.presetId === preset.id)) return prev;
+      return [...prev, buildItemFromPreset(preset, prev.length)];
     });
   }, [formData.request_type, presetsReady]);
 
@@ -390,7 +422,7 @@ export default function CaseSubmission() {
     patient_name: formData.patient_name,
     patient_age: formData.patient_age ? parseInt(formData.patient_age) : null,
     patient_sex: formData.patient_sex,
-    request_type: formData.request_type,
+    request_type: formData.request_type || (items[0]?.name ?? ''),
     request_name: formData.request_name,
     notes: formData.notes,
     clinic_name: formData.clinic_name,
@@ -398,11 +430,11 @@ export default function CaseSubmission() {
     lab_name: formData.lab_name,
     attachments: existingAttachments,
     patient_id: selectedPatientId,
-    request_items: selectedRequestTypes.map(rt => ({
-      request_type: rt.name, qty: rt.qty, rate: rt.fee, preset_id: rt.presetId,
+    // Legacy mirror for back-compat readers
+    request_items: items.map(it => ({
+      request_type: it.name, qty: it.qty, rate: it.rate, preset_id: it.presetId,
     })),
     dynamic_data: {
-      ...dynamicFormData,
       ...(Object.keys(unifiedToothChart).length > 0
         ? { tooth_chart_unified: unifiedToothChart }
         : {}),
@@ -425,7 +457,7 @@ export default function CaseSubmission() {
     if (isViewMode) return;
     scheduleSave();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formData, existingAttachments, selectedRequestTypes, dynamicFormData, selectedPatientId, billingDiscountPct, billingTaxPct, unifiedToothChart]);
+  }, [formData, existingAttachments, items, selectedPatientId, billingDiscountPct, billingTaxPct, unifiedToothChart]);
 
   useEffect(() => {
     if (autosaveStatus === 'saved') setDraftRefreshKey(k => k + 1);
@@ -521,33 +553,19 @@ export default function CaseSubmission() {
         attachments.push({ name: file.name, url: urlData.publicUrl, type: file.type, size: file.size });
       }
 
-      // Build request_items from selectedRequestTypes
-      const requestItems = selectedRequestTypes.map(rt => ({
-        request_type: rt.name,
-        qty: rt.qty,
-        rate: rt.fee,
-        preset_id: rt.presetId,
+      // Build legacy mirror from items (back-compat for older readers)
+      const requestItems = items.map(it => ({
+        request_type: it.name,
+        qty: it.qty,
+        rate: it.rate,
+        preset_id: it.presetId,
       }));
-
-      const cleanedWorkOrderForms = Object.fromEntries(
-        Object.entries(dynamicFormData)
-          .map(([formKey, values]) => {
-            const cleanedValues = Object.fromEntries(
-              Object.entries(values || {}).filter(([, value]) => {
-                if (Array.isArray(value)) return value.length > 0;
-                return value !== '' && value !== null && value !== undefined;
-              }),
-            );
-            return [formKey, cleanedValues];
-          })
-          .filter(([, values]) => Object.keys(values).length > 0),
-      );
 
       const payload: any = {
         patient_name: formData.patient_name,
         patient_age: formData.patient_age ? parseInt(formData.patient_age) : null,
         patient_sex: formData.patient_sex,
-        request_type: formData.request_type,
+        request_type: formData.request_type || (items[0]?.name ?? ''),
         request_name: formData.request_name || formData.patient_name,
         request_items: requestItems.length > 0 ? requestItems : null,
         notes: formData.notes,
@@ -559,12 +577,11 @@ export default function CaseSubmission() {
         doctor_name: formData.doctor_name,
         lab_name: formData.lab_name,
         patient_id: selectedPatientId,
-        work_order_type: formData.request_type || null,
+        work_order_type: formData.request_type || items[0]?.name || null,
         dynamic_data: {
           ...(formData.company_name ? { company_name: formData.company_name } : {}),
           ...(assignedPrimaryUserId ? { primary_user_id: assignedPrimaryUserId } : {}),
           ...(assignedSecondaryUserIds.length > 0 ? { secondary_user_ids: assignedSecondaryUserIds } : {}),
-          ...(Object.keys(cleanedWorkOrderForms).length > 0 ? { work_order_forms: cleanedWorkOrderForms } : {}),
           ...(Object.keys(unifiedToothChart).length > 0 ? { tooth_chart_unified: unifiedToothChart } : {}),
           ...(billingDiscountPct || billingTaxPct
             ? { billing_overrides: { discount_pct: billingDiscountPct, tax_pct: billingTaxPct } }
@@ -1038,27 +1055,7 @@ export default function CaseSubmission() {
               </div>
               <div className="space-y-2">
                 <Label>Request Type *</Label>
-                <Select value={formData.request_type} onValueChange={v => {
-                  setFormData(p => ({ ...p, request_type: v }));
-                  // Load linked work order form fields
-                  const reqType = presets.find(p => p.category === 'request_type' && p.name === v);
-                  if (reqType && reqType.unit) {
-                    // unit stores linked work order ID
-                    const wo = presets.find(p => p.id === reqType.unit);
-                    if (wo?.fields) {
-                      // Pre-populate dynamic form keys
-                      const keys: Record<string, any> = {};
-                      (wo.fields as any[]).forEach((f: any) => { keys[f.label] = f.type === 'checkbox' ? [] : ''; });
-                      setDynamicFormData(prev => ({
-                        ...prev,
-                        main: {
-                          ...keys,
-                          ...(prev.main || {}),
-                        },
-                      }));
-                    }
-                  }
-                }}>
+                <Select value={formData.request_type} onValueChange={v => setFormData(p => ({ ...p, request_type: v }))}>
                   <SelectTrigger><SelectValue placeholder="Select type..." /></SelectTrigger>
                   <SelectContent>
                     {presets.filter(p => p.category === 'request_type').map(p => (
