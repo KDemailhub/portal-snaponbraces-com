@@ -177,11 +177,36 @@ export async function convertCaseToProject(
     const spec = wi.preset ? getItemSpec(wi.preset) : null;
     const phaseName = spec?.phase_template || wi.name || `Phase ${nextOrder + 1}`;
 
+    // ── Build rich snapshot of what the user submitted ──
+    const snapshotLines: string[] = [];
+    snapshotLines.push(`Source: ${wi.name}`);
+    if (spec?.code) snapshotLines.push(`Code: ${spec.code}`);
+    if (wi.archScope) snapshotLines.push(`Arch: ${wi.archScope}`);
+    if (wi.toothSelection.length > 0) {
+      snapshotLines.push(`Teeth: ${wi.toothSelection.join(', ')}`);
+    }
+    if (wi.parameters && Object.keys(wi.parameters).length > 0) {
+      snapshotLines.push('Parameters:');
+      for (const [tab, vals] of Object.entries(wi.parameters)) {
+        if (!vals || typeof vals !== 'object') continue;
+        const entries = Object.entries(vals as Record<string, any>)
+          .filter(([, v]) => v !== null && v !== undefined && v !== '')
+          .map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : v}`);
+        if (entries.length > 0) {
+          snapshotLines.push(`  ${tab} → ${entries.join(', ')}`);
+        }
+      }
+    }
+    if (wi.notes && wi.notes.trim()) snapshotLines.push(`Notes: ${wi.notes.trim()}`);
+    snapshotLines.push(`Qty: ${wi.qty} ${wi.unit || spec?.billing.unit || 'unit'}${wi.rate > 0 ? ` @ ${wi.rate}` : ''}`);
+    const snapshot = snapshotLines.join('\n');
+
     const { data: newPhase, error: phaseErr } = await supabase.from('phases').insert({
       patient_id: patientId!,
       phase_name: phaseName,
       phase_order: nextOrder++,
       case_request_item_id: wi.rowId,
+      description: snapshot,
     } as any).select('id').single();
     if (phaseErr || !newPhase) continue;
     phaseIds.push(newPhase.id);
@@ -192,29 +217,48 @@ export async function convertCaseToProject(
     const planPreset = planPresetId ? presetById.get(planPresetId) : null;
     const planName = planPreset?.name || wi.name || 'Treatment Plan';
 
-    const notesJson = JSON.stringify({
-      source: 'case_request',
-      case_request_id: caseReq.id,
-      case_request_item_id: wi.rowId,
-      item_code: spec?.code || null,
-      plan_preset_id: planPresetId || null,
-      qty: wi.qty,
-      rate: wi.rate,
-      arch_scope: wi.archScope,
-      tooth_selection: wi.toothSelection,
-      parameters: wi.parameters,
-    });
+    // Plan notes prepend the source-request snapshot for traceability
+    const planNotesText = `=== Source request ===\n${snapshot}\n\n=== Plan notes ===\n`;
 
     const { data: plan } = await supabase.from('treatment_plans').insert({
       phase_id: newPhase.id,
       plan_name: planName,
       plan_date: new Date().toISOString().split('T')[0],
-      notes: notesJson,
+      notes: planNotesText,
       status: 'draft',
       case_request_id: caseReq.id,
       sort_order: planIds.length,
     } as any).select('id').single();
-    if (plan) planIds.push(plan.id);
+    if (plan) {
+      planIds.push(plan.id);
+
+      // ── Auto-copy tooth tags into IPR / restorative / movement sections of the plan preset ──
+      if (planPreset && wi.toothSelection.length > 0) {
+        const planFields = ((planPreset as any).fields as any[] | undefined) || [];
+        const sectionInserts: any[] = [];
+        let sortIdx = 0;
+        for (const f of planFields) {
+          const ft = String(f.type || '').toLowerCase();
+          const accepts = ['ipr_data', 'tooth_movement', 'tooth_chart'].includes(ft);
+          if (!accepts) continue;
+          sectionInserts.push({
+            plan_id: plan.id,
+            section_type: ft,
+            sort_order: sortIdx++,
+            caption: f.label || null,
+            data_json: {
+              source_case_request_item_id: wi.rowId,
+              teeth: wi.toothSelection,
+              arch: wi.archScope,
+              parameters: wi.parameters || {},
+            } as any,
+          });
+        }
+        if (sectionInserts.length > 0) {
+          await supabase.from('plan_sections').insert(sectionInserts as any);
+        }
+      }
+    }
   }
 
   // ── 5. Copy attachments to assets (deduplicate by file_url) ──────────────
