@@ -68,12 +68,21 @@ export default function Sidebar({ onClose }: SidebarProps) {
 
   const patientIds = useMemo(() => patients.map((p) => p.id), [patients]);
 
+  // Only fetch phases for patients the user has actually expanded — was previously
+  // pulling phases for all (up to 500) sidebar patients on first expand. Cache key
+  // uses sorted-expanded ids so reorders/additions to the patient list don't churn the cache.
+  const expandedPatientIds = useMemo(
+    () => Object.entries(expandedPatients).filter(([, v]) => v).map(([k]) => k).sort(),
+    [expandedPatients],
+  );
+  const expandedPatientKey = useMemo(() => expandedPatientIds.join(','), [expandedPatientIds]);
+
   const { data: phases = [] } = useQuery({
-    queryKey: ['sidebar', 'phases', patientIds.join(',')],
-    enabled: projectsEnabled && patientIds.length > 0 && Object.values(expandedPatients).some(Boolean),
+    queryKey: ['sidebar', 'phases', expandedPatientKey],
+    enabled: projectsEnabled && expandedPatientIds.length > 0,
     staleTime: 60_000,
     queryFn: async () => {
-      const { data } = await supabase.from('phases').select('id, patient_id, phase_name').in('patient_id', patientIds).order('phase_order');
+      const { data } = await supabase.from('phases').select('id, patient_id, phase_name').in('patient_id', expandedPatientIds).order('phase_order');
       return data || [];
     },
   });
