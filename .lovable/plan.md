@@ -1,197 +1,175 @@
 
 
-## Rules-driven Case Request items — one engine for every dental & ortho service
+## Service-driven Case Request — final cleanup + faithful phase carry-over
 
-Replace the current "one-form-per-request-type" model with a single **Item Spec registry** stored in `presets`. The form renders dynamically from each spec; case requests store one structured row per item; on acceptance each item becomes one phase + one invoice line.
+### Direct answers to your questions
+
+**Q1. Work Order vs Request Type — what's the difference?**
+Today both live in `presets` as `category='work_order'` (33 legacy rows) and `category='request_type'` (30 new rules-driven rows). They describe the same thing — a billable service with fields and fees. Only `request_type` actually drives the new flow; `work_order` is a dead admin tab.
+**Recommendation:** collapse to one concept called **"Services"**. Promote/archive the 33 legacy rows. Remove the Work Orders tab. One place to manage services, fees, fields, rules, plan-preset link.
+
+**Q2. Order Summary duplicated below request type?**
+Yes — per-item editor cards repeat qty/rate/line-total that the right-rail Order Summary already shows. Keep the **right-rail summary as the only billing matrix** (already has discount %, tax %, grand total). Slim each item card to spec-driven fields + arch + parameters + notes only. Mobile already opens summary as a bottom sheet.
+
+**Q3. Plan presets per service**
+Each service spec carries `plan_preset_id`. Migration adds 6 missing plan presets (Restorative, Surgical, Prosthetic, Diagnostic, Removable Appliance, Indirect Bonding) and wires every service to a sensible default.
+
+**Q4. Phase carry-over on conversion (your new requirement)**
+On case → project conversion, each generated **Phase description** must faithfully include what the user submitted for that item: notes, parameters per tab, tagged teeth (with their parameter labels), arch scope, attachments. The **Plan** is hydrated from the linked `plan_preset_id`, but **Plan notes** also receive the same item snapshot as a "Source request" block. Both stay editable by admins; original snapshot preserved in `case_request_items.parameters` for audit.
 
 ---
 
-### 1. The Item Spec — single source of truth
+### What we'll build
 
-Each `presets` row of `category='request_type'` carries an **Item Spec** in `applies_to` (jsonb) plus its existing `fields` (jsonb). One row defines everything the UI and backend need:
-
-```jsonc
-{
-  // applies_to (rules)
-  "code": "ALIGNERS_FULL",                  // stable item code
-  "group": "orthodontic",                   // grouping for picker
-  "subcategory": "Orthodontic services",
-  "requires_chart": true,                   // shows tooth chart?
-  "requires_arch": true,                    // shows Upper/Lower/Both?
-  "param_tabs": ["clinical","technical","attachments"],
-  "qty_rule": { "kind": "arch_count" },     // auto-derive qty
-  // alternatives: { "kind":"tooth_count" } | { "kind":"manual" } | { "kind":"fixed", "value":1 }
-  "phase_template": "Aligner Therapy",      // workbench phase name
-  "plan_preset_id": "<uuid>",               // hydrates plan sections
-  "billing": { "unit":"set", "tax_pct":18 },
-  "is_template": false
-}
+#### A. Service picker → searchable dropdown
+Replace the chip-card grid with a single combobox at the top of the items area:
+```text
+[ 🔍 search aligners, crown, ipr…              ▾ ]   [ Browse all ]
+   Orthodontic
+     • Aligners (full)            ₹120 / set
+     • Aligners (refinement)      ₹80  / set
+   Dental Lab
+     • Crown — PFM                ₹40  / unit
+     • Veneer — E-max             ₹60  / unit
 ```
+Live-search by name, code, subcategory. Grouped, keyboard-navigable. Adding a service appends one item card; the same service tapped twice is a no-op (use Duplicate). Deletes `ServicePickerGrid.tsx`, adds `ServicePickerCombobox.tsx`.
 
-`fields` continues to hold the per-tab field list (label, type, options, required, default, tab). The picker, chart, qty, phase, billing all read from one place — no hardcoded branches.
+#### B. Unit-from-chart, opt-in per spec (`units_follow_teeth`)
+New flag in `applies_to`:
 
-**Bundled defaults** (idempotent reseed): 30 canonical specs covering Orthodontic (aligners, refinement, retainers, IPR planning, fixed appliances, removable appliances, indirect bonding, bite plates, expanders, space maintainers), Dental Lab (crowns & bridges, implant prosthesis, veneers, inlay/onlay, dentures full/partial, frameworks, wax-ups, surgical guides, splints, night guards), Diagnostic & Misc (models & prints, study models, mock-ups, trays/jigs, photography review, scan review, custom abutment, occlusal splint).
+| `units_follow_teeth` | Behaviour |
+|---|---|
+| `true` (Crown, Veneer, Bridge, Inlay/Onlay, Implant, Post & Core) | qty = number of teeth tagged for *this item* on chart. Auto-updates on every tag/untag. Manual edit locks the autosync until cleared. |
+| `false` (Aligners, Retainer, Splint, Diagnostics, Bleaching trays) | Chart selections do NOT change qty. Qty stays per `arch_count` / `fixed` / `manual`. |
 
-Admins add/edit any spec (including chart requirement, qty rule, fields, fees, tax, phase mapping) in the existing **Settings → Presets → Request Types** screen, augmented with the new rule fields.
+Edited in `ItemSpecEditor` as a switch labelled "Units follow tooth selection".
 
----
-
-### 2. Schema (one migration, additive)
-
-```sql
--- Structured per-item rows (replaces the flat request_items jsonb)
-CREATE TABLE public.case_request_items (
-  id uuid primary key default gen_random_uuid(),
-  case_request_id uuid not null references public.case_requests(id) on delete cascade,
-  preset_id uuid references public.presets(id),
-  item_code text,                    -- snapshot of preset.applies_to.code
-  item_name text not null,           -- snapshot
-  qty numeric not null default 1,
-  unit text,                         -- snapshot
-  rate numeric not null default 0,
-  arch_scope text,                   -- 'upper' | 'lower' | 'both' | null
-  tooth_selection jsonb default '[]'::jsonb,   -- per-item teeth (FDI codes)
-  parameters jsonb default '{}'::jsonb,        -- per-tab field values
-  attachments jsonb default '[]'::jsonb,
-  notes text,
-  sort_order int default 0,
-  -- linkage produced after acceptance
-  linked_phase_id uuid references public.phases(id),
-  linked_invoice_id uuid references public.invoices(id),
-  linked_invoice_line_idx int,
-  created_at timestamptz default now(),
-  updated_at timestamptz default now()
-);
-```
-
-RLS: same model as `case_requests` (admin all; owner via `can_access_patient`). Realtime: enabled.
-
-`case_requests.request_items` (legacy jsonb) stays for backward read; new code writes only to `case_request_items` and a one-time backfill migrates existing draft rows.
-
----
-
-### 3. CaseSubmission UX (rules-driven render)
+#### C. Per-service chart isolation (data persistence + clean view)
+The `toothParamMap` keeps tags from every item globally (so switching active service never wipes another's selection). The chart **renders only the active item's tags by default**, with a "Show all services" toggle revealing the rest as faded ◯ chips. Matches the clinical module's Palmer styling (deciduous toggle, anterior detection, range-select with shift-click).
 
 ```text
-┌──────────────────────────────── Case Request ────────────────────────────────┐
-│  Patient · Provider · Tags                                                    │
-├───────────────────────────────────────────────────────────────────────────────┤
-│  ➕ Add item   [ServicePicker grouped by subcategory]   [Templates ▾]         │
-│                                                                               │
-│  ┌── Item 1: Aligners (full)                                       qty 2  ▾ ─┤
-│  │   ╔═══ tabs: Clinical | Technical | Chart | Attachments ════════╗       │
-│  │   ║  (fields rendered from preset.fields filtered by tab)        ║       │
-│  │   ║  Arch ◉ Upper ◯ Lower ◉ Both     ← shown only if requires_arch║      │
-│  │   ║  [Palmer Tooth Chart — same component used in clinical]      ║       │
-│  │   ║  ← shown only if requires_chart; qty auto-updates from rule  ║       │
-│  │   ╚═══════════════════════════════════════════════════════════════╝       │
-│  │   ✏ edit   ⎘ duplicate   🗑 remove        Line total: $120                 │
-│  ├──────────────────────────────────────────────────────────────────────────┤
-│  │   Item 2: Crown & Bridge   qty 3   ...                                    │
-│  └──────────────────────────────────────────────────────────────────────────┘│
-│                                                                               │
-│  Order Summary (sticky right rail)  ·  Discount %  Tax %  Submit               │
-└───────────────────────────────────────────────────────────────────────────────┘
+   ┌──── Active: Crown — PFM (4 teeth) ────────┐
+   │  18 17 16 15 14 13 12 11 │ 21 22 23 24 25 │
+   │              ⬤  ⬤        │     ⬤  ⬤       │  ← coloured for Crown
+   │  48 47 46 45 44 43 42 41 │ 31 32 33 34 35 │
+   │  (◯ = other services, faded)               │
+   └────────────────────────────────────────────┘
+   [ Show all services ☐ ]   [ Deciduous ☐ ]
 ```
 
-Behaviour rules (all derived from the spec, no hardcoding):
-- **Service picker** is the only entry point. Selecting a service appends a new `case_request_items` row pre-filled with default qty/unit/rate.
-- **Per-item tabs** are computed from `preset.applies_to.param_tabs`. If a tab has no fields it's hidden.
-- **Chart** renders inside the *Chart* tab using the existing `<PalmerToothPicker>` (same component, same FDI numbering as Clinical Workflow). Selection is per item, persisted in `tooth_selection`.
-- **Arch selector** appears only when `requires_arch=true`.
-- **Qty derivation**:
-  - `arch_count` → 1 if Upper or Lower, 2 if Both
-  - `tooth_count` → length of `tooth_selection`
-  - `fixed` → constant
-  - `manual` → user-edited stepper
-- **Each item is independently reviewable**: collapsible card with edit/duplicate/remove and a per-item validation badge.
-- The previous "main" tooth chart and the multi-WO `Tabs` are removed; the unified chart still exists but only as the per-item Chart tab to keep clinical findings sync intact.
+#### D. Slim per-item editor card
+Remove inline rate/qty/line-total strip. Header keeps a small read-only "Qty 4 · ₹160" badge. Body shows only:
+- Arch selector (if `requires_arch`)
+- Spec-driven parameter tabs (Clinical / Technical / etc.)
+- Item notes
+All editable billing lives in the right-rail Order Summary.
 
-Mobile (≤640px): items stack as accordions; chart switches to bottom-sheet; Order Summary collapses to a CTA pill.
+#### E. Work Orders consolidation
+- Migration promotes 33 `work_order` rows to `request_type` with sensible specs.
+- Name collisions → legacy archived as `category='_archived_work_order'` (never deleted).
+- Remove "Work Orders" tab in `PresetForms.tsx`; rename "Request Types" → **"Services"**.
+- Reseed defaults idempotent by `applies_to.code`.
 
----
+#### F. Plan preset coverage
+Migration ensures every shipped service spec has `plan_preset_id` pointing to an existing plan preset. Adds 6 missing presets where needed.
 
-### 4. Acceptance → workbench mapping
+#### G. Phase + Plan carry-over (your conversion requirement)
+Update `convertCaseToProject` so each `case_request_item` produces:
 
-`convertCaseToProject` rewritten to iterate `case_request_items`:
+- **Phase**
+  - `phase_name` = spec `phase_template`
+  - `phase_description` = formatted snapshot:
+    ```
+    Source: Crown — PFM
+    Arch: upper
+    Teeth: 14, 15, 24, 25
+    Parameters:
+      Clinical → shade: A2, margin: chamfer
+      Technical → material: PFM, occlusal_clearance: 1.5mm
+    Notes: <user notes>
+    Attachments: 3 file(s)
+    ```
+  - Linked back via `case_request_item_id` (already exists)
+- **Treatment Plan**
+  - Hydrated from `plan_preset_id` (sections, fields, defaults)
+  - Tooth tags auto-copied into IPR / Restorative / Movement sections where the section accepts tooth context
+  - Plan notes prepended with the same "Source request" snapshot for traceability
+  - Editable by admin; original snapshot retained in `case_request_items` for audit
+- **Invoice line** (single draft invoice, one line per item) — uses `units_follow_teeth` resolved qty + spec tax/unit
+- **Production job** — uses item name (not just code) for badges
 
-For each item (in `sort_order`):
-1. Insert one **Phase** named `preset.applies_to.phase_template` (fallback: item_name). Set `phase.case_request_item_id = item.id` (new fk).
-2. Hydrate **Treatment Plan** from `plan_preset_id` if set, copying tooth_selection into the appropriate plan section (IPR, attachments, restorative).
-3. Materialise **clinical_findings** from tooth flags (already wired in current code).
-4. Append one **invoice line** to the auto-draft invoice with `description = item_name`, `qty`, `rate`, `tax_pct`. Write back `linked_invoice_id` + `linked_invoice_line_idx` to the item row so each billed phase resolves back to its invoice line.
+#### H. Mobile header — fix overlap
+`Header.tsx`:
+- Email hidden under `lg:` (was `md:`)
+- RoleSwitcher collapsed into profile menu under `sm:`
+- ThemeToggle moved into a "More" overflow popover under `sm:`
+- Title truncates to `max-w-[40vw]` on mobile
+- Quick-search popover width: `w-[calc(100vw-1rem)] sm:w-80` to never overflow
 
-Result: 1 case request item ⇄ 1 phase ⇄ 1 plan ⇄ 1 invoice line, queryable both directions.
-
----
-
-### 5. Settings / Presets screen updates
-
-`PresetForms` → Request Types tab gains:
-- **Rules** card per preset: chart-required, arch-required, qty rule, phase template, tax %, plan-preset link.
-- **Field builder** already exists; add a per-field `tab` dropdown so admins assign each field to one of the spec's `param_tabs` (Clinical, Technical, Chart, Attachments, or any custom tab name).
-- **Reseed defaults** button refreshes the 30-item canonical catalogue without overwriting admin edits (matches by `applies_to.code`).
-- **Fee linkage**: each spec's `unit_price`/`fee_usd` flows to invoice line rate; tax % flows to invoice tax_data.
-
-Identical edits propagate everywhere (case submission picker, billing, plan-preset hydration, kanban filters, command-centre intent chips).
-
----
-
-### 6. Cross-module consistency
-
-| Module | What changes |
+#### I. Cross-module integration
+| Module | Touch-up |
 |---|---|
-| **Case submission** | Rules-driven items, single chart language, auto qty |
-| **Workbench (PatientDetail)** | Each phase tile shows linked case_request_item_id badge; deep link back |
-| **Plans / Plan Editor** | Hydrated from `plan_preset_id` carried by the item |
-| **Clinical workflow** | Same `<PalmerToothPicker>` + flag taxonomy; findings already auto-created from chart flags |
-| **Production** | `production_jobs` already created on conversion; now also linked to `case_request_item_id` for per-item job tracking |
-| **Billing** | One invoice line per item with snapshot rate/qty/tax; line ↔ item ↔ phase navigable |
-| **Inventory / Expenses / Assets / CRM / Communications / Notifications / Quick Capture / Kanban / Command Centre / Activity** | Read item_code from the item row to drive intent chips, badges, kanban grouping, notification templates, and quick-capture "attach to" targets |
+| Workbench (`PatientDetail`) | Phase tile tooltip shows tagged teeth + parameter chips |
+| Plan Editor | Plan-preset hydration auto-copies tooth tags into IPR/restorative sections |
+| Billing list | Invoice line click → opens parent case_request_item → opens case |
+| Production jobs | Badge shows item name, not just code |
+| Quick Capture / Notifications / Kanban | Already read structured rows |
 
-Redundancy removed:
-- Drop the `formData.request_type` single-select scalar (kept only for back-compat read).
-- Drop `dynamic_data.work_order_forms` (parameters now live on each item).
-- Drop the per-WO tooth chart; only per-item chart remains.
-- Legacy 13 duplicate "Crown & Bridge"/"Implant" preset rows (with null subcategory) are archived in the migration.
-
----
-
-### 7. Implementation batches
-
-**Batch A — Schema + spec registry**
-- Migration: `case_request_items` table + `phases.case_request_item_id` fk + reseed of 30 canonical specs with `applies_to` rules.
-- `PresetForms` Rules card UI; per-field tab assignment.
-
-**Batch B — CaseSubmission rewrite**
-- New `<CaseItemEditor>` per-item card driven by spec; remove WO-form Tabs and the "main" chart.
-- Save flow writes `case_request_items` rows.
-
-**Batch C — Acceptance + linkage**
-- `convertCaseToProject` iterates items → phase + plan + invoice line + write-back ids.
-- Workbench phase tiles + billing list show linkage badges.
-
-**Batch D — Cleanup + docs**
-- Backfill legacy draft `request_items` jsonb → new table.
-- Drop dead helpers; smoke test; update `audit-report.md`.
+#### J. Redundancy removed
+- `category='work_order'` presets (migrated/archived)
+- "Work Orders" tab in PresetForms
+- `ServicePickerGrid.tsx` (replaced by combobox)
+- Inline qty/rate/line strip duplicated in CaseItemEditor
+- Ambiguous all-services view of chart tags
 
 ---
+
+### Implementation batches
+
+**Batch 1 — Schema + spec flag + plan presets**
+- Add `units_follow_teeth` to `applies_to` defaults across 30 specs (true: crown/bridge/veneer/inlay/onlay/implant/post-core; false: aligner/retainer/splint/diagnostic/bleaching).
+- Add 6 missing plan presets and link to services.
+- Promote/archive 33 legacy work_order rows.
+- Update `getItemSpec` + `deriveQty` to honour `units_follow_teeth`.
+
+**Batch 2 — Service combobox + slim item card**
+- New `ServicePickerCombobox.tsx`.
+- Strip inline billing from `CaseItemEditor`; add header qty/total badge.
+- Delete `ServicePickerGrid.tsx`.
+
+**Batch 3 — Per-service chart view + autosync qty**
+- `ParameterChart` defaults to active-item-only with "Show all" toggle.
+- When `units_follow_teeth=true`, auto-derive qty from tag count (with manual-override lock).
+
+**Batch 4 — PresetForms + ItemSpecEditor**
+- Add "Units follow tooth selection" switch.
+- Remove Work Orders tab, rename to **Services**.
+
+**Batch 5 — Conversion carry-over (Phase + Plan snapshot)**
+- Rewrite Phase description builder in `case-conversion.ts`.
+- Plan-notes "Source request" prepend.
+- Tooth-tag → IPR/restorative section auto-copy.
+- Production job badge uses item name.
+
+**Batch 6 — Mobile header + integration polish**
+- Header responsive cleanup.
+- Phase-tile tooltip with teeth + params.
+- Billing line → case item deep-link.
 
 ### Anticipated risks
-
 | Risk | Mitigation |
 |---|---|
-| Existing drafts using `dynamic_data.work_order_forms` | One-time backfill on first open: synthesize one item per legacy row |
-| Admins relying on existing fee presets | Rules card layered on top; existing prices preserved |
-| Chart consistency with clinical | Single component `<PalmerToothPicker>`; flag taxonomy already unified in Batch 3 |
-| Spec drift across env | "Reseed defaults" idempotent by `applies_to.code`; never overwrites custom rules |
+| Existing case requests reference legacy `work_order` rows | Migration archives, never deletes; legacy reader fallback in `case-conversion.ts` |
+| Crown auto-qty overrides admin's manual edit | Manual edit locks auto-sync until user clicks "Sync to chart" |
+| Plan-preset hydration overwrites carry-over notes | Snapshot is prepended, plan-preset content appended below; admin can edit either freely |
+| Tooth-tag copy into wrong plan section | Only sections explicitly typed `ipr` / `restorative` / `movement` receive the copy |
 
 ### Verification
-
-- Add 3 items (Aligners, Crown, Surgical Guide) in one request → chart appears only on the first; qty auto-sets to 2 when both arches selected.
-- Edit each item independently; remove middle item; re-order persists.
-- On acceptance: 3 phases created, 3 plans hydrated, 1 invoice with 3 lines, each phase tile links back to its case_request_item.
-- Edit a spec in Settings → new rule reflected on next case submission without code change.
-
-Out of scope: AI re-extraction (existing `extract-case-from-voice` keeps working since it already produces `request_items[]` — adapter maps to new rows), notification template overhaul, RLS rewrites.
+- New Case Request → search "crown" → add Crown — PFM → tag 4 teeth → qty auto-updates to 4 in header badge and right-rail.
+- Add Aligners full → set both arches → qty stays at 2 even after tagging chart teeth.
+- Switch active chip Crown → Aligners → chart shows only Aligners' tags; toggle reveals Crown's faded.
+- Settings → Services → toggle "Units follow tooth selection" off on Crown → reload Case Request → chart no longer changes qty.
+- Mobile (390px): header has no overflow; summary collapses to bottom-sheet; picker opens full-width.
+- Convert case with 3 items → 3 phases created. Each Phase description contains the source service name, arch, teeth, parameters, notes, attachment count. Each Plan is hydrated from its linked plan preset and has a "Source request" block at the top of its notes. Tooth tags appear in the relevant IPR/Restorative section. One invoice with 3 lines.
+- Edit a service spec in Settings → next case submission picks it up without code change.
 
