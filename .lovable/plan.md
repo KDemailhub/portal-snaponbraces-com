@@ -1,130 +1,115 @@
 
 
-## Fix navigation, group captures by event, unify Palmer chart, clean errors
+## Adopting the lab work-order HTML — analysis & integration plan
 
-This is a focused fix-pass. Five concrete changes, no scope creep.
+### What's good in your uploaded HTML (worth taking)
+1. **Service catalog as data** — a single `serviceCatalog` object (orthodontic + dental groups → items with `name, category, subcategory, unit, price, qtyDefault, description`). Selecting a service automatically drives qty fields, billing lines, and conditional spec sections.
+2. **Single shared Palmer chart with per-tooth flag set** — `state.teeth[id] = { flags: ['missing'|'extraction'|'restrict'|'no-attach'|'ipr'|'prostho'], contexts: [serviceKey] }`. One chart, six clinically meaningful colour-coded states, tied to the active service.
+3. **5-step wizard** (Intake → Services → Charting → Specifications → Billing) with persistent right-side **Order Summary** (KPIs + live billing lines + totals).
+4. **Templates / quick-presets** ("Comprehensive Aligner", "Mixed Dentition Expansion", "Retainer Only", "Fixed Prostho Case") that hydrate selected services + qty + spec defaults in one click.
+5. **Conditional spec cards** that only render for selected services — no irrelevant fields.
+6. **Editable billing matrix** (`name | qty | unit rate | line total`) where each row is overrideable, plus order-level discount and tax-%.
 
----
-
-### 1. Fix runtime error: `cannot add postgres_changes callbacks after subscribe()`
-
-`useQuickCaptures` chains two `.on()` calls onto a channel that may already be in `subscribed` state on re-render. The crash blocks the inbox / sidebar badge.
-
-**Fix:** in `src/hooks/useQuickCaptures.ts`, build the channel + chain both `.on()` calls *before* `.subscribe()`, and gate creation behind a stable `useRef` so it doesn't re-subscribe on every render.
-
-```ts
-useEffect(() => {
-  if (!user) return;
-  const ch = supabase.channel(`qc:${user.id}`);
-  ch.on('postgres_changes', { event:'*', schema:'public', table:'quick_captures' }, …)
-    .on('postgres_changes', { event:'*', schema:'public', table:'quick_capture_attachments' }, …)
-    .subscribe();
-  return () => { supabase.removeChannel(ch); };
-}, [user?.id, qc]);
-```
+### What's not good / does not fit our app
+- Single-file vanilla JS, global mutable `state`, `document.getElementById`, `innerHTML` rendering, no auth, no DB, no RBAC, no audit, no realtime, no relational links.
+- Hard-coded INR fees on the catalog itself — our prices live in `presets` (admin-editable) with multi-currency.
+- Tooth chart geometry is a flat 16-button row per arch, not Palmer arch geometry — clashes with the unified `PalmerToothPicker` we just standardised.
+- Chart "flags" are clinical findings (missing, extraction…) but stored only on the order — they should flow into `clinical_findings` so the workbench, plans, procedures, and reports stay in sync.
+- No notion of patient/CRM/assignment/primary user, no tags, no attachments, no notifications, no quick capture, no kanban, no production handoff.
 
 ---
 
-### 2. Restore Patients grid on `/` (Dashboard) when clicking "Patients" / "Projects"
+### Integration approach — adapt, don't replace
 
-Today `/` lands on `CommandHub`. The rich grid with filters, group-by, doctor/clinic/lab chips, archive toggle, expandable phases lives at `/dashboard` (`Dashboard.tsx`) but neither the sidebar "Projects" link nor the BottomNav surface it as the default.
+We keep our existing `CaseSubmission.tsx` as the form host (it already has CRM resolution, assignments, attachments, autosave, voice, drafts, RBAC). We **adopt the HTML's strongest patterns** as additive features behind data, not new pages.
 
-**Fix:**
-- Sidebar "Projects" row currently links to `/` → change to `/dashboard`.
-- BottomNav primary "Patients" tab → `/dashboard`.
-- `MoreDrawer` "Patients" → `/dashboard`.
-- `CommandHub` stays accessible via the FloatingDock + `/command` route + sidebar "Command Center".
-- Result: clicking Patients / Projects anywhere shows the **full grid + list view with all details and links** that existed pre-remix.
+#### 1. Service catalog → presets (no new schema)
+- Already modelled: `presets.category = 'request_type' | 'fee' | 'item' | 'work_order' | 'plan_preset' | 'tax' | 'discount'`. We currently have 18 request types, 27 fees, 30 items, 33 work orders.
+- **Add**: optional `presets.subcategory` (text) + `presets.applies_to` (jsonb: which dentition / arch / service group) so admins can group services in the picker exactly like the HTML's `orthodontic` / `dental` panes.
+- **Seed defaults** (idempotent in `PresetForms` "Reseed defaults"): the 13 services from the HTML (`aligners, refinement, retainers, fixed_ortho, removable_ortho, indirect_bonding, crowns_bridge, implants, removable_prostho, splints_guards, waxup_mockup, models_prints, trays_jigs`) as `request_type` rows with sensible default `unit`, `unit_price`, and a `subcategory` ("Orthodontic services" / "Dental lab services").
 
-Files: `src/components/Sidebar.tsx` (line 310 `to="/"` → `to="/dashboard"`), `src/components/BottomNav.tsx`, `src/components/MoreDrawer.tsx`.
+#### 2. Multi-service selection in CaseSubmission
+- We **already** have `selectedRequestTypes[]` driving line items + dynamic forms per item. What we add:
+  - A **service picker grid** at the top (chip cards grouped by subcategory, qty stepper inline, base-rate badge) — visually inspired by the HTML's service-card layout.
+  - Selecting a service auto-adds a `request_items` row with preset name + qty + fee, and lazy-loads the linked work-order form into the existing tab strip.
+- Right-side **Order Summary panel** (sticky on desktop, collapsible drawer on mobile): selected count, qty total, arch scope, **live currency total**. Pulls from `selectedRequestTypes` × preset price, respects user currency.
 
----
+#### 3. Single shared Palmer chart with clinical flags
+- One `<PalmerToothPicker>` instance per case-request (replaces today's per-work-order tooth field). State stored in `case_requests.dynamic_data.tooth_chart`:
+  ```jsonc
+  { "11": { "flags": ["extraction"], "services": ["aligners"] }, "23": { "flags": ["ipr"] }, ... }
+  ```
+- Add a **flag toolbar** above the chart — Missing / Extraction / Restricted / No-attach / IPR / Restoration — same six the HTML uses, mapped to colour tokens.
+- Reuse the chart in the workbench's clinical tab (today it already renders Palmer for findings); the same flag taxonomy works for both.
 
-### 3. Group Quick Captures into one event
+#### 4. Findings sync — keep modules linked (you flagged this)
+When a clinician marks teeth on the chart with a flag, write a **draft `clinical_findings` row** linked to the patient (only after case conversion / when patient_id exists). Severity defaults: `extraction → severe`, `restrict → moderate`, `missing → severe`, `ipr/no-attach/restoration → mild`. The "Add to…" dropdown we shipped already supports this — extend with auto-flagging.
 
-Today every "Save" creates one `quick_captures` row + N attachments. The user wants **one event row per save session** so the inbox lists by event in descending date/time, with optional event name.
+Result: the same charting drives **case request + finding + plan procedure + production job + invoice line**, exactly the relational ecosystem your memory document describes.
 
-**Schema (new migration):**
-- Add nullable `event_name TEXT` and `event_group_id UUID DEFAULT gen_random_uuid()` columns to `quick_captures`.
-- Index on `(user_id, created_at DESC)` already covers ordering.
+#### 5. Billing matrix
+- Today our line items live in `request_items` / `case_requests.request_items` and become invoice lines on conversion. Add the editable `name | qty | rate | line total` matrix from the HTML directly to the case-request right rail. On submit, the same array hydrates the draft invoice (already done by `case-conversion.ts`).
+- Currency stays per-user (USD/INR/AED…); discount + tax % override fields already exist on `invoices` (`discount_data`, `tax_data`).
 
-**UI:**
-- `QuickCaptureSheet`: add an optional "Event name" input above the note. If blank, default to `Capture · {DD/MM/YYYY HH:mm}`. One save → one row (current behavior preserved); the event_name is now stored on it.
-- `Inbox` "Pending" tab: group cards under collapsible event headers (event_name + timestamp), descending by `created_at`. "Attached" tab gets the same grouping.
-- Bulk-select within an event header (header checkbox = select all in event), plus existing per-card checkbox. The existing `AttachToDialog` already supports multiple captures → reused as-is.
+#### 6. Templates / quick-presets
+- Reuse `presets` rows of `category='plan_preset'` (we have 18). Add an optional **template manifest** (`presets.fields[].defaults`) so loading a plan preset hydrates: arch scope, dentition, selected services, default qty, attachment preset, IPR defaults, retainer material, etc. Surfaces as the HTML's "Load preset" button.
 
-Files: new migration; `src/hooks/useQuickCaptures.ts` (insert payload + type); `src/components/quick-capture/QuickCaptureSheet.tsx` (event name field); `src/pages/Inbox.tsx` (group rendering); `src/pages/InboxAll.tsx` (same).
-
----
-
-### 4. Add "Add to Finding / Plan / Procedure / Case Request" to the Tooth Chart
-
-`ToothChartSelector` today only lets you build local "selections". When invoked from quick capture or anywhere else, the user wants **one click → push selected teeth into one of: Clinical Finding, Treatment Plan section, Procedure execution, or Case Request work-order tooth field**.
-
-**Fix:** add an optional `<ToothChartSelector ... onAttachTo={(target, teeth) => …} />` prop. When present, render a small "Add to…" dropdown below the selection table with the four targets. Each target opens the existing `AttachToDialog` pre-seeded with the teeth array. (No new dialog — reuses Pass 4 work.)
-
-Where wired:
-- `QuickCaptureSheet` (when teeth are added)
-- `ClinicalWorkflowPanel` chart (already has finding shortcut; extend to plan/procedure/case-request)
-- `CaseSubmission` work-order tooth fields (mirror)
-
-Files: `src/components/ToothChartSelector.tsx`, `src/components/quick-capture/QuickCaptureSheet.tsx`, `src/components/ClinicalWorkflowPanel.tsx`, `src/components/quick-capture/AttachToDialog.tsx` (accept ad-hoc `{ teeth, body_text }` payload, not just a capture row).
+#### 7. ICD-10 + procedure code coverage (you flagged this)
+- **`clinical_codes` table is empty in production right now.** That's why the ICD-10 picker shows nothing.
+- Seed it with: 
+  - **ICD-10-CM dental K00–K14** (~120 codes — caries, pulp, periodontal, gingival, malocclusion, jaw, salivary, oral mucosa).
+  - **CDT 2024 procedure codes** (~700 — D0xxx diagnostic, D1xxx preventive, D2xxx restorative, D3xxx endo, D4xxx perio, D5xxx prostho, D6xxx implants, D7xxx oral surgery, D8xxx ortho, D9xxx adjunct).
+  - Mark ~50 as `is_common = true` for the quick-pick row.
+- Admin **add/edit/delete** UI in `PresetForms` (new "Clinical Codes" tab) — same grid pattern as other presets, with bulk CSV import for future code-set updates.
 
 ---
 
-### 5. Unify Palmer chart between Case Submission and Clinical module
+### Anticipated issues / limitations / advantages
 
-Case Submission renders teeth via `ToothChartSelector` (circular SVG arches with permanent + deciduous). Clinical IPR/plan modules use `PalmerArchDiagram` and `IPRQuadrantDiagram` (different geometry, FDI numbering). The user wants **one Palmer-style chart, mobile-friendly, intuitive, used everywhere a case-request or clinical work-order asks for teeth**.
-
-**Fix:**
-- Adopt `PalmerArchDiagram` style as the canonical interactive chart. Add a thin selectable wrapper `PalmerToothPicker` that:
-  - Shows upper + lower arches in Palmer geometry (matches IPR diagram look).
-  - Supports tap/click to toggle teeth, shift-tap range, "select arch" buttons.
-  - Mobile-responsive (viewBox scales; min 44px hit targets on touch).
-  - Optional deciduous toggle.
-  - Returns the same `string[]` of FDI codes `ToothChartSelector` produces, so existing storage and downstream code is untouched.
-- Replace `ToothChartSelector`'s SVG body with `PalmerToothPicker` (keep the outer "selections list + workType + notes" UX intact).
-- All call-sites (Case Submission tooth fields, Quick Capture, Clinical Workflow, Plan Editor IPR pickers) automatically get the unified look.
-
-Files: new `src/components/PalmerToothPicker.tsx`; refactor `src/components/ToothChartSelector.tsx` to render the new picker; no API change for consumers.
+| Area | Notes |
+|---|---|
+| **Limitations** | The HTML mutates one giant `state` object — we cannot port that. We map each concern to its right table (presets, request_items, dynamic_data, clinical_findings, invoices). |
+| **Migration risk** | Existing case requests have `dynamic_data.tooth_chart` in legacy shape (an array). The migration in `CaseSubmission` already handles legacy → new; we extend the same shim. |
+| **Schema additions** | Only optional/nullable: `presets.subcategory`, `presets.applies_to`. No destructive changes. Backfill via the same "Reseed defaults" button. |
+| **Mobile UX** | Right-rail summary becomes a swipe-up sheet < 900px (matches the HTML's responsive break). |
+| **AI** | No new AI surfaces required. Existing `extract-case-from-voice` already populates services + qty; we just pass it the new catalog. |
+| **RBAC** | All additions inherit existing RLS. Editing presets/clinical codes is admin-only (already enforced). |
+| **Critical issue** | `clinical_codes` is empty in prod — must seed before any ICD-10 UI is meaningful. |
+| **Advantages** | One charting language across modules; same service taxonomy in case-request, plan, procedure, invoice, kanban; admin-editable everywhere; no separate "lab order" silo. |
 
 ---
 
-### Cleanup
+### Implementation plan (4 batches, sequenced for safe verification)
 
-After 1–5 land and pass smoke tests:
-- Remove the now-dead circular-arch helpers in `ToothChartSelector` (`getToothPositions`, inline SVG arches) — only the selections-list logic remains there.
-- Remove the `to="/"` Projects shortcut variant; the sidebar's "Projects" row was double-pointing.
-- Consolidate `CaptureCard` rendering paths so Inbox + InboxAll share one grouped renderer.
+**Batch 1 — Catalog & seed**
+- Migration: `presets.subcategory text`, `presets.applies_to jsonb`.
+- Seed: 13 service `request_type` presets from the HTML (idempotent).
+- Seed: ~120 ICD-10 dental codes + ~700 CDT 2024 procedure codes into `clinical_codes`, with `is_common` flags.
+- `PresetForms` gains a **Clinical Codes** tab (CRUD + CSV import) and a **Service Catalog** view grouped by subcategory.
+
+**Batch 2 — CaseSubmission UX upgrade**
+- Service picker grid at top (chip cards, qty stepper, base-rate badge, grouped by subcategory).
+- Right-side sticky Order Summary panel (KPIs + editable billing matrix + totals); collapsible drawer on mobile.
+- Conditional spec cards driven by linked work-order presets — only render for selected services.
+- Wizard step pills (Intake → Services → Charting → Specs → Billing) optional toggle for users who prefer guided flow; existing single-page form remains the default.
+
+**Batch 3 — Unified charting + findings sync**
+- Replace per-work-order tooth fields with one `PalmerToothPicker` instance + flag toolbar (Missing / Extraction / Restricted / No-attach / IPR / Restoration).
+- Persist into `case_requests.dynamic_data.tooth_chart` as the new shape; legacy shim keeps old cases readable.
+- On case conversion, materialise flagged teeth into `clinical_findings` (severity mapping above), `procedure_records` for restorative flags, and propagate to plan sections — closing the loop.
+
+**Batch 4 — Templates, billing, polish**
+- Plan-preset templates load services + defaults via `presets.fields[].defaults` manifest.
+- Editable billing matrix syncs with `request_items`; on conversion, lines flow into the auto-draft invoice (already wired).
+- Smoke tests + `audit-report.md` update.
 
 ---
 
-### Out of scope for this pass (explicitly)
+### What I need from you before starting (one decision)
 
-- No new email templates, no notification matrix work, no AI surface additions — those landed in earlier batches.
-- No backend RLS changes — the new columns inherit existing `quick_captures` policies.
-- Knowledge Engine management already shipped in batch 2; not retouched.
-- App-wide "every entity has an ID and is linked" audit was completed in passes 5–6 (relational nav + audit logs); only the *new* event_group_id is added here.
+The HTML defaults all prices in INR. Do you want:
+1. **Per-currency presets** (one preset row per currency, admin picks at runtime), or
+2. **One preset row with a base price + currency conversion** (today's pattern — multiplied by `exchange_rate`)?
 
----
-
-### Files touched
-
-**New**
-- `supabase/migrations/<ts>_quick_capture_event.sql` — `event_name`, `event_group_id`
-- `src/components/PalmerToothPicker.tsx`
-
-**Edited**
-- `src/hooks/useQuickCaptures.ts` (realtime subscribe order fix + new fields)
-- `src/components/Sidebar.tsx`, `src/components/BottomNav.tsx`, `src/components/MoreDrawer.tsx` (Patients → `/dashboard`)
-- `src/components/quick-capture/QuickCaptureSheet.tsx` (event name input + tooth-attach)
-- `src/pages/Inbox.tsx`, `src/pages/InboxAll.tsx` (event grouping)
-- `src/components/quick-capture/AttachToDialog.tsx` (accept ad-hoc tooth/text payload)
-- `src/components/ToothChartSelector.tsx` (delegates SVG to PalmerToothPicker; keeps existing API)
-- `src/components/ClinicalWorkflowPanel.tsx` (Add-to dropdown wiring)
-
-### Verification
-- Manual: open `/`, click Patients → grid loads with filters; save 3 captures with one event name → Inbox groups under one header; pick teeth in Quick Capture → "Add to Finding" opens AttachToDialog with teeth pre-filled; Palmer chart in Case Submission visually matches Plan Editor IPR.
-- `npm run build` clean.
-- Realtime error from console no longer reproduces (verified by reloading `/inbox` 5×).
+If you don't reply, I'll go with **option 2** (matches the existing `invoices.exchange_rate` pattern and keeps preset CRUD simple).
 
