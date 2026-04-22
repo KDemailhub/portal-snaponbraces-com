@@ -175,7 +175,19 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
           <span className="font-medium text-sm truncate flex-1" title={item.name}>{item.name}</span>
           {spec.is_template && <Badge variant="outline" className="text-[9px] h-5">tpl</Badge>}
           <span className="text-[10px] text-muted-foreground hidden sm:inline shrink-0">{spec.code}</span>
-          <Badge variant="outline" className="text-[10px] h-5 shrink-0">qty {item.qty}</Badge>
+          <Badge variant="outline" className="text-[10px] h-5 shrink-0 gap-1">
+            qty {item.qty}
+            {item.qtyLocked && spec.units_follow_teeth && !readOnly && (
+              <button
+                type="button"
+                className="text-primary hover:text-primary/80"
+                title="Sync qty to chart selection"
+                onClick={(e) => { e.stopPropagation(); onChange(item.id, { qtyLocked: false }); }}
+              >
+                <RotateCcw className="h-2.5 w-2.5" />
+              </button>
+            )}
+          </Badge>
           <Badge variant="outline" className="text-[10px] h-5 shrink-0">{currency} {lineTotal.toFixed(2)}</Badge>
           {!readOnly && (
             <>
