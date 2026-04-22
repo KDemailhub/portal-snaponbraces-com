@@ -3,6 +3,7 @@
  * Reads from public.app_feature_flags. Cached in module scope
  * for the session; call refreshFlags() to bust the cache.
  */
+import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 
 let cache: Record<string, boolean> | null = null;
@@ -29,4 +30,18 @@ export async function isEnabled(flag: string): Promise<boolean> {
 
 export function refreshFlags(): void {
   cache = null;
+}
+
+/**
+ * React hook for reading a single feature flag.
+ * Optimistically returns the cached value, then updates on resolve.
+ */
+export function useFeatureFlag(name: string): boolean {
+  const [enabled, setEnabled] = useState<boolean>(() => !!cache?.[name]);
+  useEffect(() => {
+    let cancelled = false;
+    isEnabled(name).then((v) => { if (!cancelled) setEnabled(v); });
+    return () => { cancelled = true; };
+  }, [name]);
+  return enabled;
 }
