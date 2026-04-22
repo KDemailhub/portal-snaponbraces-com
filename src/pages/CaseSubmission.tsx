@@ -923,8 +923,9 @@ export default function CaseSubmission() {
           </div>
         )}
       </Header>
-      <main className="container mx-auto px-4 py-6 max-w-3xl">
-        <Card>
+      <main className="container mx-auto px-4 py-6 max-w-7xl">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(280px,1fr)] gap-4">
+          <Card>
           <CardHeader>
             <CardTitle>{id ? 'Edit Case Request' : 'Submit New Case Request'}</CardTitle>
             <CardDescription>Fill in project details — drop files anywhere to attach</CardDescription>
