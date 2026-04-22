@@ -74,6 +74,7 @@ export default function ItemSpecEditor({
     setUnit(a.billing?.unit || initialUnit || 'unit');
     setTaxPct(a.billing?.tax_pct != null ? String(a.billing.tax_pct) : (initialTaxRate != null ? String(initialTaxRate) : '0'));
     setIsTemplate(!!a.is_template);
+    setUnitsFollowTeeth(!!a.units_follow_teeth);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, presetId]);
 
@@ -100,6 +101,7 @@ export default function ItemSpecEditor({
         tax_pct: Math.max(0, parseFloat(taxPct || '0') || 0),
       },
       is_template: isTemplate,
+      units_follow_teeth: unitsFollowTeeth,
     };
 
     const { error } = await supabase
@@ -207,6 +209,16 @@ export default function ItemSpecEditor({
               <strong>arch_count</strong>: 1 per selected arch (both = 2). <strong>tooth_count</strong>: per selected tooth.
               <strong> manual</strong>: user-entered. <strong>fixed</strong>: always the value above.
             </p>
+            <div className="flex items-center justify-between border-t border-border/40 pt-3">
+              <div>
+                <Label className="text-sm">Units follow tooth selection</Label>
+                <p className="text-[10px] text-muted-foreground max-w-md">
+                  When ON, the item's qty auto-tracks the number of teeth tagged for it on the Palmer chart.
+                  Use for Crown / Veneer / Inlay / Implant. Leave OFF for Aligner / Retainer / Splint where qty is per arch.
+                </p>
+              </div>
+              <Switch checked={unitsFollowTeeth} onCheckedChange={setUnitsFollowTeeth} />
+            </div>
           </div>
 
           {/* Conversion */}

@@ -131,7 +131,7 @@ const TRIGGER_EVENTS = [
 export default function PresetForms() {
   const { user } = useAuth();
   const [presets, setPresets] = useState<PresetRecord[]>([]);
-  const [activeTab, setActiveTab] = useState('work_order');
+  const [activeTab, setActiveTab] = useState('request_type');
   const [dentalPanelOpen, setDentalPanelOpen] = useState(false);
   const [showFormPreview, setShowFormPreview] = useState(false);
   const [previewToothData, setPreviewToothData] = useState<ToothSelection[]>([]);
@@ -568,9 +568,8 @@ export default function PresetForms() {
       <main className="container mx-auto px-4 py-6 max-w-5xl">
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="flex flex-wrap h-auto gap-1 mb-6">
-            <TabsTrigger value="work_order" className="text-xs">Work Orders</TabsTrigger>
+            <TabsTrigger value="request_type" className="text-xs">Services</TabsTrigger>
             <TabsTrigger value="plan_preset" className="text-xs">Plan Presets</TabsTrigger>
-            <TabsTrigger value="request_type" className="text-xs">Request Types</TabsTrigger>
             <TabsTrigger value="fee" className="text-xs">Fees</TabsTrigger>
             <TabsTrigger value="item" className="text-xs">Items</TabsTrigger>
             <TabsTrigger value="expense_item" className="text-xs">Expense Presets</TabsTrigger>
