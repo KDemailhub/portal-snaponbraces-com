@@ -384,6 +384,9 @@ export default function CaseSubmission() {
     })),
     dynamic_data: {
       ...dynamicFormData,
+      ...(Object.keys(unifiedToothChart).length > 0
+        ? { tooth_chart_unified: unifiedToothChart }
+        : {}),
       ...(billingDiscountPct || billingTaxPct
         ? { billing_overrides: { discount_pct: billingDiscountPct, tax_pct: billingTaxPct } }
         : {}),
@@ -403,7 +406,7 @@ export default function CaseSubmission() {
     if (isViewMode) return;
     scheduleSave();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formData, existingAttachments, selectedRequestTypes, dynamicFormData, selectedPatientId, billingDiscountPct, billingTaxPct]);
+  }, [formData, existingAttachments, selectedRequestTypes, dynamicFormData, selectedPatientId, billingDiscountPct, billingTaxPct, unifiedToothChart]);
 
   useEffect(() => {
     if (autosaveStatus === 'saved') setDraftRefreshKey(k => k + 1);
