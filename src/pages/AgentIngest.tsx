@@ -14,8 +14,12 @@ import { useAuth } from '@/hooks/useAuth';
 import { listKbDocuments } from '@/services/knowledge';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { isEnabled } from '@/lib/feature-flags';
-import { Loader2, UploadCloud, RefreshCw } from 'lucide-react';
+import { Loader2, UploadCloud, RefreshCw, Pencil, Trash2, X, Check } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 export default function AgentIngest() {
   const { user } = useAuth();
