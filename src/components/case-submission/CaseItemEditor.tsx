@@ -87,6 +87,7 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
   // qty_rule (arch_count / fixed) and stay manual when nothing else applies.
   useEffect(() => {
     if (readOnly) return;
+    if (item.qtyLocked) return;
     if (spec.units_follow_teeth) {
       const tagCount = item.toothSelection.length;
       if (tagCount > 0 && tagCount !== item.qty) {
@@ -99,7 +100,7 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
       onChange(item.id, { qty: derived });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [spec.qty_rule.kind, spec.units_follow_teeth, item.archScope, item.toothSelection.length]);
+  }, [spec.qty_rule.kind, spec.units_follow_teeth, item.archScope, item.toothSelection.length, item.qtyLocked]);
 
   const lineTotal = (item.qty || 0) * (item.rate || 0);
   const taxPct = spec.billing.tax_pct ?? 0;
