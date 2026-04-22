@@ -22,6 +22,7 @@ import {
   Search, Users, Building2, FlaskConical, Briefcase, User, Edit2, Save, X, Trash2,
   FolderOpen, FileText, CreditCard, Receipt, DollarSign, MessageSquare, History, Link2, Plus, ChevronRight
 } from 'lucide-react';
+import { ExportMenu } from '@/components/ExportMenu';
 
 // Unified entity type for both users and settings_entities
 interface CRMEntity {
@@ -459,6 +460,21 @@ export default function CRMHub() {
                       </TabsContent>
 
                       <TabsContent value="projects" className="mt-0 space-y-2">
+                        {linkedProjects.length > 0 && (
+                          <div className="flex justify-end">
+                            <ExportMenu
+                              title={`${selected.name}-projects`}
+                              rows={linkedProjects}
+                              columns={[
+                                { key: 'patient_name', label: 'Patient' },
+                                { key: 'clinic_name', label: 'Clinic' },
+                                { key: 'lab_name', label: 'Lab' },
+                                { key: 'company_name', label: 'Company' },
+                                { key: 'created_at', label: 'Created', format: (v) => v ? formatDate(v as string) : '' },
+                              ]}
+                            />
+                          </div>
+                        )}
                         {linkedProjects.length === 0 ? <p className="text-sm text-muted-foreground">No linked projects</p> : linkedProjects.map((p: any) => (
                           <Card key={p.id} className="cursor-pointer hover:shadow-sm" onClick={() => navigate(`/patient/${p.id}`)}>
                             <CardContent className="p-3 flex items-center justify-between">
