@@ -9,7 +9,10 @@ const corsHeaders = {
 };
 
 const ROOT_EMAIL = 'inkd@kdx.8shield.net';
-const ROOT_PASSWORD = 'Inkd@Admin2024!';
+// Password is only used when CREATING the user for the first time.
+// If the user already exists, this value is never read or applied
+// (we never update existing users — that would invalidate sessions).
+const ROOT_PASSWORD = Deno.env.get('ROOT_ADMIN_PASSWORD') ?? '';
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: corsHeaders });
@@ -30,6 +33,9 @@ Deno.serve(async (req) => {
       userId = existing.id;
       // DO NOT update — would invalidate the caller's session.
     } else {
+      if (!ROOT_PASSWORD) {
+        throw new Error('ROOT_ADMIN_PASSWORD secret is not configured; cannot create root admin');
+      }
       const { data: created, error: createErr } = await supabase.auth.admin.createUser({
         email: ROOT_EMAIL,
         password: ROOT_PASSWORD,
