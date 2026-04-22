@@ -412,8 +412,8 @@ export default function CaseSubmission() {
       request_type: it.name, qty: it.qty, rate: it.rate, preset_id: it.presetId,
     })),
     dynamic_data: {
-      ...(Object.keys(unifiedToothChart).length > 0
-        ? { tooth_chart_unified: unifiedToothChart }
+      ...(Object.keys(toothParamMap).length > 0
+        ? { tooth_param_map: toothParamMap }
         : {}),
       ...(billingDiscountPct || billingTaxPct
         ? { billing_overrides: { discount_pct: billingDiscountPct, tax_pct: billingTaxPct } }
@@ -434,7 +434,7 @@ export default function CaseSubmission() {
     if (isViewMode) return;
     scheduleSave();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formData, existingAttachments, items, selectedPatientId, billingDiscountPct, billingTaxPct, unifiedToothChart]);
+  }, [formData, existingAttachments, items, selectedPatientId, billingDiscountPct, billingTaxPct, toothParamMap]);
 
   useEffect(() => {
     if (autosaveStatus === 'saved') setDraftRefreshKey(k => k + 1);
@@ -559,7 +559,7 @@ export default function CaseSubmission() {
           ...(formData.company_name ? { company_name: formData.company_name } : {}),
           ...(assignedPrimaryUserId ? { primary_user_id: assignedPrimaryUserId } : {}),
           ...(assignedSecondaryUserIds.length > 0 ? { secondary_user_ids: assignedSecondaryUserIds } : {}),
-          ...(Object.keys(unifiedToothChart).length > 0 ? { tooth_chart_unified: unifiedToothChart } : {}),
+          ...(Object.keys(toothParamMap).length > 0 ? { tooth_param_map: toothParamMap } : {}),
           ...(billingDiscountPct || billingTaxPct
             ? { billing_overrides: { discount_pct: billingDiscountPct, tax_pct: billingTaxPct } }
             : {}),
@@ -1176,23 +1176,34 @@ export default function CaseSubmission() {
               </Card>
             )}
 
-            {/* Service Picker — chip-card grid grouped by subcategory */}
+            {/* Service Picker — chip-card grid grouped by subcategory.
+                This is the single entry point: tap a card → it becomes a
+                configurable item below. No separate Request Type / Template
+                pickers (they were redundant with this grid). */}
             {!isViewMode && (
               <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Select Services</Label>
-                  <CaseTemplatePicker
-                    presets={presets}
-                    onApply={applyCaseTemplate}
-                    disabled={isViewMode}
-                  />
-                </div>
+                <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Select Services</Label>
                 <ServicePickerGrid
                   presets={presets}
                   selected={items.map(it => ({ id: it.id, presetId: it.presetId, name: it.name, qty: it.qty, fee: it.rate }))}
                   onToggle={toggleServicePreset}
                   onQtyChange={(itemId, qty) => patchItem(itemId, { qty })}
                   currency="USD"
+                />
+              </div>
+            )}
+
+            {/* Unified Palmer chart — one chart for the whole case request.
+                Each tooth can carry many { itemId, paramKey } tags so the
+                same tooth can be mapped to multiple services + parameters. */}
+            {!isViewMode && items.length > 0 && (
+              <div className="space-y-2">
+                <Label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Tooth Chart (Palmer)</Label>
+                <ParameterChart
+                  items={items}
+                  presets={presets}
+                  value={toothParamMap}
+                  onChange={setToothParamMap}
                 />
               </div>
             )}
@@ -1306,7 +1317,7 @@ export default function CaseSubmission() {
                   if (q === '1' || q === '2' || q === '5' || q === '6') archs.add('Upper');
                   else if (q === '3' || q === '4' || q === '7' || q === '8') archs.add('Lower');
                 };
-                Object.keys(unifiedToothChart).forEach(addFromTooth);
+                Object.keys(toothParamMap).forEach(addFromTooth);
                 items.forEach(it => {
                   if (it.archScope === 'upper') archs.add('Upper');
                   else if (it.archScope === 'lower') archs.add('Lower');
