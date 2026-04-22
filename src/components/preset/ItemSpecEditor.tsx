@@ -54,6 +54,7 @@ export default function ItemSpecEditor({
     ap.billing?.tax_pct != null ? String(ap.billing.tax_pct) : (initialTaxRate != null ? String(initialTaxRate) : '0')
   );
   const [isTemplate, setIsTemplate] = useState<boolean>(!!ap.is_template);
+  const [unitsFollowTeeth, setUnitsFollowTeeth] = useState<boolean>(!!ap.units_follow_teeth);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
