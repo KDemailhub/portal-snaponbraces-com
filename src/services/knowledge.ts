@@ -10,7 +10,7 @@ import { supabase } from '@/integrations/supabase/client';
 export async function listKbDocuments(limit = 50) {
   const { data } = await supabase
     .from('kb_documents')
-    .select('id, title, status, source_type, summary, created_at, processed_at')
+    .select('id, title, status, source_type, summary, created_at, processed_at, file_url, mime_type')
     .order('created_at', { ascending: false })
     .limit(limit);
   return data ?? [];
