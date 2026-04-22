@@ -512,8 +512,9 @@ export default function CaseSubmission() {
 
   const handleSubmit = async (isSubmitted: boolean) => {
     if (isSubmitting || !user) return;
-    if (!formData.patient_name || !formData.request_type) {
-      toast.error('Please fill required fields'); return;
+    if (!formData.patient_name || items.length === 0) {
+      toast.error('Please fill the project name and select at least one service');
+      return;
     }
     setIsSubmitting(true);
     try {
@@ -1062,18 +1063,8 @@ export default function CaseSubmission() {
                 <Label>Project Name *</Label>
                 <Input value={formData.patient_name} onChange={e => setFormData(p => ({ ...p, patient_name: e.target.value }))} placeholder="Project name" />
               </div>
-              <div className="space-y-2">
-                <Label>Request Type *</Label>
-                <Select value={formData.request_type} onValueChange={v => setFormData(p => ({ ...p, request_type: v }))}>
-                  <SelectTrigger><SelectValue placeholder="Select type..." /></SelectTrigger>
-                  <SelectContent>
-                    {presets.filter(p => p.category === 'request_type').map(p => (
-                      <SelectItem key={`rt-${p.id}`} value={p.name}>{p.name}{p.fee_usd ? ` (${p.fee_usd})` : ''}</SelectItem>
-                    ))}
-                    <SelectItem value="Other">Other</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+              {/* Request Type dropdown removed — services are picked from the
+                  Service grid below; this avoided two redundant entry points. */}
               <div className="space-y-2">
                 <Label>Age</Label>
                 <Input type="number" value={formData.patient_age} onChange={e => setFormData(p => ({ ...p, patient_age: e.target.value }))} />
