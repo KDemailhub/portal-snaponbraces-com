@@ -1,175 +1,148 @@
 
 
-## Service-driven Case Request — final cleanup + faithful phase carry-over
+## Round 5 — Chart parity, qty sync, view-mode parity, layout cleanup
 
-### Direct answers to your questions
+### Direct answers
 
-**Q1. Work Order vs Request Type — what's the difference?**
-Today both live in `presets` as `category='work_order'` (33 legacy rows) and `category='request_type'` (30 new rules-driven rows). They describe the same thing — a billable service with fields and fees. Only `request_type` actually drives the new flow; `work_order` is a dead admin tab.
-**Recommendation:** collapse to one concept called **"Services"**. Promote/archive the 33 legacy rows. Remove the Work Orders tab. One place to manage services, fees, fields, rules, plan-preset link.
+**1. Chart not consistent with Clinical module**
+The case-request chart still uses the curved SVG `PalmerToothPicker`. The Clinical Workflow chart (image-3) uses **flat rectangular tooth buttons in two rows split by quadrant**, with molars on a centered second row, midline divider, deciduous toggle. We'll extract the Clinical chart geometry into a new shared `PalmerToothGrid` component and use it both in `ClinicalWorkflowPanel` (via a thin adapter so behaviour is unchanged) **and** in `ParameterChart` for case submission. Same look, same numbers, same midline divider, same deciduous toggle.
 
-**Q2. Order Summary duplicated below request type?**
-Yes — per-item editor cards repeat qty/rate/line-total that the right-rail Order Summary already shows. Keep the **right-rail summary as the only billing matrix** (already has discount %, tax %, grand total). Slim each item card to spec-driven fields + arch + parameters + notes only. Mobile already opens summary as a bottom sheet.
+**2. Crown / Bridge qty not auto-updating**
+Confirmed bug. The unified `toothParamMap` lives on `CaseSubmission`; per-item `item.toothSelection` is only synced to the items at *submit* time. The `useEffect` in `CaseItemEditor` watches `item.toothSelection.length`, but that array stays empty during editing → qty never updates for `units_follow_teeth=true` services. **Fix:** in `CaseSubmission`, derive each item's `toothSelection` reactively from `toothParamMap` and patch it back to the items array whenever the map changes. Crown shows qty 4 the moment you tag 4 teeth.
 
-**Q3. Plan presets per service**
-Each service spec carries `plan_preset_id`. Migration adds 6 missing plan presets (Restorative, Surgical, Prosthetic, Diagnostic, Removable Appliance, Indirect Bonding) and wires every service to a sensible default.
+**3. Plan presets already linked — no missing wiring.**
+Verified in DB: every `request_type` carries a sensible `plan_preset_id` (Crowns → Restorative, Aligners → Orthodontic, Surgical Guide → Surgical, etc.). What we'll improve is **layout** to avoid long scrolls.
 
-**Q4. Phase carry-over on conversion (your new requirement)**
-On case → project conversion, each generated **Phase description** must faithfully include what the user submitted for that item: notes, parameters per tab, tagged teeth (with their parameter labels), arch scope, attachments. The **Plan** is hydrated from the linked `plan_preset_id`, but **Plan notes** also receive the same item snapshot as a "Source request" block. Both stay editable by admins; original snapshot preserved in `case_request_items.parameters` for audit.
+**4. Submitted case view missing details + admin can't edit**
+Verified gaps:
+- The view doesn't render the `case_request_items` rows (per-service params, teeth, notes, qty, rate) — it only renders raw `dynamic_data`, which no longer holds them.
+- No "Edit" affordance for admins.
+- History records exist but item-level changes aren't logged consistently across modules.
+
+We'll render a proper **Services & Parameters** card grouped per item (name, code, qty/rate, arch, teeth chips, parameter table, notes), add an admin **Edit** button that flips the page to edit-mode (clears `isViewMode`), and ensure every save/edit/status/convert action writes both an `audit_logs` entry (via `logAction`) and a `case_requests.history` event. Same audit hook is already used elsewhere — we'll plug the missing call sites.
 
 ---
 
 ### What we'll build
 
-#### A. Service picker → searchable dropdown
-Replace the chip-card grid with a single combobox at the top of the items area:
+#### A. Shared flat Palmer grid (`PalmerToothGrid.tsx`)
+New component matching the Clinical chart exactly:
 ```text
-[ 🔍 search aligners, crown, ipr…              ▾ ]   [ Browse all ]
-   Orthodontic
-     • Aligners (full)            ₹120 / set
-     • Aligners (refinement)      ₹80  / set
-   Dental Lab
-     • Crown — PFM                ₹40  / unit
-     • Veneer — E-max             ₹60  / unit
+ 18 17 16 15 14  | 13 12 11   21 22 23  | 24 25 26 27 28
+                   (centered molar row collapsed for mobile)
+ ─────────────── midline divider ───────────────
+ 48 47 46 45 44  | 43 42 41   31 32 33  | 34 35 36 37 38
 ```
-Live-search by name, code, subcategory. Grouped, keyboard-navigable. Adding a service appends one item card; the same service tapped twice is a no-op (use Duplicate). Deletes `ServicePickerGrid.tsx`, adds `ServicePickerCombobox.tsx`.
+- Buttons use the same `getToothColor` semantic states (selected / finding / in-progress / completed / assigned).
+- Mobile: each tooth ≥28px hit-area, rows wrap into right-quadrant / left-quadrant on widths <420px (matches image-3 right card).
+- Props: `selected`, `onChange(set)`, `assignedTeeth?: Map`, `showDeciduous?`, `legend?`.
 
-#### B. Unit-from-chart, opt-in per spec (`units_follow_teeth`)
-New flag in `applies_to`:
+`ParameterChart` swaps `<PalmerToothPicker>` for `<PalmerToothGrid>` and keeps the per-service "For service" + "Mark as" toolbars on top.
 
-| `units_follow_teeth` | Behaviour |
-|---|---|
-| `true` (Crown, Veneer, Bridge, Inlay/Onlay, Implant, Post & Core) | qty = number of teeth tagged for *this item* on chart. Auto-updates on every tag/untag. Manual edit locks the autosync until cleared. |
-| `false` (Aligners, Retainer, Splint, Diagnostics, Bleaching trays) | Chart selections do NOT change qty. Qty stays per `arch_count` / `fixed` / `manual`. |
+`ClinicalWorkflowPanel` keeps its existing markup; we just refactor the inline `renderToothRow` into the same `PalmerToothGrid` so both pages stay in lock-step.
 
-Edited in `ItemSpecEditor` as a switch labelled "Units follow tooth selection".
-
-#### C. Per-service chart isolation (data persistence + clean view)
-The `toothParamMap` keeps tags from every item globally (so switching active service never wipes another's selection). The chart **renders only the active item's tags by default**, with a "Show all services" toggle revealing the rest as faded ◯ chips. Matches the clinical module's Palmer styling (deciduous toggle, anterior detection, range-select with shift-click).
-
-```text
-   ┌──── Active: Crown — PFM (4 teeth) ────────┐
-   │  18 17 16 15 14 13 12 11 │ 21 22 23 24 25 │
-   │              ⬤  ⬤        │     ⬤  ⬤       │  ← coloured for Crown
-   │  48 47 46 45 44 43 42 41 │ 31 32 33 34 35 │
-   │  (◯ = other services, faded)               │
-   └────────────────────────────────────────────┘
-   [ Show all services ☐ ]   [ Deciduous ☐ ]
+#### B. Live qty sync
+In `CaseSubmission`:
+```ts
+useEffect(() => {
+  const teethByItem = new Map<string, string[]>();
+  Object.entries(toothParamMap).forEach(([t, tags]) =>
+    tags.forEach(tg => teethByItem.set(tg.itemId, [...(teethByItem.get(tg.itemId) || []), t])));
+  setItems(prev => prev.map(it => {
+    const teeth = teethByItem.get(it.id) || [];
+    return arraysEqual(teeth, it.toothSelection) ? it : { ...it, toothSelection: teeth };
+  }));
+}, [toothParamMap]);
 ```
+With this in place, the existing `CaseItemEditor` effect that watches `item.toothSelection.length` already does the right thing for Crown/Bridge/Veneer/Implant (sets qty = teeth count), and Aligners stays at arch_count because its `units_follow_teeth=false`.
 
-#### D. Slim per-item editor card
-Remove inline rate/qty/line-total strip. Header keeps a small read-only "Qty 4 · ₹160" badge. Body shows only:
-- Arch selector (if `requires_arch`)
-- Spec-driven parameter tabs (Clinical / Technical / etc.)
-- Item notes
-All editable billing lives in the right-rail Order Summary.
+Manual override: if user types qty manually after auto-sync, we set a transient `qtyLocked: true` flag on the item and skip auto-sync until the user clicks a small "↺ Sync to chart" link in the header badge.
 
-#### E. Work Orders consolidation
-- Migration promotes 33 `work_order` rows to `request_type` with sensible specs.
-- Name collisions → legacy archived as `category='_archived_work_order'` (never deleted).
-- Remove "Work Orders" tab in `PresetForms.tsx`; rename "Request Types" → **"Services"**.
-- Reseed defaults idempotent by `applies_to.code`.
+#### C. Submitted-case view parity
+Add a new **Services & Parameters** card rendered above "Additional Details":
+- One sub-card per `case_request_items` row.
+- Header: index, name, code badge, qty + unit + line total, arch chip.
+- Body: tagged teeth shown as small Palmer chips (read-only) using the same `PalmerToothGrid` in compact mode with assigned colour per param.
+- Parameter table grouped by tab (Clinical, Technical, …).
+- Notes block.
+- Attachment count.
 
-#### F. Plan preset coverage
-Migration ensures every shipped service spec has `plan_preset_id` pointing to an existing plan preset. Adds 6 missing presets where needed.
+Admin actions block (top-right of the case detail header) gains:
+- **Edit** button → sets `isViewMode=false` so the form reopens with all current data.
+- **Adjust** dropdown → quick status changes (already there) + Edit + Re-convert (idempotent skip on already-converted).
+- All three write to `audit_logs` via `logAction` and append to `case_requests.history`.
 
-#### G. Phase + Plan carry-over (your conversion requirement)
-Update `convertCaseToProject` so each `case_request_item` produces:
+#### D. Layout cleanup (no long scrolls)
+- Move the right-rail OrderSummaryRail into a sticky right column (`lg:sticky lg:top-20`) so it stays visible while scrolling.
+- Collapse "Add Services + Tooth Chart + Items list" into a single Card with three sections separated by thin dividers; chart auto-collapses on mobile with a "Show chart" toggle.
+- Submitted-case view gains tabs: **Overview / Services / Attachments / History** to keep the page short and quick to scan.
 
-- **Phase**
-  - `phase_name` = spec `phase_template`
-  - `phase_description` = formatted snapshot:
-    ```
-    Source: Crown — PFM
-    Arch: upper
-    Teeth: 14, 15, 24, 25
-    Parameters:
-      Clinical → shade: A2, margin: chamfer
-      Technical → material: PFM, occlusal_clearance: 1.5mm
-    Notes: <user notes>
-    Attachments: 3 file(s)
-    ```
-  - Linked back via `case_request_item_id` (already exists)
-- **Treatment Plan**
-  - Hydrated from `plan_preset_id` (sections, fields, defaults)
-  - Tooth tags auto-copied into IPR / Restorative / Movement sections where the section accepts tooth context
-  - Plan notes prepended with the same "Source request" snapshot for traceability
-  - Editable by admin; original snapshot retained in `case_request_items` for audit
-- **Invoice line** (single draft invoice, one line per item) — uses `units_follow_teeth` resolved qty + spec tax/unit
-- **Production job** — uses item name (not just code) for badges
+#### E. Mobile header overlap (final pass)
+- `RoleSwitcher` and `ThemeToggle` move into a single `⋯ More` `Popover` under `sm:`.
+- Email hidden under `lg:` (already `md:`).
+- Title `truncate max-w-[40vw]` on mobile.
+- Quick-search popover `w-[calc(100vw-1rem)] sm:w-80`.
 
-#### H. Mobile header — fix overlap
-`Header.tsx`:
-- Email hidden under `lg:` (was `md:`)
-- RoleSwitcher collapsed into profile menu under `sm:`
-- ThemeToggle moved into a "More" overflow popover under `sm:`
-- Title truncates to `max-w-[40vw]` on mobile
-- Quick-search popover width: `w-[calc(100vw-1rem)] sm:w-80` to never overflow
+#### F. Audit log coverage (cross-application)
+Audit sweep — add `logAction` calls (where missing) for:
+- Case request create / update / submit / discard / restore
+- Case → project conversion
+- Phase create / status change (already partial)
+- Plan publish / approve / reject
+- Invoice draft create on plan approval
+- Tooth-tag bulk apply on case submission (single summary entry per save)
+- Admin edit of submitted case (new)
+- Status changes on case via admin actions (already partial — make consistent)
+Each entry uses the standard shape `{ action, target_type, target_id, target_name, details }` and shows up under Settings → Audit Logs.
 
-#### I. Cross-module integration
-| Module | Touch-up |
-|---|---|
-| Workbench (`PatientDetail`) | Phase tile tooltip shows tagged teeth + parameter chips |
-| Plan Editor | Plan-preset hydration auto-copies tooth tags into IPR/restorative sections |
-| Billing list | Invoice line click → opens parent case_request_item → opens case |
-| Production jobs | Badge shows item name, not just code |
-| Quick Capture / Notifications / Kanban | Already read structured rows |
-
-#### J. Redundancy removed
-- `category='work_order'` presets (migrated/archived)
-- "Work Orders" tab in PresetForms
-- `ServicePickerGrid.tsx` (replaced by combobox)
-- Inline qty/rate/line strip duplicated in CaseItemEditor
-- Ambiguous all-services view of chart tags
+#### G. Cross-module relational nav (touch-ups)
+- From submitted-case Service sub-card → "View phase" link if already converted (uses `case_request_item_id` on phases).
+- From phase detail tooltip (added earlier) → "View source request item" deep link back.
+- From invoice line → opens parent case_request_item → opens case (already in scope, wire the missing button).
 
 ---
 
 ### Implementation batches
 
-**Batch 1 — Schema + spec flag + plan presets**
-- Add `units_follow_teeth` to `applies_to` defaults across 30 specs (true: crown/bridge/veneer/inlay/onlay/implant/post-core; false: aligner/retainer/splint/diagnostic/bleaching).
-- Add 6 missing plan presets and link to services.
-- Promote/archive 33 legacy work_order rows.
-- Update `getItemSpec` + `deriveQty` to honour `units_follow_teeth`.
+**Batch 1 — Shared flat tooth grid**
+- New `src/components/PalmerToothGrid.tsx` matching Clinical layout (image-3).
+- Refactor `ClinicalWorkflowPanel.renderToothRow` to use it.
+- Swap `PalmerToothPicker` for `PalmerToothGrid` inside `ParameterChart`.
+- Keep `PalmerToothPicker` for legacy ToothChartSelector (used in Quick Capture etc.) — no breakage.
 
-**Batch 2 — Service combobox + slim item card**
-- New `ServicePickerCombobox.tsx`.
-- Strip inline billing from `CaseItemEditor`; add header qty/total badge.
-- Delete `ServicePickerGrid.tsx`.
+**Batch 2 — Live qty sync**
+- Add `toothParamMap → items.toothSelection` reflector effect in `CaseSubmission`.
+- Add manual-edit lock + "↺ Sync" button in `CaseItemEditor` header.
 
-**Batch 3 — Per-service chart view + autosync qty**
-- `ParameterChart` defaults to active-item-only with "Show all" toggle.
-- When `units_follow_teeth=true`, auto-derive qty from tag count (with manual-override lock).
+**Batch 3 — Submitted-case parity**
+- Load `case_request_items` for the case in view-mode.
+- New `<SubmittedItemsCard items={…} />` rendering Services & Parameters.
+- Admin **Edit** button toggles `isViewMode=false`.
+- Tabs: Overview / Services / Attachments / History.
 
-**Batch 4 — PresetForms + ItemSpecEditor**
-- Add "Units follow tooth selection" switch.
-- Remove Work Orders tab, rename to **Services**.
+**Batch 4 — Layout + mobile polish**
+- Sticky right-rail.
+- Header `⋯ More` popover for sub-`sm:` viewports.
+- Submitted-case tabbed layout.
 
-**Batch 5 — Conversion carry-over (Phase + Plan snapshot)**
-- Rewrite Phase description builder in `case-conversion.ts`.
-- Plan-notes "Source request" prepend.
-- Tooth-tag → IPR/restorative section auto-copy.
-- Production job badge uses item name.
+**Batch 5 — Audit + relational nav sweep**
+- Add missing `logAction` calls across CaseSubmission, Plan publish/approve, Phase status, Invoice draft creation, Status changes.
+- Add "View phase" / "View source item" reciprocal links.
 
-**Batch 6 — Mobile header + integration polish**
-- Header responsive cleanup.
-- Phase-tile tooltip with teeth + params.
-- Billing line → case item deep-link.
-
-### Anticipated risks
+### Risks
 | Risk | Mitigation |
 |---|---|
-| Existing case requests reference legacy `work_order` rows | Migration archives, never deletes; legacy reader fallback in `case-conversion.ts` |
-| Crown auto-qty overrides admin's manual edit | Manual edit locks auto-sync until user clicks "Sync to chart" |
-| Plan-preset hydration overwrites carry-over notes | Snapshot is prepended, plan-preset content appended below; admin can edit either freely |
-| Tooth-tag copy into wrong plan section | Only sections explicitly typed `ipr` / `restorative` / `movement` receive the copy |
+| Refactoring Clinical chart could break tooltips | Keep its tooltip rendering inline as a `slot` prop on the new grid; behavior unchanged |
+| Reflecting tooth tags into items array could cause autosave thrash | `arraysEqual` guard skips no-op updates |
+| Manual qty edit gets overridden by sync | `qtyLocked` flag persists until user clicks "↺ Sync" |
+| Submitted-case items not present for old cases (pre-`case_request_items`) | Fallback reader shows a small "Legacy case — open in editor to view" hint with the Edit button |
 
 ### Verification
-- New Case Request → search "crown" → add Crown — PFM → tag 4 teeth → qty auto-updates to 4 in header badge and right-rail.
-- Add Aligners full → set both arches → qty stays at 2 even after tagging chart teeth.
-- Switch active chip Crown → Aligners → chart shows only Aligners' tags; toggle reveals Crown's faded.
-- Settings → Services → toggle "Units follow tooth selection" off on Crown → reload Case Request → chart no longer changes qty.
-- Mobile (390px): header has no overflow; summary collapses to bottom-sheet; picker opens full-width.
-- Convert case with 3 items → 3 phases created. Each Phase description contains the source service name, arch, teeth, parameters, notes, attachment count. Each Plan is hydrated from its linked plan preset and has a "Source request" block at the top of its notes. Tooth tags appear in the relevant IPR/Restorative section. One invoice with 3 lines.
-- Edit a service spec in Settings → next case submission picks it up without code change.
+- Open a new Case Request → add Crown → tag 4 teeth on flat grid → header badge shows `qty 4` and right-rail line jumps to `4 × rate` immediately.
+- Add Aligners → tag teeth on chart → qty stays at arch_count (1 or 2) regardless of tag count.
+- Switch active service Crown→Aligners on chart → only Aligners' tags shown; "Show other services" reveals Crown's faded.
+- Submit case → open Submitted Cases → click case → see Services & Parameters card with each item's teeth, parameters, notes, qty/rate/total. Admin sees Edit button; clicking flips to editor with all data preserved.
+- Mobile 390px: header has no overlap, `⋯ More` opens role/theme; chart fits without horizontal scroll; right-rail collapses to bottom-sheet trigger.
+- After conversion, Phase tile tooltip lists tagged teeth + params; "View source item" deep-link opens the case scrolled to that service.
+- Audit Logs page shows entries for create / submit / status change / edit / convert / plan publish / invoice creation.
 
