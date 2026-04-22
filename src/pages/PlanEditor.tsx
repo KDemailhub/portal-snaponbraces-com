@@ -24,6 +24,7 @@ import { resolveMediaUrl, isTemporaryUrl, ensureMediaKey, getStableStoragePath, 
 import AssetPickerDialog from '@/components/AssetPickerDialog';
 import PlanAlignerCTA from '@/components/aligner/PlanAlignerCTA';
 import PlanTrackingChip from '@/components/aligner/PlanTrackingChip';
+import SuggestReferencesButton from '@/components/knowledge/SuggestReferencesButton';
 
 interface SectionItem {
   id?: string;
