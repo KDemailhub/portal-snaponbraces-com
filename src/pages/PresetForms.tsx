@@ -109,8 +109,8 @@ const MERGE_VARIABLES = {
     { key: '{{payment_method}}', example: 'UPI' },
   ],
   'System': [
-    { key: '{{app_name}}', example: 'OrthoReports' },
-    { key: '{{app_link}}', example: 'https://orthoreports.lovable.app' },
+    { key: '{{app_name}}', example: 'Snap-on Braces' },
+    { key: '{{app_link}}', example: 'https://portal.snaponbraces.in' },
     { key: '{{current_date}}', example: '24 Mar 2025' },
   ],
 };
