@@ -287,12 +287,7 @@ export default function PatientPortal() {
             <p className="text-sm text-muted-foreground">Your portal — your care team will link your records shortly.</p>
           )}
         </div>
-        <PortalNotificationsFlyout
-          notifications={notifications}
-          unreadCount={unreadCount}
-          onMarkRead={markRead}
-          onJumpToTab={(tab) => setActiveTab(tab)}
-        />
+        <PortalNotificationsFlyout />
       </div>
 
       <NextStepsCard
