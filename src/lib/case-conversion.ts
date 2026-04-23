@@ -431,18 +431,30 @@ export async function convertCaseToProject(
     caseReq.notes || null,
   ].filter(Boolean).join('\n');
 
+  // Inherit upstream context from the first work-item's phase/plan
+  const firstPhaseId = phaseIds[0] || null;
+  const firstPlanId = planIds[0] || null;
+  const firstItem = workItems[0];
+  const inheritedTooth = firstItem?.toothSelection && firstItem.toothSelection.length > 0
+    ? { teeth: firstItem.toothSelection, arch: firstItem.archScope || 'both' }
+    : null;
+
   const { data: newJob } = await supabase.from('production_jobs').insert({
     case_request_id: caseReq.id,
     patient_id: patientId,
+    phase_id: firstPhaseId,
+    treatment_plan_id: firstPlanId,
+    tooth_selection: inheritedTooth as any,
+    clinical_notes: jobNotes,
     job_type: jobType,
-    arch: 'both',
+    arch: firstItem?.archScope || 'both',
     stage_count: 14,
     status: 'in_progress',
     current_stage: 'scan_received',
     display_id: (caseReq as any).display_id || null,
     notes: jobNotes,
     created_by: currentUserId,
-  }).select('id').single();
+  } as any).select('id').single();
 
   if (newJob) {
     const stages = ['scan_received', 'design', 'design_approval', 'printing', 'thermoforming', 'trimming', 'qc', 'packing', 'ready_dispatch'];

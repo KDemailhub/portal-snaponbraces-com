@@ -1,0 +1,327 @@
+/**
+ * event-dispatcher — drains the domain_events queue, runs registered reactions,
+ * captures per-reaction outcomes in event_reaction_runs.
+ *
+ * Phase 1 ships a single handler: `create_production_job` for `treatment_plan.approve`.
+ * Additional handlers can be added without changing this file's structure.
+ *
+ * Invoked by:
+ *   - pg_cron (every ~30s)
+ *   - Manual admin retry from the Automation panel (future)
+ *
+ * Safety:
+ *   - Claims rows with FOR UPDATE SKIP LOCKED to prevent double processing.
+ *   - Per-reaction try/catch — one bad reaction never blocks others.
+ *   - Idempotency via UNIQUE(event_id, reaction_name) on event_reaction_runs.
+ *   - Exponential backoff: 1m, 5m, 30m, 2h, 6h then dead.
+ */
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
+};
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+
+const BATCH = 50;
+const BACKOFF_MIN = [1, 5, 30, 120, 360]; // minutes
+
+interface DomainEvent {
+  id: string;
+  event_type: string;
+  aggregate_type: string;
+  aggregate_id: string;
+  patient_id: string | null;
+  payload: Record<string, unknown>;
+  attempts: number;
+  depth: number;
+}
+
+interface EventReaction {
+  id: string;
+  event_type: string;
+  name: string;
+  handler: string;
+  is_active: boolean;
+  is_critical: boolean;
+  run_order: number;
+  condition: Record<string, unknown>;
+  config: Record<string, unknown>;
+}
+
+type Sb = ReturnType<typeof createClient>;
+
+// ---------- Reaction handlers ----------------------------------------------
+const handlers: Record<
+  string,
+  (sb: Sb, ev: DomainEvent, reaction: EventReaction) => Promise<{ ok: true; result?: unknown } | { ok: false; error: string; skip?: boolean }>
+> = {
+  /**
+   * create_production_job — when a plan is approved, idempotently spawn a job
+   * carrying full upstream context (phase, plan, tooth selection, notes).
+   */
+  async create_production_job(sb, ev) {
+    if (ev.aggregate_type !== "treatment_plan") {
+      return { ok: false, error: "expected aggregate=treatment_plan", skip: true };
+    }
+    const planId = ev.aggregate_id;
+
+    // Idempotency
+    const { data: existing } = await sb
+      .from("production_jobs")
+      .select("id")
+      .eq("treatment_plan_id", planId)
+      .eq("is_deleted", false)
+      .maybeSingle();
+    if (existing?.id) {
+      return { ok: true, result: { existing_job_id: existing.id, skipped: true } };
+    }
+
+    // Load plan + phase + sections for context
+    const { data: plan } = await sb
+      .from("treatment_plans")
+      .select("id, plan_name, phase_id, case_request_id")
+      .eq("id", planId)
+      .maybeSingle();
+    if (!plan) return { ok: false, error: "plan not found", skip: true };
+
+    const { data: phase } = await sb
+      .from("phases")
+      .select("id, patient_id")
+      .eq("id", plan.phase_id)
+      .maybeSingle();
+    if (!phase) return { ok: false, error: "phase not found", skip: true };
+
+    // Pull tooth context from any IPR / movement / tooth_chart sections
+    const { data: secs } = await sb
+      .from("plan_sections")
+      .select("section_type, data_json")
+      .eq("plan_id", planId);
+    let toothSelection: unknown = null;
+    let archScope: string | null = null;
+    for (const s of secs ?? []) {
+      const dj = (s as { data_json?: Record<string, unknown> }).data_json ?? {};
+      if (dj.teeth && Array.isArray(dj.teeth) && (dj.teeth as unknown[]).length > 0) {
+        toothSelection = { teeth: dj.teeth, arch: dj.arch ?? "both" };
+        archScope = (dj.arch as string) ?? archScope;
+        break;
+      }
+    }
+
+    const planName = (plan.plan_name as string) || "";
+    const lower = planName.toLowerCase();
+    const jobType = lower.includes("aligner") ? "aligner"
+      : lower.includes("retainer") ? "retainer"
+      : lower.includes("splint") ? "splint"
+      : lower.includes("model") ? "model"
+      : "other";
+
+    const { data: job, error } = await sb
+      .from("production_jobs")
+      .insert({
+        treatment_plan_id: planId,
+        phase_id: plan.phase_id,
+        patient_id: phase.patient_id,
+        case_request_id: plan.case_request_id ?? null,
+        job_type: jobType,
+        arch: archScope || "both",
+        stage_count: 14,
+        status: "in_progress",
+        current_stage: "queued",
+        tooth_selection: toothSelection,
+        clinical_notes: `Auto-spawned from approved plan: ${planName}`,
+        inherited_from_event_id: ev.id,
+      })
+      .select("id")
+      .single();
+    if (error || !job) return { ok: false, error: error?.message || "insert failed" };
+
+    // Seed standard 6 stages
+    const stages = ["queued", "in_progress", "qc", "ready_dispatch", "dispatched", "delivered"];
+    await sb.from("production_stages").insert(
+      stages.map((s, i) => ({
+        job_id: job.id,
+        stage_name: s,
+        stage_order: i,
+        status: i === 0 ? "in_progress" : "pending",
+        ...(i === 0 ? { started_at: new Date().toISOString() } : {}),
+      })),
+    );
+
+    return { ok: true, result: { job_id: job.id } };
+  },
+};
+
+// ---------- Helpers ---------------------------------------------------------
+function matchesCondition(
+  payload: Record<string, unknown>,
+  condition: Record<string, unknown>,
+): boolean {
+  // Simple equality matcher: { "payload.new_status": "approved" }
+  for (const [path, expected] of Object.entries(condition || {})) {
+    const segs = path.split(".");
+    // Support payload.* paths
+    if (segs[0] === "payload") segs.shift();
+    let cur: unknown = payload;
+    for (const seg of segs) {
+      if (cur && typeof cur === "object") {
+        cur = (cur as Record<string, unknown>)[seg];
+      } else {
+        cur = undefined;
+        break;
+      }
+    }
+    if (cur !== expected) return false;
+  }
+  return true;
+}
+
+function nextBackoffMinutes(attempts: number): number {
+  return BACKOFF_MIN[Math.min(attempts, BACKOFF_MIN.length - 1)];
+}
+
+// ---------- Main dispatcher loop -------------------------------------------
+async function processBatch(sb: Sb): Promise<{ processed: number; failed: number }> {
+  // Claim a batch of pending events whose next_attempt_at has come due
+  const { data: events, error: claimErr } = await sb.rpc("claim_pending_events", {
+    _limit: BATCH,
+  } as never);
+
+  if (claimErr) {
+    console.error("claim failed", claimErr);
+    return { processed: 0, failed: 0 };
+  }
+
+  const list = (events as DomainEvent[]) ?? [];
+  if (list.length === 0) return { processed: 0, failed: 0 };
+
+  let processed = 0;
+  let failed = 0;
+
+  for (const ev of list) {
+    // Load active reactions for this event_type
+    const { data: reactions } = await sb
+      .from("event_reactions")
+      .select("*")
+      .eq("event_type", ev.event_type)
+      .eq("is_active", true)
+      .order("run_order", { ascending: true });
+
+    const list = (reactions as EventReaction[]) ?? [];
+    let anyCriticalFailed = false;
+
+    for (const r of list) {
+      if (!matchesCondition(ev.payload || {}, r.condition || {})) continue;
+
+      // Idempotency: skip if already succeeded
+      const { data: prior } = await sb
+        .from("event_reaction_runs")
+        .select("id, status, attempts")
+        .eq("event_id", ev.id)
+        .eq("reaction_name", r.name)
+        .maybeSingle();
+      if (prior && (prior as { status: string }).status === "succeeded") continue;
+
+      const handler = handlers[r.handler];
+      if (!handler) {
+        await sb.from("event_reaction_runs").upsert({
+          event_id: ev.id,
+          reaction_name: r.name,
+          status: "skipped",
+          attempts: ((prior as { attempts?: number })?.attempts ?? 0) + 1,
+          finished_at: new Date().toISOString(),
+          error: `No handler registered: ${r.handler}`,
+        });
+        continue;
+      }
+
+      const startedAt = new Date().toISOString();
+      try {
+        const res = await handler(sb, ev, r);
+        if (res.ok) {
+          await sb.from("event_reaction_runs").upsert({
+            event_id: ev.id,
+            reaction_name: r.name,
+            status: "succeeded",
+            attempts: ((prior as { attempts?: number })?.attempts ?? 0) + 1,
+            started_at: startedAt,
+            finished_at: new Date().toISOString(),
+            result: res.result ?? null,
+          });
+        } else {
+          await sb.from("event_reaction_runs").upsert({
+            event_id: ev.id,
+            reaction_name: r.name,
+            status: res.skip ? "skipped" : "failed",
+            attempts: ((prior as { attempts?: number })?.attempts ?? 0) + 1,
+            started_at: startedAt,
+            finished_at: new Date().toISOString(),
+            error: res.error,
+          });
+          if (!res.skip && r.is_critical) anyCriticalFailed = true;
+        }
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        await sb.from("event_reaction_runs").upsert({
+          event_id: ev.id,
+          reaction_name: r.name,
+          status: "failed",
+          attempts: ((prior as { attempts?: number })?.attempts ?? 0) + 1,
+          started_at: startedAt,
+          finished_at: new Date().toISOString(),
+          error: msg,
+        });
+        if (r.is_critical) anyCriticalFailed = true;
+      }
+    }
+
+    // Mark the event itself
+    if (anyCriticalFailed) {
+      const newAttempts = ev.attempts + 1;
+      const isDead = newAttempts >= BACKOFF_MIN.length;
+      const nextMin = nextBackoffMinutes(newAttempts);
+      await sb.from("domain_events").update({
+        status: isDead ? "dead" : "failed",
+        attempts: newAttempts,
+        next_attempt_at: isDead ? null : new Date(Date.now() + nextMin * 60_000).toISOString(),
+        last_error: "One or more critical reactions failed",
+      }).eq("id", ev.id);
+      failed++;
+    } else {
+      await sb.from("domain_events").update({
+        status: "processed",
+        processed_at: new Date().toISOString(),
+        attempts: ev.attempts + 1,
+      }).eq("id", ev.id);
+      processed++;
+    }
+  }
+
+  return { processed, failed };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+
+  const sb = createClient(SUPABASE_URL, SERVICE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  try {
+    const result = await processBatch(sb);
+    return new Response(
+      JSON.stringify({ ok: true, ...result }),
+      { headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    console.error("dispatcher error", msg);
+    return new Response(
+      JSON.stringify({ ok: false, error: msg }),
+      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  }
+});

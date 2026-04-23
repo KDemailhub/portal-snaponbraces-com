@@ -935,6 +935,71 @@ export type Database = {
         }
         Relationships: []
       }
+      domain_events: {
+        Row: {
+          actor_id: string | null
+          actor_type: string
+          aggregate_id: string
+          aggregate_type: string
+          attempts: number
+          caused_by_event_id: string | null
+          depth: number
+          event_type: string
+          id: string
+          last_error: string | null
+          next_attempt_at: string | null
+          occurred_at: string
+          patient_id: string | null
+          payload: Json
+          processed_at: string | null
+          status: string
+        }
+        Insert: {
+          actor_id?: string | null
+          actor_type?: string
+          aggregate_id: string
+          aggregate_type: string
+          attempts?: number
+          caused_by_event_id?: string | null
+          depth?: number
+          event_type: string
+          id?: string
+          last_error?: string | null
+          next_attempt_at?: string | null
+          occurred_at?: string
+          patient_id?: string | null
+          payload?: Json
+          processed_at?: string | null
+          status?: string
+        }
+        Update: {
+          actor_id?: string | null
+          actor_type?: string
+          aggregate_id?: string
+          aggregate_type?: string
+          attempts?: number
+          caused_by_event_id?: string | null
+          depth?: number
+          event_type?: string
+          id?: string
+          last_error?: string | null
+          next_attempt_at?: string | null
+          occurred_at?: string
+          patient_id?: string | null
+          payload?: Json
+          processed_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "domain_events_caused_by_event_id_fkey"
+            columns: ["caused_by_event_id"]
+            isOneToOne: false
+            referencedRelation: "domain_events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       edit_history: {
         Row: {
           edited_at: string
@@ -1085,6 +1150,98 @@ export type Database = {
           id?: string
           token?: string
           used_at?: string | null
+        }
+        Relationships: []
+      }
+      event_reaction_runs: {
+        Row: {
+          attempts: number
+          created_at: string
+          error: string | null
+          event_id: string
+          finished_at: string | null
+          id: string
+          reaction_name: string
+          result: Json | null
+          started_at: string | null
+          status: string
+        }
+        Insert: {
+          attempts?: number
+          created_at?: string
+          error?: string | null
+          event_id: string
+          finished_at?: string | null
+          id?: string
+          reaction_name: string
+          result?: Json | null
+          started_at?: string | null
+          status?: string
+        }
+        Update: {
+          attempts?: number
+          created_at?: string
+          error?: string | null
+          event_id?: string
+          finished_at?: string | null
+          id?: string
+          reaction_name?: string
+          result?: Json | null
+          started_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_reaction_runs_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "domain_events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_reactions: {
+        Row: {
+          condition: Json
+          config: Json
+          created_at: string
+          description: string | null
+          event_type: string
+          handler: string
+          id: string
+          is_active: boolean
+          is_critical: boolean
+          name: string
+          run_order: number
+          updated_at: string
+        }
+        Insert: {
+          condition?: Json
+          config?: Json
+          created_at?: string
+          description?: string | null
+          event_type: string
+          handler: string
+          id?: string
+          is_active?: boolean
+          is_critical?: boolean
+          name: string
+          run_order?: number
+          updated_at?: string
+        }
+        Update: {
+          condition?: Json
+          config?: Json
+          created_at?: string
+          description?: string | null
+          event_type?: string
+          handler?: string
+          id?: string
+          is_active?: boolean
+          is_critical?: boolean
+          name?: string
+          run_order?: number
+          updated_at?: string
         }
         Relationships: []
       }
@@ -2002,20 +2159,26 @@ export type Database = {
           assigned_technician: string | null
           batch_id: string | null
           case_request_id: string | null
+          clinical_notes: string | null
           created_at: string
           created_by: string | null
           current_stage: string | null
           display_id: string | null
+          due_date: string | null
           expected_ship_date: string | null
           id: string
+          inherited_from_event_id: string | null
           is_deleted: boolean | null
           job_type: string
           material: string | null
           notes: string | null
           patient_id: string | null
+          phase_id: string | null
           priority: string
           stage_count: number
           status: string
+          tooth_selection: Json | null
+          treatment_plan_id: string | null
           updated_at: string
         }
         Insert: {
@@ -2025,20 +2188,26 @@ export type Database = {
           assigned_technician?: string | null
           batch_id?: string | null
           case_request_id?: string | null
+          clinical_notes?: string | null
           created_at?: string
           created_by?: string | null
           current_stage?: string | null
           display_id?: string | null
+          due_date?: string | null
           expected_ship_date?: string | null
           id?: string
+          inherited_from_event_id?: string | null
           is_deleted?: boolean | null
           job_type?: string
           material?: string | null
           notes?: string | null
           patient_id?: string | null
+          phase_id?: string | null
           priority?: string
           stage_count?: number
           status?: string
+          tooth_selection?: Json | null
+          treatment_plan_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -2048,20 +2217,26 @@ export type Database = {
           assigned_technician?: string | null
           batch_id?: string | null
           case_request_id?: string | null
+          clinical_notes?: string | null
           created_at?: string
           created_by?: string | null
           current_stage?: string | null
           display_id?: string | null
+          due_date?: string | null
           expected_ship_date?: string | null
           id?: string
+          inherited_from_event_id?: string | null
           is_deleted?: boolean | null
           job_type?: string
           material?: string | null
           notes?: string | null
           patient_id?: string | null
+          phase_id?: string | null
           priority?: string
           stage_count?: number
           status?: string
+          tooth_selection?: Json | null
+          treatment_plan_id?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -2077,6 +2252,20 @@ export type Database = {
             columns: ["patient_id"]
             isOneToOne: false
             referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_jobs_phase_id_fkey"
+            columns: ["phase_id"]
+            isOneToOne: false
+            referencedRelation: "phases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_jobs_treatment_plan_id_fkey"
+            columns: ["treatment_plan_id"]
+            isOneToOne: false
+            referencedRelation: "treatment_plans"
             referencedColumns: ["id"]
           },
         ]
@@ -3012,10 +3201,48 @@ export type Database = {
         Args: { _limit?: number; _user_id: string }
         Returns: Json
       }
+      claim_pending_events: {
+        Args: { _limit?: number }
+        Returns: {
+          actor_id: string | null
+          actor_type: string
+          aggregate_id: string
+          aggregate_type: string
+          attempts: number
+          caused_by_event_id: string | null
+          depth: number
+          event_type: string
+          id: string
+          last_error: string | null
+          next_attempt_at: string | null
+          occurred_at: string
+          patient_id: string | null
+          payload: Json
+          processed_at: string | null
+          status: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "domain_events"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       dashboard_counts: { Args: never; Returns: Json }
       delete_email: {
         Args: { message_id: number; queue_name: string }
         Returns: boolean
+      }
+      emit_event: {
+        Args: {
+          _aggregate_id: string
+          _aggregate_type: string
+          _caused_by?: string
+          _event_type: string
+          _patient_id?: string
+          _payload?: Json
+        }
+        Returns: string
       }
       enqueue_email: {
         Args: { payload: Json; queue_name: string }
