@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ArrowLeft, Trash2, UserCog, Edit, KeyRound, Star, Eye, Shield } from 'lucide-react';
+import { ArrowLeft, Trash2, UserCog, Edit, KeyRound, Star, Eye, Shield, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { logAction } from '@/lib/audit';
 import ReAuthDialog, { requiresReAuth } from '@/components/ReAuthDialog';
@@ -20,6 +20,7 @@ import { format } from 'date-fns';
 import SnaponLogo from '@/components/SnaponLogo';
 import ThemeToggle from '@/components/ThemeToggle';
 import CreateUserDialog, { ROLE_GROUPS, ROLE_COLORS } from '@/components/CreateUserDialog';
+import PermissionMatrixDialog from '@/components/PermissionMatrixDialog';
 import type { AppRole } from '@/hooks/useRole';
 
 interface TeamMember {
@@ -55,6 +56,9 @@ export default function TeamManagement() {
   const [roleMember, setRoleMember] = useState<TeamMember | null>(null);
   const [newRole, setNewRole] = useState<AppRole>('user');
   const [roleSaving, setRoleSaving] = useState(false);
+
+  const [permsDialogOpen, setPermsDialogOpen] = useState(false);
+  const [permsMember, setPermsMember] = useState<TeamMember | null>(null);
 
   useEffect(() => { fetchTeam(); fetchPatients(); }, []);
 
@@ -230,6 +234,9 @@ export default function TeamManagement() {
                         {member.user_id !== user?.id && (
                           <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setRoleMember(member); setNewRole(member.role); setRoleDialogOpen(true); }} title="Change role"><Shield className="w-3 h-3" /></Button>
                         )}
+                        {member.user_id !== user?.id && member.role !== 'admin' && (
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-primary" onClick={() => { setPermsMember(member); setPermsDialogOpen(true); }} title="Granular permissions"><ShieldCheck className="w-3 h-3" /></Button>
+                        )}
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEditDialog(member)} title="Edit user"><Edit className="w-3 h-3" /></Button>
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openPasswordDialog(member)} title="Change password"><KeyRound className="w-3 h-3" /></Button>
                         {member.user_id !== user?.id && (
@@ -320,6 +327,18 @@ export default function TeamManagement() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {permsMember && user && (
+        <PermissionMatrixDialog
+          open={permsDialogOpen}
+          onOpenChange={(o) => { setPermsDialogOpen(o); if (!o) setPermsMember(null); }}
+          userId={permsMember.user_id}
+          userName={permsMember.display_name}
+          userRole={permsMember.role}
+          currentAdminId={user.id}
+          currentAdminName={user.email || 'Admin'}
+        />
+      )}
     </div>
   );
 }
