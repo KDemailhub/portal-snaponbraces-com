@@ -1457,48 +1457,6 @@ export type Database = {
           },
         ]
       }
-      manual_topics: {
-        Row: {
-          action: string | null
-          body_markdown: string
-          created_at: string
-          id: string
-          module: string | null
-          order: number
-          roles: string[]
-          route_hints: string[]
-          slug: string
-          title: string
-          updated_at: string
-        }
-        Insert: {
-          action?: string | null
-          body_markdown?: string
-          created_at?: string
-          id?: string
-          module?: string | null
-          order?: number
-          roles?: string[]
-          route_hints?: string[]
-          slug: string
-          title: string
-          updated_at?: string
-        }
-        Update: {
-          action?: string | null
-          body_markdown?: string
-          created_at?: string
-          id?: string
-          module?: string | null
-          order?: number
-          roles?: string[]
-          route_hints?: string[]
-          slug?: string
-          title?: string
-          updated_at?: string
-        }
-        Relationships: []
-      }
       medical_history: {
         Row: {
           alcohol: string | null
@@ -2803,6 +2761,48 @@ export type Database = {
           id?: string
           role?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      visual_guides: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          description: string | null
+          id: string
+          image_path: string
+          is_deleted: boolean
+          module_tag: string
+          name: string
+          sort_order: number
+          updated_at: string
+          visible_roles: string[]
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          image_path: string
+          is_deleted?: boolean
+          module_tag?: string
+          name: string
+          sort_order?: number
+          updated_at?: string
+          visible_roles?: string[]
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          image_path?: string
+          is_deleted?: boolean
+          module_tag?: string
+          name?: string
+          sort_order?: number
+          updated_at?: string
+          visible_roles?: string[]
         }
         Relationships: []
       }
