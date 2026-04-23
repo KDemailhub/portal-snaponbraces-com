@@ -79,8 +79,8 @@ Deno.serve(async (req) => {
       scenario.steps.push({ label, status: "skip", detail: `no reactions registered for \`${eventType}\`` });
       return;
     }
-    // Up to 12s for the dispatcher (cron / inline) to flush.
-    for (let i = 0; i < 12; i++) {
+    // Up to 80s for the dispatcher (cron is 1m).
+    for (let i = 0; i < 80; i++) {
       const { data: events } = await admin
         .from("domain_events")
         .select("id")
@@ -100,7 +100,7 @@ Deno.serve(async (req) => {
           scenario.steps.push({ label, status: "pass", detail: `${expected.length}/${expected.length} reactions ran` });
           return;
         }
-        if (i === 11) {
+        if (i === 79) {
           scenario.steps.push({ label, status: "fail", detail: `pending: ${missing.join(", ")}` });
           return;
         }
