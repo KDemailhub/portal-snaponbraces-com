@@ -631,7 +631,7 @@ export default function GlobalKanban() {
               );
             })}
           </div>
-        )}
+        ))}
       </main>
       <ReasonDialog
         open={!!pendingMove}
