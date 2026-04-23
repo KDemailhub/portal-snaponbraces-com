@@ -179,6 +179,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
     { to: '/archives', icon: Archive, label: 'Archives', show: isAdmin },
     { to: '/preset-forms', icon: SettingsIcon, label: 'Presets', show: isAdmin },
     { to: '/notification-settings', icon: Bell, label: 'Notif. Templates', show: isAdmin },
+    { to: '/admin/exports', icon: FolderOpen, label: 'Export Data', show: isAdmin },
   ];
 
   if (isCollapsed) {

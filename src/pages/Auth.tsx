@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Separator } from '@/components/ui/separator';
 import { toast } from 'sonner';
 import SnaponLogo from '@/components/SnaponLogo';
+import { HelpCircle } from 'lucide-react';
 
 export default function Auth() {
   const [email, setEmail] = useState('');
@@ -216,6 +217,18 @@ export default function Auth() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Floating help button — visible even when signed-out */}
+      <Button
+        variant="outline"
+        size="icon"
+        className="fixed bottom-4 right-4 rounded-full shadow-lg h-11 w-11 backdrop-blur-xl bg-card/90 border-border/60 z-50"
+        onClick={() => navigate('/help?ctx=/auth')}
+        title="Help & manual"
+        aria-label="Help & manual"
+      >
+        <HelpCircle className="w-5 h-5" />
+      </Button>
     </div>
   );
 }
