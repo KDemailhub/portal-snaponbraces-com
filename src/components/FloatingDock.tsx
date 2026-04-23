@@ -1,8 +1,7 @@
 /**
  * FloatingDock — single bottom-right column that stacks every persistent
- * floating tool: Quick Find pill, Quick Capture FAB, Inbox badge, and a
- * tiny Command Center shortcut. Replaces the previous bottom-left/bottom-right
- * split (which fought with mobile BottomNav).
+ * floating tool: Quick Find pill, Quick Capture FAB, Inbox badge, Command
+ * Center shortcut, and Help button (visual guides).
  *
  * Hidden on auth/kiosk/public-share routes (same allow-list as the legacy FAB).
  */
@@ -10,13 +9,14 @@ import { lazy, Suspense, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Inbox, Sparkles } from 'lucide-react';
+import { Plus, Inbox, Sparkles, HelpCircle } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { usePendingCaptureCount } from '@/hooks/useQuickCaptures';
 
 const MiniHubPill = lazy(() => import('@/components/MiniHubPill'));
 const QuickCaptureSheet = lazy(() => import('./quick-capture/QuickCaptureSheet'));
+const VisualGuidePane = lazy(() => import('@/components/VisualGuidePane'));
 
 const HIDDEN_PREFIXES = [
   '/auth', '/reset-password', '/aligner-confirm',
@@ -30,6 +30,7 @@ export default function FloatingDock() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [captureOpen, setCaptureOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const { data: count = 0 } = usePendingCaptureCount();
 
   const hidden = !user || HIDDEN_PREFIXES.some(
@@ -39,13 +40,10 @@ export default function FloatingDock() {
 
   return (
     <>
-      {/* MiniHubPill self-positions; we override its position so it sits in the dock stack.
-          Desktop: lifted above our FAB row. Mobile: lifted above BottomNav + FAB. */}
       <Suspense fallback={null}>
         <MiniHubPill className="!bottom-32 md:!bottom-20 !right-3 md:!right-4" />
       </Suspense>
 
-      {/* Lower stack: Inbox badge (when count>0), Capture FAB, Command shortcut */}
       <div className="fixed right-3 md:right-4 bottom-20 md:bottom-4 z-40 flex flex-col items-end gap-2 pointer-events-none">
         <div className="pointer-events-auto flex items-center gap-2">
           {count > 0 && (
@@ -84,10 +82,26 @@ export default function FloatingDock() {
             </Button>
           </div>
         )}
+
+        <div className="pointer-events-auto">
+          <Button
+            variant="outline"
+            size="icon"
+            className="rounded-full h-9 w-9 shadow-md backdrop-blur-xl bg-card/90 border-border/60"
+            onClick={() => setHelpOpen(true)}
+            aria-label="Open visual help guides"
+            title="Help"
+          >
+            <HelpCircle className="h-4 w-4" />
+          </Button>
+        </div>
       </div>
 
       <Suspense fallback={null}>
         {captureOpen && <QuickCaptureSheet open={captureOpen} onOpenChange={setCaptureOpen} />}
+        {helpOpen && (
+          <VisualGuidePane open={helpOpen} onOpenChange={setHelpOpen} currentRoute={pathname} />
+        )}
       </Suspense>
     </>
   );

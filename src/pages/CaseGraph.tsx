@@ -11,7 +11,8 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
-import { ArrowLeft, Eye, ListTree, PanelRight, FileDown } from 'lucide-react';
+import { Eye, ListTree, PanelRight, FileDown } from 'lucide-react';
+import BackButton from '@/components/BackButton';
 import { exportCasePdf } from '@/lib/case-pdf';
 import { toast } from 'sonner';
 
@@ -117,7 +118,7 @@ export default function CaseGraph() {
     <div className="h-[calc(100vh-4rem)] md:h-screen flex flex-col">
       {/* Header */}
       <div className="border-b bg-card/50 backdrop-blur px-3 sm:px-4 py-2.5 flex items-center gap-2 shrink-0">
-        <Button variant="ghost" size="icon" onClick={() => navigate(-1)} aria-label="Back"><ArrowLeft className="h-4 w-4" /></Button>
+        <BackButton fallback="/" />
 
         {/* Mobile: timeline drawer trigger */}
         <Sheet>

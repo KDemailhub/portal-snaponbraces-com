@@ -1,5 +1,5 @@
 /**
- * Resources widget (formerly Ask the Brain) — dual-mode lookup:
+ * Resources widget — dual-mode lookup:
  * 1. RAG over uploaded knowledge via kb-query edge function (with citations)
  * 2. Local navigation matcher via matchCatalogue (Jump-to suggestions)
  */
