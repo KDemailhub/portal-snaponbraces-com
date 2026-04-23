@@ -103,6 +103,22 @@ export default function PatientPortal() {
     setClinicalNotes(notesRes.data || []);
     setProgressAssets(assetsRes.data || []);
 
+    // Soonest unconfirmed aligner change across this patient's treatments.
+    const { data: treatments } = await supabase
+      .from('aligner_treatments').select('id').in('patient_id', pIds);
+    const tIds = (treatments || []).map(t => t.id);
+    if (tIds.length > 0) {
+      const { data: dueRow } = await supabase
+        .from('aligner_changes')
+        .select('treatment_id, aligner_number, due_date')
+        .in('treatment_id', tIds)
+        .is('confirmed_at', null)
+        .order('due_date', { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      setAlignerDue(dueRow || null);
+    } else setAlignerDue(null);
+
     if (doctorRoles.data) {
       const uids = doctorRoles.data.map(r => r.user_id);
       const { data: profs } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', uids);
