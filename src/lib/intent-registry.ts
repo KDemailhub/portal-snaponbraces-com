@@ -36,7 +36,7 @@ export const INTENT_ROUTES: Record<string, string> = {
   update_job_status: '/production',
   asset_check:       '/inventory',
   capacity_view:     '/production',
-  brain_query:       '/agent/ingest',
+  // brain_query handled in-widget; admin-only deep-link to /agent/ingest from inside the widget itself
   view_full:         '/',
   open_graph:        '/graph',
   report_build:      '/finance',
