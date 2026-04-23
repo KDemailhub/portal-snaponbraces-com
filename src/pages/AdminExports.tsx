@@ -8,7 +8,9 @@
  * entries is included so a separate sync job can mirror storage.
  */
 import { useEffect, useMemo, useState } from 'react';
-import JSZip from 'jszip';
+// JSZip is dynamically imported inside runExport() to keep it out of the
+// initial AdminExports chunk — users land on the page often, but only run an
+// export occasionally.
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -145,6 +147,7 @@ export default function AdminExports() {
     setLastReport(null);
 
     const tables = DATASETS.filter(d => selected.has(d.table));
+    const { default: JSZip } = await import('jszip');
     const zip = new JSZip();
     const report: { table: string; rows: number; bytes: number }[] = [];
     const errors: { table: string; message: string }[] = [];
