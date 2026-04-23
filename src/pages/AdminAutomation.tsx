@@ -44,6 +44,17 @@ interface DomainEvent {
   next_attempt_at: string | null;
   last_error: string | null;
 }
+interface ReactionRun {
+  id: string;
+  event_id: string;
+  reaction_name: string;
+  status: string;
+  attempts: number;
+  started_at: string | null;
+  finished_at: string | null;
+  error: string | null;
+  result: any;
+}
 
 const STATUS_TONE: Record<string, string> = {
   pending: 'bg-muted text-muted-foreground',
