@@ -57,6 +57,9 @@ export default function TeamManagement() {
   const [newRole, setNewRole] = useState<AppRole>('user');
   const [roleSaving, setRoleSaving] = useState(false);
 
+  const [permsDialogOpen, setPermsDialogOpen] = useState(false);
+  const [permsMember, setPermsMember] = useState<TeamMember | null>(null);
+
   useEffect(() => { fetchTeam(); fetchPatients(); }, []);
 
   const fetchPatients = async () => {
