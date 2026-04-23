@@ -224,6 +224,8 @@ Deno.serve(async (req) => {
         () => plan.id,
       );
 
+      await logShareView(supabase, req, token, "report", phase?.patient_id ?? null);
+
       return new Response(JSON.stringify({
         patient: patientInfo || { patient_name: "Patient", patient_id_label: null },
         plan: { plan_name: plan.plan_name, plan_date: plan.plan_date, notes: sanitizeNotes(plan.notes) },
