@@ -91,6 +91,7 @@ export default function ReportView() {
   ];
 
   if (loading) return <div className="min-h-screen flex items-center justify-center bg-background"><div className="animate-pulse text-muted-foreground">Loading report...</div></div>;
+  if (revoked) return <ShareLinkRevokedNotice />;
   if (error || !planData) return <div className="min-h-screen flex items-center justify-center bg-background"><Card className="max-w-md"><CardContent className="p-8 text-center"><p className="text-muted-foreground">{error || 'Report not found.'}</p></CardContent></Card></div>;
 
   const renderFeasibilityField = (label: string, value: string | undefined, highlight?: boolean) => {
@@ -105,6 +106,7 @@ export default function ReportView() {
 
   return (
     <div className="min-h-screen bg-background print:bg-white">
+      {token && <HipaaShareAdvisory token={token} />}
       <header className="dental-gradient text-primary-foreground py-8 print:py-4">
         <div className="container mx-auto px-4 max-w-4xl">
           <div className="flex items-center justify-between">
