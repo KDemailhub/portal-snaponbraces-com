@@ -102,7 +102,7 @@ export default function WorkOrderDetail() {
   return (
     <div className="min-h-screen bg-background">
       <Header title={`Work Order ${(caseData as any).display_id || ''}`} leftActions={
-        <Button variant="ghost" size="icon" onClick={() => navigate('/submitted-cases')}><ArrowLeft className="w-4 h-4" /></Button>
+        <BackButton fallback="/submitted-cases" />
       } />
       <main className="container mx-auto px-4 py-6 max-w-4xl space-y-4">
         {/* Header */}

@@ -613,7 +613,7 @@ export default function Billing() {
   return (
     <div className="min-h-screen bg-background">
       <Header title={isNew ? 'New Invoice' : `Invoice ${invoiceNumber}`} leftActions={
-        <Button variant="ghost" size="icon" onClick={() => navigate('/billing')}><ArrowLeft className="w-4 h-4" /></Button>
+        <BackButton fallback="/billing" />
       } />
       <main className="container mx-auto px-4 py-6 print:hidden">
         {/* Lock banner */}

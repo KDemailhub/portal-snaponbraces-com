@@ -159,7 +159,7 @@ export default function TeamManagement() {
       <header className="border-b border-border/50 bg-card shadow-sm sticky top-0 z-10">
         <div className="container mx-auto flex items-center justify-between h-14 px-4">
           <div className="flex items-center gap-3">
-            <Button variant="ghost" size="icon" onClick={() => navigate('/')}><ArrowLeft className="w-4 h-4" /></Button>
+            <BackButton fallback="/" />
             <SnaponLogo size={24} showText={false} />
             <span className="font-semibold text-sm">Team Management</span>
           </div>

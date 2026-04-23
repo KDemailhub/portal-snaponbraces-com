@@ -98,7 +98,7 @@ export default function ProcedureExecution({ patientId }: ProcedureExecutionProp
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Button variant="ghost" size="icon" onClick={() => navigate(-1)}><ArrowLeft className="w-4 h-4" /></Button>
+          <BackButton fallback="/" />
           <div>
             <h1 className="text-xl font-bold flex items-center gap-2"><Stethoscope className="w-5 h-5 text-primary" /> Procedures</h1>
             <p className="text-sm text-muted-foreground">{filtered.length} procedure{filtered.length !== 1 ? 's' : ''}</p>
