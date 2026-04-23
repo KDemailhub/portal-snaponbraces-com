@@ -38,6 +38,16 @@ Deno.serve(async (req) => {
   // ---------- Helpers ----------
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+  const pokeDispatcher = async () => {
+    try {
+      await fetch(`${url}/functions/v1/event-dispatcher`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json" },
+        body: "{}",
+      }).then((r) => r.text());
+    } catch { /* ignore */ }
+  };
+
   async function assertEvent(scenario: Scenario, label: string, eventType: string, aggregateId: string) {
     // Wait up to 6s for the event to land (triggers are sync but allow buffer).
     for (let i = 0; i < 6; i++) {
