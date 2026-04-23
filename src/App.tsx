@@ -220,7 +220,7 @@ const App = () => (
                         </ProtectedRoute>
                       } />
                       <Route path="messages" element={
-                        <ProtectedRoute allowedRoles={['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'receptionist', 'production', 'designer', 'dispatch', 'accounts', 'clinical', 'lab', 'clinic', 'user']}>
+                        <ProtectedRoute allowedRoles={['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'receptionist', 'production', 'designer', 'dispatch', 'accounts', 'lab', 'clinic', 'user']}>
                           <Messages />
                         </ProtectedRoute>
                       } />
@@ -362,7 +362,7 @@ const App = () => (
                         </ProtectedRoute>
                       } />
                       <Route path="notifications" element={
-                        <ProtectedRoute allowedRoles={['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'receptionist', 'production', 'designer', 'dispatch', 'accounts', 'clinical', 'lab', 'clinic', 'user']}>
+                        <ProtectedRoute allowedRoles={['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'receptionist', 'production', 'designer', 'dispatch', 'accounts', 'lab', 'clinic', 'user']}>
                           <Notifications />
                         </ProtectedRoute>
                       } />
