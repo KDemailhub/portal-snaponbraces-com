@@ -75,7 +75,7 @@ export default function ActionCenterPanel() {
         details: 'Approved from Action Center',
         old_value: 'published',
         new_value: 'approved',
-        severity: 'info',
+        severity: 'normal',
       });
       toast.success('Plan approved');
       refresh();
@@ -105,7 +105,7 @@ export default function ActionCenterPanel() {
         details: 'Rejected from Action Center',
         old_value: 'published',
         new_value: 'rejected',
-        severity: 'warning',
+        severity: 'critical',
       });
       toast.success('Plan rejected');
       refresh();
@@ -147,7 +147,7 @@ export default function ActionCenterPanel() {
         user_id: user.id,
         user_name: user.email || '',
         details: commentText.trim().slice(0, 200),
-        severity: 'info',
+        severity: 'normal',
       });
       toast.success('Comment posted');
       setCommentItem(null);
