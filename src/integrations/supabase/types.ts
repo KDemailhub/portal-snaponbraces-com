@@ -3329,6 +3329,8 @@ export type Database = {
         }
         Returns: undefined
       }
+      resolve_event: { Args: { _event_id: string }; Returns: undefined }
+      retry_event: { Args: { _event_id: string }; Returns: undefined }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
       supersede_aligner_treatment: {

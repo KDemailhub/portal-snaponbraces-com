@@ -153,7 +153,145 @@ const handlers: Record<
 
     return { ok: true, result: { job_id: job.id } };
   },
+
+  /**
+   * notify_role — fan-out an in-app notification to all users with the roles
+   * declared in reaction.config.roles (default ['admin']). Skipped if patient_id
+   * scope is missing for events that need it.
+   */
+  async notify_role(sb, ev, reaction) {
+    const cfg = (reaction.config || {}) as { roles?: string[]; title?: string; body?: string };
+    const roles = cfg.roles && cfg.roles.length ? cfg.roles : defaultRolesForEvent(ev.event_type);
+    if (!roles.length) return { ok: false, error: "no roles configured", skip: true };
+
+    const { data: roleRows } = await sb
+      .from("user_roles")
+      .select("user_id")
+      .in("role", roles);
+    const userIds = Array.from(new Set((roleRows ?? []).map((r: { user_id: string }) => r.user_id)));
+    if (!userIds.length) return { ok: true, result: { skipped: "no_users" } };
+
+    const { title, body, link } = renderTitleBody(ev, cfg);
+    const rows = userIds.map((uid) => ({ user_id: uid, title, body, link, is_read: false }));
+    const { error } = await sb.from("notifications").insert(rows);
+    if (error) return { ok: false, error: error.message };
+    return { ok: true, result: { notified: userIds.length } };
+  },
+
+  /**
+   * notify_patient_doctor — notify the primary doctor and (if present) the
+   * patient-role user(s) linked to this patient. Used for dispatch + appointment.
+   */
+  async notify_patient_doctor(sb, ev, reaction) {
+    if (!ev.patient_id) return { ok: false, error: "patient scope required", skip: true };
+
+    // Doctor + patient user IDs from user_assignments
+    const { data: assigns } = await sb
+      .from("user_assignments")
+      .select("user_id")
+      .eq("assignment_type", "patient")
+      .eq("assignment_value", ev.patient_id);
+    const userIds = Array.from(new Set((assigns ?? []).map((r: { user_id: string }) => r.user_id)));
+    if (!userIds.length) return { ok: true, result: { skipped: "no_linked_users" } };
+
+    const { title, body, link } = renderTitleBody(ev, (reaction.config || {}) as Record<string, string>);
+    const rows = userIds.map((uid) => ({ user_id: uid, title, body, link, is_read: false }));
+    const { error } = await sb.from("notifications").insert(rows);
+    if (error) return { ok: false, error: error.message };
+    return { ok: true, result: { notified: userIds.length } };
+  },
+
+  /**
+   * mark_plan_complete — when every non-deleted production job for a plan has
+   * reached `delivered`, mark the parent treatment_plan as completed.
+   */
+  async mark_plan_complete(sb, ev) {
+    const planId = (ev.payload as { treatment_plan_id?: string }).treatment_plan_id;
+    if (!planId) return { ok: false, error: "no plan in payload", skip: true };
+
+    const { data: jobs } = await sb
+      .from("production_jobs")
+      .select("id, current_stage")
+      .eq("treatment_plan_id", planId)
+      .eq("is_deleted", false);
+    const list = (jobs ?? []) as { current_stage: string }[];
+    if (list.length === 0) return { ok: true, result: { skipped: "no_jobs" } };
+    const allDelivered = list.every((j) => j.current_stage === "delivered");
+    if (!allDelivered) return { ok: true, result: { pending: list.filter(j => j.current_stage !== 'delivered').length } };
+
+    const { error } = await sb
+      .from("treatment_plans")
+      .update({ status: "completed", updated_at: new Date().toISOString() })
+      .eq("id", planId)
+      .neq("status", "completed");
+    if (error) return { ok: false, error: error.message };
+
+    await sb.rpc("emit_event" as never, {
+      _event_type: "treatment_plan.completed",
+      _aggregate_type: "treatment_plan",
+      _aggregate_id: planId,
+      _patient_id: ev.patient_id,
+      _payload: { triggered_by_job_event: ev.id },
+      _caused_by: ev.id,
+    } as never);
+
+    return { ok: true, result: { plan_completed: planId } };
+  },
 };
+
+// ---------- Notification helpers -------------------------------------------
+function defaultRolesForEvent(eventType: string): string[] {
+  if (eventType.startsWith("inventory.")) return ["admin", "production"];
+  if (eventType.startsWith("invoice.")) return ["admin", "accounts"];
+  if (eventType === "job.stage_changed") return ["admin", "coordinator", "dispatch"];
+  return ["admin"];
+}
+
+function renderTitleBody(
+  ev: DomainEvent,
+  cfg: Record<string, unknown>,
+): { title: string; body: string; link: string | null } {
+  const p = (ev.payload || {}) as Record<string, unknown>;
+  const link = ev.patient_id ? `/patient/${ev.patient_id}` : null;
+  switch (ev.event_type) {
+    case "job.stage_changed": {
+      const stage = String(p.new_stage || "");
+      const display = String(p.display_id || "Production job");
+      const labels: Record<string, [string, string]> = {
+        ready_dispatch: ["Ready for dispatch", `${display} is ready to ship.`],
+        dispatched: ["Order dispatched", `${display} has been dispatched.`],
+        delivered: ["Order delivered", `${display} has been delivered.`],
+      };
+      const [t, b] = labels[stage] || [`Job stage: ${stage}`, `${display} moved to ${stage}.`];
+      return { title: (cfg.title as string) || t, body: (cfg.body as string) || b, link };
+    }
+    case "invoice.paid":
+      return {
+        title: (cfg.title as string) || "Invoice paid",
+        body: (cfg.body as string) || `Invoice ${p.invoice_number || ""} marked paid.`,
+        link: link || "/billing",
+      };
+    case "appointment.confirmed":
+      return {
+        title: (cfg.title as string) || "Appointment confirmed",
+        body: (cfg.body as string) || `Your appointment on ${p.appointment_date || ""} is confirmed.`,
+        link,
+      };
+    case "inventory.low_stock":
+      return {
+        title: (cfg.title as string) || "Low stock alert",
+        body: (cfg.body as string) || `${p.item_name || "Item"} is below minimum (${p.current_stock}/${p.min_stock}).`,
+        link: "/inventory",
+      };
+    default:
+      return {
+        title: (cfg.title as string) || ev.event_type,
+        body: (cfg.body as string) || "Lifecycle event recorded.",
+        link,
+      };
+  }
+}
+
 
 // ---------- Helpers ---------------------------------------------------------
 function matchesCondition(
