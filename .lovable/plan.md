@@ -1,223 +1,141 @@
 
 
-# Comprehensive review — bugs, gaps, RBAC, and the lifecycle bus
+# E2E simulation harness + audit round 3 + patient portal expansion
 
-This is a full-application audit, not a vague pass. Findings are grouped by severity. Recommended fixes are scoped, additive and reversible.
-
----
-
-## 🔴 P0 — Bugs that break behaviour today
-
-### 1. Duplicate event reactions (most damaging)
-The seed migration ran twice (or seeded both name conventions), so every Phase-3 event currently has **two reactions firing**. Live data:
-
-| event_type | duplicate reactions |
-|---|---|
-| `job.stage_changed` (ready_dispatch) | `notify_dispatch` + `notify_dispatch_ready` |
-| `job.stage_changed` (dispatched) | `notify_dispatched` + `notify_patient_doctor_dispatched` |
-| `appointment.confirmed` | `reminder_appointment` + `notify_patient_doctor_appt` |
-| `inventory.low_stock` | `low_stock_alert` + `notify_inventory` |
-| `invoice.paid` | `patient_timeline_paid` + `notify_accounts` |
-| `treatment_plan.publish` | active second `create_production_job` (would double-spawn jobs on publish in addition to approve) |
-
-Result: every notification fires twice; production jobs would spawn twice if publish event ever emits.
-
-### 2. Condition key mismatch silently disables filters
-Dispatcher's `matchesCondition` accepts both `payload.X` and `X` paths, BUT the seed conditions are inconsistent: some say `{"new_stage":"qc"}` (matches because dispatcher strips `payload.` prefix only), others say `{"payload.new_stage":"delivered"}`. **All happen to work**, but the inconsistency is fragile and will break the next time a non-payload condition is added.
-
-### 3. `case-conversion.ts` no longer creates jobs at conversion time
-The refactor to `sendPlanToProduction()` only runs **if there is a non-zero rate plan AND a first plan id is captured into `firstPlanId`**. Need to verify the call still happens — db shows 2 jobs at legacy `scan_received` and only 1 at `queued`, suggesting the new path isn't being exercised by recent imports. Confirm by reading lines 405-496 of `case-conversion.ts`.
-
-### 4. `mark_plan_complete` reads wrong payload field
-Handler reads `ev.payload.treatment_plan_id`, but `emit_job_stage_changed` trigger payload (per migration) likely puts it as `treatment_plan_id` at the top level — needs verification. If absent, **plan completion never auto-fires** even when all jobs reach `delivered`. Fallback: look it up from `production_jobs` by `aggregate_id` (which is the job id).
-
-### 5. Backoff bug — failed events stop retrying
-`processBatch` re-claims events with `status IN ('pending','failed')` AND `next_attempt_at <= now()`, but `claim_pending_events` flips them to `processing` without resetting `next_attempt_at`. Failed→processing→failed loop never schedules `next_attempt_at` correctly because `claim_pending_events` doesn't honour it on re-claim of `failed` rows whose `next_attempt_at` is in the future. Acceptable today (no failures), but a latent bug.
-
-### 6. Two legacy jobs invisible in Kanban
-Jobs at `current_stage='scan_received'` (created before stage lockdown) won't appear in any of the 6 locked columns. They're orphans.
+Three coordinated workstreams. Each is small, additive, reversible.
 
 ---
 
-## 🟠 P1 — Security & RBAC gaps
+## Workstream A — End-to-end simulation harness
 
-### 7. Linter warnings: 4 functions have mutable `search_path`
-The 4 new emit triggers (`emit_job_stage_changed`, `emit_invoice_paid`, `emit_appointment_confirmed`, `emit_inventory_low_stock`) need `SET search_path = public`. Without this, a malicious schema-shadowing attack could redirect calls.
+A **scripted Deno test** (`supabase/functions/_shared/e2e-simulation.test.ts`) that walks every realistic permutation and asserts each step lands the right `domain_events`, `event_reaction_runs`, and `notifications` rows. Output is a markdown report at `/mnt/documents/e2e-report.md` with PASS/FAIL per scenario.
 
-### 8. Two extensions in `public` schema
-Likely `pg_net` and `pg_cron`. Should be moved to `extensions` schema for hygiene (low urgency, just lint cleanup).
+### Scenarios covered (12 flows, each with assertions)
 
-### 9. `notifications` route is unscoped
-`<Route path="notifications" element={<Notifications />} />` lacks `allowedRoles`, so patient role loads a staff-oriented page. RLS protects rows, but UX is wrong. Either reroute patients to `/patient-portal` or add a patient-friendly empty state.
+1. **Appointment lifecycle** — request → confirm → check-in → in-progress → completed → bill → follow-up scheduled.
+2. **Appointment edit/cancel/rebook** — request → confirm → reschedule → cancel → re-request → confirm.
+3. **No-show flow** — request → confirm → no-show → reminder fires → rebook.
+4. **Direct clinical flow (walk-in)** — no appointment → log finding → SOAP note → bill procedure → no follow-up.
+5. **Clinical → plan → production → delivery** — finding → plan → approve → job auto-created → 6-stage Kanban transitions → delivered → plan completed.
+6. **Design workbench direct** — case request submitted → converted → plan + production job spawned → Kanban transitions.
+7. **Standalone production** — manual production job (no plan/case) → Kanban → dispatch → delivered.
+8. **Aligner lifecycle** — aligner treatment created → change due → confirmed → next due → overdue alert (pulse) → patient confirms via token.
+9. **Inventory low-stock** — transaction lowers stock → trigger fires → notify_inventory reaction → acknowledge.
+10. **Invoice paid** — draft → sent → paid → notify_accounts → patient timeline entry.
+11. **Consent signed** — template assigned → patient signs → consent.signed event → clinical workflow gate clears.
+12. **Case request entry** — case_request submitted → notify coordinators/sales → converted → patient created → invoice + job auto-created.
 
-### 10. `messages` route is unscoped
-Same pattern — open to all authenticated users including patients, while the `Messages` page assumes staff context.
+For each step the harness checks:
+- Row exists in `domain_events` with expected `event_type`, `aggregate_id`, `patient_id`.
+- For each matching `event_reactions` row, a `event_reaction_runs` row with `status='success'` exists (or expected `skip` reason).
+- Recipients got `notifications` rows (count + role check).
+- No duplicate notifications (regression guard for the previous double-fire bug).
 
-### 11. `agent_alerts` SELECT policy gap for new roles
-RLS allows `admin/doctor/coordinator/clinical/production/dispatch/designer/customer_agent/accounts` but **not `receptionist` or `sales`** — they may legitimately need to see alerts (e.g. low stock for a sales rep selling that item). Worth adding to the role list.
-
-### 12. `audit_logs` staff-read policy doesn't cover `receptionist`
-`receptionist` cannot read appointment-related audit entries even though they manage them. Add `appointment` target_type for receptionist.
-
-### 13. `inventory_items` SELECT policy missing `sales` and `designer`
-Designers consume materials, sales need stock visibility for quotes. They currently can't read inventory.
-
----
-
-## 🟡 P2 — Vision gaps (lifecycle integration not yet complete)
-
-### 14. Bus is wired upstream for plan + job + invoice + appointment + inventory only
-Missing emit triggers / call sites for:
-- `case_request.submitted` (entry-point fan-out to coordinators/sales)
-- `case_request.converted` (so CRM/sales know the conversion)
-- `consent.signed` (clinical workflow gate)
-- `appointment.no_show` and `appointment.cancelled` (rebooking workflow)
-- `clinical_finding.created` (treatment-plan-suggestion trigger)
-- `aligner.change_overdue` (`agent-pulse-monitor` writes alerts but doesn't emit events — should migrate to bus per Phase 3 plan)
-- `shipment.created` and `shipment.delivered` (dispatch lifecycle)
-- `payment.recorded` and `invoice.overdue`
-
-### 15. Bidirectional production status not yet shown on plan view
-`ProductionStatusStrip` was added to `PatientDetail`, but the **Plan editor** (`/plan/:id`) does not show "this plan has 1 active production job at QC". One-way visibility.
-
-### 16. No "Lifecycle Timeline" view exists yet
-The `domain_events` table now contains the cross-module narrative, but there's no patient-scoped UI that renders it. Users still piece together state from individual modules. A simple timeline tab on `PatientDetail` reading from `domain_events WHERE patient_id = X` would unlock the vision.
-
-### 17. `agent-pulse-monitor` is duplicating the bus
-Pulse monitor still writes notifications + agent_alerts directly for overdue invoices, aligner due, and capacity. Per Phase 3 intent, these should emit `invoice.overdue`, `aligner.change_overdue`, `production.capacity_overload` events and let reactions handle fan-out. Otherwise we have **two parallel notification systems** that can drift.
-
-### 18. No "back-pressure" in event chain
-`emit_event` enforces depth ≤ 5, good. But there's no per-aggregate rate limiting. A bulk script that updates 1000 invoices to `paid` would emit 1000 events; dispatcher batches at 50/min so backlog clears in 20 minutes — acceptable, but worth documenting.
+Failures append to the report with the exact missing row + the sql to inspect. The harness is idempotent (uses a dedicated test patient prefix `E2E_*` and cleans up at the end).
 
 ---
 
-## 🟢 P3 — Polish / consistency
+## Workstream B — Audit round 3 (findings + fixes)
 
-### 19. `treatment_plan.publish` reaction is inactive but exists
-Should be deleted, not just disabled — it confuses the admin UI ("why is there a duplicate?").
+From this exploration, six concrete gaps surfaced beyond what audits 1 and 2 closed.
 
-### 20. `event_reaction_runs` has no admin UI surface
-The dispatcher writes per-reaction outcome rows that nobody can see. Add a "Reaction runs" sub-tab in `AdminAutomation` or a fold-out under each event row.
+### B1. Three appointment events still missing
+Triggers cover `confirmed`, `cancelled`, `no_show`. Missing:
+- `appointment.checked_in` (kiosk + manual check-in)
+- `appointment.completed` (when status flips to `completed`)
+- `appointment.rescheduled` (when `appointment_date` or `start_time` changes on a confirmed/scheduled row)
 
-### 21. `RecentlyViewedStrip`, `ConnectionPill`, `FloatingDock` mount for patient role
-These chrome components assume staff context. Need to gate on `role !== 'patient'`.
+**Fix**: extend the existing `emit_appointment_status_change` function and add a new `emit_appointment_rescheduled` AFTER UPDATE OF date/time. Seed three reactions:
+- `notify_provider_checked_in` → notify_role(coordinator, doctor of provider_id)
+- `notify_followup_after_completed` → no-op handler that just leaves a timeline trail (UI surfaces it)
+- `notify_patient_rescheduled` → notify_patient_doctor
 
-### 22. `ProductionJobEntry` form has 9-stage label dictionary
-`STAGE_LABELS` constant in the page still includes legacy stages (`scan_received`, etc.) from before lockdown. Will display "(unknown stage)" gracefully but should be trimmed to the locked 6.
+### B2. Double-notify on appointment confirm/cancel/reject
+`AppointmentCalendar.updateStatus()` calls `sendNotification()` directly AND triggers fire reactions. Result: provider gets two in-app notifications per cancel. Same in `KioskCheckIn.tsx`.
 
-### 23. Memory file `production-integration/ecosystem-links` is stale
-Says "case conversion auto-creates production jobs" — true, but doesn't reflect the new event-bus path. Update memory.
+**Fix**: remove the manual `sendNotification` calls in `AppointmentCalendar.tsx` (cancel/confirm/reject branches) and `KioskCheckIn.tsx`. Let the bus handle fan-out. Keep `logStateChange` (it writes the audit + timeline entry, which the bus does not).
 
----
+### B3. `aligner.change_overdue` reaction targets nobody usable
+Pulse emitter sends `primary_doctor_id` in payload. The seeded reaction uses `notify_role` which reads `config.roles`, ignoring payload. Doctors never get the alert.
 
-## Proposed fix pass (single migration + targeted edits)
+**Fix**: add a new dispatcher handler `notify_user_from_payload` that reads a configurable `payload_key` (e.g. `primary_doctor_id`) and inserts a notification for that user. Update the aligner reaction to use it. Reusable for any future "notify the user named in the payload" pattern.
 
-### Migration `polish_v2_cleanup`
-```sql
--- 1. Remove duplicate reactions (keep the descriptive ones)
-DELETE FROM event_reactions WHERE name IN (
-  'notify_dispatch_ready','notify_dispatched',
-  'reminder_appointment','low_stock_alert','patient_timeline_paid'
-);
--- 2. Remove inactive duplicate publish handler
-DELETE FROM event_reactions
- WHERE event_type='treatment_plan.publish' AND name='create_production_job';
--- 3. Normalise condition keys to payload.* form
-UPDATE event_reactions SET condition='{"payload.new_stage":"ready_dispatch"}'::jsonb
- WHERE name='notify_dispatch';
-UPDATE event_reactions SET condition='{"payload.new_stage":"dispatched"}'::jsonb
- WHERE name='notify_patient_doctor_dispatched';
-UPDATE event_reactions SET condition='{"payload.new_stage":"qc"}'::jsonb
- WHERE name='notify_qc';
--- 4. Fix mutable search_path on 4 emit functions
-ALTER FUNCTION public.emit_job_stage_changed() SET search_path=public;
-ALTER FUNCTION public.emit_invoice_paid() SET search_path=public;
-ALTER FUNCTION public.emit_appointment_confirmed() SET search_path=public;
-ALTER FUNCTION public.emit_inventory_low_stock() SET search_path=public;
--- 5. Reset next_attempt_at on claim so failed re-claims schedule properly
-CREATE OR REPLACE FUNCTION public.claim_pending_events(_limit int DEFAULT 50)
-  RETURNS SETOF domain_events LANGUAGE plpgsql SECURITY DEFINER
-  SET search_path=public AS $$
-BEGIN
-  RETURN QUERY
-  WITH due AS (
-    SELECT id FROM public.domain_events
-     WHERE status IN ('pending','failed')
-       AND (next_attempt_at IS NULL OR next_attempt_at <= now())
-     ORDER BY occurred_at ASC LIMIT _limit FOR UPDATE SKIP LOCKED)
-  UPDATE public.domain_events e
-     SET status='processing', next_attempt_at=NULL
-    FROM due WHERE e.id=due.id RETURNING e.*;
-END$$;
--- 6. Migrate orphan jobs to the locked stage set
-UPDATE production_jobs SET current_stage='queued'
- WHERE current_stage NOT IN ('queued','in_progress','qc','ready_dispatch','dispatched','delivered')
-   AND is_deleted=false;
--- 7. RBAC: extend agent_alerts SELECT to receptionist + sales
-DROP POLICY "Staff read scoped agent_alerts" ON agent_alerts;
-CREATE POLICY "Staff read scoped agent_alerts" ON agent_alerts FOR SELECT TO authenticated USING (
-  has_role(auth.uid(),'admin') OR
-  (role_scope IS NOT NULL AND has_role(auth.uid(), role_scope)) OR
-  (role_scope IS NULL AND (
-    has_role(auth.uid(),'admin') OR has_role(auth.uid(),'doctor') OR
-    has_role(auth.uid(),'coordinator') OR has_role(auth.uid(),'clinical') OR
-    has_role(auth.uid(),'production') OR has_role(auth.uid(),'dispatch') OR
-    has_role(auth.uid(),'designer') OR has_role(auth.uid(),'customer_agent') OR
-    has_role(auth.uid(),'accounts') OR has_role(auth.uid(),'receptionist') OR
-    has_role(auth.uid(),'sales')
-  ))
-);
--- 8. RBAC: extend inventory read to designer + sales
-DROP POLICY "Staff read inventory" ON inventory_items;
-CREATE POLICY "Staff read inventory" ON inventory_items FOR SELECT TO authenticated USING (
-  has_role(auth.uid(),'production') OR has_role(auth.uid(),'coordinator') OR
-  has_role(auth.uid(),'dispatch') OR has_role(auth.uid(),'accounts') OR
-  has_role(auth.uid(),'designer') OR has_role(auth.uid(),'sales')
-);
-```
+### B4. `humanise()` covers 5 of 14 event types
+`LifecycleTimeline` shows generic text for: `case_request.*`, `consent.signed`, `clinical_finding.created`, `appointment.cancelled/no_show/checked_in/completed/rescheduled`, `shipment.created/delivered`, `aligner.change_overdue`, `invoice.overdue`, `production.capacity_overload`, `treatment_plan.completed`.
 
-### Code edits
-- **`src/App.tsx`**: gate `notifications` route to staff roles, redirect patient to `/patient-portal`; same for `messages`.
-- **`supabase/functions/event-dispatcher/index.ts`**:
-  - Fix `mark_plan_complete` — when `ev.aggregate_type='production_job'`, look up `treatment_plan_id` from the job by `aggregate_id` instead of payload.
-  - Add handler `notify_inventory_block_jobs` (warns when low-stock event fires for an item used by an in-progress job — soft warn, no hard block).
-- **`src/pages/PatientDetail.tsx`**: add **"Lifecycle Timeline"** tab reading from `domain_events WHERE patient_id=:id ORDER BY occurred_at DESC LIMIT 100` with a humanised renderer.
-- **`src/pages/PlanEditor.tsx`**: mount `<ProductionStatusStrip planId={id} />` at the top so plan→production is bidirectional.
-- **`src/components/RecentlyViewedStrip.tsx`** + `FloatingDock` + `ConnectionPill`: bail out early when role is `patient`.
-- **`src/pages/ProductionJobEntry.tsx`**: trim `STAGE_LABELS` to the 6 locked stages.
-- **Memory update**: `mem://features/production-integration/ecosystem-links` → reflect event-bus path.
+**Fix**: expand the `humanise()` map with friendly copy + per-aggregate icons (ClipboardCheck for consent, Truck for shipment, AlertTriangle for overdue, etc.).
 
-### New emit triggers (additive — no break risk)
-- `case_request.submitted` on `case_requests` AFTER UPDATE OF status WHEN new.status='submitted'.
-- `case_request.converted` AFTER UPDATE OF converted_at.
-- `consent.signed` on `consents` (verify table exists).
-- `clinical_finding.created` AFTER INSERT.
-- Migrate `agent-pulse-monitor` checks (overdue invoices, aligner due, capacity) to call `emit_event` instead of writing directly to `notifications`/`agent_alerts`.
+### B5. Patient timeline currently shows internal events
+Today the lifecycle tab in `PatientDetail` is staff-only by virtue of the page being staff-only. But Workstream C will surface a similar timeline in `PatientPortal` — patients must NOT see internal events like `production.capacity_overload`, `inventory.low_stock`, `case_request.submitted` rationale, raw stage names like `qc`/`ready_dispatch`.
+
+**Fix**: introduce a small `lib/patient-event-allowlist.ts` listing patient-safe event types + per-event humanizer. The new `PatientJourneyTimeline` component renders only allowlisted events with patient-friendly copy ("Your aligners are being polished" instead of "stage qc").
+
+### B6. Receptionist cannot read appointment-related audit_logs
+Audit_logs staff-read policy lists production/coordinator/dispatch/designer/accounts/customer_agent — not `receptionist`. They run check-in but cannot see the audit trail of their own actions.
+
+**Fix**: extend the policy to include `receptionist` for `target_type IN ('appointment','patient')`.
 
 ---
 
-## What NOT to do
+## Workstream C — Patient portal expansion
 
-- No schema rewrites. No table renames. No RLS surgery on existing tables (only additive policy expansion).
-- No new "AI agent" — the bus is the system. Reactions stay deterministic.
-- No removal of `agent-pulse-monitor` until its checks are migrated to bus events (overlap is OK during transition).
-- No PWA/offline rework — out of scope.
+Five additions on top of the now-clean event stream.
+
+### C1. New "Journey" tab in `PatientPortal`
+`PatientJourneyTimeline` component reading from `domain_events` filtered by allowlist (B5). Grouped by "Today / This week / Earlier". Each entry has friendly copy + an icon + an optional deep-link CTA into another portal tab (consent → consents, invoice → invoices, aligner → aligners).
+
+### C2. "Next steps" prompt card at top of portal
+Computes from current state and renders up to 3 actionable cards:
+- Nearest unconfirmed appointment → "Confirm" / "Reschedule" buttons
+- Unsigned consent → "Sign now" CTA
+- Unpaid invoice → "View invoice" CTA
+- Overdue aligner change → "I switched" confirm CTA
+
+### C3. Patient-side appointment self-management
+- **Reschedule own pending/confirmed**: open dialog → propose new date/time → original goes to `cancelled` (reason: "rescheduled by patient") + new pending request created. RLS already permits insert+cancel for patients on their own.
+- **Confirm/decline staff-proposed reschedule**: when staff modifies a confirmed appointment, status flips to `pending_confirmation` and the patient sees an action card.
+
+### C4. Aligner self-confirmation surfaced
+Move the already-RLS-allowed "I switched to aligner N" action out of the aligners detail view and into the Next-Steps card when an aligner is due. Patient can confirm in one tap; writes `aligner_changes.confirmed_at` + `confirmed_via='patient_portal'`.
+
+### C5. Recent updates flyout in portal header
+A small bell icon in the portal header showing the last 5 unread `notifications` for the patient. Clicking jumps to the relevant tab. Reuses the existing `useNotifications` context.
+
+No schema changes for C1–C5.
 
 ---
 
-## Order of execution (single approval)
+## Files to change
 
-1. Run cleanup migration (fixes #1, #2, #5, #6, #7, #11, #13, #19).
-2. Patch dispatcher `mark_plan_complete` + add inventory soft-warn handler (#4).
-3. App.tsx route gating for patient on `notifications`/`messages` (#9, #10).
-4. Add Lifecycle Timeline tab + Plan-side Production strip (#15, #16).
-5. Trim chrome for patient role (#21).
-6. Trim `STAGE_LABELS` (#22).
-7. Add new emit triggers + migrate pulse-monitor to bus (#14, #17).
-8. Add `event_reaction_runs` fold-out in AdminAutomation (#20).
-9. Update memory file (#23).
+**Workstream A**:
+- `supabase/functions/_shared/e2e-simulation.test.ts` (new — Deno script with assertions)
+- `/mnt/documents/e2e-report.md` (output artifact, regenerated each run)
 
-Net result: zero double-fires, all roles see what they should, lifecycle visible end-to-end, security lint clean for our new code.
+**Workstream B**:
+- New migration `audit_v3_appointment_events` — extend appointment triggers, seed 3 reactions, extend audit_logs receptionist policy.
+- `supabase/functions/event-dispatcher/index.ts` — add `notify_user_from_payload` handler; update aligner reaction config.
+- `src/pages/AppointmentCalendar.tsx` — drop redundant `sendNotification` calls.
+- `src/pages/KioskCheckIn.tsx` — drop redundant `sendNotification` call.
+- `src/components/LifecycleTimeline.tsx` — expand `humanise()` + per-aggregate icons.
+- `src/lib/patient-event-allowlist.ts` (new).
 
-Reply **continue** to execute, or pick a subset by number.
+**Workstream C**:
+- `src/components/portal/PatientJourneyTimeline.tsx` (new)
+- `src/components/portal/NextStepsCard.tsx` (new)
+- `src/components/portal/PortalNotificationsFlyout.tsx` (new)
+- `src/components/portal/AppointmentRescheduleDialog.tsx` (new)
+- `src/pages/PatientPortal.tsx` — wire Journey tab, mount NextStepsCard, mount flyout, add reschedule action.
+
+---
+
+## Order of execution
+
+1. Apply audit fixes (B1–B6) so the bus is clean.
+2. Run E2E harness (A) → produce baseline + delta report.
+3. Build patient portal expansion (C) on the clean event stream.
+4. Re-run E2E to confirm no portal-side regressions.
+
+After this pass: every transition the user listed produces exactly one event and exactly one notification per intended recipient; the lifecycle timeline reads naturally for both staff and patients; patients can self-serve appointment rescheduling, consent signing, and aligner confirmations from a single Next-Steps card; the harness becomes the regression guard for future changes.
+
+Reply **continue** to execute all three workstreams in order, or pick one (**A / B / C**).
 
