@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Search, ChevronRight, PanelLeftClose, PanelLeftOpen, LayoutGrid, X, FilePlus, Archive, Settings as SettingsIcon, Bell, User, History, CreditCard, UserCog, Columns3, LogOut, MessageSquare, FolderOpen, Inbox, Briefcase, FileText, Receipt, DollarSign, Contact, Factory, Truck, Palette, Package, BarChart3, Calendar, ClipboardList, Stethoscope, Sparkles, Brain, Users, Image as ImageIcon } from 'lucide-react';
+import { Search, ChevronRight, PanelLeftClose, PanelLeftOpen, LayoutGrid, X, FilePlus, Archive, Settings as SettingsIcon, Bell, User, History, CreditCard, UserCog, Columns3, LogOut, MessageSquare, FolderOpen, Inbox, Briefcase, FileText, Receipt, DollarSign, Contact, Factory, Truck, Palette, Package, BarChart3, Calendar, ClipboardList, Stethoscope, Sparkles, Brain, Users, Image as ImageIcon, Wrench } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -159,6 +159,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
     { to: '/crm', icon: Contact, label: 'CRM Hub', show: !isPatient && (isAdmin || isSales || isCustomerAgent || isCoordinator) },
     { to: '/audit-logs', icon: History, label: 'Activity Logs', show: !isPatient && (isAdmin || isStaff) },
     { to: '/submitted-cases', icon: Inbox, label: 'Submitted Cases', show: !isPatient && (isAdmin || isCoordinator || isCustomerAgent || isSales), badge: casesPending, badgeTone: 'warning' as const },
+    { to: '/tools', icon: Wrench, label: 'Tools', show: true },
   ];
 
   // Clinical links
@@ -184,6 +185,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
     { to: '/notification-settings', icon: Bell, label: 'Notif. Templates', show: isAdmin },
     { to: '/admin/exports', icon: FolderOpen, label: 'Export Data', show: isAdmin },
     { to: '/admin/visual-guides', icon: ImageIcon, label: 'Visual Guides', show: isAdmin },
+    { to: '/admin/tools', icon: Wrench, label: 'Tools Library', show: isAdmin },
   ];
 
   if (isCollapsed) {

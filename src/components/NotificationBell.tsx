@@ -5,6 +5,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { formatDistanceToNow } from 'date-fns';
 import { useNotifications } from '@/hooks/useNotifications';
+import { useNavCounts } from '@/hooks/useNavCounts';
 
 const typeIcon = (title: string) => {
   const t = title.toLowerCase();
@@ -21,7 +22,9 @@ const typeIcon = (title: string) => {
 
 export default function NotificationBell() {
   const navigate = useNavigate();
-  const { notifications, unreadCount, markRead, markAllRead } = useNotifications();
+  const { notifications, markRead, markAllRead } = useNotifications();
+  // Single source of truth for badge counts (kept in sync with Sidebar / BottomNav).
+  const { notificationsUnread: unreadCount } = useNavCounts();
   const top = notifications.slice(0, 15);
 
   const handleClick = (id: string, link: string | null) => {
