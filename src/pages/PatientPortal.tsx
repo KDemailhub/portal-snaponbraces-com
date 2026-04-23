@@ -266,32 +266,54 @@ export default function PatientPortal() {
 
   const primaryPatient = patients[0];
 
+  const handleConfirmAligner = async (treatmentId: string, alignerNumber: number) => {
+    const { error } = await supabase.from('aligner_changes').update({
+      confirmed_at: new Date().toISOString(),
+      confirmed_via: 'patient_portal',
+    }).eq('treatment_id', treatmentId).eq('aligner_number', alignerNumber).is('confirmed_at', null);
+    if (error) { toast.error('Could not confirm — please try again'); return; }
+    toast.success(`Aligner #${alignerNumber} confirmed. Thank you!`);
+    loadData();
+  };
+
   return (
     <div className="space-y-4 p-1">
-      <div>
-        <h1 className="text-xl font-bold">My Health Portal</h1>
-        {primaryPatient ? (
-          <p className="text-sm text-muted-foreground">Welcome, <span className="font-medium text-foreground">{primaryPatient.patient_name}</span></p>
-        ) : (
-          <p className="text-sm text-muted-foreground">Your portal — your care team will link your records shortly.</p>
-        )}
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold">My Health Portal</h1>
+          {primaryPatient ? (
+            <p className="text-sm text-muted-foreground">Welcome, <span className="font-medium text-foreground">{primaryPatient.patient_name}</span></p>
+          ) : (
+            <p className="text-sm text-muted-foreground">Your portal — your care team will link your records shortly.</p>
+          )}
+        </div>
+        <PortalNotificationsFlyout
+          notifications={notifications}
+          unreadCount={unreadCount}
+          onMarkRead={markRead}
+          onJumpToTab={(tab) => setActiveTab(tab)}
+        />
       </div>
 
-      {(unsignedConsents.length > 0 || pendingPlans.length > 0 || outstandingInvoices.length > 0) && (
-        <Card className="border-destructive/50 bg-destructive/5">
-          <CardContent className="p-3">
-            <p className="text-xs font-semibold text-destructive mb-1">⚠️ Action Required</p>
-            <div className="flex flex-wrap gap-2">
-              {unsignedConsents.length > 0 && <Badge variant="outline" className="text-[10px] border-destructive/50">{unsignedConsents.length} consent(s) to sign</Badge>}
-              {pendingPlans.length > 0 && <Badge variant="outline" className="text-[10px] border-destructive/50">{pendingPlans.length} plan(s) to review</Badge>}
-              {outstandingInvoices.length > 0 && <Badge variant="outline" className="text-[10px] border-destructive/50">{outstandingInvoices.length} unpaid invoice(s)</Badge>}
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      <NextStepsCard
+        appointments={appointments}
+        consents={consents}
+        invoices={invoices.map((i: any) => ({
+          id: i.id, status: i.status, balance_due: i.balance_due,
+          invoice_number: i.invoice_number, display_id: i.display_id,
+        }))}
+        alignerDue={alignerDue}
+        onNavigateTab={(tab) => setActiveTab(tab)}
+        onConfirmAligner={handleConfirmAligner}
+        onReschedule={(apptId) => {
+          const appt = appointments.find(a => a.id === apptId);
+          if (appt) setRescheduleAppt(appt);
+        }}
+      />
 
-      <Tabs defaultValue="appointments">
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="h-auto flex-wrap gap-1">
+          <TabsTrigger value="journey" className="text-xs gap-1 h-8"><Activity className="w-3 h-3" /> Journey</TabsTrigger>
           <TabsTrigger value="appointments" className="text-xs gap-1 h-8"><Calendar className="w-3 h-3" /> Appointments</TabsTrigger>
           <TabsTrigger value="book" className="text-xs gap-1 h-8"><CalendarPlus className="w-3 h-3" /> Book Slot</TabsTrigger>
           <TabsTrigger value="aligners" className="text-xs gap-1 h-8"><Smile className="w-3 h-3" /> Aligners</TabsTrigger>
@@ -307,6 +329,17 @@ export default function PatientPortal() {
             {unreadCount > 0 && <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-destructive text-[8px] text-destructive-foreground flex items-center justify-center">{unreadCount}</span>}
           </TabsTrigger>
         </TabsList>
+
+        {/* Journey — patient-friendly lifecycle timeline */}
+        <TabsContent value="journey">
+          <PatientJourneyTimeline
+            patientIds={patients.map(p => p.id)}
+            onNavigateTab={(tab) => {
+              const map: Record<string, string> = { plans: 'plans', consents: 'consents', invoices: 'invoices', aligners: 'aligners', appointments: 'appointments', progress: 'progress' };
+              setActiveTab(map[tab] || 'appointments');
+            }}
+          />
+        </TabsContent>
 
         {/* Appointments */}
         <TabsContent value="appointments" className="space-y-2">
