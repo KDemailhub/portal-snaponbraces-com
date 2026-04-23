@@ -1022,6 +1022,13 @@ export default function PatientDetail() {
                                           if (targetUid && targetUid !== user.id) {
                                             await logAction({ action: 'Plan Approved', target_type: 'plan', target_id: plan.id, target_name: plan.plan_name, user_id: user.id, user_name: user.email || '', details: 'Approved by user' });
                                           }
+                                          // Emit lifecycle event for the bus (best-effort)
+                                          const { emitDomainEvent } = await import('@/lib/production-jobs');
+                                          await emitDomainEvent('treatment_plan.approve', 'treatment_plan', plan.id, patient.id, {
+                                            plan_name: plan.plan_name,
+                                            phase_id: phase.id,
+                                            new_status: 'approved',
+                                          });
                                         }
                                       }}>
                                         <CheckCircle className="w-3 h-3 mr-1" /> Approve
@@ -1044,6 +1051,35 @@ export default function PatientDetail() {
                                   )}
                                   {!isAdmin && plan.status === 'rejected' && (
                                     <Badge className="bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400 text-xs">✗ Rejected</Badge>
+                                  )}
+                                  {/* Admin: Send to production */}
+                                  {isAdmin && ['approved', 'published', 'ongoing'].includes(plan.status) && patient && user && (
+                                    <Button variant="outline" size="sm" className="text-blue-600 border-blue-200 hover:bg-blue-50 dark:hover:bg-blue-900/20" onClick={async () => {
+                                      try {
+                                        const { sendPlanToProduction, emitDomainEvent } = await import('@/lib/production-jobs');
+                                        const res = await sendPlanToProduction({
+                                          planId: plan.id,
+                                          phaseId: phase.id,
+                                          patientId: patient.id,
+                                          jobType: plan.plan_name,
+                                          createdBy: user.id,
+                                        });
+                                        if (res.created) {
+                                          toast.success('Production job created');
+                                          await emitDomainEvent('production_job.created', 'production_job', res.jobId, patient.id, {
+                                            plan_id: plan.id, phase_id: phase.id,
+                                          });
+                                        } else {
+                                          toast.info('Production job already exists for this plan');
+                                        }
+                                        navigate(`/production/job/${res.jobId}`);
+                                      } catch (e: unknown) {
+                                        const msg = e instanceof Error ? e.message : 'Failed to send to production';
+                                        toast.error(msg);
+                                      }
+                                    }}>
+                                      <Factory className="w-3 h-3 mr-1" /> Send to production
+                                    </Button>
                                   )}
                                   {isAdmin && <Button variant="outline" size="sm" onClick={() => navigate(`/plan/${plan.id}`)}><Edit className="w-3 h-3 mr-1" /> Edit</Button>}
                                   {plan.share_token && plan.status === 'published' &&
