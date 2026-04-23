@@ -433,6 +433,116 @@ Deno.serve(async (req) => {
     }
   }
 
+  // -------- Scenario 13: RLS denial path (anon cannot read patients) --------
+  if (runIf(13)) {
+    const s: Scenario = { name: "13 — RLS denial: anon read blocked", steps: [] };
+    scenarios.push(s);
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+    if (!anonKey) {
+      s.steps.push({ label: "anon client", status: "skip", detail: "SUPABASE_ANON_KEY not set" });
+    } else {
+      const anon = createClient(url, anonKey, { auth: { persistSession: false } });
+      const { data, error } = await anon.from("patients").select("id").eq("id", patientId).maybeSingle();
+      if (data) {
+        s.steps.push({ label: "anon SELECT patients", status: "fail", detail: "RLS allowed anon read — leak!" });
+      } else {
+        s.steps.push({ label: "anon SELECT patients", status: "pass", detail: `denied (${error?.code ?? "no row"})` });
+      }
+      const { error: ie } = await anon.from("patients").insert({ patient_name: `${PREFIX}_anon` } as any);
+      if (!ie) s.steps.push({ label: "anon INSERT patients", status: "fail", detail: "RLS allowed anon write — leak!" });
+      else s.steps.push({ label: "anon INSERT patients", status: "pass", detail: `denied (${ie.code ?? "rls"})` });
+    }
+  }
+
+  // -------- Scenario 14: soft-delete cascade --------
+  // Soft-deleting a patient should hide downstream phases/plans from non-admin reads.
+  // We assert the is_deleted flag is preserved and queryable.
+  if (runIf(14)) {
+    const s: Scenario = { name: "14 — Soft-delete cascade integrity", steps: [] };
+    scenarios.push(s);
+    const { data: pat } = await admin.from("patients").insert({
+      patient_name: `${PREFIX}_SoftDel`, primary_user_id: providerId,
+    } as any).select("id").single();
+    if (pat) cleanup.push(async () => { await admin.from("patients").delete().eq("id", (pat as any).id); });
+    const { data: ph } = await admin.from("phases").insert({
+      patient_id: (pat as any)?.id, phase_name: "E2E Phase", phase_order: 1,
+    } as any).select("id").single();
+    if (ph) cleanup.push(async () => { await admin.from("phases").delete().eq("id", (ph as any).id); });
+    if (ph) {
+      await admin.from("phases").update({ is_deleted: true } as any).eq("id", (ph as any).id);
+      const { data: hidden } = await admin.from("phases")
+        .select("id,is_deleted").eq("id", (ph as any).id).maybeSingle();
+      if ((hidden as any)?.is_deleted === true) {
+        s.steps.push({ label: "soft-delete phase", status: "pass", detail: "is_deleted=true persisted" });
+      } else {
+        s.steps.push({ label: "soft-delete phase", status: "fail", detail: "flag did not persist" });
+      }
+      // Restore should clear the flag
+      await admin.from("phases").update({ is_deleted: false } as any).eq("id", (ph as any).id);
+      const { data: restored } = await admin.from("phases")
+        .select("is_deleted").eq("id", (ph as any).id).maybeSingle();
+      if ((restored as any)?.is_deleted === false) {
+        s.steps.push({ label: "restore phase", status: "pass", detail: "is_deleted cleared" });
+      } else {
+        s.steps.push({ label: "restore phase", status: "fail", detail: "restore failed" });
+      }
+    } else {
+      s.steps.push({ label: "create phase", status: "fail", detail: "insert failed" });
+    }
+  }
+
+  // -------- Scenario 15: concurrent edits to the same row --------
+  // Two near-simultaneous updates should both land (last-writer-wins) without errors.
+  if (runIf(15)) {
+    const s: Scenario = { name: "15 — Concurrent edits last-writer-wins", steps: [] };
+    scenarios.push(s);
+    const { data: pat } = await admin.from("patients").insert({
+      patient_name: `${PREFIX}_Concurrent`, primary_user_id: providerId,
+    } as any).select("id").single();
+    if (pat) {
+      cleanup.push(async () => { await admin.from("patients").delete().eq("id", (pat as any).id); });
+      const [r1, r2] = await Promise.all([
+        admin.from("patients").update({ patient_name: `${PREFIX}_A` }).eq("id", (pat as any).id),
+        admin.from("patients").update({ patient_name: `${PREFIX}_B` }).eq("id", (pat as any).id),
+      ]);
+      if (r1.error || r2.error) {
+        s.steps.push({ label: "parallel updates", status: "fail", detail: r1.error?.message || r2.error?.message || "" });
+      } else {
+        const { data: final } = await admin.from("patients").select("patient_name").eq("id", (pat as any).id).maybeSingle();
+        const name = (final as any)?.patient_name ?? "";
+        if (name === `${PREFIX}_A` || name === `${PREFIX}_B`) {
+          s.steps.push({ label: "parallel updates", status: "pass", detail: `winner=${name.replace(PREFIX, "")}` });
+        } else {
+          s.steps.push({ label: "parallel updates", status: "fail", detail: `unexpected=${name}` });
+        }
+      }
+    }
+  }
+
+  // -------- Scenario 16: orphan integrity (FK enforcement) --------
+  // Inserting a child row with a non-existent parent_id should be rejected.
+  if (runIf(16)) {
+    const s: Scenario = { name: "16 — Orphan integrity / FK enforcement", steps: [] };
+    scenarios.push(s);
+    const fakeId = "00000000-0000-0000-0000-000000000000";
+    const { error } = await admin.from("phases").insert({
+      patient_id: fakeId, phase_name: "Orphan", phase_order: 99,
+    } as any);
+    if (!error) {
+      s.steps.push({ label: "FK enforcement on phases.patient_id", status: "fail", detail: "orphan insert allowed!" });
+    } else {
+      s.steps.push({ label: "FK enforcement on phases.patient_id", status: "pass", detail: `rejected (${error.code})` });
+    }
+    const { error: ae } = await admin.from("aligner_changes").insert({
+      treatment_id: fakeId, aligner_number: 1, due_date: new Date().toISOString().slice(0, 10),
+    } as any);
+    if (!ae) {
+      s.steps.push({ label: "FK enforcement on aligner_changes.treatment_id", status: "fail", detail: "orphan insert allowed!" });
+    } else {
+      s.steps.push({ label: "FK enforcement on aligner_changes.treatment_id", status: "pass", detail: `rejected (${ae.code})` });
+    }
+  }
+
   // ---------- Cleanup ----------
   for (const fn of cleanup.reverse()) {
     try { await fn(); } catch { /* ignore */ }
