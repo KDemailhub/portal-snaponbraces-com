@@ -14,6 +14,8 @@ import ReportNav from '@/components/ReportNav';
 import SnaponLogo from '@/components/SnaponLogo';
 import FeasibilityCard from '@/components/FeasibilityCard';
 import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
+import HipaaShareAdvisory from '@/components/HipaaShareAdvisory';
+import ShareLinkRevokedNotice from '@/components/ShareLinkRevokedNotice';
 
 interface PatientInfo { patient_name: string; patient_id_label: string | null; }
 interface PlanData { plan_name: string; plan_date: string | null; notes: string | null; }
@@ -28,6 +30,7 @@ export default function ReportView() {
   const [remarks, setRemarks] = useState<RemarkData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [revoked, setRevoked] = useState(false);
   const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null);
 
   useEffect(() => { if (token) loadReport(token); }, [token]);
@@ -40,6 +43,7 @@ export default function ReportView() {
       
       if (res.ok) {
         const data = await res.json();
+        if (data.revoked) { setRevoked(true); setLoading(false); return; }
         if (data.error) { setError(data.error); setLoading(false); return; }
         setPatientInfo(data.patient || null);
         setPlanData(data.plan);
