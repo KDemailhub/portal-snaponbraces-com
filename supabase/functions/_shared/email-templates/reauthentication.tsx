@@ -36,25 +36,40 @@ export const ReauthenticationEmail = ({ token }: ReauthenticationEmailProps) => 
 
 export default ReauthenticationEmail
 
-const main = { backgroundColor: '#ffffff', fontFamily: 'Arial, sans-serif' }
-const container = { padding: '20px 25px' }
+const main = {
+  backgroundColor: '#ffffff',
+  fontFamily: "'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+}
+const container = { padding: '32px 28px', maxWidth: '560px' }
 const h1 = {
-  fontSize: '22px',
+  fontFamily: "'Space Grotesk', 'DM Sans', sans-serif",
+  fontSize: '24px',
   fontWeight: 'bold' as const,
-  color: '#000000',
+  color: 'hsl(200, 25%, 10%)',
   margin: '0 0 20px',
 }
 const text = {
-  fontSize: '14px',
-  color: '#55575d',
-  lineHeight: '1.5',
-  margin: '0 0 25px',
+  fontSize: '15px',
+  color: 'hsl(200, 10%, 45%)',
+  lineHeight: '1.6',
+  margin: '0 0 24px',
 }
 const codeStyle = {
-  fontFamily: 'Courier, monospace',
-  fontSize: '22px',
+  fontFamily: "'Space Grotesk', 'Courier New', monospace",
+  fontSize: '32px',
   fontWeight: 'bold' as const,
-  color: '#000000',
+  color: 'hsl(187, 65%, 38%)',
+  letterSpacing: '6px',
+  textAlign: 'center' as const,
+  backgroundColor: 'hsl(200, 20%, 96%)',
+  borderRadius: '10px',
+  padding: '20px',
   margin: '0 0 30px',
 }
-const footer = { fontSize: '12px', color: '#999999', margin: '30px 0 0' }
+const footer = {
+  fontSize: '12px',
+  color: 'hsl(200, 10%, 55%)',
+  margin: '32px 0 0',
+  borderTop: '1px solid hsl(200, 15%, 90%)',
+  paddingTop: '20px',
+}
