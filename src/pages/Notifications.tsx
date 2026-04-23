@@ -78,7 +78,7 @@ export default function Notifications() {
 
   return (
     <div className="min-h-screen bg-background">
-      <Header title="Notifications" />
+      <Header title="Notifications" leftActions={<BackButton fallback="/" />} />
       <main className="container mx-auto px-4 py-6 max-w-2xl">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
