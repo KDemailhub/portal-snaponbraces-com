@@ -1641,6 +1641,8 @@ export type Database = {
           primary_user_id: string | null
           secondary_user_id: string | null
           share_token: string | null
+          share_token_expires_at: string | null
+          share_token_revoked_at: string | null
           updated_at: string
           user_id: string | null
         }
@@ -1662,6 +1664,8 @@ export type Database = {
           primary_user_id?: string | null
           secondary_user_id?: string | null
           share_token?: string | null
+          share_token_expires_at?: string | null
+          share_token_revoked_at?: string | null
           updated_at?: string
           user_id?: string | null
         }
@@ -1683,6 +1687,8 @@ export type Database = {
           primary_user_id?: string | null
           secondary_user_id?: string | null
           share_token?: string | null
+          share_token_expires_at?: string | null
+          share_token_revoked_at?: string | null
           updated_at?: string
           user_id?: string | null
         }
@@ -1723,6 +1729,8 @@ export type Database = {
           phase_name: string
           phase_order: number
           share_token: string | null
+          share_token_expires_at: string | null
+          share_token_revoked_at: string | null
           status: string | null
           updated_at: string
         }
@@ -1736,6 +1744,8 @@ export type Database = {
           phase_name: string
           phase_order?: number
           share_token?: string | null
+          share_token_expires_at?: string | null
+          share_token_revoked_at?: string | null
           status?: string | null
           updated_at?: string
         }
@@ -1749,6 +1759,8 @@ export type Database = {
           phase_name?: string
           phase_order?: number
           share_token?: string | null
+          share_token_expires_at?: string | null
+          share_token_revoked_at?: string | null
           status?: string | null
           updated_at?: string
         }
@@ -2383,6 +2395,39 @@ export type Database = {
         }
         Relationships: []
       }
+      share_link_views: {
+        Row: {
+          id: string
+          ip_hash: string | null
+          patient_id: string | null
+          referrer: string | null
+          token: string
+          token_type: string
+          user_agent: string | null
+          viewed_at: string
+        }
+        Insert: {
+          id?: string
+          ip_hash?: string | null
+          patient_id?: string | null
+          referrer?: string | null
+          token: string
+          token_type: string
+          user_agent?: string | null
+          viewed_at?: string
+        }
+        Update: {
+          id?: string
+          ip_hash?: string | null
+          patient_id?: string | null
+          referrer?: string | null
+          token?: string
+          token_type?: string
+          user_agent?: string | null
+          viewed_at?: string
+        }
+        Relationships: []
+      }
       shipments: {
         Row: {
           courier_name: string | null
@@ -2571,6 +2616,8 @@ export type Database = {
           plan_date: string | null
           plan_name: string
           share_token: string | null
+          share_token_expires_at: string | null
+          share_token_revoked_at: string | null
           sort_order: number
           status: string | null
           updated_at: string
@@ -2586,6 +2633,8 @@ export type Database = {
           plan_date?: string | null
           plan_name: string
           share_token?: string | null
+          share_token_expires_at?: string | null
+          share_token_revoked_at?: string | null
           sort_order?: number
           status?: string | null
           updated_at?: string
@@ -2601,6 +2650,8 @@ export type Database = {
           plan_date?: string | null
           plan_name?: string
           share_token?: string | null
+          share_token_expires_at?: string | null
+          share_token_revoked_at?: string | null
           sort_order?: number
           status?: string | null
           updated_at?: string
@@ -2823,6 +2874,10 @@ export type Database = {
       }
       has_role: { Args: { _role: string; _user_id: string }; Returns: boolean }
       hub_search: { Args: { _limit?: number; _q: string }; Returns: Json }
+      is_share_token_valid: {
+        Args: { _expires_at: string; _revoked_at: string }
+        Returns: boolean
+      }
       log_state_change: {
         Args: {
           _action: string
