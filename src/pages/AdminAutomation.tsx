@@ -44,6 +44,17 @@ interface DomainEvent {
   next_attempt_at: string | null;
   last_error: string | null;
 }
+interface ReactionRun {
+  id: string;
+  event_id: string;
+  reaction_name: string;
+  status: string;
+  attempts: number;
+  started_at: string | null;
+  finished_at: string | null;
+  error: string | null;
+  result: any;
+}
 
 const STATUS_TONE: Record<string, string> = {
   pending: 'bg-muted text-muted-foreground',
@@ -59,6 +70,7 @@ export default function AdminAutomation() {
   const [reactions, setReactions] = useState<Reaction[]>([]);
   const [events, setEvents] = useState<DomainEvent[]>([]);
   const [dead, setDead] = useState<DomainEvent[]>([]);
+  const [runs, setRuns] = useState<ReactionRun[]>([]);
   const [filter, setFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'processed' | 'failed' | 'dead'>('all');
   const [loading, setLoading] = useState(true);
@@ -66,14 +78,16 @@ export default function AdminAutomation() {
 
   const load = async () => {
     setLoading(true);
-    const [{ data: r }, { data: e }, { data: d }] = await Promise.all([
+    const [{ data: r }, { data: e }, { data: d }, { data: rr }] = await Promise.all([
       supabase.from('event_reactions').select('*').order('event_type').order('run_order'),
       supabase.from('domain_events').select('*').order('occurred_at', { ascending: false }).limit(200),
       supabase.from('domain_events').select('*').in('status', ['failed', 'dead']).order('occurred_at', { ascending: false }).limit(50),
+      supabase.from('event_reaction_runs').select('*').order('created_at', { ascending: false }).limit(100),
     ]);
     setReactions((r || []) as Reaction[]);
     setEvents((e || []) as DomainEvent[]);
     setDead((d || []) as DomainEvent[]);
+    setRuns((rr || []) as ReactionRun[]);
     setLoading(false);
   };
 
@@ -170,6 +184,7 @@ export default function AdminAutomation() {
         <TabsList>
           <TabsTrigger value="rules"><SettingsIcon className="h-4 w-4 mr-1" /> Rules ({reactions.length})</TabsTrigger>
           <TabsTrigger value="events"><Inbox className="h-4 w-4 mr-1" /> Events ({events.length})</TabsTrigger>
+          <TabsTrigger value="runs"><Activity className="h-4 w-4 mr-1" /> Runs ({runs.length})</TabsTrigger>
           <TabsTrigger value="dead"><AlertCircle className="h-4 w-4 mr-1" /> Dead-letter ({dead.length})</TabsTrigger>
         </TabsList>
 
@@ -216,6 +231,34 @@ export default function AdminAutomation() {
               {filteredEvents.length === 0 && <div className="text-sm text-muted-foreground py-6 text-center">No events match.</div>}
               {filteredEvents.map((ev) => (
                 <EventRow key={ev.id} ev={ev} onRetry={retryEvent} onResolve={resolveEvent} />
+              ))}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="runs" className="mt-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Reaction runs</CardTitle>
+              <p className="text-xs text-muted-foreground mt-1">
+                Per-reaction outcomes for the last 100 attempts. Useful for diagnosing why a specific handler failed without scanning the whole event list.
+              </p>
+            </CardHeader>
+            <CardContent className="space-y-1">
+              {runs.length === 0 && <div className="text-sm text-muted-foreground py-6 text-center">No reaction runs recorded yet.</div>}
+              {runs.map((run) => (
+                <div key={run.id} className="rounded border border-border/60 p-2 text-xs">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Badge className={`text-[10px] ${STATUS_TONE[run.status] || ''}`} variant="secondary">{run.status}</Badge>
+                    <span className="font-mono">{run.reaction_name}</span>
+                    {run.attempts > 0 && <Badge variant="outline" className="text-[10px]">×{run.attempts}</Badge>}
+                    <span className="text-[10px] text-muted-foreground">event {run.event_id.slice(0, 8)}…</span>
+                    <span className="ml-auto text-[10px] text-muted-foreground">
+                      {run.finished_at ? formatDateTime(run.finished_at) : run.started_at ? `started ${formatDateTime(run.started_at)}` : '—'}
+                    </span>
+                  </div>
+                  {run.error && <pre className="mt-1 p-2 rounded bg-muted/50 text-destructive whitespace-pre-wrap break-all">{run.error}</pre>}
+                </div>
               ))}
             </CardContent>
           </Card>

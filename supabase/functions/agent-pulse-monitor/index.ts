@@ -1,15 +1,20 @@
 /**
- * Autonomous Loop — Pulse Monitor (M3)
+ * Autonomous Loop — Pulse Monitor (M3, Phase 4 update)
  * Cron-driven (pg_cron schedules this every 5 minutes). For each tick:
- *   1. Notify on appointments starting in the next 24 hours.
- *   2. Flag overdue invoices (past due_date, balance_due > 0).
- *   3. Detect production capacity overload per assignee.
- * Every action writes:
- *   - row in `agent_runs`
- *   - rows in `notifications` and/or `agent_alerts`
- *   - audit_log with actor_type='agent'
+ *   1. Notify provider about appointments starting in the next 24 hours.
+ *   2. Emit `invoice.overdue` events for invoices past due_date with balance > 0.
+ *   3. Emit `aligner.change_overdue` events for unconfirmed past-due aligner changes.
+ *   4. Emit `production.capacity_overload` events for assignees over threshold.
  *
- * GROUNDED RULE: every notification/alert references a real DB row id.
+ * Phase 4 change: instead of writing notifications/agent_alerts directly, we now
+ * emit domain_events and let the event-dispatcher reactions fan out. The pulse
+ * monitor is purely a *detector* — the bus is the system.
+ *
+ * Idempotency:
+ *   - appointments: dedup on notifications.link in last 12h.
+ *   - invoices: dedup via existing open agent_alerts (which downstream reactions create).
+ *   - aligner: dedup via aligner_changes.overdue_alert_sent_at flag.
+ *   - capacity: dedup via existing open agent_alerts on user_capacity ref.
  */
 // deno-lint-ignore-file no-explicit-any
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
@@ -30,7 +35,6 @@ Deno.serve(async (req) => {
   const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
   const startedAt = new Date().toISOString();
 
-  // 0. Open an agent_runs row up front so all writes can reference it
   const { data: runRow } = await admin.from('agent_runs').insert({
     intent: 'pulse_monitor',
     role_context: 'system',
@@ -41,11 +45,25 @@ Deno.serve(async (req) => {
   const runId = runRow?.id ?? null;
 
   const summary: Record<string, number> = {
-    appointment_reminders: 0, overdue_invoice_alerts: 0, capacity_alerts: 0, aligner_due_alerts: 0,
+    appointment_reminders: 0,
+    invoice_overdue_events: 0,
+    aligner_overdue_events: 0,
+    capacity_events: 0,
+  };
+
+  const emit = async (event_type: string, aggregate_type: string, aggregate_id: string,
+                     patient_id: string | null, payload: Record<string, any>) => {
+    await admin.rpc('emit_event' as any, {
+      _event_type: event_type,
+      _aggregate_type: aggregate_type,
+      _aggregate_id: aggregate_id,
+      _patient_id: patient_id,
+      _payload: payload,
+    });
   };
 
   try {
-    // 1. Appointments in next 24h that haven't been reminded yet (heuristic: created within window OR not reminded)
+    // 1. Appointment reminders (still direct notifications — UX-only, no business chain).
     const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     const today = new Date().toISOString();
     const { data: appts } = await admin
@@ -57,9 +75,7 @@ Deno.serve(async (req) => {
       .in('status', ['scheduled', 'confirmed']);
 
     for (const a of appts ?? []) {
-      // Notify provider only — patient notification is handled by transactional email queue.
       if (!a.provider_id) continue;
-      // Dedup: skip if a notification with this link already exists (last 12h).
       const link = `/appointments?focus=${a.id}`;
       const { data: existing } = await admin.from('notifications')
         .select('id').eq('user_id', a.provider_id).eq('link', link).limit(1);
@@ -74,10 +90,10 @@ Deno.serve(async (req) => {
       summary.appointment_reminders++;
     }
 
-    // 2. Overdue invoices
+    // 2. Overdue invoices → emit invoice.overdue (dedup via open agent_alerts)
     const { data: invs } = await admin
       .from('invoices')
-      .select('id, patient_name, balance_due, due_date, primary_user_id, user_id')
+      .select('id, patient_name, patient_id, balance_due, due_date, primary_user_id, user_id')
       .lt('due_date', today.slice(0, 10))
       .gt('balance_due', 0)
       .eq('is_deleted', false)
@@ -89,22 +105,25 @@ Deno.serve(async (req) => {
         .eq('alert_type', 'overdue_invoice').eq('status', 'open').limit(1);
       if (existingAlert && existingAlert.length) continue;
 
-      // Route to the invoice's owner if available; else broad accounts scope.
-      const assignee = inv.primary_user_id ?? inv.user_id ?? null;
+      await emit('invoice.overdue', 'invoice', inv.id, inv.patient_id, {
+        patient_name: inv.patient_name,
+        balance_due: inv.balance_due,
+        due_date: inv.due_date,
+        primary_user_id: inv.primary_user_id ?? inv.user_id ?? null,
+      });
+
+      // Persist a tracking alert so dedup remains stable across pulses.
       await admin.from('agent_alerts').insert({
-        alert_type: 'overdue_invoice',
-        severity: 'warning',
+        alert_type: 'overdue_invoice', severity: 'warning',
         summary: `Invoice for ${inv.patient_name} overdue (balance ${inv.balance_due}).`,
-        ref_table: 'invoices',
-        ref_id: inv.id,
-        role_scope: 'accounts',
-        assignee_user_id: assignee,
+        ref_table: 'invoices', ref_id: inv.id,
+        role_scope: 'accounts', assignee_user_id: inv.primary_user_id ?? inv.user_id ?? null,
         agent_run_id: runId,
       });
-      summary.overdue_invoice_alerts++;
+      summary.invoice_overdue_events++;
     }
 
-    // 2b. Aligner due / overdue routed to the tagged treatment team
+    // 3. Aligner overdue → emit aligner.change_overdue
     const { data: dueChanges } = await admin
       .from('aligner_changes')
       .select('id, treatment_id, aligner_number, due_date, confirmed_at, overdue_alert_sent_at')
@@ -114,40 +133,25 @@ Deno.serve(async (req) => {
     for (const ch of dueChanges ?? []) {
       if (ch.overdue_alert_sent_at) continue;
       const { data: tr } = await admin.from('aligner_treatments')
-        .select('id, patient_id, primary_doctor_id, secondary_user_ids, assigned_designer_id, notify_doctor')
+        .select('id, patient_id, primary_doctor_id, notify_doctor')
         .eq('id', ch.treatment_id).maybeSingle();
       if (!tr || tr.notify_doctor === false) continue;
 
       const { data: pat } = await admin.from('patients').select('patient_name').eq('id', tr.patient_id).maybeSingle();
-      const recipients = new Set<string>();
-      if (tr.primary_doctor_id) recipients.add(tr.primary_doctor_id);
-      if (tr.assigned_designer_id) recipients.add(tr.assigned_designer_id);
-      if (Array.isArray(tr.secondary_user_ids)) tr.secondary_user_ids.forEach((u: any) => typeof u === 'string' && recipients.add(u));
 
-      const link = `/command?aligner=${tr.id}`;
-      const summaryText = `Aligner #${ch.aligner_number} for ${pat?.patient_name ?? 'patient'} is due (${ch.due_date}).`;
-
-      for (const uid of recipients) {
-        await admin.from('notifications').insert({
-          user_id: uid, title: 'Aligner change due', body: summaryText, link,
-        });
-      }
-
-      // One alert routed at the primary doctor (or first available)
-      const primary = tr.primary_doctor_id ?? Array.from(recipients)[0] ?? null;
-      if (primary) {
-        await admin.from('agent_alerts').insert({
-          alert_type: 'aligner_due', severity: 'warning',
-          summary: summaryText, ref_table: 'aligner_changes', ref_id: ch.id,
-          role_scope: 'doctor', assignee_user_id: primary, agent_run_id: runId,
-        });
-      }
+      await emit('aligner.change_overdue', 'aligner_change', ch.id, tr.patient_id, {
+        treatment_id: tr.id,
+        aligner_number: ch.aligner_number,
+        due_date: ch.due_date,
+        patient_name: pat?.patient_name ?? null,
+        primary_doctor_id: tr.primary_doctor_id,
+      });
 
       await admin.from('aligner_changes').update({ overdue_alert_sent_at: new Date().toISOString() }).eq('id', ch.id);
-      summary.aligner_due_alerts++;
+      summary.aligner_overdue_events++;
     }
 
-    // 3. Production capacity overload per technician/designer
+    // 4. Production capacity overload → emit production.capacity_overload
     const { data: jobs } = await admin
       .from('production_jobs')
       .select('assigned_designer, assigned_technician, status, is_deleted')
@@ -168,23 +172,27 @@ Deno.serve(async (req) => {
         .eq('alert_type', 'capacity_overload').eq('status', 'open').limit(1);
       if (existingAlert && existingAlert.length) continue;
 
+      await emit('production.capacity_overload', 'user_capacity', assignee, null, {
+        assignee_user_id: assignee,
+        active_jobs: count,
+        threshold: PRODUCTION_CAPACITY_THRESHOLD,
+        severity: count >= PRODUCTION_CAPACITY_THRESHOLD * 1.5 ? 'critical' : 'warning',
+      });
+
       await admin.from('agent_alerts').insert({
         alert_type: 'capacity_overload',
         severity: count >= PRODUCTION_CAPACITY_THRESHOLD * 1.5 ? 'critical' : 'warning',
         summary: `Assignee ${assignee} has ${count} active production jobs (threshold ${PRODUCTION_CAPACITY_THRESHOLD}).`,
-        ref_table: 'user_capacity',
-        ref_id: assignee,
-        role_scope: 'production',
-        assignee_user_id: assignee,
+        ref_table: 'user_capacity', ref_id: assignee,
+        role_scope: 'production', assignee_user_id: assignee,
         agent_run_id: runId,
       });
-      summary.capacity_alerts++;
+      summary.capacity_events++;
     }
 
     if (runId) {
       await admin.from('agent_runs').update({
-        status: 'success',
-        output_ref: summary as any,
+        status: 'success', output_ref: summary as any,
         completed_at: new Date().toISOString(),
       }).eq('id', runId);
     }
@@ -192,7 +200,7 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ ok: true, run_id: runId, ...summary }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
-  } catch (e) {
+  } catch (e: any) {
     if (runId) {
       await admin.from('agent_runs').update({
         status: 'failed', error: String(e?.message ?? e), completed_at: new Date().toISOString(),
