@@ -15,7 +15,8 @@ import SnaponLogo from '@/components/SnaponLogo';
 import FeasibilityCard from '@/components/FeasibilityCard';
 import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 import HipaaShareAdvisory from '@/components/HipaaShareAdvisory';
-import ShareLinkRevokedNotice from '@/components/ShareLinkRevokedNotice';
+import UnpublishedNotice from '@/components/UnpublishedNotice';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 
 interface PatientInfo { patient_name: string; patient_id_label: string | null; }
 interface PhaseInfo { id: string; phase_name: string; phase_order: number; }
@@ -266,23 +267,19 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
     );
   };
 
+  const docTitle = shareType === 'phase'
+    ? 'Snap-on Braces — Treatment Phase'
+    : 'Snap-on Braces — Patient Journey';
+  useDocumentTitle(
+    patient ? `${patient.patient_name} · ${docTitle}` : docTitle,
+    'Secure clinical report shared by Snap-on Braces.',
+  );
+
   if (loading) return <div className="min-h-screen flex items-center justify-center bg-background"><div className="animate-pulse text-muted-foreground">Loading...</div></div>;
-  if (revoked) return <ShareLinkRevokedNotice />;
+  if (revoked) return <UnpublishedNotice />;
   if (error || !patient) return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <Card className="max-w-md w-full">
-        <CardContent className="p-8 text-center space-y-3">
-          <AlertTriangle className="w-10 h-10 text-amber-500 mx-auto" />
-          <h1 className="text-lg font-semibold">Shared report not available</h1>
-          <p className="text-sm text-muted-foreground">
-            {error || 'This link is invalid, expired, or no longer shared.'}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            If you reached this from your dashboard, please use the patient workbench to view the journey.
-          </p>
-        </CardContent>
-      </Card>
-    </div>
+    <UnpublishedNotice />
+  
   );
 
   const filteredPhases = searchQuery
