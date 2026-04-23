@@ -657,6 +657,13 @@ export default function PatientPortal() {
           ))}
         </TabsContent>
       </Tabs>
+
+      <AppointmentRescheduleDialog
+        appt={rescheduleAppt}
+        open={!!rescheduleAppt}
+        onOpenChange={(v) => { if (!v) setRescheduleAppt(null); }}
+        onDone={() => { setRescheduleAppt(null); loadData(); }}
+      />
     </div>
   );
 }
