@@ -22,6 +22,9 @@ import { logAction } from '@/lib/audit';
 import { sendNotification } from '@/lib/notifications';
 import { logStateChange } from '@/lib/state-change';
 import ReasonDialog from '@/components/ReasonDialog';
+import WorkflowKanban from '@/components/WorkflowKanban';
+import { WORKFLOW_LANES, getLane } from '@/lib/workflow-lanes';
+import { usePermissions } from '@/hooks/usePermissions';
 
 const PLAN_COLUMNS = [
   { id: 'draft', title: 'Draft', color: 'bg-muted-foreground' },
@@ -59,6 +62,7 @@ type SortOption = 'date_desc' | 'date_asc' | 'name_az' | 'name_za';
 export default function GlobalKanban() {
   const { user } = useAuth();
   const { isAdmin } = useRole();
+  const { can } = usePermissions();
   const { canAccessPatient, loading: scopeLoading } = useUserScope();
   const navigate = useNavigate();
   const [plans, setPlans] = useState<EnrichedPlan[]>([]);
@@ -342,10 +346,13 @@ export default function GlobalKanban() {
       <main className="p-4">
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-4">
           <Tabs value={activeView} onValueChange={setActiveView} className="w-auto">
-            <TabsList>
+            <TabsList className="flex-wrap h-auto">
               <TabsTrigger value="plans" className="text-xs">Plans</TabsTrigger>
               <TabsTrigger value="cases" className="text-xs">Case Queue</TabsTrigger>
               <TabsTrigger value="aligners" className="text-xs">Aligners</TabsTrigger>
+              {WORKFLOW_LANES.filter((l) => can(l.view.module, l.view.action)).map((l) => (
+                <TabsTrigger key={l.id} value={l.id} className="text-xs">{l.label}</TabsTrigger>
+              ))}
             </TabsList>
           </Tabs>
           <div className="relative flex-1 max-w-sm">
@@ -392,7 +399,12 @@ export default function GlobalKanban() {
           </Select>
         </div>
 
-        {loading ? <p className="text-center py-10 text-muted-foreground">Loading...</p> : activeView === 'aligners' ? (
+        {(() => {
+          const workflowLane = getLane(activeView);
+          if (workflowLane) return <WorkflowKanban lane={workflowLane} search={search} />;
+          return null;
+        })()}
+        {!getLane(activeView) && (loading ? <p className="text-center py-10 text-muted-foreground">Loading...</p> : activeView === 'aligners' ? (
           <DragDropContext onDragEnd={onAlignerDragEnd}>
             <div className="flex gap-4 overflow-x-auto pb-4 min-h-[400px] md:min-h-[600px] snap-x snap-mandatory md:snap-none">
               {ALIGNER_LANES.map(lane => (
@@ -619,7 +631,7 @@ export default function GlobalKanban() {
               );
             })}
           </div>
-        )}
+        ))}
       </main>
       <ReasonDialog
         open={!!pendingMove}
