@@ -811,6 +811,11 @@ export default function PatientDetail() {
                   <History className="w-3 h-3 sm:w-4 sm:h-4" /> Timeline
                 </TabsTrigger>
               )}
+              {(isAdmin || isDoctor || isCoordinator) && (
+                <TabsTrigger value="lifecycle" className="gap-1.5 text-xs sm:text-sm">
+                  <Activity className="w-3 h-3 sm:w-4 sm:h-4" /> Lifecycle
+                </TabsTrigger>
+              )}
               {(isAdmin || isDoctor || isReceptionist || isCoordinator || isAccounts || isPatient) && (
                 <TabsTrigger value="billing" className="gap-1.5 text-xs sm:text-sm">
                   <CreditCard className="w-3 h-3 sm:w-4 sm:h-4" /> Billing
