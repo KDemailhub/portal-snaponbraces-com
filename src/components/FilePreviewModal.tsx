@@ -9,6 +9,7 @@ import {
   Download, Link2, ExternalLink, FileText, Box, Music, X, ChevronDown, ChevronUp
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useAssetUrl } from '@/hooks/useAssetUrl';
 
 export interface PreviewFile {
   name: string;
@@ -52,6 +53,10 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
   const [zoom, setZoom] = useState(1);
   const [rotation, setRotation] = useState(0);
   const [metaOpen, setMetaOpen] = useState(false);
+
+  // Resolve potentially-private case-files URL → fresh signed URL.
+  const signedUrl = useAssetUrl(file?.url);
+  const displayUrl = signedUrl || file?.url || '';
 
   const isImage = file?.type?.startsWith('image/');
   const isPdf = file?.type === 'application/pdf';
