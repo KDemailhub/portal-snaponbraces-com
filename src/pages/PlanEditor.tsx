@@ -1063,6 +1063,9 @@ export default function PlanEditor() {
           </Card>
         )}
 
+        {/* Production status (bidirectional plan ↔ jobs) */}
+        {!isNew && planId && <ProductionStatusStrip planId={planId} />}
+
         {/* Plan Preset Selector */}
         {isEditing && planPresets.length > 0 && (
           <Card className="border-primary/20 bg-primary/5">
