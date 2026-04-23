@@ -1008,6 +1008,7 @@ export default function PatientDetail() {
                                       </Badge>
                                     </div>
                                   )}
+                                  <ProductionStatusStrip planId={plan.id} />
                                 </div>
                                 <div className="flex gap-1 shrink-0 flex-wrap">
                                   {/* Approve/Reject for non-admin users on published/ongoing plans */}
