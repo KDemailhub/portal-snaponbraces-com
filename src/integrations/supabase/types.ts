@@ -1457,6 +1457,48 @@ export type Database = {
           },
         ]
       }
+      manual_topics: {
+        Row: {
+          action: string | null
+          body_markdown: string
+          created_at: string
+          id: string
+          module: string | null
+          order: number
+          roles: string[]
+          route_hints: string[]
+          slug: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          action?: string | null
+          body_markdown?: string
+          created_at?: string
+          id?: string
+          module?: string | null
+          order?: number
+          roles?: string[]
+          route_hints?: string[]
+          slug: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          action?: string | null
+          body_markdown?: string
+          created_at?: string
+          id?: string
+          module?: string | null
+          order?: number
+          roles?: string[]
+          route_hints?: string[]
+          slug?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       medical_history: {
         Row: {
           alcohol: string | null

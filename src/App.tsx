@@ -81,6 +81,8 @@ const Analytics = lazy(() => import("./pages/Analytics"));
 const Inbox = lazy(() => import("./pages/Inbox"));
 const InboxAll = lazy(() => import("./pages/InboxAll"));
 const GlobalSearch = lazy(() => import("./pages/GlobalSearch"));
+const Help = lazy(() => import("./pages/Help"));
+const AdminManual = lazy(() => import("./pages/AdminManual"));
 
 // Single shared QueryClient with sensible defaults: dedupe identical requests,
 // keep data fresh for 30s, retain in cache for 5 min, no aggressive refetching.
@@ -404,6 +406,8 @@ const App = () => (
                       <Route path="inbox" element={<ProtectedRoute><Inbox /></ProtectedRoute>} />
                       <Route path="search" element={<ProtectedRoute><GlobalSearch /></ProtectedRoute>} />
                       <Route path="inbox/all" element={<ProtectedRoute requireAdmin><InboxAll /></ProtectedRoute>} />
+                      <Route path="help" element={<ProtectedRoute><Help /></ProtectedRoute>} />
+                      <Route path="admin/manual" element={<ProtectedRoute requireAdmin><AdminManual /></ProtectedRoute>} />
                       <Route path="analytics" element={
                         <ProtectedRoute
                           allowedRoles={['admin', 'accounts', 'coordinator']}

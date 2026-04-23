@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LogOut, User, Search, MoreHorizontal } from 'lucide-react';
+import { LogOut, User, Search, MoreHorizontal, HelpCircle } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -26,6 +27,7 @@ interface QuickNavItem {
 
 export default function Header({ title, children, leftActions }: HeaderProps) {
   const navigate = useNavigate();
+  const location = useLocation();
   const { signOut, user } = useAuth();
   const [showQuickNav, setShowQuickNav] = useState(false);
   const [quickSearch, setQuickSearch] = useState('');
@@ -115,6 +117,15 @@ export default function Header({ title, children, leftActions }: HeaderProps) {
           <div className="hidden sm:block"><ThemeToggle /></div>
           <div className="hidden sm:block"><RoleSwitcher /></div>
           <NotificationBell />
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => navigate(`/help?ctx=${encodeURIComponent(location.pathname)}`)}
+            title="Help (Shift + /)"
+            className="hidden sm:inline-flex"
+          >
+            <HelpCircle className="w-4 h-4" />
+          </Button>
           <Button variant="ghost" size="icon" onClick={() => navigate('/profile')} title="Profile">
             <User className="w-4 h-4" />
           </Button>
