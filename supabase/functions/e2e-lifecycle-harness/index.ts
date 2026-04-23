@@ -93,7 +93,7 @@ Deno.serve(async (req) => {
           .select("reaction_name, status")
           .in("event_id", eventIds);
         const succeeded = new Set(
-          (runs || []).filter((r: any) => r.status === "success").map((r: any) => r.reaction_name),
+          (runs || []).filter((r: any) => r.status === "succeeded" || r.status === "success").map((r: any) => r.reaction_name),
         );
         const missing = expected.filter((n) => !succeeded.has(n));
         if (missing.length === 0) {
