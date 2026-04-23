@@ -1,148 +1,202 @@
 
 
-## Round 5 — Chart parity, qty sync, view-mode parity, layout cleanup
+## Round 6 — Granular RBAC, Workflow Kanbans, Action Center, Search & Export
 
-### Direct answers
+### Application history & current state (analysis summary)
 
-**1. Chart not consistent with Clinical module**
-The case-request chart still uses the curved SVG `PalmerToothPicker`. The Clinical Workflow chart (image-3) uses **flat rectangular tooth buttons in two rows split by quadrant**, with molars on a centered second row, midline divider, deciduous toggle. We'll extract the Clinical chart geometry into a new shared `PalmerToothGrid` component and use it both in `ClinicalWorkflowPanel` (via a thin adapter so behaviour is unchanged) **and** in `ParameterChart` for case submission. Same look, same numbers, same midline divider, same deciduous toggle.
+This dental lab platform has organically grown a powerful clinical/production/billing engine on top of a **3-level access model** (`role` → `useModuleAccess` `full|read|domain|none` → record-level `can_access_patient`). It ships role-aware Kanbans (plans/cases/aligners) on `/kanban`, an audit-logs page, transactional notifications, domain-scoped audit reads, and a recent service-driven case request rebuild (Rounds 1–5). Gaps confirmed:
+- Permission model is **role-coded** in `App.tsx` route guards, not data-driven — no per-user override, no per-action matrix.
+- Kanban exists for *plans / cases / aligners* but not for **clinical, design, production, dispatch** workflow lanes.
+- No unified **Action Center** — pending approvals, remarks, escalations live in separate pages (Notifications, Inbox, Plans, Cases).
+- Search is per-page only — no cross-entity structured search by parameters / teeth / notes / status.
+- Export utilities (`src/lib/exporters.ts`) exist but are not surfaced as an admin-wide **dataset export**.
+- Mobile dental chart fits at 360px (rows wrap) but quadrants are not visually grouped — at 390px the row crowds into one line.
 
-**2. Crown / Bridge qty not auto-updating**
-Confirmed bug. The unified `toothParamMap` lives on `CaseSubmission`; per-item `item.toothSelection` is only synced to the items at *submit* time. The `useEffect` in `CaseItemEditor` watches `item.toothSelection.length`, but that array stays empty during editing → qty never updates for `units_follow_teeth=true` services. **Fix:** in `CaseSubmission`, derive each item's `toothSelection` reactively from `toothParamMap` and patch it back to the items array whenever the map changes. Crown shows qty 4 the moment you tag 4 teeth.
-
-**3. Plan presets already linked — no missing wiring.**
-Verified in DB: every `request_type` carries a sensible `plan_preset_id` (Crowns → Restorative, Aligners → Orthodontic, Surgical Guide → Surgical, etc.). What we'll improve is **layout** to avoid long scrolls.
-
-**4. Submitted case view missing details + admin can't edit**
-Verified gaps:
-- The view doesn't render the `case_request_items` rows (per-service params, teeth, notes, qty, rate) — it only renders raw `dynamic_data`, which no longer holds them.
-- No "Edit" affordance for admins.
-- History records exist but item-level changes aren't logged consistently across modules.
-
-We'll render a proper **Services & Parameters** card grouped per item (name, code, qty/rate, arch, teeth chips, parameter table, notes), add an admin **Edit** button that flips the page to edit-mode (clears `isViewMode`), and ensure every save/edit/status/convert action writes both an `audit_logs` entry (via `logAction`) and a `case_requests.history` event. Same audit hook is already used elsewhere — we'll plug the missing call sites.
+What follows builds on these foundations without breaking them.
 
 ---
 
-### What we'll build
+### A. Granular permission system (data-driven, matrix UI)
 
-#### A. Shared flat Palmer grid (`PalmerToothGrid.tsx`)
-New component matching the Clinical chart exactly:
+**Schema (new tables)**
+```sql
+permissions(id, module, action)              -- e.g. ('clinical','approve')
+role_permissions(role, permission_id, scope) -- defaults per role
+user_permission_overrides(user_id, permission_id, granted bool, scope)
+                                             -- additive grant or explicit deny
+```
+Modules: `clinical, design, production, dispatch, invoicing, finance, crm, communications, assets, kanban, audit, settings, presets, kiosk`.
+Actions: `view, create, edit, approve, delete, export, administer`.
+Scope (optional): `'global' | 'own' | 'assigned' | 'company'` — reuses existing assignment data.
+
+Effective permission = `role_permissions ∪ user_permission_overrides (granted=true) − user_permission_overrides (granted=false)`. Resolved server-side via SECURITY DEFINER:
+```sql
+public.has_permission(_user uuid, _module text, _action text) returns boolean
+```
+Used by RLS where it strengthens existing policies; used by UI through a typed client hook.
+
+**Client integration**
+- New `usePermissions()` hook reads + caches the resolved set via `AuthBootstrap` (one call per session).
+- New `<Can module="invoicing" action="approve">…</Can>` guard component.
+- `ProtectedRoute` extended with `requirePermission={{module,action}}`; legacy `requireAdmin` / `allowedRoles` kept and translated to permission checks under the hood (no breaking churn).
+- Backwards-compat seeder migration produces `role_permissions` rows that exactly reproduce today's `App.tsx` matrix — go-live behaviour unchanged on day 1.
+
+**Admin Permission Matrix UI** (new tab inside Team Management → user row → "Permissions"):
 ```text
- 18 17 16 15 14  | 13 12 11   21 22 23  | 24 25 26 27 28
-                   (centered molar row collapsed for mobile)
- ─────────────── midline divider ───────────────
- 48 47 46 45 44  | 43 42 41   31 32 33  | 34 35 36 37 38
+                    view  create  edit  approve  delete  export  admin
+ Clinical            ●     ●       ●     ○        ○       ●       ○
+ Design              ●     ○       ●     ○        ○       ○       ○
+ Production          ●     ●       ●     ●        ○       ●       ○
+ Dispatch            ●     ○       ●     ○        ○       ○       ○
+ Invoicing           ●     ●       ●     ○        ○       ●       ○
+ Finance             ○     ○       ○     ○        ○       ○       ○
+ CRM                 ●     ●       ●     ○        ○       ●       ○
+ Communications     ●     ●       ●     ○        ○       ○       ○
+ Assets              ●     ●       ●     ○        ○       ●       ○
+                    [Reset to role default]   [Save]
 ```
-- Buttons use the same `getToothColor` semantic states (selected / finding / in-progress / completed / assigned).
-- Mobile: each tooth ≥28px hit-area, rows wrap into right-quadrant / left-quadrant on widths <420px (matches image-3 right card).
-- Props: `selected`, `onChange(set)`, `assignedTeeth?: Map`, `showDeciduous?`, `legend?`.
+- Top of dialog: select **role default** (auto-fills the matrix from `role_permissions`).
+- Per-cell tri-state: **inherit / grant / deny**, with badge showing the source.
+- Diff summary at bottom listing every override before save; writes one `audit_logs` entry per change.
 
-`ParameterChart` swaps `<PalmerToothPicker>` for `<PalmerToothGrid>` and keeps the per-service "For service" + "Mark as" toolbars on top.
+### B. Workflow-driven Kanban boards (one route, lane switcher)
 
-`ClinicalWorkflowPanel` keeps its existing markup; we just refactor the inline `renderToothRow` into the same `PalmerToothGrid` so both pages stay in lock-step.
+`/kanban` (existing) gets new tabs alongside Plans / Cases / Aligners:
+- **Clinical** — columns: New Findings → Plan Pending → Plan Approved → In Treatment → Completed. Cards = patient + active phase, severity dot, assigned doctor.
+- **Design** — columns: Awaiting Brief → In Design → Internal Review → Client Review → Approved → Production Ready. Cards = production job in design stages.
+- **Production** — columns: Queued → Setup → Cut/Trim → Polish → QC → Ready. Cards = production_job.
+- **Dispatch** — columns: Ready → Packed → Shipped → Delivered → Returned.
 
-#### B. Live qty sync
-In `CaseSubmission`:
-```ts
-useEffect(() => {
-  const teethByItem = new Map<string, string[]>();
-  Object.entries(toothParamMap).forEach(([t, tags]) =>
-    tags.forEach(tg => teethByItem.set(tg.itemId, [...(teethByItem.get(tg.itemId) || []), t])));
-  setItems(prev => prev.map(it => {
-    const teeth = teethByItem.get(it.id) || [];
-    return arraysEqual(teeth, it.toothSelection) ? it : { ...it, toothSelection: teeth };
-  }));
-}, [toothParamMap]);
+Implementation:
+- Each lane reads from a `kanban_view` typed config (lane id, source query, status field, allowed transitions, permission gates).
+- Drag-and-drop calls a single `applyTransition(viewId, cardId, fromCol, toCol)` helper that:
+  1. Calls `has_permission(user, module, 'edit'/'approve')` server-side.
+  2. Persists the status change.
+  3. Writes `audit_logs` + `state_change` + recipient `notifications` (already wired via `log_state_change` SECURITY DEFINER fn).
+- Cards render **relational context chips** (patient, doctor, clinic, case_request, invoice) — clicking any chip opens the existing `RelationalPreviewDrawer` so users keep flow.
+- Mobile: lane switcher collapses into a `<Select>`, columns become a horizontal snap-scroll (one column visible at a time, status dots above to indicate position).
+
+### C. Unified Action Center (`/inbox` evolves)
+
+`/inbox` becomes the single landing page for "things waiting on me":
+```text
+ ┌── Tabs ─────────────────────────────────────────────┐
+ │  All • Approvals • Comments • Mentions • Assigned   │
+ │  • Escalations • Quick Captures                     │
+ ├──────────────────────────────────────────────────────┤
+ │ ⚑ Plan #PL-204 awaiting your approval               │
+ │   Mehta · Crown 24 · Doctor Patel · 2h              │
+ │   [Open] [Approve] [Reject] [Comment ▾]             │
+ ├──────────────────────────────────────────────────────┤
+ │ ✉ New remark on Phase "Aligners – Refinement"       │
+ │ ▣ Job #PJ-58 escalated — overdue by 3 days          │
+ └──────────────────────────────────────────────────────┘
 ```
-With this in place, the existing `CaseItemEditor` effect that watches `item.toothSelection.length` already does the right thing for Crown/Bridge/Veneer/Implant (sets qty = teeth count), and Aligners stays at arch_count because its `units_follow_teeth=false`.
+- Aggregator query unions: pending plan approvals, unread mentions in `plan_remarks` / `communications`, overdue tasks, agent_alerts, quick_captures pending, production jobs assigned to me, invoices awaiting approval.
+- Inline actions invoke the same APIs the source pages use; success → row dims and animates out.
+- Permission-aware: only items the user has `view` access to appear; only items with `approve`/`edit` permissions show those buttons.
 
-Manual override: if user types qty manually after auto-sync, we set a transient `qtyLocked: true` flag on the item and skip auto-sync until the user clicks a small "↺ Sync to chart" link in the header badge.
+### D. Searchable structured context
 
-#### C. Submitted-case view parity
-Add a new **Services & Parameters** card rendered above "Additional Details":
-- One sub-card per `case_request_items` row.
-- Header: index, name, code badge, qty + unit + line total, arch chip.
-- Body: tagged teeth shown as small Palmer chips (read-only) using the same `PalmerToothGrid` in compact mode with assigned colour per param.
-- Parameter table grouped by tab (Clinical, Technical, …).
-- Notes block.
-- Attachment count.
+Two-layer approach:
 
-Admin actions block (top-right of the case detail header) gains:
-- **Edit** button → sets `isViewMode=false` so the form reopens with all current data.
-- **Adjust** dropdown → quick status changes (already there) + Edit + Re-convert (idempotent skip on already-converted).
-- All three write to `audit_logs` via `logAction` and append to `case_requests.history`.
+1. **`searchable_index`** materialised view (refreshed by trigger) covering: case_requests, case_request_items, treatment_plans, plan_sections, clinical_findings, clinical_notes, production_jobs, invoices, communications, tasks. Columns: `entity_type, entity_id, patient_id, title, body_tsv, tags[], teeth[], parameters jsonb, status, created_at, owner_ids[]`.
+2. **Global Search page** (`/search`, also opened by ⌘K hub):
+   - Free-text + filters: entity type, status, doctor, clinic, tags, teeth (multi-select using PalmerToothGrid in compact mode), date range, parameter key/value (e.g. "shade=A2").
+   - "Find similar" button on any record → seeds filters with that record's tags/teeth/params.
+   - Results render as relational cards with the same context chips used elsewhere.
+   - Saved searches per user (persisted in `user_saved_searches`).
+   - Export results (CSV/JSON) gated by `assets.export` / module-level `export` permission.
 
-#### D. Layout cleanup (no long scrolls)
-- Move the right-rail OrderSummaryRail into a sticky right column (`lg:sticky lg:top-20`) so it stays visible while scrolling.
-- Collapse "Add Services + Tooth Chart + Items list" into a single Card with three sections separated by thin dividers; chart auto-collapses on mobile with a "Show chart" toggle.
-- Submitted-case view gains tabs: **Overview / Services / Attachments / History** to keep the page short and quick to scan.
+### E. Admin export workspace (CSV + JSON, relationship-preserving)
 
-#### E. Mobile header overlap (final pass)
-- `RoleSwitcher` and `ThemeToggle` move into a single `⋯ More` `Popover` under `sm:`.
-- Email hidden under `lg:` (already `md:`).
-- Title `truncate max-w-[40vw]` on mobile.
-- Quick-search popover `w-[calc(100vw-1rem)] sm:w-80`.
+New `/admin/exports` (admin + `administer` permission only):
+- One row per dataset: CRM entities, presets, invoices, billing items, receipts, expenses, financial ledger, production jobs, dispatch shipments, communications, audit logs, patients, plans, case requests + items, assets metadata.
+- Each row offers **CSV** (flat) + **JSON** (with `_links` block listing referenced ids of related rows so a JSON pack can be re-imported) and optionally **ZIP-with-assets** (downloads file urls + manifest).
+- "Full backup" button → builds a single ZIP containing every dataset JSON + assets manifest + checksum file. Built client-side via streaming JSZip (lazy load) to avoid edge-function timeouts.
+- Every export writes `audit_logs (action='export', target_type=dataset, details=row_count)`.
 
-#### F. Audit log coverage (cross-application)
-Audit sweep — add `logAction` calls (where missing) for:
-- Case request create / update / submit / discard / restore
-- Case → project conversion
-- Phase create / status change (already partial)
-- Plan publish / approve / reject
-- Invoice draft create on plan approval
-- Tooth-tag bulk apply on case submission (single summary entry per save)
-- Admin edit of submitted case (new)
-- Status changes on case via admin actions (already partial — make consistent)
-Each entry uses the standard shape `{ action, target_type, target_id, target_name, details }` and shows up under Settings → Audit Logs.
+### F. Relational chips & navigation polish
 
-#### G. Cross-module relational nav (touch-ups)
-- From submitted-case Service sub-card → "View phase" link if already converted (uses `case_request_item_id` on phases).
-- From phase detail tooltip (added earlier) → "View source request item" deep link back.
-- From invoice line → opens parent case_request_item → opens case (already in scope, wire the missing button).
+- Every Kanban card, action-center row, search result, and existing list/table row already includes context chips (patient, doctor, invoice). We standardise the chip component (`<RelationalChip type="patient" id="…">`) so:
+  - hover → preview popover (uses existing `RelationalPreviewDrawer` logic in popover mode);
+  - click → drawer;
+  - shift-click → opens in new tab;
+  - long-press on mobile → drawer;
+  - chips are **searchable tokens** in global search (clicking a chip from results re-filters by it).
+- Case-request items render a chip per `request_type` so admins can filter the kanban / search / action-center down to a single service.
+
+### G. Mobile dental chart — quadrant-grouped layout
+
+At `< 480px` viewports `PalmerToothGrid` switches to **2×2 quadrant cards**:
+```text
+ ┌── Upper Right (Q1) ──┐  ┌── Upper Left (Q2) ──┐
+ │  18 17 16 15 14      │  │  21 22 23 24 25     │
+ │  13 12 11            │  │            26 27 28 │
+ └──────────────────────┘  └─────────────────────┘
+ ┌── Lower Right (Q4) ──┐  ┌── Lower Left (Q3) ──┐
+ │  48 47 46 45 44      │  │  31 32 33 34 35     │
+ │  43 42 41            │  │            36 37 38 │
+ └──────────────────────┘  └─────────────────────┘
+ [ Anterior all ]  [ Posterior all ]  [ Clear ]
+```
+- Each card collapsible (tap header to expand a single quadrant for finer touch targets).
+- ≥480px keeps current flat layout (no regression).
+- Used by Clinical Workflow, Case Request, and any future module — single source.
+
+### H. Audit log & notification coverage sweep
+
+Every new mutation goes through one helper (`mutateWithAudit`) that:
+1. Performs the write,
+2. Writes `audit_logs` with `module/action`,
+3. Calls `notifyRecipients(entity, event)` to push to subscribed users + Action Center.
+
+We retro-fit this helper to: permission overrides save, kanban transitions, action-center inline approvals, search-result bulk actions, exports, and bulk assignments.
 
 ---
 
 ### Implementation batches
 
-**Batch 1 — Shared flat tooth grid**
-- New `src/components/PalmerToothGrid.tsx` matching Clinical layout (image-3).
-- Refactor `ClinicalWorkflowPanel.renderToothRow` to use it.
-- Swap `PalmerToothPicker` for `PalmerToothGrid` inside `ParameterChart`.
-- Keep `PalmerToothPicker` for legacy ToothChartSelector (used in Quick Capture etc.) — no breakage.
+**Batch 1 — Permission schema + backwards-compat seeder + `usePermissions`**
+DB: `permissions`, `role_permissions`, `user_permission_overrides`, `has_permission()`, seed rows mirroring `App.tsx` defaults. Hook + `<Can>` guard. `ProtectedRoute.requirePermission`. No UI exposure yet.
 
-**Batch 2 — Live qty sync**
-- Add `toothParamMap → items.toothSelection` reflector effect in `CaseSubmission`.
-- Add manual-edit lock + "↺ Sync" button in `CaseItemEditor` header.
+**Batch 2 — Permission Matrix UI in Team Management**
+Per-user dialog with role-default loader, tri-state cells, diff summary, audit logging. Bulk apply preset templates.
 
-**Batch 3 — Submitted-case parity**
-- Load `case_request_items` for the case in view-mode.
-- New `<SubmittedItemsCard items={…} />` rendering Services & Parameters.
-- Admin **Edit** button toggles `isViewMode=false`.
-- Tabs: Overview / Services / Attachments / History.
+**Batch 3 — Action Center (`/inbox` rebuild)**
+Aggregated query, tabbed view, inline actions, permission gating, mobile layout.
 
-**Batch 4 — Layout + mobile polish**
-- Sticky right-rail.
-- Header `⋯ More` popover for sub-`sm:` viewports.
-- Submitted-case tabbed layout.
+**Batch 4 — Workflow Kanban lanes (Clinical, Design, Production, Dispatch)**
+Lane config registry, mobile snap-scroll, transition helper with permission + audit + notifications, relational chips.
 
-**Batch 5 — Audit + relational nav sweep**
-- Add missing `logAction` calls across CaseSubmission, Plan publish/approve, Phase status, Invoice draft creation, Status changes.
-- Add "View phase" / "View source item" reciprocal links.
+**Batch 5 — Searchable index + Global Search page**
+Materialised view + triggers, `/search` UI with filters and "find similar", saved searches, permission-scoped results.
 
-### Risks
+**Batch 6 — Admin export workspace + ZIP backup**
+`/admin/exports` page, per-dataset CSV/JSON/ZIP, audit logging on each export, full-backup builder.
+
+**Batch 7 — Mobile chart quadrants + chip standardisation polish**
+PalmerToothGrid responsive variant, `<RelationalChip>` consolidation, hover/long-press preview, kanban + search integration.
+
+**Batch 8 — Audit/notification sweep + verification pass**
+Wrap remaining mutations in `mutateWithAudit`. Verify permission paths via impersonation. Smoke test on 390px + 1366px.
+
+### Risks & mitigations
 | Risk | Mitigation |
 |---|---|
-| Refactoring Clinical chart could break tooltips | Keep its tooltip rendering inline as a `slot` prop on the new grid; behavior unchanged |
-| Reflecting tooth tags into items array could cause autosave thrash | `arraysEqual` guard skips no-op updates |
-| Manual qty edit gets overridden by sync | `qtyLocked` flag persists until user clicks "↺ Sync" |
-| Submitted-case items not present for old cases (pre-`case_request_items`) | Fallback reader shows a small "Legacy case — open in editor to view" hint with the Edit button |
+| RLS regressions if `has_permission` mis-seeded | Seeder is additive only; legacy role-based RLS stays in place; new policies use `OR has_permission(...)` |
+| Performance of aggregated Action Center query | Single `RPC action_center_feed(_user)` returning JSON; cursor-paginated; cached for 30 s |
+| Search MV refresh cost | Per-table `AFTER INSERT/UPDATE` trigger updates row only for the changed entity; no full refresh |
+| Export ZIP browser memory limits | Stream via JSZip + FileSystem-Access API where supported, fallback to per-dataset downloads |
+| Permission matrix overwhelming admins | Templates ("Clinic-only viewer", "Lab production lead", "Accounts read-only") with one-click apply |
+| Mobile quadrant change confusing existing users | Toggle in user profile preferences "Compact/Quadrant chart on mobile" — default Quadrant only on `<480px` |
 
 ### Verification
-- Open a new Case Request → add Crown → tag 4 teeth on flat grid → header badge shows `qty 4` and right-rail line jumps to `4 × rate` immediately.
-- Add Aligners → tag teeth on chart → qty stays at arch_count (1 or 2) regardless of tag count.
-- Switch active service Crown→Aligners on chart → only Aligners' tags shown; "Show other services" reveals Crown's faded.
-- Submit case → open Submitted Cases → click case → see Services & Parameters card with each item's teeth, parameters, notes, qty/rate/total. Admin sees Edit button; clicking flips to editor with all data preserved.
-- Mobile 390px: header has no overlap, `⋯ More` opens role/theme; chart fits without horizontal scroll; right-rail collapses to bottom-sheet trigger.
-- After conversion, Phase tile tooltip lists tagged teeth + params; "View source item" deep-link opens the case scrolled to that service.
-- Audit Logs page shows entries for create / submit / status change / edit / convert / plan publish / invoice creation.
+- New user → assign role "doctor" → matrix auto-loads doctor defaults → grant `invoicing.view` → user can now open Billing list (formerly redirected). Audit log records grant.
+- `/inbox` shows 5 cards: 1 plan-approval, 2 mentions, 1 escalation, 1 quick capture. Approve plan inline → notification sent to author, audit logged, card disappears.
+- `/kanban?lane=production` opens 6-column board for production role; designer sees only design-related columns; admin sees all four lanes via tabs.
+- `/search?text=A2&teeth=14,15` returns case_request_items with shade A2 on those teeth, plus matching plans, production jobs, and a "Find similar" button on each.
+- `/admin/exports` → click "Full backup" → ZIP downloads containing every dataset JSON + asset manifest. Audit log shows the export with row counts.
+- Mobile 390px: chart shows 4 quadrant cards, each tappable; existing flat layout still renders ≥480px.
+- Existing plans/cases/aligners kanbans + Audit Logs page work unchanged.
 
