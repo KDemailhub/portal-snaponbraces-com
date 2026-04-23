@@ -376,10 +376,18 @@ Deno.serve(async (req) => {
   if (runIf(11)) {
     const s: Scenario = { name: "11 — Consent signed", steps: [] };
     scenarios.push(s);
-    const { data: tpl } = await admin.from("consent_templates")
+    let { data: tpl } = await admin.from("consent_templates")
       .select("id").eq("is_active", true).limit(1).maybeSingle();
     if (!tpl) {
-      s.steps.push({ label: "find template", status: "skip", detail: "no active consent template" });
+      // Seed a minimal active template for this run.
+      const { data: newTpl } = await admin.from("consent_templates").insert({
+        name: `${PREFIX}_Template`, body_html: "<p>E2E consent</p>", is_active: true,
+      }).select("id").single();
+      tpl = newTpl;
+      if (tpl) cleanup.push(async () => { await admin.from("consent_templates").delete().eq("id", tpl!.id); });
+    }
+    if (!tpl) {
+      s.steps.push({ label: "find/seed template", status: "fail", detail: "could not seed consent_templates" });
     } else {
       const { data: c } = await admin.from("patient_consents").insert({
         patient_id: patientId, template_id: tpl.id, status: "draft",
@@ -397,15 +405,16 @@ Deno.serve(async (req) => {
   if (runIf(12)) {
     const s: Scenario = { name: "12 — Shipment created → delivered", steps: [] };
     scenarios.push(s);
-    const { data: sh, error: she } = await admin.from("shipments" as any).insert({
-      patient_id: patientId, status: "created", created_by: providerId,
+    const { data: sh, error: she } = await admin.from("shipments").insert({
+      job_ids: [], status: "in_transit", courier_name: "E2E_Courier",
+      tracking_number: `${PREFIX}_TRK`, created_by: providerId,
     } as any).select("id").single();
     if (she || !sh) {
-      s.steps.push({ label: "create shipment", status: "skip", detail: she?.message || "no shipments table" });
+      s.steps.push({ label: "create shipment", status: "fail", detail: she?.message || "insert failed" });
     } else {
-      cleanup.push(async () => { await admin.from("shipments" as any).delete().eq("id", (sh as any).id); });
+      cleanup.push(async () => { await admin.from("shipments").delete().eq("id", (sh as any).id); });
       await assertEvent(s, "Shipment created", "shipment.created", (sh as any).id);
-      await admin.from("shipments" as any).update({ status: "delivered", delivered_at: new Date().toISOString() }).eq("id", (sh as any).id);
+      await admin.from("shipments").update({ status: "delivered", delivery_date: new Date().toISOString().slice(0, 10) }).eq("id", (sh as any).id);
       await assertEvent(s, "Shipment delivered", "shipment.delivered", (sh as any).id);
       await assertReactions(s, "Delivered reactions", "shipment.delivered", (sh as any).id);
     }
