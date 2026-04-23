@@ -121,8 +121,7 @@ export default function Header({ title, children, leftActions }: HeaderProps) {
             variant="ghost"
             size="icon"
             onClick={() => navigate(`/help?ctx=${encodeURIComponent(location.pathname)}`)}
-            title="Help (Shift + /)"
-            className="hidden sm:inline-flex"
+            title="Help & manual (Shift + /)"
           >
             <HelpCircle className="w-4 h-4" />
           </Button>
