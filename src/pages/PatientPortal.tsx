@@ -13,6 +13,7 @@ import { useNotifications } from '@/hooks/useNotifications';
 import { toast } from 'sonner';
 import { format, differenceInMinutes, addDays } from 'date-fns';
 import { sendNotification } from '@/lib/notifications';
+import { SignedImage } from '@/components/SignedImage';
 
 // Heavy widget — only mount when user opens its tab.
 const PatientAlignersTab = lazy(() => import('@/components/aligner/PatientAlignersTab'));

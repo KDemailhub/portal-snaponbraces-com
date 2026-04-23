@@ -19,6 +19,7 @@ import {
 import { format } from 'date-fns';
 import { toast } from 'sonner';
 import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
+import { SignedImage } from '@/components/SignedImage';
 
 interface AssetRow {
   id: string;
