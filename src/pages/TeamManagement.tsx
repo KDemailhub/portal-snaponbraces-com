@@ -1,3 +1,4 @@
+import BackButton from '@/components/BackButton';
 import { useEffect, useState } from 'react';
 import { formatDate } from '@/lib/utils';
 import { useNavigate } from 'react-router-dom';

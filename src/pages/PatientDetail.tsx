@@ -1,3 +1,4 @@
+import BackButton from '@/components/BackButton';
 import { useEffect, useState, lazy, Suspense } from 'react';
 import { useRealtimePatient } from '@/hooks/useRealtimePatient';
 import { Skeleton } from '@/components/ui/skeleton';
