@@ -1,106 +1,176 @@
 
 
-# Help icon, Resources rebrand, navigation consistency & app sweep
+# Visual polish, signup gating, charts, badges, audit wiring & admin handbook
 
-A focused, multi-part pass. Grouped by area; each item is small and surgical so the app stays stable and fast.
+A focused, multi-part pass. Each item is small and surgical so the app stays stable, fast, and secure.
 
-## 1. Help icon — always reachable
+---
 
-**Problem:** The header `?` is hidden when a page doesn't render `<Header />` (e.g. `CommandHub`, `CaseGraph`, full-screen pages), so users can't find it.
+## 1. Module-aware colour scheme (subtle, classier)
 
-**Fix:** Move the help trigger into the always-on `FloatingDock` (already shown on every authenticated page).
+**Today:** one teal-cyan brand drives every module. Status colours exist but no module gets a "home" hue.
 
-- Add a small `?` button to `FloatingDock`, stacked **below** the Command Center sparkle button (bottom-right column). Same circular style.
-- Clicking it opens `<VisualGuidePane>` with `currentRoute = location.pathname` for module-aware filtering.
-- Keep the existing header `?` in `Header.tsx` (works on pages that use it) — no duplicate when both visible because dock is the canonical entry.
-- Hidden on the same auth/kiosk/share routes the dock already excludes.
+**Change (additive only — does NOT touch existing tokens):** add per-module accent CSS variables in `src/index.css` (light + dark):
 
-## 2. Rename "Ask the Brain" → "Resources" + smarter answers
+```text
+--mod-clinical:    teal     (current brand)
+--mod-billing:     forest green
+--mod-production:  warm amber
+--mod-dispatch:    violet
+--mod-crm:         blue
+--mod-admin:       slate
+--mod-resources:   rose
+```
 
-**Files:** `BrainQueryWidget.tsx`, `intent-chips.ts`, `CommandCenter.tsx`, `CommandHub.tsx` greeting copy, `Dashboard.tsx` blurb, `intent-registry.ts` (keep intent key `brain_query` internally — only labels change).
+Wired through:
+- `Sidebar.tsx`: section header label + low-opacity divider in module hue.
+- `Layout.tsx`: a 2px coloured strip at the top of the page driven by a tiny `useModuleAccent()` hook reading `location.pathname`.
+- `Header.tsx` quick-nav: route-group icon picks matching tint.
 
-- Strip the user-facing line *"grounded — no hallucinations"*. Replace with a clean header: **"Resources"** + small subtitle *"Search your uploaded knowledge & navigate."*
-- All chip labels currently saying "Ask the Brain" → **"Resources"**.
-- Widget upgrades:
-  1. **Dual-mode answer.** On submit, run two lookups in parallel:
-     - `kb-query` edge fn (existing RAG over `kb_chunks`).
-     - Local `matchCatalogue(query)` from `nav-catalogue.ts` to suggest *navigation hits* (modules, patient tabs, actions, reports).
-  2. **Result panel** shows two sections when present:
-     - **Answer from your knowledge** (RAG result + citations as chips that open the source doc via signed URL).
-     - **Jump to** — clickable nav suggestions (e.g. "Open Billing", "View Inventory") routing through `resolveRoute`.
-  3. When the KB is empty AND no nav hits → friendly message: *"No matching content yet. Try a different word, or ask an admin to add resources."* (Admin still sees the `/agent/ingest` link.)
-  4. Tokenisation already done in `kb-query` — no schema change. Word indexing on ingest already happens via `kb_chunks`.
+**Status colour standardisation (one legend everywhere):**
+- draft / pending → muted
+- in_progress / scheduled → `--info` blue
+- done / paid / approved / completed → `--success` green
+- overdue / blocked / rejected → `--destructive` red
+- warning / sla_at_risk / partially_paid → `--warning` amber
 
-- **No new AI calls** beyond the existing `kb-query` (which itself calls Lovable AI Gateway only when chunks match). Speed unaffected.
+Sweep + replace any rogue raw colour classes (`bg-yellow-500`, etc.) with semantic tokens.
 
-## 3. Consistent "Back" navigation everywhere
+---
 
-**Problem:** Some pages (notably the relational graph from the main page) only offer Home, not Back; others use `navigate(-1)`; others use `navigate('/')`. Inconsistent on mobile especially.
+## 2. Clinical execution dashboard (charting upgrade)
 
-**Fix:** Standardise via a tiny shared component.
+New tab on `PatientDetail.tsx`, lazy-loaded:
+- **Stage timeline:** plan → finalised → consent → procedure → invoice → ship; status-coloured per legend; click a node jumps to source.
+- **Aligner adherence chart** (recharts): planned vs confirmed dates per stage; overdue stages glow red.
+- **IPR / movement summary** — reuses existing `LinearIPRDiagram` + `ToothMovementChart` in a 2-up layout.
+- **SLA gauge** for the active production job.
+- **Findings severity heatmap** by tooth (colour-coded `PalmerToothGrid`).
 
-- New `src/components/BackButton.tsx`: renders an `ArrowLeft` icon-button that uses `navigate(-1)` when history exists (`window.history.length > 1`), else falls back to a configurable `fallback` route (default `/`). Includes `aria-label="Back"`.
-- Audit & swap in these pages currently missing a Back affordance or using inconsistent patterns:
-  - `CaseGraph.tsx` — already uses `navigate(-1)`; replace with `<BackButton />` for consistency.
-  - `CommandHub.tsx` — add `<BackButton fallback="/" />` in top-left when `history.length > 1` (so users opened from a deep link still get Home).
-  - `PatientDetail.tsx`, `TeamManagement.tsx`, `PlanEditor.tsx`, `ProcedureExecution.tsx`, `Settings.tsx`, `AdminVisualGuides.tsx`, `AgentIngest.tsx`, `Inventory.tsx`, `Billing.tsx`, `BillingList.tsx`, `Inbox.tsx`, `Notifications.tsx`, `Analytics.tsx`, `AuditLogs.tsx`, `AdminExports.tsx`, `AdminArchives.tsx`, `Profile.tsx` — replace ad-hoc back arrows with `<BackButton />`.
-- Mobile-specific: ensure the Back button is visible (not collapsed under "More") on every page header.
+Read-only, reuses existing hooks (`useClinicalData`, `useRealtimePatient`). No new tables.
 
-## 4. "Build Report" — keep, clarify, link
+---
 
-**What it does today:** `ReportBuilderWidget` runs a schema-locked, allowlisted query against any whitelisted table (invoices, expenses, receipts, patients, cases, production_jobs, etc.), supports filters/date range/aggregates, renders a table, and exports CSV. Optionally accepts a natural-language question that calls `classify-intent` in `report_mode` to produce a safe spec.
+## 3. Signup gate — admin-controlled
 
-**Improvements:**
-- Rename label everywhere from "Build Report" → **"Reports"** (chip + widget header). Subtitle: *"Pick an entity or ask a question (e.g. 'revenue by clinic last quarter'). Read-only, exportable."*
-- Add a **"Save as preset"** button → stores the current `ReportSpec` in a new `report_presets` table (admin/own scoping), surfaced in a `Select` for one-click reuse.
-- Add **chart toggle** (table / bar / line) using existing `recharts` already in bundle.
-- Add **"Open full page"** link → routes to `/finance` (already in `INTENT_ROUTES`) preserving the current spec via URL param.
+**Today:** `Auth.tsx` exposes the Sign Up tab to anyone. **Yes — signup is currently active.**
 
-> *Migration:* `report_presets(id, name, owner_id, spec jsonb, is_shared, created_at)` with RLS: owner read/write own; admins read/write all; `is_shared=true` readable by authenticated.
+**Fix (re-uses `app_feature_flags`, no new schema):**
+- Seed flag `signups_enabled` (default chosen below).
+- `Auth.tsx`: hide Sign Up tab when flag is false. Show: *"Account creation is by invitation only. Contact your administrator."*
+- `useAuth.signUp` re-checks the flag server-side and throws if disabled.
+- Admin toggle in `Settings → Admin` via existing `FeatureFlagsCard`.
+- Belt-and-braces Postgres trigger on `auth.users` insert: when flag is off, only allow inserts where the email already exists in `profiles` (the `create-user` edge function uses service role and bypasses).
 
-## 5. Application-wide sweep (focused, low-risk)
+---
 
-Performed as a single scripted audit pass. Each finding fixed only if low-risk and within scope; risky ones logged in a follow-up note for your approval.
+## 4. Auth emails on your verified domain
 
-**Wiring & relational integrity**
-- Verify every list page (`Billing`, `BillingList`, `ExpensesList`, `ReceiptsList`, `SubmittedCases`, `Inventory`, `Inbox`, `Notifications`, `AuditLogs`, `GlobalAssets`) has an `<ExportMenu />` and a `<BackButton />`.
-- Confirm relational badges (`RelationalChip`) open `RelationalPreviewDrawer` on Billing/Receipts/Expenses/Production lists; add where missing on Inventory and Notifications.
-- Ensure `ProtectedRoute` wraps every `/admin/*` route; admin-only pages currently relying on in-page redirects (`AdminVisualGuides`, `AgentIngest`) get hardened.
+**Today:** transactional notifications already send via `notify.portal.snaponbraces.in`. But Supabase **auth** emails (signup confirm, password reset, magic link, invite, email change, reauth) still use default unbranded templates.
 
-**Redundancy / cleanup**
-- Delete `src/pages/CommandCenter.tsx` once `command_hub` flag is on by default (kept as fallback today). Or keep but remove the duplicate "Ask the Brain" code now superseded by the Resources widget.
-- Consolidate three near-identical "back arrow" snippets into the new `<BackButton />`.
-- Remove the dead `INTENT_ROUTES.brain_query: '/agent/ingest'` redirect for non-admins (gated route already; just hide from chip when not admin).
+**When you link the domain in Cloud → Emails I will:**
+- Scaffold the six branded auth email templates: brand teal on white, DM Sans / Space Grotesk, Snap-on logo from `public/`.
+- Deploy `auth-email-hook` so Supabase Auth routes through your domain.
+- Result: every auth email — including the `create-user` admin invitation — arrives branded from your domain.
 
-**Performance**
-- Verify all heavy widgets use `lazy()` (spot-check `BrainQueryWidget`, `ReportBuilderWidget` — already lazy). No change needed.
-- `Header.tsx` quick-nav fetches 50 patients + 30 requests on every open — switch to `useQuery` with `staleTime: 60_000` to avoid re-fetch.
-- `useAssetUrl` cache TTL is fine; no change.
+This step is gated on you completing the domain link in Cloud → Emails. The moment that's done I'll run scaffold + deploy in the same pass.
 
-**Security**
-- Run the security linter post-migration.
-- Confirm `visual_guides` RLS denies anonymous; `report_presets` RLS scoped to owner/admin/shared.
-- Confirm no client-side admin checks bypass: `isAdmin` always paired with server-side RLS.
-- Storage prefix `visual-guides/` under `case-files` bucket — ensure signed URLs only (already using `getAssetUrl`).
+---
 
-**Bugs spotted to fix in this pass**
-- `BrainQueryWidget` doesn't show citation links — the widget receives them but discards. Wire citations into the new Resources panel.
-- Mobile Header "More" popover hides Sign-out on small screens but the dedicated mobile sign-out exists in `MoreDrawer` only when navigating via BottomNav — duplicate UX. Keep the Header popover; remove duplicate from `MoreDrawer`.
+## 5. Activity / Notification / Message badges across navigation
 
-## What I'm NOT doing in this pass (out of scope, listed for transparency)
-- Deep refactors of state management, routing topology, or module re-orgs.
-- New AI providers, embeddings/pgvector swap (already noted as M2.5).
-- Redesign of dashboards or the Command Hub layout.
-- Changing the public-share / kiosk surfaces (security-sensitive).
+**Today's gaps:** Sidebar badges only on Quick Capture + Cases. Notifications, Messages, Inbox-All, Submitted Cases have no nav badge. Bottom nav shows only a generic dot for messages.
 
-## One question before I implement
+**Fix — single shared badge contract:**
+New `useNavCounts()` hook (one combined Supabase channel, 60s `staleTime`) returning:
+```
+{ messagesUnread, notificationsUnread, capturesPending, casesPending, inboxAllUnread }
+```
 
-I have one ambiguity to resolve so I don't over- or under-deliver on item **5 (app-wide sweep)**:
+Wired into:
+- **Sidebar:** badges on Notifications (red), Messages (red), Inbox All admin (amber), Submitted Cases (amber). Colour matches the status legend.
+- **BottomNav:** numeric counts on Messages, Alerts, Cases.
+- **Header bell:** sources from same hook so totals never disagree.
 
-**How aggressive should the sweep be?**
-- **(A) Conservative — apply only the named fixes above.** Fastest, zero behavioural surprises.
-- **(B) Conservative + audit report.** Apply named fixes, plus generate a written audit (no code changes) of every other inconsistency / risk found, for you to approve next round.
-- **(C) Aggressive — apply named fixes AND auto-fix anything safe found during the sweep** (extra `<BackButton />` insertions, missing RLS policies, dead code, slow re-renders). Riskier but most thorough.
+One channel, one cache → fewer subscriptions than today.
 
-If you don't reply, I'll default to **(B)** — apply the explicit fixes and hand you a clear audit list.
+---
+
+## 6. Event-wiring sweep — every action goes to logs + notifications
+
+I'll grep every mutation site (`supabase.from(...).insert/update/delete`) and confirm each meaningful state change calls **`logAction()`** (audit), **`sendNotification()`** (fan-out), or **`logStateChange()`** RPC (pause/cancel/void/reassign).
+
+**Known gaps to close:**
+- Inventory adjust/restock — no audit row.
+- Asset delete/restore in `GlobalAssets.tsx` — sometimes silent.
+- Aligner schedule adjust/backtrack/fast-track — RPC writes edit_history but skips notifications.
+- Permission overrides change in `PermissionMatrixDialog` — no audit.
+- Consent generation/signing — has notification, missing audit row for HIPAA.
+- Tag-preset CRUD in Settings — no audit.
+
+Each: 1-2 lines added, no schema changes.
+
+---
+
+## 7. Admin/Superadmin Handbook PDF
+
+Generated server-side via the `/mnt/documents/` artifact pipeline so it's always current.
+
+**Contents (~25-35 pages):** cover & version → module map with role matrix → functionality catalogue per module (clinical, cases, production, billing, communication, CRM, admin) → state-machine diagrams → live RBAC matrix sourced from `role_permissions` → notification catalogue → security model (RLS helpers, signup gate, impersonation, share-token TTL) → relational data-flow diagrams → appendix (shortcuts, signed-URL TTL, file limits).
+
+Delivered as `/mnt/documents/snaponbraces-admin-handbook.pdf` plus a one-click "Download admin handbook" button on `/settings` (admin only) that triggers a build edge function.
+
+---
+
+## 8. Other ideas (small, high-leverage; pick any)
+
+- **Saved views** on every list page (Billing, Cases, Production) — admin-shareable filter presets. Generalise `report_presets` → `view_presets`.
+- **Pinned items** — pin up to 5 patients/cases/invoices to top sidebar strip (extends `useRecentlyViewed`).
+- **Read-receipts** on internal messages — column exists, surface a tiny double-tick.
+- **Idle session lock** — auto re-auth after N minutes (configurable via flag).
+- **Bulk re-assign** in Team admin — move all patients/cases owned by user A → user B in one transaction.
+- **Module-coloured Command Palette result rows** matching §1.
+
+---
+
+## 9. Safety, performance, no-regression contract
+
+- All new colour tokens additive; old classNames keep working.
+- Signup-gate trigger uses `SECURITY DEFINER`; service-role bypass for `create-user` ensures admins can never lock themselves out.
+- `useNavCounts` is a single channel + memoised — net reduction in subscriptions.
+- New chart tab is `React.lazy`-loaded.
+- Handbook PDF generated on demand — zero client-bundle impact.
+- Run security linter after the migration; verify RLS for new flag rows.
+
+---
+
+## What I'm NOT doing
+Not changing the brand teal primary or any existing semantic token. Not rebuilding dashboards or routing. Not touching public-share / kiosk surfaces. Not adding third-party email providers. Not changing AI provider for resources / kb-query.
+
+---
+
+## Two questions before I implement
+
+**Q1. Signup gate default state?**
+- (A) **OFF — invite-only immediately** (recommended). Sign Up tab hidden; only admins create users.
+- (B) **OFF + grace whitelist.** OFF, but emails already in CRM (existing doctors/clinics/labs) can self-register once.
+- (C) **ON — keep open for now**, just add the toggle to flip later.
+
+**Q2. Module colour intensity?**
+- (A) **Subtle** — section labels + 2px top strip only (recommended; classier).
+- (B) **Medium** — labels, top strip, sidebar icon tint, page-heading underline.
+- (C) **Bold** — full module-coloured headers and active-nav backgrounds.
+
+**Q3. Admin handbook delivery?**
+- (A) **In-app one-click download** in Settings (recommended).
+- (B) **Pre-built PDF v1** I generate and hand you now.
+- (C) **Both** — v1 now AND wire the in-app button.
+
+**Q4. Clinical chart scope** (multi-select OK)?
+- Stage timeline + SLA gauge
+- Aligner adherence chart
+- Findings severity tooth heatmap
+- All of the above (recommended)
+
+If you reply with letters/numbers (e.g. "A, A, C, all") I'll proceed in the next pass. Default if you don't pick: **A / A / A / All**, and the auth-email scaffold runs the moment you finish linking the domain in Cloud → Emails.
 
