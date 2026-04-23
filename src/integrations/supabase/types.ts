@@ -3201,6 +3201,33 @@ export type Database = {
         Args: { _limit?: number; _user_id: string }
         Returns: Json
       }
+      claim_pending_events: {
+        Args: { _limit?: number }
+        Returns: {
+          actor_id: string | null
+          actor_type: string
+          aggregate_id: string
+          aggregate_type: string
+          attempts: number
+          caused_by_event_id: string | null
+          depth: number
+          event_type: string
+          id: string
+          last_error: string | null
+          next_attempt_at: string | null
+          occurred_at: string
+          patient_id: string | null
+          payload: Json
+          processed_at: string | null
+          status: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "domain_events"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       dashboard_counts: { Args: never; Returns: Json }
       delete_email: {
         Args: { message_id: number; queue_name: string }
