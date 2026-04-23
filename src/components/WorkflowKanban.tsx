@@ -34,6 +34,9 @@ interface Card {
   arch?: string | null;
   job_type?: string | null;
   expected_ship_date?: string | null;
+  due_date?: string | null;
+  plan_name?: string | null;
+  phase_name?: string | null;
   finding_description?: string | null;
   severity?: string | null;
   raw: any;
@@ -61,16 +64,28 @@ export default function WorkflowKanban({ lane, search }: Props) {
       if (lane.table === 'production_jobs') {
         const { data: jobs } = await supabase
           .from('production_jobs')
-          .select('id, display_id, current_stage, status, patient_id, job_type, arch, expected_ship_date, created_at')
+          .select('id, display_id, current_stage, status, patient_id, job_type, arch, expected_ship_date, due_date, treatment_plan_id, phase_id, created_at')
           .eq('is_deleted', false)
           .neq('status', 'cancelled')
           .order('created_at', { ascending: false })
           .limit(200);
         const ids = Array.from(new Set((jobs || []).map((j: any) => j.patient_id).filter(Boolean)));
-        const { data: pats } = ids.length
-          ? await supabase.from('patients').select('id, patient_name, doctor_name').in('id', ids)
-          : { data: [] as any[] };
+        const planIds = Array.from(new Set((jobs || []).map((j: any) => j.treatment_plan_id).filter(Boolean)));
+        const phaseIds = Array.from(new Set((jobs || []).map((j: any) => j.phase_id).filter(Boolean)));
+        const [{ data: pats }, { data: plans }, { data: phases }] = await Promise.all([
+          ids.length
+            ? supabase.from('patients').select('id, patient_name, doctor_name').in('id', ids)
+            : Promise.resolve({ data: [] as any[] }),
+          planIds.length
+            ? supabase.from('treatment_plans').select('id, plan_name').in('id', planIds)
+            : Promise.resolve({ data: [] as any[] }),
+          phaseIds.length
+            ? supabase.from('phases').select('id, phase_name').in('id', phaseIds)
+            : Promise.resolve({ data: [] as any[] }),
+        ]);
         const pmap = new Map((pats || []).map((p: any) => [p.id, p]));
+        const planMap = new Map((plans || []).map((p: any) => [p.id, p.plan_name]));
+        const phaseMap = new Map((phases || []).map((p: any) => [p.id, p.phase_name]));
         if (cancelled) return;
         setCards((jobs || []).map((j: any) => ({
           id: j.id,
@@ -82,6 +97,9 @@ export default function WorkflowKanban({ lane, search }: Props) {
           arch: j.arch,
           job_type: j.job_type,
           expected_ship_date: j.expected_ship_date,
+          due_date: j.due_date,
+          plan_name: planMap.get(j.treatment_plan_id) || null,
+          phase_name: phaseMap.get(j.phase_id) || null,
           raw: j,
         })));
       } else {
@@ -219,6 +237,12 @@ export default function WorkflowKanban({ lane, search }: Props) {
                               <div className="flex flex-wrap gap-1">
                                 {c.job_type && <Badge variant="outline" className="text-[9px]">{c.job_type}</Badge>}
                                 {c.arch && <Badge variant="outline" className="text-[9px] uppercase">{c.arch}</Badge>}
+                                {c.phase_name && (
+                                  <Badge variant="outline" className="text-[9px] border-primary/40 text-primary">Phase: {c.phase_name}</Badge>
+                                )}
+                                {c.plan_name && (
+                                  <Badge variant="outline" className="text-[9px] border-blue-500/40 text-blue-600 dark:text-blue-400">Plan: {c.plan_name}</Badge>
+                                )}
                                 {c.severity && (
                                   <Badge
                                     variant="outline"
@@ -237,9 +261,9 @@ export default function WorkflowKanban({ lane, search }: Props) {
                                     <Stethoscope className="w-3 h-3" />{c.doctor_name}
                                   </span>
                                 )}
-                                {c.expected_ship_date && (
+                                {(c.due_date || c.expected_ship_date) && (
                                   <span className="flex items-center gap-1">
-                                    <Calendar className="w-3 h-3" />{formatDate(c.expected_ship_date)}
+                                    <Calendar className="w-3 h-3" />{formatDate((c.due_date || c.expected_ship_date)!)}
                                   </span>
                                 )}
                               </div>

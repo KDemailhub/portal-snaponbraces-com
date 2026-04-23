@@ -48,6 +48,7 @@ import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 import { IPRData, ToothMovementData } from '@/lib/csv-parser';
 import { AssigneeOption, formatAssigneeLabel, loadAssignableProfiles } from '@/lib/assignee-options';
 import { recordRecentView } from '@/hooks/useRecentlyViewed';
+import ProductionStatusStrip from '@/components/ProductionStatusStrip';
 
 interface Phase {
   id: string;
@@ -1008,6 +1009,7 @@ export default function PatientDetail() {
                                       </Badge>
                                     </div>
                                   )}
+                                  <ProductionStatusStrip planId={plan.id} />
                                 </div>
                                 <div className="flex gap-1 shrink-0 flex-wrap">
                                   {/* Approve/Reject for non-admin users on published/ongoing plans */}
