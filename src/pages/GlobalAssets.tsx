@@ -462,7 +462,7 @@ export default function GlobalAssets() {
                     </div>
                   )}
                   {asset.file_type.startsWith('image') ? (
-                    <img src={asset.file_url} alt={asset.original_name || ''} className="w-full h-full object-cover" />
+                    <SignedImage src={asset.file_url} alt={asset.original_name || ''} className="w-full h-full object-cover" />
                   ) : asset.file_type.startsWith('video') ? (
                     <Film className="w-10 h-10 text-muted-foreground" />
                   ) : (
@@ -543,7 +543,7 @@ export default function GlobalAssets() {
                       size: asset.file_size || 0,
                     })}>
                     {asset.file_type.startsWith('image') ? (
-                      <img src={asset.file_url} alt="" className="w-full h-full object-cover rounded" />
+                      <SignedImage src={asset.file_url} alt="" className="w-full h-full object-cover rounded" />
                     ) : asset.file_type.startsWith('video') ? (
                       <Film className="w-4 h-4 text-muted-foreground" />
                     ) : (

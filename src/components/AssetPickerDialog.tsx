@@ -214,7 +214,7 @@ export default function AssetPickerDialog({ open, onClose, onSelect, multiSelect
                   )}
                   <div className="h-24 bg-muted/30 flex items-center justify-center">
                     {asset.file_type.startsWith('image') ? (
-                      <img src={asset.file_url} alt={asset.original_name} className="w-full h-full object-cover" />
+                      <SignedImage src={asset.file_url} alt={asset.original_name} className="w-full h-full object-cover" />
                     ) : (
                       getIcon(asset.file_type)
                     )}
@@ -242,7 +242,7 @@ export default function AssetPickerDialog({ open, onClose, onSelect, multiSelect
                   <Checkbox checked={selectedIds.has(asset.id)} className="pointer-events-none" />
                   <div className="w-8 h-8 bg-muted/30 rounded flex items-center justify-center shrink-0">
                     {asset.file_type.startsWith('image') ? (
-                      <img src={asset.file_url} alt="" className="w-full h-full object-cover rounded" />
+                      <SignedImage src={asset.file_url} alt="" className="w-full h-full object-cover rounded" />
                     ) : getIcon(asset.file_type)}
                   </div>
                   <div className="flex-1 min-w-0">
