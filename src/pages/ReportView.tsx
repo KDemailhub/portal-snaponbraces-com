@@ -15,7 +15,8 @@ import SnaponLogo from '@/components/SnaponLogo';
 import FeasibilityCard from '@/components/FeasibilityCard';
 import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 import HipaaShareAdvisory from '@/components/HipaaShareAdvisory';
-import ShareLinkRevokedNotice from '@/components/ShareLinkRevokedNotice';
+import UnpublishedNotice from '@/components/UnpublishedNotice';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 
 interface PatientInfo { patient_name: string; patient_id_label: string | null; }
 interface PlanData { plan_name: string; plan_date: string | null; notes: string | null; }
@@ -90,9 +91,14 @@ export default function ReportView() {
     ...(remarks.length > 0 ? [{ id: 'remarks', label: 'Remarks' }] : []),
   ];
 
+  useDocumentTitle(
+    planData ? `${planData.plan_name} · Snap-on Braces` : 'Snap-on Braces — Treatment Report',
+    'Secure clinical treatment report shared by Snap-on Braces.',
+  );
+
   if (loading) return <div className="min-h-screen flex items-center justify-center bg-background"><div className="animate-pulse text-muted-foreground">Loading report...</div></div>;
-  if (revoked) return <ShareLinkRevokedNotice />;
-  if (error || !planData) return <div className="min-h-screen flex items-center justify-center bg-background"><Card className="max-w-md"><CardContent className="p-8 text-center"><p className="text-muted-foreground">{error || 'Report not found.'}</p></CardContent></Card></div>;
+  if (revoked) return <UnpublishedNotice />;
+  if (error || !planData) return <UnpublishedNotice />;
 
   const renderFeasibilityField = (label: string, value: string | undefined, highlight?: boolean) => {
     if (!value) return null;
