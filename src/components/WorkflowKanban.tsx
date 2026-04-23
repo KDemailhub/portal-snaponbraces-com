@@ -34,6 +34,9 @@ interface Card {
   arch?: string | null;
   job_type?: string | null;
   expected_ship_date?: string | null;
+  due_date?: string | null;
+  plan_name?: string | null;
+  phase_name?: string | null;
   finding_description?: string | null;
   severity?: string | null;
   raw: any;
