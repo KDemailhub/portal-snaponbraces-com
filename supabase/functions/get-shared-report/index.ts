@@ -191,6 +191,11 @@ Deno.serve(async (req) => {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
+      if (!isTokenLive(plan)) {
+        return new Response(JSON.stringify({ ok: false, error: "This share link is no longer active.", revoked: true }), {
+          status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
 
       // Resolve patient info through phases → patients
       let patientInfo: { patient_name: string; patient_id_label: string | null } | null = null;
