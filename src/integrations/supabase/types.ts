@@ -2894,6 +2894,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      admin_handbook_snapshot: { Args: never; Returns: Json }
       analytics_summary: { Args: { _range_days?: number }; Returns: Json }
       can_access_job: {
         Args: { _job_id: string; _user_id: string }

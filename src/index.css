@@ -56,6 +56,15 @@
     --ipr-low: 152 60% 40%;
     --ipr-medium: 38 92% 50%;
     --ipr-high: 0 72% 51%;
+
+    /* Module accents — subtle home-hue per functional area (light) */
+    --mod-clinical: 187 65% 38%;
+    --mod-billing: 142 55% 38%;
+    --mod-production: 25 85% 50%;
+    --mod-dispatch: 265 55% 55%;
+    --mod-crm: 210 70% 50%;
+    --mod-admin: 215 14% 38%;
+    --mod-resources: 330 65% 52%;
   }
 
   .dark {
@@ -95,6 +104,15 @@
     --sidebar-accent-foreground: 187 65% 60%;
     --sidebar-border: 200 15% 15%;
     --sidebar-ring: 187 65% 45%;
+
+    /* Module accents — dark variant */
+    --mod-clinical: 187 65% 50%;
+    --mod-billing: 142 55% 50%;
+    --mod-production: 25 90% 58%;
+    --mod-dispatch: 265 60% 65%;
+    --mod-crm: 210 75% 60%;
+    --mod-admin: 215 14% 60%;
+    --mod-resources: 330 70% 62%;
   }
 }
 

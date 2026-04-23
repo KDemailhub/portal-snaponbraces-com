@@ -1,0 +1,108 @@
+/**
+ * useNavCounts — single shared badge contract for the whole app.
+ * One supabase channel, 60s react-query cache. Sourced by Sidebar, BottomNav,
+ * and (for parity) any other nav surface that needs counts.
+ *
+ * Returns:
+ *  - messagesUnread     — communications addressed to me, not yet read
+ *  - notificationsUnread — derived from <NotificationsProvider> (already shared)
+ *  - capturesPending     — quick-captures pending triage (re-uses existing hook)
+ *  - casesPending        — case_requests with status='pending'
+ *  - inboxAllUnread      — admin-only: total pending+unhandled across requests
+ */
+import { useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/hooks/useAuth';
+import { useNotifications } from '@/hooks/useNotifications';
+import { usePendingCaptureCount } from '@/hooks/useQuickCaptures';
+import { useRole } from '@/hooks/useRole';
+
+export interface NavCounts {
+  messagesUnread: number;
+  notificationsUnread: number;
+  capturesPending: number;
+  casesPending: number;
+  inboxAllUnread: number;
+}
+
+export function useNavCounts(): NavCounts {
+  const { user } = useAuth();
+  const { unreadCount: notificationsUnread } = useNotifications();
+  const { data: capturesPending = 0 } = usePendingCaptureCount();
+  const { isAdmin } = useRole();
+  const qc = useQueryClient();
+
+  const { data: casesPending = 0 } = useQuery({
+    queryKey: ['nav-counts', 'cases-pending'],
+    enabled: !!user,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { count } = await supabase
+        .from('case_requests')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'pending')
+        .eq('is_deleted', false);
+      return count || 0;
+    },
+  });
+
+  const { data: messagesUnread = 0 } = useQuery({
+    queryKey: ['nav-counts', 'messages-unread', user?.id],
+    enabled: !!user,
+    staleTime: 60_000,
+    queryFn: async () => {
+      if (!user) return 0;
+      // Direct messages where this user is in recipient_ids and not the sender
+      const { data } = await supabase
+        .from('communications')
+        .select('id, recipient_ids, sender_id, created_at')
+        .neq('sender_id', user.id)
+        .order('created_at', { ascending: false })
+        .limit(200);
+      if (!data) return 0;
+      return data.filter((c: any) => {
+        const r = Array.isArray(c.recipient_ids) ? c.recipient_ids : [];
+        return r.includes(user.id);
+      }).length;
+    },
+  });
+
+  const { data: inboxAllUnread = 0 } = useQuery({
+    queryKey: ['nav-counts', 'inbox-all'],
+    enabled: !!user && isAdmin,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { count } = await supabase
+        .from('case_requests')
+        .select('id', { count: 'exact', head: true })
+        .in('status', ['pending', 'in_review'])
+        .eq('is_deleted', false);
+      return count || 0;
+    },
+  });
+
+  // Single combined channel — invalidates the related queries on writes
+  useEffect(() => {
+    if (!user) return;
+    const channel = supabase
+      .channel(`nav-counts-${user.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'case_requests' }, () => {
+        qc.invalidateQueries({ queryKey: ['nav-counts', 'cases-pending'] });
+        qc.invalidateQueries({ queryKey: ['nav-counts', 'inbox-all'] });
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'communications' }, () => {
+        qc.invalidateQueries({ queryKey: ['nav-counts', 'messages-unread', user.id] });
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [user, qc]);
+
+  return {
+    messagesUnread,
+    notificationsUnread,
+    capturesPending,
+    casesPending,
+    inboxAllUnread,
+  };
+}

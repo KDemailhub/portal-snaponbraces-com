@@ -35,6 +35,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signUp = async (email: string, password: string, displayName?: string) => {
+    // Server-side gate re-check: refuse early if signups are disabled, so the user gets
+    // a friendly message instead of a generic auth.users trigger error.
+    try {
+      const { data: flag } = await supabase
+        .from('app_feature_flags')
+        .select('enabled')
+        .eq('name', 'signups_enabled')
+        .maybeSingle();
+      if (flag && flag.enabled === false) {
+        return { error: { message: 'Sign-up is disabled. Contact your administrator to be invited.' } };
+      }
+    } catch {
+      // If the flag check fails (offline/network), fall through — the auth.users trigger
+      // is the authoritative server-side gate and will block disallowed signups anyway.
+    }
+
     const { error } = await supabase.auth.signUp({
       email,
       password,
