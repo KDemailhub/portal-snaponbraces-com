@@ -103,7 +103,7 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
             {isImage && (
               <>
                 <img
-                  src={file.url}
+                  src={displayUrl}
                   alt={file.name}
                   className="max-h-[70vh] object-contain transition-transform duration-200"
                   style={{ transform: `scale(${zoom}) rotate(${rotation}deg)` }}
@@ -127,17 +127,17 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
             )}
 
             {isPdf && (
-              <iframe src={file.url} className="w-full h-[70vh] border-0 rounded-lg" title={file.name} />
+              <iframe src={displayUrl} className="w-full h-[70vh] border-0 rounded-lg" title={file.name} />
             )}
 
             {isVideo && (
-              <video controls src={file.url} className="w-full max-h-[60vh] rounded-lg" />
+              <video controls src={displayUrl} className="w-full max-h-[60vh] rounded-lg" />
             )}
 
             {isAudio && (
               <div className="flex flex-col items-center gap-4">
                 <Music className="h-16 w-16 text-muted-foreground" />
-                <audio controls src={file.url} className="w-full max-w-md" />
+                <audio controls src={displayUrl} className="w-full max-w-md" />
               </div>
             )}
 
@@ -146,7 +146,7 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
                 <Box className="h-16 w-16 text-muted-foreground" />
                 <p className="font-medium">3D File — STL format</p>
                 <p className="text-sm text-muted-foreground">Cannot preview in browser</p>
-                <Button onClick={() => window.open(file.url, '_blank')}>
+                <Button onClick={() => window.open(displayUrl, '_blank')}>
                   <ExternalLink className="h-4 w-4 mr-2" /> Open in New Tab
                 </Button>
               </div>
@@ -157,7 +157,7 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
                 <FileText className="h-16 w-16 text-muted-foreground" />
                 <p className="font-medium">{file.name}</p>
                 <p className="text-sm text-muted-foreground">{formatFileSize(file.size)} · {file.type}</p>
-                <Button onClick={() => window.open(file.url)}>
+                <Button onClick={() => window.open(displayUrl)}>
                   <Download className="h-4 w-4 mr-2" /> Download File
                 </Button>
               </div>
@@ -252,16 +252,16 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
             )}
 
             <div className="border-t pt-3 space-y-2">
-              <Button variant="outline" size="sm" className="w-full justify-start text-xs" onClick={() => window.open(file.url)}>
+              <Button variant="outline" size="sm" className="w-full justify-start text-xs" onClick={() => window.open(displayUrl)}>
                 <Download className="h-3 w-3 mr-2" /> Download
               </Button>
               <Button variant="outline" size="sm" className="w-full justify-start text-xs" onClick={() => {
-                navigator.clipboard.writeText(file.url);
+                navigator.clipboard.writeText(displayUrl);
                 toast.success('Link copied');
               }}>
                 <Link2 className="h-3 w-3 mr-2" /> Copy Link
               </Button>
-              <Button variant="outline" size="sm" className="w-full justify-start text-xs" onClick={() => window.open(file.url, '_blank')}>
+              <Button variant="outline" size="sm" className="w-full justify-start text-xs" onClick={() => window.open(displayUrl, '_blank')}>
                 <ExternalLink className="h-3 w-3 mr-2" /> Open in New Tab
               </Button>
             </div>
