@@ -789,7 +789,7 @@ export default function CaseSubmission() {
     return (
       <div className="min-h-screen bg-background">
         <Header title="Case Detail" leftActions={
-          <Button variant="ghost" size="icon" onClick={() => navigate('/submitted-cases')}><ArrowLeft className="w-4 h-4" /></Button>
+          <BackButton fallback="/submitted-cases" />
         } />
         <main className="container mx-auto px-4 py-6 max-w-3xl space-y-4">
           {/* Status + Actions Header */}
@@ -1076,7 +1076,7 @@ export default function CaseSubmission() {
       <Header
         title={id ? 'Edit Case Request' : 'New Case Request'}
         leftActions={
-          <Button variant="ghost" size="icon" onClick={() => navigate('/submitted-cases')}><ArrowLeft className="w-4 h-4" /></Button>
+          <BackButton fallback="/submitted-cases" />
         }
       >
         {!isViewMode && (
