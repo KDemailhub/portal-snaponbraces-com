@@ -1,11 +1,17 @@
 /**
  * usePermissions — data-driven RBAC reader.
  *
- * Loads the resolved set of (module, action) tuples for the effective user
- * exactly once per session and exposes a `can(module, action)` helper plus
- * the raw `Set<string>` so guards stay cheap.
+ * Loads the resolved set of permission keys for the effective user once per
+ * session and exposes a `can(module, action, resource?)` helper.
  *
- * The effective set = role_permissions(role) ∪ overrides(grant=true) − overrides(grant=false).
+ * Keys are stored in three flavours so client-side checks mirror the SQL
+ * `has_permission(_user, _module, _action, _resource)` precedence:
+ *   - `${module}.${action}`                — module-wide grant
+ *   - `${module}.${action}.${resource}`     — resource-specific grant
+ *   - `!${module}.${action}.${resource}`    — resource-specific deny
+ *   - `!${module}.${action}`                — module-wide deny
+ *
+ * Precedence on read: resource deny > module deny > resource grant > module grant.
  * Admin always returns true (server `has_permission` mirrors this).
  */
 import { createContext, useContext, useEffect, useMemo, useState, useCallback, ReactNode } from 'react';
@@ -24,10 +30,10 @@ export type PermAction =
 
 interface PermissionsState {
   loading: boolean;
-  /** Set of "module.action" strings effectively granted to the user. */
+  /** Set of resolved permission keys (see file header for format). */
   set: Set<string>;
-  /** Convenience predicate. Admin always returns true. */
-  can: (module: PermModule, action: PermAction) => boolean;
+  /** Convenience predicate. Admin always returns true. Optional resource for sub-module checks. */
+  can: (module: PermModule, action: PermAction, resource?: string) => boolean;
   refresh: () => Promise<void>;
 }
 
@@ -37,6 +43,8 @@ const PermissionsContext = createContext<PermissionsState>({
   can: () => false,
   refresh: async () => {},
 });
+
+interface PermRow { id: string; module: string; action: string; resource: string | null }
 
 export function PermissionsProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
@@ -63,7 +71,7 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
 
     setLoading(true);
     const [permsRes, roleRes, overrideRes] = await Promise.all([
-      supabase.from('permissions').select('id, module, action'),
+      supabase.from('permissions').select('id, module, action, resource'),
       supabase.from('role_permissions').select('permission_id').eq('role', role),
       supabase
         .from('user_permission_overrides')
@@ -71,8 +79,12 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
         .eq('user_id', effectiveUserId),
     ]);
 
-    const allPerms = (permsRes.data || []) as Array<{ id: string; module: string; action: string }>;
-    const idToKey = new Map(allPerms.map((p) => [p.id, `${p.module}.${p.action}`]));
+    const allPerms = (permsRes.data || []) as PermRow[];
+    const idToKey = new Map<string, string>();
+    for (const p of allPerms) {
+      const key = p.resource ? `${p.module}.${p.action}.${p.resource}` : `${p.module}.${p.action}`;
+      idToKey.set(p.id, key);
+    }
 
     const next = new Set<string>();
     for (const r of (roleRes.data || []) as Array<{ permission_id: string }>) {
@@ -82,8 +94,14 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
     for (const o of (overrideRes.data || []) as Array<{ permission_id: string; granted: boolean }>) {
       const k = idToKey.get(o.permission_id);
       if (!k) continue;
-      if (o.granted) next.add(k);
-      else next.delete(k);
+      if (o.granted) {
+        next.add(k);
+        next.delete(`!${k}`);
+      } else {
+        // store deny marker; also remove any positive grant at the same key
+        next.add(`!${k}`);
+        next.delete(k);
+      }
     }
     setSet(next);
     setLoading(false);
@@ -94,9 +112,11 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
     load();
   }, [bootstrapLoading, load]);
 
-  // Realtime: refresh on override or role-permission changes
+  // Realtime: refresh on override or role-permission changes.
+  // Narrowed to this user's overrides; role_permissions is rate-limited (≤1/60s).
   useEffect(() => {
     if (!effectiveUserId) return;
+    let lastRoleRefresh = 0;
     const ch = supabase
       .channel(`perms-${effectiveUserId}`)
       .on(
@@ -107,16 +127,34 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'role_permissions' },
-        () => load()
+        () => {
+          const now = Date.now();
+          if (now - lastRoleRefresh < 60_000) return;
+          lastRoleRefresh = now;
+          load();
+        }
       )
       .subscribe();
     return () => { supabase.removeChannel(ch); };
   }, [effectiveUserId, load]);
 
   const can = useCallback(
-    (module: PermModule, action: PermAction) => {
+    (module: PermModule, action: PermAction, resource?: string) => {
       if (set.has('*')) return true;
-      return set.has(`${module}.${action}`);
+      const moduleKey = `${module}.${action}`;
+      if (resource) {
+        const resourceKey = `${moduleKey}.${resource}`;
+        // 1. resource deny
+        if (set.has(`!${resourceKey}`)) return false;
+        // 2. module deny
+        if (set.has(`!${moduleKey}`)) return false;
+        // 3. resource grant
+        if (set.has(resourceKey)) return true;
+        // 4. module grant
+        return set.has(moduleKey);
+      }
+      if (set.has(`!${moduleKey}`)) return false;
+      return set.has(moduleKey);
     },
     [set]
   );

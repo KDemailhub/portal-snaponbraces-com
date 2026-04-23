@@ -5,6 +5,10 @@
  * `role_permissions`, and any pre-existing overrides from
  * `user_permission_overrides`. Renders a tri-state matrix (Inherit / Grant /
  * Deny) and writes the diff back, with one audit_logs entry per change.
+ *
+ * Cells whose (module, action) declares sub-resources in
+ * `src/lib/permission-resources.ts` get an inline expander so admins can
+ * grant/deny each resource individually. Resource deny wins over module grant.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
@@ -14,13 +18,15 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { toast } from 'sonner';
 import { logAction } from '@/lib/audit';
-import { Check, Minus, X, RotateCcw, Loader2 } from 'lucide-react';
+import { Check, Minus, X, RotateCcw, Loader2, ChevronDown, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { AppRole } from '@/hooks/useRole';
+import { getResourcesFor, hasResources } from '@/lib/permission-resources';
+import type { PermModule, PermAction } from '@/hooks/usePermissions';
 
 type Tri = 'inherit' | 'grant' | 'deny';
 
-interface Perm { id: string; module: string; action: string }
+interface Perm { id: string; module: string; action: string; resource: string | null }
 interface Override { permission_id: string; granted: boolean }
 
 interface Props {
@@ -68,9 +74,10 @@ export default function PermissionMatrixDialog({ open, onOpenChange, userId, use
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [perms, setPerms] = useState<Perm[]>([]);
-  const [roleDefaults, setRoleDefaults] = useState<Set<string>>(new Set()); // permission_id
-  const [overrides, setOverrides] = useState<Map<string, boolean>>(new Map()); // permission_id -> granted
+  const [roleDefaults, setRoleDefaults] = useState<Set<string>>(new Set());
+  const [overrides, setOverrides] = useState<Map<string, boolean>>(new Map());
   const [original, setOriginal] = useState<Map<string, boolean>>(new Map());
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (!open) return;
@@ -81,7 +88,7 @@ export default function PermissionMatrixDialog({ open, onOpenChange, userId, use
   const load = async () => {
     setLoading(true);
     const [permsRes, roleRes, ovRes] = await Promise.all([
-      supabase.from('permissions').select('id, module, action'),
+      supabase.from('permissions').select('id, module, action, resource'),
       supabase.from('role_permissions').select('permission_id').eq('role', userRole),
       supabase.from('user_permission_overrides').select('permission_id, granted').eq('user_id', userId),
     ]);
@@ -91,12 +98,21 @@ export default function PermissionMatrixDialog({ open, onOpenChange, userId, use
     for (const o of (ovRes.data || []) as Override[]) ovMap.set(o.permission_id, o.granted);
     setOverrides(new Map(ovMap));
     setOriginal(new Map(ovMap));
+    setExpanded(new Set());
     setLoading(false);
   };
 
-  const byMA = useMemo(() => {
+  /** Lookup module-wide permission row by (m,a). resource IS NULL. */
+  const moduleByMA = useMemo(() => {
     const m = new Map<string, Perm>();
-    for (const p of perms) m.set(`${p.module}.${p.action}`, p);
+    for (const p of perms) if (!p.resource) m.set(`${p.module}.${p.action}`, p);
+    return m;
+  }, [perms]);
+
+  /** Lookup resource permission row by (m,a,resource). */
+  const resourceByMAR = useMemo(() => {
+    const m = new Map<string, Perm>();
+    for (const p of perms) if (p.resource) m.set(`${p.module}.${p.action}.${p.resource}`, p);
     return m;
   }, [perms]);
 
@@ -108,10 +124,16 @@ export default function PermissionMatrixDialog({ open, onOpenChange, userId, use
   const cycle = (permId: string) => {
     const s = currentState(permId);
     const next = new Map(overrides);
-    if (s === 'inherit') next.set(permId, true); // grant
-    else if (s === 'grant') next.set(permId, false); // deny
-    else next.delete(permId); // back to inherit
+    if (s === 'inherit') next.set(permId, true);
+    else if (s === 'grant') next.set(permId, false);
+    else next.delete(permId);
     setOverrides(next);
+  };
+
+  const toggleExpand = (key: string) => {
+    const next = new Set(expanded);
+    if (next.has(key)) next.delete(key); else next.add(key);
+    setExpanded(next);
   };
 
   const resetToRoleDefault = () => {
@@ -122,15 +144,38 @@ export default function PermissionMatrixDialog({ open, onOpenChange, userId, use
   const applyTemplate = (tpl: typeof TEMPLATES[number]) => {
     const next = new Map(overrides);
     for (const [m, a] of tpl.grants) {
-      const p = byMA.get(`${m}.${a}`);
+      const p = moduleByMA.get(`${m}.${a}`);
       if (p) next.set(p.id, true);
     }
     for (const [m, a] of tpl.denies || []) {
-      const p = byMA.get(`${m}.${a}`);
+      const p = moduleByMA.get(`${m}.${a}`);
       if (p) next.set(p.id, false);
     }
     setOverrides(next);
     toast.info(`Applied template "${tpl.name}" — review diff and Save.`);
+  };
+
+  /** Ensure a resource permission row exists; lazy-create on first toggle. */
+  const ensureResourcePermId = async (module: string, action: string, resource: string): Promise<string | null> => {
+    const existing = resourceByMAR.get(`${module}.${action}.${resource}`);
+    if (existing) return existing.id;
+    const { data, error } = await supabase
+      .from('permissions')
+      .insert({ module, action, resource })
+      .select('id, module, action, resource')
+      .single();
+    if (error || !data) {
+      console.error('Failed to create resource permission row', error);
+      toast.error('Could not register resource permission');
+      return null;
+    }
+    setPerms((prev) => [...prev, data as Perm]);
+    return data.id;
+  };
+
+  const cycleResource = async (module: string, action: string, resource: string) => {
+    const id = await ensureResourcePermId(module, action, resource);
+    if (id) cycle(id);
   };
 
   const diff = useMemo(() => {
@@ -141,7 +186,8 @@ export default function PermissionMatrixDialog({ open, onOpenChange, userId, use
       const after: Tri = overrides.has(id) ? (overrides.get(id) ? 'grant' : 'deny') : 'inherit';
       if (before !== after) {
         const p = perms.find((pp) => pp.id === id);
-        changes.push({ permId: id, key: p ? `${p.module}.${p.action}` : id, from: before, to: after });
+        const key = p ? (p.resource ? `${p.module}.${p.action}.${p.resource}` : `${p.module}.${p.action}`) : id;
+        changes.push({ permId: id, key, from: before, to: after });
       }
     }
     return changes;
@@ -154,14 +200,9 @@ export default function PermissionMatrixDialog({ open, onOpenChange, userId, use
     }
     setSaving(true);
     try {
-      // Upserts (grant/deny) and deletes (back to inherit)
       const upserts = diff
         .filter((d) => d.to !== 'inherit')
-        .map((d) => ({
-          user_id: userId,
-          permission_id: d.permId,
-          granted: d.to === 'grant',
-        }));
+        .map((d) => ({ user_id: userId, permission_id: d.permId, granted: d.to === 'grant' }));
       const deletes = diff.filter((d) => d.to === 'inherit').map((d) => d.permId);
 
       if (upserts.length > 0) {
@@ -179,7 +220,6 @@ export default function PermissionMatrixDialog({ open, onOpenChange, userId, use
         if (error) throw error;
       }
 
-      // Audit: one combined entry summarising the change set + per-permission detail
       await logAction({
         action: 'Permissions Updated',
         target_type: 'user',
@@ -212,11 +252,10 @@ export default function PermissionMatrixDialog({ open, onOpenChange, userId, use
           <DialogDescription>
             Role default: <Badge variant="outline" className="capitalize">{userRole}</Badge>
             {' '}— click any cell to cycle <em>Inherit → Grant → Deny → Inherit</em>.
-            Overrides win over the role default.
+            Cells with a <ChevronRight className="inline h-3 w-3 -mt-0.5" /> chevron expand to per-resource controls.
           </DialogDescription>
         </DialogHeader>
 
-        {/* Templates + reset */}
         <div className="flex flex-wrap items-center gap-2 border-b pb-3">
           <span className="text-xs font-medium text-muted-foreground mr-1">Templates:</span>
           {TEMPLATES.map((t) => (
@@ -245,48 +284,109 @@ export default function PermissionMatrixDialog({ open, onOpenChange, userId, use
                 </tr>
               </thead>
               <tbody>
-                {MODULE_ORDER.map((m) => (
-                  <tr key={m} className="border-b hover:bg-muted/30">
-                    <td className="p-2 font-medium capitalize">{m}</td>
-                    {ACTION_ORDER.map((a) => {
-                      const perm = byMA.get(`${m}.${a}`);
-                      if (!perm) return <td key={a} className="p-2 text-center text-muted-foreground/30">—</td>;
-                      const tri = currentState(perm.id);
-                      const inheritsGranted = roleDefaults.has(perm.id);
-                      return (
-                        <td key={a} className="p-1 text-center">
-                          <button
-                            type="button"
-                            onClick={() => cycle(perm.id)}
-                            className={cn(
-                              'inline-flex h-7 w-7 items-center justify-center rounded-md border transition-colors',
-                              tri === 'grant' && 'bg-primary text-primary-foreground border-primary',
-                              tri === 'deny' && 'bg-destructive text-destructive-foreground border-destructive',
-                              tri === 'inherit' && (inheritsGranted
-                                ? 'bg-muted/60 text-foreground border-muted-foreground/30'
-                                : 'bg-background text-muted-foreground/40 border-dashed border-muted-foreground/30')
-                            )}
-                            title={
-                              tri === 'inherit'
-                                ? `Inherit from role (${inheritsGranted ? 'granted' : 'denied'})`
-                                : tri === 'grant' ? 'Explicitly granted' : 'Explicitly denied'
-                            }
-                          >
-                            {tri === 'grant' && <Check className="h-3.5 w-3.5" />}
-                            {tri === 'deny' && <X className="h-3.5 w-3.5" />}
-                            {tri === 'inherit' && (inheritsGranted ? <Check className="h-3 w-3 opacity-60" /> : <Minus className="h-3 w-3 opacity-50" />)}
-                          </button>
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
+                {MODULE_ORDER.map((m) => {
+                  const expandedActions = ACTION_ORDER.filter((a) =>
+                    expanded.has(`${m}.${a}`) && hasResources(m as PermModule, a as PermAction)
+                  );
+                  return (
+                    <>
+                      <tr key={m} className="border-b hover:bg-muted/30">
+                        <td className="p-2 font-medium capitalize">{m}</td>
+                        {ACTION_ORDER.map((a) => {
+                          const perm = moduleByMA.get(`${m}.${a}`);
+                          if (!perm) return <td key={a} className="p-2 text-center text-muted-foreground/30">—</td>;
+                          const tri = currentState(perm.id);
+                          const inheritsGranted = roleDefaults.has(perm.id);
+                          const drillable = hasResources(m as PermModule, a as PermAction);
+                          const isExpanded = expanded.has(`${m}.${a}`);
+                          return (
+                            <td key={a} className="p-1 text-center">
+                              <div className="inline-flex items-center gap-0.5">
+                                <button
+                                  type="button"
+                                  onClick={() => cycle(perm.id)}
+                                  className={cn(
+                                    'inline-flex h-7 w-7 items-center justify-center rounded-md border transition-colors',
+                                    tri === 'grant' && 'bg-primary text-primary-foreground border-primary',
+                                    tri === 'deny' && 'bg-destructive text-destructive-foreground border-destructive',
+                                    tri === 'inherit' && (inheritsGranted
+                                      ? 'bg-muted/60 text-foreground border-muted-foreground/30'
+                                      : 'bg-background text-muted-foreground/40 border-dashed border-muted-foreground/30')
+                                  )}
+                                  title={
+                                    tri === 'inherit'
+                                      ? `Inherit from role (${inheritsGranted ? 'granted' : 'denied'})`
+                                      : tri === 'grant' ? 'Explicitly granted' : 'Explicitly denied'
+                                  }
+                                >
+                                  {tri === 'grant' && <Check className="h-3.5 w-3.5" />}
+                                  {tri === 'deny' && <X className="h-3.5 w-3.5" />}
+                                  {tri === 'inherit' && (inheritsGranted ? <Check className="h-3 w-3 opacity-60" /> : <Minus className="h-3 w-3 opacity-50" />)}
+                                </button>
+                                {drillable && (
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleExpand(`${m}.${a}`)}
+                                    className="inline-flex h-7 w-4 items-center justify-center text-muted-foreground hover:text-foreground"
+                                    title="Drill into resources"
+                                  >
+                                    {isExpanded ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                      {expandedActions.map((a) => {
+                        const resources = getResourcesFor(m as PermModule, a as PermAction);
+                        return (
+                          <tr key={`${m}.${a}.resources`} className="bg-muted/20 border-b">
+                            <td className="p-2 pl-6 text-[11px] text-muted-foreground italic">
+                              {m}.{a} resources
+                            </td>
+                            <td colSpan={ACTION_ORDER.length} className="p-2">
+                              <div className="flex flex-wrap gap-2">
+                                {resources.map((r) => {
+                                  const existing = resourceByMAR.get(`${m}.${a}.${r.key}`);
+                                  const tri: Tri = existing ? currentState(existing.id) : 'inherit';
+                                  return (
+                                    <button
+                                      key={r.key}
+                                      type="button"
+                                      onClick={() => cycleResource(m, a, r.key)}
+                                      className={cn(
+                                        'inline-flex items-center gap-1.5 px-2 py-1 rounded-md border text-[11px] transition-colors',
+                                        tri === 'grant' && 'bg-primary/10 border-primary text-primary',
+                                        tri === 'deny' && 'bg-destructive/10 border-destructive text-destructive',
+                                        tri === 'inherit' && 'bg-background border-dashed border-muted-foreground/30 text-muted-foreground'
+                                      )}
+                                      title={
+                                        tri === 'inherit' ? 'Inherits from module rule'
+                                          : tri === 'grant' ? 'Resource explicitly granted'
+                                          : 'Resource explicitly denied (overrides module grant)'
+                                      }
+                                    >
+                                      {tri === 'grant' && <Check className="h-3 w-3" />}
+                                      {tri === 'deny' && <X className="h-3 w-3" />}
+                                      {tri === 'inherit' && <Minus className="h-3 w-3 opacity-50" />}
+                                      {r.label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </>
+                  );
+                })}
               </tbody>
             </table>
           </ScrollArea>
         )}
 
-        {/* Diff summary */}
         {diff.length > 0 && (
           <div className="border-t pt-3 max-h-32 overflow-auto rounded-md bg-muted/30 px-3 py-2 text-xs space-y-1">
             <div className="font-medium">Pending changes ({diff.length}):</div>
