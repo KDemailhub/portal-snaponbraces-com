@@ -49,6 +49,7 @@ import { IPRData, ToothMovementData } from '@/lib/csv-parser';
 import { AssigneeOption, formatAssigneeLabel, loadAssignableProfiles } from '@/lib/assignee-options';
 import { recordRecentView } from '@/hooks/useRecentlyViewed';
 import ProductionStatusStrip from '@/components/ProductionStatusStrip';
+const LifecycleTimeline = lazy(() => import('@/components/LifecycleTimeline'));
 
 interface Phase {
   id: string;
