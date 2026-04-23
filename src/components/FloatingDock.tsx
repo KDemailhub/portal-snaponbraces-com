@@ -33,7 +33,7 @@ export default function FloatingDock() {
   const [helpOpen, setHelpOpen] = useState(false);
   const { data: count = 0 } = usePendingCaptureCount();
 
-  const hidden = !user || HIDDEN_PREFIXES.some(
+  const hidden = !user || isPatient || HIDDEN_PREFIXES.some(
     (p) => pathname === p || pathname.startsWith(p + '/') || pathname.startsWith(p),
   );
   if (hidden) return null;

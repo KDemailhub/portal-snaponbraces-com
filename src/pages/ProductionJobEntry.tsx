@@ -28,16 +28,12 @@ const PRIORITIES = ['normal', 'rush', 'urgent'];
 const MATERIALS = ['PET-G', 'Zendura', 'Essix ACE', 'Duran', 'Biolon', 'Other'];
 
 const STAGE_LABELS: Record<string, string> = {
-  scan_received: 'Scan Received',
-  design: 'Design',
-  design_approval: 'Design Approval',
-  printing: 'Printing',
-  thermoforming: 'Thermoforming',
-  trimming: 'Trimming',
+  queued: 'Queued',
+  in_progress: 'In Progress',
   qc: 'Quality Check',
-  packing: 'Packing',
   ready_dispatch: 'Ready for Dispatch',
   dispatched: 'Dispatched',
+  delivered: 'Delivered',
 };
 
 export default function ProductionJobEntry() {
