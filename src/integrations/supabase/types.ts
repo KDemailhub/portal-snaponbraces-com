@@ -3233,6 +3233,10 @@ export type Database = {
         Args: { message_id: number; queue_name: string }
         Returns: boolean
       }
+      emit_capacity_overload: {
+        Args: { p_threshold?: number }
+        Returns: number
+      }
       emit_event: {
         Args: {
           _aggregate_id: string
@@ -3244,6 +3248,7 @@ export type Database = {
         }
         Returns: string
       }
+      emit_overdue_invoices: { Args: never; Returns: number }
       enqueue_email: {
         Args: { payload: Json; queue_name: string }
         Returns: number
