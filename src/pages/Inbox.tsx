@@ -1,11 +1,10 @@
 /**
- * Inbox — per-user list of pending Quick Captures with triage actions.
- * Filters: status (pending/attached/archived), label, has-media, has-teeth.
- * Bulk select → attach the same destination.
+ * Inbox — combined Action Center + per-user Quick Capture triage.
+ * Default tab is the Action Center (approvals, mentions, escalations).
  */
-import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Inbox as InboxIcon, Filter } from 'lucide-react';
+import { useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, Inbox as InboxIcon, Filter, Bell } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
@@ -14,10 +13,15 @@ import { useQuickCaptures, type QuickCapture } from '@/hooks/useQuickCaptures';
 import CaptureCard from '@/components/quick-capture/CaptureCard';
 import AttachToDialog from '@/components/quick-capture/AttachToDialog';
 import { useRole } from '@/hooks/useRole';
+import ActionCenterPanel from '@/components/ActionCenterPanel';
+import { useMemo } from 'react';
 
 export default function Inbox() {
   const navigate = useNavigate();
   const { isAdmin } = useRole();
+  const [searchParams] = useSearchParams();
+  const initialView = searchParams.get('view') === 'captures' ? 'captures' : 'actions';
+  const [view, setView] = useState<'actions' | 'captures'>(initialView);
   const [tab, setTab] = useState<'pending' | 'attached' | 'archived'>('pending');
   const [labelFilter, setLabelFilter] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
