@@ -359,10 +359,10 @@ export default function Sidebar({ onClose }: SidebarProps) {
                   onClick={() => { setRequestsPaneOpen(false); onClose?.(); }}
                   className="flex items-center gap-2 p-2 rounded-md hover:bg-muted text-xs">
                   <div className={`w-2 h-2 rounded-full shrink-0 ${
-                    req.status === 'pending' ? 'bg-orange-500' :
-                    req.status === 'accepted' ? 'bg-green-500' :
+                    req.status === 'pending' ? 'bg-warning' :
+                    req.status === 'accepted' ? 'bg-success' :
                     req.status === 'completed' ? 'bg-primary' :
-                    req.status === 'in_progress' ? 'bg-blue-500' :
+                    req.status === 'in_progress' ? 'bg-info' :
                     'bg-muted-foreground'
                   }`} />
                   <div className="flex-1 min-w-0">

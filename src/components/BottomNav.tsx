@@ -1,13 +1,11 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { LayoutGrid, FolderOpen, PlusCircle, MessageSquare, Menu, CalendarDays, Factory, Bell, User, Users } from 'lucide-react';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
-import { useNotifications } from '@/hooks/useNotifications';
+import { useNavCounts } from '@/hooks/useNavCounts';
 import { useIsMobile } from '@/hooks/use-mobile';
 import MoreDrawer from './MoreDrawer';
 
@@ -61,8 +59,7 @@ function BottomNavMobile() {
   const location = useLocation();
   const { user } = useAuth();
   const { isPatient, isReceptionist, isProduction } = useRole();
-  const [pendingCount, setPendingCount] = useState(0);
-  const { unreadCount } = useNotifications();
+  const { casesPending, notificationsUnread, messagesUnread } = useNavCounts();
   const [newSheetOpen, setNewSheetOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
 
@@ -73,25 +70,7 @@ function BottomNavMobile() {
     return defaultTabs;
   }, [isPatient, isReceptionist, isProduction]);
 
-  useEffect(() => {
-    if (!user) return;
-    let cancelled = false;
-    const fetchPending = async () => {
-      const { count } = await supabase.from('case_requests').select('*', { count: 'exact', head: true })
-        .eq('status', 'pending').eq('is_deleted', false);
-      if (!cancelled) setPendingCount(count || 0);
-    };
-    fetchPending();
-
-    const channel = supabase
-      .channel(`bottomnav-cases-${user.id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'case_requests' }, fetchPending)
-      .subscribe();
-    const interval = setInterval(fetchPending, 120_000);
-    return () => { cancelled = true; clearInterval(interval); supabase.removeChannel(channel); };
-  }, [user]);
-
-  const activeTab = tabs.find(t => t.route && location.pathname === t.route)?.id || 
+  const activeTab = tabs.find(t => t.route && location.pathname === t.route)?.id ||
     (location.pathname.startsWith('/patient') || location.pathname.startsWith('/plan') ? 'home' : '');
 
   const handleTab = (tab: TabDef) => {
@@ -104,6 +83,13 @@ function BottomNavMobile() {
     }
   };
 
+  const badgeFor = (id: string): number => {
+    if (id === 'cases') return casesPending;
+    if (id === 'messages') return messagesUnread;
+    if (id === 'notifications') return notificationsUnread;
+    return 0;
+  };
+
   return (
     <>
       <nav className="fixed bottom-0 left-0 right-0 z-50 md:hidden bg-background border-t h-14 pb-[env(safe-area-inset-bottom)]">
@@ -111,6 +97,7 @@ function BottomNavMobile() {
           {tabs.map(tab => {
             const isActive = activeTab === tab.id;
             const isNew = tab.id === 'new';
+            const count = badgeFor(tab.id);
             return (
               <button
                 key={tab.id}
@@ -127,13 +114,10 @@ function BottomNavMobile() {
                 ) : (
                   <>
                     <tab.icon className="h-5 w-5" />
-                    {tab.id === 'cases' && pendingCount > 0 && (
-                      <span className="absolute top-1 right-1/4 w-4 h-4 bg-destructive text-destructive-foreground text-[9px] rounded-full flex items-center justify-center font-medium">
-                        {pendingCount > 9 ? '9+' : pendingCount}
+                    {count > 0 && (
+                      <span className="absolute top-1 right-1/4 min-w-4 h-4 px-1 bg-destructive text-destructive-foreground text-[9px] rounded-full flex items-center justify-center font-medium">
+                        {count > 9 ? '9+' : count}
                       </span>
-                    )}
-                    {tab.id === 'messages' && unreadCount > 0 && (
-                      <span className="absolute top-1 right-1/4 w-2 h-2 bg-destructive rounded-full" />
                     )}
                   </>
                 )}
