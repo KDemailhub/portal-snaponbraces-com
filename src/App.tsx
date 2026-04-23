@@ -129,6 +129,7 @@ const App = () => (
         <AuthProvider>
           <ImpersonationProvider>
             <AuthBootstrapProvider>
+            <PermissionsProvider>
             <NotificationsProvider>
             <RootAdminBoot />
             <SessionGuard>
