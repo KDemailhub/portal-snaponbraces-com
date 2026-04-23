@@ -8,7 +8,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
-import { sendNotification } from '@/lib/notifications';
+
 import { logAction } from '@/lib/audit';
 
 interface TodayAppointment {
@@ -89,17 +89,8 @@ export default function KioskCheckIn() {
 
     setCheckedInId(appt.id);
 
-    // Notify provider
-    sendNotification({
-      userId: appt.provider_id,
-      eventType: 'kiosk_check_in',
-      placeholders: {
-        patient_name: appt.patient_name,
-        time: appt.start_time?.substring(0, 5),
-        room: appt.room || 'Not assigned',
-      },
-      link: '/appointments',
-    });
+    // Provider notification fans out via the appointment.checked_in domain
+    // event reaction — no manual sendNotification call needed here.
 
     logAction({
       action: 'kiosk_check_in',

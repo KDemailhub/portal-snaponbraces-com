@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
-import { Calendar, FileText, ClipboardList, Stethoscope, Receipt, Bell, CheckCircle, CalendarPlus, Clock, Smile, Camera, Upload } from 'lucide-react';
+import { Calendar, FileText, ClipboardList, Stethoscope, Receipt, Bell, CheckCircle, CalendarPlus, Clock, Smile, Camera, Upload, Activity } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useNotifications } from '@/hooks/useNotifications';
@@ -14,6 +14,10 @@ import { toast } from 'sonner';
 import { format, differenceInMinutes, addDays } from 'date-fns';
 import { sendNotification } from '@/lib/notifications';
 import { SignedImage } from '@/components/SignedImage';
+import PatientJourneyTimeline from '@/components/portal/PatientJourneyTimeline';
+import NextStepsCard from '@/components/portal/NextStepsCard';
+import PortalNotificationsFlyout from '@/components/portal/PortalNotificationsFlyout';
+import AppointmentRescheduleDialog from '@/components/portal/AppointmentRescheduleDialog';
 
 // Heavy widget — only mount when user opens its tab.
 const PatientAlignersTab = lazy(() => import('@/components/aligner/PatientAlignersTab'));
@@ -42,6 +46,9 @@ export default function PatientPortal() {
   const [patients, setPatients] = useState<{ id: string; patient_name: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [activeTab, setActiveTab] = useState('journey');
+  const [alignerDue, setAlignerDue] = useState<{ treatment_id: string; aligner_number: number; due_date: string } | null>(null);
+  const [rescheduleAppt, setRescheduleAppt] = useState<any | null>(null);
 
   // Slot booking
   const [providers, setProviders] = useState<{ user_id: string; display_name: string }[]>([]);

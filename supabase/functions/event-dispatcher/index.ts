@@ -202,6 +202,27 @@ const handlers: Record<
   },
 
   /**
+   * notify_user_from_payload — notify a single user whose ID is found at
+   * payload[config.payload_key]. Used when the recipient is dynamic per-event
+   * (e.g. provider_id on check-in, primary_doctor_id on aligner overdue).
+   */
+  async notify_user_from_payload(sb, ev, reaction) {
+    const cfg = (reaction.config || {}) as { payload_key?: string; title?: string; body?: string };
+    const key = cfg.payload_key;
+    if (!key) return { ok: false, error: "payload_key not configured", skip: true };
+    const targetId = (ev.payload as Record<string, unknown>)?.[key] as string | undefined;
+    if (!targetId || typeof targetId !== "string") {
+      return { ok: true, result: { skipped: `no_${key}_in_payload` } };
+    }
+    const { title, body, link } = renderTitleBody(ev, cfg as Record<string, unknown>);
+    const { error } = await sb.from("notifications").insert({
+      user_id: targetId, title, body, link, is_read: false,
+    });
+    if (error) return { ok: false, error: error.message };
+    return { ok: true, result: { notified: 1, user_id: targetId } };
+  },
+
+  /**
    * mark_plan_complete — when every non-deleted production job for a plan has
    * reached `delivered`, mark the parent treatment_plan as completed.
    */

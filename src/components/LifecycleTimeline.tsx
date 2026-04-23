@@ -8,7 +8,10 @@ import { supabase } from '@/integrations/supabase/client';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { formatDateTime } from '@/lib/utils';
-import { Activity, Loader2 } from 'lucide-react';
+import {
+  Activity, Loader2, Calendar, ClipboardCheck, Truck, Receipt, AlertTriangle,
+  Stethoscope, Package, FileText, ShoppingCart, Smile, Factory,
+} from 'lucide-react';
 
 interface DomainEventRow {
   id: string;
@@ -31,20 +34,66 @@ const EVENT_TONE: Record<string, string> = {
   'clinical_finding': 'bg-pink-500/15 text-pink-700 dark:text-pink-300',
 };
 
+const STAGE_LABELS: Record<string, string> = {
+  queued: 'queued',
+  in_progress: 'in production',
+  qc: 'quality check',
+  ready_dispatch: 'ready to ship',
+  dispatched: 'shipped',
+  delivered: 'delivered',
+};
+
 function humanise(ev: DomainEventRow): string {
   const p = (ev.payload || {}) as Record<string, unknown>;
   const action = ev.event_type.split('.').slice(1).join('.') || ev.event_type;
   const aggLabel = ev.aggregate_type.replace(/_/g, ' ');
   const newStage = p.new_stage as string | undefined;
   const newValue = p.new_value as string | undefined;
-  if (ev.event_type === 'job.stage_changed' && newStage) {
-    return `Production job moved to ${newStage.replace(/_/g, ' ')}`;
+
+  switch (ev.event_type) {
+    case 'job.stage_changed':
+      return newStage ? `Production job: ${STAGE_LABELS[newStage] || newStage.replace(/_/g, ' ')}` : 'Production job updated';
+    case 'invoice.paid': return 'Invoice marked paid';
+    case 'invoice.overdue': return 'Invoice overdue';
+    case 'appointment.confirmed': return 'Appointment confirmed';
+    case 'appointment.cancelled': return 'Appointment cancelled';
+    case 'appointment.no_show': return 'Appointment marked no-show';
+    case 'appointment.checked_in': return 'Patient checked in';
+    case 'appointment.completed': return 'Appointment completed';
+    case 'appointment.rescheduled':
+      return `Appointment rescheduled to ${p.new_date || ''} ${String(p.new_time || '').substring(0,5)}`.trim();
+    case 'consent.signed': return 'Consent signed by patient';
+    case 'clinical_finding.created': return 'Clinical finding logged';
+    case 'case_request.submitted': return 'Case request submitted';
+    case 'case_request.converted': return 'Case request converted to project';
+    case 'shipment.created': return 'Shipment created';
+    case 'shipment.delivered': return 'Shipment delivered';
+    case 'aligner.change_overdue': return `Aligner #${p.aligner_number || ''} overdue`.trim();
+    case 'inventory.low_stock': return `Low stock: ${p.item_name || 'item'}`;
+    case 'production.capacity_overload': return 'Production capacity overload';
+    case 'treatment_plan.approve': return 'Treatment plan approved';
+    case 'treatment_plan.completed': return 'Treatment plan completed';
   }
-  if (ev.event_type === 'invoice.paid') return 'Invoice marked paid';
-  if (ev.event_type === 'appointment.confirmed') return 'Appointment confirmed';
-  if (ev.event_type === 'inventory.low_stock') return 'Inventory item low';
   if (newValue) return `${aggLabel} ${action}: ${newValue}`;
   return `${aggLabel} ${action.replace(/_/g, ' ')}`;
+}
+
+const AGGREGATE_ICONS: Record<string, typeof Activity> = {
+  appointment: Calendar,
+  consent: ClipboardCheck,
+  shipment: Truck,
+  invoice: Receipt,
+  clinical_finding: Stethoscope,
+  inventory_item: Package,
+  treatment_plan: FileText,
+  case_request: ShoppingCart,
+  aligner_treatment: Smile,
+  production_job: Factory,
+};
+
+function iconFor(ev: DomainEventRow) {
+  if (ev.event_type.endsWith('overdue') || ev.event_type.includes('overload')) return AlertTriangle;
+  return AGGREGATE_ICONS[ev.aggregate_type] || Activity;
 }
 
 export default function LifecycleTimeline({ patientId }: { patientId: string }) {
@@ -91,13 +140,16 @@ export default function LifecycleTimeline({ patientId }: { patientId: string }) 
 
   return (
     <div className="relative">
-      <div className="absolute left-4 top-0 bottom-0 w-px bg-border" />
+      <div className="absolute left-3 top-0 bottom-0 w-px bg-border" />
       <div className="space-y-0">
         {events.map((ev) => {
           const tone = EVENT_TONE[ev.aggregate_type] || 'bg-muted text-muted-foreground';
+          const Icon = iconFor(ev);
           return (
             <div key={ev.id} className="flex items-start gap-3 py-2 pl-1">
-              <div className="w-3 h-3 rounded-full bg-primary shrink-0 mt-1 ring-2 ring-background z-10 ml-[6px]" />
+              <div className="w-6 h-6 rounded-full bg-background border-2 border-primary shrink-0 mt-0.5 ring-2 ring-background z-10 flex items-center justify-center">
+                <Icon className="w-3 h-3 text-primary" />
+              </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-sm font-medium">{humanise(ev)}</span>
