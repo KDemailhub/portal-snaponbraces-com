@@ -26,6 +26,11 @@ Deno.serve(async (req) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
 
+  const reqUrl = new URL(req.url);
+  const onlyParam = reqUrl.searchParams.get("scenario");
+  const onlySet = onlyParam ? new Set(onlyParam.split(",").map((s) => s.trim())) : null;
+  const runIf = (n: number) => !onlySet || onlySet.has(String(n));
+
   const PREFIX = `E2E_${Date.now()}`;
   const scenarios: Scenario[] = [];
   const cleanup: Array<() => Promise<void>> = [];
