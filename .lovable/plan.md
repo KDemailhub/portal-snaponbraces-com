@@ -1,176 +1,106 @@
 
 
-# Visual polish, signup gating, charts, badges, audit wiring & admin handbook
+# Finish pending polish + new "Tools" library (admin-uploaded apps & docs with role/user gating)
 
-A focused, multi-part pass. Each item is small and surgical so the app stays stable, fast, and secure.
+Two parts in one pass.
 
 ---
 
-## 1. Module-aware colour scheme (subtle, classier)
+## PART A — Finish what was pending
 
-**Today:** one teal-cyan brand drives every module. Status colours exist but no module gets a "home" hue.
+1. **Visual QA the handbook PDF** — re-render with `pdftoppm`, scan every page for clipped text / overlap / black-box glyphs, fix the generator, refresh `/mnt/documents/snaponbraces-admin-handbook.pdf`.
+2. **Settings → "Download admin handbook" button** (admin only) wired to a new `build-admin-handbook` edge function that calls `admin_handbook_snapshot()` RPC and returns a fresh PDF every click — always current, no stale artefact.
+3. **NotificationBell symmetry** — route through `useNavCounts` so totals can never disagree (no behavioural change).
+4. **Auth-email branded templates** — already scaffolded; will trigger automatically the moment your DNS shows verified in Cloud → Emails. No action from you needed beyond the link.
 
-**Change (additive only — does NOT touch existing tokens):** add per-module accent CSS variables in `src/index.css` (light + dark):
+---
 
+## PART B — New "Tools" library (the cephalometric-style use case)
+
+Goal: you upload **documents, images, and self-contained mini-apps** (HTML/CSS/JS) into Settings, mark each one with role / user-id access, and selected users see them under a new **Resources → Tools** tab.
+
+### How users see it
+- New **"Tools"** tab on the existing Resources page, beside the RAG search.
+- Card grid: icon, title, short description, type chip (`Document` · `Image` · `App`), open button.
+- **Documents/images** open in `FilePreviewModal` (existing component).
+- **Apps** open in a dedicated `/tools/:slug` route that renders the HTML inside a **sandboxed iframe** (see security below).
+- Bottom-nav badge shows when a tool is newly assigned to you (uses `useNavCounts`).
+
+### How admins manage it
+- New page **Settings → Tools Library** (admin only):
+  - Upload a doc/image/zip/single-HTML, set title, description, icon, category.
+  - Access: choose `Everyone`, specific roles (multi-select), or specific users (multi-select via existing live picker).
+  - Versioning: each upload bumps `version`, prior versions stay restorable.
+  - Toggle Active / Archive. Soft-delete only.
+  - Audit log on every upload, edit, access change, and toggle.
+
+### Schema (one new table + uses existing storage)
 ```text
---mod-clinical:    teal     (current brand)
---mod-billing:     forest green
---mod-production:  warm amber
---mod-dispatch:    violet
---mod-crm:         blue
---mod-admin:       slate
---mod-resources:   rose
+public.tools
+  id uuid pk
+  slug text unique
+  title text
+  description text
+  kind text check in ('document','image','app')
+  storage_path text          -- in `tools` bucket
+  entry_file text             -- 'index.html' for apps
+  version int default 1
+  icon text                   -- lucide icon name
+  category text
+  visibility text check in ('everyone','roles','users')
+  allowed_roles text[]
+  allowed_user_ids uuid[]
+  is_active boolean default true
+  is_deleted boolean default false
+  created_by uuid, created_at, updated_at
+
+public.tool_views   -- for "new for you" badge
+  tool_id, user_id, last_viewed_at
 ```
 
-Wired through:
-- `Sidebar.tsx`: section header label + low-opacity divider in module hue.
-- `Layout.tsx`: a 2px coloured strip at the top of the page driven by a tiny `useModuleAccent()` hook reading `location.pathname`.
-- `Header.tsx` quick-nav: route-group icon picks matching tint.
+New private `tools` storage bucket. RLS: only admins INSERT/UPDATE/DELETE; everyone can SELECT a row only when `is_active AND NOT is_deleted AND (visibility='everyone' OR role in allowed_roles OR uid in allowed_user_ids)`. File reads go through a `get-tool-asset` edge function that re-checks the same rule and returns a short-lived signed URL — direct bucket reads are blocked.
 
-**Status colour standardisation (one legend everywhere):**
-- draft / pending → muted
-- in_progress / scheduled → `--info` blue
-- done / paid / approved / completed → `--success` green
-- overdue / blocked / rejected → `--destructive` red
-- warning / sla_at_risk / partially_paid → `--warning` amber
+### Security model for embedded apps (this is the critical part)
 
-Sweep + replace any rogue raw colour classes (`bg-yellow-500`, etc.) with semantic tokens.
+Your sample (`ceph1.html`) is exactly safe to host because it is fully self-contained and only manipulates its own DOM. The risk only appears if a hosted app tries to talk back to the parent app or read your data. We neutralise that with **defence in depth**:
 
----
+1. **Sandbox iframe** with a strict allowlist:
+   `sandbox="allow-scripts allow-pointer-lock allow-downloads"` — note **no `allow-same-origin`**. This means the embedded JS:
+   - cannot read cookies / localStorage / sessionStorage of the parent
+   - cannot reach the Supabase session
+   - cannot navigate the parent
+   - cannot call your APIs as the user
+2. **Served from a different origin path** (`/tools-frame/:slug`) so even if `allow-same-origin` were ever flipped on, it still couldn't touch the parent app's storage.
+3. **Strict CSP on the frame document**: `default-src 'self'; img-src data: blob: https:; script-src 'unsafe-inline' 'self'; connect-src 'none'; frame-ancestors 'self'` — kills outbound network calls (the ceph tool doesn't need any).
+4. **Server-side HTML sanitiser** on upload using DOMPurify (Deno) — strips `<script src="http…">` to external CDNs, strips `<iframe>`, `<object>`, `<embed>`, event handlers pointing to URLs. Inline scripts are kept (your ceph tool relies on them).
+5. **No upload of `.exe`, `.bat`, `.sh`** — MIME allowlist: html, css, js, json, png, jpg, svg, webp, woff/2, pdf, csv, txt, zip (zip is unpacked server-side and re-validated file by file).
+6. **Per-tool size cap** 20 MB, per-file cap 10 MB.
+7. **Audit + telemetry**: every open is logged via `logAction` so you see who used what.
 
-## 2. Clinical execution dashboard (charting upgrade)
+**Net effect:** an embedded tool is a safe calculator/utility — it cannot exfiltrate patient data, cannot impersonate the user, cannot mutate your DB, and cannot break the host UI. The worst a malicious upload could do is render bad content **inside its own iframe** — recoverable by archiving the tool.
 
-New tab on `PatientDetail.tsx`, lazy-loaded:
-- **Stage timeline:** plan → finalised → consent → procedure → invoice → ship; status-coloured per legend; click a node jumps to source.
-- **Aligner adherence chart** (recharts): planned vs confirmed dates per stage; overdue stages glow red.
-- **IPR / movement summary** — reuses existing `LinearIPRDiagram` + `ToothMovementChart` in a 2-up layout.
-- **SLA gauge** for the active production job.
-- **Findings severity heatmap** by tooth (colour-coded `PalmerToothGrid`).
+### What it does NOT do
+- Does not give embedded apps access to patients, invoices, or any backend.
+- Does not let non-admins upload tools.
+- Does not store the HTML in `public/` — everything sits behind RLS + signed URLs.
+- Does not affect Plans, Cases, Billing, Production data flows.
 
-Read-only, reuses existing hooks (`useClinicalData`, `useRealtimePatient`). No new tables.
-
----
-
-## 3. Signup gate — admin-controlled
-
-**Today:** `Auth.tsx` exposes the Sign Up tab to anyone. **Yes — signup is currently active.**
-
-**Fix (re-uses `app_feature_flags`, no new schema):**
-- Seed flag `signups_enabled` (default chosen below).
-- `Auth.tsx`: hide Sign Up tab when flag is false. Show: *"Account creation is by invitation only. Contact your administrator."*
-- `useAuth.signUp` re-checks the flag server-side and throws if disabled.
-- Admin toggle in `Settings → Admin` via existing `FeatureFlagsCard`.
-- Belt-and-braces Postgres trigger on `auth.users` insert: when flag is off, only allow inserts where the email already exists in `profiles` (the `create-user` edge function uses service role and bypasses).
+### Where it lives in the IA
+- **Sidebar → Resources → Tools** (new tab). Placement keeps it next to the existing knowledge base & visual guides.
+- **Settings → Admin → Tools Library** for management.
+- Bottom-nav: a small dot on Resources when a new tool is assigned.
 
 ---
 
-## 4. Auth emails on your verified domain
+## Deliverables in this run
+1. Re-QA'd handbook PDF in `/mnt/documents/`.
+2. `build-admin-handbook` edge function + Settings download button.
+3. NotificationBell wired to `useNavCounts`.
+4. Migration: `tools` table, `tool_views` table, `tools` storage bucket + RLS.
+5. `get-tool-asset` edge function (signed URL with re-check).
+6. Pages: `Settings/ToolsLibrary` (admin), `Resources` Tools tab (all roles), `/tools/:slug` viewer with sandboxed iframe + CSP.
+7. Server-side HTML sanitiser + zip validator.
+8. Audit wiring on upload / edit / access change / open.
 
-**Today:** transactional notifications already send via `notify.portal.snaponbraces.in`. But Supabase **auth** emails (signup confirm, password reset, magic link, invite, email change, reauth) still use default unbranded templates.
-
-**When you link the domain in Cloud → Emails I will:**
-- Scaffold the six branded auth email templates: brand teal on white, DM Sans / Space Grotesk, Snap-on logo from `public/`.
-- Deploy `auth-email-hook` so Supabase Auth routes through your domain.
-- Result: every auth email — including the `create-user` admin invitation — arrives branded from your domain.
-
-This step is gated on you completing the domain link in Cloud → Emails. The moment that's done I'll run scaffold + deploy in the same pass.
-
----
-
-## 5. Activity / Notification / Message badges across navigation
-
-**Today's gaps:** Sidebar badges only on Quick Capture + Cases. Notifications, Messages, Inbox-All, Submitted Cases have no nav badge. Bottom nav shows only a generic dot for messages.
-
-**Fix — single shared badge contract:**
-New `useNavCounts()` hook (one combined Supabase channel, 60s `staleTime`) returning:
-```
-{ messagesUnread, notificationsUnread, capturesPending, casesPending, inboxAllUnread }
-```
-
-Wired into:
-- **Sidebar:** badges on Notifications (red), Messages (red), Inbox All admin (amber), Submitted Cases (amber). Colour matches the status legend.
-- **BottomNav:** numeric counts on Messages, Alerts, Cases.
-- **Header bell:** sources from same hook so totals never disagree.
-
-One channel, one cache → fewer subscriptions than today.
-
----
-
-## 6. Event-wiring sweep — every action goes to logs + notifications
-
-I'll grep every mutation site (`supabase.from(...).insert/update/delete`) and confirm each meaningful state change calls **`logAction()`** (audit), **`sendNotification()`** (fan-out), or **`logStateChange()`** RPC (pause/cancel/void/reassign).
-
-**Known gaps to close:**
-- Inventory adjust/restock — no audit row.
-- Asset delete/restore in `GlobalAssets.tsx` — sometimes silent.
-- Aligner schedule adjust/backtrack/fast-track — RPC writes edit_history but skips notifications.
-- Permission overrides change in `PermissionMatrixDialog` — no audit.
-- Consent generation/signing — has notification, missing audit row for HIPAA.
-- Tag-preset CRUD in Settings — no audit.
-
-Each: 1-2 lines added, no schema changes.
-
----
-
-## 7. Admin/Superadmin Handbook PDF
-
-Generated server-side via the `/mnt/documents/` artifact pipeline so it's always current.
-
-**Contents (~25-35 pages):** cover & version → module map with role matrix → functionality catalogue per module (clinical, cases, production, billing, communication, CRM, admin) → state-machine diagrams → live RBAC matrix sourced from `role_permissions` → notification catalogue → security model (RLS helpers, signup gate, impersonation, share-token TTL) → relational data-flow diagrams → appendix (shortcuts, signed-URL TTL, file limits).
-
-Delivered as `/mnt/documents/snaponbraces-admin-handbook.pdf` plus a one-click "Download admin handbook" button on `/settings` (admin only) that triggers a build edge function.
-
----
-
-## 8. Other ideas (small, high-leverage; pick any)
-
-- **Saved views** on every list page (Billing, Cases, Production) — admin-shareable filter presets. Generalise `report_presets` → `view_presets`.
-- **Pinned items** — pin up to 5 patients/cases/invoices to top sidebar strip (extends `useRecentlyViewed`).
-- **Read-receipts** on internal messages — column exists, surface a tiny double-tick.
-- **Idle session lock** — auto re-auth after N minutes (configurable via flag).
-- **Bulk re-assign** in Team admin — move all patients/cases owned by user A → user B in one transaction.
-- **Module-coloured Command Palette result rows** matching §1.
-
----
-
-## 9. Safety, performance, no-regression contract
-
-- All new colour tokens additive; old classNames keep working.
-- Signup-gate trigger uses `SECURITY DEFINER`; service-role bypass for `create-user` ensures admins can never lock themselves out.
-- `useNavCounts` is a single channel + memoised — net reduction in subscriptions.
-- New chart tab is `React.lazy`-loaded.
-- Handbook PDF generated on demand — zero client-bundle impact.
-- Run security linter after the migration; verify RLS for new flag rows.
-
----
-
-## What I'm NOT doing
-Not changing the brand teal primary or any existing semantic token. Not rebuilding dashboards or routing. Not touching public-share / kiosk surfaces. Not adding third-party email providers. Not changing AI provider for resources / kb-query.
-
----
-
-## Two questions before I implement
-
-**Q1. Signup gate default state?**
-- (A) **OFF — invite-only immediately** (recommended). Sign Up tab hidden; only admins create users.
-- (B) **OFF + grace whitelist.** OFF, but emails already in CRM (existing doctors/clinics/labs) can self-register once.
-- (C) **ON — keep open for now**, just add the toggle to flip later.
-
-**Q2. Module colour intensity?**
-- (A) **Subtle** — section labels + 2px top strip only (recommended; classier).
-- (B) **Medium** — labels, top strip, sidebar icon tint, page-heading underline.
-- (C) **Bold** — full module-coloured headers and active-nav backgrounds.
-
-**Q3. Admin handbook delivery?**
-- (A) **In-app one-click download** in Settings (recommended).
-- (B) **Pre-built PDF v1** I generate and hand you now.
-- (C) **Both** — v1 now AND wire the in-app button.
-
-**Q4. Clinical chart scope** (multi-select OK)?
-- Stage timeline + SLA gauge
-- Aligner adherence chart
-- Findings severity tooth heatmap
-- All of the above (recommended)
-
-If you reply with letters/numbers (e.g. "A, A, C, all") I'll proceed in the next pass. Default if you don't pick: **A / A / A / All**, and the auth-email scaffold runs the moment you finish linking the domain in Cloud → Emails.
+If you're happy, reply **continue** and I'll execute. Default sandbox posture if you don't specify: `allow-scripts` only (safest), no network egress allowed from the frame.
 
