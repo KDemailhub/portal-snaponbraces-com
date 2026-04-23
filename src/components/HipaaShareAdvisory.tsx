@@ -57,7 +57,7 @@ export default function HipaaShareAdvisory({ token }: Props) {
       </Dialog>
 
       {acknowledged && (
-        <div className="bg-amber-50 dark:bg-amber-950/30 border-b border-amber-200 dark:border-amber-900 text-amber-900 dark:text-amber-200 text-xs px-4 py-1.5 flex items-center gap-2 print:hidden">
+        <div className="bg-destructive/10 border-b border-destructive/30 text-destructive text-xs px-4 py-1.5 flex items-center gap-2 print:hidden">
           <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
           <span>Sensitive medical content — handle per HIPAA / DPDPA. Do not forward this link.</span>
         </div>
