@@ -9,9 +9,10 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Separator } from '@/components/ui/separator';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { toast } from 'sonner';
 import SnaponLogo from '@/components/SnaponLogo';
-import { HelpCircle } from 'lucide-react';
+import { HelpCircle, LogIn, KeyRound, UserPlus, Mail } from 'lucide-react';
 
 export default function Auth() {
   const [email, setEmail] = useState('');
@@ -21,6 +22,7 @@ export default function Auth() {
   const [tab, setTab] = useState<'signin' | 'signup'>('signin');
   const [mfaChallenge, setMfaChallenge] = useState<{ factorId: string } | null>(null);
   const [totpCode, setTotpCode] = useState('');
+  const [helpOpen, setHelpOpen] = useState(false);
   const { signIn, signUp } = useAuth();
   const navigate = useNavigate();
 
@@ -218,17 +220,60 @@ export default function Auth() {
         </Card>
       </div>
 
-      {/* Floating help button — visible even when signed-out */}
+      {/* Floating help button — visible even when signed-out, opens inline dialog (no auth required) */}
       <Button
         variant="outline"
         size="icon"
         className="fixed bottom-4 right-4 rounded-full shadow-lg h-11 w-11 backdrop-blur-xl bg-card/90 border-border/60 z-50"
-        onClick={() => navigate('/help?ctx=/auth')}
-        title="Help & manual"
-        aria-label="Help & manual"
+        onClick={() => setHelpOpen(true)}
+        title="Help & getting started"
+        aria-label="Help & getting started"
       >
         <HelpCircle className="w-5 h-5" />
       </Button>
+
+      <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <HelpCircle className="w-5 h-5 text-primary" /> Getting Started
+            </DialogTitle>
+            <DialogDescription>
+              The full role-based manual is available after you sign in.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 text-sm">
+            <div className="flex items-start gap-3">
+              <LogIn className="w-4 h-4 mt-0.5 text-primary shrink-0" />
+              <div>
+                <div className="font-medium">Sign in</div>
+                <p className="text-muted-foreground text-xs">Use the email and password provided by your administrator, or continue with Google if your account was pre-registered.</p>
+              </div>
+            </div>
+            <div className="flex items-start gap-3">
+              <KeyRound className="w-4 h-4 mt-0.5 text-primary shrink-0" />
+              <div>
+                <div className="font-medium">Forgot password</div>
+                <p className="text-muted-foreground text-xs">Enter your email above, then click "Forgot Password?" to receive a reset link.</p>
+              </div>
+            </div>
+            <div className="flex items-start gap-3">
+              <UserPlus className="w-4 h-4 mt-0.5 text-primary shrink-0" />
+              <div>
+                <div className="font-medium">No account?</div>
+                <p className="text-muted-foreground text-xs">Accounts are created by administrators. Contact your clinic or lab admin to be invited.</p>
+              </div>
+            </div>
+            <div className="flex items-start gap-3">
+              <Mail className="w-4 h-4 mt-0.5 text-primary shrink-0" />
+              <div>
+                <div className="font-medium">Need more help?</div>
+                <p className="text-muted-foreground text-xs">After signing in, click the <span className="font-medium">?</span> icon in the top bar for the role-aware manual tailored to your access.</p>
+              </div>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
