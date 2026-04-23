@@ -38,6 +38,16 @@ Deno.serve(async (req) => {
   // ---------- Helpers ----------
   const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+  const pokeDispatcher = async () => {
+    try {
+      await fetch(`${url}/functions/v1/event-dispatcher`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json" },
+        body: "{}",
+      }).then((r) => r.text());
+    } catch { /* ignore */ }
+  };
+
   async function assertEvent(scenario: Scenario, label: string, eventType: string, aggregateId: string) {
     // Wait up to 6s for the event to land (triggers are sync but allow buffer).
     for (let i = 0; i < 6; i++) {
@@ -79,8 +89,10 @@ Deno.serve(async (req) => {
       scenario.steps.push({ label, status: "skip", detail: `no reactions registered for \`${eventType}\`` });
       return;
     }
-    // Up to 12s for the dispatcher (cron / inline) to flush.
-    for (let i = 0; i < 12; i++) {
+    // Poke the dispatcher so we don't wait for cron.
+    await pokeDispatcher();
+    // Up to 80s for the dispatcher (cron is 1m).
+    for (let i = 0; i < 80; i++) {
       const { data: events } = await admin
         .from("domain_events")
         .select("id")
@@ -100,7 +112,7 @@ Deno.serve(async (req) => {
           scenario.steps.push({ label, status: "pass", detail: `${expected.length}/${expected.length} reactions ran` });
           return;
         }
-        if (i === 11) {
+        if (i === 79) {
           scenario.steps.push({ label, status: "fail", detail: `pending: ${missing.join(", ")}` });
           return;
         }
@@ -224,46 +236,32 @@ Deno.serve(async (req) => {
     }
   }
 
-  // -------- Scenario 5: plan → production → delivery --------
+  // -------- Scenario 5: plan approve → completed --------
   if (runIf(5)) {
-    const s: Scenario = { name: "5 — Plan approve → job auto-created → delivered", steps: [] };
+    const s: Scenario = { name: "5 — Treatment plan: approve → completed", steps: [] };
     scenarios.push(s);
-    const { data: p, error: pe } = await admin.from("treatment_plan_options" as any).insert({
-      patient_id: patientId, option_name: `${PREFIX} Plan`,
-      status: "finalized", created_by: providerId, total_estimate: 5000,
+    // Create a phase for the plan to live under
+    const { data: ph, error: phe } = await admin.from("phases").insert({
+      patient_id: patientId, phase_name: `${PREFIX}_Phase`, status: "active",
     }).select("id").single();
-    if (pe || !p) {
-      s.steps.push({ label: "create plan", status: "skip", detail: `schema mismatch: ${pe?.message}` });
+    if (phe || !ph) {
+      s.steps.push({ label: "create phase", status: "skip", detail: phe?.message || "" });
     } else {
-      cleanup.push(async () => { await admin.from("treatment_plan_options" as any).delete().eq("id", (p as any).id); });
-      await admin.from("treatment_plan_options" as any).update({
-        status: "approved", finalized_at: new Date().toISOString(), finalized_by: providerId,
-      }).eq("id", (p as any).id);
-      await assertEvent(s, "Plan approve", "treatment_plan.approve", (p as any).id);
-      await assertReactions(s, "Plan-approve reactions", "treatment_plan.approve", (p as any).id);
-
-      await sleep(2000);
-      const { data: jobs } = await admin.from("production_jobs")
-        .select("id").eq("plan_id", (p as any).id).order("created_at", { ascending: false }).limit(1);
-      const jobId = jobs?.[0]?.id;
-      if (jobId) {
-        cleanup.push(async () => { await admin.from("production_jobs").delete().eq("id", jobId); });
-        s.steps.push({ label: "Auto job created", status: "pass", detail: `id ${jobId}` });
-        for (const stage of ["in_progress", "qc", "ready_dispatch", "dispatched", "delivered"]) {
-          await admin.from("production_jobs").update({ stage }).eq("id", jobId);
-          await sleep(500);
-        }
-        await assertEvent(s, "Stage changes", "job.stage_changed", jobId);
-        await assertReactions(s, "Stage reactions (mark_plan_complete et al)", "job.stage_changed", jobId);
-        const { data: planFinal } = await admin.from("treatment_plan_options" as any)
-          .select("status").eq("id", (p as any).id).single();
-        if ((planFinal as any)?.status === "completed") {
-          s.steps.push({ label: "mark_plan_complete", status: "pass", detail: "plan -> completed" });
-        } else {
-          s.steps.push({ label: "mark_plan_complete", status: "fail", detail: `plan status is ${(planFinal as any)?.status}` });
-        }
+      cleanup.push(async () => { await admin.from("phases").delete().eq("id", ph.id); });
+      const { data: p, error: pe } = await admin.from("treatment_plans").insert({
+        phase_id: ph.id, plan_name: `${PREFIX} Plan`, status: "draft",
+      }).select("id").single();
+      if (pe || !p) {
+        s.steps.push({ label: "create plan", status: "skip", detail: pe?.message || "" });
       } else {
-        s.steps.push({ label: "Auto job created", status: "fail", detail: "no production_jobs row found" });
+        cleanup.push(async () => { await admin.from("treatment_plans").delete().eq("id", p.id); });
+        await admin.from("treatment_plans").update({ status: "approved" }).eq("id", p.id);
+        await assertEvent(s, "Plan approved event", "treatment_plan.approved", p.id);
+        await assertReactions(s, "Plan-approved reactions", "treatment_plan.approved", p.id);
+
+        await admin.from("treatment_plans").update({ status: "completed" }).eq("id", p.id);
+        await assertEvent(s, "Plan completed event", "treatment_plan.completed", p.id);
+        await assertReactions(s, "Plan-completed reactions", "treatment_plan.completed", p.id);
       }
     }
   }
@@ -291,14 +289,15 @@ Deno.serve(async (req) => {
     const s: Scenario = { name: "7 — Standalone production job → delivered", steps: [] };
     scenarios.push(s);
     const { data: j, error: je } = await admin.from("production_jobs").insert({
-      patient_id: patientId, job_name: `${PREFIX}_StandaloneJob`, stage: "queued", created_by: providerId,
+      patient_id: patientId, job_type: "aligner", arch: "upper",
+      current_stage: "queued", status: "active", created_by: providerId,
     } as any).select("id").single();
     if (je || !j) {
-      s.steps.push({ label: "create", status: "skip", detail: `schema mismatch: ${je?.message}` });
+      s.steps.push({ label: "create", status: "fail", detail: je?.message || "insert failed" });
     } else {
       cleanup.push(async () => { await admin.from("production_jobs").delete().eq("id", j.id); });
       for (const stage of ["in_progress", "qc", "ready_dispatch", "dispatched", "delivered"]) {
-        await admin.from("production_jobs").update({ stage }).eq("id", j.id);
+        await admin.from("production_jobs").update({ current_stage: stage }).eq("id", j.id);
         await sleep(500);
       }
       await assertEvent(s, "Stage changed", "job.stage_changed", j.id);
@@ -377,10 +376,18 @@ Deno.serve(async (req) => {
   if (runIf(11)) {
     const s: Scenario = { name: "11 — Consent signed", steps: [] };
     scenarios.push(s);
-    const { data: tpl } = await admin.from("consent_templates")
+    let { data: tpl } = await admin.from("consent_templates")
       .select("id").eq("is_active", true).limit(1).maybeSingle();
     if (!tpl) {
-      s.steps.push({ label: "find template", status: "skip", detail: "no active consent template" });
+      // Seed a minimal active template for this run.
+      const { data: newTpl } = await admin.from("consent_templates").insert({
+        name: `${PREFIX}_Template`, body_html: "<p>E2E consent</p>", is_active: true,
+      }).select("id").single();
+      tpl = newTpl;
+      if (tpl) cleanup.push(async () => { await admin.from("consent_templates").delete().eq("id", tpl!.id); });
+    }
+    if (!tpl) {
+      s.steps.push({ label: "find/seed template", status: "fail", detail: "could not seed consent_templates" });
     } else {
       const { data: c } = await admin.from("patient_consents").insert({
         patient_id: patientId, template_id: tpl.id, status: "draft",
@@ -398,15 +405,16 @@ Deno.serve(async (req) => {
   if (runIf(12)) {
     const s: Scenario = { name: "12 — Shipment created → delivered", steps: [] };
     scenarios.push(s);
-    const { data: sh, error: she } = await admin.from("shipments" as any).insert({
-      patient_id: patientId, status: "created", created_by: providerId,
+    const { data: sh, error: she } = await admin.from("shipments").insert({
+      job_ids: [], status: "in_transit", courier_name: "E2E_Courier",
+      tracking_number: `${PREFIX}_TRK`, created_by: providerId,
     } as any).select("id").single();
     if (she || !sh) {
-      s.steps.push({ label: "create shipment", status: "skip", detail: she?.message || "no shipments table" });
+      s.steps.push({ label: "create shipment", status: "fail", detail: she?.message || "insert failed" });
     } else {
-      cleanup.push(async () => { await admin.from("shipments" as any).delete().eq("id", (sh as any).id); });
+      cleanup.push(async () => { await admin.from("shipments").delete().eq("id", (sh as any).id); });
       await assertEvent(s, "Shipment created", "shipment.created", (sh as any).id);
-      await admin.from("shipments" as any).update({ status: "delivered", delivered_at: new Date().toISOString() }).eq("id", (sh as any).id);
+      await admin.from("shipments").update({ status: "delivered", delivery_date: new Date().toISOString().slice(0, 10) }).eq("id", (sh as any).id);
       await assertEvent(s, "Shipment delivered", "shipment.delivered", (sh as any).id);
       await assertReactions(s, "Delivered reactions", "shipment.delivered", (sh as any).id);
     }
