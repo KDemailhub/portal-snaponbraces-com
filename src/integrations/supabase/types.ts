@@ -2586,6 +2586,98 @@ export type Database = {
           },
         ]
       }
+      tool_views: {
+        Row: {
+          last_viewed_at: string
+          tool_id: string
+          user_id: string
+          view_count: number
+        }
+        Insert: {
+          last_viewed_at?: string
+          tool_id: string
+          user_id: string
+          view_count?: number
+        }
+        Update: {
+          last_viewed_at?: string
+          tool_id?: string
+          user_id?: string
+          view_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tool_views_tool_id_fkey"
+            columns: ["tool_id"]
+            isOneToOne: false
+            referencedRelation: "tools"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tools: {
+        Row: {
+          allowed_roles: string[]
+          allowed_user_ids: string[]
+          category: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          entry_file: string | null
+          icon: string | null
+          id: string
+          is_active: boolean
+          is_deleted: boolean
+          kind: string
+          slug: string
+          storage_path: string
+          title: string
+          updated_at: string
+          version: number
+          visibility: string
+        }
+        Insert: {
+          allowed_roles?: string[]
+          allowed_user_ids?: string[]
+          category?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          entry_file?: string | null
+          icon?: string | null
+          id?: string
+          is_active?: boolean
+          is_deleted?: boolean
+          kind: string
+          slug: string
+          storage_path: string
+          title: string
+          updated_at?: string
+          version?: number
+          visibility?: string
+        }
+        Update: {
+          allowed_roles?: string[]
+          allowed_user_ids?: string[]
+          category?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          entry_file?: string | null
+          icon?: string | null
+          id?: string
+          is_active?: boolean
+          is_deleted?: boolean
+          kind?: string
+          slug?: string
+          storage_path?: string
+          title?: string
+          updated_at?: string
+          version?: number
+          visibility?: string
+        }
+        Relationships: []
+      }
       treatment_plan_options: {
         Row: {
           created_at: string
@@ -3021,6 +3113,10 @@ export type Database = {
           _reason: string
         }
         Returns: string
+      }
+      user_has_any_role: {
+        Args: { _roles: string[]; _user_id: string }
+        Returns: boolean
       }
     }
     Enums: {
