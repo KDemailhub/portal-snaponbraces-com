@@ -166,7 +166,7 @@ export default function CommandCenter() {
               </Button>
             </div>
             {answer?.empty && (
-              <p className="text-sm text-muted-foreground">{answer.message ?? 'No grounded answer.'} <Link to="/agent/ingest" className="underline">Add knowledge</Link></p>
+              <p className="text-sm text-muted-foreground">{answer.message ?? 'No matching content yet.'} <Link to="/agent/ingest" className="underline">Add knowledge</Link></p>
             )}
             {answer && !answer.empty && (
               <div className="space-y-2">

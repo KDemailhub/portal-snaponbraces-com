@@ -135,6 +135,9 @@ export default function ReportBuilderWidget({ entities }: Props) {
           <h3 className="text-base font-semibold flex items-center gap-2">
             <BarChart3 className="h-4 w-4 text-primary" /> {spec.title}
           </h3>
+          <p className="text-xs text-muted-foreground">
+            Pick an entity or ask a question (e.g. "revenue by clinic last quarter"). Read-only, exportable.
+          </p>
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge variant="outline" className="text-xs">{REPORT_ENTITIES[spec.entity].label}</Badge>
             <Badge variant="secondary" className="text-xs">{rows.length} rows</Badge>
