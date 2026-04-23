@@ -282,6 +282,8 @@ Deno.serve(async (req) => {
         remarks = remData || [];
       }
 
+      await logShareView(supabase, req, token, "phase", phase.patient_id);
+
       return new Response(JSON.stringify({
         patient: patient ? { patient_name: patient.patient_name, patient_id_label: patient.patient_id_label } : { patient_name: "Patient", patient_id_label: null },
         phases: [{ id: phase.id, phase_name: phase.phase_name, phase_order: phase.phase_order }],
