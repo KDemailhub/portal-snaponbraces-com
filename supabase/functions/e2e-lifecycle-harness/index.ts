@@ -89,6 +89,8 @@ Deno.serve(async (req) => {
       scenario.steps.push({ label, status: "skip", detail: `no reactions registered for \`${eventType}\`` });
       return;
     }
+    // Poke the dispatcher so we don't wait for cron.
+    await pokeDispatcher();
     // Up to 80s for the dispatcher (cron is 1m).
     for (let i = 0; i < 80; i++) {
       const { data: events } = await admin
