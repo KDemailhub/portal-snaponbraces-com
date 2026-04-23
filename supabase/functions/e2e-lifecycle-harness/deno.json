@@ -1,2 +1,3 @@
-[functions.e2e-lifecycle-harness]
-verify_jwt = false
+{
+  "imports": {}
+}

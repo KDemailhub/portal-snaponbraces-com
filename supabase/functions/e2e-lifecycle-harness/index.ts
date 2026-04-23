@@ -26,6 +26,11 @@ Deno.serve(async (req) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
 
+  const reqUrl = new URL(req.url);
+  const onlyParam = reqUrl.searchParams.get("scenario");
+  const onlySet = onlyParam ? new Set(onlyParam.split(",").map((s) => s.trim())) : null;
+  const runIf = (n: number) => !onlySet || onlySet.has(String(n));
+
   const PREFIX = `E2E_${Date.now()}`;
   const scenarios: Scenario[] = [];
   const cleanup: Array<() => Promise<void>> = [];
@@ -88,7 +93,7 @@ Deno.serve(async (req) => {
           .select("reaction_name, status")
           .in("event_id", eventIds);
         const succeeded = new Set(
-          (runs || []).filter((r: any) => r.status === "success").map((r: any) => r.reaction_name),
+          (runs || []).filter((r: any) => r.status === "succeeded" || r.status === "success").map((r: any) => r.reaction_name),
         );
         const missing = expected.filter((n) => !succeeded.has(n));
         if (missing.length === 0) {
@@ -133,7 +138,7 @@ Deno.serve(async (req) => {
   const { patientId, providerId } = ctx;
 
   // -------- Scenario 1: appt confirm → check-in → completed --------
-  {
+  if (runIf(1)) {
     const s: Scenario = { name: "1 — Appointment: confirm → check-in → completed", steps: [] };
     scenarios.push(s);
     const { data: a } = await admin.from("appointments").insert({
@@ -161,7 +166,7 @@ Deno.serve(async (req) => {
   }
 
   // -------- Scenario 2: reschedule → cancel --------
-  {
+  if (runIf(2)) {
     const s: Scenario = { name: "2 — Reschedule then cancel", steps: [] };
     scenarios.push(s);
     const { data: a } = await admin.from("appointments").insert({
@@ -187,7 +192,7 @@ Deno.serve(async (req) => {
   }
 
   // -------- Scenario 3: no-show --------
-  {
+  if (runIf(3)) {
     const s: Scenario = { name: "3 — No-show", steps: [] };
     scenarios.push(s);
     const { data: a } = await admin.from("appointments").insert({
@@ -205,7 +210,7 @@ Deno.serve(async (req) => {
   }
 
   // -------- Scenario 4: walk-in clinical finding --------
-  {
+  if (runIf(4)) {
     const s: Scenario = { name: "4 — Walk-in: clinical finding", steps: [] };
     scenarios.push(s);
     const { data: f } = await admin.from("clinical_findings").insert({
@@ -220,7 +225,7 @@ Deno.serve(async (req) => {
   }
 
   // -------- Scenario 5: plan → production → delivery --------
-  {
+  if (runIf(5)) {
     const s: Scenario = { name: "5 — Plan approve → job auto-created → delivered", steps: [] };
     scenarios.push(s);
     const { data: p, error: pe } = await admin.from("treatment_plan_options" as any).insert({
@@ -264,7 +269,7 @@ Deno.serve(async (req) => {
   }
 
   // -------- Scenario 6: case request submit → convert --------
-  {
+  if (runIf(6)) {
     const s: Scenario = { name: "6 — Case request: submit → convert", steps: [] };
     scenarios.push(s);
     const { data: cr } = await admin.from("case_requests").insert({
@@ -282,7 +287,7 @@ Deno.serve(async (req) => {
   }
 
   // -------- Scenario 7: standalone production job --------
-  {
+  if (runIf(7)) {
     const s: Scenario = { name: "7 — Standalone production job → delivered", steps: [] };
     scenarios.push(s);
     const { data: j, error: je } = await admin.from("production_jobs").insert({
@@ -302,7 +307,7 @@ Deno.serve(async (req) => {
   }
 
   // -------- Scenario 8: aligner overdue (manual emit) --------
-  {
+  if (runIf(8)) {
     const s: Scenario = { name: "8 — Aligner change overdue", steps: [] };
     scenarios.push(s);
     const { data: tr, error: te } = await admin.from("aligner_treatments").insert({
@@ -332,7 +337,7 @@ Deno.serve(async (req) => {
   }
 
   // -------- Scenario 9: inventory low stock --------
-  {
+  if (runIf(9)) {
     const s: Scenario = { name: "9 — Inventory low stock", steps: [] };
     scenarios.push(s);
     const { data: it } = await admin.from("inventory_items").insert({
@@ -353,7 +358,7 @@ Deno.serve(async (req) => {
   }
 
   // -------- Scenario 10: invoice paid --------
-  {
+  if (runIf(10)) {
     const s: Scenario = { name: "10 — Invoice paid", steps: [] };
     scenarios.push(s);
     const { data: inv } = await admin.from("invoices").insert({
@@ -369,7 +374,7 @@ Deno.serve(async (req) => {
   }
 
   // -------- Scenario 11: consent signed --------
-  {
+  if (runIf(11)) {
     const s: Scenario = { name: "11 — Consent signed", steps: [] };
     scenarios.push(s);
     const { data: tpl } = await admin.from("consent_templates")
@@ -390,7 +395,7 @@ Deno.serve(async (req) => {
   }
 
   // -------- Scenario 12: shipment lifecycle --------
-  {
+  if (runIf(12)) {
     const s: Scenario = { name: "12 — Shipment created → delivered", steps: [] };
     scenarios.push(s);
     const { data: sh, error: she } = await admin.from("shipments" as any).insert({
