@@ -1701,6 +1701,7 @@ export type Database = {
           description: string | null
           id: string
           module: string
+          resource: string | null
         }
         Insert: {
           action: string
@@ -1708,6 +1709,7 @@ export type Database = {
           description?: string | null
           id?: string
           module: string
+          resource?: string | null
         }
         Update: {
           action?: string
@@ -1715,6 +1717,7 @@ export type Database = {
           description?: string | null
           id?: string
           module?: string
+          resource?: string | null
         }
         Relationships: []
       }
@@ -2317,6 +2320,7 @@ export type Database = {
           created_at: string
           id: string
           permission_id: string
+          resource: string | null
           role: string
           scope: string
         }
@@ -2324,6 +2328,7 @@ export type Database = {
           created_at?: string
           id?: string
           permission_id: string
+          resource?: string | null
           role: string
           scope?: string
         }
@@ -2331,6 +2336,7 @@ export type Database = {
           created_at?: string
           id?: string
           permission_id?: string
+          resource?: string | null
           role?: string
           scope?: string
         }
@@ -2706,6 +2712,7 @@ export type Database = {
           granted: boolean
           id: string
           permission_id: string
+          resource: string | null
           scope: string
           user_id: string
         }
@@ -2715,6 +2722,7 @@ export type Database = {
           granted: boolean
           id?: string
           permission_id: string
+          resource?: string | null
           scope?: string
           user_id: string
         }
@@ -2724,6 +2732,7 @@ export type Database = {
           granted?: boolean
           id?: string
           permission_id?: string
+          resource?: string | null
           scope?: string
           user_id?: string
         }
@@ -2868,10 +2877,20 @@ export type Database = {
           slot_start: string
         }[]
       }
-      has_permission: {
-        Args: { _action: string; _module: string; _user: string }
-        Returns: boolean
-      }
+      has_permission:
+        | {
+            Args: { _action: string; _module: string; _user: string }
+            Returns: boolean
+          }
+        | {
+            Args: {
+              _action: string
+              _module: string
+              _resource: string
+              _user: string
+            }
+            Returns: boolean
+          }
       has_role: { Args: { _role: string; _user_id: string }; Returns: boolean }
       hub_search: { Args: { _limit?: number; _q: string }; Returns: Json }
       is_share_token_valid: {
