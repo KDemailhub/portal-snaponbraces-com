@@ -236,6 +236,34 @@ export default function AdminAutomation() {
           </Card>
         </TabsContent>
 
+        <TabsContent value="runs" className="mt-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Reaction runs</CardTitle>
+              <p className="text-xs text-muted-foreground mt-1">
+                Per-reaction outcomes for the last 100 attempts. Useful for diagnosing why a specific handler failed without scanning the whole event list.
+              </p>
+            </CardHeader>
+            <CardContent className="space-y-1">
+              {runs.length === 0 && <div className="text-sm text-muted-foreground py-6 text-center">No reaction runs recorded yet.</div>}
+              {runs.map((run) => (
+                <div key={run.id} className="rounded border border-border/60 p-2 text-xs">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Badge className={`text-[10px] ${STATUS_TONE[run.status] || ''}`} variant="secondary">{run.status}</Badge>
+                    <span className="font-mono">{run.reaction_name}</span>
+                    {run.attempts > 0 && <Badge variant="outline" className="text-[10px]">×{run.attempts}</Badge>}
+                    <span className="text-[10px] text-muted-foreground">event {run.event_id.slice(0, 8)}…</span>
+                    <span className="ml-auto text-[10px] text-muted-foreground">
+                      {run.finished_at ? formatDateTime(run.finished_at) : run.started_at ? `started ${formatDateTime(run.started_at)}` : '—'}
+                    </span>
+                  </div>
+                  {run.error && <pre className="mt-1 p-2 rounded bg-muted/50 text-destructive whitespace-pre-wrap break-all">{run.error}</pre>}
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
         <TabsContent value="dead" className="mt-4">
           <Card>
             <CardHeader>
