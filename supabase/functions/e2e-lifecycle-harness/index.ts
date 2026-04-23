@@ -289,14 +289,15 @@ Deno.serve(async (req) => {
     const s: Scenario = { name: "7 — Standalone production job → delivered", steps: [] };
     scenarios.push(s);
     const { data: j, error: je } = await admin.from("production_jobs").insert({
-      patient_id: patientId, job_name: `${PREFIX}_StandaloneJob`, stage: "queued", created_by: providerId,
+      patient_id: patientId, job_type: "aligner", arch: "upper",
+      current_stage: "queued", status: "active", created_by: providerId,
     } as any).select("id").single();
     if (je || !j) {
-      s.steps.push({ label: "create", status: "skip", detail: `schema mismatch: ${je?.message}` });
+      s.steps.push({ label: "create", status: "fail", detail: je?.message || "insert failed" });
     } else {
       cleanup.push(async () => { await admin.from("production_jobs").delete().eq("id", j.id); });
       for (const stage of ["in_progress", "qc", "ready_dispatch", "dispatched", "delivered"]) {
-        await admin.from("production_jobs").update({ stage }).eq("id", j.id);
+        await admin.from("production_jobs").update({ current_stage: stage }).eq("id", j.id);
         await sleep(500);
       }
       await assertEvent(s, "Stage changed", "job.stage_changed", j.id);
