@@ -231,8 +231,8 @@ export default function Sidebar({ onClose }: SidebarProps) {
 
             {/* Clinical Links */}
             {clinicalLinks.filter(l => l.show).length > 0 && (
-              <div className="pt-2 border-t border-border/30 mt-2">
-                <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider px-2">Clinical</span>
+              <div className="pt-2 mt-2 border-t" style={{ borderColor: 'hsl(var(--mod-clinical) / 0.25)' }}>
+                <span className="text-[10px] font-semibold uppercase tracking-wider px-2" style={{ color: 'hsl(var(--mod-clinical))' }}>Clinical</span>
                 <div className="mt-1 space-y-0.5">
                   {clinicalLinks.filter(l => l.show).map(renderNavLink)}
                 </div>
@@ -241,8 +241,8 @@ export default function Sidebar({ onClose }: SidebarProps) {
 
             {/* Production Links */}
             {productionLinks.filter(l => l.show).length > 0 && (
-              <div className="pt-2 border-t border-border/30 mt-2">
-                <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider px-2">Production</span>
+              <div className="pt-2 mt-2 border-t" style={{ borderColor: 'hsl(var(--mod-production) / 0.25)' }}>
+                <span className="text-[10px] font-semibold uppercase tracking-wider px-2" style={{ color: 'hsl(var(--mod-production))' }}>Production</span>
                 <div className="mt-1 space-y-0.5">
                   {productionLinks.filter(l => l.show).map(renderNavLink)}
                 </div>
@@ -256,13 +256,13 @@ export default function Sidebar({ onClose }: SidebarProps) {
                 className={`flex items-center justify-between w-full p-2 rounded-md text-sm font-medium transition-colors hover:bg-muted ${isBillingExpanded ? 'bg-accent/50 text-accent-foreground' : ''}`}
               >
                 <span className="flex items-center gap-2">
-                  <CreditCard className="h-4 w-4 text-primary" />
+                  <CreditCard className="h-4 w-4" style={{ color: 'hsl(var(--mod-billing))' }} />
                   Billing
                 </span>
                 <ChevronRight className={`h-3 w-3 transition-transform ${isBillingExpanded ? 'rotate-90' : ''}`} />
               </button>
               {isBillingExpanded && (
-                <div className="ml-2 mt-1 space-y-0.5 border-l border-border/50 pl-3">
+                <div className="ml-2 mt-1 space-y-0.5 border-l pl-3" style={{ borderColor: 'hsl(var(--mod-billing) / 0.3)' }}>
                   {renderNavLink({ to: '/billing', icon: FileText, label: 'Invoices' })}
                   {renderNavLink({ to: '/billing/expenses', icon: DollarSign, label: 'Expenses' })}
                   {renderNavLink({ to: '/billing/receipts', icon: Receipt, label: 'Receipts' })}
@@ -322,8 +322,8 @@ export default function Sidebar({ onClose }: SidebarProps) {
 
             {/* Admin Links */}
             {adminLinks.filter(l => l.show).length > 0 && (
-              <div className="pt-2 border-t border-border/30 mt-2">
-                <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider px-2">Admin</span>
+              <div className="pt-2 mt-2 border-t" style={{ borderColor: 'hsl(var(--mod-admin) / 0.25)' }}>
+                <span className="text-[10px] font-semibold uppercase tracking-wider px-2" style={{ color: 'hsl(var(--mod-admin))' }}>Admin</span>
                 <div className="mt-1 space-y-0.5">
                   {adminLinks.filter(l => l.show).map(renderNavLink)}
                 </div>
