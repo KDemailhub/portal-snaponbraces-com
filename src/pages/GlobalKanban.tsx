@@ -346,10 +346,13 @@ export default function GlobalKanban() {
       <main className="p-4">
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-4">
           <Tabs value={activeView} onValueChange={setActiveView} className="w-auto">
-            <TabsList>
+            <TabsList className="flex-wrap h-auto">
               <TabsTrigger value="plans" className="text-xs">Plans</TabsTrigger>
               <TabsTrigger value="cases" className="text-xs">Case Queue</TabsTrigger>
               <TabsTrigger value="aligners" className="text-xs">Aligners</TabsTrigger>
+              {WORKFLOW_LANES.filter((l) => can(l.view.module, l.view.action)).map((l) => (
+                <TabsTrigger key={l.id} value={l.id} className="text-xs">{l.label}</TabsTrigger>
+              ))}
             </TabsList>
           </Tabs>
           <div className="relative flex-1 max-w-sm">
