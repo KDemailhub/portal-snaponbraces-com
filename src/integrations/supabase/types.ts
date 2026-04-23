@@ -2779,6 +2779,10 @@ export type Database = {
         Args: { _plan_id: string; _user_id: string }
         Returns: boolean
       }
+      can_access_storage_path: {
+        Args: { _path: string; _user_id: string }
+        Returns: boolean
+      }
       check_intent_rate_limit: {
         Args: { _limit?: number; _user_id: string }
         Returns: Json

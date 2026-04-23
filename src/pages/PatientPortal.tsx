@@ -13,6 +13,7 @@ import { useNotifications } from '@/hooks/useNotifications';
 import { toast } from 'sonner';
 import { format, differenceInMinutes, addDays } from 'date-fns';
 import { sendNotification } from '@/lib/notifications';
+import { SignedImage } from '@/components/SignedImage';
 
 // Heavy widget — only mount when user opens its tab.
 const PatientAlignersTab = lazy(() => import('@/components/aligner/PatientAlignersTab'));
@@ -568,7 +569,7 @@ export default function PatientPortal() {
               {progressAssets.map(a => (
                 <a key={a.id} href={a.file_url} target="_blank" rel="noreferrer" className="block group">
                   <div className="aspect-square rounded-md overflow-hidden bg-muted">
-                    <img src={a.file_url} alt={a.original_name || 'Progress'} loading="lazy"
+                    <SignedImage src={a.file_url} alt={a.original_name || 'Progress'} loading="lazy"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
                   </div>
                   <p className="text-[10px] text-muted-foreground mt-1 truncate">{format(new Date(a.created_at), 'dd/MM/yyyy HH:mm')}</p>
