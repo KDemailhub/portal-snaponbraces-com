@@ -151,13 +151,14 @@ export default function Sidebar({ onClose }: SidebarProps) {
     { to: '/agent/ingest', icon: Brain, label: 'Knowledge Engine', show: isAdmin },
     { to: '/kanban', icon: Columns3, label: 'Kanban Board', show: !isPatient && (isAdmin || isCoordinator || isCustomerAgent || isSales) },
     ...(patients[0] ? [{ to: `/case/${patients[0].id}`, icon: Stethoscope, label: 'CaseGraph', show: true }] : []),
-    { to: '/messages', icon: MessageSquare, label: 'Messages', show: true },
-    { to: '/inbox', icon: Inbox, label: 'Quick Capture Inbox', show: true, badge: pendingCaptureCount },
-    { to: '/notifications', icon: Bell, label: 'Notifications', show: true },
+    { to: '/messages', icon: MessageSquare, label: 'Messages', show: true, badge: messagesUnread, badgeTone: 'destructive' as const },
+    { to: '/inbox', icon: Inbox, label: 'Quick Capture Inbox', show: true, badge: pendingCaptureCount, badgeTone: 'warning' as const },
+    { to: '/notifications', icon: Bell, label: 'Notifications', show: true, badge: notificationsUnread, badgeTone: 'destructive' as const },
     { to: '/profile', icon: User, label: 'My Profile', show: true },
     { to: '/assets', icon: FolderOpen, label: 'Global Assets', show: !isPatient && !isDentist && (isAdmin || isDesigner || isCoordinator) },
     { to: '/crm', icon: Contact, label: 'CRM Hub', show: !isPatient && (isAdmin || isSales || isCustomerAgent || isCoordinator) },
     { to: '/audit-logs', icon: History, label: 'Activity Logs', show: !isPatient && (isAdmin || isStaff) },
+    { to: '/submitted-cases', icon: Inbox, label: 'Submitted Cases', show: !isPatient && (isAdmin || isCoordinator || isCustomerAgent || isSales), badge: casesPending, badgeTone: 'warning' as const },
   ];
 
   // Clinical links
@@ -176,7 +177,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
 
   const adminLinks = [
     { to: '/team', icon: UserCog, label: 'Team', show: isAdmin },
-    { to: '/inbox/all', icon: Inbox, label: 'Inbox — All Users', show: isAdmin },
+    { to: '/inbox/all', icon: Inbox, label: 'Inbox — All Users', show: isAdmin, badge: inboxAllUnread, badgeTone: 'warning' as const },
     { to: '/settings', icon: SettingsIcon, label: 'Settings', show: isAdmin },
     { to: '/archives', icon: Archive, label: 'Archives', show: isAdmin },
     { to: '/preset-forms', icon: SettingsIcon, label: 'Presets', show: isAdmin },
@@ -195,15 +196,21 @@ export default function Sidebar({ onClose }: SidebarProps) {
     );
   }
 
-  const renderNavLink = (link: { to: string; icon: any; label: string; badge?: number }) => {
+  const renderNavLink = (link: { to: string; icon: any; label: string; badge?: number; badgeTone?: 'destructive' | 'warning' | 'info' }) => {
     const isActive = link.to === '/' ? location.pathname === '/' : location.pathname.startsWith(link.to);
+    const toneClass =
+      link.badgeTone === 'warning' ? 'bg-warning text-warning-foreground' :
+      link.badgeTone === 'info' ? 'bg-info text-info-foreground' :
+      'bg-destructive text-destructive-foreground';
     return (
       <Link key={link.to} to={link.to} onClick={onClose}
         className={`flex items-center gap-2 p-2 rounded-md text-sm font-medium transition-colors ${isActive ? 'bg-accent text-accent-foreground' : 'hover:bg-muted'}`}>
         <link.icon className={`h-4 w-4 ${isActive ? 'text-accent-foreground' : 'text-primary'}`} />
         <span className="flex-1">{link.label}</span>
         {link.badge && link.badge > 0 ? (
-          <Badge variant="destructive" className="h-4 px-1.5 text-[10px]">{link.badge}</Badge>
+          <span className={`inline-flex items-center justify-center h-4 min-w-4 px-1.5 rounded-full text-[10px] font-semibold ${toneClass}`}>
+            {link.badge > 99 ? '99+' : link.badge}
+          </span>
         ) : null}
       </Link>
     );
