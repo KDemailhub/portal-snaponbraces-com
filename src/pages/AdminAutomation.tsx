@@ -70,6 +70,7 @@ export default function AdminAutomation() {
   const [reactions, setReactions] = useState<Reaction[]>([]);
   const [events, setEvents] = useState<DomainEvent[]>([]);
   const [dead, setDead] = useState<DomainEvent[]>([]);
+  const [runs, setRuns] = useState<ReactionRun[]>([]);
   const [filter, setFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'processed' | 'failed' | 'dead'>('all');
   const [loading, setLoading] = useState(true);
@@ -77,14 +78,16 @@ export default function AdminAutomation() {
 
   const load = async () => {
     setLoading(true);
-    const [{ data: r }, { data: e }, { data: d }] = await Promise.all([
+    const [{ data: r }, { data: e }, { data: d }, { data: rr }] = await Promise.all([
       supabase.from('event_reactions').select('*').order('event_type').order('run_order'),
       supabase.from('domain_events').select('*').order('occurred_at', { ascending: false }).limit(200),
       supabase.from('domain_events').select('*').in('status', ['failed', 'dead']).order('occurred_at', { ascending: false }).limit(50),
+      supabase.from('event_reaction_runs').select('*').order('created_at', { ascending: false }).limit(100),
     ]);
     setReactions((r || []) as Reaction[]);
     setEvents((e || []) as DomainEvent[]);
     setDead((d || []) as DomainEvent[]);
+    setRuns((rr || []) as ReactionRun[]);
     setLoading(false);
   };
 
@@ -181,6 +184,7 @@ export default function AdminAutomation() {
         <TabsList>
           <TabsTrigger value="rules"><SettingsIcon className="h-4 w-4 mr-1" /> Rules ({reactions.length})</TabsTrigger>
           <TabsTrigger value="events"><Inbox className="h-4 w-4 mr-1" /> Events ({events.length})</TabsTrigger>
+          <TabsTrigger value="runs"><Activity className="h-4 w-4 mr-1" /> Runs ({runs.length})</TabsTrigger>
           <TabsTrigger value="dead"><AlertCircle className="h-4 w-4 mr-1" /> Dead-letter ({dead.length})</TabsTrigger>
         </TabsList>
 
