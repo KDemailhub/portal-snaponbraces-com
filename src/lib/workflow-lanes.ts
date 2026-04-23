@@ -71,11 +71,11 @@ export const WORKFLOW_LANES: WorkflowLane[] = [
     statusField: 'current_stage',
     columns: [
       { id: 'queued', title: 'Queued', color: 'bg-muted-foreground' },
-      { id: 'setup', title: 'Setup', color: 'bg-blue-500' },
-      { id: 'cut_trim', title: 'Cut / Trim', color: 'bg-primary' },
-      { id: 'polish', title: 'Polish', color: 'bg-yellow-500' },
-      { id: 'qc', title: 'QC', color: 'bg-orange-500' },
-      { id: 'ready', title: 'Ready', color: 'bg-green-500' },
+      { id: 'in_progress', title: 'In Progress', color: 'bg-blue-500' },
+      { id: 'qc', title: 'QC', color: 'bg-yellow-500' },
+      { id: 'ready_dispatch', title: 'Ready Dispatch', color: 'bg-orange-500' },
+      { id: 'dispatched', title: 'Dispatched', color: 'bg-primary' },
+      { id: 'delivered', title: 'Delivered', color: 'bg-green-500' },
     ],
   },
   {
