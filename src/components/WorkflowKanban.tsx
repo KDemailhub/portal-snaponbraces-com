@@ -237,6 +237,12 @@ export default function WorkflowKanban({ lane, search }: Props) {
                               <div className="flex flex-wrap gap-1">
                                 {c.job_type && <Badge variant="outline" className="text-[9px]">{c.job_type}</Badge>}
                                 {c.arch && <Badge variant="outline" className="text-[9px] uppercase">{c.arch}</Badge>}
+                                {c.phase_name && (
+                                  <Badge variant="outline" className="text-[9px] border-primary/40 text-primary">Phase: {c.phase_name}</Badge>
+                                )}
+                                {c.plan_name && (
+                                  <Badge variant="outline" className="text-[9px] border-blue-500/40 text-blue-600 dark:text-blue-400">Plan: {c.plan_name}</Badge>
+                                )}
                                 {c.severity && (
                                   <Badge
                                     variant="outline"
@@ -255,9 +261,9 @@ export default function WorkflowKanban({ lane, search }: Props) {
                                     <Stethoscope className="w-3 h-3" />{c.doctor_name}
                                   </span>
                                 )}
-                                {c.expected_ship_date && (
+                                {(c.due_date || c.expected_ship_date) && (
                                   <span className="flex items-center gap-1">
-                                    <Calendar className="w-3 h-3" />{formatDate(c.expected_ship_date)}
+                                    <Calendar className="w-3 h-3" />{formatDate((c.due_date || c.expected_ship_date)!)}
                                   </span>
                                 )}
                               </div>
