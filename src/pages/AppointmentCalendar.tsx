@@ -240,19 +240,8 @@ export default function AppointmentCalendar() {
 
     const patientName = getPatientName(checkInAppt.patient_id);
 
-    // Notify the assigned doctor
-    sendNotification({
-      userId: checkInDoctorId,
-      eventType: 'patient_checked_in',
-      placeholders: {
-        patient_name: patientName,
-        time: checkInAppt.start_time?.substring(0, 5),
-        room: checkInAppt.room || 'Not assigned',
-      },
-      link: '/appointments',
-    });
-
-    // Audit log
+    // Audit log only — provider notification fans out via the
+    // appointment.checked_in domain event reaction (notify_provider_checked_in).
     logAction({
       action: 'check_in',
       target_type: 'appointment',
@@ -295,39 +284,16 @@ export default function AppointmentCalendar() {
         } catch { /* non-blocking */ }
       }
 
+      // Note: in-app notifications for cancel/confirm/reject are fanned out by
+      // the domain-event bus (appointment.cancelled / appointment.confirmed
+      // reactions). We keep only the user-facing toast here.
       if (status === 'cancelled') {
-        sendNotification({
-          userId: appt.provider_id,
-          eventType: 'appointment_cancelled',
-          placeholders: { patient_name: patientName, date: appt.appointment_date, time: appt.start_time?.substring(0, 5) },
-          link: '/appointments',
-        });
-        sendNotification({
-          eventType: 'appointment_cancelled',
-          placeholders: { patient_name: patientName, date: appt.appointment_date, time: appt.start_time?.substring(0, 5) },
-          link: '/patient-portal',
-          patientId: appt.patient_id,
-        });
+        toast.success('Appointment cancelled');
       }
-
       if (status === 'scheduled' && appt.status === 'pending_confirmation') {
-        // Confirmed a patient request
-        sendNotification({
-          eventType: 'appointment_confirmed',
-          placeholders: { patient_name: patientName, date: appt.appointment_date, time: appt.start_time?.substring(0, 5), provider_name: appt.provider_name || '' },
-          patientId: appt.patient_id,
-          link: '/patient-portal',
-        });
         toast.success('Appointment confirmed — patient notified');
       }
-
       if (status === 'rejected') {
-        sendNotification({
-          eventType: 'appointment_rejected',
-          placeholders: { patient_name: patientName, date: appt.appointment_date, time: appt.start_time?.substring(0, 5), reason: reason || '' },
-          patientId: appt.patient_id,
-          link: '/patient-portal',
-        });
         toast.success('Appointment rejected — patient notified');
       }
     }
