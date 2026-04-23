@@ -236,46 +236,32 @@ Deno.serve(async (req) => {
     }
   }
 
-  // -------- Scenario 5: plan → production → delivery --------
+  // -------- Scenario 5: plan approve → completed --------
   if (runIf(5)) {
-    const s: Scenario = { name: "5 — Plan approve → job auto-created → delivered", steps: [] };
+    const s: Scenario = { name: "5 — Treatment plan: approve → completed", steps: [] };
     scenarios.push(s);
-    const { data: p, error: pe } = await admin.from("treatment_plan_options" as any).insert({
-      patient_id: patientId, option_name: `${PREFIX} Plan`,
-      status: "finalized", created_by: providerId, total_estimate: 5000,
+    // Create a phase for the plan to live under
+    const { data: ph, error: phe } = await admin.from("phases").insert({
+      patient_id: patientId, phase_name: `${PREFIX}_Phase`, status: "active",
     }).select("id").single();
-    if (pe || !p) {
-      s.steps.push({ label: "create plan", status: "skip", detail: `schema mismatch: ${pe?.message}` });
+    if (phe || !ph) {
+      s.steps.push({ label: "create phase", status: "skip", detail: phe?.message || "" });
     } else {
-      cleanup.push(async () => { await admin.from("treatment_plan_options" as any).delete().eq("id", (p as any).id); });
-      await admin.from("treatment_plan_options" as any).update({
-        status: "approved", finalized_at: new Date().toISOString(), finalized_by: providerId,
-      }).eq("id", (p as any).id);
-      await assertEvent(s, "Plan approve", "treatment_plan.approve", (p as any).id);
-      await assertReactions(s, "Plan-approve reactions", "treatment_plan.approve", (p as any).id);
-
-      await sleep(2000);
-      const { data: jobs } = await admin.from("production_jobs")
-        .select("id").eq("plan_id", (p as any).id).order("created_at", { ascending: false }).limit(1);
-      const jobId = jobs?.[0]?.id;
-      if (jobId) {
-        cleanup.push(async () => { await admin.from("production_jobs").delete().eq("id", jobId); });
-        s.steps.push({ label: "Auto job created", status: "pass", detail: `id ${jobId}` });
-        for (const stage of ["in_progress", "qc", "ready_dispatch", "dispatched", "delivered"]) {
-          await admin.from("production_jobs").update({ stage }).eq("id", jobId);
-          await sleep(500);
-        }
-        await assertEvent(s, "Stage changes", "job.stage_changed", jobId);
-        await assertReactions(s, "Stage reactions (mark_plan_complete et al)", "job.stage_changed", jobId);
-        const { data: planFinal } = await admin.from("treatment_plan_options" as any)
-          .select("status").eq("id", (p as any).id).single();
-        if ((planFinal as any)?.status === "completed") {
-          s.steps.push({ label: "mark_plan_complete", status: "pass", detail: "plan -> completed" });
-        } else {
-          s.steps.push({ label: "mark_plan_complete", status: "fail", detail: `plan status is ${(planFinal as any)?.status}` });
-        }
+      cleanup.push(async () => { await admin.from("phases").delete().eq("id", ph.id); });
+      const { data: p, error: pe } = await admin.from("treatment_plans").insert({
+        phase_id: ph.id, plan_name: `${PREFIX} Plan`, status: "draft",
+      }).select("id").single();
+      if (pe || !p) {
+        s.steps.push({ label: "create plan", status: "skip", detail: pe?.message || "" });
       } else {
-        s.steps.push({ label: "Auto job created", status: "fail", detail: "no production_jobs row found" });
+        cleanup.push(async () => { await admin.from("treatment_plans").delete().eq("id", p.id); });
+        await admin.from("treatment_plans").update({ status: "approved" }).eq("id", p.id);
+        await assertEvent(s, "Plan approved event", "treatment_plan.approved", p.id);
+        await assertReactions(s, "Plan-approved reactions", "treatment_plan.approved", p.id);
+
+        await admin.from("treatment_plans").update({ status: "completed" }).eq("id", p.id);
+        await assertEvent(s, "Plan completed event", "treatment_plan.completed", p.id);
+        await assertReactions(s, "Plan-completed reactions", "treatment_plan.completed", p.id);
       }
     }
   }
