@@ -421,6 +421,7 @@ const App = () => (
             </RelationalNavProvider>
             </SessionGuard>
             </NotificationsProvider>
+            </PermissionsProvider>
             </AuthBootstrapProvider>
           </ImpersonationProvider>
         </AuthProvider>
