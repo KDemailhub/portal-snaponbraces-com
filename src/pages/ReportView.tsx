@@ -14,6 +14,8 @@ import ReportNav from '@/components/ReportNav';
 import SnaponLogo from '@/components/SnaponLogo';
 import FeasibilityCard from '@/components/FeasibilityCard';
 import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
+import HipaaShareAdvisory from '@/components/HipaaShareAdvisory';
+import ShareLinkRevokedNotice from '@/components/ShareLinkRevokedNotice';
 
 interface PatientInfo { patient_name: string; patient_id_label: string | null; }
 interface PlanData { plan_name: string; plan_date: string | null; notes: string | null; }
@@ -28,6 +30,7 @@ export default function ReportView() {
   const [remarks, setRemarks] = useState<RemarkData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [revoked, setRevoked] = useState(false);
   const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null);
 
   useEffect(() => { if (token) loadReport(token); }, [token]);
@@ -40,6 +43,7 @@ export default function ReportView() {
       
       if (res.ok) {
         const data = await res.json();
+        if (data.revoked) { setRevoked(true); setLoading(false); return; }
         if (data.error) { setError(data.error); setLoading(false); return; }
         setPatientInfo(data.patient || null);
         setPlanData(data.plan);
@@ -87,6 +91,7 @@ export default function ReportView() {
   ];
 
   if (loading) return <div className="min-h-screen flex items-center justify-center bg-background"><div className="animate-pulse text-muted-foreground">Loading report...</div></div>;
+  if (revoked) return <ShareLinkRevokedNotice />;
   if (error || !planData) return <div className="min-h-screen flex items-center justify-center bg-background"><Card className="max-w-md"><CardContent className="p-8 text-center"><p className="text-muted-foreground">{error || 'Report not found.'}</p></CardContent></Card></div>;
 
   const renderFeasibilityField = (label: string, value: string | undefined, highlight?: boolean) => {
@@ -101,6 +106,7 @@ export default function ReportView() {
 
   return (
     <div className="min-h-screen bg-background print:bg-white">
+      {token && <HipaaShareAdvisory token={token} />}
       <header className="dental-gradient text-primary-foreground py-8 print:py-4">
         <div className="container mx-auto px-4 max-w-4xl">
           <div className="flex items-center justify-between">

@@ -14,6 +14,8 @@ import { IPRData, ToothMovementData } from '@/lib/csv-parser';
 import SnaponLogo from '@/components/SnaponLogo';
 import FeasibilityCard from '@/components/FeasibilityCard';
 import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
+import HipaaShareAdvisory from '@/components/HipaaShareAdvisory';
+import ShareLinkRevokedNotice from '@/components/ShareLinkRevokedNotice';
 
 interface PatientInfo { patient_name: string; patient_id_label: string | null; }
 interface PhaseInfo { id: string; phase_name: string; phase_order: number; }
@@ -35,6 +37,7 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
   const [remarks, setRemarks] = useState<RemarkInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [revoked, setRevoked] = useState(false);
   const [openPhases, setOpenPhases] = useState<Set<string>>(new Set());
   const [openPlans, setOpenPlans] = useState<Set<string>>(new Set());
   const [activeTabs, setActiveTabs] = useState<Record<string, string>>({});
@@ -52,6 +55,7 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
       
       if (res.ok) {
         const data = await res.json();
+        if (data.revoked) { setRevoked(true); setLoading(false); return; }
         if (data.error) { setError(data.error); setLoading(false); return; }
         setPatient(data.patient);
         setPhases(data.phases || []);
@@ -263,6 +267,7 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
   };
 
   if (loading) return <div className="min-h-screen flex items-center justify-center bg-background"><div className="animate-pulse text-muted-foreground">Loading...</div></div>;
+  if (revoked) return <ShareLinkRevokedNotice />;
   if (error || !patient) return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <Card className="max-w-md w-full">
@@ -290,6 +295,7 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
 
   return (
     <div className="min-h-screen bg-background">
+      {token && <HipaaShareAdvisory token={token} />}
       <header className="dental-gradient text-primary-foreground py-8 print:py-4 print:bg-primary">
         <div className="container mx-auto px-4 max-w-4xl">
           <div className="flex items-center justify-between">

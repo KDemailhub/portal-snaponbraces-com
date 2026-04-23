@@ -5,6 +5,36 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+async function hashIp(ip: string): Promise<string> {
+  const data = new TextEncoder().encode(ip + "|share-link-salt");
+  const buf = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 16);
+}
+
+function isTokenLive(row: { share_token_revoked_at?: string | null; share_token_expires_at?: string | null }): boolean {
+  if (row.share_token_revoked_at) return false;
+  if (row.share_token_expires_at && new Date(row.share_token_expires_at) <= new Date()) return false;
+  return true;
+}
+
+async function logShareView(
+  supabase: any,
+  req: Request,
+  token: string,
+  tokenType: string,
+  patientId: string | null,
+) {
+  try {
+    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("cf-connecting-ip") || "unknown";
+    const ua = req.headers.get("user-agent") || null;
+    const ref = req.headers.get("referer") || null;
+    const ipHash = await hashIp(ip);
+    await supabase.from("share_link_views").insert({
+      token, token_type: tokenType, patient_id: patientId, ip_hash: ipHash, user_agent: ua, referrer: ref,
+    });
+  } catch { /* swallow audit failures */ }
+}
+
 const MEDIA_SECTION_TYPES = new Set(["image", "video", "audio"]);
 const SHARE_URL_TTL = 60 * 60 * 6; // 6 h — long enough for a single share-link viewing session
 const PUBLIC_PATH_RE = /\/object\/(?:public|sign)\/case-files\/([^?]+)/i;
@@ -161,6 +191,11 @@ Deno.serve(async (req) => {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
+      if (!isTokenLive(plan)) {
+        return new Response(JSON.stringify({ ok: false, error: "This share link is no longer active.", revoked: true }), {
+          status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
 
       // Resolve patient info through phases → patients
       let patientInfo: { patient_name: string; patient_id_label: string | null } | null = null;
@@ -189,6 +224,8 @@ Deno.serve(async (req) => {
         () => plan.id,
       );
 
+      await logShareView(supabase, req, token, "report", phase?.patient_id ?? null);
+
       return new Response(JSON.stringify({
         patient: patientInfo || { patient_name: "Patient", patient_id_label: null },
         plan: { plan_name: plan.plan_name, plan_date: plan.plan_date, notes: sanitizeNotes(plan.notes) },
@@ -202,7 +239,7 @@ Deno.serve(async (req) => {
     if (type === "phase") {
       const { data: phase, error: phErr } = await supabase
         .from("phases")
-        .select("id, phase_name, phase_order, patient_id")
+        .select("id, phase_name, phase_order, patient_id, share_token_revoked_at, share_token_expires_at")
         .eq("share_token", token)
         .or("is_deleted.is.null,is_deleted.eq.false")
         .single();
@@ -211,6 +248,11 @@ Deno.serve(async (req) => {
         return new Response(JSON.stringify({ ok: false, error: "Phase not found." }), {
           status: 200,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (!isTokenLive(phase)) {
+        return new Response(JSON.stringify({ ok: false, error: "This share link is no longer active.", revoked: true }), {
+          status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
 
@@ -240,6 +282,8 @@ Deno.serve(async (req) => {
         remarks = remData || [];
       }
 
+      await logShareView(supabase, req, token, "phase", phase.patient_id);
+
       return new Response(JSON.stringify({
         patient: patient ? { patient_name: patient.patient_name, patient_id_label: patient.patient_id_label } : { patient_name: "Patient", patient_id_label: null },
         phases: [{ id: phase.id, phase_name: phase.phase_name, phase_order: phase.phase_order }],
@@ -254,7 +298,7 @@ Deno.serve(async (req) => {
     if (type === "journey") {
       const { data: patient, error: pErr } = await supabase
         .from("patients")
-        .select("id, patient_name, patient_id_label")
+        .select("id, patient_name, patient_id_label, share_token_revoked_at, share_token_expires_at")
         .eq("share_token", token)
         .single();
 
@@ -262,6 +306,11 @@ Deno.serve(async (req) => {
         return new Response(JSON.stringify({ ok: false, error: "Patient journey not found." }), {
           status: 200,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (!isTokenLive(patient)) {
+        return new Response(JSON.stringify({ ok: false, error: "This share link is no longer active.", revoked: true }), {
+          status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
 
@@ -300,6 +349,8 @@ Deno.serve(async (req) => {
           remarks = remData || [];
         }
       }
+
+      await logShareView(supabase, req, token, "journey", patient.id);
 
       return new Response(JSON.stringify({
         ok: true,
