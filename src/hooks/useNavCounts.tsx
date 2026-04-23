@@ -82,11 +82,14 @@ export function useNavCounts(): NavCounts {
     },
   });
 
-  // Single combined channel — invalidates the related queries on writes
+  // Single combined channel — invalidates the related queries on writes.
+  // Channel name includes a random suffix so multiple consumers (Sidebar + BottomNav + Bell)
+  // don't share the same channel instance, which would trigger
+  // "cannot add postgres_changes callbacks after subscribe()".
   useEffect(() => {
     if (!user) return;
     const channel = supabase
-      .channel(`nav-counts-${user.id}`)
+      .channel(`nav-counts-${user.id}-${Math.random().toString(36).slice(2, 10)}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'case_requests' }, () => {
         qc.invalidateQueries({ queryKey: ['nav-counts', 'cases-pending'] });
         qc.invalidateQueries({ queryKey: ['nav-counts', 'inbox-all'] });
@@ -96,7 +99,8 @@ export function useNavCounts(): NavCounts {
       })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
-  }, [user, qc]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
 
   return {
     messagesUnread,
