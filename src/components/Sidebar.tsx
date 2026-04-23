@@ -15,6 +15,7 @@ import { prefetchPatient } from '@/lib/prefetch';
 import { supabase } from '@/integrations/supabase/client';
 import { checkAccess, getUserAssignments } from '@/lib/access-control';
 import { usePendingCaptureCount } from '@/hooks/useQuickCaptures';
+import { useNavCounts } from '@/hooks/useNavCounts';
 
 interface SidebarProps {
   onClose?: () => void;
@@ -28,6 +29,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
   const location = useLocation();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const { data: pendingCaptureCount = 0 } = usePendingCaptureCount();
+  const { messagesUnread, notificationsUnread, casesPending, inboxAllUnread } = useNavCounts();
   const [isCasesExpanded, setIsCasesExpanded] = useState(false);
   const [isBillingExpanded, setIsBillingExpanded] = useState(location.pathname.startsWith('/billing'));
   const [requestsPaneOpen, setRequestsPaneOpen] = useState(false);
