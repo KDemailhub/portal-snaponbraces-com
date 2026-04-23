@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -29,20 +29,22 @@ export default function Auth() {
 
   // Read the public signup gate flag (no auth required to read app_feature_flags).
   // If the flag is OFF, hide the Sign Up tab and show an invite-only message.
-  useState(() => {
+  useEffect(() => {
+    let cancelled = false;
     supabase
       .from('app_feature_flags')
       .select('enabled')
       .eq('name', 'signups_enabled')
       .maybeSingle()
       .then(({ data }) => {
+        if (cancelled) return;
         if (data && data.enabled === false) {
           setSignupsEnabled(false);
           setTab('signin');
         }
       });
-    return undefined;
-  });
+    return () => { cancelled = true; };
+  }, []);
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
