@@ -239,7 +239,7 @@ Deno.serve(async (req) => {
     if (type === "phase") {
       const { data: phase, error: phErr } = await supabase
         .from("phases")
-        .select("id, phase_name, phase_order, patient_id")
+        .select("id, phase_name, phase_order, patient_id, share_token_revoked_at, share_token_expires_at")
         .eq("share_token", token)
         .or("is_deleted.is.null,is_deleted.eq.false")
         .single();
@@ -248,6 +248,11 @@ Deno.serve(async (req) => {
         return new Response(JSON.stringify({ ok: false, error: "Phase not found." }), {
           status: 200,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (!isTokenLive(phase)) {
+        return new Response(JSON.stringify({ ok: false, error: "This share link is no longer active.", revoked: true }), {
+          status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
 
