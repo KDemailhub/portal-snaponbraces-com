@@ -43,6 +43,7 @@ const AuditLogs = lazy(() => import("./pages/AuditLogs"));
 const CaseSubmission = lazy(() => import("./pages/CaseSubmission"));
 const SubmittedCases = lazy(() => import("./pages/SubmittedCases"));
 const AdminArchives = lazy(() => import("./pages/AdminArchives"));
+const AdminExports = lazy(() => import("./pages/AdminExports"));
 const Profile = lazy(() => import("./pages/Profile"));
 const Billing = lazy(() => import("./pages/Billing"));
 const BillingList = lazy(() => import("./pages/BillingList"));
@@ -226,6 +227,7 @@ const App = () => (
                         </ProtectedRoute>
                       } />
                       <Route path="archives" element={<ProtectedRoute requireAdmin><AdminArchives /></ProtectedRoute>} />
+                      <Route path="admin/exports" element={<ProtectedRoute requireAdmin><AdminExports /></ProtectedRoute>} />
                       <Route path="profile" element={<Profile />} />
                       <Route path="billing" element={
                         <ProtectedRoute
