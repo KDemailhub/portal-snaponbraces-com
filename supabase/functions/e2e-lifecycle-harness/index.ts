@@ -402,11 +402,24 @@ Deno.serve(async (req) => {
   }
 
   // -------- Scenario 12: shipment lifecycle --------
+  // Shipments live at the project level (patient_id == project_id) via job_ids.
+  // We seed a patient + production_job so the emitter can resolve the project
+  // and the delivery notification reaches doctor + patient.
   if (runIf(12)) {
     const s: Scenario = { name: "12 — Shipment created → delivered", steps: [] };
     scenarios.push(s);
+    const { data: pat } = await admin.from("patients").insert({
+      patient_name: `${PREFIX}_ShipPatient`, primary_user_id: providerId,
+    } as any).select("id").single();
+    if (pat) cleanup.push(async () => { await admin.from("patients").delete().eq("id", (pat as any).id); });
+    const { data: job } = await admin.from("production_jobs").insert({
+      patient_id: (pat as any)?.id, job_type: "aligner", arch: "upper",
+      status: "ready_dispatch", current_stage: "ready_dispatch", created_by: providerId,
+    } as any).select("id").single();
+    if (job) cleanup.push(async () => { await admin.from("production_jobs").delete().eq("id", (job as any).id); });
+
     const { data: sh, error: she } = await admin.from("shipments").insert({
-      job_ids: [], status: "in_transit", courier_name: "E2E_Courier",
+      job_ids: job ? [(job as any).id] : [], status: "in_transit", courier_name: "E2E_Courier",
       tracking_number: `${PREFIX}_TRK`, created_by: providerId,
     } as any).select("id").single();
     if (she || !sh) {

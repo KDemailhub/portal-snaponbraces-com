@@ -183,14 +183,28 @@ const handlers: Record<
    * patient-role user(s) linked to this patient. Used for dispatch + appointment.
    */
   async notify_patient_doctor(sb, ev, reaction) {
-    if (!ev.patient_id) return { ok: false, error: "patient scope required", skip: true };
+    // patient_id == project_id throughout the system. If the aggregate is a
+    // shipment (which lives at the project level via its production_jobs), try
+    // to resolve the project from the linked job_ids before giving up.
+    let projectId = ev.patient_id as string | null;
+    if (!projectId && ev.aggregate_type === "shipment") {
+      const jobIds = (ev.payload as { job_ids?: string[] })?.job_ids ?? [];
+      if (jobIds.length) {
+        const { data: jobs } = await sb
+          .from("production_jobs")
+          .select("patient_id")
+          .in("id", jobIds);
+        projectId = jobs?.find((j: { patient_id: string | null }) => j.patient_id)?.patient_id ?? null;
+      }
+    }
+    if (!projectId) return { ok: false, error: "patient scope required", skip: true };
 
     // Doctor + patient user IDs from user_assignments
     const { data: assigns } = await sb
       .from("user_assignments")
       .select("user_id")
       .eq("assignment_type", "patient")
-      .eq("assignment_value", ev.patient_id);
+      .eq("assignment_value", projectId);
     const userIds = Array.from(new Set((assigns ?? []).map((r: { user_id: string }) => r.user_id)));
     if (!userIds.length) return { ok: true, result: { skipped: "no_linked_users" } };
 
