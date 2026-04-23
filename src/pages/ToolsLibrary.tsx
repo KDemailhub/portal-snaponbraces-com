@@ -20,6 +20,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { ArrowLeft, Plus, Trash2, Pencil, Wrench, FileText, Image as ImageIcon, AppWindow, Loader2, Eye } from 'lucide-react';
 import { toast } from 'sonner';
 import { logAction } from '@/lib/audit';
+import UserMultiPicker, { useRoleCounts } from '@/components/UserMultiPicker';
 
 const ROLE_OPTIONS = ['admin','doctor','coordinator','receptionist','customer_agent','sales','production','designer','dispatch','accounts','lab','clinic','user','patient'];
 const MAX_TOTAL = 20 * 1024 * 1024; // 20 MB
@@ -175,12 +176,13 @@ function ToolForm({ tool, onSaved }: { tool: Tool | null; onSaved: () => void })
   const [icon, setIcon] = useState(tool?.icon || 'Wrench');
   const [visibility, setVisibility] = useState<Tool['visibility']>(tool?.visibility || 'everyone');
   const [allowedRoles, setAllowedRoles] = useState<string[]>(tool?.allowed_roles || []);
-  const [allowedUserIds, setAllowedUserIds] = useState<string>((tool?.allowed_user_ids || []).join(','));
+  const [allowedUserIds, setAllowedUserIds] = useState<string[]>(tool?.allowed_user_ids || []);
   const [file, setFile] = useState<File | null>(null);
   const [entryFile, setEntryFile] = useState(tool?.entry_file || 'index.html');
   const [saving, setSaving] = useState(false);
 
   const toggleRole = (r: string) => setAllowedRoles(s => s.includes(r) ? s.filter(x => x !== r) : [...s, r]);
+  const roleCounts = useRoleCounts();
 
   const submit = async () => {
     if (!title.trim()) return toast.error('Title is required');
@@ -209,7 +211,7 @@ function ToolForm({ tool, onSaved }: { tool: Tool | null; onSaved: () => void })
         if (upErr) throw upErr;
       }
 
-      const userIds = allowedUserIds.split(',').map(s => s.trim()).filter(Boolean);
+      const userIds = allowedUserIds.filter(Boolean);
 
       const payload = {
         slug,
@@ -308,18 +310,27 @@ function ToolForm({ tool, onSaved }: { tool: Tool | null; onSaved: () => void })
         </Select>
       </div>
       {visibility === 'roles' && (
-        <div className="flex flex-wrap gap-1.5">
-          {ROLE_OPTIONS.map(r => (
-            <Badge key={r} variant={allowedRoles.includes(r) ? 'default' : 'outline'}
-              className="cursor-pointer capitalize" onClick={() => toggleRole(r)}>{r}</Badge>
-          ))}
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-1.5">
+            {ROLE_OPTIONS.map(r => (
+              <Badge key={r} variant={allowedRoles.includes(r) ? 'default' : 'outline'}
+                className="cursor-pointer capitalize" onClick={() => toggleRole(r)}>
+                {r}
+                <span className="ml-1 text-[10px] opacity-70">({roleCounts[r] || 0})</span>
+              </Badge>
+            ))}
+          </div>
+          {allowedRoles.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              Will be visible to ~{allowedRoles.reduce((sum, r) => sum + (roleCounts[r] || 0), 0)} user(s) across selected roles.
+            </p>
+          )}
         </div>
       )}
       {visibility === 'users' && (
         <div>
-          <Label>User IDs (comma-separated UUIDs)</Label>
-          <Textarea value={allowedUserIds} onChange={e => setAllowedUserIds(e.target.value)} rows={2}
-            placeholder="00000000-0000-0000-0000-000000000000, …" />
+          <Label className="mb-1 block">Select users</Label>
+          <UserMultiPicker value={allowedUserIds} onChange={setAllowedUserIds} />
         </div>
       )}
 
