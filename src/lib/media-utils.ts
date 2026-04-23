@@ -1,4 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
+import { getAssetUrl, extractCaseFilesPath } from '@/lib/asset-url';
 
 const MEDIA_SECTION_TYPES = new Set(['image', 'video', 'audio']);
 
@@ -9,10 +10,11 @@ export const isTemporaryUrl = (url: string | null | undefined): boolean =>
   !url || url.startsWith('blob:') || !/^https?:\/\//i.test(url);
 
 /**
- * Given a section from plan_sections, resolve its media URL:
- * 1. Use file_url if it's a valid permanent URL
- * 2. Fall back to data_json.storage_path if present
- * 3. Return null if no valid URL can be resolved
+ * Given a section from plan_sections, resolve its media into a usable URL.
+ *
+ * The `case-files` bucket is private; this returns the storage path or a
+ * legacy public URL (which `getAssetUrl` will then re-sign on the client).
+ * Use `resolveMediaUrlSigned` to get a ready-to-render signed URL.
  */
 export function resolveMediaUrl(section: {
   section_type: string;
@@ -21,19 +23,27 @@ export function resolveMediaUrl(section: {
 }): string | null {
   if (!MEDIA_SECTION_TYPES.has(section.section_type)) return section.file_url;
 
-  // 1. Valid permanent URL
-  if (section.file_url && !isTemporaryUrl(section.file_url)) {
-    return section.file_url;
-  }
-
-  // 2. Stored storage_path in data_json
+  // Prefer storage_path — stable identity, signed on demand
   const storagePath = section.data_json?.storage_path;
-  if (storagePath && typeof storagePath === 'string') {
-    const { data } = supabase.storage.from('case-files').getPublicUrl(storagePath);
-    return data.publicUrl;
+  if (storagePath && typeof storagePath === 'string') return storagePath;
+
+  // Fallback: legacy public URL — return it; getAssetUrl can extract & re-sign.
+  if (section.file_url && !isTemporaryUrl(section.file_url)) {
+    return extractCaseFilesPath(section.file_url) || section.file_url;
   }
 
   return null;
+}
+
+/** Async variant — returns a fresh signed URL ready for an <img>/<video>. */
+export async function resolveMediaUrlSigned(section: {
+  section_type: string;
+  file_url: string | null;
+  data_json: any;
+}): Promise<string | null> {
+  const ref = resolveMediaUrl(section);
+  if (!ref) return null;
+  return getAssetUrl(ref);
 }
 
 /**

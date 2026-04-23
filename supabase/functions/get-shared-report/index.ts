@@ -6,22 +6,42 @@ const corsHeaders = {
 };
 
 const MEDIA_SECTION_TYPES = new Set(["image", "video", "audio"]);
+const SHARE_URL_TTL = 60 * 60 * 6; // 6 h — long enough for a single share-link viewing session
+const PUBLIC_PATH_RE = /\/object\/(?:public|sign)\/case-files\/([^?]+)/i;
 
-function resolveMediaUrlFromSection(
+function pathFromUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  if (!/^https?:\/\//i.test(url)) return url.replace(/^\/+/, "");
+  const m = url.match(PUBLIC_PATH_RE);
+  if (!m) return null;
+  try { return decodeURIComponent(m[1]); } catch { return m[1]; }
+}
+
+async function signPath(supabase: any, path: string): Promise<string | null> {
+  const { data, error } = await supabase.storage.from("case-files").createSignedUrl(path, SHARE_URL_TTL);
+  if (error || !data?.signedUrl) return null;
+  return data.signedUrl;
+}
+
+async function resolveMediaUrlFromSection(
   supabase: any,
   section: { section_type: string; file_url?: string | null; data_json?: any; sort_order: number },
-): string | null {
-  if (
-    section.file_url &&
-    !section.file_url.startsWith("blob:") &&
-    /^https?:\/\//i.test(section.file_url)
-  ) {
-    return section.file_url;
-  }
+): Promise<string | null> {
+  // Prefer storage_path → fresh signed URL
   const storagePath = section.data_json?.storage_path;
   if (storagePath && typeof storagePath === "string") {
-    const { data } = supabase.storage.from("case-files").getPublicUrl(storagePath);
-    return data?.publicUrl || null;
+    const signed = await signPath(supabase, storagePath);
+    if (signed) return signed;
+  }
+  // Fallback to legacy file_url — extract path & sign
+  if (section.file_url && /^https?:\/\//i.test(section.file_url) && !section.file_url.startsWith("blob:")) {
+    const path = pathFromUrl(section.file_url);
+    if (path) {
+      const signed = await signPath(supabase, path);
+      if (signed) return signed;
+    }
+    // Already signed (has token)? pass through
+    if (/[?&]token=/.test(section.file_url)) return section.file_url;
   }
   return null;
 }
@@ -59,8 +79,8 @@ async function legacyResolveMediaUrls(
         const match = file.name.match(/^(image|video|audio)_(\d+)\./i);
         if (!match) continue;
         const [, type, sortOrder] = match;
-        const { data: urlData } = supabase.storage.from("case-files").getPublicUrl(`${basePath}/${file.name}`);
-        mediaMap.set(`${type.toLowerCase()}:${sortOrder}`, urlData.publicUrl);
+        const signed = await signPath(supabase, `${basePath}/${file.name}`);
+        if (signed) mediaMap.set(`${type.toLowerCase()}:${sortOrder}`, signed);
       }
       if (mediaMap.size > 0) break;
     }
@@ -83,12 +103,12 @@ async function resolveSectionMediaUrls(
   sections: any[],
   getPlanId: (section: any) => string | undefined,
 ) {
-  const resolved = sections.map((section) => {
+  const resolved = await Promise.all(sections.map(async (section) => {
     if (!MEDIA_SECTION_TYPES.has(section.section_type)) return section;
-    const url = resolveMediaUrlFromSection(supabase, section);
+    const url = await resolveMediaUrlFromSection(supabase, section);
     if (url) return { ...section, file_url: url, _resolved: true };
     return section;
-  });
+  }));
   const finalSections = await legacyResolveMediaUrls(supabase, resolved, getPlanId);
   return finalSections.map((s: any) => {
     const { _resolved, ...rest } = s;
