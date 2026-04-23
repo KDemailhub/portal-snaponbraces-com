@@ -298,7 +298,7 @@ Deno.serve(async (req) => {
     if (type === "journey") {
       const { data: patient, error: pErr } = await supabase
         .from("patients")
-        .select("id, patient_name, patient_id_label")
+        .select("id, patient_name, patient_id_label, share_token_revoked_at, share_token_expires_at")
         .eq("share_token", token)
         .single();
 
@@ -306,6 +306,11 @@ Deno.serve(async (req) => {
         return new Response(JSON.stringify({ ok: false, error: "Patient journey not found." }), {
           status: 200,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (!isTokenLive(patient)) {
+        return new Response(JSON.stringify({ ok: false, error: "This share link is no longer active.", revoked: true }), {
+          status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
 
