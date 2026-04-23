@@ -1,7 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LogOut, User, Search, MoreHorizontal, HelpCircle } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
+
+const VisualGuidePane = lazy(() => import('@/components/VisualGuidePane'));
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -32,6 +34,7 @@ export default function Header({ title, children, leftActions }: HeaderProps) {
   const [showQuickNav, setShowQuickNav] = useState(false);
   const [quickSearch, setQuickSearch] = useState('');
   const [quickNavItems, setQuickNavItems] = useState<QuickNavItem[]>([]);
+  const [helpOpen, setHelpOpen] = useState(false);
   const quickNavRef = useRef<HTMLDivElement>(null);
 
   // Load quick nav items on demand
@@ -120,8 +123,8 @@ export default function Header({ title, children, leftActions }: HeaderProps) {
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => navigate(`/help?ctx=${encodeURIComponent(location.pathname)}`)}
-            title="Help & manual (Shift + /)"
+            onClick={() => setHelpOpen(true)}
+            title="Visual help guides"
           >
             <HelpCircle className="w-4 h-4" />
           </Button>
@@ -154,6 +157,11 @@ export default function Header({ title, children, leftActions }: HeaderProps) {
           </Popover>
         </div>
       </div>
+      {helpOpen && (
+        <Suspense fallback={null}>
+          <VisualGuidePane open={helpOpen} onOpenChange={setHelpOpen} currentRoute={location.pathname} />
+        </Suspense>
+      )}
     </header>
   );
 }
