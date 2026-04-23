@@ -38,6 +38,7 @@ const DentalHistoryForm = lazy(() => import('@/components/DentalHistoryForm'));
 const CommunicationHub = lazy(() => import('@/components/CommunicationHub'));
 const ClinicalWorkflowPanel = lazy(() => import('@/components/ClinicalWorkflowPanel'));
 const PatientAlignersTab = lazy(() => import('@/components/aligner/PatientAlignersTab'));
+const ClinicalExecutionDashboard = lazy(() => import('@/components/clinical/ClinicalExecutionDashboard'));
 import { formatDistanceToNow } from 'date-fns';
 import SnaponLogo from '@/components/SnaponLogo';
 import { logAction } from '@/lib/audit';
@@ -824,6 +825,11 @@ export default function PatientDetail() {
                   <Activity className="w-3 h-3 sm:w-4 sm:h-4" /> Aligners
                 </TabsTrigger>
               )}
+              {(isAdmin || isDoctor || isCoordinator) && (
+                <TabsTrigger value="execution" className="gap-1.5 text-xs sm:text-sm">
+                  <Activity className="w-3 h-3 sm:w-4 sm:h-4" /> Execution
+                </TabsTrigger>
+              )}
             </TabsList>
           </div>
 
@@ -1577,6 +1583,13 @@ export default function PatientDetail() {
                 patientName={patientName || patient?.patient_name || ''}
                 canManage={isAdmin || isDoctor || isCoordinator}
               />
+            </Suspense>
+          </TabsContent>
+
+          {/* ===== TAB: CLINICAL EXECUTION DASHBOARD ===== */}
+          <TabsContent value="execution" className="space-y-6">
+            <Suspense fallback={<div className="text-sm text-muted-foreground py-8 text-center animate-pulse">Loading execution snapshot…</div>}>
+              <ClinicalExecutionDashboard patientId={id!} />
             </Suspense>
           </TabsContent>
 
