@@ -327,6 +327,18 @@ export default function TeamManagement() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {permsMember && user && (
+        <PermissionMatrixDialog
+          open={permsDialogOpen}
+          onOpenChange={(o) => { setPermsDialogOpen(o); if (!o) setPermsMember(null); }}
+          userId={permsMember.user_id}
+          userName={permsMember.display_name}
+          userRole={permsMember.role}
+          currentAdminId={user.id}
+          currentAdminName={user.email || 'Admin'}
+        />
+      )}
     </div>
   );
 }
