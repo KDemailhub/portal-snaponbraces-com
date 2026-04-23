@@ -327,11 +327,35 @@ function renderTitleBody(
         body: (cfg.body as string) || `${p.item_name || "Item"} is below minimum (${p.current_stock}/${p.min_stock}).`,
         link: "/inventory",
       };
+    case "case_request.submitted":
+      return {
+        title: (cfg.title as string) || "Case request submitted",
+        body: (cfg.body as string) || `${p.patient_name || "A new case"} was submitted for review.`,
+        link: ev.aggregate_id ? `/case-submission?focus=${ev.aggregate_id}` : "/cases",
+      };
+    case "case_request.converted":
+      return {
+        title: (cfg.title as string) || "Case request converted",
+        body: (cfg.body as string) || `${p.patient_name || "Case"} has been converted into a project.`,
+        link: p.patient_id ? `/patient/${p.patient_id}` : (ev.aggregate_id ? `/case-submission?focus=${ev.aggregate_id}` : "/cases"),
+      };
+    case "shipment.created":
+      return {
+        title: (cfg.title as string) || "Shipment created",
+        body: (cfg.body as string) || `Tracking ${p.tracking_number || ""} via ${p.courier_name || "courier"}.`,
+        link: link || "/dispatch",
+      };
+    case "shipment.delivered":
+      return {
+        title: (cfg.title as string) || "Shipment delivered",
+        body: (cfg.body as string) || `Tracking ${p.tracking_number || ""} has been delivered.`,
+        link: link || "/dispatch",
+      };
     default:
       return {
         title: (cfg.title as string) || ev.event_type,
         body: (cfg.body as string) || "Lifecycle event recorded.",
-        link,
+        link: link || "/dashboard",
       };
   }
 }
