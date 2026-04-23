@@ -350,6 +350,8 @@ Deno.serve(async (req) => {
         }
       }
 
+      await logShareView(supabase, req, token, "journey", patient.id);
+
       return new Response(JSON.stringify({
         ok: true,
         patient: { patient_name: patient.patient_name, patient_id_label: patient.patient_id_label },
