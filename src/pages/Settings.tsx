@@ -317,6 +317,62 @@ export default function Settings() {
           ))}
         </Tabs>
 
+        {isAdmin && (
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <SlidersHorizontal className="w-4 h-4" /> Admin shortcuts
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <Button variant="outline" className="justify-start gap-2 h-auto py-3" onClick={() => navigate('/admin/exports')}>
+                  <FolderOpen className="w-4 h-4 text-primary" />
+                  <div className="text-left">
+                    <div className="text-xs font-medium">Export Data</div>
+                    <div className="text-[10px] text-muted-foreground">Bulk DB snapshot</div>
+                  </div>
+                </Button>
+                <Button variant="outline" className="justify-start gap-2 h-auto py-3" onClick={() => navigate('/archives')}>
+                  <Archive className="w-4 h-4 text-primary" />
+                  <div className="text-left">
+                    <div className="text-xs font-medium">Archives</div>
+                    <div className="text-[10px] text-muted-foreground">Soft-deleted items</div>
+                  </div>
+                </Button>
+                <Button variant="outline" className="justify-start gap-2 h-auto py-3" onClick={() => navigate('/preset-forms')}>
+                  <SlidersHorizontal className="w-4 h-4 text-primary" />
+                  <div className="text-left">
+                    <div className="text-xs font-medium">Presets</div>
+                    <div className="text-[10px] text-muted-foreground">Forms & templates</div>
+                  </div>
+                </Button>
+                <Button variant="outline" className="justify-start gap-2 h-auto py-3" onClick={() => navigate('/notification-settings')}>
+                  <Bell className="w-4 h-4 text-primary" />
+                  <div className="text-left">
+                    <div className="text-xs font-medium">Notif. Templates</div>
+                    <div className="text-[10px] text-muted-foreground">Email & in-app</div>
+                  </div>
+                </Button>
+                <Button variant="outline" className="justify-start gap-2 h-auto py-3" onClick={() => navigate('/admin/manual')}>
+                  <BookOpen className="w-4 h-4 text-primary" />
+                  <div className="text-left">
+                    <div className="text-xs font-medium">Edit Manual</div>
+                    <div className="text-[10px] text-muted-foreground">Help topics</div>
+                  </div>
+                </Button>
+                <Button variant="outline" className="justify-start gap-2 h-auto py-3" onClick={() => navigate('/team')}>
+                  <Users className="w-4 h-4 text-primary" />
+                  <div className="text-left">
+                    <div className="text-xs font-medium">Team</div>
+                    <div className="text-[10px] text-muted-foreground">Users & roles</div>
+                  </div>
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         {isAdmin && <FeatureFlagsCard />}
 
         {isAdmin && (
