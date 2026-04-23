@@ -5,6 +5,36 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+async function hashIp(ip: string): Promise<string> {
+  const data = new TextEncoder().encode(ip + "|share-link-salt");
+  const buf = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 16);
+}
+
+function isTokenLive(row: { share_token_revoked_at?: string | null; share_token_expires_at?: string | null }): boolean {
+  if (row.share_token_revoked_at) return false;
+  if (row.share_token_expires_at && new Date(row.share_token_expires_at) <= new Date()) return false;
+  return true;
+}
+
+async function logShareView(
+  supabase: any,
+  req: Request,
+  token: string,
+  tokenType: string,
+  patientId: string | null,
+) {
+  try {
+    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("cf-connecting-ip") || "unknown";
+    const ua = req.headers.get("user-agent") || null;
+    const ref = req.headers.get("referer") || null;
+    const ipHash = await hashIp(ip);
+    await supabase.from("share_link_views").insert({
+      token, token_type: tokenType, patient_id: patientId, ip_hash: ipHash, user_agent: ua, referrer: ref,
+    });
+  } catch { /* swallow audit failures */ }
+}
+
 const MEDIA_SECTION_TYPES = new Set(["image", "video", "audio"]);
 const SHARE_URL_TTL = 60 * 60 * 6; // 6 h — long enough for a single share-link viewing session
 const PUBLIC_PATH_RE = /\/object\/(?:public|sign)\/case-files\/([^?]+)/i;
