@@ -206,8 +206,17 @@ const handlers: Record<
    * reached `delivered`, mark the parent treatment_plan as completed.
    */
   async mark_plan_complete(sb, ev) {
-    const planId = (ev.payload as { treatment_plan_id?: string }).treatment_plan_id;
-    if (!planId) return { ok: false, error: "no plan in payload", skip: true };
+    let planId = (ev.payload as { treatment_plan_id?: string }).treatment_plan_id;
+    // Fallback: derive from production_jobs by aggregate_id when payload omits it
+    if (!planId && ev.aggregate_type === "production_job") {
+      const { data: job } = await sb
+        .from("production_jobs")
+        .select("treatment_plan_id")
+        .eq("id", ev.aggregate_id)
+        .maybeSingle();
+      planId = (job as { treatment_plan_id?: string } | null)?.treatment_plan_id || undefined;
+    }
+    if (!planId) return { ok: true, result: { skipped: "no_plan_link" } };
 
     const { data: jobs } = await sb
       .from("production_jobs")

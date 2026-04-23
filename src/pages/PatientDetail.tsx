@@ -49,6 +49,7 @@ import { IPRData, ToothMovementData } from '@/lib/csv-parser';
 import { AssigneeOption, formatAssigneeLabel, loadAssignableProfiles } from '@/lib/assignee-options';
 import { recordRecentView } from '@/hooks/useRecentlyViewed';
 import ProductionStatusStrip from '@/components/ProductionStatusStrip';
+const LifecycleTimeline = lazy(() => import('@/components/LifecycleTimeline'));
 
 interface Phase {
   id: string;
@@ -811,6 +812,11 @@ export default function PatientDetail() {
                   <History className="w-3 h-3 sm:w-4 sm:h-4" /> Timeline
                 </TabsTrigger>
               )}
+              {(isAdmin || isDoctor || isCoordinator) && (
+                <TabsTrigger value="lifecycle" className="gap-1.5 text-xs sm:text-sm">
+                  <Activity className="w-3 h-3 sm:w-4 sm:h-4" /> Lifecycle
+                </TabsTrigger>
+              )}
               {(isAdmin || isDoctor || isReceptionist || isCoordinator || isAccounts || isPatient) && (
                 <TabsTrigger value="billing" className="gap-1.5 text-xs sm:text-sm">
                   <CreditCard className="w-3 h-3 sm:w-4 sm:h-4" /> Billing
@@ -1538,6 +1544,19 @@ export default function PatientDetail() {
                 </div>
               </div>
             }
+          </TabsContent>
+
+          {/* ===== TAB: LIFECYCLE (cross-module event bus) ===== */}
+          <TabsContent value="lifecycle" className="space-y-4">
+            <h2 className="text-lg font-bold flex items-center gap-2"><Activity className="w-5 h-5" /> Lifecycle Timeline</h2>
+            <p className="text-xs text-muted-foreground -mt-2">
+              Cross-module events for this patient: plans, production jobs, invoices, appointments and more.
+            </p>
+            {patient && (
+              <Suspense fallback={<Skeleton className="h-32" />}>
+                <LifecycleTimeline patientId={patient.id} />
+              </Suspense>
+            )}
           </TabsContent>
 
           {/* ===== TAB 5: BILLING ===== */}

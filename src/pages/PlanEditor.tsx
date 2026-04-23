@@ -1,4 +1,5 @@
 import BackButton from '@/components/BackButton';
+import ProductionStatusStrip from '@/components/ProductionStatusStrip';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { SHARE_BASE_URL } from '@/lib/share-utils';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -1061,6 +1062,9 @@ export default function PlanEditor() {
             </CardContent>
           </Card>
         )}
+
+        {/* Production status (bidirectional plan ↔ jobs) */}
+        {!isNew && planId && <ProductionStatusStrip planId={planId} />}
 
         {/* Plan Preset Selector */}
         {isEditing && planPresets.length > 0 && (

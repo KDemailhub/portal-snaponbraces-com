@@ -219,7 +219,11 @@ const App = () => (
                           <WorkOrderDetail />
                         </ProtectedRoute>
                       } />
-                      <Route path="messages" element={<Messages />} />
+                      <Route path="messages" element={
+                        <ProtectedRoute allowedRoles={['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'receptionist', 'production', 'designer', 'dispatch', 'accounts', 'lab', 'clinic', 'user']}>
+                          <Messages />
+                        </ProtectedRoute>
+                      } />
                       <Route path="assets" element={
                         <ProtectedRoute
                           allowedRoles={['admin', 'coordinator', 'production', 'designer', 'customer_agent', 'lab', 'clinic', 'doctor', 'user']}
@@ -357,7 +361,11 @@ const App = () => (
                           <Inventory />
                         </ProtectedRoute>
                       } />
-                      <Route path="notifications" element={<Notifications />} />
+                      <Route path="notifications" element={
+                        <ProtectedRoute allowedRoles={['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'receptionist', 'production', 'designer', 'dispatch', 'accounts', 'lab', 'clinic', 'user']}>
+                          <Notifications />
+                        </ProtectedRoute>
+                      } />
                       <Route path="appointments" element={
                         <ProtectedRoute
                           allowedRoles={['admin', 'coordinator', 'receptionist', 'doctor']}

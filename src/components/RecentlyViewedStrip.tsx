@@ -1,12 +1,17 @@
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Clock, X } from 'lucide-react';
 import { useRecentlyViewed } from '@/hooks/useRecentlyViewed';
+import { useRole } from '@/hooks/useRole';
 import { Button } from '@/components/ui/button';
 
 export default function RecentlyViewedStrip() {
   const { items, clear } = useRecentlyViewed();
+  const { isPatient } = useRole();
   const navigate = useNavigate();
   const location = useLocation();
+
+  // Patients don't get the staff "recently viewed" chrome
+  if (isPatient) return null;
 
   // Hide on auth and public/share routes
   if (location.pathname.startsWith('/auth') || location.pathname.startsWith('/journey') ||
