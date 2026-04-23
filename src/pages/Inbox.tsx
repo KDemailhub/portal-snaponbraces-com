@@ -175,6 +175,7 @@ export default function Inbox() {
             })}
           </TabsContent>
         </Tabs>
+        </>)}
       </main>
 
       {attachOpen && (
