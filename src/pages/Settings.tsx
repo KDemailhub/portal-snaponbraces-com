@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { ArrowLeft, Plus, Trash2, Edit, ChevronDown, Search, Save, X, Building2, User, Phone, Mail, MapPin, Users, KeyRound, Loader2, FolderOpen, Archive, Bell, SlidersHorizontal, Image as ImageIcon } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, Edit, ChevronDown, Search, Save, X, Building2, User, Phone, Mail, MapPin, Users, KeyRound, Loader2, FolderOpen, Archive, Bell, SlidersHorizontal, Image as ImageIcon, FileDown, Wrench } from 'lucide-react';
 import { toast } from 'sonner';
 import { logAction } from '@/lib/audit';
 import SnaponLogo from '@/components/SnaponLogo';
@@ -45,7 +45,30 @@ export default function Settings() {
   const [activeTab, setActiveTab] = useState('doctor');
   const [searchQuery, setSearchQuery] = useState('');
   const [seeding, setSeeding] = useState(false);
+  const [downloadingHandbook, setDownloadingHandbook] = useState(false);
   const [seedResults, setSeedResults] = useState<{ password: string; results: { email: string; status: string; error?: string }[] } | null>(null);
+
+  const downloadHandbook = async () => {
+    setDownloadingHandbook(true);
+    try {
+      const { data: sess } = await supabase.auth.getSession();
+      const token = sess.session?.access_token;
+      if (!token) throw new Error('Not signed in');
+      const url = `https://${import.meta.env.VITE_SUPABASE_PROJECT_ID}.supabase.co/functions/v1/build-admin-handbook`;
+      const res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) throw new Error(await res.text());
+      const blob = await res.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `snaponbraces-admin-handbook-${new Date().toISOString().slice(0,10)}.pdf`;
+      document.body.appendChild(a); a.click(); a.remove();
+      toast.success('Handbook downloaded');
+    } catch (e: any) {
+      toast.error(e?.message || 'Failed to build handbook');
+    } finally {
+      setDownloadingHandbook(false);
+    }
+  };
 
   const seedDemoUsers = async () => {
     if (!confirm('Create / refresh demo users for every role? Password will be reset to Demo@2024!')) return;
@@ -366,6 +389,35 @@ export default function Settings() {
                   <div className="text-left">
                     <div className="text-xs font-medium">Team</div>
                     <div className="text-[10px] text-muted-foreground">Users & roles</div>
+                  </div>
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {isAdmin && <FeatureFlagsCard />}
+
+        {isAdmin && (
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Users className="w-4 h-4" /> Admin tools
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+                <Button variant="outline" className="justify-start gap-2 h-auto py-3" onClick={() => navigate('/admin/tools')}>
+                  <Wrench className="w-4 h-4 text-primary" />
+                  <div className="text-left">
+                    <div className="text-xs font-medium">Tools Library</div>
+                    <div className="text-[10px] text-muted-foreground">Docs, images & sandboxed apps</div>
+                  </div>
+                </Button>
+                <Button variant="outline" className="justify-start gap-2 h-auto py-3" onClick={downloadHandbook} disabled={downloadingHandbook}>
+                  {downloadingHandbook ? <Loader2 className="w-4 h-4 animate-spin text-primary" /> : <FileDown className="w-4 h-4 text-primary" />}
+                  <div className="text-left">
+                    <div className="text-xs font-medium">Admin Handbook</div>
+                    <div className="text-[10px] text-muted-foreground">Live PDF snapshot</div>
                   </div>
                 </Button>
               </div>
