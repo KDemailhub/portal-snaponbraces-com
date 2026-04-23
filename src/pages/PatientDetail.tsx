@@ -48,6 +48,7 @@ import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 import { IPRData, ToothMovementData } from '@/lib/csv-parser';
 import { AssigneeOption, formatAssigneeLabel, loadAssignableProfiles } from '@/lib/assignee-options';
 import { recordRecentView } from '@/hooks/useRecentlyViewed';
+import ProductionStatusStrip from '@/components/ProductionStatusStrip';
 
 interface Phase {
   id: string;
