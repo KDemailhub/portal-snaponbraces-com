@@ -20,6 +20,7 @@ import { Link } from 'react-router-dom';
 import type { IntentChip } from '@/lib/intent-chips';
 import type { HubSearchPick } from '@/components/hub/HubLiveSearch';
 import { routeForModuleKey } from '@/lib/route-resolver';
+import BackButton from '@/components/BackButton';
 
 const CommandCenter = lazy(() => import('@/pages/CommandCenter'));
 
@@ -142,6 +143,12 @@ export default function CommandHub() {
     <div className="relative min-h-screen overflow-hidden bg-gradient-to-br from-background via-background to-muted/30">
       <div className="pointer-events-none absolute -top-32 -left-32 h-96 w-96 rounded-full bg-primary/10 blur-3xl" aria-hidden />
       <div className="pointer-events-none absolute -bottom-32 -right-32 h-96 w-96 rounded-full bg-accent/10 blur-3xl" aria-hidden />
+
+      {typeof window !== 'undefined' && window.history.length > 1 && (
+        <div className="absolute top-4 left-4 z-10">
+          <BackButton fallback="/" />
+        </div>
+      )}
 
       <div className="relative mx-auto grid min-h-screen max-w-7xl grid-cols-1 lg:grid-cols-[1fr_360px] gap-6 px-4 pt-12 pb-24">
         <div className="flex flex-col items-center gap-8">
