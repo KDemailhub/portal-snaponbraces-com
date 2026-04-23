@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Outlet } from 'react-router-dom';
 import Sidebar from '@/components/Sidebar';
 import BottomNav from '@/components/BottomNav';
+import ModuleAccentStrip from '@/components/ModuleAccentStrip';
 import { useAuth } from '@/hooks/useAuth';
 
 // Heavy chrome: lazy-mount on first interaction.
@@ -19,6 +20,7 @@ export default function Layout() {
       </div>
 
       <main className="flex-1 overflow-auto w-full relative pb-16 md:pb-0">
+        <ModuleAccentStrip />
         <Outlet />
       </main>
 
