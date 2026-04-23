@@ -1546,6 +1546,19 @@ export default function PatientDetail() {
             }
           </TabsContent>
 
+          {/* ===== TAB: LIFECYCLE (cross-module event bus) ===== */}
+          <TabsContent value="lifecycle" className="space-y-4">
+            <h2 className="text-lg font-bold flex items-center gap-2"><Activity className="w-5 h-5" /> Lifecycle Timeline</h2>
+            <p className="text-xs text-muted-foreground -mt-2">
+              Cross-module events for this patient: plans, production jobs, invoices, appointments and more.
+            </p>
+            {patient && (
+              <Suspense fallback={<Skeleton className="h-32" />}>
+                <LifecycleTimeline patientId={patient.id} />
+              </Suspense>
+            )}
+          </TabsContent>
+
           {/* ===== TAB 5: BILLING ===== */}
           <TabsContent value="billing" className="space-y-6">
             <div className="flex items-center justify-between mb-2">
