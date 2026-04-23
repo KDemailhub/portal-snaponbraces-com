@@ -267,6 +267,7 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
   };
 
   if (loading) return <div className="min-h-screen flex items-center justify-center bg-background"><div className="animate-pulse text-muted-foreground">Loading...</div></div>;
+  if (revoked) return <ShareLinkRevokedNotice />;
   if (error || !patient) return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <Card className="max-w-md w-full">
@@ -294,6 +295,7 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
 
   return (
     <div className="min-h-screen bg-background">
+      {token && <HipaaShareAdvisory token={token} />}
       <header className="dental-gradient text-primary-foreground py-8 print:py-4 print:bg-primary">
         <div className="container mx-auto px-4 max-w-4xl">
           <div className="flex items-center justify-between">
