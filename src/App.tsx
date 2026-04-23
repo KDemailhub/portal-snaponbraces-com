@@ -309,11 +309,22 @@ const App = () => (
                         </ProtectedRoute>
                       } />
                       <Route path="production/new" element={
-                        <ProtectedRoute allowedRoles={['admin', 'production', 'coordinator', 'customer_agent']}>
+                        <ProtectedRoute allowedRoles={['admin', 'production', 'coordinator']}>
                           <ProductionJobEntry />
                         </ProtectedRoute>
                       } />
                       <Route path="production/:id" element={
+                        <ProtectedRoute
+                          allowedRoles={['admin', 'production', 'coordinator', 'designer', 'dispatch', 'accounts', 'customer_agent']}
+                          moduleAccess={{
+                            production: 'full', coordinator: 'full', designer: 'domain',
+                            dispatch: 'read', accounts: 'read', customer_agent: 'read',
+                          }}
+                        >
+                          <ProductionJobEntry />
+                        </ProtectedRoute>
+                      } />
+                      <Route path="production/job/:id" element={
                         <ProtectedRoute
                           allowedRoles={['admin', 'production', 'coordinator', 'designer', 'dispatch', 'accounts', 'customer_agent']}
                           moduleAccess={{

@@ -4,6 +4,7 @@ import { resolveCrmContacts } from '@/lib/crm-resolve';
 import { mergeUserIds, normalizeAssignmentSelection, parseAssignmentSelection } from '@/lib/case-assignment';
 import { getItemSpec } from '@/lib/item-spec';
 import { logAction } from '@/lib/audit';
+import { sendPlanToProduction } from '@/lib/production-jobs';
 
 export interface ConversionResult {
   patientId: string;
@@ -439,34 +440,28 @@ export async function convertCaseToProject(
     ? { teeth: firstItem.toothSelection, arch: firstItem.archScope || 'both' }
     : null;
 
-  const { data: newJob } = await supabase.from('production_jobs').insert({
-    case_request_id: caseReq.id,
-    patient_id: patientId,
-    phase_id: firstPhaseId,
-    treatment_plan_id: firstPlanId,
-    tooth_selection: inheritedTooth as any,
-    clinical_notes: jobNotes,
-    job_type: jobType,
-    arch: firstItem?.archScope || 'both',
-    stage_count: 14,
-    status: 'in_progress',
-    current_stage: 'scan_received',
-    display_id: (caseReq as any).display_id || null,
-    notes: jobNotes,
-    created_by: currentUserId,
-  } as any).select('id').single();
-
-  if (newJob) {
-    const stages = ['scan_received', 'design', 'design_approval', 'printing', 'thermoforming', 'trimming', 'qc', 'packing', 'ready_dispatch'];
-    await supabase.from('production_stages').insert(
-      stages.map((s, i) => ({
-        job_id: newJob.id,
-        stage_name: s,
-        stage_order: i,
-        status: i === 0 ? 'in_progress' : 'pending',
-        ...(i === 0 ? { started_at: new Date().toISOString() } : {}),
-      })),
-    );
+  // Use the unified helper so jobs share the locked 6-stage Kanban schema
+  // and benefit from idempotency (no duplicate jobs per plan).
+  let newJob: { id: string } | null = null;
+  if (firstPlanId) {
+    try {
+      const result = await sendPlanToProduction({
+        planId: firstPlanId,
+        phaseId: firstPhaseId,
+        patientId,
+        caseRequestId: caseReq.id,
+        jobType,
+        archScope: firstItem?.archScope || 'both',
+        toothSelection: inheritedTooth,
+        clinicalNotes: jobNotes,
+        dueDate: null,
+        inheritedFromEventId: null,
+        createdBy: currentUserId,
+      });
+      newJob = { id: result.jobId };
+    } catch (e) {
+      console.warn('sendPlanToProduction failed in case conversion', e);
+    }
   }
 
   // ── 11. Audit: case → project conversion (single summary entry) ──────────
