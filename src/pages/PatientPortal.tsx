@@ -339,29 +339,37 @@ export default function PatientPortal() {
         {/* Appointments */}
         <TabsContent value="appointments" className="space-y-2">
           {appointments.length === 0 && <Card className="p-8 text-center"><p className="text-muted-foreground text-sm">No appointments</p></Card>}
-          {appointments.map(a => (
-            <Card key={a.id}>
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium">{format(new Date(a.appointment_date), 'dd/MM/yyyy')} at {a.start_time?.substring(0, 5)}</p>
-                    <p className="text-xs text-muted-foreground capitalize">{a.type} • {a.duration_minutes}min</p>
-                    {a.provider_name && <p className="text-xs text-muted-foreground">Dr. {a.provider_name}</p>}
+          {appointments.map(a => {
+            const canReschedule = ['pending_confirmation', 'scheduled', 'confirmed'].includes(a.status) && !a.checked_in_at;
+            return (
+              <Card key={a.id}>
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium">{format(new Date(a.appointment_date), 'dd/MM/yyyy')} at {a.start_time?.substring(0, 5)}</p>
+                      <p className="text-xs text-muted-foreground capitalize">{a.type} • {a.duration_minutes}min</p>
+                      {a.provider_name && <p className="text-xs text-muted-foreground">Dr. {a.provider_name}</p>}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline" className="text-xs capitalize">
+                        {a.checked_in_at ? 'checked in' : a.status === 'pending_confirmation' ? 'pending' : a.status}
+                      </Badge>
+                      {canReschedule && (
+                        <Button size="sm" variant="outline" className="h-9 text-xs" onClick={() => setRescheduleAppt(a)}>
+                          Reschedule
+                        </Button>
+                      )}
+                      {canCheckIn(a) && (
+                        <Button size="sm" className="h-9 text-xs gap-1 min-w-[100px]" onClick={() => handleCheckIn(a.id)}>
+                          <CheckCircle className="w-3 h-3" /> Check In
+                        </Button>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Badge variant="outline" className="text-xs capitalize">
-                      {a.checked_in_at ? 'checked in' : a.status === 'pending_confirmation' ? 'pending' : a.status}
-                    </Badge>
-                    {canCheckIn(a) && (
-                      <Button size="sm" className="h-9 text-xs gap-1 min-w-[100px]" onClick={() => handleCheckIn(a.id)}>
-                        <CheckCircle className="w-3 h-3" /> Check In
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+                </CardContent>
+              </Card>
+            );
+          })}
         </TabsContent>
 
         {/* Book Slot */}
