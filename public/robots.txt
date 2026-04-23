@@ -1,14 +1,14 @@
-User-agent: Googlebot
-Allow: /
-
-User-agent: Bingbot
-Allow: /
-
-User-agent: Twitterbot
-Allow: /
-
-User-agent: facebookexternalhit
-Allow: /
+# Snap-on Braces clinical portal
+# Public share-link routes (/journey, /phase, /report) are intentionally
+# crawl-blocked because they expose patient-identifiable content via tokens.
 
 User-agent: *
+Disallow: /journey/
+Disallow: /phase/
+Disallow: /report/
+Disallow: /plan/
+Disallow: /auth
+Disallow: /reset-password
 Allow: /
+
+Sitemap: https://portal.snaponbraces.in/sitemap.xml
