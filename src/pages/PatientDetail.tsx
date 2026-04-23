@@ -1,3 +1,4 @@
+import BackButton from '@/components/BackButton';
 import { useEffect, useState, lazy, Suspense } from 'react';
 import { useRealtimePatient } from '@/hooks/useRealtimePatient';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -652,7 +653,7 @@ export default function PatientDetail() {
       <div className="min-h-screen bg-background">
         <header className="border-b border-border/50 bg-card shadow-sm sticky top-0 z-10">
           <div className="container mx-auto flex items-center h-14 px-4 gap-3">
-            <Button variant="ghost" size="icon" onClick={() => navigate('/')}><ArrowLeft className="w-4 h-4" /></Button>
+            <BackButton fallback="/" />
             <SnaponLogo size={24} />
             <span className="font-semibold text-sm">New Case</span>
           </div>
@@ -708,7 +709,7 @@ export default function PatientDetail() {
       <header className="border-b border-border/50 bg-card shadow-sm sticky top-0 z-10">
         <div className="container mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between h-auto sm:h-14 px-4 py-2 sm:py-0 gap-2 sm:gap-0">
           <div className="items-center justify-start flex flex-row gap-[12px] shadow-none text-lg">
-            <Button variant="ghost" size="icon" onClick={() => navigate('/')}><ArrowLeft className="w-4 h-4" /></Button>
+            <BackButton fallback="/" />
             <SnaponLogo size={24} showText={false} />
             <span className="font-semibold shadow-none text-xl">{patientName}</span>
             {patientIdLabel && <Badge variant="secondary" className="text-xs">{patientIdLabel}</Badge>}

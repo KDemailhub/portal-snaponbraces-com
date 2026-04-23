@@ -1,3 +1,4 @@
+import BackButton from '@/components/BackButton';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
@@ -78,7 +79,7 @@ export default function ClinicalNotes() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
-        <Button variant="ghost" size="icon" onClick={() => navigate(`/patient/${patientId}`)}><ArrowLeft className="w-4 h-4" /></Button>
+        <BackButton fallback={`/patient/${patientId}`} />
         <div>
           <h1 className="text-xl font-bold">Clinical Notes</h1>
           <p className="text-sm text-muted-foreground">

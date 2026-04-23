@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { LogOut, User, Search, MoreHorizontal, HelpCircle } from 'lucide-react';
-import { useLocation } from 'react-router-dom';
 
 const VisualGuidePane = lazy(() => import('@/components/VisualGuidePane'));
 import { Button } from '@/components/ui/button';
@@ -33,23 +33,25 @@ export default function Header({ title, children, leftActions }: HeaderProps) {
   const { signOut, user } = useAuth();
   const [showQuickNav, setShowQuickNav] = useState(false);
   const [quickSearch, setQuickSearch] = useState('');
-  const [quickNavItems, setQuickNavItems] = useState<QuickNavItem[]>([]);
   const [helpOpen, setHelpOpen] = useState(false);
   const quickNavRef = useRef<HTMLDivElement>(null);
 
-  // Load quick nav items on demand
-  useEffect(() => {
-    if (!showQuickNav) return;
-    Promise.all([
-      supabase.from('patients').select('id, patient_name').order('patient_name').limit(50),
-      supabase.from('case_requests').select('id, patient_name, request_type, status').eq('is_deleted', false).order('created_at', { ascending: false }).limit(30),
-    ]).then(([{ data: patients }, { data: requests }]) => {
+  // Load quick nav items only when popover is opened; cache for 60s to avoid refetching
+  const { data: quickNavItems = [] } = useQuery<QuickNavItem[]>({
+    queryKey: ['quick-nav'],
+    enabled: showQuickNav,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const [{ data: patients }, { data: requests }] = await Promise.all([
+        supabase.from('patients').select('id, patient_name').order('patient_name').limit(50),
+        supabase.from('case_requests').select('id, patient_name, request_type, status').eq('is_deleted', false).order('created_at', { ascending: false }).limit(30),
+      ]);
       const items: QuickNavItem[] = [];
-      (patients || []).forEach(p => items.push({ id: p.id, label: p.patient_name, sub: 'Patient', url: `/patient/${p.id}` }));
-      (requests || []).forEach(r => items.push({ id: r.id, label: `${r.patient_name} — ${r.request_type}`, sub: `Request (${r.status})`, url: `/case-submission/${r.id}` }));
-      setQuickNavItems(items);
-    });
-  }, [showQuickNav]);
+      (patients || []).forEach((p: any) => items.push({ id: p.id, label: p.patient_name, sub: 'Patient', url: `/patient/${p.id}` }));
+      (requests || []).forEach((r: any) => items.push({ id: r.id, label: `${r.patient_name} — ${r.request_type}`, sub: `Request (${r.status})`, url: `/case-submission/${r.id}` }));
+      return items;
+    },
+  });
 
   // Close on outside click
   useEffect(() => {

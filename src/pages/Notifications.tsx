@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import Header from '@/components/Header';
+import BackButton from '@/components/BackButton';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -77,7 +78,7 @@ export default function Notifications() {
 
   return (
     <div className="min-h-screen bg-background">
-      <Header title="Notifications" />
+      <Header title="Notifications" leftActions={<BackButton fallback="/" />} />
       <main className="container mx-auto px-4 py-6 max-w-2xl">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">

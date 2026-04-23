@@ -202,9 +202,7 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
           <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/profile')}>
             <User className="h-4 w-4 text-primary" /> Profile
           </Button>
-          <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm text-destructive hover:text-destructive" onClick={() => { onOpenChange(false); signOut(); }}>
-            <LogOut className="h-4 w-4" /> Sign Out
-          </Button>
+          {/* Sign-out lives in the Header overflow popover to avoid duplicate UX */}
         </div>
 
         <Separator className="my-2" />

@@ -1,3 +1,4 @@
+import BackButton from '@/components/BackButton';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { SHARE_BASE_URL } from '@/lib/share-utils';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -1004,7 +1005,7 @@ export default function PlanEditor() {
       <header className="border-b border-border/50 bg-card shadow-sm sticky top-0 z-20">
         <div className="container mx-auto flex items-center justify-between h-14 px-4">
           <div className="flex items-center gap-3">
-            <Button variant="ghost" size="icon" onClick={goBack}><ArrowLeft className="w-4 h-4" /></Button>
+            <BackButton fallback="/" />
             <SnaponLogo size={24} showText={false} />
             <span className="font-semibold text-sm">{isNew ? 'New Plan' : planName}</span>
             {!isNew && id && <PlanTrackingChip planId={id} />}
