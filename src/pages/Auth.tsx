@@ -23,8 +23,26 @@ export default function Auth() {
   const [mfaChallenge, setMfaChallenge] = useState<{ factorId: string } | null>(null);
   const [totpCode, setTotpCode] = useState('');
   const [helpOpen, setHelpOpen] = useState(false);
+  const [signupsEnabled, setSignupsEnabled] = useState<boolean>(true);
   const { signIn, signUp } = useAuth();
   const navigate = useNavigate();
+
+  // Read the public signup gate flag (no auth required to read app_feature_flags).
+  // If the flag is OFF, hide the Sign Up tab and show an invite-only message.
+  useState(() => {
+    supabase
+      .from('app_feature_flags')
+      .select('enabled')
+      .eq('name', 'signups_enabled')
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data && data.enabled === false) {
+          setSignupsEnabled(false);
+          setTab('signin');
+        }
+      });
+    return undefined;
+  });
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -150,11 +168,17 @@ export default function Auth() {
         <Card className="border-border/50 shadow-lg">
           <CardContent className="pt-6">
             <Tabs value={tab} onValueChange={v => setTab(v as 'signin' | 'signup')}>
-              <TabsList className="grid w-full grid-cols-2 mb-4">
+              <TabsList className={`grid w-full ${signupsEnabled ? 'grid-cols-2' : 'grid-cols-1'} mb-4`}>
                 <TabsTrigger value="signin">Sign In</TabsTrigger>
-                <TabsTrigger value="signup">Sign Up</TabsTrigger>
+                {signupsEnabled && <TabsTrigger value="signup">Sign Up</TabsTrigger>}
               </TabsList>
             </Tabs>
+
+            {!signupsEnabled && (
+              <div className="text-xs text-muted-foreground border-l-2 border-primary/40 pl-3 py-2 mb-3 bg-muted/40 rounded-r">
+                Account creation is by invitation only. Contact your administrator to request access.
+              </div>
+            )}
 
             {tab === 'signin' ? (
               <div className="space-y-4">
