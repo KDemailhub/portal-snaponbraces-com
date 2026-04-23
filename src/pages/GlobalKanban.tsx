@@ -22,6 +22,9 @@ import { logAction } from '@/lib/audit';
 import { sendNotification } from '@/lib/notifications';
 import { logStateChange } from '@/lib/state-change';
 import ReasonDialog from '@/components/ReasonDialog';
+import WorkflowKanban from '@/components/WorkflowKanban';
+import { WORKFLOW_LANES, getLane } from '@/lib/workflow-lanes';
+import { usePermissions } from '@/hooks/usePermissions';
 
 const PLAN_COLUMNS = [
   { id: 'draft', title: 'Draft', color: 'bg-muted-foreground' },
