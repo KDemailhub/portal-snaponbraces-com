@@ -391,21 +391,6 @@ export default function Settings() {
                     <div className="text-[10px] text-muted-foreground">Users & roles</div>
                   </div>
                 </Button>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {isAdmin && <FeatureFlagsCard />}
-
-        {isAdmin && (
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base flex items-center gap-2">
-                <Users className="w-4 h-4" /> Admin tools
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
                 <Button variant="outline" className="justify-start gap-2 h-auto py-3" onClick={() => navigate('/admin/tools')}>
                   <Wrench className="w-4 h-4 text-primary" />
                   <div className="text-left">
@@ -424,6 +409,8 @@ export default function Settings() {
             </CardContent>
           </Card>
         )}
+
+        {isAdmin && <FeatureFlagsCard />}
 
         {isAdmin && <FeatureFlagsCard />}
 
