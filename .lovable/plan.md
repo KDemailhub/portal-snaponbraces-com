@@ -1,106 +1,117 @@
 
 
-# Finish pending polish + new "Tools" library (admin-uploaded apps & docs with role/user gating)
+# Final polish pass: share links, branding, tools RBAC, patient role audit
 
-Two parts in one pass.
-
----
-
-## PART A — Finish what was pending
-
-1. **Visual QA the handbook PDF** — re-render with `pdftoppm`, scan every page for clipped text / overlap / black-box glyphs, fix the generator, refresh `/mnt/documents/snaponbraces-admin-handbook.pdf`.
-2. **Settings → "Download admin handbook" button** (admin only) wired to a new `build-admin-handbook` edge function that calls `admin_handbook_snapshot()` RPC and returns a fresh PDF every click — always current, no stale artefact.
-3. **NotificationBell symmetry** — route through `useNavCounts` so totals can never disagree (no behavioural change).
-4. **Auth-email branded templates** — already scaffolded; will trigger automatically the moment your DNS shows verified in Cloud → Emails. No action from you needed beyond the link.
+Six surgical changes plus one open question at the end. No data model churn, no breaking changes.
 
 ---
 
-## PART B — New "Tools" library (the cephalometric-style use case)
+## 1. Share links (journey / phase / plan / report) — verify + harden
 
-Goal: you upload **documents, images, and self-contained mini-apps** (HTML/CSS/JS) into Settings, mark each one with role / user-id access, and selected users see them under a new **Resources → Tools** tab.
+**Today:** `/journey/:token`, `/phase/:token`, `/report/:token`, `/plan/:id` are all wired through `get-shared-report` edge function with `is_share_token_valid()` gating. Working, but two gaps:
 
-### How users see it
-- New **"Tools"** tab on the existing Resources page, beside the RAG search.
-- Card grid: icon, title, short description, type chip (`Document` · `Image` · `App`), open button.
-- **Documents/images** open in `FilePreviewModal` (existing component).
-- **Apps** open in a dedicated `/tools/:slug` route that renders the HTML inside a **sandboxed iframe** (see security below).
-- Bottom-nav badge shows when a tool is newly assigned to you (uses `useNavCounts`).
+- When a token is **revoked / expired / never published**, current page shows a generic error that mentions the platform.
+- The unauth viewer header uses the snap-on logo correctly, but the `<title>` and `<meta>` still fall back to defaults in some routes.
 
-### How admins manage it
-- New page **Settings → Tools Library** (admin only):
-  - Upload a doc/image/zip/single-HTML, set title, description, icon, category.
-  - Access: choose `Everyone`, specific roles (multi-select), or specific users (multi-select via existing live picker).
-  - Versioning: each upload bumps `version`, prior versions stay restorable.
-  - Toggle Active / Archive. Soft-delete only.
-  - Audit log on every upload, edit, access change, and toggle.
+**Fix:**
+- Replace the error states in `JourneyView.tsx`, `ReportView.tsx`, and the phase route with a single shared `<UnpublishedNotice>` component: snap-on logo, line "This treatment report is not currently shared. Please contact your clinician for the latest version.", contact email link. No mention of Lovable, no mention of platform internals.
+- Set `<title>` and Open Graph tags per share route to `Snap-on Braces — Treatment Report` (or phase/journey equivalent) so the social-card and browser tab read clean.
+- Confirm `index.html` favicon + apple-touch-icon point to the snap-on mark (already wired — will re-verify).
 
-### Schema (one new table + uses existing storage)
-```text
-public.tools
-  id uuid pk
-  slug text unique
-  title text
-  description text
-  kind text check in ('document','image','app')
-  storage_path text          -- in `tools` bucket
-  entry_file text             -- 'index.html' for apps
-  version int default 1
-  icon text                   -- lucide icon name
-  category text
-  visibility text check in ('everyone','roles','users')
-  allowed_roles text[]
-  allowed_user_ids uuid[]
-  is_active boolean default true
-  is_deleted boolean default false
-  created_by uuid, created_at, updated_at
+---
 
-public.tool_views   -- for "new for you" badge
-  tool_id, user_id, last_viewed_at
-```
+## 2. Lovable branding scrub
 
-New private `tools` storage bucket. RLS: only admins INSERT/UPDATE/DELETE; everyone can SELECT a row only when `is_active AND NOT is_deleted AND (visibility='everyone' OR role in allowed_roles OR uid in allowed_user_ids)`. File reads go through a `get-tool-asset` edge function that re-checks the same rule and returns a short-lived signed URL — direct bucket reads are blocked.
+**Sweep + remove:**
+- `index.html` — meta descriptions, OG tags, twitter card.
+- `public/manifest.json` — name, short_name, description.
+- `public/robots.txt` — drop any Lovable references.
+- 404 page (`NotFound.tsx`) — replace stock copy with snap-on wording.
+- Auth page footer / loading screens — audit for stray "Powered by" strings.
+- Hide the Lovable badge on the published deployment (separate one-line action).
 
-### Security model for embedded apps (this is the critical part)
+Result: any visitor — authed or anonymous, valid token or not — sees only Snap-on Braces branding.
 
-Your sample (`ceph1.html`) is exactly safe to host because it is fully self-contained and only manipulates its own DOM. The risk only appears if a hosted app tries to talk back to the parent app or read your data. We neutralise that with **defence in depth**:
+---
 
-1. **Sandbox iframe** with a strict allowlist:
-   `sandbox="allow-scripts allow-pointer-lock allow-downloads"` — note **no `allow-same-origin`**. This means the embedded JS:
-   - cannot read cookies / localStorage / sessionStorage of the parent
-   - cannot reach the Supabase session
-   - cannot navigate the parent
-   - cannot call your APIs as the user
-2. **Served from a different origin path** (`/tools-frame/:slug`) so even if `allow-same-origin` were ever flipped on, it still couldn't touch the parent app's storage.
-3. **Strict CSP on the frame document**: `default-src 'self'; img-src data: blob: https:; script-src 'unsafe-inline' 'self'; connect-src 'none'; frame-ancestors 'self'` — kills outbound network calls (the ceph tool doesn't need any).
-4. **Server-side HTML sanitiser** on upload using DOMPurify (Deno) — strips `<script src="http…">` to external CDNs, strips `<iframe>`, `<object>`, `<embed>`, event handlers pointing to URLs. Inline scripts are kept (your ceph tool relies on them).
-5. **No upload of `.exe`, `.bat`, `.sh`** — MIME allowlist: html, css, js, json, png, jpg, svg, webp, woff/2, pdf, csv, txt, zip (zip is unpacked server-side and re-validated file by file).
-6. **Per-tool size cap** 20 MB, per-file cap 10 MB.
-7. **Audit + telemetry**: every open is logged via `logAction` so you see who used what.
+## 3. Tools Library — proper RBAC picker
 
-**Net effect:** an embedded tool is a safe calculator/utility — it cannot exfiltrate patient data, cannot impersonate the user, cannot mutate your DB, and cannot break the host UI. The worst a malicious upload could do is render bad content **inside its own iframe** — recoverable by archiving the tool.
+**Today** (`src/pages/ToolsLibrary.tsx`): visibility = `everyone | roles | users`, but the "users" picker accepts raw UUIDs typed in. Not usable.
 
-### What it does NOT do
-- Does not give embedded apps access to patients, invoices, or any backend.
-- Does not let non-admins upload tools.
-- Does not store the HTML in `public/` — everything sits behind RLS + signed URLs.
-- Does not affect Plans, Cases, Billing, Production data flows.
+**Change:**
+- Replace the UUID input with a **multi-select live-search picker** powered by the existing pattern in `CommunicationHub` / `Messages` (typeahead against `profiles` joined with `user_roles`).
+- Show: avatar initial · display name · role chip · clinic/lab tag (if any).
+- Search across: display name, email, clinic name, doctor name (so admin can type "Dr. Mehta" or "Acme Lab" and find the right people).
+- Support filtering the picker by source: **All users** · **Team (staff roles)** · **Doctors/Clinics (CRM)** · **Patients**. Tabs at the top of the picker.
+- For the `roles` mode: existing role checkboxes stay, but add helper text showing the live count of users in each selected role so admin knows the blast radius before saving.
+- Selected users render as removable chips below the picker.
 
-### Where it lives in the IA
-- **Sidebar → Resources → Tools** (new tab). Placement keeps it next to the existing knowledge base & visual guides.
-- **Settings → Admin → Tools Library** for management.
-- Bottom-nav: a small dot on Resources when a new tool is assigned.
+No schema change — `allowed_user_ids uuid[]` already exists.
+
+---
+
+## 4. NotificationBell symmetry — already merged, will verify
+
+Confirm `NotificationBell.tsx` reads `notificationsUnread` from `useNavCounts` and that the realtime channel collision fix in `useNavCounts.tsx` (random suffix) is still in place. No code change expected unless a regression is found.
+
+---
+
+## 5. Auth email branding — flip the switch
+
+Templates and `auth-email-hook` are deployed. Will check current domain status; if `notify.portal.snaponbraces.in` is verified, scaffolding activates automatically. If still pending, surface the verification panel link so user can finish it. No new code — this step is a status check + nudge.
+
+---
+
+## 6. Patient role audit (sanity sweep)
+
+Re-confirm:
+- `PatientPortal` is the only landing for `isPatient` (already in `Index.tsx`).
+- BottomNav `patientTabs` excludes Cases / New / More-admin items (already correct).
+- `patient_portal_summary()` RPC scopes strictly via `user_assignments` of type `patient` — verified in DB function listing.
+- Patient cannot reach `/dashboard`, `/crm`, `/settings`, `/team`, `/billing` (admin) — `ProtectedRoute` already gates these; will spot-check the route table in `App.tsx`.
+- Tools tab visibility for patients: tools with `visibility='everyone'` or `visibility='users'` containing the patient's UID will show; tools restricted to staff roles won't. Confirmed by RLS clause.
+
+If any gap found during the sweep, it gets patched in the same pass.
+
+---
+
+## 7. The cephalometric tool itself — adapt or not?
+
+You asked whether `ceph1.html` can be adapted into the app proper. **Yes, safely** — but with one important fork in the road:
+
+**Option A — Keep it in Tools Library (recommended).**
+Upload `ceph1.html` as-is into the new Tools Library, restrict to doctor/clinical/admin roles. Zero risk: it runs sandboxed, can't see patient data, can't write anywhere. Doctor opens it as a standalone calculator, copies values manually into the clinical note. **Ship today.**
+
+**Option B — Native ceph module wired to a patient.**
+Port the SVG/JS into a React component under the Plan Editor with:
+- "Open ceph analysis" button on a patient's lateral cephalogram asset
+- analysis values saved into a new `ceph_analyses` table linked to `patient_id` + source `asset_id`
+- printable report card shown in Journey view alongside IPR / movement
+- prefill from prior analysis for the same patient (longitudinal tracking)
+
+Risk profile of Option B: low if scoped tightly. The math is deterministic, the UI is canvas-based, and we'd persist only numeric measurements + the landmark coordinates (small JSON). It does NOT touch billing, production, or any other module. Worst case if buggy: a doctor sees wrong numbers in one view and ignores them — same risk as a paper analysis.
+
+**My recommendation:** Ship Option A this pass (zero new code — it's already supported by Tools Library). If after a week of clinical use the team wants the values to flow into plans/reports, do Option B as its own focused feature.
+
+---
+
+## What I will NOT touch this pass
+- Database schema (no migrations)
+- RLS on existing tables
+- Production / billing / clinical flows
+- The `tools` table structure (already correct)
 
 ---
 
 ## Deliverables in this run
-1. Re-QA'd handbook PDF in `/mnt/documents/`.
-2. `build-admin-handbook` edge function + Settings download button.
-3. NotificationBell wired to `useNavCounts`.
-4. Migration: `tools` table, `tool_views` table, `tools` storage bucket + RLS.
-5. `get-tool-asset` edge function (signed URL with re-check).
-6. Pages: `Settings/ToolsLibrary` (admin), `Resources` Tools tab (all roles), `/tools/:slug` viewer with sandboxed iframe + CSP.
-7. Server-side HTML sanitiser + zip validator.
-8. Audit wiring on upload / edit / access change / open.
+1. Shared `UnpublishedNotice` component + wired into journey/phase/report routes.
+2. Per-route `<title>` / OG tags for share pages.
+3. Lovable-branding scrub across `index.html`, `manifest.json`, `robots.txt`, `NotFound`, auth page.
+4. Hide "Edit with Lovable" badge on published builds.
+5. Tools Library: replace UUID input with multi-select live-search picker (All / Team / CRM / Patients tabs, role-count hint).
+6. Auth-email status check + activation note.
+7. Patient-role sanity sweep with spot-fixes if needed.
+8. Tools Library: pre-load `ceph1.html` as the first sample tool (Option A).
 
-If you're happy, reply **continue** and I'll execute. Default sandbox posture if you don't specify: `allow-scripts` only (safest), no network egress allowed from the frame.
+Reply **continue** to execute. If you want Option B (native ceph module) instead of or in addition to A, say "ceph native too" and I'll add it as a follow-up task.
 
