@@ -25,6 +25,7 @@ import {
 '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
+import { sanitizeSvg } from '@/lib/sanitize';
 import {
   ArrowLeft, Plus,
   Edit, Trash2, Copy, Share2, Save, FileText, MessageSquare, Users,
