@@ -1132,7 +1132,7 @@ export default function PatientDetail() {
                                   {cephSecs.map((sec) =>
                             <Card key={sec.id} className="p-4 space-y-3">
                                       <h4 className="text-sm font-semibold">{sec.caption || 'Cephalometric'}</h4>
-                                      {sec.data_json?.cephSvg && <div className="flex justify-center max-h-48 overflow-auto" dangerouslySetInnerHTML={{ __html: sec.data_json.cephSvg }} />}
+                                      {sec.data_json?.cephSvg && <div className="flex justify-center max-h-48 overflow-auto" dangerouslySetInnerHTML={{ __html: sanitizeSvg(sec.data_json.cephSvg) }} />}
                                     </Card>
                             )}
                                   {imgSecs.length > 0 &&
