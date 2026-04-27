@@ -27,6 +27,7 @@ import AssetPickerDialog from '@/components/AssetPickerDialog';
 import PlanAlignerCTA from '@/components/aligner/PlanAlignerCTA';
 import PlanTrackingChip from '@/components/aligner/PlanTrackingChip';
 import SuggestReferencesButton from '@/components/knowledge/SuggestReferencesButton';
+import { sanitizeSvg } from '@/lib/sanitize';
 
 interface SectionItem {
   id?: string;
@@ -1447,7 +1448,7 @@ export default function PlanEditor() {
                       {/* SVG Preview */}
                       {data.cephSvg && (
                         <div className="flex justify-center border border-border/30 rounded-lg p-2 bg-card max-h-64 overflow-auto">
-                          <div dangerouslySetInnerHTML={{ __html: data.cephSvg }} className="max-w-full [&_svg]:max-w-full [&_svg]:h-auto" />
+                          <div dangerouslySetInnerHTML={{ __html: sanitizeSvg(data.cephSvg) }} className="max-w-full [&_svg]:max-w-full [&_svg]:h-auto" />
                         </div>
                       )}
 

@@ -9,6 +9,7 @@ import { Printer, Save, FileCheck, FileText } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
+import { sanitizeHtml } from '@/lib/sanitize';
 
 interface ConsentFormPrintProps {
   patientId: string;
@@ -135,7 +136,7 @@ export default function ConsentFormPrint({ patientId, patientName, patientAge, d
       {generatedHtml && (
         <Card>
           <CardContent className="pt-4">
-            <div className="prose prose-sm max-w-none border rounded p-4 bg-white text-black" dangerouslySetInnerHTML={{ __html: generatedHtml }} />
+            <div className="prose prose-sm max-w-none border rounded p-4 bg-white text-black" dangerouslySetInnerHTML={{ __html: sanitizeHtml(generatedHtml) }} />
             <div className="flex gap-2 mt-4">
               <Button size="sm" variant="outline" onClick={printConsent}><Printer className="w-3 h-3 mr-1" /> Print</Button>
               <Button size="sm" variant="outline" onClick={() => saveConsent('draft')} disabled={saving}><Save className="w-3 h-3 mr-1" /> Save Draft</Button>
