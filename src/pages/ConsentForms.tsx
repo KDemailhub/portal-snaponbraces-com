@@ -13,6 +13,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useRole } from '@/hooks/useRole';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
+import { sanitizeHtml } from '@/lib/sanitize';
 
 interface ConsentTemplate {
   id: string;
@@ -119,7 +120,7 @@ export default function ConsentForms() {
             </CardHeader>
             <CardContent>
               <Badge variant="outline" className="text-xs capitalize">{tpl.category}</Badge>
-              <div className="mt-2 text-xs text-muted-foreground line-clamp-3" dangerouslySetInnerHTML={{ __html: tpl.body_html }} />
+              <div className="mt-2 text-xs text-muted-foreground line-clamp-3" dangerouslySetInnerHTML={{ __html: sanitizeHtml(tpl.body_html) }} />
             </CardContent>
           </Card>
         ))}
@@ -151,7 +152,7 @@ export default function ConsentForms() {
             {bodyHtml && (
               <div>
                 <Label className="text-xs">Preview</Label>
-                <div className="prose prose-sm max-w-none border rounded p-3 bg-white text-black mt-1" dangerouslySetInnerHTML={{ __html: bodyHtml }} />
+                <div className="prose prose-sm max-w-none border rounded p-3 bg-white text-black mt-1" dangerouslySetInnerHTML={{ __html: sanitizeHtml(bodyHtml) }} />
               </div>
             )}
           </div>

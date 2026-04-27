@@ -8,6 +8,7 @@ import { CheckCircle, Printer, FileText, Plus } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
+import { sanitizeHtml } from '@/lib/sanitize';
 
 interface ConsentFormEditorProps {
   patientId: string;
@@ -229,12 +230,12 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
                     {editableHtml && (
                       <div>
                         <p className="text-xs font-medium mb-1">Preview</p>
-                        <div className="prose prose-sm max-w-none border rounded p-3 bg-white text-black" dangerouslySetInnerHTML={{ __html: editableHtml }} />
+                        <div className="prose prose-sm max-w-none border rounded p-3 bg-white text-black" dangerouslySetInnerHTML={{ __html: sanitizeHtml(editableHtml) }} />
                       </div>
                     )}
                   </div>
                 ) : c.status === 'signed' && c.generated_html ? (
-                  <div className="prose prose-sm max-w-none border rounded p-3 bg-muted/30 max-h-40 overflow-y-auto text-xs" dangerouslySetInnerHTML={{ __html: c.generated_html }} />
+                  <div className="prose prose-sm max-w-none border rounded p-3 bg-muted/30 max-h-40 overflow-y-auto text-xs" dangerouslySetInnerHTML={{ __html: sanitizeHtml(c.generated_html) }} />
                 ) : null}
               </CardContent>
             </Card>

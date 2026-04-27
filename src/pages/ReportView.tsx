@@ -17,6 +17,7 @@ import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 import HipaaShareAdvisory from '@/components/HipaaShareAdvisory';
 import UnpublishedNotice from '@/components/UnpublishedNotice';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { sanitizeSvg } from '@/lib/sanitize';
 
 interface PatientInfo { patient_name: string; patient_id_label: string | null; }
 interface PlanData { plan_name: string; plan_date: string | null; notes: string | null; }
@@ -220,7 +221,7 @@ export default function ReportView() {
                 <CardHeader><CardTitle className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-primary" />{section.caption || 'Cephalometric Analysis'}</CardTitle></CardHeader>
                 <CardContent className="space-y-4">
                   {section.data_json?.cephSvg && (
-                    <div className="flex justify-center" dangerouslySetInnerHTML={{ __html: section.data_json.cephSvg }} />
+                    <div className="flex justify-center" dangerouslySetInnerHTML={{ __html: sanitizeSvg(section.data_json.cephSvg) }} />
                   )}
                   {['skeletal', 'dental', 'softTissue'].map(category => {
                     const items = section.data_json?.[category];

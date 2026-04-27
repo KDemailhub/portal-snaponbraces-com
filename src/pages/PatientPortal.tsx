@@ -18,6 +18,7 @@ import PatientJourneyTimeline from '@/components/portal/PatientJourneyTimeline';
 import NextStepsCard from '@/components/portal/NextStepsCard';
 import PortalNotificationsFlyout from '@/components/portal/PortalNotificationsFlyout';
 import AppointmentRescheduleDialog from '@/components/portal/AppointmentRescheduleDialog';
+import { sanitizeHtml } from '@/lib/sanitize';
 
 // Heavy widget — only mount when user opens its tab.
 const PatientAlignersTab = lazy(() => import('@/components/aligner/PatientAlignersTab'));
@@ -555,7 +556,7 @@ export default function PatientPortal() {
                   )}
                 </div>
                 {c.generated_html && c.status === 'draft' && (
-                  <div className="prose prose-sm max-w-none border rounded p-3 bg-muted/30 max-h-48 overflow-y-auto text-xs" dangerouslySetInnerHTML={{ __html: c.generated_html }} />
+                  <div className="prose prose-sm max-w-none border rounded p-3 bg-muted/30 max-h-48 overflow-y-auto text-xs" dangerouslySetInnerHTML={{ __html: sanitizeHtml(c.generated_html) }} />
                 )}
               </CardContent>
             </Card>
