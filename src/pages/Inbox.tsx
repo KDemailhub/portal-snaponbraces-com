@@ -92,6 +92,15 @@ export default function Inbox() {
           {view === 'actions' ? <Bell className="h-4 w-4 text-primary" /> : <InboxIcon className="h-4 w-4 text-primary" />}
           <span className="font-semibold text-sm">{view === 'actions' ? 'Action Center' : 'Quick Capture Inbox'}</span>
           <div className="ml-auto flex items-center gap-2">
+            <Button
+              variant="default"
+              size="sm"
+              className="h-7 text-xs gap-1"
+              onClick={() => navigate('/inbox/next')}
+              title="Unified next-actions feed across journeys, tasks, alerts, billing"
+            >
+              Next on your plate
+            </Button>
             <div className="inline-flex rounded-md border p-0.5 bg-muted/40">
               <button
                 onClick={() => setView('actions')}
