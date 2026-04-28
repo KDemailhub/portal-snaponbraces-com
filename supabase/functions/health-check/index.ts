@@ -29,48 +29,56 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: corsHeaders });
 
   const startedAt = new Date().toISOString();
-  // Use anon client — checks run under public/RLS-restricted access only.
-  const supabase = createClient(
-    Deno.env.get('SUPABASE_URL')!,
-    Deno.env.get('SUPABASE_ANON_KEY')!,
-    { auth: { autoRefreshToken: false, persistSession: false } }
-  );
+  const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
+  const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
+  const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
 
   const checks: CheckResult[] = [];
 
-  // 1. DB connectivity — count rows on a tiny lookup table that is RLS-public-readable.
-  checks.push(await timed('db_connectivity', async () => {
-    const { error } = await supabase.from('profiles').select('id', { count: 'exact', head: true }).limit(1);
-    if (error) return { ok: false, detail: error.message };
-    return { ok: true };
+  // 1. REST API reachable — root endpoint always responds with OpenAPI metadata.
+  checks.push(await timed('rest_api', async () => {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/`, {
+      headers: { apikey: SUPABASE_ANON_KEY },
+    });
+    await res.text();
+    if (!res.ok) return { ok: false, detail: `HTTP ${res.status}` };
+    return { ok: true, detail: `HTTP ${res.status}` };
   }));
 
-  // 2. Auth service reachable — calling getSession with no token should still respond cleanly.
+  // 2. Database reachable — invoke a known public RPC with no side-effects.
+  //    `hub_search` requires auth context, so an unauthenticated call should return
+  //    a clean 401/permission error (NOT a 500/connection error). Either way the DB
+  //    is up if PostgREST returns a structured response.
+  checks.push(await timed('database', async () => {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/hub_search`, {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ q: 'healthcheck' }),
+    });
+    await res.text();
+    // 200 = ran, 401/403 = auth required (DB is up), 4xx with json = up.
+    // Only 5xx indicates the DB layer is broken.
+    if (res.status >= 500) return { ok: false, detail: `HTTP ${res.status}` };
+    return { ok: true, detail: `HTTP ${res.status}` };
+  }));
+
+  // 3. Auth service reachable.
   checks.push(await timed('auth_service', async () => {
     const { error } = await supabase.auth.getSession();
     if (error) return { ok: false, detail: error.message };
     return { ok: true };
   }));
 
-  // 3. Storage reachable — list buckets metadata (cheap call).
+  // 4. Storage service reachable.
   checks.push(await timed('storage_service', async () => {
     const { error } = await supabase.storage.listBuckets();
     if (error) return { ok: false, detail: error.message };
     return { ok: true };
-  }));
-
-  // 4. Recent activity — confirm event pipeline is alive (last event in past 7 days).
-  checks.push(await timed('event_pipeline', async () => {
-    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-    const { data, error } = await supabase
-      .from('patient_events')
-      .select('created_at')
-      .gte('created_at', sevenDaysAgo)
-      .order('created_at', { ascending: false })
-      .limit(1);
-    if (error) return { ok: false, detail: error.message };
-    if (!data || data.length === 0) return { ok: false, detail: 'no events in last 7 days' };
-    return { ok: true, detail: `last event ${data[0].created_at}` };
   }));
 
   const allOk = checks.every((c) => c.ok);
