@@ -7,3 +7,5 @@ project_id = "cpivuqisgkuwrqhvogug"
     verify_jwt = true
   [functions.e2e-lifecycle-harness]
     verify_jwt = false
+  [functions.health-check]
+    verify_jwt = false
