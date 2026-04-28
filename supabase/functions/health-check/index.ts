@@ -37,20 +37,19 @@ Deno.serve(async (req) => {
 
   const checks: CheckResult[] = [];
 
-  // 1. REST API reachable — root endpoint always responds with OpenAPI metadata.
+  // 1. REST API reachable — any HTTP response (incl. 401) means PostgREST is alive.
+  //    Only network failures or 5xx indicate the gateway is down.
   checks.push(await timed('rest_api', async () => {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/`, {
       headers: { apikey: SUPABASE_ANON_KEY },
     });
     await res.text();
-    if (!res.ok) return { ok: false, detail: `HTTP ${res.status}` };
+    if (res.status >= 500) return { ok: false, detail: `HTTP ${res.status}` };
     return { ok: true, detail: `HTTP ${res.status}` };
   }));
 
-  // 2. Database reachable — invoke a known public RPC with no side-effects.
-  //    `hub_search` requires auth context, so an unauthenticated call should return
-  //    a clean 401/permission error (NOT a 500/connection error). Either way the DB
-  //    is up if PostgREST returns a structured response.
+  // 2. Database reachable — invoke a known RPC. Any structured response (200/4xx)
+  //    proves the DB layer is up; only 5xx indicates a real outage.
   checks.push(await timed('database', async () => {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/hub_search`, {
       method: 'POST',
@@ -61,8 +60,6 @@ Deno.serve(async (req) => {
       body: JSON.stringify({ q: 'healthcheck' }),
     });
     await res.text();
-    // 200 = ran, 401/403 = auth required (DB is up), 4xx with json = up.
-    // Only 5xx indicates the DB layer is broken.
     if (res.status >= 500) return { ok: false, detail: `HTTP ${res.status}` };
     return { ok: true, detail: `HTTP ${res.status}` };
   }));
