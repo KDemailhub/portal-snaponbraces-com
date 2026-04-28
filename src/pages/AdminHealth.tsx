@@ -1,0 +1,127 @@
+import { useEffect, useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { CheckCircle2, XCircle, RefreshCw, Loader2 } from "lucide-react";
+import { format } from "date-fns";
+import { useDocumentTitle } from "@/hooks/useDocumentTitle";
+
+type Check = { name: string; ok: boolean; ms: number; detail?: string };
+type HealthResponse = {
+  status: "healthy" | "degraded";
+  checked_at: string;
+  total_ms: number;
+  checks: Check[];
+};
+
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL as string;
+const ANON_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string;
+
+export default function AdminHealth() {
+  useDocumentTitle("System Health");
+  const [data, setData] = useState<HealthResponse | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/health-check`, {
+        headers: { apikey: ANON_KEY, Authorization: `Bearer ${ANON_KEY}` },
+      });
+      const json = (await res.json()) as HealthResponse;
+      setData(json);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    run();
+  }, []);
+
+  return (
+    <div className="container max-w-3xl py-8 space-y-6">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold">System Health</h1>
+          <p className="text-muted-foreground mt-1">
+            Lightweight read-only probes for the database, REST API, auth, and storage.
+          </p>
+        </div>
+        <Button onClick={run} disabled={loading} variant="outline">
+          {loading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <RefreshCw className="h-4 w-4 mr-2" />}
+          Re-check
+        </Button>
+      </div>
+
+      {error && (
+        <Card className="border-destructive">
+          <CardContent className="pt-6 text-destructive">{error}</CardContent>
+        </Card>
+      )}
+
+      {data && (
+        <>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  {data.status === "healthy" ? (
+                    <CheckCircle2 className="h-5 w-5 text-green-600" />
+                  ) : (
+                    <XCircle className="h-5 w-5 text-destructive" />
+                  )}
+                  {data.status === "healthy" ? "All systems operational" : "Degraded"}
+                </CardTitle>
+                <CardDescription className="mt-1">
+                  Checked {format(new Date(data.checked_at), "dd/MM/yyyy HH:mm")} · {data.total_ms} ms total
+                </CardDescription>
+              </div>
+              <Badge variant={data.status === "healthy" ? "default" : "destructive"}>
+                {data.status.toUpperCase()}
+              </Badge>
+            </CardHeader>
+          </Card>
+
+          <div className="space-y-2">
+            {data.checks.map((c) => (
+              <Card key={c.name}>
+                <CardContent className="py-4 flex items-center gap-3">
+                  {c.ok ? (
+                    <CheckCircle2 className="h-5 w-5 text-green-600 shrink-0" />
+                  ) : (
+                    <XCircle className="h-5 w-5 text-destructive shrink-0" />
+                  )}
+                  <div className="flex-1 min-w-0">
+                    <div className="font-medium">{c.name.replace(/_/g, " ")}</div>
+                    {c.detail && (
+                      <div className="text-sm text-muted-foreground truncate">{c.detail}</div>
+                    )}
+                  </div>
+                  <div className="text-sm text-muted-foreground tabular-nums shrink-0">{c.ms} ms</div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+
+          <Card className="bg-muted/40">
+            <CardContent className="pt-6 text-sm text-muted-foreground space-y-2">
+              <p>
+                <strong>Endpoint:</strong>{" "}
+                <code className="text-xs">{SUPABASE_URL}/functions/v1/health-check</code>
+              </p>
+              <p>
+                Public, read-only, no secrets. Returns HTTP 200 when healthy and 503 when degraded —
+                point any uptime monitor (UptimeRobot, BetterStack, Pingdom) at this URL.
+              </p>
+            </CardContent>
+          </Card>
+        </>
+      )}
+    </div>
+  );
+}
