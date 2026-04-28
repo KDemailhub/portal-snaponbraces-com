@@ -1153,6 +1153,42 @@ export type Database = {
         }
         Relationships: []
       }
+      entity_links: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          from_id: string
+          from_kind: string
+          id: string
+          metadata: Json
+          rel_type: string
+          to_id: string
+          to_kind: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          from_id: string
+          from_kind: string
+          id?: string
+          metadata?: Json
+          rel_type: string
+          to_id: string
+          to_kind: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          from_id?: string
+          from_kind?: string
+          id?: string
+          metadata?: Json
+          rel_type?: string
+          to_id?: string
+          to_kind?: string
+        }
+        Relationships: []
+      }
       event_reaction_runs: {
         Row: {
           attempts: number
@@ -1502,6 +1538,116 @@ export type Database = {
           type?: string | null
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      journey_steps: {
+        Row: {
+          assigned_to: string | null
+          completed_at: string | null
+          created_at: string
+          description: string | null
+          due_at: string | null
+          id: string
+          journey_id: string
+          metadata: Json
+          seq: number
+          status: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          assigned_to?: string | null
+          completed_at?: string | null
+          created_at?: string
+          description?: string | null
+          due_at?: string | null
+          id?: string
+          journey_id: string
+          metadata?: Json
+          seq?: number
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          assigned_to?: string | null
+          completed_at?: string | null
+          created_at?: string
+          description?: string | null
+          due_at?: string | null
+          id?: string
+          journey_id?: string
+          metadata?: Json
+          seq?: number
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "journey_steps_journey_id_fkey"
+            columns: ["journey_id"]
+            isOneToOne: false
+            referencedRelation: "journeys"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      journeys: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          created_by: string | null
+          current_stage: string | null
+          goal: string | null
+          id: string
+          kind: string
+          metadata: Json
+          owner_user_id: string | null
+          patient_id: string | null
+          sla_due_at: string | null
+          started_at: string
+          status: string
+          subject_id: string
+          subject_kind: string
+          updated_at: string
+        }
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          current_stage?: string | null
+          goal?: string | null
+          id?: string
+          kind: string
+          metadata?: Json
+          owner_user_id?: string | null
+          patient_id?: string | null
+          sla_due_at?: string | null
+          started_at?: string
+          status?: string
+          subject_id: string
+          subject_kind: string
+          updated_at?: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          current_stage?: string | null
+          goal?: string | null
+          id?: string
+          kind?: string
+          metadata?: Json
+          owner_user_id?: string | null
+          patient_id?: string | null
+          sla_due_at?: string | null
+          started_at?: string
+          status?: string
+          subject_id?: string
+          subject_kind?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -3177,6 +3323,10 @@ export type Database = {
       }
       admin_handbook_snapshot: { Args: never; Returns: Json }
       analytics_summary: { Args: { _range_days?: number }; Returns: Json }
+      can_access_entity: {
+        Args: { _id: string; _kind: string; _user_id: string }
+        Returns: boolean
+      }
       can_access_job: {
         Args: { _job_id: string; _user_id: string }
         Returns: boolean
@@ -3272,6 +3422,20 @@ export type Database = {
           is_available: boolean
           slot_end: string
           slot_start: string
+        }[]
+      }
+      get_my_inbox: {
+        Args: { _limit?: number }
+        Returns: {
+          created_at: string
+          detail: string
+          due_at: string
+          link: string
+          patient_id: string
+          ref_id: string
+          severity: string
+          source: string
+          title: string
         }[]
       }
       has_permission:
