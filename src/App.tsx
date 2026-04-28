@@ -80,6 +80,7 @@ const UserDashboard = lazy(() => import("./pages/UserDashboard"));
 const Analytics = lazy(() => import("./pages/Analytics"));
 const Inbox = lazy(() => import("./pages/Inbox"));
 const InboxAll = lazy(() => import("./pages/InboxAll"));
+const InboxNext = lazy(() => import("./pages/InboxNext"));
 const GlobalSearch = lazy(() => import("./pages/GlobalSearch"));
 const AdminVisualGuides = lazy(() => import("./pages/AdminVisualGuides"));
 const ToolsLibrary = lazy(() => import("./pages/ToolsLibrary"));
@@ -427,6 +428,7 @@ const App = () => (
                         </ProtectedRoute>
                       } />
                       <Route path="inbox" element={<ProtectedRoute><Inbox /></ProtectedRoute>} />
+                      <Route path="inbox/next" element={<ProtectedRoute><InboxNext /></ProtectedRoute>} />
                       <Route path="search" element={<ProtectedRoute><GlobalSearch /></ProtectedRoute>} />
                       <Route path="inbox/all" element={<ProtectedRoute requireAdmin><InboxAll /></ProtectedRoute>} />
                       <Route path="admin/visual-guides" element={<ProtectedRoute requireAdmin><AdminVisualGuides /></ProtectedRoute>} />
