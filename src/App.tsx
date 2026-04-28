@@ -86,6 +86,7 @@ const ToolsLibrary = lazy(() => import("./pages/ToolsLibrary"));
 const Tools = lazy(() => import("./pages/Tools"));
 const ToolViewer = lazy(() => import("./pages/ToolViewer"));
 const AdminAutomation = lazy(() => import("./pages/AdminAutomation"));
+const AdminHealth = lazy(() => import("./pages/AdminHealth"));
 
 // Single shared QueryClient with sensible defaults: dedupe identical requests,
 // keep data fresh for 30s, retain in cache for 5 min, no aggressive refetching.
@@ -431,6 +432,7 @@ const App = () => (
                       <Route path="admin/visual-guides" element={<ProtectedRoute requireAdmin><AdminVisualGuides /></ProtectedRoute>} />
                       <Route path="admin/tools" element={<ProtectedRoute requireAdmin><ToolsLibrary /></ProtectedRoute>} />
                       <Route path="admin/automation" element={<ProtectedRoute requireAdmin><AdminAutomation /></ProtectedRoute>} />
+                      <Route path="admin/health" element={<ProtectedRoute requireAdmin><AdminHealth /></ProtectedRoute>} />
                       <Route path="tools" element={<ProtectedRoute><Tools /></ProtectedRoute>} />
                       <Route path="tools/:slug" element={<ProtectedRoute><ToolViewer /></ProtectedRoute>} />
                       <Route path="analytics" element={
