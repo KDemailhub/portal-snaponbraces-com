@@ -35,7 +35,10 @@ const ADVANCEABLE_STATUSES: VendorOrderStatus[] = [
 
 export default function VendorTrackingPanel({ lotKind, lotId }: Props) {
   const { role, isAdmin } = useRole();
+  const { can } = usePermissions();
   const canManage = isAdmin || ['coordinator', 'dispatch', 'production'].includes(role || '');
+  const canEditCost = can('finance', 'edit') || can('finance', 'administer');
+  const canSeeVendorIdentity = isAdmin || can('production', 'view', 'vendor_identity');
   const [orders, setOrders] = useState<VendorOrder[]>([]);
 
   const refresh = useCallback(async () => {
