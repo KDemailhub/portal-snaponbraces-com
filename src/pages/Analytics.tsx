@@ -148,6 +148,9 @@ export default function Analytics() {
             <Button size="sm" variant="outline" onClick={load} disabled={loading} className="h-9">
               <RefreshCw className={`h-4 w-4 mr-1 ${loading ? 'animate-spin' : ''}`} /> Refresh
             </Button>
+            <Button size="sm" variant="outline" asChild className="h-9">
+              <a href="/analytics/vendors">Vendor performance →</a>
+            </Button>
           </div>
         </div>
 
