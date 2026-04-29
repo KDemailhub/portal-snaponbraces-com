@@ -174,3 +174,49 @@ function ReceiveButton({ onConfirm }: { onConfirm: (notes: string) => void }) {
     </Button>
   );
 }
+
+function CostEditor({ order, onSaved }: { order: VendorOrder; onSaved: () => void }) {
+  const [amount, setAmount] = useState(String((order as any).cost_amount ?? 0));
+  const [billable, setBillable] = useState<boolean>(!!(order as any).is_billable);
+  const [visible, setVisible] = useState<boolean>(!!(order as any).client_visible);
+  const [saving, setSaving] = useState(false);
+  const dirty =
+    Number(amount || 0) !== Number((order as any).cost_amount ?? 0) ||
+    billable !== !!(order as any).is_billable ||
+    visible !== !!(order as any).client_visible;
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      await setVendorOrderCost(order.id, Number(amount || 0), (order as any).cost_currency || 'INR', billable, visible);
+      toast({ title: 'Vendor cost updated', description: 'Linked expense synced.' });
+      onSaved();
+    } catch (e: any) {
+      toast({ title: 'Failed', description: e.message, variant: 'destructive' });
+    } finally { setSaving(false); }
+  };
+
+  return (
+    <div className="flex flex-wrap items-end gap-2 pt-1 border-t border-border/50">
+      <div className="min-w-[110px]">
+        <Label className="text-[10px] text-muted-foreground">Vendor cost</Label>
+        <div className="relative">
+          <IndianRupee className="h-3 w-3 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={amount} onChange={(e) => setAmount(e.target.value)}
+            className="h-8 text-xs pl-6" inputMode="decimal"
+          />
+        </div>
+      </div>
+      <label className="flex items-center gap-1.5 text-[11px] cursor-pointer">
+        <Switch checked={billable} onCheckedChange={setBillable} /> Billable
+      </label>
+      <label className="flex items-center gap-1.5 text-[11px] cursor-pointer">
+        <Switch checked={visible} onCheckedChange={setVisible} /> Show client
+      </label>
+      <Button size="sm" disabled={!dirty || saving} onClick={save} className="h-8">
+        {saving ? 'Saving…' : 'Save'}
+      </Button>
+    </div>
+  );
+}
