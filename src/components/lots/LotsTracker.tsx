@@ -138,16 +138,17 @@ export default function LotsTracker({ patientId }: Props) {
       </CardHeader>
       <CardContent className="space-y-3 pt-3">
         {canManage && selectableIds.length > 1 && (
-          <label className="flex items-center gap-2 text-[11px] text-muted-foreground">
+          <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
             <Checkbox
+              id="select-all-lots"
               checked={selectableIds.length > 0 && selectableIds.every((id) => selected.has(id))}
               onCheckedChange={(v) => {
                 if (v) setSelected(new Set(selectableIds));
                 else setSelected(new Set());
               }}
             />
-            Select all device lots
-          </label>
+            <label htmlFor="select-all-lots" className="cursor-pointer">Select all device lots</label>
+          </div>
         )}
 
         {lots.map((lot) => {

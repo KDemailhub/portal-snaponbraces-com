@@ -208,12 +208,14 @@ function CostEditor({ order, onSaved }: { order: VendorOrder; onSaved: () => voi
           />
         </div>
       </div>
-      <label className="flex items-center gap-1.5 text-[11px] cursor-pointer">
-        <Switch checked={billable} onCheckedChange={setBillable} /> Billable
-      </label>
-      <label className="flex items-center gap-1.5 text-[11px] cursor-pointer">
-        <Switch checked={visible} onCheckedChange={setVisible} /> Show client
-      </label>
+      <div className="flex items-center gap-1.5 text-[11px]">
+        <Switch id={`billable-${order.id}`} checked={billable} onCheckedChange={setBillable} />
+        <Label htmlFor={`billable-${order.id}`} className="text-[11px] cursor-pointer">Billable</Label>
+      </div>
+      <div className="flex items-center gap-1.5 text-[11px]">
+        <Switch id={`visible-${order.id}`} checked={visible} onCheckedChange={setVisible} />
+        <Label htmlFor={`visible-${order.id}`} className="text-[11px] cursor-pointer">Show client</Label>
+      </div>
       <Button size="sm" disabled={!dirty || saving} onClick={save} className="h-8">
         {saving ? 'Saving…' : 'Save'}
       </Button>
