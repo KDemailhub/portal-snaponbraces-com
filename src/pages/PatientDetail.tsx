@@ -39,6 +39,8 @@ const DentalHistoryForm = lazy(() => import('@/components/DentalHistoryForm'));
 const CommunicationHub = lazy(() => import('@/components/CommunicationHub'));
 const ClinicalWorkflowPanel = lazy(() => import('@/components/ClinicalWorkflowPanel'));
 const PatientAlignersTab = lazy(() => import('@/components/aligner/PatientAlignersTab'));
+const LotsTracker = lazy(() => import('@/components/lots/LotsTracker'));
+const RequestProductionFromReport = lazy(() => import('@/components/lots/RequestProductionFromReport'));
 const ClinicalExecutionDashboard = lazy(() => import('@/components/clinical/ClinicalExecutionDashboard'));
 import { formatDistanceToNow } from 'date-fns';
 import SnaponLogo from '@/components/SnaponLogo';
@@ -1255,6 +1257,18 @@ export default function PatientDetail() {
                   doctorName={doctorName}
                   patientAge={patientAge}
                 />
+              </Suspense>
+            )}
+            {patient && (
+              <div className="flex items-center justify-end">
+                <Suspense fallback={null}>
+                  <RequestProductionFromReport patientId={patient.id} />
+                </Suspense>
+              </div>
+            )}
+            {patient && (
+              <Suspense fallback={<Skeleton className="h-32 w-full" />}>
+                <LotsTracker patientId={patient.id} />
               </Suspense>
             )}
           </TabsContent>

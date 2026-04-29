@@ -19,6 +19,7 @@ import { toast } from 'sonner';
 import { format, formatDistanceToNow, differenceInDays } from 'date-fns';
 import { ArrowLeft, User, Receipt, FileText, Clock, AlertTriangle, Image, Film, Music, Box, ExternalLink, Factory } from 'lucide-react';
 import { CaseRequest, FileAttachment } from '@/types';
+import Can from '@/components/Can';
 
 export default function WorkOrderDetail() {
   const { id } = useParams();
@@ -222,42 +223,60 @@ export default function WorkOrderDetail() {
               </Card>
             )}
 
-            {/* Attachments */}
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm flex items-center gap-2">
-                  Attachments {caseData.attachments?.length > 0 && <Badge variant="secondary" className="text-[10px]">{caseData.attachments.length}</Badge>}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                {(!caseData.attachments || caseData.attachments.length === 0) ? (
-                  <p className="text-sm text-muted-foreground">No attachments</p>
-                ) : (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                    {caseData.attachments.map((att, i) => (
-                      <div key={i} className="group border rounded-lg overflow-hidden cursor-pointer hover:shadow-md transition-all" onClick={() => setPreviewFile(att)}>
-                        {att.type?.startsWith('image/') ? (
-                          <div className="relative h-28 bg-muted">
-                            <img src={att.url} alt={att.name} className="w-full h-full object-cover" />
-                            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
-                              <ExternalLink className="w-5 h-5 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+            {/* Attachments — gated by production.view.design so clinics see report-only */}
+            <Can
+              module="production"
+              action="view"
+              resource="design"
+              fallback={
+                <Card>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-sm">Design files</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <p className="text-xs text-muted-foreground">
+                      Design files are restricted. Contact admin if you need access.
+                    </p>
+                  </CardContent>
+                </Card>
+              }
+            >
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    Attachments {caseData.attachments?.length > 0 && <Badge variant="secondary" className="text-[10px]">{caseData.attachments.length}</Badge>}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {(!caseData.attachments || caseData.attachments.length === 0) ? (
+                    <p className="text-sm text-muted-foreground">No attachments</p>
+                  ) : (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                      {caseData.attachments.map((att, i) => (
+                        <div key={i} className="group border rounded-lg overflow-hidden cursor-pointer hover:shadow-md transition-all" onClick={() => setPreviewFile(att)}>
+                          {att.type?.startsWith('image/') ? (
+                            <div className="relative h-28 bg-muted">
+                              <img src={att.url} alt={att.name} className="w-full h-full object-cover" />
+                              <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors flex items-center justify-center">
+                                <ExternalLink className="w-5 h-5 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                              </div>
                             </div>
+                          ) : (
+                            <div className="h-28 bg-muted/50 flex flex-col items-center justify-center gap-1">
+                              {getFileIcon(att.type || '')}
+                              <span className="text-[10px] text-muted-foreground uppercase">{att.type?.split('/')[1] || 'file'}</span>
+                            </div>
+                          )}
+                          <div className="p-2">
+                            <p className="text-xs font-medium truncate">{att.name}</p>
                           </div>
-                        ) : (
-                          <div className="h-28 bg-muted/50 flex flex-col items-center justify-center gap-1">
-                            {getFileIcon(att.type || '')}
-                            <span className="text-[10px] text-muted-foreground uppercase">{att.type?.split('/')[1] || 'file'}</span>
-                          </div>
-                        )}
-                        <div className="p-2">
-                          <p className="text-xs font-medium truncate">{att.name}</p>
                         </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </Can>
           </TabsContent>
 
           <TabsContent value="communication">
