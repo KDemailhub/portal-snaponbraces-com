@@ -22,8 +22,10 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
   const [templates, setTemplates] = useState<any[]>([]);
   const [consents, setConsents] = useState<any[]>([]);
   const [planOptions, setPlanOptions] = useState<any[]>([]);
+  const [findings, setFindings] = useState<any[]>([]);
   const [selectedTemplate, setSelectedTemplate] = useState('');
   const [selectedPlanOption, setSelectedPlanOption] = useState('');
+  const [selectedFindingIds, setSelectedFindingIds] = useState<string[]>([]);
   const [editingConsent, setEditingConsent] = useState<string | null>(null);
   const [editableHtml, setEditableHtml] = useState('');
   const [loading, setLoading] = useState(true);
