@@ -296,12 +296,19 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
                 <Input className="pl-7 h-7 text-xs" placeholder="Search ICD-10..." value={codeSearch} onChange={e => setCodeSearch(e.target.value)} />
               </div>
               {filteredCodes.length > 0 && (
-                <div className="mt-1 max-h-32 overflow-y-auto border rounded p-1 space-y-0.5">
+                <div className="mt-1 max-h-48 overflow-y-auto border rounded p-1 space-y-0.5">
                   {filteredCodes.map(c => (
                     <button key={c.code} onClick={() => addCode(c.code)}
-                      className="w-full text-left text-[10px] p-1 rounded hover:bg-muted flex items-center gap-2">
-                      <span className="font-mono font-medium">{c.code}</span>
-                      <span className="text-muted-foreground truncate">{c.description}</span>
+                      className="w-full text-left text-[10px] p-1.5 rounded hover:bg-muted flex flex-col gap-0.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-mono font-medium text-primary">{c.code}</span>
+                        {(c as any).subcategory && (
+                          <Badge variant="secondary" className="text-[8px] h-3.5 px-1 font-normal">
+                            {(c as any).subcategory}
+                          </Badge>
+                        )}
+                      </div>
+                      <span className="text-muted-foreground leading-tight">{c.description}</span>
                     </button>
                   ))}
                 </div>
