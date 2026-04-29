@@ -1257,6 +1257,18 @@ export default function PatientDetail() {
                 />
               </Suspense>
             )}
+            {patient && (
+              <div className="flex items-center justify-end">
+                <Suspense fallback={null}>
+                  <RequestProductionFromReport patientId={patient.id} />
+                </Suspense>
+              </div>
+            )}
+            {patient && (
+              <Suspense fallback={<Skeleton className="h-32 w-full" />}>
+                <LotsTracker patientId={patient.id} />
+              </Suspense>
+            )}
           </TabsContent>
 
           {/* ===== TAB 2: ASSETS WITH PERMISSIONS ===== */}
