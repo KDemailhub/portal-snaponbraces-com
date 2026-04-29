@@ -5,12 +5,18 @@
  *   • Auto-generated entries written by DB triggers when a finding,
  *     procedure, consent, invoice or receipt is created / status-changed.
  *
- * The ledger is intentionally read-mostly: the DB is the single source of
- * truth. Users can add new manual notes inline; admins/authors can soft-
- * delete their own. Each row carries a `tags` jsonb badge strip and a
- * source-coloured chip so cross-module activity is scannable at a glance.
+ * Rendered in two flavours:
+ *   - <PatientNotesLedger patientId={id} /> — full page tab (200 rows, all sources, all dates).
+ *   - <PatientNotesLedger patientId={id} embedded /> — compact under-the-chart
+ *     reconciliation surface (defaults to 20 rows + Today filter, plus a
+ *     "View full ledger →" deep-link to the top-level Ledger tab).
+ *
+ * Author identity is joined from `profiles_public` so multi-user
+ * reconciliation (other clinicians' findings/comments for this patient) is
+ * obvious at a glance.
  */
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
@@ -18,7 +24,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { ScrollText, Plus, Trash2, Stethoscope, ClipboardList, FileSignature, Receipt, CreditCard, Pencil } from 'lucide-react';
+import { ScrollText, Plus, Trash2, Stethoscope, ClipboardList, FileSignature, Receipt, CreditCard, Pencil, ArrowRight, User } from 'lucide-react';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
 
@@ -35,26 +41,35 @@ interface PatientNote {
 }
 
 const SOURCE_META: Record<string, { label: string; color: string; Icon: typeof Stethoscope }> = {
-  manual:    { label: 'Note',      color: 'bg-muted text-foreground',                        Icon: Pencil },
-  finding:   { label: 'Finding',   color: 'bg-amber-500/15 text-amber-700 dark:text-amber-300', Icon: Stethoscope },
-  procedure: { label: 'Procedure', color: 'bg-blue-500/15 text-blue-700 dark:text-blue-300',   Icon: ClipboardList },
-  consent:   { label: 'Consent',   color: 'bg-purple-500/15 text-purple-700 dark:text-purple-300', Icon: FileSignature },
+  manual:    { label: 'Note',      color: 'bg-muted text-foreground',                                Icon: Pencil },
+  finding:   { label: 'Finding',   color: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',     Icon: Stethoscope },
+  procedure: { label: 'Procedure', color: 'bg-blue-500/15 text-blue-700 dark:text-blue-300',        Icon: ClipboardList },
+  consent:   { label: 'Consent',   color: 'bg-purple-500/15 text-purple-700 dark:text-purple-300',  Icon: FileSignature },
   invoice:   { label: 'Invoice',   color: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300', Icon: Receipt },
-  receipt:   { label: 'Receipt',   color: 'bg-teal-500/15 text-teal-700 dark:text-teal-300',   Icon: CreditCard },
+  receipt:   { label: 'Receipt',   color: 'bg-teal-500/15 text-teal-700 dark:text-teal-300',        Icon: CreditCard },
 };
+
+type DateFilter = 'today' | '7d' | 'all';
 
 interface Props {
   patientId: string;
+  /** Compact under-chart variant. Defaults to 20 rows + Today + no page header. */
+  embedded?: boolean;
 }
 
-export default function PatientNotesLedger({ patientId }: Props) {
+export default function PatientNotesLedger({ patientId, embedded = false }: Props) {
   const { user } = useAuth();
   const { isAdmin } = useRole();
   const [notes, setNotes] = useState<PatientNote[]>([]);
+  const [authors, setAuthors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [body, setBody] = useState('');
   const [saving, setSaving] = useState(false);
   const [filter, setFilter] = useState<string>('all');
+  const [dateFilter, setDateFilter] = useState<DateFilter>(embedded ? 'today' : 'all');
+  const [expanded, setExpanded] = useState(!embedded);
+
+  const limit = embedded ? (expanded ? 60 : 20) : 200;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -64,11 +79,26 @@ export default function PatientNotesLedger({ patientId }: Props) {
       .eq('patient_id', patientId)
       .eq('is_deleted', false)
       .order('created_at', { ascending: false })
-      .limit(200);
+      .limit(limit);
     if (error) toast.error('Failed to load patient ledger');
-    setNotes((data || []) as PatientNote[]);
+    const rows = (data || []) as PatientNote[];
+    setNotes(rows);
+
+    // Resolve author display names in one round trip.
+    const ids = Array.from(new Set(rows.map(r => r.author_id).filter(Boolean))) as string[];
+    if (ids.length) {
+      const { data: profs } = await supabase
+        .from('profiles_public')
+        .select('user_id, display_name')
+        .in('user_id', ids);
+      const map: Record<string, string> = {};
+      (profs || []).forEach((p: any) => { map[p.user_id] = p.display_name || 'Unknown'; });
+      setAuthors(map);
+    } else {
+      setAuthors({});
+    }
     setLoading(false);
-  }, [patientId]);
+  }, [patientId, limit]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -76,11 +106,11 @@ export default function PatientNotesLedger({ patientId }: Props) {
   // ledger. Keeps the ledger live as triggers fire from other tabs/users.
   useEffect(() => {
     const channel = supabase
-      .channel(`patient_notes_${patientId}`)
+      .channel(`patient_notes_${patientId}_${embedded ? 'emb' : 'full'}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'patient_notes', filter: `patient_id=eq.${patientId}` }, () => load())
       .subscribe();
     return () => { supabase.removeChannel(channel); };
-  }, [patientId, load]);
+  }, [patientId, embedded, load]);
 
   const addNote = async () => {
     if (!user || !body.trim()) return;
@@ -95,7 +125,6 @@ export default function PatientNotesLedger({ patientId }: Props) {
     if (error) { toast.error(`Failed: ${error.message}`); return; }
     setBody('');
     toast.success('Note added');
-    // Realtime will refresh, but kick a load anyway in case the channel lags.
     load();
   };
 
@@ -106,17 +135,44 @@ export default function PatientNotesLedger({ patientId }: Props) {
     setNotes(prev => prev.filter(n => n.id !== id));
   };
 
-  const filtered = filter === 'all' ? notes : notes.filter(n => n.source === filter);
+  // Source + date filtering happens client-side over the latest fetched window.
+  const filtered = useMemo(() => {
+    const now = Date.now();
+    const cutoff = dateFilter === 'today'
+      ? new Date(new Date().setHours(0, 0, 0, 0)).getTime()
+      : dateFilter === '7d' ? now - 7 * 24 * 3600_000 : 0;
+    return notes
+      .filter(n => filter === 'all' || n.source === filter)
+      .filter(n => new Date(n.created_at).getTime() >= cutoff);
+  }, [notes, filter, dateFilter]);
+
   const sources = Array.from(new Set(notes.map(n => n.source)));
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between flex-wrap gap-2">
-        <h2 className="text-lg font-bold flex items-center gap-2">
-          <ScrollText className="w-4 h-4 text-primary" /> Patient Ledger
-        </h2>
-        <span className="text-[10px] text-muted-foreground">{notes.length} entries</span>
-      </div>
+      {!embedded && (
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <h2 className="text-lg font-bold flex items-center gap-2">
+            <ScrollText className="w-4 h-4 text-primary" /> Patient Ledger
+          </h2>
+          <span className="text-[10px] text-muted-foreground">{notes.length} entries</span>
+        </div>
+      )}
+
+      {embedded && (
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <h3 className="text-sm font-semibold flex items-center gap-1.5">
+            <ScrollText className="w-3.5 h-3.5 text-primary" /> Reconciliation Ledger
+            <span className="text-[10px] text-muted-foreground font-normal">· {filtered.length} of {notes.length}</span>
+          </h3>
+          <Link
+            to={`/patient/${patientId}?tab=ledger`}
+            className="text-[10px] text-primary hover:underline flex items-center gap-0.5"
+          >
+            View full ledger <ArrowRight className="w-3 h-3" />
+          </Link>
+        </div>
+      )}
 
       {/* Compose */}
       <Card>
@@ -125,7 +181,7 @@ export default function PatientNotesLedger({ patientId }: Props) {
             rows={2}
             value={body}
             onChange={(e) => setBody(e.target.value)}
-            placeholder="Add a note (visible to the care team)…"
+            placeholder={embedded ? 'Add a remark visible to the care team…' : 'Add a note (visible to the care team)…'}
             className="text-xs"
           />
           <div className="flex items-center justify-end">
@@ -136,23 +192,40 @@ export default function PatientNotesLedger({ patientId }: Props) {
         </CardContent>
       </Card>
 
-      {/* Source filters */}
-      {sources.length > 1 && (
-        <div className="flex gap-1 flex-wrap">
-          <Button size="sm" variant={filter === 'all' ? 'default' : 'outline'} className="h-6 text-[10px] px-2" onClick={() => setFilter('all')}>
-            All ({notes.length})
-          </Button>
-          {sources.map(s => {
-            const meta = SOURCE_META[s] || SOURCE_META.manual;
-            const count = notes.filter(n => n.source === s).length;
-            return (
-              <Button key={s} size="sm" variant={filter === s ? 'default' : 'outline'} className="h-6 text-[10px] px-2 gap-1" onClick={() => setFilter(s)}>
-                <meta.Icon className="w-3 h-3" /> {meta.label} ({count})
-              </Button>
-            );
-          })}
+      {/* Filters */}
+      <div className="flex gap-1 flex-wrap items-center">
+        {/* Date range */}
+        <div className="flex gap-0.5 mr-1">
+          {(['today', '7d', 'all'] as DateFilter[]).map(d => (
+            <Button
+              key={d}
+              size="sm"
+              variant={dateFilter === d ? 'default' : 'outline'}
+              className="h-6 text-[10px] px-2"
+              onClick={() => setDateFilter(d)}
+            >
+              {d === 'today' ? 'Today' : d === '7d' ? '7d' : 'All'}
+            </Button>
+          ))}
         </div>
-      )}
+        {/* Source */}
+        {sources.length > 1 && (
+          <>
+            <Button size="sm" variant={filter === 'all' ? 'default' : 'outline'} className="h-6 text-[10px] px-2" onClick={() => setFilter('all')}>
+              All ({notes.length})
+            </Button>
+            {sources.map(s => {
+              const meta = SOURCE_META[s] || SOURCE_META.manual;
+              const count = notes.filter(n => n.source === s).length;
+              return (
+                <Button key={s} size="sm" variant={filter === s ? 'default' : 'outline'} className="h-6 text-[10px] px-2 gap-1" onClick={() => setFilter(s)}>
+                  <meta.Icon className="w-3 h-3" /> {meta.label} ({count})
+                </Button>
+              );
+            })}
+          </>
+        )}
+      </div>
 
       {/* Stream */}
       {loading ? (
@@ -165,6 +238,8 @@ export default function PatientNotesLedger({ patientId }: Props) {
             const meta = SOURCE_META[n.source] || SOURCE_META.manual;
             const tags = Array.isArray(n.tags) ? n.tags : [];
             const canDelete = isAdmin || n.author_id === user?.id;
+            const authorName = n.author_id ? (authors[n.author_id] || 'Unknown') : 'System';
+            const isMine = n.author_id === user?.id;
             return (
               <div key={n.id} className="border rounded-lg p-3 space-y-1.5 bg-card">
                 <div className="flex items-center justify-between flex-wrap gap-2">
@@ -186,13 +261,26 @@ export default function PatientNotesLedger({ patientId }: Props) {
                   )}
                 </div>
                 <p className="text-xs whitespace-pre-wrap leading-relaxed">{n.body}</p>
-                <p className="text-[10px] text-muted-foreground">
-                  {format(new Date(n.created_at), 'dd/MM/yyyy HH:mm')}
-                </p>
+                <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+                  <span className="flex items-center gap-1">
+                    <User className="w-2.5 h-2.5" />
+                    <span className={isMine ? 'font-medium text-foreground' : ''}>
+                      {isMine ? 'You' : authorName}
+                    </span>
+                  </span>
+                  <span>·</span>
+                  <span>{format(new Date(n.created_at), 'dd/MM/yyyy HH:mm')}</span>
+                </div>
               </div>
             );
           })}
         </div>
+      )}
+
+      {embedded && notes.length >= limit && !expanded && (
+        <Button size="sm" variant="ghost" className="text-[10px] h-7 w-full" onClick={() => setExpanded(true)}>
+          Show more recent entries…
+        </Button>
       )}
     </div>
   );
