@@ -81,14 +81,34 @@ export default function VendorTrackingPanel({ lotKind, lotId }: Props) {
               <div className="flex items-center gap-2 min-w-0">
                 <Truck className="h-4 w-4 text-muted-foreground shrink-0" />
                 <div className="min-w-0">
-                  <div className="text-sm font-medium truncate">{o.vendor_name}</div>
-                  {o.vendor_email && (
+                  <div className="text-sm font-medium truncate">
+                    {canSeeVendorIdentity || (o as any).client_visible ? o.vendor_name : 'External Lab'}
+                  </div>
+                  {canSeeVendorIdentity && o.vendor_email && (
                     <div className="text-[11px] text-muted-foreground truncate">{o.vendor_email}</div>
                   )}
                 </div>
               </div>
-              <Badge variant="outline" className="text-[10px]">{VENDOR_STATUS_LABEL[o.status]}</Badge>
+              <div className="flex items-center gap-1">
+                <Badge variant="outline" className="text-[10px]">{VENDOR_STATUS_LABEL[o.status]}</Badge>
+                {canManage && o.status !== 'received' && o.status !== 'cancelled' && (
+                  <Button
+                    size="sm" variant="ghost" className="h-6 w-6 p-0"
+                    title="Cancel vendor order"
+                    onClick={async () => {
+                      const reason = window.prompt('Cancel reason (optional)') ?? undefined;
+                      if (reason === null) return;
+                      try { await cancelVendorOrder(o.id, reason); toast({ title: 'Vendor order cancelled' }); }
+                      catch (e: any) { toast({ title: 'Failed', description: e.message, variant: 'destructive' }); }
+                    }}
+                  ><X className="h-3 w-3" /></Button>
+                )}
+              </div>
             </div>
+
+            {canEditCost && o.status !== 'cancelled' && (
+              <CostEditor order={o} onSaved={refresh} />
+            )}
 
             {(o.tracking_number || o.carrier) && (
               <div className="text-xs text-muted-foreground">
