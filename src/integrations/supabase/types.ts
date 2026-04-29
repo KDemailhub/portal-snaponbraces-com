@@ -4054,6 +4054,7 @@ export type Database = {
           read_ct: number
         }[]
       }
+      realtime_can_read_topic: { Args: { _topic: string }; Returns: boolean }
       request_production_from_report: {
         Args: {
           _device_type?: string
