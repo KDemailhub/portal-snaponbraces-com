@@ -282,6 +282,43 @@ const handlers: Record<
 
     return { ok: true, result: { plan_completed: planId } };
   },
+
+  /**
+   * notify_lot_stakeholders — fan-out for aligner_lot.* events.
+   * Notifies role-based staff and (optionally) the patient.
+   * Reads roles + notify_patient + title/body from reaction.config.
+   */
+  async notify_lot_stakeholders(sb, ev, reaction) {
+    const cfg = (reaction.config || {}) as { roles?: string[]; notify_patient?: boolean; title?: string; body?: string };
+    const roles = cfg.roles && cfg.roles.length ? cfg.roles : ["admin","coordinator"];
+    const recipients = new Set<string>();
+
+    // Role-based staff
+    const { data: roleRows } = await sb.from("user_roles").select("user_id").in("role", roles);
+    (roleRows ?? []).forEach((r: { user_id: string }) => recipients.add(r.user_id));
+
+    // Patient + assigned doctor (via user_assignments) when notify_patient
+    if (cfg.notify_patient && ev.patient_id) {
+      const { data: assigns } = await sb.from("user_assignments")
+        .select("user_id").eq("assignment_type","patient").eq("assignment_value", ev.patient_id);
+      (assigns ?? []).forEach((r: { user_id: string }) => recipients.add(r.user_id));
+    }
+
+    if (recipients.size === 0) return { ok: true, result: { skipped: "no_recipients" } };
+
+    const p = (ev.payload || {}) as Record<string, unknown>;
+    const lotNo = p.lot_number ?? "?";
+    const link = ev.patient_id ? `/patient/${ev.patient_id}?tab=aligners` : "/dashboard";
+    const title = (cfg.title as string) || `Aligner lot ${lotNo}`;
+    const body = (cfg.body as string) || `Lot ${lotNo} update.`;
+
+    const rows = Array.from(recipients).map((uid) => ({
+      user_id: uid, title, body, link, is_read: false,
+    }));
+    const { error } = await sb.from("notifications").insert(rows);
+    if (error) return { ok: false, error: error.message };
+    return { ok: true, result: { notified: recipients.size, event: ev.event_type } };
+  },
 };
 
 // ---------- Notification helpers -------------------------------------------
