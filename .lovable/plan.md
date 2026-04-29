@@ -1,71 +1,80 @@
-# Production Readiness Audit — portal.snaponbraces.in
+## What needs to change
 
-Verdict: **Ready for production for the current pilot user base**, with a short, well-scoped hardening list below before opening to wider tenants. No blockers found.
+You raised five concrete items. Here is what I found and what I will do.
 
-## What was checked
+### 1. Move the Patient Ledger under the dental chart (in Workbench tab)
 
-- Codebase scope: 62 pages, 87 components, 29 edge functions
-- TypeScript: `tsc --noEmit` passes clean
-- Database: RLS enabled on **every** public table (linter found 0 tables without RLS)
-- Event bus: 77 domain events in last 7 days, **0 failed**, **0 stuck pending**, **0 failed reactions**
-- Notifications: 128 rows, **0 missing link routes** (recent fix is holding)
-- Operational data: 11 projects, 9 staff profiles, 10 role assignments, 5 active production jobs, 4 draft invoices
-- Security scan: 112 findings, **all WARN level** (no ERROR), majority are SECURITY DEFINER function exposure notes
-- Vision alignment: relational ecosystem, "Project" terminology, patient_id as universal key, Lovable Cloud abstraction — all consistent
+Today the Ledger lives in its own top-level tab. You want it visible on the same screen as the chart so a clinician can do "select tooth → record finding/execution → see it land in the ledger" without tab-switching, and can read what other users wrote earlier today/this visit at a glance.
 
-## Vision & scope alignment — green
+I will:
+- Embed `<PatientNotesLedger>` directly inside `ClinicalWorkflowPanel.tsx`, rendered **below** the dental chart and **below** the Findings/Plans/Execution sub-tabs, on the Workbench tab of `PatientDetail.tsx`.
+- Keep the existing top-level "Ledger" tab as a full-width view for cross-visit auditing (no functional duplication — the embedded one defaults to a "today + this user's open work" filter; the full tab keeps the unfiltered 200-row stream).
+- Add a new prop `embedded?: boolean` to `PatientNotesLedger` so the embedded variant: collapses by default to ~last 20 entries, removes the page-level header, and exposes a "View full ledger →" link that switches to the existing Ledger tab.
 
-| Vision pillar | Status |
-|---|---|
-| Relational ecosystem (no siloed modules) | ✅ Plan → Production → Dispatch → Billing all linked via `patient_id`; CRM Hub unifies entities |
-| Conversational front door (Command Hub) | ✅ Default landing for all non-patient roles |
-| Patient self-service portal | ✅ Journey timeline, Next Steps card, reschedule dialog, notifications flyout in place |
-| Company-first / circle RBAC | ✅ `can_access_patient` helper + `useUserScope` enforce everywhere |
-| Event-driven side effects | ✅ Single bus, no double-notify, all reactions succeed |
-| Lovable Cloud abstraction | ✅ Codebase consistent; never surfaces "Supabase" to users |
-| DD/MM/YYYY HH:mm globally | ✅ Enforced by style memory |
+### 2. Reconciliation across users / visits is already wired — verify and complete
 
-## Production readiness — items to address
+The DB triggers already write to `patient_notes` whenever **any user**:
+- Creates / status-changes a finding (`tg_finding_to_note`)
+- Creates a procedure, transitions its status, or edits its notes (`tg_procedure_to_note`)
+- Generates / signs a consent (`tg_consent_to_note`)
+- Issues an invoice or receipt (`tg_invoice_to_note`)
 
-### Medium (recommend before wider rollout)
+So past entries by other users for the same patient are already captured. What was missing in the UI:
+- **Author name** — currently the ledger only shows the timestamp. I will join `profiles_public` and render "by {display_name}" on each row so multi-user reconciliation is obvious.
+- **Field-level remarks** — execution comments (`procedure_records.notes`), finding remarks (`clinical_findings.remarks`), and plan-option remarks all need to be tagged in the ledger row's `tags` chip strip with a clear label ("Execution comment", "Finding remark", "Plan remark"). The trigger already writes them as the body; I'll add a `field` tag so the chip strip says what the entry is.
+- **Filter for "this visit"** — add a date-range filter (Today / Last 7d / All) in the embedded ledger.
 
-1. **SECURITY DEFINER function exposure (108 warnings)**
-   The linter flags many `SECURITY DEFINER` functions in `public` callable by `anon` and `authenticated`. Most are intentional helpers (`can_access_patient`, `has_role`, share-token resolvers used by edge functions). Action: audit the list and `REVOKE EXECUTE ... FROM anon, authenticated` on every helper that isn't deliberately public-callable, keeping only the share-link/edge-callable ones exposed. Net effect is defense-in-depth, no behavior change.
+### 3. Clarify Plans vs Findings vs Ledger semantics (no behavior change, just confirmation)
 
-2. **`pg_net` and `pg_cron` extensions in public schema (2 warnings)**
-   Already documented as accepted constraints (managed Supabase scheduled jobs). No action needed beyond keeping the note in our memory.
+Confirming the intended split — what's already true and what I'll polish:
+- **Findings tab**: lets you record findings and lists every finding for the patient with status (open / converted-to-plan / resolved). Unchanged. I'll add a small "Converted to plan: {plan name}" inline badge on findings that have a `treatment_plan_options` entry referencing them.
+- **Plans tab**: shows all plan options with active/inactive/finalized status; lets you create new ones. Unchanged.
+- **Ledger (under chart)**: chronological mixed stream — findings, executions, remarks, comments, plans (status changes), consents, invoices — for the patient, by any user, with author + date stamps. This is the reconciliation surface.
 
-3. **`dangerouslySetInnerHTML` usage in 8 components**
-   Found in PlanEditor, PatientPortal, PatientDetail, ConsentFormPrint/Editor, ConsentForms, ReportView, chart.tsx. Most are static or chart-internal, but consent + plan + report render user/staff-authored HTML and can be embedded in public share links. Action: confirm each call site sanitizes via DOMPurify (or convert the rich text to a sanitized markdown renderer). chart.tsx is shadcn-default, safe to ignore.
+### 4. Consent forms — dropdown is empty because no templates exist
 
-### Minor / polish
+Root cause: `consent_templates` table has **0 rows**. The `<Select>` is wired correctly; there is just nothing to pick.
 
-4. **Bundle size** — last build was 788 KB. Acceptable for a staff app on broadband, but route-level code splitting for heavy modules (Plan Editor, Production Pipeline, Analytics) would cut initial paint for clinic users on weaker connections.
+I will seed a starter set of 6 commonly-used templates (active, with proper placeholders) so the dropdown is usable out-of-the-box, and so admins can edit them under Settings → Consent Templates (page already exists at `/consent-forms`):
+1. General Dental Treatment Consent
+2. Tooth Extraction Consent
+3. Root Canal Treatment Consent
+4. Crown / Bridge Consent
+5. Orthodontic / Aligner Treatment Consent
+6. Implant Surgery Consent
 
-5. **Draft invoices visible to admins only** — confirmed correct (4 drafts in DB, hidden from non-admins by design). No action, just noting.
+Each will use the supported placeholders: `{{patient_name}}`, `{{patient_age}}`, `{{doctor_name}}`, `{{date}}`, `{{tooth_numbers}}`, `{{procedures}}`, `{{treatment_plan}}`.
 
-6. **No automated regression suite running in CI** — the E2E lifecycle harness exists (`supabase/functions/e2e-lifecycle-harness`) and audit rounds 1–5 verified the system manually. Recommend wiring the harness into a scheduled nightly run so future migrations can't silently break the bus.
+Also: I noticed two consent components exist (`ConsentFormEditor.tsx` — used in plans, and `ConsentFormPrint.tsx` — orphaned, not imported anywhere). I'll delete `ConsentFormPrint.tsx` to remove redundancy.
 
-7. **Bell icon flyout coverage** — patient portal flyout is in place; staff `NotificationBell` already exists. Confirm both deep-link to `/notifications` for full history.
+### 5. Verify pending steps from the previous plan
 
-## Operational health snapshot
+Reviewing the prior plan:
+- Backfill `settings_entities` — done.
+- Inline Doctor/Clinic/Lab/Company create in `CaseSubmission.tsx` — done.
+- Always-open findings panel + ICD-10 keyword chips — done.
+- Per-procedure findings picker + multi-finding consent placeholders — partially done (findings link via `linked_finding_ids` exists; the consent multi-select is **not yet wired** — I'll add a finding multi-picker to `ConsentFormEditor` that injects `{{finding_keywords}}` and `{{icd10_codes}}` into the generated HTML).
+- Arch/Quadrant chart toggle — **not yet implemented**. I'll add a small mode-switcher above the chart (`Tooth | Quadrant | Arch`) that, when in Quadrant or Arch mode, selects a token (`UR`, `UL`, `LR`, `LL`, `UA`, `LA`) instead of individual teeth and stores it in `scope_kind` + `scope_tokens` on findings/procedures.
+- `PatientNotesLedger` UI — done; will be enhanced per items 1 & 2 above.
 
-```text
-Event bus           : 77 events / 7d, 0 failed, 0 stuck         ✅
-Reactions           : 0 failed                                   ✅
-Notifications       : 128 rows, 0 missing routes                 ✅
-Active production   : 5 jobs in flight                           ✅
-Active projects     : 11                                         ✅
-Staff profiles      : 9 (10 role assignments)                    ✅
-TypeScript          : passes                                     ✅
-RLS coverage        : 100% of public tables                      ✅
-```
+### Wiring across modules (no redundancy)
 
-## Recommended execution order if you approve
+After these changes, every clinical write produces exactly one ledger entry through the DB trigger — there is no client-side double-writing. Realtime is already wired (`useRealtimePatient` invalidates queries; `PatientNotesLedger` has its own `postgres_changes` channel scoped to the patient). Billing → ledger and billing → procedures.billing_status flips are also trigger-driven.
 
-1. Lock down SECURITY DEFINER function execute grants (single migration, reversible)
-2. Sanitize the 6 user-content `dangerouslySetInnerHTML` call sites with DOMPurify
-3. Schedule the E2E harness nightly (cron in `pg_cron` calling the edge function)
-4. Optional: add route-level lazy splitting for Plan Editor, Production Pipeline, Analytics
+## Technical changes
 
-Reply **continue** to execute all four, or pick the subset (e.g. "1 and 2 only").
+**Database** (one new migration):
+- Insert 6 seed `consent_templates` rows (idempotent: `WHERE NOT EXISTS (SELECT 1 FROM consent_templates WHERE name = ...)`).
+
+**Files to edit**:
+- `src/components/PatientNotesLedger.tsx` — add `embedded`, `defaultLimit`, `dateFilter` props; join author display name; render author chip; add Today / 7d / All filter; add "View full ledger →" link in embedded mode.
+- `src/components/ClinicalWorkflowPanel.tsx` — render `<PatientNotesLedger embedded patientId={patientId} />` below the SubTabs section.
+- `src/components/ClinicalFindingsPanel.tsx` — add inline "Converted → {plan name}" badge by joining `treatment_plan_options.linked_finding_ids`.
+- `src/components/ConsentFormEditor.tsx` — add multi-finding picker (`finding_ids`) that fills `{{finding_keywords}}` and `{{icd10_codes}}` placeholders.
+- `src/components/ToothChartSelector.tsx` *(or inline in `ClinicalWorkflowPanel`)* — add Tooth/Quadrant/Arch mode toggle; emit `scope_kind` + `scope_tokens`.
+- `src/pages/PatientDetail.tsx` — keep top-level Ledger tab; no change there. Embedded ledger lives inside Workbench.
+
+**Files to delete**:
+- `src/components/ConsentFormPrint.tsx` — orphaned, redundant with `ConsentFormEditor`.
+
+**No schema changes** beyond the seed insert (all tables/columns already exist from the previous migration).
