@@ -165,12 +165,13 @@ export default function PatientNotesLedger({ patientId, embedded = false }: Prop
             <ScrollText className="w-3.5 h-3.5 text-primary" /> Reconciliation Ledger
             <span className="text-[10px] text-muted-foreground font-normal">· {filtered.length} of {notes.length}</span>
           </h3>
-          <Link
-            to={`/patient/${patientId}?tab=ledger`}
+          <button
+            type="button"
+            onClick={() => setExpanded(true)}
             className="text-[10px] text-primary hover:underline flex items-center gap-0.5"
           >
-            View full ledger <ArrowRight className="w-3 h-3" />
-          </Link>
+            Show all <ArrowRight className="w-3 h-3" />
+          </button>
         </div>
       )}
 
