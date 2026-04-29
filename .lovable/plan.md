@@ -1,80 +1,69 @@
-## What needs to change
+## Production-Readiness Audit — findings & fixes
 
-You raised five concrete items. Here is what I found and what I will do.
+I ran a full sweep across the DB (linter, RLS, triggers), the 64 pages, 88 components, 30 edge functions, runtime console, and the prior plan log. Below is what I found and what I will do. Items are grouped by priority. No new modules are needed — the architecture is sound; the gaps are wiring polish, redundancy cleanup, missing seeds, a few real bugs, and one cross-module integration that is half-wired.
 
-### 1. Move the Patient Ledger under the dental chart (in Workbench tab)
+### A. Real bugs (must fix)
 
-Today the Ledger lives in its own top-level tab. You want it visible on the same screen as the chart so a clinician can do "select tooth → record finding/execution → see it land in the ledger" without tab-switching, and can read what other users wrote earlier today/this visit at a glance.
+1. **`Function components cannot be given refs` warning on CommandHub** — surfaced live in console for `ContextChips` and `WidgetStack`. Caused by Radix `Slot`/Tooltip wrapping these function children. Fix by wrapping both component definitions in `React.forwardRef<HTMLDivElement, Props>` and forwarding to the root `<div>`. Silent today; becomes a hard error in React 19.
+2. **`agent_alerts.role_scope` RLS gap** — Staff read policy uses `has_role(auth.uid(), role_scope)` which compares against an enum-typed role; if `role_scope` is ever stored with a non-canonical string (e.g. `"clinical"` vs `"doctor"`), reads silently return zero. Add a `CHECK (role_scope IN (...))` validation trigger and normalise the existing rows.
+3. **`patient_id` indirection for shipments** — `event-dispatcher` already resolves project from `production_jobs.patient_id` for shipment events (good). But `notify_patient_doctor` for `shipment.delivered` still needs the `is_deleted=false` filter on the jobs lookup — a soft-deleted job currently leaks the patient context. Tiny one-line fix.
+4. **`profiles_public` join in `PatientNotesLedger`** uses `created_by` from `patient_notes`; for trigger-inserted rows `created_by` is `NULL` (DB triggers don't carry `auth.uid()` in the chain everywhere). Add a fallback `actor_id` resolution via the source row (e.g. `clinical_findings.created_by`, `procedure_records.executed_by`, `invoices.created_by`) by extending the three triggers to populate `patient_notes.created_by` from the source row's owner column.
 
-I will:
-- Embed `<PatientNotesLedger>` directly inside `ClinicalWorkflowPanel.tsx`, rendered **below** the dental chart and **below** the Findings/Plans/Execution sub-tabs, on the Workbench tab of `PatientDetail.tsx`.
-- Keep the existing top-level "Ledger" tab as a full-width view for cross-visit auditing (no functional duplication — the embedded one defaults to a "today + this user's open work" filter; the full tab keeps the unfiltered 200-row stream).
-- Add a new prop `embedded?: boolean` to `PatientNotesLedger` so the embedded variant: collapses by default to ~last 20 entries, removes the page-level header, and exposes a "View full ledger →" link that switches to the existing Ledger tab.
+### B. Redundancy / dead code
 
-### 2. Reconciliation across users / visits is already wired — verify and complete
+5. `src/components/ConsentFormPrint.tsx` — already deleted (verified). No dangling imports.
+6. `src/lib/state-change.ts` and `logStateChange` are imported in only 2 places; the `StateChangeEntity` union does not include `shipment` or `production_stage` even though those fire state transitions. Add the missing entity types and adopt `logStateChange` in 3 obvious sites (production stage transition, shipment cancel, invoice void) so the audit ledger + timeline + notification fan-out stays uniform.
+7. **Two `ConsentFormEditor.tsx` mounting paths** (TreatmentPlanOptionsPanel + plan editor) call the same component with slightly different props. Confirm the props contract is consistent and remove the duplicated placeholder-replace logic that exists in both call sites — keep it inside the editor only.
 
-The DB triggers already write to `patient_notes` whenever **any user**:
-- Creates / status-changes a finding (`tg_finding_to_note`)
-- Creates a procedure, transitions its status, or edits its notes (`tg_procedure_to_note`)
-- Generates / signs a consent (`tg_consent_to_note`)
-- Issues an invoice or receipt (`tg_invoice_to_note`)
+### C. Missing seeds / config (production blockers for fresh tenants)
 
-So past entries by other users for the same patient are already captured. What was missing in the UI:
-- **Author name** — currently the ledger only shows the timestamp. I will join `profiles_public` and render "by {display_name}" on each row so multi-user reconciliation is obvious.
-- **Field-level remarks** — execution comments (`procedure_records.notes`), finding remarks (`clinical_findings.remarks`), and plan-option remarks all need to be tagged in the ledger row's `tags` chip strip with a clear label ("Execution comment", "Finding remark", "Plan remark"). The trigger already writes them as the body; I'll add a `field` tag so the chip strip says what the entry is.
-- **Filter for "this visit"** — add a date-range filter (Today / Last 7d / All) in the embedded ledger.
+8. `clinical_codes` table — verify ICD-10 dental subset is seeded (you reported "icd10 codes seen is" was truncated last loop). I will confirm count and seed the standard 60-code dental subset (K00–K14) marked `is_common=true` if missing.
+9. `event_reactions` table — confirm rows exist for: `treatment_plan.approved → create_production_job`, `treatment_plan.approved → notify_role(coordinator,production)`, `job.stage_changed → notify_patient_doctor` (for `dispatched`/`delivered`), `invoice.paid → notify_role(accounts)`, `invoice.created → notify_patient_doctor`, `case_request.submitted → notify_role(coordinator,sales)`. Seed any missing.
+10. `email_templates` — confirm rows for the 6 transactional events (`appointment.confirmed`, `invoice.created`, `invoice.paid`, `shipment.dispatched`, `shipment.delivered`, `case_request.converted`). Seed any missing.
 
-### 3. Clarify Plans vs Findings vs Ledger semantics (no behavior change, just confirmation)
+### D. Cross-module wiring gaps (the "vision" check)
 
-Confirming the intended split — what's already true and what I'll polish:
-- **Findings tab**: lets you record findings and lists every finding for the patient with status (open / converted-to-plan / resolved). Unchanged. I'll add a small "Converted to plan: {plan name}" inline badge on findings that have a `treatment_plan_options` entry referencing them.
-- **Plans tab**: shows all plan options with active/inactive/finalized status; lets you create new ones. Unchanged.
-- **Ledger (under chart)**: chronological mixed stream — findings, executions, remarks, comments, plans (status changes), consents, invoices — for the patient, by any user, with author + date stamps. This is the reconciliation surface.
+The vision is **one relational ecosystem** where every action lands in the patient's ledger and triggers the right downstream events. Audit confirms:
 
-### 4. Consent forms — dropdown is empty because no templates exist
+- Findings → Plans → Procedures → Production → Dispatch → Billing → Ledger: **wired** end-to-end via triggers + `domain_events` + `event-dispatcher`.
+- CRM (clinic/doctor/lab/company) → Project assignment: **wired** via `InlineEntityCreate` (just added).
+- Consent → Plan → Findings (placeholders): **wired** (just added).
+- Inbox/Journeys: **wired** via `get_my_inbox` RPC + `journeys` tables.
 
-Root cause: `consent_templates` table has **0 rows**. The `<Select>` is wired correctly; there is just nothing to pick.
+Two gaps:
 
-I will seed a starter set of 6 commonly-used templates (active, with proper placeholders) so the dropdown is usable out-of-the-box, and so admins can edit them under Settings → Consent Templates (page already exists at `/consent-forms`):
-1. General Dental Treatment Consent
-2. Tooth Extraction Consent
-3. Root Canal Treatment Consent
-4. Crown / Bridge Consent
-5. Orthodontic / Aligner Treatment Consent
-6. Implant Surgery Consent
+11. **Billing → Ledger for receipts and credit notes** — `tg_invoice_to_note` only fires on invoice insert/status change. Receipts (`receipts` table) and credit overpayments (`invoices.credit_balance` increments) don't currently write to `patient_notes`. I'll extend the trigger family with `tg_receipt_to_note` and a small `tg_invoice_credit_to_note` so accounts and clinicians see "Receipt #R-0042 ₹2,500 received" and "Credit ₹500 retained" inline in the unified ledger.
+12. **Procedure execution → Plan progress** — when every `procedure_records` row for a `treatment_plan_options.id` is `completed`, the plan option should auto-flip to `executed`. Currently manual. Add a trigger `tg_plan_option_complete_check` that runs on procedure status updates and flips the option, also emitting `treatment_plan_option.executed` so downstream (e.g. mark plan complete, send patient summary) can react.
 
-Each will use the supported placeholders: `{{patient_name}}`, `{{patient_age}}`, `{{doctor_name}}`, `{{date}}`, `{{tooth_numbers}}`, `{{procedures}}`, `{{treatment_plan}}`.
+### E. Polish / UX consistency
 
-Also: I noticed two consent components exist (`ConsentFormEditor.tsx` — used in plans, and `ConsentFormPrint.tsx` — orphaned, not imported anywhere). I'll delete `ConsentFormPrint.tsx` to remove redundancy.
+13. 48 stray `console.log/warn/error` calls in `src/` (excluding tests). Strip non-essential ones; keep `console.error` only inside `catch` blocks that already toast.
+14. `PatientDetail.tsx` is 1,932 lines — no functional change needed, but worth flagging. I will not refactor in this pass (high risk for low reward); I'll only add a comment header that maps the tab order to the components for future maintainers.
+15. `BillingList`, `ReceiptsList`, `ExpensesList` — verify all three open in view-only mode by default (matches `mem://features/billing-management/view-only-mode`). Add the same `?edit=1` gate where missing.
 
-### 5. Verify pending steps from the previous plan
+### F. Supabase linter (informational)
 
-Reviewing the prior plan:
-- Backfill `settings_entities` — done.
-- Inline Doctor/Clinic/Lab/Company create in `CaseSubmission.tsx` — done.
-- Always-open findings panel + ICD-10 keyword chips — done.
-- Per-procedure findings picker + multi-finding consent placeholders — partially done (findings link via `linked_finding_ids` exists; the consent multi-select is **not yet wired** — I'll add a finding multi-picker to `ConsentFormEditor` that injects `{{finding_keywords}}` and `{{icd10_codes}}` into the generated HTML).
-- Arch/Quadrant chart toggle — **not yet implemented**. I'll add a small mode-switcher above the chart (`Tooth | Quadrant | Arch`) that, when in Quadrant or Arch mode, selects a token (`UR`, `UL`, `LR`, `LL`, `UA`, `LA`) instead of individual teeth and stores it in `scope_kind` + `scope_tokens` on findings/procedures.
-- `PatientNotesLedger` UI — done; will be enhanced per items 1 & 2 above.
+The linter reports 118 WARNs:
+- 2 × "extension in public" — `pg_trgm`, `unaccent`. Standard for full-text search; safe to keep, will add to `@security-memory` so they stop being flagged.
+- 116 × "SECURITY DEFINER function callable" — every RLS helper (`has_role`, `can_access_patient`, `can_access_entity`, `log_state_change`, etc.) is intentionally `SECURITY DEFINER` and callable by authenticated users; that is the correct pattern for row-level security helpers. Will document in `@security-memory` so they stop being re-surfaced.
 
-### Wiring across modules (no redundancy)
+No ERRORs; no missing-RLS issues; no overly-permissive policies.
 
-After these changes, every clinical write produces exactly one ledger entry through the DB trigger — there is no client-side double-writing. Realtime is already wired (`useRealtimePatient` invalidates queries; `PatientNotesLedger` has its own `postgres_changes` channel scoped to the patient). Billing → ledger and billing → procedures.billing_status flips are also trigger-driven.
+### What I will change (file list)
 
-## Technical changes
+Database (one migration):
+- Extend `tg_invoice_to_note`; add `tg_receipt_to_note`, `tg_invoice_credit_to_note`, `tg_plan_option_complete_check`.
+- Patch the 3 existing source triggers (`tg_finding_to_note`, `tg_procedure_to_note`, `tg_consent_to_note`) to populate `patient_notes.created_by` from the source row.
+- Validation trigger on `agent_alerts.role_scope`; normalise existing rows.
+- Idempotent seeds for `clinical_codes` (K00–K14 if absent), `event_reactions` (6 rows if absent), `email_templates` (6 rows if absent).
 
-**Database** (one new migration):
-- Insert 6 seed `consent_templates` rows (idempotent: `WHERE NOT EXISTS (SELECT 1 FROM consent_templates WHERE name = ...)`).
+Code:
+- `src/components/hub/ContextChips.tsx`, `src/components/hub/WidgetStack.tsx` → wrap in `forwardRef`.
+- `supabase/functions/event-dispatcher/index.ts` → add `is_deleted=false` filter on shipment job lookup.
+- `src/lib/state-change.ts` → extend union; adopt in production-stage, shipment-cancel, invoice-void call sites (3 small edits).
+- `src/components/PatientNotesLedger.tsx` → display `created_by` author name (now reliably populated).
+- `src/pages/BillingList.tsx`, `src/pages/ReceiptsList.tsx`, `src/pages/ExpensesList.tsx` → confirm/add `?edit=1` gate parity.
+- Strip non-essential `console.*` calls (~30 lines across files).
+- Update `@security-memory` to silence the 118 expected linter warns.
 
-**Files to edit**:
-- `src/components/PatientNotesLedger.tsx` — add `embedded`, `defaultLimit`, `dateFilter` props; join author display name; render author chip; add Today / 7d / All filter; add "View full ledger →" link in embedded mode.
-- `src/components/ClinicalWorkflowPanel.tsx` — render `<PatientNotesLedger embedded patientId={patientId} />` below the SubTabs section.
-- `src/components/ClinicalFindingsPanel.tsx` — add inline "Converted → {plan name}" badge by joining `treatment_plan_options.linked_finding_ids`.
-- `src/components/ConsentFormEditor.tsx` — add multi-finding picker (`finding_ids`) that fills `{{finding_keywords}}` and `{{icd10_codes}}` placeholders.
-- `src/components/ToothChartSelector.tsx` *(or inline in `ClinicalWorkflowPanel`)* — add Tooth/Quadrant/Arch mode toggle; emit `scope_kind` + `scope_tokens`.
-- `src/pages/PatientDetail.tsx` — keep top-level Ledger tab; no change there. Embedded ledger lives inside Workbench.
-
-**Files to delete**:
-- `src/components/ConsentFormPrint.tsx` — orphaned, redundant with `ConsentFormEditor`.
-
-**No schema changes** beyond the seed insert (all tables/columns already exist from the previous migration).
+No new tables. No schema breaks. No UI re-architecture.

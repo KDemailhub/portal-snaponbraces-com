@@ -193,7 +193,8 @@ const handlers: Record<
         const { data: jobs } = await sb
           .from("production_jobs")
           .select("patient_id")
-          .in("id", jobIds);
+          .in("id", jobIds)
+          .eq("is_deleted", false);
         projectId = jobs?.find((j: { patient_id: string | null }) => j.patient_id)?.patient_id ?? null;
       }
     }
