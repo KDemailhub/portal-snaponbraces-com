@@ -38,14 +38,17 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
   const loadData = async () => {
     setLoading(true);
     try {
-      const [templatesRes, consentsRes, plansRes] = await Promise.all([
+      const [templatesRes, consentsRes, plansRes, findingsRes] = await Promise.all([
         supabase.from('consent_templates').select('*').eq('is_active', true).order('name'),
         supabase.from('patient_consents').select('*').eq('patient_id', patientId).order('created_at', { ascending: false }),
         supabase.from('treatment_plan_options').select('*').eq('patient_id', patientId).eq('status', 'finalized'),
+        supabase.from('clinical_findings').select('id, finding_description, icd10_codes, tooth_numbers, severity, status')
+          .eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
       ]);
 
       setTemplates(templatesRes.data || []);
       setPlanOptions(plansRes.data || []);
+      setFindings(findingsRes.data || []);
 
       // Enrich consents with template names via separate lookup
       const consentData = consentsRes.data || [];
