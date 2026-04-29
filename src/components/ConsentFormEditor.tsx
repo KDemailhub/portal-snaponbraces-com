@@ -91,6 +91,22 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
       }
     }
 
+    // Compose finding-derived placeholders from any explicitly picked findings.
+    // Falls back to active/open findings if none picked, so {{finding_keywords}}
+    // and {{icd10_codes}} never render literally on the consent.
+    const sourceFindings = selectedFindingIds.length
+      ? findings.filter(f => selectedFindingIds.includes(f.id))
+      : findings.filter(f => f.status === 'active' || f.status === 'open');
+    const findingKeywords = sourceFindings
+      .map(f => (f.finding_description || '').trim())
+      .filter(Boolean)
+      .join('; ');
+    const icd10Codes = sourceFindings
+      .flatMap(f => (Array.isArray(f.icd10_codes) ? f.icd10_codes : []))
+      .map((c: any) => typeof c === 'string' ? c : (c?.code || ''))
+      .filter(Boolean)
+      .join(', ');
+
     const now = new Date();
     const html = template.body_html
       .replace(/\{\{patient_name\}\}/g, patientName)
@@ -99,7 +115,9 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
       .replace(/\{\{patient_age\}\}/g, patientAge || '')
       .replace(/\{\{tooth_numbers\}\}/g, toothText)
       .replace(/\{\{procedures?\}\}/g, procedureText)
-      .replace(/\{\{treatment_plan\}\}/g, planName);
+      .replace(/\{\{treatment_plan\}\}/g, planName)
+      .replace(/\{\{finding_keywords\}\}/g, findingKeywords || '—')
+      .replace(/\{\{icd10_codes\}\}/g, icd10Codes || '—');
 
     const { data, error } = await supabase.from('patient_consents').insert({
       patient_id: patientId,
@@ -107,6 +125,7 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
       generated_html: html,
       editable_html: html,
       treatment_option_id: linkedOptionId,
+      finding_ids: selectedFindingIds,
       status: 'draft',
     }).select().single();
 
@@ -114,7 +133,6 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
       console.error('Consent generation error:', error);
       toast.error(`Failed to generate consent: ${error.message}`);
     } else if (data) {
-      // Enrich with template name
       const enriched = {
         ...data,
         template_name: template.name,
@@ -123,6 +141,7 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
       setConsents(prev => [enriched, ...prev]);
       setSelectedTemplate('');
       setSelectedPlanOption('');
+      setSelectedFindingIds([]);
       toast.success('Consent form generated');
     }
     setGenerating(false);
