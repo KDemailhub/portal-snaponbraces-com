@@ -1072,6 +1072,125 @@ export type Database = {
         }
         Relationships: []
       }
+      device_lots: {
+        Row: {
+          acknowledged_at: string | null
+          acknowledged_by: string | null
+          approval_requested_at: string | null
+          approval_requested_by: string | null
+          approval_required: boolean
+          approved_at: string | null
+          approved_by: string | null
+          arch: string | null
+          case_request_id: string | null
+          created_at: string
+          created_by: string | null
+          delivered_at: string | null
+          device_subtype: string | null
+          device_type: string
+          eta_delivery_date: string | null
+          eta_ship_date: string | null
+          handed_over_at: string | null
+          handed_over_by: string | null
+          id: string
+          notes: string | null
+          patient_id: string
+          production_job_id: string | null
+          quantity: number
+          shipment_id: string | null
+          shipped_at: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          acknowledged_at?: string | null
+          acknowledged_by?: string | null
+          approval_requested_at?: string | null
+          approval_requested_by?: string | null
+          approval_required?: boolean
+          approved_at?: string | null
+          approved_by?: string | null
+          arch?: string | null
+          case_request_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          delivered_at?: string | null
+          device_subtype?: string | null
+          device_type: string
+          eta_delivery_date?: string | null
+          eta_ship_date?: string | null
+          handed_over_at?: string | null
+          handed_over_by?: string | null
+          id?: string
+          notes?: string | null
+          patient_id: string
+          production_job_id?: string | null
+          quantity?: number
+          shipment_id?: string | null
+          shipped_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          acknowledged_at?: string | null
+          acknowledged_by?: string | null
+          approval_requested_at?: string | null
+          approval_requested_by?: string | null
+          approval_required?: boolean
+          approved_at?: string | null
+          approved_by?: string | null
+          arch?: string | null
+          case_request_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          delivered_at?: string | null
+          device_subtype?: string | null
+          device_type?: string
+          eta_delivery_date?: string | null
+          eta_ship_date?: string | null
+          handed_over_at?: string | null
+          handed_over_by?: string | null
+          id?: string
+          notes?: string | null
+          patient_id?: string
+          production_job_id?: string | null
+          quantity?: number
+          shipment_id?: string | null
+          shipped_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "device_lots_case_request_id_fkey"
+            columns: ["case_request_id"]
+            isOneToOne: false
+            referencedRelation: "case_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "device_lots_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "device_lots_production_job_id_fkey"
+            columns: ["production_job_id"]
+            isOneToOne: false
+            referencedRelation: "production_jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "device_lots_shipment_id_fkey"
+            columns: ["shipment_id"]
+            isOneToOne: false
+            referencedRelation: "shipments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       domain_events: {
         Row: {
           actor_id: string | null
@@ -3412,6 +3531,100 @@ export type Database = {
         }
         Relationships: []
       }
+      vendor_orders: {
+        Row: {
+          ack_received_at: string | null
+          carrier: string | null
+          created_at: string
+          created_by: string | null
+          expected_arrival_date: string | null
+          id: string
+          lot_id: string
+          lot_kind: string
+          manual_status_notes: string | null
+          patient_id: string
+          production_job_id: string | null
+          received_at: string | null
+          received_by: string | null
+          sent_email_communication_id: string | null
+          status: string
+          tracking_number: string | null
+          tracking_url: string | null
+          updated_at: string
+          vendor_email: string | null
+          vendor_entity_id: string | null
+          vendor_name: string
+        }
+        Insert: {
+          ack_received_at?: string | null
+          carrier?: string | null
+          created_at?: string
+          created_by?: string | null
+          expected_arrival_date?: string | null
+          id?: string
+          lot_id: string
+          lot_kind: string
+          manual_status_notes?: string | null
+          patient_id: string
+          production_job_id?: string | null
+          received_at?: string | null
+          received_by?: string | null
+          sent_email_communication_id?: string | null
+          status?: string
+          tracking_number?: string | null
+          tracking_url?: string | null
+          updated_at?: string
+          vendor_email?: string | null
+          vendor_entity_id?: string | null
+          vendor_name: string
+        }
+        Update: {
+          ack_received_at?: string | null
+          carrier?: string | null
+          created_at?: string
+          created_by?: string | null
+          expected_arrival_date?: string | null
+          id?: string
+          lot_id?: string
+          lot_kind?: string
+          manual_status_notes?: string | null
+          patient_id?: string
+          production_job_id?: string | null
+          received_at?: string | null
+          received_by?: string | null
+          sent_email_communication_id?: string | null
+          status?: string
+          tracking_number?: string | null
+          tracking_url?: string | null
+          updated_at?: string
+          vendor_email?: string | null
+          vendor_entity_id?: string | null
+          vendor_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_orders_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_orders_production_job_id_fkey"
+            columns: ["production_job_id"]
+            isOneToOne: false
+            referencedRelation: "production_jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_orders_vendor_entity_id_fkey"
+            columns: ["vendor_entity_id"]
+            isOneToOne: false
+            referencedRelation: "settings_entities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       visual_guides: {
         Row: {
           created_at: string
@@ -3492,6 +3705,32 @@ export type Database = {
         }
         Relationships: []
       }
+      v_all_lots: {
+        Row: {
+          acknowledged_at: string | null
+          approval_required: boolean | null
+          approved_at: string | null
+          arch: string | null
+          created_at: string | null
+          delivered_at: string | null
+          device_subtype: string | null
+          device_type: string | null
+          eta_delivery_date: string | null
+          eta_ship_date: string | null
+          handed_over_at: string | null
+          id: string | null
+          kind: string | null
+          notes: string | null
+          patient_id: string | null
+          production_job_id: string | null
+          quantity: number | null
+          shipment_id: string | null
+          shipped_at: string | null
+          status: string | null
+          updated_at: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       acknowledge_lot_receipt: {
@@ -3518,6 +3757,16 @@ export type Database = {
       }
       admin_handbook_snapshot: { Args: never; Returns: Json }
       analytics_summary: { Args: { _range_days?: number }; Returns: Json }
+      approve_device_lot_production: {
+        Args: {
+          _lot_id: string
+          _vendor_email?: string
+          _vendor_entity_id?: string
+          _vendor_message?: string
+          _vendor_name?: string
+        }
+        Returns: string
+      }
       approve_lot_production: {
         Args: {
           _lot_id: string
@@ -3680,6 +3929,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      mark_vendor_received: {
+        Args: { _notes?: string; _vendor_order_id: string }
+        Returns: undefined
+      }
       move_to_dlq: {
         Args: {
           dlq_name: string
@@ -3701,6 +3954,15 @@ export type Database = {
           msg_id: number
           read_ct: number
         }[]
+      }
+      request_production_from_report: {
+        Args: {
+          _device_type?: string
+          _notes?: string
+          _patient_id: string
+          _plan_id?: string
+        }
+        Returns: string
       }
       reschedule_aligner_series: {
         Args: {
