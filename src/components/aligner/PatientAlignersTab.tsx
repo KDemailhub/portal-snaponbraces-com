@@ -24,11 +24,16 @@ export default function PatientAlignersTab({ patientId, patientName, canManage, 
 }) {
   const [openStart, setOpenStart] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [treatments, setTreatments] = useState<AlignerTreatment[]>([]);
 
   const handleDone = useCallback(() => {
     setOpenStart(false);
     setRefreshKey((k) => k + 1);
   }, []);
+
+  useEffect(() => {
+    listActiveTreatments(patientId).then(setTreatments).catch(() => setTreatments([]));
+  }, [patientId, refreshKey]);
 
   return (
     <div className="space-y-4">
@@ -54,6 +59,10 @@ export default function PatientAlignersTab({ patientId, patientName, canManage, 
       </div>
 
       <AlignerManageWidget key={refreshKey} entities={{ patient_id: patientId }} />
+
+      {treatments.map((t) => (
+        <AlignerLotsTracker key={t.id} treatmentId={t.id} arch={t.arch} canManage={canManage} />
+      ))}
 
       <Dialog open={openStart} onOpenChange={setOpenStart}>
         <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
