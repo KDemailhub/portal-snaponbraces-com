@@ -815,6 +815,11 @@ export default function PatientDetail() {
                 </TabsTrigger>
               )}
               {(isAdmin || isDoctor || isCoordinator) && (
+                <TabsTrigger value="ledger" className="gap-1.5 text-xs sm:text-sm">
+                  <ScrollText className="w-3 h-3 sm:w-4 sm:h-4" /> Ledger
+                </TabsTrigger>
+              )}
+              {(isAdmin || isDoctor || isCoordinator) && (
                 <TabsTrigger value="lifecycle" className="gap-1.5 text-xs sm:text-sm">
                   <Activity className="w-3 h-3 sm:w-4 sm:h-4" /> Lifecycle
                 </TabsTrigger>
