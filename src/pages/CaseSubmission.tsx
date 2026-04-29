@@ -166,11 +166,6 @@ export default function CaseSubmission() {
     });
   };
 
-  useEffect(() => { /* placeholder kept to preserve original effect boundary */ }, []);
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const _loadEntitiesNoop = () => {
-
-  }, []);
 
   useEffect(() => {
     if (roleLoading) return;
