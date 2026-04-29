@@ -190,7 +190,13 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
             <Select value={selectedTemplate} onValueChange={setSelectedTemplate}>
               <SelectTrigger className="text-xs"><SelectValue placeholder="Select template..." /></SelectTrigger>
               <SelectContent>
-                {templates.map(t => <SelectItem key={t.id} value={t.id}>{t.name} ({t.category})</SelectItem>)}
+                {templates.length === 0 ? (
+                  <div className="px-2 py-3 text-xs text-muted-foreground">
+                    No active templates. Add one in Settings → Consent Forms.
+                  </div>
+                ) : templates.map(t => (
+                  <SelectItem key={t.id} value={t.id}>{t.name} ({t.category})</SelectItem>
+                ))}
               </SelectContent>
             </Select>
             {planOptions.length > 0 && (
@@ -206,6 +212,74 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
               <Plus className="w-3 h-3" /> {generating ? 'Generating...' : 'Generate'}
             </Button>
           </div>
+
+          {/* Optional: pick specific findings to inject into {{finding_keywords}} & {{icd10_codes}} */}
+          {findings.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <p className="text-[10px] text-muted-foreground flex items-center gap-1">
+                  <Stethoscope className="w-3 h-3" /> Link findings (optional — defaults to active findings)
+                </p>
+                {selectedFindingIds.length > 0 && (
+                  <Button size="sm" variant="ghost" className="h-5 text-[9px] px-1" onClick={() => setSelectedFindingIds([])}>
+                    Clear ({selectedFindingIds.length})
+                  </Button>
+                )}
+              </div>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" size="sm" className="h-7 text-[10px] w-full justify-start">
+                    {selectedFindingIds.length === 0
+                      ? 'Pick findings to reference…'
+                      : `${selectedFindingIds.length} finding${selectedFindingIds.length > 1 ? 's' : ''} selected`}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[420px] p-2 max-h-72 overflow-y-auto" align="start">
+                  {findings.map(f => {
+                    const checked = selectedFindingIds.includes(f.id);
+                    const codes = (Array.isArray(f.icd10_codes) ? f.icd10_codes : [])
+                      .map((c: any) => typeof c === 'string' ? c : c?.code).filter(Boolean).join(', ');
+                    return (
+                      <label key={f.id} className="flex items-start gap-2 p-1.5 hover:bg-muted/50 rounded cursor-pointer text-[11px]">
+                        <input
+                          type="checkbox"
+                          className="mt-0.5"
+                          checked={checked}
+                          onChange={(e) => {
+                            setSelectedFindingIds(prev => e.target.checked
+                              ? [...prev, f.id]
+                              : prev.filter(id => id !== f.id));
+                          }}
+                        />
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium truncate">{f.finding_description || '(no description)'}</p>
+                          <div className="flex gap-1 flex-wrap mt-0.5">
+                            {(f.tooth_numbers || []).slice(0, 6).map((t: string) => (
+                              <Badge key={t} variant="outline" className="text-[8px] h-4">🦷 {t}</Badge>
+                            ))}
+                            {codes && <Badge variant="secondary" className="text-[8px] h-4">{codes}</Badge>}
+                            <Badge variant="outline" className="text-[8px] h-4">{f.severity || 'moderate'}</Badge>
+                          </div>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </PopoverContent>
+              </Popover>
+              {selectedFindingIds.length > 0 && (
+                <div className="flex flex-wrap gap-1">
+                  {findings.filter(f => selectedFindingIds.includes(f.id)).map(f => (
+                    <Badge key={f.id} variant="secondary" className="text-[9px] gap-1">
+                      {(f.finding_description || '').slice(0, 30) || 'Finding'}
+                      <button onClick={() => setSelectedFindingIds(prev => prev.filter(id => id !== f.id))} className="ml-0.5 opacity-70 hover:opacity-100">
+                        <X className="w-2.5 h-2.5" />
+                      </button>
+                    </Badge>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </CardContent>
       </Card>
 
