@@ -1169,7 +1169,10 @@ export default function CaseSubmission() {
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label>Doctor</Label>
+                <div className="flex items-center justify-between">
+                  <Label>Doctor</Label>
+                  <InlineEntityCreate entityType="doctor" onCreated={(name) => { loadEntities(); setFormData(p => ({ ...p, doctor_name: name })); }} />
+                </div>
                 <Select value={formData.doctor_name || '__none__'} onValueChange={v => setFormData(p => ({ ...p, doctor_name: v === '__none__' ? '' : v }))}>
                   <SelectTrigger><SelectValue placeholder="Select doctor..." /></SelectTrigger>
                   <SelectContent>
@@ -1179,7 +1182,10 @@ export default function CaseSubmission() {
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label>Clinic</Label>
+                <div className="flex items-center justify-between">
+                  <Label>Clinic</Label>
+                  <InlineEntityCreate entityType="clinic" onCreated={(name) => { loadEntities(); setFormData(p => ({ ...p, clinic_name: name })); }} />
+                </div>
                 <Select value={formData.clinic_name || '__none__'} onValueChange={v => setFormData(p => ({ ...p, clinic_name: v === '__none__' ? '' : v }))}>
                   <SelectTrigger><SelectValue placeholder="Select clinic..." /></SelectTrigger>
                   <SelectContent>
@@ -1189,7 +1195,10 @@ export default function CaseSubmission() {
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label>Lab</Label>
+                <div className="flex items-center justify-between">
+                  <Label>Lab</Label>
+                  <InlineEntityCreate entityType="lab" onCreated={(name) => { loadEntities(); setFormData(p => ({ ...p, lab_name: name })); }} />
+                </div>
                 <Select value={formData.lab_name || '__none__'} onValueChange={v => setFormData(p => ({ ...p, lab_name: v === '__none__' ? '' : v }))}>
                   <SelectTrigger><SelectValue placeholder="Select lab..." /></SelectTrigger>
                   <SelectContent>
@@ -1199,7 +1208,10 @@ export default function CaseSubmission() {
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label>Company</Label>
+                <div className="flex items-center justify-between">
+                  <Label>Company</Label>
+                  <InlineEntityCreate entityType="company" onCreated={(name) => { loadEntities(); setFormData(p => ({ ...p, company_name: name })); }} />
+                </div>
                 <Select value={formData.company_name || '__none__'} onValueChange={v => setFormData(p => ({ ...p, company_name: v === '__none__' ? '' : v }))}>
                   <SelectTrigger><SelectValue placeholder="Select company..." /></SelectTrigger>
                   <SelectContent>

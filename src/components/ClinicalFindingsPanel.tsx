@@ -63,7 +63,10 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
   const { effectiveUserId } = useEffectiveUser();
   const { isAdmin } = useRole();
   const invalidateClinical = useInvalidateClinical();
-  const [showForm, setShowForm] = useState(false);
+  // When the panel is embedded inside the Clinical Workflow (chart drives teeth),
+  // keep the entry form open by default — selecting teeth and adding ICD/notes
+  // should be a single fluid loop without an extra click each time.
+  const [showForm, setShowForm] = useState(!!embedded);
   const [selectedFindingIds, setSelectedFindingIds] = useState<string[]>([]);
 
   // Form state
@@ -156,7 +159,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
         link: `/patient/${patientId}`,
         patientId,
       });
-      setShowForm(false);
+      if (!embedded) setShowForm(false);
       setSelectedTeeth([]); setDescription(''); setSeverity('moderate'); setSelectedCodes([]);
       invalidateClinical(patientId);
     }
@@ -293,12 +296,19 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
                 <Input className="pl-7 h-7 text-xs" placeholder="Search ICD-10..." value={codeSearch} onChange={e => setCodeSearch(e.target.value)} />
               </div>
               {filteredCodes.length > 0 && (
-                <div className="mt-1 max-h-32 overflow-y-auto border rounded p-1 space-y-0.5">
+                <div className="mt-1 max-h-48 overflow-y-auto border rounded p-1 space-y-0.5">
                   {filteredCodes.map(c => (
                     <button key={c.code} onClick={() => addCode(c.code)}
-                      className="w-full text-left text-[10px] p-1 rounded hover:bg-muted flex items-center gap-2">
-                      <span className="font-mono font-medium">{c.code}</span>
-                      <span className="text-muted-foreground truncate">{c.description}</span>
+                      className="w-full text-left text-[10px] p-1.5 rounded hover:bg-muted flex flex-col gap-0.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-mono font-medium text-primary">{c.code}</span>
+                        {(c as any).subcategory && (
+                          <Badge variant="secondary" className="text-[8px] h-3.5 px-1 font-normal">
+                            {(c as any).subcategory}
+                          </Badge>
+                        )}
+                      </div>
+                      <span className="text-muted-foreground leading-tight">{c.description}</span>
                     </button>
                   ))}
                 </div>

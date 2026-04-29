@@ -31,7 +31,7 @@ import {
   Edit, Trash2, Copy, Share2, Save, FileText, MessageSquare, Users,
   CreditCard, History, ImageIcon, Download, ExternalLink, Clock,
   Briefcase, Receipt, Paperclip, CalendarDays, CheckCircle, XCircle, Factory,
-  HeartPulse, Stethoscope, ClipboardList, Syringe, Activity } from
+  HeartPulse, Stethoscope, ClipboardList, Syringe, Activity, ScrollText } from
 'lucide-react';
 // Lazy-load heavy tab content — only load when user opens that tab
 const MedicalHistoryForm = lazy(() => import('@/components/MedicalHistoryForm'));
@@ -40,6 +40,7 @@ const CommunicationHub = lazy(() => import('@/components/CommunicationHub'));
 const ClinicalWorkflowPanel = lazy(() => import('@/components/ClinicalWorkflowPanel'));
 const PatientAlignersTab = lazy(() => import('@/components/aligner/PatientAlignersTab'));
 const ClinicalExecutionDashboard = lazy(() => import('@/components/clinical/ClinicalExecutionDashboard'));
+const PatientNotesLedger = lazy(() => import('@/components/PatientNotesLedger'));
 import { formatDistanceToNow } from 'date-fns';
 import SnaponLogo from '@/components/SnaponLogo';
 import { logAction } from '@/lib/audit';
@@ -814,6 +815,11 @@ export default function PatientDetail() {
                 </TabsTrigger>
               )}
               {(isAdmin || isDoctor || isCoordinator) && (
+                <TabsTrigger value="ledger" className="gap-1.5 text-xs sm:text-sm">
+                  <ScrollText className="w-3 h-3 sm:w-4 sm:h-4" /> Ledger
+                </TabsTrigger>
+              )}
+              {(isAdmin || isDoctor || isCoordinator) && (
                 <TabsTrigger value="lifecycle" className="gap-1.5 text-xs sm:text-sm">
                   <Activity className="w-3 h-3 sm:w-4 sm:h-4" /> Lifecycle
                 </TabsTrigger>
@@ -1545,6 +1551,13 @@ export default function PatientDetail() {
                 </div>
               </div>
             }
+          </TabsContent>
+
+          {/* ===== TAB: LEDGER (unified note stream across modules) ===== */}
+          <TabsContent value="ledger" className="space-y-4">
+            <Suspense fallback={<div className="text-xs text-muted-foreground animate-pulse">Loading ledger…</div>}>
+              <PatientNotesLedger patientId={patient.id} />
+            </Suspense>
           </TabsContent>
 
           {/* ===== TAB: LIFECYCLE (cross-module event bus) ===== */}
