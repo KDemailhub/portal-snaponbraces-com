@@ -49,6 +49,8 @@ Deno.serve(async (req) => {
     invoice_overdue_events: 0,
     aligner_overdue_events: 0,
     capacity_events: 0,
+    vendor_ack_overdue: 0,
+    vendor_eta_overdue: 0,
   };
 
   const emit = async (event_type: string, aggregate_type: string, aggregate_id: string,
