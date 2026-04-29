@@ -3111,57 +3111,90 @@ export type Database = {
       }
       shipments: {
         Row: {
+          client_visible: boolean
+          cost_currency: string
           courier_name: string | null
           created_at: string
           created_by: string | null
           delivery_date: string | null
           destination_address: string | null
+          expense_id: string | null
           id: string
+          is_billable: boolean
           is_deleted: boolean | null
           job_ids: string[]
           notes: string | null
+          patient_id: string | null
           recipient_name: string | null
           recipient_phone: string | null
           ship_date: string | null
+          shipping_cost: number
           status: string
           tracking_number: string | null
           updated_at: string
         }
         Insert: {
+          client_visible?: boolean
+          cost_currency?: string
           courier_name?: string | null
           created_at?: string
           created_by?: string | null
           delivery_date?: string | null
           destination_address?: string | null
+          expense_id?: string | null
           id?: string
+          is_billable?: boolean
           is_deleted?: boolean | null
           job_ids?: string[]
           notes?: string | null
+          patient_id?: string | null
           recipient_name?: string | null
           recipient_phone?: string | null
           ship_date?: string | null
+          shipping_cost?: number
           status?: string
           tracking_number?: string | null
           updated_at?: string
         }
         Update: {
+          client_visible?: boolean
+          cost_currency?: string
           courier_name?: string | null
           created_at?: string
           created_by?: string | null
           delivery_date?: string | null
           destination_address?: string | null
+          expense_id?: string | null
           id?: string
+          is_billable?: boolean
           is_deleted?: boolean | null
           job_ids?: string[]
           notes?: string | null
+          patient_id?: string | null
           recipient_name?: string | null
           recipient_phone?: string | null
           ship_date?: string | null
+          shipping_cost?: number
           status?: string
           tracking_number?: string | null
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "shipments_expense_id_fkey"
+            columns: ["expense_id"]
+            isOneToOne: false
+            referencedRelation: "expenses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shipments_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       suppressed_emails: {
         Row: {
@@ -3535,10 +3568,16 @@ export type Database = {
         Row: {
           ack_received_at: string | null
           carrier: string | null
+          client_visible: boolean
+          cost_amount: number
+          cost_currency: string
           created_at: string
           created_by: string | null
           expected_arrival_date: string | null
+          expense_id: string | null
           id: string
+          invoice_id: string | null
+          is_billable: boolean
           lot_id: string
           lot_kind: string
           manual_status_notes: string | null
@@ -3558,10 +3597,16 @@ export type Database = {
         Insert: {
           ack_received_at?: string | null
           carrier?: string | null
+          client_visible?: boolean
+          cost_amount?: number
+          cost_currency?: string
           created_at?: string
           created_by?: string | null
           expected_arrival_date?: string | null
+          expense_id?: string | null
           id?: string
+          invoice_id?: string | null
+          is_billable?: boolean
           lot_id: string
           lot_kind: string
           manual_status_notes?: string | null
@@ -3581,10 +3626,16 @@ export type Database = {
         Update: {
           ack_received_at?: string | null
           carrier?: string | null
+          client_visible?: boolean
+          cost_amount?: number
+          cost_currency?: string
           created_at?: string
           created_by?: string | null
           expected_arrival_date?: string | null
+          expense_id?: string | null
           id?: string
+          invoice_id?: string | null
+          is_billable?: boolean
           lot_id?: string
           lot_kind?: string
           manual_status_notes?: string | null
@@ -3602,6 +3653,20 @@ export type Database = {
           vendor_name?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "vendor_orders_expense_id_fkey"
+            columns: ["expense_id"]
+            isOneToOne: false
+            referencedRelation: "expenses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_orders_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "vendor_orders_patient_id_fkey"
             columns: ["patient_id"]
@@ -3731,6 +3796,28 @@ export type Database = {
         }
         Relationships: []
       }
+      v_lot_financials: {
+        Row: {
+          device_type: string | null
+          invoice_revenue_total: number | null
+          lot_id: string | null
+          lot_kind: string | null
+          lot_status: string | null
+          margin: number | null
+          patient_id: string | null
+          shipping_cost_total: number | null
+          vendor_cost_total: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "device_lots_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       acknowledge_lot_receipt: {
@@ -3799,6 +3886,10 @@ export type Database = {
       can_access_storage_path: {
         Args: { _path: string; _user_id: string }
         Returns: boolean
+      }
+      cancel_vendor_order: {
+        Args: { p_reason?: string; p_vendor_order_id: string }
+        Returns: Json
       }
       check_intent_rate_limit: {
         Args: { _limit?: number; _user_id: string }
@@ -3915,6 +4006,14 @@ export type Database = {
         Args: { _expires_at: string; _revoked_at: string }
         Returns: boolean
       }
+      link_vendor_order_to_invoice: {
+        Args: {
+          p_invoice_id: string
+          p_unit_price?: number
+          p_vendor_order_id: string
+        }
+        Returns: Json
+      }
       log_state_change: {
         Args: {
           _action: string
@@ -3984,6 +4083,10 @@ export type Database = {
           _old_id: string
           _reason: string
         }
+        Returns: string
+      }
+      supersede_device_lot: {
+        Args: { p_lot_id: string; p_reason?: string }
         Returns: string
       }
       user_has_any_role: {
