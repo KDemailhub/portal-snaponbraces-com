@@ -39,6 +39,16 @@ export const PERMISSION_RESOURCES: Partial<Record<Key, ResourceDef[]>> = {
     { key: 'dispatch', label: 'Dispatch' },
     { key: 'inventory', label: 'Inventory' },
   ],
+  'production.view': [
+    { key: 'report', label: 'Diagnostic report' },
+    { key: 'design', label: 'Raw design files' },
+  ],
+  'production.approve': [
+    { key: 'report', label: 'Approve report → request production' },
+  ],
+  'production.create': [
+    { key: 'request', label: 'Submit production request' },
+  ],
   'settings.administer': [
     { key: 'presets', label: 'Presets' },
     { key: 'templates', label: 'Templates' },
