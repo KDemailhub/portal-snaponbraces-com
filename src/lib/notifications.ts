@@ -31,6 +31,13 @@ const EMAIL_TEMPLATE_MAP: Record<string, string> = {
   consent_signed: 'consent-signed',
   dispatch_shipped: 'dispatch-shipped',
   low_stock_alert: 'low-stock-alert',
+  'aligner_lot.production_due': 'notification-test',
+  'aligner_lot.production_started': 'notification-test',
+  'aligner_lot.ready_dispatch': 'notification-test',
+  'aligner_lot.shipped': 'notification-test',
+  'aligner_lot.delivered': 'notification-test',
+  'aligner_lot.acknowledged': 'notification-test',
+  'aligner_lot.handed_over': 'notification-test',
 };
 
 /**
