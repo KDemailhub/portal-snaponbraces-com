@@ -115,6 +115,7 @@ export default function LotsTracker({ patientId }: Props) {
                   {lot.status.replace(/_/g, ' ')}
                 </Badge>
               </div>
+            </div>
 
             {canManage && lot.kind === 'device_lot'
               && (lot.status === 'planned' || lot.status === 'awaiting_approval' || lot.status === 'approved') && (
