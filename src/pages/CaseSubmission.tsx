@@ -41,6 +41,7 @@ import DraftsTray from '@/components/case-submission/DraftsTray';
 import VoiceCaseCapture, { ExtractedCase } from '@/components/case-submission/VoiceCaseCapture';
 import PageDropZone from '@/components/case-submission/PageDropZone';
 import PatientResolver from '@/components/case-submission/PatientResolver';
+import InlineEntityCreate from '@/components/InlineEntityCreate';
 import { useDraftAutosave } from '@/hooks/useDraftAutosave';
 import { Check, Cloud, CloudOff, Loader2 as Loader2Icon, Sparkles } from 'lucide-react';
 
@@ -156,11 +157,15 @@ export default function CaseSubmission() {
       setPresets(p);
       setPresetsReady(true);
     });
+    loadEntities();
+  }, []);
+
+  const loadEntities = () => {
     supabase.from('settings_entities').select('entity_name, entity_type').eq('is_deleted', false).order('entity_name').then(({ data }) => {
       setSettingsEntities(data || []);
     });
+  };
 
-  }, []);
 
   useEffect(() => {
     if (roleLoading) return;

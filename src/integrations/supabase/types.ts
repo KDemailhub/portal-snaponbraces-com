@@ -701,6 +701,8 @@ export type Database = {
           is_deleted: boolean | null
           patient_id: string
           provider_id: string
+          scope_kind: string
+          scope_tokens: Json
           severity: string | null
           status: string | null
           tooth_numbers: string[] | null
@@ -718,6 +720,8 @@ export type Database = {
           is_deleted?: boolean | null
           patient_id: string
           provider_id: string
+          scope_kind?: string
+          scope_tokens?: Json
           severity?: string | null
           status?: string | null
           tooth_numbers?: string[] | null
@@ -735,6 +739,8 @@ export type Database = {
           is_deleted?: boolean | null
           patient_id?: string
           provider_id?: string
+          scope_kind?: string
+          scope_tokens?: Json
           severity?: string | null
           status?: string | null
           tooth_numbers?: string[] | null
@@ -1884,6 +1890,7 @@ export type Database = {
         Row: {
           created_at: string | null
           editable_html: string | null
+          finding_ids: Json
           generated_html: string | null
           id: string
           is_deleted: boolean | null
@@ -1898,6 +1905,7 @@ export type Database = {
         Insert: {
           created_at?: string | null
           editable_html?: string | null
+          finding_ids?: Json
           generated_html?: string | null
           id?: string
           is_deleted?: boolean | null
@@ -1912,6 +1920,7 @@ export type Database = {
         Update: {
           created_at?: string | null
           editable_html?: string | null
+          finding_ids?: Json
           generated_html?: string | null
           id?: string
           is_deleted?: boolean | null
@@ -1922,6 +1931,48 @@ export type Database = {
           template_id?: string
           treatment_option_id?: string | null
           witness_name?: string | null
+        }
+        Relationships: []
+      }
+      patient_notes: {
+        Row: {
+          author_id: string | null
+          body: string
+          created_at: string
+          id: string
+          is_deleted: boolean
+          is_edited: boolean
+          patient_id: string
+          source: string
+          source_ref_id: string | null
+          tags: Json
+          updated_at: string
+        }
+        Insert: {
+          author_id?: string | null
+          body: string
+          created_at?: string
+          id?: string
+          is_deleted?: boolean
+          is_edited?: boolean
+          patient_id: string
+          source?: string
+          source_ref_id?: string | null
+          tags?: Json
+          updated_at?: string
+        }
+        Update: {
+          author_id?: string | null
+          body?: string
+          created_at?: string
+          id?: string
+          is_deleted?: boolean
+          is_edited?: boolean
+          patient_id?: string
+          source?: string
+          source_ref_id?: string | null
+          tags?: Json
+          updated_at?: string
         }
         Relationships: []
       }
@@ -2228,6 +2279,7 @@ export type Database = {
           id: string
           invoice_id: string | null
           is_deleted: boolean | null
+          linked_finding_ids: Json
           materials_used: Json | null
           notes: string | null
           patient_id: string
@@ -2235,6 +2287,8 @@ export type Database = {
           procedure_name: string
           provider_id: string | null
           quadrant: string | null
+          scope_kind: string
+          scope_tokens: Json
           start_time: string | null
           status: string | null
           surface: string | null
@@ -2255,6 +2309,7 @@ export type Database = {
           id?: string
           invoice_id?: string | null
           is_deleted?: boolean | null
+          linked_finding_ids?: Json
           materials_used?: Json | null
           notes?: string | null
           patient_id: string
@@ -2262,6 +2317,8 @@ export type Database = {
           procedure_name: string
           provider_id?: string | null
           quadrant?: string | null
+          scope_kind?: string
+          scope_tokens?: Json
           start_time?: string | null
           status?: string | null
           surface?: string | null
@@ -2282,6 +2339,7 @@ export type Database = {
           id?: string
           invoice_id?: string | null
           is_deleted?: boolean | null
+          linked_finding_ids?: Json
           materials_used?: Json | null
           notes?: string | null
           patient_id?: string
@@ -2289,6 +2347,8 @@ export type Database = {
           procedure_name?: string
           provider_id?: string | null
           quadrant?: string | null
+          scope_kind?: string
+          scope_tokens?: Json
           start_time?: string | null
           status?: string | null
           surface?: string | null
