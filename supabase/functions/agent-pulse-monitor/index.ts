@@ -49,6 +49,8 @@ Deno.serve(async (req) => {
     invoice_overdue_events: 0,
     aligner_overdue_events: 0,
     capacity_events: 0,
+    vendor_ack_overdue: 0,
+    vendor_eta_overdue: 0,
   };
 
   const emit = async (event_type: string, aggregate_type: string, aggregate_id: string,
@@ -188,6 +190,47 @@ Deno.serve(async (req) => {
         agent_run_id: runId,
       });
       summary.capacity_events++;
+    }
+
+    // 5. Vendor order ack overdue (>48h since email_sent, no ack)
+    const ackCutoff = new Date(Date.now() - 48 * 3600 * 1000).toISOString();
+    const { data: pendingAck } = await admin
+      .from('vendor_orders')
+      .select('id, patient_id, vendor_name, created_at, lot_kind, lot_id')
+      .eq('status', 'email_sent')
+      .lte('updated_at', ackCutoff);
+    for (const v of pendingAck ?? []) {
+      const { data: dup } = await admin.from('domain_events')
+        .select('id').eq('event_type', 'vendor_order.ack_overdue')
+        .eq('aggregate_id', v.id)
+        .gte('created_at', new Date(Date.now() - 24 * 3600 * 1000).toISOString())
+        .limit(1);
+      if (dup && dup.length) continue;
+      await emit('vendor_order.ack_overdue', 'vendor_order', v.id, v.patient_id, {
+        vendor_name: v.vendor_name, lot_kind: v.lot_kind, lot_id: v.lot_id,
+      });
+      summary.vendor_ack_overdue++;
+    }
+
+    // 6. Vendor order ETA overdue
+    const todayDate = new Date().toISOString().slice(0, 10);
+    const { data: lateEta } = await admin
+      .from('vendor_orders')
+      .select('id, patient_id, vendor_name, expected_arrival_date, lot_kind, lot_id')
+      .lt('expected_arrival_date', todayDate)
+      .in('status', ['acknowledged', 'in_production', 'shipped_by_vendor']);
+    for (const v of lateEta ?? []) {
+      const { data: dup } = await admin.from('domain_events')
+        .select('id').eq('event_type', 'vendor_order.eta_overdue')
+        .eq('aggregate_id', v.id)
+        .gte('created_at', new Date(Date.now() - 24 * 3600 * 1000).toISOString())
+        .limit(1);
+      if (dup && dup.length) continue;
+      await emit('vendor_order.eta_overdue', 'vendor_order', v.id, v.patient_id, {
+        vendor_name: v.vendor_name, eta: v.expected_arrival_date,
+        lot_kind: v.lot_kind, lot_id: v.lot_id,
+      });
+      summary.vendor_eta_overdue++;
     }
 
     if (runId) {

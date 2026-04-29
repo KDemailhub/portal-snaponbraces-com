@@ -38,6 +38,19 @@ const EMAIL_TEMPLATE_MAP: Record<string, string> = {
   'aligner_lot.delivered': 'notification-test',
   'aligner_lot.acknowledged': 'notification-test',
   'aligner_lot.handed_over': 'notification-test',
+  'device_lot.created': 'notification-test',
+  'device_lot.approval_requested': 'notification-test',
+  'device_lot.approved': 'notification-test',
+  'device_lot.shipped': 'notification-test',
+  'device_lot.delivered': 'notification-test',
+  'device_lot.handed_over': 'notification-test',
+  'vendor_order.email_sent': 'notification-test',
+  'vendor_order.acknowledged': 'notification-test',
+  'vendor_order.shipped_by_vendor': 'notification-test',
+  'vendor_order.received': 'notification-test',
+  'vendor_order.cancelled': 'notification-test',
+  'vendor_order.ack_overdue': 'notification-test',
+  'vendor_order.eta_overdue': 'notification-test',
 };
 
 /**

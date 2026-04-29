@@ -17,6 +17,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { listAllLotsForPatient, approveDeviceLotProduction, type UnifiedLot } from '@/services/device-lots';
 import VendorTrackingPanel from './VendorTrackingPanel';
 import OutsourceDialog from './OutsourceDialog';
+import LotFinancialsBadge from './LotFinancialsBadge';
 import { useRole } from '@/hooks/useRole';
 import { toast } from '@/hooks/use-toast';
 
@@ -108,9 +109,12 @@ export default function LotsTracker({ patientId }: Props) {
                   {lot.eta_delivery_date && ` · ETA ${format(new Date(lot.eta_delivery_date), 'dd/MM/yyyy')}`}
                 </div>
               </div>
-              <Badge className={`${STATUS_TONE[lot.status] || ''} text-[10px]`} variant="outline">
-                {lot.status.replace(/_/g, ' ')}
-              </Badge>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <LotFinancialsBadge lotId={lot.id} lotKind={lot.kind} patientId={patientId} />
+                <Badge className={`${STATUS_TONE[lot.status] || ''} text-[10px]`} variant="outline">
+                  {lot.status.replace(/_/g, ' ')}
+                </Badge>
+              </div>
             </div>
 
             {canManage && lot.kind === 'device_lot'

@@ -18,7 +18,11 @@ import {
   listForLot, updateStatus, markReceived, VENDOR_STATUS_LABEL,
   type VendorOrder, type VendorOrderStatus,
 } from '@/services/vendor-orders';
+import { setVendorOrderCost, cancelVendorOrder } from '@/services/lot-financials';
 import { useRole } from '@/hooks/useRole';
+import { usePermissions } from '@/hooks/usePermissions';
+import { Switch } from '@/components/ui/switch';
+import { IndianRupee, X } from 'lucide-react';
 
 interface Props {
   lotKind: 'aligner_lot' | 'device_lot';
@@ -31,7 +35,10 @@ const ADVANCEABLE_STATUSES: VendorOrderStatus[] = [
 
 export default function VendorTrackingPanel({ lotKind, lotId }: Props) {
   const { role, isAdmin } = useRole();
+  const { can } = usePermissions();
   const canManage = isAdmin || ['coordinator', 'dispatch', 'production'].includes(role || '');
+  const canEditCost = can('finance', 'edit') || can('finance', 'administer');
+  const canSeeVendorIdentity = isAdmin || can('production', 'view', 'vendor_identity');
   const [orders, setOrders] = useState<VendorOrder[]>([]);
 
   const refresh = useCallback(async () => {
@@ -74,14 +81,34 @@ export default function VendorTrackingPanel({ lotKind, lotId }: Props) {
               <div className="flex items-center gap-2 min-w-0">
                 <Truck className="h-4 w-4 text-muted-foreground shrink-0" />
                 <div className="min-w-0">
-                  <div className="text-sm font-medium truncate">{o.vendor_name}</div>
-                  {o.vendor_email && (
+                  <div className="text-sm font-medium truncate">
+                    {canSeeVendorIdentity || (o as any).client_visible ? o.vendor_name : 'External Lab'}
+                  </div>
+                  {canSeeVendorIdentity && o.vendor_email && (
                     <div className="text-[11px] text-muted-foreground truncate">{o.vendor_email}</div>
                   )}
                 </div>
               </div>
-              <Badge variant="outline" className="text-[10px]">{VENDOR_STATUS_LABEL[o.status]}</Badge>
+              <div className="flex items-center gap-1">
+                <Badge variant="outline" className="text-[10px]">{VENDOR_STATUS_LABEL[o.status]}</Badge>
+                {canManage && o.status !== 'received' && o.status !== 'cancelled' && (
+                  <Button
+                    size="sm" variant="ghost" className="h-6 w-6 p-0"
+                    title="Cancel vendor order"
+                    onClick={async () => {
+                      const reason = window.prompt('Cancel reason (optional)') ?? undefined;
+                      if (reason === null) return;
+                      try { await cancelVendorOrder(o.id, reason); toast({ title: 'Vendor order cancelled' }); }
+                      catch (e: any) { toast({ title: 'Failed', description: e.message, variant: 'destructive' }); }
+                    }}
+                  ><X className="h-3 w-3" /></Button>
+                )}
+              </div>
             </div>
+
+            {canEditCost && o.status !== 'cancelled' && (
+              <CostEditor order={o} onSaved={refresh} />
+            )}
 
             {(o.tracking_number || o.carrier) && (
               <div className="text-xs text-muted-foreground">
@@ -145,5 +172,51 @@ function ReceiveButton({ onConfirm }: { onConfirm: (notes: string) => void }) {
     <Button size="sm" variant="default" className="h-8" onClick={() => setOpen(true)}>
       <PackageCheck className="h-3.5 w-3.5 mr-1" /> Mark received
     </Button>
+  );
+}
+
+function CostEditor({ order, onSaved }: { order: VendorOrder; onSaved: () => void }) {
+  const [amount, setAmount] = useState(String((order as any).cost_amount ?? 0));
+  const [billable, setBillable] = useState<boolean>(!!(order as any).is_billable);
+  const [visible, setVisible] = useState<boolean>(!!(order as any).client_visible);
+  const [saving, setSaving] = useState(false);
+  const dirty =
+    Number(amount || 0) !== Number((order as any).cost_amount ?? 0) ||
+    billable !== !!(order as any).is_billable ||
+    visible !== !!(order as any).client_visible;
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      await setVendorOrderCost(order.id, Number(amount || 0), (order as any).cost_currency || 'INR', billable, visible);
+      toast({ title: 'Vendor cost updated', description: 'Linked expense synced.' });
+      onSaved();
+    } catch (e: any) {
+      toast({ title: 'Failed', description: e.message, variant: 'destructive' });
+    } finally { setSaving(false); }
+  };
+
+  return (
+    <div className="flex flex-wrap items-end gap-2 pt-1 border-t border-border/50">
+      <div className="min-w-[110px]">
+        <Label className="text-[10px] text-muted-foreground">Vendor cost</Label>
+        <div className="relative">
+          <IndianRupee className="h-3 w-3 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={amount} onChange={(e) => setAmount(e.target.value)}
+            className="h-8 text-xs pl-6" inputMode="decimal"
+          />
+        </div>
+      </div>
+      <label className="flex items-center gap-1.5 text-[11px] cursor-pointer">
+        <Switch checked={billable} onCheckedChange={setBillable} /> Billable
+      </label>
+      <label className="flex items-center gap-1.5 text-[11px] cursor-pointer">
+        <Switch checked={visible} onCheckedChange={setVisible} /> Show client
+      </label>
+      <Button size="sm" disabled={!dirty || saving} onClick={save} className="h-8">
+        {saving ? 'Saving…' : 'Save'}
+      </Button>
+    </div>
   );
 }
