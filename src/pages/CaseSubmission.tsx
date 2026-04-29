@@ -157,9 +157,18 @@ export default function CaseSubmission() {
       setPresets(p);
       setPresetsReady(true);
     });
+    loadEntities();
+  }, []);
+
+  const loadEntities = () => {
     supabase.from('settings_entities').select('entity_name, entity_type').eq('is_deleted', false).order('entity_name').then(({ data }) => {
       setSettingsEntities(data || []);
     });
+  };
+
+  useEffect(() => { /* placeholder kept to preserve original effect boundary */ }, []);
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const _loadEntitiesNoop = () => {
 
   }, []);
 
