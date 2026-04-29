@@ -194,6 +194,137 @@ export type Database = {
           },
         ]
       }
+      aligner_lots: {
+        Row: {
+          acknowledged_at: string | null
+          acknowledged_by: string | null
+          approval_requested_at: string | null
+          approval_requested_by: string | null
+          approval_required: boolean
+          approved_at: string | null
+          approved_by: string | null
+          arch: string
+          created_at: string
+          created_by: string | null
+          delivered_at: string | null
+          device_type: string
+          eta_delivery_date: string | null
+          eta_ship_date: string | null
+          external_vendor_email: string | null
+          external_vendor_message_id: string | null
+          external_vendor_name: string | null
+          from_aligner: number
+          handed_over_at: string | null
+          handed_over_by: string | null
+          id: string
+          lot_number: number
+          notes: string | null
+          patient_id: string
+          production_job_id: string | null
+          shipment_id: string | null
+          shipped_at: string | null
+          status: string
+          to_aligner: number
+          treatment_id: string
+          updated_at: string
+        }
+        Insert: {
+          acknowledged_at?: string | null
+          acknowledged_by?: string | null
+          approval_requested_at?: string | null
+          approval_requested_by?: string | null
+          approval_required?: boolean
+          approved_at?: string | null
+          approved_by?: string | null
+          arch: string
+          created_at?: string
+          created_by?: string | null
+          delivered_at?: string | null
+          device_type?: string
+          eta_delivery_date?: string | null
+          eta_ship_date?: string | null
+          external_vendor_email?: string | null
+          external_vendor_message_id?: string | null
+          external_vendor_name?: string | null
+          from_aligner: number
+          handed_over_at?: string | null
+          handed_over_by?: string | null
+          id?: string
+          lot_number: number
+          notes?: string | null
+          patient_id: string
+          production_job_id?: string | null
+          shipment_id?: string | null
+          shipped_at?: string | null
+          status?: string
+          to_aligner: number
+          treatment_id: string
+          updated_at?: string
+        }
+        Update: {
+          acknowledged_at?: string | null
+          acknowledged_by?: string | null
+          approval_requested_at?: string | null
+          approval_requested_by?: string | null
+          approval_required?: boolean
+          approved_at?: string | null
+          approved_by?: string | null
+          arch?: string
+          created_at?: string
+          created_by?: string | null
+          delivered_at?: string | null
+          device_type?: string
+          eta_delivery_date?: string | null
+          eta_ship_date?: string | null
+          external_vendor_email?: string | null
+          external_vendor_message_id?: string | null
+          external_vendor_name?: string | null
+          from_aligner?: number
+          handed_over_at?: string | null
+          handed_over_by?: string | null
+          id?: string
+          lot_number?: number
+          notes?: string | null
+          patient_id?: string
+          production_job_id?: string | null
+          shipment_id?: string | null
+          shipped_at?: string | null
+          status?: string
+          to_aligner?: number
+          treatment_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "aligner_lots_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "aligner_lots_production_job_id_fkey"
+            columns: ["production_job_id"]
+            isOneToOne: false
+            referencedRelation: "production_jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "aligner_lots_shipment_id_fkey"
+            columns: ["shipment_id"]
+            isOneToOne: false
+            referencedRelation: "shipments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "aligner_lots_treatment_id_fkey"
+            columns: ["treatment_id"]
+            isOneToOne: false
+            referencedRelation: "aligner_treatments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       aligner_treatments: {
         Row: {
           arch: string
@@ -3363,6 +3494,10 @@ export type Database = {
       }
     }
     Functions: {
+      acknowledge_lot_receipt: {
+        Args: { _lot_id: string; _notes?: string }
+        Returns: undefined
+      }
       adjust_aligner_due_date: {
         Args: {
           _aligner_number: number
@@ -3383,6 +3518,15 @@ export type Database = {
       }
       admin_handbook_snapshot: { Args: never; Returns: Json }
       analytics_summary: { Args: { _range_days?: number }; Returns: Json }
+      approve_lot_production: {
+        Args: {
+          _lot_id: string
+          _vendor_email?: string
+          _vendor_message?: string
+          _vendor_name?: string
+        }
+        Returns: string
+      }
       can_access_entity: {
         Args: { _id: string; _kind: string; _user_id: string }
         Returns: boolean
@@ -3498,6 +3642,10 @@ export type Database = {
           title: string
         }[]
       }
+      handover_lot: {
+        Args: { _lot_id: string; _notes?: string }
+        Returns: undefined
+      }
       has_permission:
         | {
             Args: { _action: string; _module: string; _user: string }
@@ -3542,6 +3690,10 @@ export type Database = {
         Returns: number
       }
       patient_portal_summary: { Args: { _user_id?: string }; Returns: Json }
+      plan_aligner_lots: {
+        Args: { _batch_size?: number; _treatment_id: string }
+        Returns: number
+      }
       read_email_batch: {
         Args: { batch_size: number; queue_name: string; vt: number }
         Returns: {
