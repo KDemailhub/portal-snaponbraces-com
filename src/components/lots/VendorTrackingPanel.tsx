@@ -18,7 +18,11 @@ import {
   listForLot, updateStatus, markReceived, VENDOR_STATUS_LABEL,
   type VendorOrder, type VendorOrderStatus,
 } from '@/services/vendor-orders';
+import { setVendorOrderCost, cancelVendorOrder } from '@/services/lot-financials';
 import { useRole } from '@/hooks/useRole';
+import { usePermissions } from '@/hooks/usePermissions';
+import { Switch } from '@/components/ui/switch';
+import { IndianRupee, X } from 'lucide-react';
 
 interface Props {
   lotKind: 'aligner_lot' | 'device_lot';
