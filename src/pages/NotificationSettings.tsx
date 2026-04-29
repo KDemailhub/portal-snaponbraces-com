@@ -50,6 +50,21 @@ const EVENT_TYPES = [
   { value: 'entry_deleted', label: 'Entry Deleted' },
   { value: 'entry_restored', label: 'Entry Restored' },
   { value: 'critical_event', label: 'Critical Event (Security)' },
+  // Production lot lifecycle
+  { value: 'device_lot.created', label: 'Lot Created' },
+  { value: 'device_lot.approved', label: 'Lot Approved for Production' },
+  { value: 'device_lot.shipped', label: 'Lot Shipped' },
+  { value: 'device_lot.delivered', label: 'Lot Delivered' },
+  { value: 'device_lot.handed_over', label: 'Lot Handed Over' },
+  { value: 'device_lot.cancelled', label: 'Lot Cancelled' },
+  // Vendor / outsourced order lifecycle
+  { value: 'vendor_order.created', label: 'Vendor Order Sent' },
+  { value: 'vendor_order.acknowledged', label: 'Vendor Acknowledged' },
+  { value: 'vendor_order.shipped', label: 'Vendor Shipped' },
+  { value: 'vendor_order.received', label: 'Vendor Order Received' },
+  { value: 'vendor_order.ack_overdue', label: 'Vendor Acknowledgement Overdue' },
+  { value: 'vendor_order.eta_overdue', label: 'Vendor ETA Overdue' },
+  { value: 'vendor_order.cancelled', label: 'Vendor Order Cancelled' },
 ];
 
 const PLACEHOLDER_MAP: Record<string, string[]> = {
@@ -81,6 +96,19 @@ const PLACEHOLDER_MAP: Record<string, string[]> = {
   entry_deleted: ['entity_type', 'entity_name', 'user_name'],
   entry_restored: ['entity_type', 'entity_name', 'user_name'],
   critical_event: ['action', 'user_name', 'target_type', 'target_name', 'details'],
+  'device_lot.created': ['patient_name', 'device_type', 'quantity', 'user_name'],
+  'device_lot.approved': ['patient_name', 'device_type', 'user_name'],
+  'device_lot.shipped': ['patient_name', 'device_type', 'tracking_number', 'carrier'],
+  'device_lot.delivered': ['patient_name', 'device_type'],
+  'device_lot.handed_over': ['patient_name', 'device_type', 'user_name'],
+  'device_lot.cancelled': ['patient_name', 'device_type', 'reason', 'user_name'],
+  'vendor_order.created': ['patient_name', 'vendor_name', 'device_type', 'expected_arrival_date'],
+  'vendor_order.acknowledged': ['patient_name', 'vendor_name', 'device_type'],
+  'vendor_order.shipped': ['patient_name', 'vendor_name', 'tracking_number', 'carrier'],
+  'vendor_order.received': ['patient_name', 'vendor_name', 'device_type'],
+  'vendor_order.ack_overdue': ['patient_name', 'vendor_name', 'hours_overdue'],
+  'vendor_order.eta_overdue': ['patient_name', 'vendor_name', 'days_overdue'],
+  'vendor_order.cancelled': ['patient_name', 'vendor_name', 'reason'],
 };
 
 export default function NotificationSettings() {

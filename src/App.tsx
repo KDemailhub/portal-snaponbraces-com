@@ -78,6 +78,7 @@ const DoctorDashboard = lazy(() => import("./pages/DoctorDashboard"));
 const ClientDashboard = lazy(() => import("./pages/ClientDashboard"));
 const UserDashboard = lazy(() => import("./pages/UserDashboard"));
 const Analytics = lazy(() => import("./pages/Analytics"));
+const VendorPerformance = lazy(() => import("./pages/VendorPerformance"));
 const Inbox = lazy(() => import("./pages/Inbox"));
 const InboxAll = lazy(() => import("./pages/InboxAll"));
 const InboxNext = lazy(() => import("./pages/InboxNext"));
@@ -443,6 +444,11 @@ const App = () => (
                           moduleAccess={{ accounts: 'full', coordinator: 'read' }}
                         >
                           <Analytics />
+                        </ProtectedRoute>
+                      } />
+                      <Route path="analytics/vendors" element={
+                        <ProtectedRoute allowedRoles={['admin', 'accounts', 'coordinator']}>
+                          <VendorPerformance />
                         </ProtectedRoute>
                       } />
                     </Route>
