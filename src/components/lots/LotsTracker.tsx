@@ -17,6 +17,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { listAllLotsForPatient, approveDeviceLotProduction, type UnifiedLot } from '@/services/device-lots';
 import VendorTrackingPanel from './VendorTrackingPanel';
 import OutsourceDialog from './OutsourceDialog';
+import LotFinancialsBadge from './LotFinancialsBadge';
 import { useRole } from '@/hooks/useRole';
 import { toast } from '@/hooks/use-toast';
 
