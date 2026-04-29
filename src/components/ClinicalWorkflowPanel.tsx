@@ -422,6 +422,13 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
           </div>
           <SubTabs />
         </div>
+
+        {/* Reconciliation Ledger — sits directly under the chart so clinicians
+            see findings/executions/remarks land in real-time and can read
+            past entries by other users without switching tabs. */}
+        <div className="border rounded-lg p-3 bg-card">
+          <PatientNotesLedger patientId={patientId} embedded />
+        </div>
       </div>
     </TooltipProvider>
   );
