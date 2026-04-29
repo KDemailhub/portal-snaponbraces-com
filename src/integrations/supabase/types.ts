@@ -3818,6 +3818,29 @@ export type Database = {
           },
         ]
       }
+      v_vendor_performance: {
+        Row: {
+          acknowledged_orders: number | null
+          avg_ack_hours: number | null
+          cancelled_orders: number | null
+          last_order_at: string | null
+          on_time_pct: number | null
+          received_orders: number | null
+          total_orders: number | null
+          total_spend: number | null
+          vendor_entity_id: string | null
+          vendor_name: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_orders_vendor_entity_id_fkey"
+            columns: ["vendor_entity_id"]
+            isOneToOne: false
+            referencedRelation: "settings_entities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       acknowledge_lot_receipt: {
@@ -3862,6 +3885,10 @@ export type Database = {
           _vendor_name?: string
         }
         Returns: string
+      }
+      bulk_update_device_lot_status: {
+        Args: { p_lot_ids: string[]; p_reason?: string; p_status: string }
+        Returns: number
       }
       can_access_entity: {
         Args: { _id: string; _kind: string; _user_id: string }
