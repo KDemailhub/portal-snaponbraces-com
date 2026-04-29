@@ -31,7 +31,7 @@ import {
   Edit, Trash2, Copy, Share2, Save, FileText, MessageSquare, Users,
   CreditCard, History, ImageIcon, Download, ExternalLink, Clock,
   Briefcase, Receipt, Paperclip, CalendarDays, CheckCircle, XCircle, Factory,
-  HeartPulse, Stethoscope, ClipboardList, Syringe, Activity } from
+  HeartPulse, Stethoscope, ClipboardList, Syringe, Activity, ScrollText } from
 'lucide-react';
 // Lazy-load heavy tab content — only load when user opens that tab
 const MedicalHistoryForm = lazy(() => import('@/components/MedicalHistoryForm'));
