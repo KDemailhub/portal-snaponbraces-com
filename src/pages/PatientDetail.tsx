@@ -1553,6 +1553,13 @@ export default function PatientDetail() {
             }
           </TabsContent>
 
+          {/* ===== TAB: LEDGER (unified note stream across modules) ===== */}
+          <TabsContent value="ledger" className="space-y-4">
+            <Suspense fallback={<div className="text-xs text-muted-foreground animate-pulse">Loading ledger…</div>}>
+              <PatientNotesLedger patientId={patient.id} />
+            </Suspense>
+          </TabsContent>
+
           {/* ===== TAB: LIFECYCLE (cross-module event bus) ===== */}
           <TabsContent value="lifecycle" className="space-y-4">
             <h2 className="text-lg font-bold flex items-center gap-2"><Activity className="w-5 h-5" /> Lifecycle Timeline</h2>
