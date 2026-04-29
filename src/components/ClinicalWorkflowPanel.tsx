@@ -12,6 +12,7 @@ import ClinicalFindingsPanel, { Finding } from './ClinicalFindingsPanel';
 import TreatmentPlanOptionsPanel from './TreatmentPlanOptionsPanel';
 import ProcedureExecutionInline from './ProcedureExecutionInline';
 import VoiceClinicalCapture, { ExtractedClinical } from './VoiceClinicalCapture';
+import PatientNotesLedger from './PatientNotesLedger';
 
 const UPPER_TEETH = ['18','17','16','15','14','13','12','11','21','22','23','24','25','26','27','28'];
 const LOWER_TEETH = ['48','47','46','45','44','43','42','41','31','32','33','34','35','36','37','38'];
@@ -420,6 +421,13 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
             </Collapsible>
           </div>
           <SubTabs />
+        </div>
+
+        {/* Reconciliation Ledger — sits directly under the chart so clinicians
+            see findings/executions/remarks land in real-time and can read
+            past entries by other users without switching tabs. */}
+        <div className="border rounded-lg p-3 bg-card">
+          <PatientNotesLedger patientId={patientId} embedded />
         </div>
       </div>
     </TooltipProvider>

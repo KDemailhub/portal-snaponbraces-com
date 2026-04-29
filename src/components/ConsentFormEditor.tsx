@@ -4,7 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { CheckCircle, Printer, FileText, Plus } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { CheckCircle, Printer, FileText, Plus, Stethoscope, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
@@ -21,8 +22,10 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
   const [templates, setTemplates] = useState<any[]>([]);
   const [consents, setConsents] = useState<any[]>([]);
   const [planOptions, setPlanOptions] = useState<any[]>([]);
+  const [findings, setFindings] = useState<any[]>([]);
   const [selectedTemplate, setSelectedTemplate] = useState('');
   const [selectedPlanOption, setSelectedPlanOption] = useState('');
+  const [selectedFindingIds, setSelectedFindingIds] = useState<string[]>([]);
   const [editingConsent, setEditingConsent] = useState<string | null>(null);
   const [editableHtml, setEditableHtml] = useState('');
   const [loading, setLoading] = useState(true);
@@ -35,14 +38,17 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
   const loadData = async () => {
     setLoading(true);
     try {
-      const [templatesRes, consentsRes, plansRes] = await Promise.all([
+      const [templatesRes, consentsRes, plansRes, findingsRes] = await Promise.all([
         supabase.from('consent_templates').select('*').eq('is_active', true).order('name'),
         supabase.from('patient_consents').select('*').eq('patient_id', patientId).order('created_at', { ascending: false }),
         supabase.from('treatment_plan_options').select('*').eq('patient_id', patientId).eq('status', 'finalized'),
+        supabase.from('clinical_findings').select('id, finding_description, icd10_codes, tooth_numbers, severity, status')
+          .eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
       ]);
 
       setTemplates(templatesRes.data || []);
       setPlanOptions(plansRes.data || []);
+      setFindings(findingsRes.data || []);
 
       // Enrich consents with template names via separate lookup
       const consentData = consentsRes.data || [];
@@ -85,6 +91,22 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
       }
     }
 
+    // Compose finding-derived placeholders from any explicitly picked findings.
+    // Falls back to active/open findings if none picked, so {{finding_keywords}}
+    // and {{icd10_codes}} never render literally on the consent.
+    const sourceFindings = selectedFindingIds.length
+      ? findings.filter(f => selectedFindingIds.includes(f.id))
+      : findings.filter(f => f.status === 'active' || f.status === 'open');
+    const findingKeywords = sourceFindings
+      .map(f => (f.finding_description || '').trim())
+      .filter(Boolean)
+      .join('; ');
+    const icd10Codes = sourceFindings
+      .flatMap(f => (Array.isArray(f.icd10_codes) ? f.icd10_codes : []))
+      .map((c: any) => typeof c === 'string' ? c : (c?.code || ''))
+      .filter(Boolean)
+      .join(', ');
+
     const now = new Date();
     const html = template.body_html
       .replace(/\{\{patient_name\}\}/g, patientName)
@@ -93,7 +115,9 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
       .replace(/\{\{patient_age\}\}/g, patientAge || '')
       .replace(/\{\{tooth_numbers\}\}/g, toothText)
       .replace(/\{\{procedures?\}\}/g, procedureText)
-      .replace(/\{\{treatment_plan\}\}/g, planName);
+      .replace(/\{\{treatment_plan\}\}/g, planName)
+      .replace(/\{\{finding_keywords\}\}/g, findingKeywords || '—')
+      .replace(/\{\{icd10_codes\}\}/g, icd10Codes || '—');
 
     const { data, error } = await supabase.from('patient_consents').insert({
       patient_id: patientId,
@@ -101,6 +125,7 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
       generated_html: html,
       editable_html: html,
       treatment_option_id: linkedOptionId,
+      finding_ids: selectedFindingIds,
       status: 'draft',
     }).select().single();
 
@@ -108,7 +133,6 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
       console.error('Consent generation error:', error);
       toast.error(`Failed to generate consent: ${error.message}`);
     } else if (data) {
-      // Enrich with template name
       const enriched = {
         ...data,
         template_name: template.name,
@@ -117,6 +141,7 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
       setConsents(prev => [enriched, ...prev]);
       setSelectedTemplate('');
       setSelectedPlanOption('');
+      setSelectedFindingIds([]);
       toast.success('Consent form generated');
     }
     setGenerating(false);
@@ -165,7 +190,13 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
             <Select value={selectedTemplate} onValueChange={setSelectedTemplate}>
               <SelectTrigger className="text-xs"><SelectValue placeholder="Select template..." /></SelectTrigger>
               <SelectContent>
-                {templates.map(t => <SelectItem key={t.id} value={t.id}>{t.name} ({t.category})</SelectItem>)}
+                {templates.length === 0 ? (
+                  <div className="px-2 py-3 text-xs text-muted-foreground">
+                    No active templates. Add one in Settings → Consent Forms.
+                  </div>
+                ) : templates.map(t => (
+                  <SelectItem key={t.id} value={t.id}>{t.name} ({t.category})</SelectItem>
+                ))}
               </SelectContent>
             </Select>
             {planOptions.length > 0 && (
@@ -181,6 +212,74 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
               <Plus className="w-3 h-3" /> {generating ? 'Generating...' : 'Generate'}
             </Button>
           </div>
+
+          {/* Optional: pick specific findings to inject into {{finding_keywords}} & {{icd10_codes}} */}
+          {findings.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <p className="text-[10px] text-muted-foreground flex items-center gap-1">
+                  <Stethoscope className="w-3 h-3" /> Link findings (optional — defaults to active findings)
+                </p>
+                {selectedFindingIds.length > 0 && (
+                  <Button size="sm" variant="ghost" className="h-5 text-[9px] px-1" onClick={() => setSelectedFindingIds([])}>
+                    Clear ({selectedFindingIds.length})
+                  </Button>
+                )}
+              </div>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" size="sm" className="h-7 text-[10px] w-full justify-start">
+                    {selectedFindingIds.length === 0
+                      ? 'Pick findings to reference…'
+                      : `${selectedFindingIds.length} finding${selectedFindingIds.length > 1 ? 's' : ''} selected`}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[420px] p-2 max-h-72 overflow-y-auto" align="start">
+                  {findings.map(f => {
+                    const checked = selectedFindingIds.includes(f.id);
+                    const codes = (Array.isArray(f.icd10_codes) ? f.icd10_codes : [])
+                      .map((c: any) => typeof c === 'string' ? c : c?.code).filter(Boolean).join(', ');
+                    return (
+                      <label key={f.id} className="flex items-start gap-2 p-1.5 hover:bg-muted/50 rounded cursor-pointer text-[11px]">
+                        <input
+                          type="checkbox"
+                          className="mt-0.5"
+                          checked={checked}
+                          onChange={(e) => {
+                            setSelectedFindingIds(prev => e.target.checked
+                              ? [...prev, f.id]
+                              : prev.filter(id => id !== f.id));
+                          }}
+                        />
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium truncate">{f.finding_description || '(no description)'}</p>
+                          <div className="flex gap-1 flex-wrap mt-0.5">
+                            {(f.tooth_numbers || []).slice(0, 6).map((t: string) => (
+                              <Badge key={t} variant="outline" className="text-[8px] h-4">🦷 {t}</Badge>
+                            ))}
+                            {codes && <Badge variant="secondary" className="text-[8px] h-4">{codes}</Badge>}
+                            <Badge variant="outline" className="text-[8px] h-4">{f.severity || 'moderate'}</Badge>
+                          </div>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </PopoverContent>
+              </Popover>
+              {selectedFindingIds.length > 0 && (
+                <div className="flex flex-wrap gap-1">
+                  {findings.filter(f => selectedFindingIds.includes(f.id)).map(f => (
+                    <Badge key={f.id} variant="secondary" className="text-[9px] gap-1">
+                      {(f.finding_description || '').slice(0, 30) || 'Finding'}
+                      <button onClick={() => setSelectedFindingIds(prev => prev.filter(id => id !== f.id))} className="ml-0.5 opacity-70 hover:opacity-100">
+                        <X className="w-2.5 h-2.5" />
+                      </button>
+                    </Badge>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </CardContent>
       </Card>
 
