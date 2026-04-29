@@ -9,7 +9,10 @@ import { Plus } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import AlignerManageWidget from '@/components/hub/AlignerManageWidget';
 import AlignerStartWidget from '@/components/hub/AlignerStartWidget';
+import AlignerLotsTracker from '@/components/aligner/AlignerLotsTracker';
 import PatientContextStrip from '@/components/PatientContextStrip';
+import { useEffect } from 'react';
+import { listActiveTreatments, type AlignerTreatment } from '@/services/aligner';
 
 export default function PatientAlignersTab({ patientId, patientName, canManage, phaseName, planName, planId }: {
   patientId: string;
