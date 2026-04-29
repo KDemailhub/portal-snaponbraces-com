@@ -109,10 +109,12 @@ export default function LotsTracker({ patientId }: Props) {
                   {lot.eta_delivery_date && ` · ETA ${format(new Date(lot.eta_delivery_date), 'dd/MM/yyyy')}`}
                 </div>
               </div>
-              <Badge className={`${STATUS_TONE[lot.status] || ''} text-[10px]`} variant="outline">
-                {lot.status.replace(/_/g, ' ')}
-              </Badge>
-            </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <LotFinancialsBadge lotId={lot.id} lotKind={lot.kind} patientId={patientId} />
+                <Badge className={`${STATUS_TONE[lot.status] || ''} text-[10px]`} variant="outline">
+                  {lot.status.replace(/_/g, ' ')}
+                </Badge>
+              </div>
 
             {canManage && lot.kind === 'device_lot'
               && (lot.status === 'planned' || lot.status === 'awaiting_approval' || lot.status === 'approved') && (
