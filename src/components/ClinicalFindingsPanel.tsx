@@ -159,7 +159,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
         link: `/patient/${patientId}`,
         patientId,
       });
-      setShowForm(false);
+      if (!embedded) setShowForm(false);
       setSelectedTeeth([]); setDescription(''); setSeverity('moderate'); setSelectedCodes([]);
       invalidateClinical(patientId);
     }
