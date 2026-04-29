@@ -63,7 +63,10 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
   const { effectiveUserId } = useEffectiveUser();
   const { isAdmin } = useRole();
   const invalidateClinical = useInvalidateClinical();
-  const [showForm, setShowForm] = useState(false);
+  // When the panel is embedded inside the Clinical Workflow (chart drives teeth),
+  // keep the entry form open by default — selecting teeth and adding ICD/notes
+  // should be a single fluid loop without an extra click each time.
+  const [showForm, setShowForm] = useState(!!embedded);
   const [selectedFindingIds, setSelectedFindingIds] = useState<string[]>([]);
 
   // Form state
