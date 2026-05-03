@@ -102,13 +102,22 @@ export default function PatientNotesLedger({ patientId, embedded = false }: Prop
   useEffect(() => { load(); }, [load]);
 
   // Realtime: any insert/update/delete on this patient's notes refreshes the
-  // ledger. Keeps the ledger live as triggers fire from other tabs/users.
+  // ledger. The channel topic includes a per-mount nonce so a fast remount
+  // never reuses a still-subscribed topic and then tries to attach callbacks.
   useEffect(() => {
-    const channel = supabase
-      .channel(`patient_notes_${patientId}_${embedded ? 'emb' : 'full'}`)
+    const topicNonce = typeof crypto !== 'undefined' && 'randomUUID' in crypto
+      ? crypto.randomUUID()
+      : `${Date.now()}_${Math.random().toString(36).slice(2)}`;
+
+    const channel = supabase.channel(
+      `patient_notes_${patientId}_${embedded ? 'emb' : 'full'}_${topicNonce}`
+    );
+
+    channel
       .on('postgres_changes', { event: '*', schema: 'public', table: 'patient_notes', filter: `patient_id=eq.${patientId}` }, () => load())
       .subscribe();
-    return () => { supabase.removeChannel(channel); };
+
+    return () => { void supabase.removeChannel(channel); };
   }, [patientId, embedded, load]);
 
   const addNote = async () => {
