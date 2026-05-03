@@ -139,6 +139,45 @@ export default function ConsentForms() {
         Placeholders: {'{{patient_name}}, {{doctor_name}}, {{date}}, {{tooth_numbers}}, {{procedure}}, {{patient_age}}'}
       </p>
 
+      <Card>
+        <CardContent className="p-4 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold">Clinic sign & print</h2>
+              <p className="text-xs text-muted-foreground">Render a template for a project, sign digitally, or print for physical signature.</p>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2 sm:min-w-[520px]">
+              <Select value={selectedPatientId} onValueChange={setSelectedPatientId}>
+                <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Select project" /></SelectTrigger>
+                <SelectContent>
+                  {patients.map(p => <SelectItem key={p.id} value={p.id}>{p.patient_name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <Select value={selectedRenderTemplateId} onValueChange={setSelectedRenderTemplateId}>
+                <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Select template" /></SelectTrigger>
+                <SelectContent>
+                  {templates.filter(t => t.is_active).map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <Button size="sm" className="h-9" onClick={renderSelectedTemplate}>Render</Button>
+            </div>
+          </div>
+          {renderedHtml && selectedPatient && selectedRenderTemplate && (
+            <div className="space-y-3">
+              <div className="prose prose-sm max-w-none border rounded p-3 bg-white text-black max-h-72 overflow-y-auto" dangerouslySetInnerHTML={{ __html: sanitizeHtml(renderedHtml) }} />
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" className="gap-1" onClick={() => setSignOpen(true)}>
+                  <ShieldCheck className="w-4 h-4" /> E-sign
+                </Button>
+                <Button size="sm" variant="outline" className="gap-1" onClick={printRendered}>
+                  <Printer className="w-4 h-4" /> Print
+                </Button>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
         {filtered.map(tpl => (
           <Card key={tpl.id} className={!tpl.is_active ? 'opacity-50' : ''}>
@@ -203,6 +242,18 @@ export default function ConsentForms() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {selectedPatient && selectedRenderTemplate && renderedHtml && (
+        <ConsentSignDialog
+          open={signOpen}
+          onOpenChange={setSignOpen}
+          patientId={selectedPatient.id}
+          templateId={selectedRenderTemplate.id}
+          templateName={selectedRenderTemplate.name}
+          renderedHtml={renderedHtml}
+          defaultSignerName={selectedPatient.patient_name}
+          onSigned={() => toast.success('Signed consent is ready for verification and printing')}
+        />
+      )}
     </div>
   );
 }
