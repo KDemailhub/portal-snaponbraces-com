@@ -25,7 +25,7 @@ interface ConsentTemplate {
   created_at: string;
 }
 
-interface PatientOption { id: string; patient_name: string; doctor_name: string | null; patient_age: string | null }
+interface PatientOption { id: string; patient_name: string; doctor_name: string | null; patient_age: number | null }
 
 const CATEGORIES = ['general', 'surgical', 'orthodontic', 'implant', 'pediatric', 'anesthesia'];
 
@@ -60,6 +60,8 @@ export default function ConsentForms() {
   const filtered = templates.filter(t =>
     !search || t.name.toLowerCase().includes(search.toLowerCase()) || t.category.includes(search.toLowerCase())
   );
+  const selectedPatient = patients.find(p => p.id === selectedPatientId) || null;
+  const selectedRenderTemplate = templates.find(t => t.id === selectedRenderTemplateId) || null;
 
   const openEdit = (tpl: ConsentTemplate) => {
     setEditId(tpl.id); setName(tpl.name); setCategory(tpl.category); setBodyHtml(tpl.body_html);
@@ -98,7 +100,7 @@ export default function ConsentForms() {
       .replace(/\{\{patient_name\}\}/g, patient.patient_name || '')
       .replace(/\{\{doctor_name\}\}/g, patient.doctor_name || 'Dr.')
       .replace(/\{\{date\}\}/g, format(new Date(), 'dd/MM/yyyy'))
-      .replace(/\{\{patient_age\}\}/g, patient.patient_age || '')
+      .replace(/\{\{patient_age\}\}/g, String(patient.patient_age ?? ''))
       .replace(/\{\{tooth_numbers\}\}/g, '—')
       .replace(/\{\{procedures?\}\}/g, '—')
       .replace(/\{\{treatment_plan\}\}/g, '—')
