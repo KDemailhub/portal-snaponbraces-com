@@ -19,6 +19,7 @@ import ConnectionPill from "@/components/ConnectionPill";
 import ShortcutsOverlay from "@/components/ShortcutsOverlay";
 import RecentlyViewedStrip from "@/components/RecentlyViewedStrip";
 import FloatingDock from "@/components/FloatingDock";
+import ScanQRButton from "@/components/ScanQRButton";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import SessionGuard from "@/components/SessionGuard";
 import Layout from "@/components/Layout";
@@ -157,6 +158,7 @@ const App = () => (
                   <ShortcutsOverlay />
                   <RecentlyViewedStrip />
                   <FloatingDock />
+                  <ScanQRButton />
                   <Suspense fallback={<PageLoader />}>
                   <Routes>
                     <Route path="/auth" element={<Auth />} />
