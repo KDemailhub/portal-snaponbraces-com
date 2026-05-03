@@ -30,6 +30,32 @@ export default function AdminHealth() {
   const [data, setData] = useState<HealthResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [wiring, setWiring] = useState<WiringReport | null>(null);
+
+  const loadWiring = async () => {
+    try {
+      const [{ data: events }, { data: templates }, { data: emails }] = await Promise.all([
+        supabase.from("domain_events").select("event_type").limit(1000),
+        supabase.from("notification_templates").select("event_type"),
+        supabase.from("email_send_log").select("status, created_at").gte(
+          "created_at",
+          new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
+        ),
+      ]);
+      const tplSet = new Set((templates ?? []).map((t: any) => t.event_type));
+      const eventTypes = Array.from(new Set((events ?? []).map((e: any) => e.event_type)));
+      const unmapped = eventTypes.filter((et) => !tplSet.has(et)).sort();
+      const pending = (emails ?? []).filter((e: any) => e.status === "pending").length;
+      const dlq = (emails ?? []).filter((e: any) => e.status === "dlq").length;
+      const stale = (emails ?? []).filter((e: any) =>
+        e.status === "pending" &&
+        Date.now() - new Date(e.created_at).getTime() > 30 * 60 * 1000
+      ).length;
+      setWiring({ unmappedEvents: unmapped, pendingEmails: pending, dlqEmails: dlq, stalePending: stale });
+    } catch (e) {
+      // non-fatal
+    }
+  };
 
   const run = async () => {
     setLoading(true);
@@ -40,6 +66,7 @@ export default function AdminHealth() {
       });
       const json = (await res.json()) as HealthResponse;
       setData(json);
+      await loadWiring();
     } catch (e) {
       setError((e as Error).message);
     } finally {
