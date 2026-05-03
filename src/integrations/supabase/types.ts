@@ -988,6 +988,47 @@ export type Database = {
         }
         Relationships: []
       }
+      consent_otps: {
+        Row: {
+          channel: string
+          code_hash: string
+          created_at: string
+          destination: string
+          expires_at: string
+          id: string
+          patient_id: string
+          used_at: string | null
+        }
+        Insert: {
+          channel: string
+          code_hash: string
+          created_at?: string
+          destination: string
+          expires_at?: string
+          id?: string
+          patient_id: string
+          used_at?: string | null
+        }
+        Update: {
+          channel?: string
+          code_hash?: string
+          created_at?: string
+          destination?: string
+          expires_at?: string
+          id?: string
+          patient_id?: string
+          used_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "consent_otps_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       consent_templates: {
         Row: {
           body_html: string
@@ -3237,6 +3278,90 @@ export type Database = {
           },
         ]
       }
+      signed_consents: {
+        Row: {
+          asp_provider: string | null
+          asp_reference: string | null
+          content_hash: string
+          created_at: string
+          id: string
+          otp_method: string | null
+          otp_verified_at: string | null
+          patient_id: string
+          rendered_html: string
+          signature_image_url: string | null
+          signed_at: string
+          signed_by: string | null
+          signed_ip: string | null
+          signed_ua: string | null
+          signer_email: string | null
+          signer_name: string
+          signer_phone: string | null
+          template_id: string | null
+          template_name: string
+          tier: number
+        }
+        Insert: {
+          asp_provider?: string | null
+          asp_reference?: string | null
+          content_hash: string
+          created_at?: string
+          id?: string
+          otp_method?: string | null
+          otp_verified_at?: string | null
+          patient_id: string
+          rendered_html: string
+          signature_image_url?: string | null
+          signed_at?: string
+          signed_by?: string | null
+          signed_ip?: string | null
+          signed_ua?: string | null
+          signer_email?: string | null
+          signer_name: string
+          signer_phone?: string | null
+          template_id?: string | null
+          template_name: string
+          tier?: number
+        }
+        Update: {
+          asp_provider?: string | null
+          asp_reference?: string | null
+          content_hash?: string
+          created_at?: string
+          id?: string
+          otp_method?: string | null
+          otp_verified_at?: string | null
+          patient_id?: string
+          rendered_html?: string
+          signature_image_url?: string | null
+          signed_at?: string
+          signed_by?: string | null
+          signed_ip?: string | null
+          signed_ua?: string | null
+          signer_email?: string | null
+          signer_name?: string
+          signer_phone?: string | null
+          template_id?: string | null
+          template_name?: string
+          tier?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "signed_consents_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "signed_consents_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "consent_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       suppressed_emails: {
         Row: {
           created_at: string
@@ -4167,6 +4292,7 @@ export type Database = {
         Args: { _roles: string[]; _user_id: string }
         Returns: boolean
       }
+      verify_signed_consent: { Args: { _id: string }; Returns: Json }
     }
     Enums: {
       [_ in never]: never
