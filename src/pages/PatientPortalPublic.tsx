@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Card } from '@/components/ui/card';
@@ -33,6 +33,7 @@ export default function PatientPortalPublic() {
   const [message, setMessage] = useState('');
   const [photoNote, setPhotoNote] = useState('');
   const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState('');
   const [lang, setLang] = useState<keyof typeof copy>('en');
   const [installPrompt, setInstallPrompt] = useState<any>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -44,6 +45,13 @@ export default function PatientPortalPublic() {
     window.addEventListener('beforeinstallprompt', handler as EventListener);
     return () => window.removeEventListener('beforeinstallprompt', handler as EventListener);
   }, []);
+
+  useEffect(() => {
+    if (!photoFile) { setPhotoPreview(''); return; }
+    const url = URL.createObjectURL(photoFile);
+    setPhotoPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photoFile]);
 
   useEffect(() => {
     if (!token) return;
@@ -110,7 +118,6 @@ export default function PatientPortalPublic() {
   const next = data.next_appointment;
   const phase = data.current_phase;
   const alignerDays = data.aligner?.next_change_at ? differenceInCalendarDays(new Date(data.aligner.next_change_at), new Date()) : null;
-  const photoPreview = useMemo(() => photoFile ? URL.createObjectURL(photoFile) : '', [photoFile]);
 
   return (
     <main className="min-h-screen bg-background pt-safe pb-safe">
