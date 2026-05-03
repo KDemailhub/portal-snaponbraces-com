@@ -1683,6 +1683,26 @@ export default function PatientDetail() {
         </Tabs>
       </main>
 
+      {/* Patient QR Sticker (printable) */}
+      <QRDialog open={qrOpen} onOpenChange={setQrOpen}>
+        <QRDialogContent className="max-w-xs">
+          <QRDialogHeader>
+            <QRDialogTitle>Patient QR Sticker</QRDialogTitle>
+          </QRDialogHeader>
+          <div className="flex flex-col items-center gap-3 py-2">
+            <PatientQRSticker
+              patientId={id!}
+              patientName={patientName || patient?.patient_name}
+              patientIdLabel={patientIdLabel}
+            />
+            <p className="text-xs text-muted-foreground text-center">
+              Print and stick on the patient folder. Scan with the in-app QR button to open this case instantly.
+            </p>
+            <Button size="sm" variant="outline" onClick={() => window.print()}>Print</Button>
+          </div>
+        </QRDialogContent>
+      </QRDialog>
+
       {/* Delete Confirmation */}
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
