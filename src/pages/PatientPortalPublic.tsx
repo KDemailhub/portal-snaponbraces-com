@@ -4,16 +4,26 @@ import { supabase } from '@/integrations/supabase/client';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Calendar, Clock, MapPin, Camera, MessageSquare, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
-import { format } from 'date-fns';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Calendar, Clock, MapPin, Camera, MessageSquare, Loader2, CheckCircle2, AlertCircle, Download, Languages, TimerReset, ImagePlus } from 'lucide-react';
+import { differenceInCalendarDays, format } from 'date-fns';
 import { toast } from 'sonner';
 
 interface PortalData {
   patient: { id: string; name: string };
   next_appointment: { start_at: string; kind: string; location: string | null } | null;
   current_phase: { name: string; status: string } | null;
+  aligner: { arch: string; status: string; current_aligner_number: number; total_aligners: number; next_change_at: string; days_per_aligner: number } | null;
+  photos: Array<{ id: string; url: string; note: string | null; created_at: string }> | null;
   journey: Array<{ id: string; kind: string; current_stage: string | null; status: string; started_at: string }> | null;
 }
+
+const copy = {
+  en: { welcome: 'Welcome', install: 'Install mini-app', current: 'Current treatment phase', appointment: 'Next appointment', request: 'Request an appointment', journey: 'Your treatment journey', message: 'Message your clinic', send: 'Send', photo: 'Upload progress photo', note: 'Short note for your clinic', upload: 'Upload photo', secure: 'Secure private link from your clinic', aligner: 'Aligner change', dueToday: 'Due today', overdue: 'days overdue', daysLeft: 'days left' },
+  hi: { welcome: 'स्वागत है', install: 'मिनी ऐप इंस्टॉल करें', current: 'वर्तमान उपचार चरण', appointment: 'अगली अपॉइंटमेंट', request: 'अपॉइंटमेंट मांगें', journey: 'आपकी उपचार यात्रा', message: 'क्लिनिक को संदेश', send: 'भेजें', photo: 'प्रोग्रेस फोटो अपलोड करें', note: 'क्लिनिक के लिए छोटा नोट', upload: 'फोटो अपलोड करें', secure: 'आपके क्लिनिक से सुरक्षित निजी लिंक', aligner: 'अलाइनर बदलाव', dueToday: 'आज बदलना है', overdue: 'दिन देर', daysLeft: 'दिन बाकी' },
+  gu: { welcome: 'સ્વાગત છે', install: 'મિની એપ ઇન્સ્ટોલ કરો', current: 'હાલનો સારવાર તબક્કો', appointment: 'આગામી અપોઇન્ટમેન્ટ', request: 'અપોઇન્ટમેન્ટ માગો', journey: 'તમારી સારવાર યાત્રા', message: 'ક્લિનિકને સંદેશ', send: 'મોકલો', photo: 'પ્રોગ્રેસ ફોટો અપલોડ કરો', note: 'ક્લિનિક માટે ટૂંકી નોંધ', upload: 'ફોટો અપલોડ કરો', secure: 'તમારા ક્લિનિક તરફથી સુરક્ષિત ખાનગી લિંક', aligner: 'અલાઇનર બદલવું', dueToday: 'આજે બદલવાનું', overdue: 'દિવસ મોડું', daysLeft: 'દિવસ બાકી' },
+} as const;
 
 export default function PatientPortalPublic() {
   const { token } = useParams<{ token: string }>();
@@ -21,7 +31,27 @@ export default function PatientPortalPublic() {
   const [data, setData] = useState<PortalData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState('');
+  const [photoNote, setPhotoNote] = useState('');
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState('');
+  const [lang, setLang] = useState<keyof typeof copy>('en');
+  const [installPrompt, setInstallPrompt] = useState<any>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const t = copy[lang];
+
+  useEffect(() => {
+    const handler = (event: Event) => { event.preventDefault(); setInstallPrompt(event); };
+    window.addEventListener('beforeinstallprompt', handler as EventListener);
+    return () => window.removeEventListener('beforeinstallprompt', handler as EventListener);
+  }, []);
+
+  useEffect(() => {
+    if (!photoFile) { setPhotoPreview(''); return; }
+    const url = URL.createObjectURL(photoFile);
+    setPhotoPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photoFile]);
 
   useEffect(() => {
     if (!token) return;
@@ -40,7 +70,7 @@ export default function PatientPortalPublic() {
     })();
   }, [token]);
 
-  const submitAction = async (action_type: 'appointment_request' | 'message', payload: Record<string, any>) => {
+  const submitAction = async (action_type: 'appointment_request' | 'message' | 'progress_photo', payload: Record<string, any>) => {
     if (!token) return;
     setSubmitting(true);
     const { data: res, error: e } = await supabase.rpc('submit_patient_portal_action', {
@@ -51,6 +81,23 @@ export default function PatientPortalPublic() {
     if (e || obj?.error) { toast.error('Could not submit. Please try again.'); return; }
     toast.success('Sent to your clinic.');
     setMessage('');
+  };
+
+  const uploadPhoto = async () => {
+    if (!token || !data || !photoFile) return;
+    setSubmitting(true);
+    try {
+      const ext = photoFile.name.split('.').pop() || 'jpg';
+      const path = `${data.patient.id}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
+      const { error: upErr } = await supabase.storage.from('patient-portal-photos').upload(path, photoFile, { contentType: photoFile.type, upsert: false });
+      if (upErr) throw upErr;
+      const { data: pub } = supabase.storage.from('patient-portal-photos').getPublicUrl(path);
+      await submitAction('progress_photo', { photo_url: pub.publicUrl, note: photoNote.trim(), original_name: photoFile.name });
+      setPhotoFile(null);
+      setPhotoNote('');
+    } catch (err: any) {
+      toast.error(err?.message || 'Upload failed');
+    } finally { setSubmitting(false); }
   };
 
   if (loading) {
@@ -70,25 +117,46 @@ export default function PatientPortalPublic() {
 
   const next = data.next_appointment;
   const phase = data.current_phase;
+  const alignerDays = data.aligner?.next_change_at ? differenceInCalendarDays(new Date(data.aligner.next_change_at), new Date()) : null;
 
   return (
     <main className="min-h-screen bg-background pt-safe pb-safe">
       <div className="max-w-lg mx-auto px-4 py-6 space-y-5">
-        <header className="text-center">
-          <p className="text-sm text-muted-foreground">Welcome</p>
+        <header className="text-center space-y-3">
+          <div className="flex justify-between items-center gap-2">
+            {installPrompt ? <Button size="sm" variant="outline" className="gap-1" onClick={() => installPrompt.prompt()}><Download className="h-4 w-4" />{t.install}</Button> : <span />}
+            <Button size="sm" variant="ghost" className="gap-1" onClick={() => setLang(lang === 'en' ? 'hi' : lang === 'hi' ? 'gu' : 'en')}><Languages className="h-4 w-4" />{lang.toUpperCase()}</Button>
+          </div>
+          <p className="text-sm text-muted-foreground">{t.welcome}</p>
           <h1 className="text-2xl font-bold">{data.patient.name}</h1>
         </header>
 
         {phase && (
           <Card className="p-5 bg-primary/5 border-primary/20">
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">Current treatment phase</p>
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">{t.current}</p>
             <p className="text-lg font-semibold mt-1">{phase.name}</p>
             <p className="text-xs text-muted-foreground mt-1 capitalize">Status: {phase.status}</p>
           </Card>
         )}
 
+        {data.aligner && (
+          <Card className="p-5 bg-accent/50 border-primary/10">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs uppercase tracking-wide text-muted-foreground">{t.aligner}</p>
+                <p className="text-xl font-bold mt-1">#{data.aligner.current_aligner_number} / {data.aligner.total_aligners}</p>
+                <p className="text-xs text-muted-foreground capitalize">{data.aligner.arch} · {data.aligner.days_per_aligner} days/stage</p>
+              </div>
+              <div className="text-right">
+                <TimerReset className="h-5 w-5 text-primary ml-auto mb-1" />
+                <p className="text-sm font-semibold">{alignerDays === 0 ? t.dueToday : alignerDays && alignerDays < 0 ? `${Math.abs(alignerDays)} ${t.overdue}` : `${alignerDays ?? '—'} ${t.daysLeft}`}</p>
+              </div>
+            </div>
+          </Card>
+        )}
+
         <Card className="p-5 space-y-3">
-          <div className="flex items-center gap-2"><Calendar className="h-5 w-5 text-primary" /><h2 className="font-semibold">Next appointment</h2></div>
+          <div className="flex items-center gap-2"><Calendar className="h-5 w-5 text-primary" /><h2 className="font-semibold">{t.appointment}</h2></div>
           {next ? (
             <div className="space-y-1">
               <p className="text-lg font-medium">{format(new Date(next.start_at), 'EEEE, dd MMM yyyy')}</p>
@@ -100,13 +168,13 @@ export default function PatientPortalPublic() {
           )}
           <Button variant="outline" size="sm" disabled={submitting}
             onClick={() => submitAction('appointment_request', { requested_at: new Date().toISOString() })}>
-            Request an appointment
+            {t.request}
           </Button>
         </Card>
 
         {data.journey && data.journey.length > 0 && (
           <Card className="p-5">
-            <h2 className="font-semibold mb-3">Your treatment journey</h2>
+            <h2 className="font-semibold mb-3">{t.journey}</h2>
             <ul className="space-y-2">
               {data.journey.slice(0, 5).map(j => (
                 <li key={j.id} className="flex items-start gap-3 text-sm">
@@ -123,16 +191,31 @@ export default function PatientPortalPublic() {
         )}
 
         <Card className="p-5 space-y-3">
-          <div className="flex items-center gap-2"><MessageSquare className="h-5 w-5 text-primary" /><h2 className="font-semibold">Message your clinic</h2></div>
+          <div className="flex items-center gap-2"><ImagePlus className="h-5 w-5 text-primary" /><h2 className="font-semibold">{t.photo}</h2></div>
+          {photoPreview && <img src={photoPreview} alt="Progress preview" className="h-36 w-full rounded-md object-cover border" />}
+          <Label className="block">
+            <Input type="file" accept="image/*" capture="environment" onChange={(e) => setPhotoFile(e.target.files?.[0] || null)} className="text-sm" />
+          </Label>
+          <Textarea placeholder={t.note} value={photoNote} onChange={e => setPhotoNote(e.target.value)} rows={2} />
+          <Button className="w-full gap-2" disabled={!photoFile || submitting} onClick={uploadPhoto}>{submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}{t.upload}</Button>
+          {(data.photos || []).length > 0 && (
+            <div className="grid grid-cols-3 gap-2 pt-1">
+              {(data.photos || []).slice(0, 6).map((p) => <img key={p.id} src={p.url} alt={p.note || 'Progress photo'} className="aspect-square rounded-md object-cover border" loading="lazy" />)}
+            </div>
+          )}
+        </Card>
+
+        <Card className="p-5 space-y-3">
+          <div className="flex items-center gap-2"><MessageSquare className="h-5 w-5 text-primary" /><h2 className="font-semibold">{t.message}</h2></div>
           <Textarea placeholder="Type your message..." value={message} onChange={e => setMessage(e.target.value)} rows={3} />
           <Button className="w-full" disabled={!message.trim() || submitting}
             onClick={() => submitAction('message', { text: message.trim() })}>
-            {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Send'}
+            {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : t.send}
           </Button>
         </Card>
 
         <p className="text-xs text-center text-muted-foreground flex items-center justify-center gap-1">
-          <CheckCircle2 className="h-3 w-3" /> Secure private link from your clinic
+          <CheckCircle2 className="h-3 w-3" /> {t.secure}
         </p>
       </div>
     </main>

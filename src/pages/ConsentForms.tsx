@@ -8,12 +8,13 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Plus, Edit, Trash2, FileText, Search } from 'lucide-react';
+import { Plus, Edit, Trash2, FileText, Search, Printer, ShieldCheck } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useRole } from '@/hooks/useRole';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { sanitizeHtml } from '@/lib/sanitize';
+import ConsentSignDialog from '@/components/ConsentSignDialog';
 
 interface ConsentTemplate {
   id: string;
@@ -23,6 +24,8 @@ interface ConsentTemplate {
   is_active: boolean;
   created_at: string;
 }
+
+interface PatientOption { id: string; patient_name: string; doctor_name: string | null; patient_age: number | null }
 
 const CATEGORIES = ['general', 'surgical', 'orthodontic', 'implant', 'pediatric', 'anesthesia'];
 
@@ -36,17 +39,29 @@ export default function ConsentForms() {
   const [category, setCategory] = useState('general');
   const [bodyHtml, setBodyHtml] = useState('');
   const [saving, setSaving] = useState(false);
+  const [patients, setPatients] = useState<PatientOption[]>([]);
+  const [selectedPatientId, setSelectedPatientId] = useState('');
+  const [selectedRenderTemplateId, setSelectedRenderTemplateId] = useState('');
+  const [renderedHtml, setRenderedHtml] = useState('');
+  const [signOpen, setSignOpen] = useState(false);
 
-  useEffect(() => { loadTemplates(); }, []);
+  useEffect(() => { loadTemplates(); loadPatients(); }, []);
 
   const loadTemplates = async () => {
     const { data } = await supabase.from('consent_templates').select('*').order('name');
     setTemplates(data || []);
   };
 
+  const loadPatients = async () => {
+    const { data } = await supabase.from('patients').select('id, patient_name, doctor_name, patient_age').is('archived_at', null).order('created_at', { ascending: false }).limit(250);
+    setPatients((data || []) as PatientOption[]);
+  };
+
   const filtered = templates.filter(t =>
     !search || t.name.toLowerCase().includes(search.toLowerCase()) || t.category.includes(search.toLowerCase())
   );
+  const selectedPatient = patients.find(p => p.id === selectedPatientId) || null;
+  const selectedRenderTemplate = templates.find(t => t.id === selectedRenderTemplateId) || null;
 
   const openEdit = (tpl: ConsentTemplate) => {
     setEditId(tpl.id); setName(tpl.name); setCategory(tpl.category); setBodyHtml(tpl.body_html);
@@ -77,6 +92,32 @@ export default function ConsentForms() {
     loadTemplates();
   };
 
+  const renderSelectedTemplate = () => {
+    const tpl = templates.find(t => t.id === selectedRenderTemplateId);
+    const patient = patients.find(p => p.id === selectedPatientId);
+    if (!tpl || !patient) { toast.error('Select a project and template'); return; }
+    const html = tpl.body_html
+      .replace(/\{\{patient_name\}\}/g, patient.patient_name || '')
+      .replace(/\{\{doctor_name\}\}/g, patient.doctor_name || 'Dr.')
+      .replace(/\{\{date\}\}/g, format(new Date(), 'dd/MM/yyyy'))
+      .replace(/\{\{patient_age\}\}/g, String(patient.patient_age ?? ''))
+      .replace(/\{\{tooth_numbers\}\}/g, '—')
+      .replace(/\{\{procedures?\}\}/g, '—')
+      .replace(/\{\{treatment_plan\}\}/g, '—')
+      .replace(/\{\{finding_keywords\}\}/g, '—')
+      .replace(/\{\{icd10_codes\}\}/g, '—');
+    setRenderedHtml(html);
+  };
+
+  const printRendered = () => {
+    if (!renderedHtml) return;
+    const w = window.open('', '_blank');
+    if (!w) return;
+    w.document.write(`<html><head><title>Snap-on Braces Consent</title><style>body{font-family:Arial,sans-serif;padding:40px;max-width:800px;margin:0 auto;color:#111}p{line-height:1.6}.brand{font-size:12px;color:#667;margin-bottom:24px}</style></head><body><div class="brand">Snap-on Braces Portal · portal.snaponbraces.in</div>${sanitizeHtml(renderedHtml)}</body></html>`);
+    w.document.close();
+    w.print();
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -97,6 +138,45 @@ export default function ConsentForms() {
       <p className="text-xs text-muted-foreground">
         Placeholders: {'{{patient_name}}, {{doctor_name}}, {{date}}, {{tooth_numbers}}, {{procedure}}, {{patient_age}}'}
       </p>
+
+      <Card>
+        <CardContent className="p-4 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold">Clinic sign & print</h2>
+              <p className="text-xs text-muted-foreground">Render a template for a project, sign digitally, or print for physical signature.</p>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2 sm:min-w-[520px]">
+              <Select value={selectedPatientId} onValueChange={setSelectedPatientId}>
+                <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Select project" /></SelectTrigger>
+                <SelectContent>
+                  {patients.map(p => <SelectItem key={p.id} value={p.id}>{p.patient_name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <Select value={selectedRenderTemplateId} onValueChange={setSelectedRenderTemplateId}>
+                <SelectTrigger className="h-9 text-xs"><SelectValue placeholder="Select template" /></SelectTrigger>
+                <SelectContent>
+                  {templates.filter(t => t.is_active).map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <Button size="sm" className="h-9" onClick={renderSelectedTemplate}>Render</Button>
+            </div>
+          </div>
+          {renderedHtml && selectedPatient && selectedRenderTemplate && (
+            <div className="space-y-3">
+              <div className="prose prose-sm max-w-none border rounded p-3 bg-white text-black max-h-72 overflow-y-auto" dangerouslySetInnerHTML={{ __html: sanitizeHtml(renderedHtml) }} />
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" className="gap-1" onClick={() => setSignOpen(true)}>
+                  <ShieldCheck className="w-4 h-4" /> E-sign
+                </Button>
+                <Button size="sm" variant="outline" className="gap-1" onClick={printRendered}>
+                  <Printer className="w-4 h-4" /> Print
+                </Button>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
         {filtered.map(tpl => (
@@ -162,6 +242,18 @@ export default function ConsentForms() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {selectedPatient && selectedRenderTemplate && renderedHtml && (
+        <ConsentSignDialog
+          open={signOpen}
+          onOpenChange={setSignOpen}
+          patientId={selectedPatient.id}
+          templateId={selectedRenderTemplate.id}
+          templateName={selectedRenderTemplate.name}
+          renderedHtml={renderedHtml}
+          defaultSignerName={selectedPatient.patient_name}
+          onSigned={() => toast.success('Signed consent is ready for verification and printing')}
+        />
+      )}
     </div>
   );
 }
