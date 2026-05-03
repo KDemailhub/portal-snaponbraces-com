@@ -34,17 +34,35 @@ export default function PatientPortalPublic() {
   const [photoNote, setPhotoNote] = useState('');
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState('');
-  const [lang, setLang] = useState<keyof typeof copy>('en');
+  const [lang, setLang] = useState<keyof typeof copy>(() => {
+    if (typeof window === 'undefined') return 'en';
+    const saved = window.localStorage.getItem('snapon_portal_lang');
+    return (saved === 'hi' || saved === 'gu' || saved === 'en') ? saved : 'en';
+  });
   const [installPrompt, setInstallPrompt] = useState<any>(null);
   const [submitting, setSubmitting] = useState(false);
+  const isIOS = typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isStandalone = typeof window !== 'undefined' &&
+    (window.matchMedia('(display-mode: standalone)').matches || (window.navigator as any).standalone === true);
 
   const t = copy[lang];
+
+  useEffect(() => {
+    try { window.localStorage.setItem('snapon_portal_lang', lang); } catch { /* ignore */ }
+  }, [lang]);
 
   useEffect(() => {
     const handler = (event: Event) => { event.preventDefault(); setInstallPrompt(event); };
     window.addEventListener('beforeinstallprompt', handler as EventListener);
     return () => window.removeEventListener('beforeinstallprompt', handler as EventListener);
   }, []);
+
+  const reloadPortal = async () => {
+    if (!token) return;
+    const { data: res } = await supabase.rpc('get_patient_portal', { _token: token });
+    const obj = res as any;
+    if (obj && !obj.error) setData(obj as PortalData);
+  };
 
   useEffect(() => {
     if (!photoFile) { setPhotoPreview(''); return; }
@@ -95,6 +113,7 @@ export default function PatientPortalPublic() {
       await submitAction('progress_photo', { photo_url: pub.publicUrl, note: photoNote.trim(), original_name: photoFile.name });
       setPhotoFile(null);
       setPhotoNote('');
+      await reloadPortal();
     } catch (err: any) {
       toast.error(err?.message || 'Upload failed');
     } finally { setSubmitting(false); }
@@ -124,7 +143,11 @@ export default function PatientPortalPublic() {
       <div className="max-w-lg mx-auto px-4 py-6 space-y-5">
         <header className="text-center space-y-3">
           <div className="flex justify-between items-center gap-2">
-            {installPrompt ? <Button size="sm" variant="outline" className="gap-1" onClick={() => installPrompt.prompt()}><Download className="h-4 w-4" />{t.install}</Button> : <span />}
+            {!isStandalone && installPrompt ? (
+              <Button size="sm" variant="outline" className="gap-1" onClick={() => installPrompt.prompt()}><Download className="h-4 w-4" />{t.install}</Button>
+            ) : !isStandalone && isIOS ? (
+              <Button asChild size="sm" variant="outline" className="gap-1"><a href="/install"><Download className="h-4 w-4" />{t.install}</a></Button>
+            ) : <span />}
             <Button size="sm" variant="ghost" className="gap-1" onClick={() => setLang(lang === 'en' ? 'hi' : lang === 'hi' ? 'gu' : 'en')}><Languages className="h-4 w-4" />{lang.toUpperCase()}</Button>
           </div>
           <p className="text-sm text-muted-foreground">{t.welcome}</p>
