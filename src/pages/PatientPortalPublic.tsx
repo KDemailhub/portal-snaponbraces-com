@@ -143,7 +143,11 @@ export default function PatientPortalPublic() {
       <div className="max-w-lg mx-auto px-4 py-6 space-y-5">
         <header className="text-center space-y-3">
           <div className="flex justify-between items-center gap-2">
-            {installPrompt ? <Button size="sm" variant="outline" className="gap-1" onClick={() => installPrompt.prompt()}><Download className="h-4 w-4" />{t.install}</Button> : <span />}
+            {!isStandalone && installPrompt ? (
+              <Button size="sm" variant="outline" className="gap-1" onClick={() => installPrompt.prompt()}><Download className="h-4 w-4" />{t.install}</Button>
+            ) : !isStandalone && isIOS ? (
+              <Button asChild size="sm" variant="outline" className="gap-1"><a href="/install"><Download className="h-4 w-4" />{t.install}</a></Button>
+            ) : <span />}
             <Button size="sm" variant="ghost" className="gap-1" onClick={() => setLang(lang === 'en' ? 'hi' : lang === 'hi' ? 'gu' : 'en')}><Languages className="h-4 w-4" />{lang.toUpperCase()}</Button>
           </div>
           <p className="text-sm text-muted-foreground">{t.welcome}</p>
