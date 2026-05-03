@@ -143,6 +143,50 @@ export default function AdminHealth() {
             ))}
           </div>
 
+          {wiring && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <AlertTriangle className="h-4 w-4 text-amber-600" />
+                  Wiring &amp; Email Queue
+                </CardTitle>
+                <CardDescription>
+                  Events firing without a notification template, and stuck email sends (last 7 days).
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-3 gap-3 text-center">
+                  <div className="rounded-md border p-3">
+                    <div className="text-2xl font-semibold">{wiring.pendingEmails}</div>
+                    <div className="text-xs text-muted-foreground">Pending</div>
+                  </div>
+                  <div className="rounded-md border p-3">
+                    <div className="text-2xl font-semibold text-amber-600">{wiring.stalePending}</div>
+                    <div className="text-xs text-muted-foreground">Stuck &gt; 30m</div>
+                  </div>
+                  <div className="rounded-md border p-3">
+                    <div className="text-2xl font-semibold text-destructive">{wiring.dlqEmails}</div>
+                    <div className="text-xs text-muted-foreground">Failed (DLQ)</div>
+                  </div>
+                </div>
+                <div>
+                  <div className="text-sm font-medium mb-2">
+                    Unmapped events ({wiring.unmappedEvents.length})
+                  </div>
+                  {wiring.unmappedEvents.length === 0 ? (
+                    <div className="text-sm text-muted-foreground">All event types have templates.</div>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5">
+                      {wiring.unmappedEvents.map((et) => (
+                        <Badge key={et} variant="outline" className="font-mono text-xs">{et}</Badge>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           <Card className="bg-muted/40">
             <CardContent className="pt-6 text-sm text-muted-foreground space-y-2">
               <p>
