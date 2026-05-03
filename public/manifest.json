@@ -1,17 +1,23 @@
 {
-  "name": "Snap-on Braces Clinical Portal",
+  "name": "Snap-on Braces — Clinical Portal",
   "short_name": "Snap-on",
   "description": "Snap-on Braces secure orthodontic case management portal",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#3B82F6",
   "orientation": "any",
+  "categories": ["medical", "productivity", "business"],
   "icons": [
-    {
-      "src": "/favicon.ico",
-      "sizes": "64x64",
-      "type": "image/x-icon"
-    }
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ],
+  "shortcuts": [
+    { "name": "Inbox", "short_name": "Inbox", "url": "/inbox", "description": "Open your work inbox" },
+    { "name": "New Case", "short_name": "New Case", "url": "/case-submission", "description": "Submit a new case" },
+    { "name": "Kanban", "short_name": "Kanban", "url": "/kanban", "description": "Open the case board" }
   ]
 }
