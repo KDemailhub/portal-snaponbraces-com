@@ -199,6 +199,22 @@ export default function VoiceClinicalCapture({ patientId, onExtracted }: Props) 
           </Button>
         )}
       </div>
+      {lastTranscript && (
+        <div className="mt-2 border-t border-border/50 pt-1.5">
+          <button
+            type="button"
+            className="text-[10px] text-muted-foreground hover:text-foreground underline-offset-2 hover:underline"
+            onClick={() => setShowTranscript((v) => !v)}
+          >
+            {showTranscript ? 'Hide transcript' : 'Show verbatim transcript'}
+          </button>
+          {showTranscript && (
+            <p className="mt-1 max-h-32 overflow-y-auto whitespace-pre-wrap text-[11px] leading-snug text-muted-foreground bg-background/60 rounded p-2 border border-border/40">
+              {lastTranscript}
+            </p>
+          )}
+        </div>
+      )}
     </Card>
   );
 }
