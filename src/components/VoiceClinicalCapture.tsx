@@ -48,6 +48,8 @@ export default function VoiceClinicalCapture({ patientId, onExtracted }: Props) 
   const [processing, setProcessing] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [lastSummary, setLastSummary] = useState<string | null>(null);
+  const [lastTranscript, setLastTranscript] = useState<string | null>(null);
+  const [showTranscript, setShowTranscript] = useState(false);
   const recorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const stream = useRef<MediaStream | null>(null);
@@ -142,7 +144,8 @@ export default function VoiceClinicalCapture({ patientId, onExtracted }: Props) 
       }
 
       setLastSummary(extracted.summary || `Saved ${savedIds.length} finding(s)`);
-      onExtracted?.(extracted, savedIds);
+      setLastTranscript(transcript);
+      onExtracted?.(extracted, savedIds, transcript);
       toast.success(
         `Voice captured · ${savedIds.length} finding(s) saved${extracted.procedures?.length ? ` · ${extracted.procedures.length} procedure(s) suggested` : ''}`,
         { icon: <Sparkles className="h-4 w-4" /> },
