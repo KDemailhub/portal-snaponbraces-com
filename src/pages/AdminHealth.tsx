@@ -2,9 +2,17 @@ import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle2, XCircle, RefreshCw, Loader2 } from "lucide-react";
+import { CheckCircle2, XCircle, RefreshCw, Loader2, AlertTriangle } from "lucide-react";
 import { format } from "date-fns";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
+import { supabase } from "@/integrations/supabase/client";
+
+type WiringReport = {
+  unmappedEvents: string[];
+  pendingEmails: number;
+  dlqEmails: number;
+  stalePending: number;
+};
 
 type Check = { name: string; ok: boolean; ms: number; detail?: string };
 type HealthResponse = {
