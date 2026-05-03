@@ -205,3 +205,35 @@
     page-break-after: avoid;
   }
 }
+
+/* ===== Mobile / PWA polish ===== */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    overscroll-behavior-y: none;
+    /* Respect iOS notch / home-indicator */
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+  /* Prevent iOS auto-zoom on input focus (must be >=16px) */
+  input, select, textarea {
+    font-size: 16px;
+  }
+  @media (min-width: 768px) {
+    input, select, textarea { font-size: inherit; }
+  }
+  /* 44px min touch target on small screens */
+  @media (max-width: 767px) {
+    button, [role="button"], a.btn, .tap-target {
+      min-height: 44px;
+    }
+  }
+  /* Safe-area helpers (use as utility classes) */
+  .pt-safe { padding-top: env(safe-area-inset-top); }
+  .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+  .pl-safe { padding-left: env(safe-area-inset-left); }
+  .pr-safe { padding-right: env(safe-area-inset-right); }
+}
