@@ -24,11 +24,21 @@ export interface ExtractedClinical {
   plan_name?: string;
   procedures?: ExtractedProcedure[];
   summary?: string;
+  soap?: { subjective?: string; objective?: string; assessment?: string; plan_text?: string };
+  tooth_chart?: { tooth: string; condition: string; surfaces?: string[]; note?: string }[];
+  aligner_reconciliation?: {
+    current_step?: number;
+    next_step?: number;
+    tracking?: 'on_track' | 'off_track' | 'behind' | 'ahead';
+    issues?: string[];
+    next_change_date?: string;
+  };
+  transcript_excerpt?: string;
 }
 
 interface Props {
   patientId: string;
-  onExtracted?: (data: ExtractedClinical, savedFindingIds: string[]) => void;
+  onExtracted?: (data: ExtractedClinical, savedFindingIds: string[], transcript: string) => void;
 }
 
 export default function VoiceClinicalCapture({ patientId, onExtracted }: Props) {
