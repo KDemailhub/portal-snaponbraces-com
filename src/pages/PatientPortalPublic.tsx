@@ -62,7 +62,7 @@ export default function PatientPortalPublic() {
     })();
   }, [token]);
 
-  const submitAction = async (action_type: 'appointment_request' | 'message', payload: Record<string, any>) => {
+  const submitAction = async (action_type: 'appointment_request' | 'message' | 'progress_photo', payload: Record<string, any>) => {
     if (!token) return;
     setSubmitting(true);
     const { data: res, error: e } = await supabase.rpc('submit_patient_portal_action', {
