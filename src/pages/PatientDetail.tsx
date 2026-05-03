@@ -1,5 +1,8 @@
 import BackButton from '@/components/BackButton';
 import { useEffect, useState, lazy, Suspense } from 'react';
+import PatientQRSticker from '@/components/PatientQRSticker';
+import { Dialog as QRDialog, DialogContent as QRDialogContent, DialogHeader as QRDialogHeader, DialogTitle as QRDialogTitle } from '@/components/ui/dialog';
+import { QrCode } from 'lucide-react';
 import { useRealtimePatient } from '@/hooks/useRealtimePatient';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatDate, formatDateTime } from '@/lib/utils';
@@ -739,6 +742,9 @@ export default function PatientDetail() {
                   toast.success('Patient link copied');
                 }}>
                   <Share2 className="w-3 h-3 mr-1" /> Patient Link
+                </Button>
+                <Button variant="outline" size="sm" title="Show printable QR sticker" onClick={() => setQrOpen(true)}>
+                  <QrCode className="w-3 h-3 mr-1" /> QR
                 </Button>
               </>
             }
