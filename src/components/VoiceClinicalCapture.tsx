@@ -24,11 +24,21 @@ export interface ExtractedClinical {
   plan_name?: string;
   procedures?: ExtractedProcedure[];
   summary?: string;
+  soap?: { subjective?: string; objective?: string; assessment?: string; plan_text?: string };
+  tooth_chart?: { tooth: string; condition: string; surfaces?: string[]; note?: string }[];
+  aligner_reconciliation?: {
+    current_step?: number;
+    next_step?: number;
+    tracking?: 'on_track' | 'off_track' | 'behind' | 'ahead';
+    issues?: string[];
+    next_change_date?: string;
+  };
+  transcript_excerpt?: string;
 }
 
 interface Props {
   patientId: string;
-  onExtracted?: (data: ExtractedClinical, savedFindingIds: string[]) => void;
+  onExtracted?: (data: ExtractedClinical, savedFindingIds: string[], transcript: string) => void;
 }
 
 export default function VoiceClinicalCapture({ patientId, onExtracted }: Props) {
@@ -38,6 +48,8 @@ export default function VoiceClinicalCapture({ patientId, onExtracted }: Props) 
   const [processing, setProcessing] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [lastSummary, setLastSummary] = useState<string | null>(null);
+  const [lastTranscript, setLastTranscript] = useState<string | null>(null);
+  const [showTranscript, setShowTranscript] = useState(false);
   const recorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const stream = useRef<MediaStream | null>(null);
@@ -132,7 +144,8 @@ export default function VoiceClinicalCapture({ patientId, onExtracted }: Props) 
       }
 
       setLastSummary(extracted.summary || `Saved ${savedIds.length} finding(s)`);
-      onExtracted?.(extracted, savedIds);
+      setLastTranscript(transcript);
+      onExtracted?.(extracted, savedIds, transcript);
       toast.success(
         `Voice captured · ${savedIds.length} finding(s) saved${extracted.procedures?.length ? ` · ${extracted.procedures.length} procedure(s) suggested` : ''}`,
         { icon: <Sparkles className="h-4 w-4" /> },
@@ -186,6 +199,22 @@ export default function VoiceClinicalCapture({ patientId, onExtracted }: Props) 
           </Button>
         )}
       </div>
+      {lastTranscript && (
+        <div className="mt-2 border-t border-border/50 pt-1.5">
+          <button
+            type="button"
+            className="text-[10px] text-muted-foreground hover:text-foreground underline-offset-2 hover:underline"
+            onClick={() => setShowTranscript((v) => !v)}
+          >
+            {showTranscript ? 'Hide transcript' : 'Show verbatim transcript'}
+          </button>
+          {showTranscript && (
+            <p className="mt-1 max-h-32 overflow-y-auto whitespace-pre-wrap text-[11px] leading-snug text-muted-foreground bg-background/60 rounded p-2 border border-border/40">
+              {lastTranscript}
+            </p>
+          )}
+        </div>
+      )}
     </Card>
   );
 }

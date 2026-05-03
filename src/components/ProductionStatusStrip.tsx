@@ -63,8 +63,8 @@ export default function ProductionStatusStrip({ planId }: { planId: string }) {
   if (loading || jobs.length === 0) return null;
 
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-dashed border-border/60 bg-muted/30 px-2 py-1.5">
-      <span className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+    <div className="mt-2 flex sm:flex-wrap items-center gap-2 rounded-md border border-dashed border-border/60 bg-muted/30 px-2 py-1.5 overflow-x-auto sm:overflow-visible snap-x [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+      <span className="shrink-0 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
         <Factory className="h-3 w-3" /> Production
       </span>
       {jobs.map((j) => {
@@ -74,7 +74,7 @@ export default function ProductionStatusStrip({ planId }: { planId: string }) {
           <button
             key={j.id}
             onClick={(e) => { e.stopPropagation(); navigate(`/production/job/${j.id}`); }}
-            className="group inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-background px-2 py-0.5 text-[11px] hover:border-primary/40 hover:bg-accent/50 transition-colors"
+            className="shrink-0 snap-start group inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-background px-2 py-0.5 text-[11px] hover:border-primary/40 hover:bg-accent/50 transition-colors"
             title="Open production job"
           >
             {j.display_id && <span className="font-mono text-muted-foreground">{j.display_id}</span>}

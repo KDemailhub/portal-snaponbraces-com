@@ -59,6 +59,30 @@ Return ONLY via the tool call.`;
                     required: ["description"],
                   },
                 },
+                soap: {
+                  type: "object",
+                  description: "SOAP note structured fields extracted from the dictation",
+                  properties: {
+                    subjective: { type: "string" },
+                    objective: { type: "string" },
+                    assessment: { type: "string" },
+                    plan_text: { type: "string" },
+                  },
+                },
+                tooth_chart: {
+                  type: "array",
+                  description: "Per-tooth findings in FDI notation, useful for auto-painting the chart",
+                  items: {
+                    type: "object",
+                    properties: {
+                      tooth: { type: "string", description: "FDI tooth number" },
+                      condition: { type: "string", description: "caries, missing, restored, mobility, etc" },
+                      surfaces: { type: "array", items: { type: "string", enum: ["M", "O", "D", "B", "L", "I"] } },
+                      note: { type: "string" },
+                    },
+                    required: ["tooth", "condition"],
+                  },
+                },
                 plan_name: { type: "string", description: "Suggested plan option name (e.g. 'Conservative', 'Restorative')" },
                 procedures: {
                   type: "array",
@@ -74,7 +98,19 @@ Return ONLY via the tool call.`;
                     required: ["procedure_name"],
                   },
                 },
+                aligner_reconciliation: {
+                  type: "object",
+                  description: "Aligner check-in / reconciliation details mentioned during the dictation",
+                  properties: {
+                    current_step: { type: "number" },
+                    next_step: { type: "number" },
+                    tracking: { type: "string", enum: ["on_track", "off_track", "behind", "ahead"] },
+                    issues: { type: "array", items: { type: "string" } },
+                    next_change_date: { type: "string", description: "ISO date YYYY-MM-DD" },
+                  },
+                },
                 summary: { type: "string", description: "One-line clinician summary" },
+                transcript_excerpt: { type: "string", description: "Verbatim short excerpt cited as evidence" },
               },
               additionalProperties: false,
             },
