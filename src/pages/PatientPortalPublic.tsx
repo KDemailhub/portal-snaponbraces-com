@@ -113,6 +113,7 @@ export default function PatientPortalPublic() {
       await submitAction('progress_photo', { photo_url: pub.publicUrl, note: photoNote.trim(), original_name: photoFile.name });
       setPhotoFile(null);
       setPhotoNote('');
+      await reloadPortal();
     } catch (err: any) {
       toast.error(err?.message || 'Upload failed');
     } finally { setSubmitting(false); }
