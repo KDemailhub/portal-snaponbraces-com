@@ -6,7 +6,7 @@ import { QrCode } from 'lucide-react';
 import { useRealtimePatient } from '@/hooks/useRealtimePatient';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatDate, formatDateTime } from '@/lib/utils';
-import { SHARE_BASE_URL, getInAppShareUrl } from '@/lib/share-utils';
+import { SHARE_BASE_URL, getInAppShareUrl, getPublicUrl } from '@/lib/share-utils';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
@@ -738,7 +738,7 @@ export default function PatientDetail() {
                   <ExternalLink className="w-3 h-3 mr-1" /> View Journey
                 </Button>
                 <Button variant="outline" size="sm" title="Copy patient companion link" onClick={() => {
-                  const url = `${window.location.origin}/p/${patient.share_token}`;
+                  const url = getPublicUrl(`/p/${patient.share_token}`);
                   navigator.clipboard.writeText(url);
                   toast.success('Patient link copied');
                 }}>
@@ -1694,6 +1694,7 @@ export default function PatientDetail() {
               patientId={id!}
               patientName={patientName || patient?.patient_name}
               patientIdLabel={patientIdLabel}
+              shareToken={patient?.share_token}
             />
             <p className="text-xs text-muted-foreground text-center">
               Print and stick on the patient folder. Scan with the in-app QR button to open this case instantly.

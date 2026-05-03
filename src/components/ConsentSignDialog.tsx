@@ -113,7 +113,7 @@ export default function ConsentSignDialog({
     toast.success('Consent signed and verified.');
   };
 
-  const verifyUrl = signedId ? `${window.location.origin}/v/${signedId}` : '';
+  const verifyUrl = signedId ? `${(typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) ? window.location.origin : 'https://portal.snaponbraces.in'}/v/${signedId}` : '';
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) reset(); onOpenChange(v); }}>
