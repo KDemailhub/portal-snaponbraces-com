@@ -1694,6 +1694,7 @@ export default function PatientDetail() {
               patientId={id!}
               patientName={patientName || patient?.patient_name}
               patientIdLabel={patientIdLabel}
+              shareToken={patient?.share_token}
             />
             <p className="text-xs text-muted-foreground text-center">
               Print and stick on the patient folder. Scan with the in-app QR button to open this case instantly.
