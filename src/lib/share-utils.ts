@@ -5,9 +5,30 @@
 
 export const SHARE_BASE_URL = 'https://portal.snaponbraces.in';
 
+/**
+ * Returns the public-facing base URL for any link given to a patient or
+ * external recipient. Uses the production custom domain everywhere except
+ * when running on localhost (developer machine), so QR stickers, share
+ * dialogs, and notification emails never expose `*.lovableproject.com` /
+ * `*.lovable.app` URLs (which would force the recipient through the editor's
+ * "Request access" screen).
+ */
+export function getPublicBaseUrl(): string {
+  if (typeof window === 'undefined') return SHARE_BASE_URL;
+  const host = window.location.hostname;
+  if (host === 'localhost' || host === '127.0.0.1') return window.location.origin;
+  return SHARE_BASE_URL;
+}
+
 /** For clipboard copy operations — always uses the production domain */
 export function getShareUrl(path: string, token: string): string {
   return `${SHARE_BASE_URL}/${path}/${token}`;
+}
+
+/** Build a full public URL (custom domain) for any in-app path. */
+export function getPublicUrl(path: string): string {
+  const clean = path.startsWith('/') ? path : `/${path}`;
+  return `${getPublicBaseUrl()}${clean}`;
 }
 
 /** For in-app navigation — uses current origin so it works in preview too */
