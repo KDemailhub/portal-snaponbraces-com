@@ -27,17 +27,24 @@ export default function PatientContextStrip({
   const go = (tab: string) => navigate(`/patient/${patientId}?tab=${tab}`);
 
   return (
-    <div className={cn('flex flex-wrap items-center gap-1.5 mb-3 pb-2 border-b border-border/50', className)}>
-      <Badge variant="outline" className="cursor-pointer gap-1 hover:bg-accent" onClick={() => go('overview')}>
+    <div
+      className={cn(
+        'flex items-center gap-1.5 mb-3 pb-2 border-b border-border/50',
+        'overflow-x-auto sm:flex-wrap sm:overflow-visible',
+        '[scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden snap-x',
+        className,
+      )}
+    >
+      <Badge variant="outline" className="shrink-0 snap-start cursor-pointer gap-1 hover:bg-accent" onClick={() => go('overview')}>
         <User className="h-3 w-3" /> {patientName}
       </Badge>
       {phaseName && (
-        <Badge variant="outline" className="cursor-pointer gap-1 hover:bg-accent" onClick={() => go('workbench')}>
+        <Badge variant="outline" className="shrink-0 snap-start cursor-pointer gap-1 hover:bg-accent" onClick={() => go('workbench')}>
           <Layers className="h-3 w-3" /> {phaseName}
         </Badge>
       )}
       {planName && (
-        <Badge variant="outline" className="cursor-pointer gap-1 hover:bg-accent" onClick={() => go('workbench')}>
+        <Badge variant="outline" className="shrink-0 snap-start cursor-pointer gap-1 hover:bg-accent" onClick={() => go('workbench')}>
           <FileText className="h-3 w-3" /> {planName}
         </Badge>
       )}
