@@ -25,7 +25,7 @@ interface ConsentTemplate {
   created_at: string;
 }
 
-interface PatientOption { id: string; patient_name: string; doctor_name: string | null; patient_age: string | null; email: string | null }
+interface PatientOption { id: string; patient_name: string; doctor_name: string | null; patient_age: string | null }
 
 const CATEGORIES = ['general', 'surgical', 'orthodontic', 'implant', 'pediatric', 'anesthesia'];
 
@@ -53,7 +53,7 @@ export default function ConsentForms() {
   };
 
   const loadPatients = async () => {
-    const { data } = await supabase.from('patients').select('id, patient_name, doctor_name, patient_age, email').is('archived_at', null).order('created_at', { ascending: false }).limit(250);
+    const { data } = await supabase.from('patients').select('id, patient_name, doctor_name, patient_age').is('archived_at', null).order('created_at', { ascending: false }).limit(250);
     setPatients((data || []) as PatientOption[]);
   };
 
