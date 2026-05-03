@@ -733,6 +733,13 @@ export default function PatientDetail() {
                 <Button variant="outline" size="sm" onClick={() => navigate(getInAppShareUrl('journey', patient.share_token!))}>
                   <ExternalLink className="w-3 h-3 mr-1" /> View Journey
                 </Button>
+                <Button variant="outline" size="sm" title="Copy patient companion link" onClick={() => {
+                  const url = `${window.location.origin}/p/${patient.share_token}`;
+                  navigator.clipboard.writeText(url);
+                  toast.success('Patient link copied');
+                }}>
+                  <Share2 className="w-3 h-3 mr-1" /> Patient Link
+                </Button>
               </>
             }
           </div>
