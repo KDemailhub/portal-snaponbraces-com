@@ -92,6 +92,8 @@ const Tools = lazy(() => import("./pages/Tools"));
 const ToolViewer = lazy(() => import("./pages/ToolViewer"));
 const AdminAutomation = lazy(() => import("./pages/AdminAutomation"));
 const AdminHealth = lazy(() => import("./pages/AdminHealth"));
+const AdminPermissionsMatrix = lazy(() => import("./pages/AdminPermissionsMatrix"));
+const PublicConsentVerify = lazy(() => import("./pages/PublicConsentVerify"));
 
 // Single shared QueryClient with sensible defaults: dedupe identical requests,
 // keep data fresh for 30s, retain in cache for 5 min, no aggressive refetching.
@@ -442,6 +444,7 @@ const App = () => (
                       <Route path="admin/tools" element={<ProtectedRoute requireAdmin><ToolsLibrary /></ProtectedRoute>} />
                       <Route path="admin/automation" element={<ProtectedRoute requireAdmin><AdminAutomation /></ProtectedRoute>} />
                       <Route path="admin/health" element={<ProtectedRoute requireAdmin><AdminHealth /></ProtectedRoute>} />
+                      <Route path="admin/permissions-matrix" element={<ProtectedRoute requireAdmin><AdminPermissionsMatrix /></ProtectedRoute>} />
                       <Route path="tools" element={<ProtectedRoute><Tools /></ProtectedRoute>} />
                       <Route path="tools/:slug" element={<ProtectedRoute><ToolViewer /></ProtectedRoute>} />
                       <Route path="analytics" element={
@@ -461,6 +464,7 @@ const App = () => (
                     <Route path="/report/:token" element={<ReportView />} />
                     <Route path="/journey/:token" element={<JourneyView />} />
                     <Route path="/phase/:token" element={<JourneyView shareType="phase" />} />
+                    <Route path="/v/:id" element={<PublicConsentVerify />} />
                     <Route path="/kiosk" element={<ProtectedRoute allowedRoles={['admin', 'receptionist', 'coordinator']}><KioskCheckIn /></ProtectedRoute>} />
                     <Route path="*" element={<NotFound />} />
                   </Routes>
