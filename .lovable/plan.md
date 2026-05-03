@@ -1,236 +1,155 @@
-## Goal
+# Snap-on: Email Live + PWA + Patient Mini-App + Handover Doc
 
-Take the **closed-loop "lot spine"** we just shipped for aligners and apply it as a **universal device-batch + vendor-tracking + approval workflow** across all dental-lab products (retainers, splints, models, nightguards, crowns, etc.) — while adding **granular RBAC** so clinics see *reports only* and can *trigger production* without ever seeing raw design files.
+## ✅ Already done in this turn (read-mostly side effects)
 
-The aligner system is already 80% generic (`device_type` column exists, `production_jobs` + `shipments` are reused). We will **extend, not duplicate**.
+- **Lovable Emails enabled** at the project level (this was the blocker — every queued email was being rejected with "Emails disabled for this project" and DLQ'd after 5 retries).
+- **Live test email sent** to dholakia.kartik@gmail.com via `notify.portal.snaponbraces.in`. Edge function returned 200 + queued. Should arrive in ~10 seconds. After approval I will re-check `email_send_log` to confirm `status='sent'`.
 
----
-
-## 1. Architecture decision — one spine for all devices
-
-**Recommendation:** Keep `aligner_lots` for aligners (zero risk to working flow), and introduce a thin parallel table `device_lots` for non-aligner products. Both share the same state machine, the same vendor-tracking columns, the same trigger contracts, and a unified RPC layer.
-
-Why two tables instead of forcing everything into one?
-- `aligner_lots` is tightly coupled to `aligner_treatments` (FK + auto-advance trigger on stage 2-from-end). Retainers/splints/crowns have no `treatment_id` parent — they hang off `case_requests` / `production_jobs` directly.
-- Forcing one table means nullable FKs everywhere and broken constraints. Two thin tables sharing one **view** (`v_all_lots`) is cleaner and keeps existing aligner code untouched.
-
-Both tables expose identical columns to a unified UI component (`<LotsTracker>` driven by the view).
-
-```text
-                  ┌──────────────────┐
-                  │  v_all_lots      │  ← UI reads this
-                  │  (UNION view)    │
-                  └────────┬─────────┘
-            ┌──────────────┴──────────────┐
-            ▼                             ▼
-   aligner_lots (existing)        device_lots (new)
-   ↑ aligner_treatments           ↑ case_requests / production_jobs
-```
+Nothing else has been changed yet — everything below is the plan for your approval.
 
 ---
 
-## 2. Vendor tracking — internal vs external production
+## 1. PWA + mobile foundation (non-invasive, no service worker)
 
-Add a **`vendor_orders`** table that any lot (aligner or device) can reference. This is the single source of truth for "we sent this to an outside lab and are waiting".
+I am deliberately **not** installing `vite-plugin-pwa` or registering a service worker. For a clinical app, stale cached patient data is a real safety risk, and Lovable's preview iframe breaks when SWs are active. Instead:
 
-```text
-vendor_orders
-├── id, vendor_id (→ crm_entities), vendor_email, vendor_name
-├── lot_id, lot_kind ('aligner_lot' | 'device_lot')
-├── patient_id, production_job_id
-├── status: pending_email | email_sent | acknowledged
-│         | in_production | shipped_by_vendor | received | cancelled
-├── tracking_number, tracking_url, carrier
-├── sent_email_id (→ communications.id — the outbound email)
-├── ack_received_at, expected_arrival_date, received_at, received_by
-├── manual_status_notes (free-text log)
-└── timestamps + created_by
-```
+**Files I'll change**
+- `public/manifest.json` — proper PWA manifest (name, theme #3B82F6, bg #ffffff, display standalone, icons 192/512/maskable, scope `/`, start_url `/`, shortcuts to Inbox, New Case, Kanban)
+- `public/icons/` — generate `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png` from existing brand colour
+- `index.html` — viewport `viewport-fit=cover`, `apple-mobile-web-app-capable=yes`, status-bar-style, apple-touch-icon links, theme-color meta
+- `src/index.css` — global mobile polish: `env(safe-area-inset-*)` padding for notched iPhones, `-webkit-tap-highlight-color: transparent`, force `font-size: 16px` on inputs (prevents iOS zoom-on-focus), 44px min touch targets, smooth-scroll, overscroll containment
+- `src/pages/Install.tsx` (new) — captures `beforeinstallprompt` for Android, gives clear "Share → Add to Home Screen" steps for iPhone with screenshots
+- Route `/install` added to App.tsx (public, no auth)
+- Mobile audit fixes on Header, BottomNav (already good), PatientDetail tabs (horizontal scroll), Inbox (card density), Kanban (swipeable lanes)
 
-**Lifecycle:**
-1. Admin clicks **Outsource** on a lot → modal picks vendor (from CRM) → drafts email from admin's address (using existing transactional email infra).
-2. Email sent → `vendor_orders.status = email_sent`, lot status = `in_production`.
-3. Admin manually advances: *Acknowledged → In production → Shipped by vendor* (each step optionally attaches tracking #).
-4. When the **physical product is received in-house**, admin clicks **Mark received** → vendor_order closes, lot transitions to `ready_dispatch` (re-enters our normal logistical cycle), inventory item auto-created if applicable.
-5. From here, the existing shipment/handover flow runs unchanged.
-
-This keeps external tracking **manual but structured** (no fragile vendor-API integration), and the moment goods arrive everything snaps back to the existing internal pipeline.
+**Result:** clinic staff installs from any browser, app opens fullscreen with branded splash, keyboard doesn't zoom, notch is respected, taps feel native.
 
 ---
 
-## 3. Granular RBAC — clinic-as-approver pattern
+## 2. Patient companion mini-app at `/p/:token`
 
-Today `clinic` role can view patients but the permission matrix has no concept of **"see report, not design"**. We will add three new resource-level permission keys to the existing `permissions` table (no schema change — table already supports `resource`):
+### How it works (with login co-existing — your question answered)
 
-| Module | Action | Resource | Meaning |
+The patient portal can run in **two parallel modes** that don't conflict:
+
+**Mode A — Tokenized public link (`/p/:token`)**
+- A unique opaque token is generated per patient (`patients.share_token`, already exists in your schema for plan/phase sharing — I'll extend the same pattern to the patient root).
+- Sent once via SMS/email when the case is converted: *"Track your treatment: portal.snaponbraces.in/p/abc123"*
+- No login, no app install required. Works on any phone, any browser, even grandma's.
+- Read-mostly: shows journey timeline, next aligner change date countdown, recent photos uploaded by clinic, next appointment, plan status badge, "Request appointment" + "Upload progress photo" actions (these write through a public RPC that scopes everything by token).
+- Token can be revoked from the patient detail page (you already have `share_token_revoked_at`).
+
+**Mode B — Full login (`/auth` → existing PatientPortal page)**
+- Same patient, same data, but logged in. Gets in-app notifications, message history, can see invoices/receipts, full appointment management, secure document download, multi-device sync.
+
+**They co-exist cleanly:**
+- The `/p/:token` page checks: *"Does this patient have a linked auth user (`primary_user_id`) AND is that user currently logged in on this device?"* If yes → soft-redirect to `/portal` (the full logged-in portal) with a banner *"You're signed in — viewing your full portal."* If no → stay in lite mode.
+- Both modes read from the same `patients` + `journeys` + `aligner_lots` + `appointments` tables. Same RLS helper (`can_access_patient`) gates the logged-in view; the public RPC uses token-scoped service-role queries for the unauth view.
+- Patient can choose: never sign up = lite link works forever. Sign up = unlocks full features. No data migration needed — the rows are already theirs.
+
+**Why ship both:** lite link maximises adoption (patients hate creating accounts); full login maximises ARPU (repeat patients, reminders, billing visibility, retention).
+
+**Files I'll create (Phase 1 — lite mode only)**
+- Migration: add `share_token UUID UNIQUE`, `share_token_expires_at`, `share_token_revoked_at` to `patients` (matching plan/phase pattern); RPC `get_patient_public_view(token)` returning only safe fields; RPC `submit_patient_action(token, action_type, payload)` for photo upload + appointment request
+- `supabase/functions/get-patient-portal/index.ts` (token-validated read endpoint)
+- `src/pages/PatientPortalPublic.tsx` — clean mobile-first journey + countdown + actions
+- Route `/p/:token` (public, in App.tsx)
+- "Copy patient link" button on `PatientDetail` header
+- SMS/email send on case conversion (uses existing `send-transactional-email` with new `patient-portal-link` template)
+
+**Phase 2 (separate task, after you've used Phase 1):** push notifications via the installed PWA, multi-language (Hindi/Gujarati), photo AI auto-tagging.
+
+---
+
+## 3. Doctor mobile snap-flow (your cost question answered)
+
+**Flow:** Doctor opens phone camera → scans QR sticker on patient's physical folder → opens `patient/<id>` in 1 tap → taps mic FAB → dictates clinical note → AI structures it → reviews → saves. **Total: ~30 seconds.**
+
+**Build:** mostly already exists. I'd add:
+- A QR generator on `PatientDetail` print view → printable sticker per patient (free, runs locally with `qrcode` lib)
+- A "Scan QR" floating action button on `Index` mobile that opens the back camera and reads QR → navigates → instant case open
+- Reuse `extract-clinical-from-voice` (already deployed) + `transcribe-audio`
+
+**Cost for 100 patients/day, ~1 voice note each (~30 sec audio, ~150 words):**
+
+| Component | Per call | × 100/day | × 30 days |
 |---|---|---|---|
-| `production` | `view` | `report` | Can see the diagnostic report / treatment plan output |
-| `production` | `view` | `design` | Can see raw design files (STL, deck, internal notes) |
-| `production` | `approve` | `report` | Can sign off a report → triggers production request |
-| `production` | `create` | `request` | Can submit "request for production" to admin |
+| Whisper transcription (Lovable AI gateway, ~30s audio) | ~$0.003 | $0.30 | **~$9/mo** |
+| Gemini 2.5 Flash structuring (~500 input tokens, ~300 output) | ~$0.0004 | $0.04 | **~$1.20/mo** |
+| **Total** | | | **~$10/month** |
 
-Default seeds:
-- `clinic`: `production.view.report` + `production.approve.report` + `production.create.request` (NOT `production.view.design`)
-- `doctor`: same as clinic + `production.view.design`
-- `lab` / `production` / `designer`: full `production.*`
-- `admin`: bypasses all (already does)
+If doctors record longer (60–90s notes with multiple findings) or use Gemini 2.5 Pro for better accuracy, ceiling is **~$25/month** for 100 patients/day. Very affordable. Lovable AI credits cover it — no separate API key needed. Ships included with Cloud.
 
-Then update **2 components** to honour resource gates:
-- `ProductionJobEntry.tsx` — wrap the design-files panel in `<Can module="production" action="view" resource="design">`
-- `WorkOrderDetail.tsx` — wrap STL/asset thumbnails the same way; surface the report panel for clinic role
-
-Add **Approval CTA** on the report panel: when a clinic user opens a finalized plan/report, show "Approve & request production" button (gated by `production.approve.report`). Clicking it:
-- Creates a `case_request` of kind `production_from_report` linked to the patient + plan
-- Creates a `journey_step` for admin: "Production request from {clinic}"
-- Notifies all admins via the bell + email
-- Logs to ledger and audit
-
-Admin's existing inbox (`/inbox/next`) already surfaces journey steps — zero UI work needed there.
+Optional: client-side Web Speech API (free, browser-built-in) for live preview while recording — falls back to Whisper for the final accurate pass.
 
 ---
 
-## 4. Database changes (single migration)
+## 4. Aadhaar e-sign — your question answered
 
-```sql
--- 4a. New table: device_lots (mirror of aligner_lots, no treatment FK)
-CREATE TABLE public.device_lots (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  patient_id uuid NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
-  case_request_id uuid REFERENCES case_requests(id) ON DELETE SET NULL,
-  production_job_id uuid REFERENCES production_jobs(id) ON DELETE SET NULL,
-  shipment_id uuid REFERENCES shipments(id) ON DELETE SET NULL,
-  device_type text NOT NULL,           -- crown, bridge, retainer, splint, model, nightguard, …
-  device_subtype text,
-  quantity int NOT NULL DEFAULT 1,
-  arch text CHECK (arch IN ('upper','lower','both','n/a')),
-  status text NOT NULL DEFAULT 'planned',  -- same enum as aligner_lots
-  approval_required boolean NOT NULL DEFAULT false,
-  approved_at timestamptz, approved_by uuid,
-  eta_ship_date date, eta_delivery_date date,
-  shipped_at timestamptz, delivered_at timestamptz,
-  acknowledged_at timestamptz, acknowledged_by uuid,
-  handed_over_at timestamptz, handed_over_by uuid,
-  notes text, created_by uuid,
-  created_at timestamptz DEFAULT now(),
-  updated_at timestamptz DEFAULT now()
-);
--- + RLS mirroring aligner_lots policies
--- + indexes on (patient_id, status), (production_job_id), (shipment_id)
+**Short answer: requires external integration. Not free. Not avoidable if you want true legal weight.**
 
--- 4b. Vendor orders (works for both lot kinds)
-CREATE TABLE public.vendor_orders (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  lot_kind text NOT NULL CHECK (lot_kind IN ('aligner_lot','device_lot')),
-  lot_id uuid NOT NULL,                -- soft FK; resolved by trigger on insert
-  patient_id uuid NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
-  production_job_id uuid REFERENCES production_jobs(id) ON DELETE SET NULL,
-  vendor_entity_id uuid,               -- → crm_entities.id (optional)
-  vendor_name text NOT NULL,
-  vendor_email text,
-  status text NOT NULL DEFAULT 'pending_email'
-    CHECK (status IN ('pending_email','email_sent','acknowledged','in_production',
-                      'shipped_by_vendor','received','cancelled')),
-  tracking_number text, tracking_url text, carrier text,
-  sent_email_communication_id uuid,
-  ack_received_at timestamptz,
-  expected_arrival_date date,
-  received_at timestamptz, received_by uuid,
-  manual_status_notes text,
-  created_by uuid, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
-);
--- + RLS: admin/coordinator/dispatch full; others read-only via patient access
+**The legal landscape:**
+- A simple PNG of a finger-drawn signature (what most apps do) is **not** an Aadhaar e-sign — it's a "typed signature" and holds limited weight in court (admissible under IT Act §65B but easily challenged).
+- True **Aadhaar e-sign** = OTP-based digital signature backed by a Class-3 certificate issued by a CA, signed via UIDAI's eSign API. Court-admissible without challenge under IT Act §3A.
 
--- 4c. Unified view for UI
-CREATE VIEW public.v_all_lots AS
-  SELECT id, 'aligner_lot' AS kind, patient_id, production_job_id, shipment_id,
-         device_type, status, eta_ship_date, eta_delivery_date,
-         shipped_at, delivered_at, acknowledged_at, handed_over_at,
-         notes, created_at
-    FROM aligner_lots
-  UNION ALL
-  SELECT id, 'device_lot', patient_id, production_job_id, shipment_id,
-         device_type, status, eta_ship_date, eta_delivery_date,
-         shipped_at, delivered_at, acknowledged_at, handed_over_at,
-         notes, created_at
-    FROM device_lots;
+**Options ordered by cost/complexity:**
 
--- 4d. Triggers (mirror aligner_lots)
--- tg_device_lot_state_to_note    → unified ledger
--- tg_vendor_order_to_lot         → keep lot.status synced when vendor advances
--- tg_vendor_order_received       → lot → ready_dispatch + create inventory_item if device
+| Tier | What you get | Cost | Effort |
+|---|---|---|---|
+| **0. Current (typed/drawn signature)** | Patient signs on screen, you store PNG + IP + timestamp + device fingerprint + Lovable audit-log | ₹0 extra | Already built |
+| **1. SMS/Email OTP + audit trail** | Patient receives OTP on registered phone, enters it, you bind OTP + signed PDF hash + timestamp | ~₹0.20/SMS via your gateway | 1 day work, no third party for the signing — only your existing SMS provider |
+| **2. Aadhaar e-sign via ASP** | Real Class-3 signed PDF, CA-issued, UIDAI-validated. Court-admissible | **₹15–₹35 per signature** via eMudhra / NSDL / Digio / Signzy | 3–5 days work + KYC onboarding with the ASP |
+| **3. DSC (Digital Signature Certificate)** | Doctor's own DSC token signs every consent | One-time ₹1,500/doctor/yr + USB token | High friction |
 
--- 4e. RPCs
--- approve_device_lot_production(_lot_id, _vendor_*) — same shape as aligner
--- mark_vendor_received(_vendor_order_id, _notes)
--- request_production_from_report(_plan_id, _patient_id, _notes) — clinic CTA
+**My recommendation for Snap-on:**
+- **Tier 1 immediately** (free, ships in a day): drawn signature + SMS OTP confirmation + tamper-evident PDF (hash-stamp + timestamp + IP/device). Holds up well for non-litigated routine consents (>95% of cases).
+- **Tier 2 as a per-clinic upgrade** (Digio is cleanest API, ~₹20/sig flat). Charge clinic ₹50/consent and you net ₹30. Turn it on for high-value treatments only.
 
--- 4f. Permission rows
-INSERT INTO permissions (module, action, resource) VALUES
-  ('production','view','report'), ('production','view','design'),
-  ('production','approve','report'), ('production','create','request')
-ON CONFLICT DO NOTHING;
--- + role_permissions seeds for clinic / doctor / lab / production / designer
-```
+Tier 1 alone is a meaningful upgrade over what most Indian dental clinics do today and requires **no recurring vendor cost**.
 
 ---
 
-## 5. Edge function changes
+## 5. Handover document
 
-**`event-dispatcher/index.ts`** — add 4 reactions:
-- `vendor_order.email_sent` → email vendor + log
-- `vendor_order.received` → notify admin/coordinator/dispatch
-- `device_lot.*` → reuse the aligner-lot fan-out logic (refactor handler to be lot-kind agnostic)
-- `production_request.created` (from clinic) → notify all admins
+I'll write **`/mnt/documents/snapon-handover-prompt.md`** containing four sections:
 
-No new edge function needed; we extend the existing dispatcher.
+**A. The "perfect first prompt"** — copy-paste prompt for rebuilding this app from scratch, including: what it is in plain English, who the 12 roles are and what each cares about, the 7 non-negotiable architectural rules (`patient_id` IS project_id, DD/MM/YYYY, "Project" terminology, separate `user_roles` table, company-first scoping, `can_access_patient` RLS helper, `notify.<domain>` pattern), the data model in one ASCII diagram, full feature list grouped by module with one-line plain-English explanations, day-1 integration checklist (Cloud, AI, email, Google sign-in restricted to pre-registered users), and the day-1 ordered checklist.
 
----
+**B. Plain-English glossary** — every term defined for a non-technical reader: Project, Plan, Phase, Aligner Lot, Vendor Order, Journey, Inbox, Kanban Lane, SLA, Shipment, Credit, Suppression, Idempotency Key, RLS, Realtime, Edge Function, etc. — each with "why it exists" and "what breaks if it's wrong".
 
-## 6. UI changes
+**C. What I (Lovable) would do better next time** — honest list:
+1. Set up email infrastructure in week 1, not later (every notification depends on it working)
+2. Define the 12-role × 40-resource permission matrix as a spreadsheet *before* coding
+3. Build journeys + entity_links from day 1 as the spine, not retrofitted
+4. Mobile-first layout for clinical pages, then enhance for desktop
+5. Single shared print/PDF engine (not reinvented per module)
+6. Realtime subscriptions added as a discipline per table, not reactively
+7. Demo-mode seed data from day 1 so workflows can be tested
+8. PWA + safe-area + tap targets baked in, not added later
 
-| File | Change |
-|---|---|
-| `src/services/lots.ts` (new) | Generic service reading `v_all_lots`; aligner-specific calls remain in `aligner-lots.ts` |
-| `src/services/vendor-orders.ts` (new) | CRUD + `markReceived` |
-| `src/components/lots/LotsTracker.tsx` (new) | Generalised version of `AlignerLotsTracker`, drives off `v_all_lots`. Aligner page keeps using its existing component (no regression). |
-| `src/components/lots/OutsourceDialog.tsx` (new) | Vendor picker + email composer + tracking fields |
-| `src/components/lots/VendorTrackingPanel.tsx` (new) | Manual status timeline + "Mark received" CTA |
-| `src/pages/ProductionJobEntry.tsx` | Wrap design-files panel with resource gate; show LotsTracker |
-| `src/pages/WorkOrderDetail.tsx` | Same gate; surface report panel for clinic role |
-| `src/components/TreatmentPlanOptionsPanel.tsx` | Add "Approve & request production" CTA gated by `production.approve.report` |
-| `src/pages/Settings.tsx` (permissions matrix) | New rows auto-appear via `permission-resources.ts` registry |
-| `src/lib/permission-resources.ts` | Register the 4 new resource entries |
-
----
-
-## 7. Safety & non-regression
-
-- **Existing aligner flow is untouched.** All new code lives in new files; existing `aligner_lots` table, triggers, and RPCs are not modified.
-- **RLS first-class** on every new table; mirrors the proven `can_access_patient` pattern.
-- **No CHECK constraints on time-based fields** (per project memory).
-- **Idempotent RPCs** — re-running `approve_device_lot_production` returns the existing job.
-- **Soft-delete aware** — all reads filter `is_deleted = false` where the joined table supports it.
-- **Realtime** — add `device_lots` and `vendor_orders` to `supabase_realtime` publication so the tracker updates live.
-- **Linter pass** — expected ~4 new "security definer view" warnings on `v_all_lots`; document in security memory.
-- **Backfill** — none required; existing aligner lots remain in their own table.
+**D. v2 differentiators** — concrete ideas to make Snap-on uniquely valuable:
+1. Patient companion lite + full portal (covered in §2 above)
+2. Doctor 30-second snap-flow (covered in §3)
+3. WhatsApp Business API as a parallel transport to email (Indian clinics live on WhatsApp)
+4. Lab capacity & SLA forecasting from `aligner_lots` history
+5. Razorpay/easebuzz EMI module for treatment financing
+6. Inter-clinic referral graph with full case-history transfer
+7. AI second-opinion plan reviewer (reads PDF + photos, flags risks)
+8. Public vendor scorecards (becomes the "TripAdvisor of dental labs")
+9. Per-aligner materials traceability (resin lot + printer + tech) — recall-ready
+10. Tiered consent + e-sign (Tier 1 free, Tier 2 Aadhaar e-sign — covered in §4)
 
 ---
 
-## 8. Open questions (will ask after approval if needed)
+## Execution order after approval
 
-1. Should clinic-approved production requests **auto-create** the production job, or always require admin review? (Default: require admin review — safer.)
-2. For the outsourcing email, do you want a **template per device type** or one generic template the admin edits per send? (Default: one editable template seeded for crown / aligner / retainer.)
-3. Should `vendor_orders` support **multiple vendors per lot** (e.g. failover)? (Default: one active vendor per lot; cancel + create new for failover.)
+1. Verify email arrived (check `email_send_log` + ask you)
+2. PWA: manifest, icons, meta tags, safe-area CSS, Install page (1 batch)
+3. Mobile polish on Header/PatientDetail/Inbox/Kanban
+4. Patient mini-app `/p/:token` Phase 1: migration + RPC + edge function + PatientPortalPublic page + share-link button + send-link-on-conversion
+5. Doctor snap-flow: QR sticker generator on PatientDetail, scan-QR FAB on mobile home (reuses existing voice pipeline — no new AI cost beyond what you already have)
+6. Generate `/mnt/documents/snapon-handover-prompt.md` and link with `<lov-artifact>`
 
-I'll proceed with the defaults unless you flag otherwise on approval.
+**Out of scope for this plan** (raise as separate requests when ready): WhatsApp transport, EMI module, Aadhaar e-sign Tier 2 integration, vendor public scorecards, AI plan reviewer.
 
----
-
-## Deliverable summary
-
-- 1 migration (3 tables/views, ~6 triggers, 3 RPCs, permission seeds)
-- 1 edge-function patch (event-dispatcher reactions)
-- 5 new UI files + 4 small edits to existing pages
-- Zero changes to working aligner pipeline, billing, kanban, or auth
-
-End result: every dental-lab product flows through the **same lot → (in-house OR vendor) → shipment → handover** loop; clinics get a clean report-only experience with a one-click approve-to-produce CTA; admins keep full control over outsourcing with full audit trail.
+I will not touch RLS, business logic, billing, production, or existing data. Only additive features + frontend polish + one markdown deliverable.

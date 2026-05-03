@@ -2226,6 +2226,47 @@ export type Database = {
         }
         Relationships: []
       }
+      patient_portal_actions: {
+        Row: {
+          action_type: string
+          created_at: string
+          id: string
+          patient_id: string
+          payload: Json
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+        }
+        Insert: {
+          action_type: string
+          created_at?: string
+          id?: string
+          patient_id: string
+          payload?: Json
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+        }
+        Update: {
+          action_type?: string
+          created_at?: string
+          id?: string
+          patient_id?: string
+          payload?: Json
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "patient_portal_actions_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       patients: {
         Row: {
           archived_at: string | null
@@ -4009,6 +4050,7 @@ export type Database = {
           title: string
         }[]
       }
+      get_patient_portal: { Args: { _token: string }; Returns: Json }
       handover_lot: {
         Args: { _lot_id: string; _notes?: string }
         Returns: undefined
@@ -4103,6 +4145,10 @@ export type Database = {
       retry_event: { Args: { _event_id: string }; Returns: undefined }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
+      submit_patient_portal_action: {
+        Args: { _action_type: string; _payload: Json; _token: string }
+        Returns: Json
+      }
       supersede_aligner_treatment: {
         Args: {
           _new_days: number

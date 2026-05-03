@@ -1,5 +1,8 @@
 import BackButton from '@/components/BackButton';
 import { useEffect, useState, lazy, Suspense } from 'react';
+import PatientQRSticker from '@/components/PatientQRSticker';
+import { Dialog as QRDialog, DialogContent as QRDialogContent, DialogHeader as QRDialogHeader, DialogTitle as QRDialogTitle } from '@/components/ui/dialog';
+import { QrCode } from 'lucide-react';
 import { useRealtimePatient } from '@/hooks/useRealtimePatient';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatDate, formatDateTime } from '@/lib/utils';
@@ -220,6 +223,7 @@ export default function PatientDetail() {
 
   // Delete confirmation
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
   const [deleteType, setDeleteType] = useState<'phase' | 'plan'>('phase');
   const [deleteTargetId, setDeleteTargetId] = useState<string>('');
   const [deleteTargetName, setDeleteTargetName] = useState('');
@@ -732,6 +736,16 @@ export default function PatientDetail() {
                 </Button>
                 <Button variant="outline" size="sm" onClick={() => navigate(getInAppShareUrl('journey', patient.share_token!))}>
                   <ExternalLink className="w-3 h-3 mr-1" /> View Journey
+                </Button>
+                <Button variant="outline" size="sm" title="Copy patient companion link" onClick={() => {
+                  const url = `${window.location.origin}/p/${patient.share_token}`;
+                  navigator.clipboard.writeText(url);
+                  toast.success('Patient link copied');
+                }}>
+                  <Share2 className="w-3 h-3 mr-1" /> Patient Link
+                </Button>
+                <Button variant="outline" size="sm" title="Show printable QR sticker" onClick={() => setQrOpen(true)}>
+                  <QrCode className="w-3 h-3 mr-1" /> QR
                 </Button>
               </>
             }
@@ -1668,6 +1682,26 @@ export default function PatientDetail() {
 
         </Tabs>
       </main>
+
+      {/* Patient QR Sticker (printable) */}
+      <QRDialog open={qrOpen} onOpenChange={setQrOpen}>
+        <QRDialogContent className="max-w-xs">
+          <QRDialogHeader>
+            <QRDialogTitle>Patient QR Sticker</QRDialogTitle>
+          </QRDialogHeader>
+          <div className="flex flex-col items-center gap-3 py-2">
+            <PatientQRSticker
+              patientId={id!}
+              patientName={patientName || patient?.patient_name}
+              patientIdLabel={patientIdLabel}
+            />
+            <p className="text-xs text-muted-foreground text-center">
+              Print and stick on the patient folder. Scan with the in-app QR button to open this case instantly.
+            </p>
+            <Button size="sm" variant="outline" onClick={() => window.print()}>Print</Button>
+          </div>
+        </QRDialogContent>
+      </QRDialog>
 
       {/* Delete Confirmation */}
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
