@@ -34,17 +34,35 @@ export default function PatientPortalPublic() {
   const [photoNote, setPhotoNote] = useState('');
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState('');
-  const [lang, setLang] = useState<keyof typeof copy>('en');
+  const [lang, setLang] = useState<keyof typeof copy>(() => {
+    if (typeof window === 'undefined') return 'en';
+    const saved = window.localStorage.getItem('snapon_portal_lang');
+    return (saved === 'hi' || saved === 'gu' || saved === 'en') ? saved : 'en';
+  });
   const [installPrompt, setInstallPrompt] = useState<any>(null);
   const [submitting, setSubmitting] = useState(false);
+  const isIOS = typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isStandalone = typeof window !== 'undefined' &&
+    (window.matchMedia('(display-mode: standalone)').matches || (window.navigator as any).standalone === true);
 
   const t = copy[lang];
+
+  useEffect(() => {
+    try { window.localStorage.setItem('snapon_portal_lang', lang); } catch { /* ignore */ }
+  }, [lang]);
 
   useEffect(() => {
     const handler = (event: Event) => { event.preventDefault(); setInstallPrompt(event); };
     window.addEventListener('beforeinstallprompt', handler as EventListener);
     return () => window.removeEventListener('beforeinstallprompt', handler as EventListener);
   }, []);
+
+  const reloadPortal = async () => {
+    if (!token) return;
+    const { data: res } = await supabase.rpc('get_patient_portal', { _token: token });
+    const obj = res as any;
+    if (obj && !obj.error) setData(obj as PortalData);
+  };
 
   useEffect(() => {
     if (!photoFile) { setPhotoPreview(''); return; }
