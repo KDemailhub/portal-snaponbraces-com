@@ -223,6 +223,7 @@ export default function PatientDetail() {
 
   // Delete confirmation
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
   const [deleteType, setDeleteType] = useState<'phase' | 'plan'>('phase');
   const [deleteTargetId, setDeleteTargetId] = useState<string>('');
   const [deleteTargetName, setDeleteTargetName] = useState('');
