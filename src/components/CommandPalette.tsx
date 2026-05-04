@@ -236,6 +236,13 @@ export default function CommandPalette() {
 
         {/* Quick Actions */}
         <CommandGroup heading="Quick Actions">
+          <CommandItem onSelect={() => {
+            setOpen(false);
+            window.dispatchEvent(new Event('lov:open-scan-qr'));
+          }}>
+            <QrCode className="h-4 w-4" />
+            <span className="ml-2">Scan patient QR</span>
+          </CommandItem>
           {quickActions.map(a => (
             <CommandItem key={a.id} onSelect={() => go(a.path)}>
               {a.icon}
