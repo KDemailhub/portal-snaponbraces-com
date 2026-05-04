@@ -435,7 +435,19 @@ export default function GlobalKanban() {
                                     <CardContent className="p-3 space-y-2">
                                       <div className="flex items-center justify-between gap-1">
                                         <h4 className="font-bold text-sm truncate">{a.patient_name}</h4>
-                                        <Badge variant="outline" className="text-[9px] uppercase">{a.arch}</Badge>
+                                        <div className="flex items-center gap-1 shrink-0">
+                                          <Badge variant="outline" className="text-[9px] uppercase">{a.arch}</Badge>
+                                          <KanbanTransferPopover
+                                            kind={'aligner_treatment' as any}
+                                            id={a.id}
+                                            patientId={a.patient_id}
+                                            currentStatus={a.status}
+                                            columns={ALIGNER_LANES.map(l => ({ id: l.id, title: l.title }))}
+                                            disabled={!isAdmin}
+                                            onMoved={(next) => setAligners(prev => prev.map(x => x.id === a.id ? { ...x, status: next } : x))}
+                                            onOpenHistory={() => setHistoryCard({ kind: 'aligner_treatment' as any, id: a.id, title: a.patient_name })}
+                                          />
+                                        </div>
                                       </div>
                                       <div className="flex items-center justify-between text-[10px] text-muted-foreground">
                                         <span className="tabular-nums">Stage {a.current_aligner_number}/{a.total_aligners}</span>
