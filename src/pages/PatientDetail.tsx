@@ -36,7 +36,9 @@ import {
   Briefcase, Receipt, Paperclip, CalendarDays, CheckCircle, XCircle, Factory,
   HeartPulse, Stethoscope, ClipboardList, Syringe, Activity, ChevronDown } from
 'lucide-react';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import ShareSettingsDialog from '@/components/ShareSettingsDialog';
+import { ShieldCheck } from 'lucide-react';
 // Lazy-load heavy tab content — only load when user opens that tab
 const MedicalHistoryForm = lazy(() => import('@/components/MedicalHistoryForm'));
 const DentalHistoryForm = lazy(() => import('@/components/DentalHistoryForm'));
