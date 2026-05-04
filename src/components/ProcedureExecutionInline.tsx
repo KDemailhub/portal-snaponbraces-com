@@ -179,8 +179,11 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
   const generateInvoice = () => {
     // Pass procedure IDs so Billing can link them
     const procIds = unbilledProcedures.map(p => p.id).join(',');
-    const items = unbilledProcedures.map(p => `${p.procedure_name}:${p.fee}`).join(',');
-    navigate(`/billing/new?patientId=${patientId}&patientName=${encodeURIComponent(patientName || '')}&prefill=${encodeURIComponent(items)}&procedureIds=${encodeURIComponent(procIds)}`);
+    const items = unbilledProcedures
+      .map(p => `${p.procedure_name}:${Number(p.fee || 0)}:${(p.tooth_numbers || []).join('|')}`)
+      .join(',');
+    const optionId = unbilledProcedures.find(p => p.treatment_option_id)?.treatment_option_id;
+    navigate(`/billing/new?patientId=${patientId}&patientName=${encodeURIComponent(patientName || '')}&prefill=${encodeURIComponent(items)}&procedureIds=${encodeURIComponent(procIds)}${optionId ? `&planOptionId=${optionId}` : ''}`);
   };
 
   const Wrapper = embedded ? 'div' : Card;
