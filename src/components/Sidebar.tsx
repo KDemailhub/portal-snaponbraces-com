@@ -16,6 +16,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { checkAccess, getUserAssignments } from '@/lib/access-control';
 import { usePendingCaptureCount } from '@/hooks/useQuickCaptures';
 import { useNavCounts } from '@/hooks/useNavCounts';
+import { usePermissions } from '@/hooks/usePermissions';
 
 interface SidebarProps {
   onClose?: () => void;
@@ -30,6 +31,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const { data: pendingCaptureCount = 0 } = usePendingCaptureCount();
   const { messagesUnread, notificationsUnread, casesPending, inboxAllUnread } = useNavCounts();
+  const { can, loading: permsLoading } = usePermissions();
   const [isCasesExpanded, setIsCasesExpanded] = useState(false);
   const [isBillingExpanded, setIsBillingExpanded] = useState(location.pathname.startsWith('/billing'));
   const [requestsPaneOpen, setRequestsPaneOpen] = useState(false);
@@ -143,45 +145,53 @@ export default function Sidebar({ onClose }: SidebarProps) {
 
   const pendingCount = caseRequests.filter(r => r.status === 'pending').length;
 
+  // Helper: role-based gate AND/OR per-user permission override.
+  // Once perms loaded, an explicit module deny hides the link even if the role would show it.
+  const gate = (roleAllow: boolean, mod?: Parameters<typeof can>[0], action: Parameters<typeof can>[1] = 'view') => {
+    if (!roleAllow) return false;
+    if (permsLoading || !mod) return roleAllow;
+    return can(mod, action);
+  };
+
   // Core navigation links
   const coreLinks = [
     { to: '/', icon: LayoutGrid, label: 'Dashboard', show: true },
-    { to: '/dashboard', icon: Users, label: 'Patients', show: !isPatient },
+    { to: '/dashboard', icon: Users, label: 'Patients', show: !isPatient && gate(true, 'clinical') },
     { to: '/command', icon: Sparkles, label: 'Command Center', show: !isPatient },
     { to: '/agent/ingest', icon: Brain, label: 'Knowledge Engine', show: isAdmin },
-    { to: '/kanban', icon: Columns3, label: 'Kanban Board', show: !isPatient && (isAdmin || isCoordinator || isCustomerAgent || isSales) },
+    { to: '/kanban', icon: Columns3, label: 'Kanban Board', show: !isPatient && gate(isAdmin || isCoordinator || isCustomerAgent || isSales, 'kanban') },
     ...(patients[0] ? [{ to: `/case/${patients[0].id}`, icon: Stethoscope, label: 'CaseGraph', show: true }] : []),
-    { to: '/messages', icon: MessageSquare, label: 'Messages', show: true, badge: messagesUnread, badgeTone: 'destructive' as const },
+    { to: '/messages', icon: MessageSquare, label: 'Messages', show: gate(true, 'communications'), badge: messagesUnread, badgeTone: 'destructive' as const },
     { to: '/inbox', icon: Inbox, label: 'Quick Capture Inbox', show: true, badge: pendingCaptureCount, badgeTone: 'warning' as const },
     { to: '/notifications', icon: Bell, label: 'Notifications', show: true, badge: notificationsUnread, badgeTone: 'destructive' as const },
     { to: '/profile', icon: User, label: 'My Profile', show: true },
-    { to: '/assets', icon: FolderOpen, label: 'Global Assets', show: !isPatient && !isDentist && (isAdmin || isDesigner || isCoordinator) },
-    { to: '/crm', icon: Contact, label: 'CRM Hub', show: !isPatient && (isAdmin || isSales || isCustomerAgent || isCoordinator) },
-    { to: '/audit-logs', icon: History, label: 'Activity Logs', show: !isPatient && (isAdmin || isStaff) },
+    { to: '/assets', icon: FolderOpen, label: 'Global Assets', show: !isPatient && !isDentist && gate(isAdmin || isDesigner || isCoordinator, 'assets') },
+    { to: '/crm', icon: Contact, label: 'CRM Hub', show: !isPatient && gate(isAdmin || isSales || isCustomerAgent || isCoordinator, 'crm') },
+    { to: '/audit-logs', icon: History, label: 'Activity Logs', show: !isPatient && gate(isAdmin || isStaff, 'audit') },
     { to: '/submitted-cases', icon: Inbox, label: 'Submitted Cases', show: !isPatient && (isAdmin || isCoordinator || isCustomerAgent || isSales), badge: casesPending, badgeTone: 'warning' as const },
     { to: '/tools', icon: Wrench, label: 'Tools', show: true },
   ];
 
   // Clinical links
   const clinicalLinks = [
-    { to: '/appointments', icon: Calendar, label: 'Appointments', show: !isPatient && (isAdmin || isCoordinator || isReceptionist || isDentist) },
-    { to: '/consent-forms', icon: ClipboardList, label: 'Consent Forms', show: !isPatient && (isAdmin || isCoordinator || isReceptionist || isDentist) },
+    { to: '/appointments', icon: Calendar, label: 'Appointments', show: !isPatient && gate(isAdmin || isCoordinator || isReceptionist || isDentist, 'clinical') },
+    { to: '/consent-forms', icon: ClipboardList, label: 'Consent Forms', show: !isPatient && gate(isAdmin || isCoordinator || isReceptionist || isDentist, 'clinical') },
   ];
 
   // Production links
   const productionLinks = [
-    { to: '/production', icon: Factory, label: 'Production Board', show: isAdmin || isProduction || isCoordinator || isDesigner },
-    { to: '/production/pipeline', icon: Columns3, label: 'Pipeline', show: isAdmin || isProduction || isCoordinator },
-    { to: '/dispatch', icon: Truck, label: 'Dispatch', show: isAdmin || isDispatch || isCoordinator },
-    { to: '/inventory', icon: Package, label: 'Inventory', show: isAdmin || isProduction || isCoordinator || isAccounts },
+    { to: '/production', icon: Factory, label: 'Production Board', show: gate(isAdmin || isProduction || isCoordinator || isDesigner, 'production') },
+    { to: '/production/pipeline', icon: Columns3, label: 'Pipeline', show: gate(isAdmin || isProduction || isCoordinator, 'production') },
+    { to: '/dispatch', icon: Truck, label: 'Dispatch', show: gate(isAdmin || isDispatch || isCoordinator, 'dispatch') },
+    { to: '/inventory', icon: Package, label: 'Inventory', show: gate(isAdmin || isProduction || isCoordinator || isAccounts, 'assets') },
   ];
 
   const adminLinks = [
     { to: '/team', icon: UserCog, label: 'Team', show: isAdmin },
     { to: '/inbox/all', icon: Inbox, label: 'Inbox — All Users', show: isAdmin, badge: inboxAllUnread, badgeTone: 'warning' as const },
-    { to: '/settings', icon: SettingsIcon, label: 'Settings', show: isAdmin },
+    { to: '/settings', icon: SettingsIcon, label: 'Settings', show: gate(isAdmin, 'settings') },
     { to: '/archives', icon: Archive, label: 'Archives', show: isAdmin },
-    { to: '/preset-forms', icon: SettingsIcon, label: 'Presets', show: isAdmin },
+    { to: '/preset-forms', icon: SettingsIcon, label: 'Presets', show: gate(isAdmin, 'presets') },
     { to: '/notification-settings', icon: Bell, label: 'Notif. Templates', show: isAdmin },
     { to: '/admin/exports', icon: FolderOpen, label: 'Export Data', show: isAdmin },
     { to: '/admin/visual-guides', icon: ImageIcon, label: 'Visual Guides', show: isAdmin },
