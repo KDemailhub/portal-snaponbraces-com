@@ -745,6 +745,14 @@ export default function AppointmentCalendar() {
           setCancelTarget(null);
         }}
       />
+
+      <BookingLinkDialog
+        open={bookingDialogOpen}
+        onOpenChange={setBookingDialogOpen}
+        providerId={effectiveUserId || user?.id || ''}
+        providerName={user?.email || undefined}
+      />
     </div>
   );
 }
+
