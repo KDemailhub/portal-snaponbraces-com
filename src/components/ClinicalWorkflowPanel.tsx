@@ -5,7 +5,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { Eye, ClipboardList, Syringe, ChevronDown, Stethoscope, FileCheck } from 'lucide-react';
+import { Eye, ClipboardList, Syringe, ChevronDown, FileCheck } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useNavigate } from 'react-router-dom';
 import ClinicalFindingsPanel, { Finding } from './ClinicalFindingsPanel';
