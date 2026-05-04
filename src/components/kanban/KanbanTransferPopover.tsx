@@ -22,6 +22,8 @@ interface Props {
   patientId?: string | null;
   currentStatus: string;
   columns: Column[];
+  /** Status ids that always require a reason regardless of direction. */
+  criticalStatuses?: string[];
   onMoved?: (next: string) => void;
   onOpenHistory?: () => void;
   onCopyClick?: () => void;
@@ -29,13 +31,24 @@ interface Props {
 }
 
 export default function KanbanTransferPopover({
-  kind, id, patientId, currentStatus, columns, onMoved, onOpenHistory, onCopyClick, disabled,
+  kind, id, patientId, currentStatus, columns, criticalStatuses, onMoved, onOpenHistory, onCopyClick, disabled,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const isCritical = (toStatus: string) => {
+    const idxFrom = columns.findIndex(c => c.id === currentStatus);
+    const idxTo = columns.findIndex(c => c.id === toStatus);
+    const backward = idxFrom >= 0 && idxTo >= 0 && idxTo < idxFrom;
+    return backward || (criticalStatuses || []).includes(toStatus);
+  };
+
   const handleMove = async (toStatus: string) => {
+    if (isCritical(toStatus) && reason.trim().length < 3) {
+      toast.error('Reason required (3+ chars) for backward / critical moves');
+      return;
+    }
     setBusy(true);
     try {
       await moveCard({ kind, id, patientId, fromStatus: currentStatus, toStatus, reason: reason || undefined });
