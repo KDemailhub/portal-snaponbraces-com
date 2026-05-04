@@ -375,18 +375,13 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
           </Button>
         </div>
 
-        {/* Voice-to-Clinical — auto-creates findings & jumps to plan with suggested procedures */}
+        {/* Voice-to-Clinical — opens Confirm-Diff dialog; nothing writes without your tick */}
         <VoiceClinicalCapture
           patientId={patientId}
-          onExtracted={(data, savedIds) => {
-            if (savedIds.length > 0) {
-              setFindingsReloadSignal((k) => k + 1);
-              setSelectedFindingIds(savedIds);
-            }
-            if (data.procedures && data.procedures.length > 0) {
-              setAutoShowPlanForm(true);
-              setActiveTab('plans');
-            }
+          onExtracted={() => {
+            // Refresh after dialog applies; cheap to do unconditionally.
+            setFindingsReloadSignal((k) => k + 1);
+            loadProcedures();
           }}
         />
 
