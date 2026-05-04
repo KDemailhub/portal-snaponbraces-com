@@ -1,0 +1,134 @@
+/**
+ * preset-catalog — single accessor for the unified `presets` table.
+ *
+ * The `presets` table now carries cross-module metadata:
+ *  - `code`: short canonical code (CDT D-series, ICD-10, etc.)
+ *  - `applicable_modules`: which modules show this preset
+ *      (clinical | design | production | dispatch | financial | appointment | expense)
+ *  - `mappings`: jsonb of cross-references
+ *      { icd10:[], consent_template_id, default_consent_required, lab_service_id,
+ *        auto_invoke_on: 'accepted' | 'completed' | 'manual' }
+ *  - `parent_id`: lets a treatment template own child procedures
+ *
+ * Use these helpers everywhere a picker/dropdown sources from presets so the
+ * billing source for clinical, lab, expenses, etc. all funnel through one table.
+ */
+import { supabase } from '@/integrations/supabase/client';
+
+export type PresetKind =
+  | 'procedure'
+  | 'service'
+  | 'treatment'
+  | 'fee'
+  | 'item'
+  | 'expense'
+  | 'discount'
+  | 'tax'
+  | 'icd10'
+  | 'finding'
+  | 'material'
+  | 'consent_template'
+  | 'request_type'
+  | 'tag'
+  | 'plan_template'
+  | 'email_template'
+  | 'case'
+  | 'dental'
+  | 'orthodontic';
+
+export type PresetModule =
+  | 'clinical'
+  | 'design'
+  | 'production'
+  | 'dispatch'
+  | 'financial'
+  | 'appointment'
+  | 'expense';
+
+export interface PresetMappings {
+  icd10?: string[];
+  consent_template_id?: string;
+  default_consent_required?: boolean;
+  lab_service_id?: string;
+  auto_invoice_on?: 'accepted' | 'completed' | 'manual';
+}
+
+export interface PresetRow {
+  id: string;
+  name: string;
+  type: PresetKind | string;
+  category: string | null;
+  subcategory: string | null;
+  code: string | null;
+  description: string | null;
+  unit_price: number | null;
+  unit: string | null;
+  fee_usd: number | null;
+  tax_rate: number | null;
+  discount_type: string | null;
+  discount_value: number | null;
+  applicable_modules: PresetModule[];
+  mappings: PresetMappings;
+  parent_id: string | null;
+  active: boolean;
+  applies_to: unknown;
+  fields: unknown;
+}
+
+export interface ListPresetsOptions {
+  kind?: PresetKind | PresetKind[];
+  module?: PresetModule;
+  search?: string;
+  activeOnly?: boolean;
+  parentId?: string | null;
+  limit?: number;
+}
+
+/** Fetch presets filtered by kind / module / search. */
+export async function listPresets(opts: ListPresetsOptions = {}): Promise<PresetRow[]> {
+  let q = supabase.from('presets').select('*');
+  if (opts.activeOnly !== false) q = q.eq('active', true);
+  if (opts.kind) {
+    if (Array.isArray(opts.kind)) q = q.in('type', opts.kind);
+    else q = q.eq('type', opts.kind);
+  }
+  if (opts.module) q = q.contains('applicable_modules', [opts.module]);
+  if (opts.parentId !== undefined) {
+    if (opts.parentId === null) q = q.is('parent_id', null);
+    else q = q.eq('parent_id', opts.parentId);
+  }
+  if (opts.search) q = q.or(`name.ilike.%${opts.search}%,code.ilike.%${opts.search}%`);
+  q = q.order('category', { ascending: true }).order('name', { ascending: true });
+  if (opts.limit) q = q.limit(opts.limit);
+  const { data, error } = await q;
+  if (error) throw error;
+  return (data ?? []) as unknown as PresetRow[];
+}
+
+/** Look up one preset by its code (CDT, ICD-10). Returns null if missing. */
+export async function getPresetByCode(code: string, kind?: PresetKind): Promise<PresetRow | null> {
+  let q = supabase.from('presets').select('*').eq('code', code).limit(1);
+  if (kind) q = q.eq('type', kind);
+  const { data, error } = await q.maybeSingle();
+  if (error) throw error;
+  return (data as unknown as PresetRow) ?? null;
+}
+
+/** Get fee for a procedure code (used by plan/proposal autofill). */
+export async function getDefaultFee(code: string): Promise<number | null> {
+  const row = await getPresetByCode(code, 'procedure');
+  return row?.unit_price ?? null;
+}
+
+/** Convenience: shape a preset row into an invoice-line draft. */
+export function presetToInvoiceLine(p: PresetRow, qty = 1) {
+  return {
+    preset_id: p.id,
+    code: p.code ?? null,
+    description: p.name,
+    qty,
+    unit_price: Number(p.unit_price ?? p.fee_usd ?? 0),
+    amount: Number(p.unit_price ?? p.fee_usd ?? 0) * qty,
+    tax_rate: p.tax_rate ?? null,
+  };
+}
