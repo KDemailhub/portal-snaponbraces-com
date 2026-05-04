@@ -26,6 +26,9 @@ import { WorkflowLane } from '@/lib/workflow-lanes';
 import KanbanTransferPopover from '@/components/kanban/KanbanTransferPopover';
 import CardHistoryDrawer from '@/components/kanban/CardHistoryDrawer';
 import { EntityKind } from '@/lib/kanban-transfer';
+import { evaluateMove, CRITICAL_DESTS } from '@/lib/critical-transitions';
+import { logStateChange, StateChangeEntity } from '@/lib/state-change';
+import ReasonDialog from '@/components/ReasonDialog';
 
 interface Card {
   id: string;
@@ -66,6 +69,7 @@ export default function WorkflowKanban({ lane, search }: Props) {
     : lane.table === 'invoices'
     ? 'invoice'
     : 'appointment';
+  const [pendingMove, setPendingMove] = useState<{ card: Card; from: string; to: string; backward: boolean } | null>(null);
 
   useEffect(() => {
     if (!canView) { setCards([]); setLoading(false); return; }
@@ -202,6 +206,59 @@ export default function WorkflowKanban({ lane, search }: Props) {
     return map;
   }, [filtered, lane.columns]);
 
+  const performMove = async (
+    card: Card, oldStatus: string, newStatus: string, reason?: string,
+  ) => {
+    // Optimistic update
+    setCards((prev) => prev.map((c) => c.id === card.id ? { ...c, status: newStatus } : c));
+
+    const update: any = { [lane.statusField]: newStatus };
+    const { error } = await (supabase.from(lane.table) as any).update(update).eq('id', card.id);
+    if (error) {
+      setCards((prev) => prev.map((c) => c.id === card.id ? { ...c, status: oldStatus } : c));
+      toast.error('Failed to move card');
+      throw error;
+    }
+
+    // Always log to audit
+    await logAction({
+      action: 'kanban_move',
+      target_type: lane.table,
+      target_id: card.id,
+      target_name: card.patient_name || card.id,
+      user_id: user?.id || '',
+      user_name: user?.email || user?.user_metadata?.display_name || '',
+      old_value: oldStatus,
+      new_value: newStatus,
+      details: `${lane.label} kanban moved ${oldStatus} → ${newStatus}${reason ? ` · ${reason}` : ''}`,
+      severity: reason ? 'critical' : 'normal',
+    });
+
+    // Reason-bearing critical moves also write to patient timeline + notifications
+    if (reason) {
+      try {
+        await logStateChange({
+          entity_type: cardKind as StateChangeEntity,
+          entity_id: card.id,
+          patient_id: card.patient_id ?? null,
+          action: 'kanban_move',
+          reason,
+          old_value: oldStatus,
+          new_value: newStatus,
+          link: lane.table === 'invoices'
+            ? `/billing?invoice=${card.id}`
+            : lane.table === 'appointments' && card.patient_id
+            ? `/appointments?patient=${card.patient_id}`
+            : lane.table === 'production_jobs'
+            ? `/production/job/${card.id}`
+            : card.patient_id ? `/patient/${card.patient_id}` : null,
+        });
+      } catch (e) { console.warn('logStateChange failed', e); }
+    }
+
+    toast.success(`Moved to ${lane.columns.find((c) => c.id === newStatus)?.title || newStatus}`);
+  };
+
   const onDragEnd = async (result: DropResult) => {
     if (!canEdit) { toast.error('You do not have permission to move cards on this lane'); return; }
     const { destination, draggableId } = result;
@@ -211,30 +268,13 @@ export default function WorkflowKanban({ lane, search }: Props) {
     const newStatus = destination.droppableId;
     const oldStatus = card.status;
 
-    // Optimistic update
-    setCards((prev) => prev.map((c) => c.id === draggableId ? { ...c, status: newStatus } : c));
-
-    const update: any = { [lane.statusField]: newStatus };
-    const { error } = await (supabase.from(lane.table) as any).update(update).eq('id', draggableId);
-    if (error) {
-      setCards((prev) => prev.map((c) => c.id === draggableId ? { ...c, status: oldStatus } : c));
-      toast.error('Failed to move card');
+    const decision = evaluateMove(lane, oldStatus, newStatus);
+    if (decision.critical) {
+      setPendingMove({ card, from: oldStatus, to: newStatus, backward: decision.backward });
       return;
     }
 
-    await logAction({
-      action: 'kanban_move',
-      target_type: lane.table,
-      target_id: draggableId,
-      target_name: card.patient_name || draggableId,
-      user_id: user?.id || '',
-      user_name: user?.email || '',
-      old_value: oldStatus,
-      new_value: newStatus,
-      details: `${lane.label} kanban moved ${oldStatus} → ${newStatus}`,
-    });
-
-    toast.success(`Moved to ${lane.columns.find((c) => c.id === newStatus)?.title || newStatus}`);
+    try { await performMove(card, oldStatus, newStatus); } catch { /* handled */ }
   };
 
   if (!canView) {
@@ -292,6 +332,7 @@ export default function WorkflowKanban({ lane, search }: Props) {
                                     patientId={c.patient_id}
                                     currentStatus={c.status}
                                     columns={lane.columns.map(col => ({ id: col.id, title: col.title }))}
+                                    criticalStatuses={(CRITICAL_DESTS[lane.id] || [])}
                                     disabled={!canEdit}
                                     onMoved={(next) => setCards(prev => prev.map(x => x.id === c.id ? { ...x, status: next } : x))}
                                     onOpenHistory={() => setHistoryCard({ kind: cardKind, id: c.id, title: c.patient_name })}
@@ -302,6 +343,9 @@ export default function WorkflowKanban({ lane, search }: Props) {
                                 <p className="text-[11px] text-muted-foreground line-clamp-2">{c.finding_description}</p>
                               )}
                               <div className="flex flex-wrap gap-1">
+                                {(CRITICAL_DESTS[lane.id] || []).includes(c.status) && (
+                                  <Badge variant="outline" className="text-[9px] uppercase border-destructive text-destructive">⚠ {c.status.replace('_',' ')}</Badge>
+                                )}
                                 {c.job_type && <Badge variant="outline" className="text-[9px]">{c.job_type}</Badge>}
                                 {c.arch && <Badge variant="outline" className="text-[9px] uppercase">{c.arch}</Badge>}
                                 {c.phase_name && (
@@ -354,6 +398,23 @@ export default function WorkflowKanban({ lane, search }: Props) {
           kind={historyCard.kind}
           id={historyCard.id}
           title={historyCard.title}
+        />
+      )}
+      {pendingMove && (
+        <ReasonDialog
+          open={!!pendingMove}
+          onOpenChange={(o) => { if (!o) setPendingMove(null); }}
+          title={pendingMove.backward ? 'Reason for moving card backward' : 'Reason for critical move'}
+          description={`${pendingMove.card.patient_name || 'Card'} · ${lane.columns.find(c=>c.id===pendingMove.from)?.title} → ${lane.columns.find(c=>c.id===pendingMove.to)?.title}`}
+          presetReasons={pendingMove.backward
+            ? ['Information was incorrect', 'Patient request', 'QC failed', 'Rework needed']
+            : ['Cancelled by patient', 'Voided by admin', 'No-show', 'Returned for rework']}
+          confirmLabel="Confirm move"
+          destructive
+          onConfirm={async (reason) => {
+            await performMove(pendingMove.card, pendingMove.from, pendingMove.to, reason);
+            setPendingMove(null);
+          }}
         />
       )}
     </DragDropContext>
