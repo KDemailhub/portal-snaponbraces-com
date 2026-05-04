@@ -755,6 +755,10 @@ export default function PatientDetail() {
                   }}>
                     <Share2 className="w-3 h-3 mr-2" /> Copy Patient companion link
                   </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => setShareSettingsOpen(true)}>
+                    <ShieldCheck className="w-3 h-3 mr-2" /> Companion link settings (PIN, expiry, revoke)
+                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
