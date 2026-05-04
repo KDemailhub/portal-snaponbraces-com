@@ -23,6 +23,9 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { useAuth } from '@/hooks/useAuth';
 import { logAction } from '@/lib/audit';
 import { WorkflowLane } from '@/lib/workflow-lanes';
+import KanbanTransferPopover from '@/components/kanban/KanbanTransferPopover';
+import CardHistoryDrawer from '@/components/kanban/CardHistoryDrawer';
+import { EntityKind } from '@/lib/kanban-transfer';
 
 interface Card {
   id: string;
@@ -53,8 +56,10 @@ export default function WorkflowKanban({ lane, search }: Props) {
   const navigate = useNavigate();
   const [cards, setCards] = useState<Card[]>([]);
   const [loading, setLoading] = useState(true);
+  const [historyCard, setHistoryCard] = useState<{ kind: EntityKind; id: string; title?: string } | null>(null);
   const canView = can(lane.view.module, lane.view.action);
   const canEdit = can(lane.edit.module, lane.edit.action);
+  const cardKind: EntityKind = lane.table === 'production_jobs' ? 'production_job' : 'clinical_finding';
 
   useEffect(() => {
     if (!canView) { setCards([]); setLoading(false); return; }
@@ -227,9 +232,21 @@ export default function WorkflowKanban({ lane, search }: Props) {
                             <CardContent className="p-3 space-y-2">
                               <div className="flex items-center justify-between gap-1">
                                 <h4 className="font-bold text-sm truncate">{c.patient_name}</h4>
-                                {c.display_id && (
-                                  <Badge variant="outline" className="text-[9px] uppercase">{c.display_id}</Badge>
-                                )}
+                                <div className="flex items-center gap-1 shrink-0">
+                                  {c.display_id && (
+                                    <Badge variant="outline" className="text-[9px] uppercase">{c.display_id}</Badge>
+                                  )}
+                                  <KanbanTransferPopover
+                                    kind={cardKind}
+                                    id={c.id}
+                                    patientId={c.patient_id}
+                                    currentStatus={c.status}
+                                    columns={lane.columns.map(col => ({ id: col.id, title: col.title }))}
+                                    disabled={!canEdit}
+                                    onMoved={(next) => setCards(prev => prev.map(x => x.id === c.id ? { ...x, status: next } : x))}
+                                    onOpenHistory={() => setHistoryCard({ kind: cardKind, id: c.id, title: c.patient_name })}
+                                  />
+                                </div>
                               </div>
                               {c.finding_description && (
                                 <p className="text-[11px] text-muted-foreground line-clamp-2">{c.finding_description}</p>
@@ -280,6 +297,15 @@ export default function WorkflowKanban({ lane, search }: Props) {
           </div>
         ))}
       </div>
+      {historyCard && (
+        <CardHistoryDrawer
+          open={!!historyCard}
+          onOpenChange={(o) => !o && setHistoryCard(null)}
+          kind={historyCard.kind}
+          id={historyCard.id}
+          title={historyCard.title}
+        />
+      )}
     </DragDropContext>
   );
 }

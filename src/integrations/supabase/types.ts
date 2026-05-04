@@ -2753,6 +2753,69 @@ export type Database = {
         }
         Relationships: []
       }
+      production_batches: {
+        Row: {
+          batch_no: number
+          created_at: string
+          created_by: string | null
+          dispatched_count: number
+          id: string
+          jaw: string
+          notes: string | null
+          patient_id: string | null
+          plan_id: string | null
+          planned_count: number
+          produced_count: number
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          batch_no?: number
+          created_at?: string
+          created_by?: string | null
+          dispatched_count?: number
+          id?: string
+          jaw: string
+          notes?: string | null
+          patient_id?: string | null
+          plan_id?: string | null
+          planned_count?: number
+          produced_count?: number
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          batch_no?: number
+          created_at?: string
+          created_by?: string | null
+          dispatched_count?: number
+          id?: string
+          jaw?: string
+          notes?: string | null
+          patient_id?: string | null
+          plan_id?: string | null
+          planned_count?: number
+          produced_count?: number
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "production_batches_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_batches_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "treatment_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       production_jobs: {
         Row: {
           actual_ship_date: string | null
@@ -2777,6 +2840,7 @@ export type Database = {
           patient_id: string | null
           phase_id: string | null
           priority: string
+          production_batch_id: string | null
           stage_count: number
           status: string
           tooth_selection: Json | null
@@ -2806,6 +2870,7 @@ export type Database = {
           patient_id?: string | null
           phase_id?: string | null
           priority?: string
+          production_batch_id?: string | null
           stage_count?: number
           status?: string
           tooth_selection?: Json | null
@@ -2835,6 +2900,7 @@ export type Database = {
           patient_id?: string | null
           phase_id?: string | null
           priority?: string
+          production_batch_id?: string | null
           stage_count?: number
           status?: string
           tooth_selection?: Json | null
@@ -2861,6 +2927,13 @@ export type Database = {
             columns: ["phase_id"]
             isOneToOne: false
             referencedRelation: "phases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "production_jobs_production_batch_id_fkey"
+            columns: ["production_batch_id"]
+            isOneToOne: false
+            referencedRelation: "production_batches"
             referencedColumns: ["id"]
           },
           {
@@ -4023,6 +4096,14 @@ export type Database = {
           shipped_at: string | null
           status: string | null
           updated_at: string | null
+        }
+        Relationships: []
+      }
+      v_card_history: {
+        Row: {
+          entity_id: string | null
+          entity_kind: string | null
+          hops: Json | null
         }
         Relationships: []
       }

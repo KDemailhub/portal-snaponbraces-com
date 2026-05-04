@@ -197,7 +197,7 @@ Files: `GlobalKanban.tsx`, `WorkflowKanban.tsx`, view migration.
 Phase A  Layout + tab discipline                                       §1, §2  ✅
 Phase B  Preset catalog migration + wiring                             §6      ✅ (extended `presets` table; CDT + ICD-10 seeded; UI tabs added)
 Phase C  Per-user permissions overrides + RBAC-scoped boards           §5, §10 ✅ (Sidebar gated via usePermissions.can; matrix dialog already in TeamManagement)
-Phase D  Kanban transfer + batch tracking + card history               §4
+Phase D  Kanban transfer + batch tracking + card history               §4      ✅ (transfer popover + v_card_history view + production_batches table; batch UI deferred to E)
 Phase E  Lifecycle + Case Pathway interactivity                        §9
 Phase F  Global voice                                                  §7
 Phase G  Patient Companion + revoke                                    §3
