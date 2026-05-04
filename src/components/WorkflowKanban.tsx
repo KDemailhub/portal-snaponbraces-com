@@ -56,8 +56,10 @@ export default function WorkflowKanban({ lane, search }: Props) {
   const navigate = useNavigate();
   const [cards, setCards] = useState<Card[]>([]);
   const [loading, setLoading] = useState(true);
+  const [historyCard, setHistoryCard] = useState<{ kind: EntityKind; id: string; title?: string } | null>(null);
   const canView = can(lane.view.module, lane.view.action);
   const canEdit = can(lane.edit.module, lane.edit.action);
+  const cardKind: EntityKind = lane.table === 'production_jobs' ? 'production_job' : 'clinical_finding';
 
   useEffect(() => {
     if (!canView) { setCards([]); setLoading(false); return; }
