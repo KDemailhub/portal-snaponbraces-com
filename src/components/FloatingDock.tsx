@@ -147,14 +147,27 @@ export default function FloatingDock() {
       </div>
 
       <Suspense fallback={null}>
-        {captureOpen && (
-          <QuickCaptureSheet
-            open={captureOpen}
-            onOpenChange={setCaptureOpen}
-            mode={targetHintForPath(pathname) ? 'contextual' : 'global'}
-            targetHint={targetHintForPath(pathname)}
-          />
+        {captureOpen && (() => {
+          const hint = captureOverride?.targetHint ?? targetHintForPath(pathname);
+          const locked = captureOverride?.lockedPatient ?? null;
+          return (
+            <QuickCaptureSheet
+              open={captureOpen}
+              onOpenChange={(v) => {
+                setCaptureOpen(v);
+                if (!v) setCaptureOverride(null);
+              }}
+              mode={locked ? 'snap' : (hint ? 'contextual' : 'global')}
+              targetHint={hint}
+              lockedPatient={locked}
+            />
+          );
+        })()}
+        {helpOpen && (
+          <VisualGuidePane open={helpOpen} onOpenChange={setHelpOpen} currentRoute={pathname} />
         )}
+        {scanOpen && <ScanQRButton open={scanOpen} onOpenChange={setScanOpen} />}
+      </Suspense>
         {helpOpen && (
           <VisualGuidePane open={helpOpen} onOpenChange={setHelpOpen} currentRoute={pathname} />
         )}
