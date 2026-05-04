@@ -165,6 +165,15 @@ export default function TabBar() {
     el?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
   }, [activeId, tabs.length]);
 
+  // Publish --tabbar-h so FloatingDock + Layout can clear the strip.
+  const visible = !isPatient && isTabbableRoute(location.pathname) && tabs.length > 0;
+  useEffect(() => {
+    const root = document.documentElement;
+    if (visible) root.style.setProperty('--tabbar-h', '40px');
+    else root.style.removeProperty('--tabbar-h');
+    return () => { root.style.removeProperty('--tabbar-h'); };
+  }, [visible]);
+
   // Hide on patient role and on non-tabbable routes
   if (isPatient) return null;
   if (!isTabbableRoute(location.pathname)) return null;
