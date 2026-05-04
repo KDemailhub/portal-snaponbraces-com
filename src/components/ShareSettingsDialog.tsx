@@ -1,0 +1,206 @@
+/**
+ * ShareSettingsDialog — manage the patient companion share token.
+ * - Revoke / re-enable the public link
+ * - Set / clear an expiry (days from now)
+ * - Set / clear an optional 4–12 char PIN that the public portal asks for
+ *
+ * Used from PatientDetail's Share menu.
+ */
+import { useEffect, useState } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Loader2, ShieldAlert, ShieldCheck, KeyRound, Trash2, Save } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
+import { revokeShareToken, setShareTokenExpiry } from '@/lib/share-tokens';
+import { toast } from 'sonner';
+
+interface Props {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  patientId: string;
+  patientName?: string;
+}
+
+interface State {
+  revoked_at: string | null;
+  expires_at: string | null;
+  pin_set_at: string | null;
+}
+
+export default function ShareSettingsDialog({ open, onOpenChange, patientId, patientName }: Props) {
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [state, setState] = useState<State>({ revoked_at: null, expires_at: null, pin_set_at: null });
+  const [days, setDays] = useState<string>('');
+  const [pin, setPin] = useState('');
+
+  useEffect(() => {
+    if (!open) return;
+    setLoading(true);
+    supabase.from('patients')
+      .select('share_token_revoked_at, share_token_expires_at, share_token_pin_set_at')
+      .eq('id', patientId)
+      .maybeSingle()
+      .then(({ data }) => {
+        setState({
+          revoked_at: (data as any)?.share_token_revoked_at ?? null,
+          expires_at: (data as any)?.share_token_expires_at ?? null,
+          pin_set_at: (data as any)?.share_token_pin_set_at ?? null,
+        });
+        setLoading(false);
+      });
+  }, [open, patientId]);
+
+  const refresh = async () => {
+    const { data } = await supabase.from('patients')
+      .select('share_token_revoked_at, share_token_expires_at, share_token_pin_set_at')
+      .eq('id', patientId).maybeSingle();
+    setState({
+      revoked_at: (data as any)?.share_token_revoked_at ?? null,
+      expires_at: (data as any)?.share_token_expires_at ?? null,
+      pin_set_at: (data as any)?.share_token_pin_set_at ?? null,
+    });
+  };
+
+  const handleRevoke = async () => {
+    setBusy(true);
+    try {
+      await revokeShareToken('patient', patientId);
+      toast.success('Companion link revoked');
+      await refresh();
+    } catch (e: any) { toast.error(e?.message || 'Failed'); }
+    setBusy(false);
+  };
+
+  const handleReenable = async () => {
+    setBusy(true);
+    try {
+      await setShareTokenExpiry('patient', patientId, days ? parseInt(days, 10) : null);
+      toast.success('Companion link re-enabled');
+      await refresh();
+    } catch (e: any) { toast.error(e?.message || 'Failed'); }
+    setBusy(false);
+  };
+
+  const handleSaveExpiry = async () => {
+    setBusy(true);
+    try {
+      await setShareTokenExpiry('patient', patientId, days ? parseInt(days, 10) : null);
+      toast.success(days ? `Link expires in ${days} day(s)` : 'Expiry cleared');
+      await refresh();
+    } catch (e: any) { toast.error(e?.message || 'Failed'); }
+    setBusy(false);
+  };
+
+  const handleSavePin = async (clear = false) => {
+    setBusy(true);
+    try {
+      const { error } = await supabase.rpc('set_patient_portal_pin', {
+        _patient_id: patientId,
+        _pin: clear ? '' : pin.trim(),
+      });
+      if (error) throw error;
+      toast.success(clear ? 'PIN cleared' : 'PIN set');
+      setPin('');
+      await refresh();
+    } catch (e: any) { toast.error(e?.message || 'Failed'); }
+    setBusy(false);
+  };
+
+  const isRevoked = !!state.revoked_at;
+  const isExpired = state.expires_at && new Date(state.expires_at) < new Date();
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4" /> Companion link settings
+          </DialogTitle>
+          <DialogDescription className="text-xs">
+            Control public access for {patientName || 'this project'}'s companion mini-app.
+          </DialogDescription>
+        </DialogHeader>
+
+        {loading ? (
+          <div className="py-8 flex justify-center"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div>
+        ) : (
+          <div className="space-y-5">
+            {/* Status */}
+            <div className="flex flex-wrap gap-2 text-xs">
+              {isRevoked ? (
+                <Badge variant="destructive" className="gap-1"><ShieldAlert className="w-3 h-3" /> Revoked</Badge>
+              ) : isExpired ? (
+                <Badge variant="destructive" className="gap-1"><ShieldAlert className="w-3 h-3" /> Expired</Badge>
+              ) : (
+                <Badge variant="default" className="gap-1"><ShieldCheck className="w-3 h-3" /> Active</Badge>
+              )}
+              {state.expires_at && !isRevoked && (
+                <Badge variant="outline">Expires {new Date(state.expires_at).toLocaleDateString()}</Badge>
+              )}
+              {state.pin_set_at && (
+                <Badge variant="outline" className="gap-1"><KeyRound className="w-3 h-3" /> PIN required</Badge>
+              )}
+            </div>
+
+            {/* Revoke / re-enable */}
+            <div className="space-y-2 border rounded-md p-3">
+              <p className="text-xs font-medium">Access</p>
+              {isRevoked ? (
+                <Button size="sm" onClick={handleReenable} disabled={busy} className="w-full">
+                  Re-enable link
+                </Button>
+              ) : (
+                <Button size="sm" variant="destructive" onClick={handleRevoke} disabled={busy} className="w-full gap-1">
+                  <Trash2 className="w-3 h-3" /> Revoke link
+                </Button>
+              )}
+            </div>
+
+            {/* Expiry */}
+            <div className="space-y-2 border rounded-md p-3">
+              <Label className="text-xs">Expires in (days)</Label>
+              <div className="flex gap-2">
+                <Input type="number" min={1} max={3650} placeholder="leave blank = never"
+                  value={days} onChange={e => setDays(e.target.value)} className="h-8 text-xs" />
+                <Button size="sm" onClick={handleSaveExpiry} disabled={busy} className="gap-1">
+                  <Save className="w-3 h-3" /> Save
+                </Button>
+              </div>
+              <div className="flex gap-1 flex-wrap">
+                {[7, 30, 90, 180].map(d => (
+                  <Button key={d} variant="outline" size="sm" className="h-6 text-[10px] px-2"
+                    onClick={() => setDays(String(d))}>{d}d</Button>
+                ))}
+              </div>
+            </div>
+
+            {/* PIN */}
+            <div className="space-y-2 border rounded-md p-3">
+              <Label className="text-xs flex items-center gap-1"><KeyRound className="w-3 h-3" /> PIN protection (4–12 chars)</Label>
+              <div className="flex gap-2">
+                <Input type="text" maxLength={12} placeholder={state.pin_set_at ? '•••• (replace)' : 'Set new PIN'}
+                  value={pin} onChange={e => setPin(e.target.value)} className="h-8 text-xs font-mono" />
+                <Button size="sm" onClick={() => handleSavePin(false)} disabled={busy || pin.trim().length < 4}>
+                  Set
+                </Button>
+              </div>
+              {state.pin_set_at && (
+                <Button size="sm" variant="ghost" onClick={() => handleSavePin(true)} disabled={busy}
+                  className="h-7 text-[11px] text-destructive hover:text-destructive">
+                  Clear PIN
+                </Button>
+              )}
+              <p className="text-[10px] text-muted-foreground">
+                When set, the companion mini-app prompts for this PIN before showing any data. Share it with the patient through a separate channel (SMS, in person).
+              </p>
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
