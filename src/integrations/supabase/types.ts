@@ -2366,6 +2366,8 @@ export type Database = {
           secondary_user_id: string | null
           share_token: string | null
           share_token_expires_at: string | null
+          share_token_pin_hash: string | null
+          share_token_pin_set_at: string | null
           share_token_revoked_at: string | null
           updated_at: string
           user_id: string | null
@@ -2389,6 +2391,8 @@ export type Database = {
           secondary_user_id?: string | null
           share_token?: string | null
           share_token_expires_at?: string | null
+          share_token_pin_hash?: string | null
+          share_token_pin_set_at?: string | null
           share_token_revoked_at?: string | null
           updated_at?: string
           user_id?: string | null
@@ -2412,6 +2416,8 @@ export type Database = {
           secondary_user_id?: string | null
           share_token?: string | null
           share_token_expires_at?: string | null
+          share_token_pin_hash?: string | null
+          share_token_pin_set_at?: string | null
           share_token_revoked_at?: string | null
           updated_at?: string
           user_id?: string | null
@@ -4331,7 +4337,10 @@ export type Database = {
           title: string
         }[]
       }
-      get_patient_portal: { Args: { _token: string }; Returns: Json }
+      get_patient_portal: {
+        Args: { _pin?: string; _token: string }
+        Returns: Json
+      }
       handover_lot: {
         Args: { _lot_id: string; _notes?: string }
         Returns: undefined
@@ -4351,6 +4360,10 @@ export type Database = {
             Returns: boolean
           }
       has_role: { Args: { _role: string; _user_id: string }; Returns: boolean }
+      hash_portal_pin: {
+        Args: { _patient_id: string; _pin: string }
+        Returns: string
+      }
       hub_search: { Args: { _limit?: number; _q: string }; Returns: Json }
       is_share_token_valid: {
         Args: { _expires_at: string; _revoked_at: string }
@@ -4426,6 +4439,10 @@ export type Database = {
       resolve_capture_token: { Args: { _token: string }; Returns: string }
       resolve_event: { Args: { _event_id: string }; Returns: undefined }
       retry_event: { Args: { _event_id: string }; Returns: undefined }
+      set_patient_portal_pin: {
+        Args: { _patient_id: string; _pin: string }
+        Returns: undefined
+      }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
       submit_patient_portal_action: {
