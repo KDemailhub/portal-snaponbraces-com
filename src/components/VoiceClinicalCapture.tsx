@@ -121,39 +121,20 @@ export default function VoiceClinicalCapture({ patientId, onExtracted }: Props) 
       if (eErr) throw eErr;
       const extracted: ExtractedClinical = eData?.extracted || {};
 
-      // 4) auto-save findings (if any)
-      const providerId = effectiveUserId || user.id;
-      const savedIds: string[] = [];
-      if (Array.isArray(extracted.findings) && extracted.findings.length > 0) {
-        const rows = extracted.findings
-          .filter((f) => (f.description || '').trim())
-          .map((f) => ({
-            patient_id: patientId,
-            provider_id: providerId,
-            tooth_numbers: f.tooth_numbers || [],
-            finding_description: f.description.trim(),
-            icd10_codes: f.icd10_codes || [],
-            severity: f.severity || 'moderate',
-            status: 'active',
-            created_by: providerId,
-          }));
-        if (rows.length > 0) {
-          const { data: ins, error: insErr } = await supabase
-            .from('clinical_findings')
-            .insert(rows)
-            .select('id');
-          if (insErr) console.error('findings insert error', insErr);
-          else (ins || []).forEach((r) => savedIds.push(r.id));
-        }
-      }
-
-      setLastSummary(extracted.summary || `Saved ${savedIds.length} finding(s)`);
+      // 4) Open Confirm-Diff dialog. NO auto-writes — clinician picks blocks.
+      const proposalShape: ClinicalProposal = {
+        summary: extracted.summary,
+        findings: extracted.findings,
+        plan_name: extracted.plan_name,
+        procedures: extracted.procedures,
+        soap: extracted.soap,
+        tooth_chart: extracted.tooth_chart,
+      };
+      setProposal(proposalShape);
+      setLastSummary(extracted.summary || 'Voice captured — review below');
       setLastTranscript(transcript);
-      onExtracted?.(extracted, savedIds, transcript);
-      toast.success(
-        `Voice captured · ${savedIds.length} finding(s) saved${extracted.procedures?.length ? ` · ${extracted.procedures.length} procedure(s) suggested` : ''}`,
-        { icon: <Sparkles className="h-4 w-4" /> },
-      );
+      setDialogOpen(true);
+      onExtracted?.(extracted, [], transcript);
     } catch (e: any) {
       console.error(e);
       toast.error(e?.message || 'Failed to process voice note');
