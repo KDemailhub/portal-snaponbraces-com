@@ -93,6 +93,38 @@ export const WORKFLOW_LANES: WorkflowLane[] = [
       { id: 'returned', title: 'Returned', color: 'bg-destructive' },
     ],
   },
+  {
+    id: 'invoices',
+    label: 'Invoices',
+    view: { module: 'invoicing', action: 'view' },
+    edit: { module: 'invoicing', action: 'edit' },
+    table: 'invoices',
+    statusField: 'status',
+    columns: [
+      { id: 'draft', title: 'Draft', color: 'bg-muted-foreground' },
+      { id: 'pending', title: 'Pending', color: 'bg-yellow-500' },
+      { id: 'partially_paid', title: 'Partially Paid', color: 'bg-orange-500' },
+      { id: 'paid', title: 'Paid', color: 'bg-green-500' },
+      { id: 'overdue', title: 'Overdue', color: 'bg-destructive' },
+      { id: 'cancelled', title: 'Cancelled', color: 'bg-muted-foreground' },
+    ],
+  },
+  {
+    id: 'appointments',
+    label: 'Appointments',
+    view: { module: 'crm', action: 'view' },
+    edit: { module: 'crm', action: 'edit' },
+    table: 'appointments',
+    statusField: 'status',
+    columns: [
+      { id: 'scheduled', title: 'Scheduled', color: 'bg-blue-500' },
+      { id: 'confirmed', title: 'Confirmed', color: 'bg-primary' },
+      { id: 'checked_in', title: 'Checked In', color: 'bg-yellow-500' },
+      { id: 'completed', title: 'Completed', color: 'bg-green-500' },
+      { id: 'no_show', title: 'No Show', color: 'bg-orange-500' },
+      { id: 'cancelled', title: 'Cancelled', color: 'bg-destructive' },
+    ],
+  },
 ];
 
 export const getLane = (id: string) => WORKFLOW_LANES.find((l) => l.id === id);
