@@ -21,6 +21,8 @@ import {
 import { differenceInDays, format } from 'date-fns';
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
 import { Activity, CalendarClock, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import StageDetailDrawer from './StageDetailDrawer';
+import type { Stage } from '@/lib/careflow-stages';
 
 interface Props { patientId: string }
 
@@ -57,6 +59,8 @@ export default function ClinicalExecutionDashboard({ patientId }: Props) {
   const [changes, setChanges] = useState<any[]>([]);
   const [findings, setFindings] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [openStage, setOpenStage] = useState<Stage | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -104,6 +108,17 @@ export default function ClinicalExecutionDashboard({ patientId }: Props) {
       setLoading(false);
     })();
     return () => { cancelled = true; };
+  }, [patientId, refreshKey]);
+
+  // Realtime — refresh on any change to relevant patient-scoped tables.
+  useEffect(() => {
+    const tables = ['case_requests', 'appointments', 'clinical_findings', 'patient_consents', 'invoices', 'production_jobs', 'treatment_plans', 'procedure_records', 'aligner_treatments', 'aligner_changes'];
+    const ch = supabase.channel(`careflow-${patientId}`);
+    tables.forEach((t) => {
+      ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, () => setRefreshKey((k) => k + 1));
+    });
+    ch.subscribe();
+    return () => { supabase.removeChannel(ch); };
   }, [patientId]);
 
   // Findings severity by tooth — pick highest severity per tooth
@@ -177,12 +192,14 @@ export default function ClinicalExecutionDashboard({ patientId }: Props) {
                   <li key={s.id} className="flex items-center gap-1">
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <div
-                          className={`flex flex-col items-center gap-1 px-2 py-1 rounded-md cursor-default ring-1 ${STATUS_RING[s.status]}`}
+                        <button
+                          type="button"
+                          onClick={() => setOpenStage(s)}
+                          className={`flex flex-col items-center gap-1 px-2 py-1 rounded-md cursor-pointer transition hover:bg-muted/40 ring-1 ${STATUS_RING[s.status]}`}
                         >
                           <span className={`w-3 h-3 rounded-full ${STATUS_BG[s.status]}`} />
                           <span className="text-[10px] font-medium whitespace-nowrap">{s.label}</span>
-                        </div>
+                        </button>
                       </TooltipTrigger>
                       <TooltipContent>
                         <div className="text-xs space-y-0.5">
@@ -368,6 +385,8 @@ export default function ClinicalExecutionDashboard({ patientId }: Props) {
           )}
         </CardContent>
       </Card>
+
+      <StageDetailDrawer patientId={patientId} stage={openStage} onClose={() => setOpenStage(null)} />
     </div>
   );
 }
