@@ -144,14 +144,24 @@ export default function PatientNotesLedger({ patientId, embedded = false }: Prop
   };
 
   // Source + date filtering happens client-side over the latest fetched window.
+  // Visual dedupe: collapse rows that share (source, source_ref_id, body) so any
+  // legacy duplicate auto-notes (pre unique-index) never show twice in the UI.
   const filtered = useMemo(() => {
     const now = Date.now();
     const cutoff = dateFilter === 'today'
       ? new Date(new Date().setHours(0, 0, 0, 0)).getTime()
       : dateFilter === '7d' ? now - 7 * 24 * 3600_000 : 0;
+    const seen = new Set<string>();
     return notes
       .filter(n => filter === 'all' || n.source === filter)
-      .filter(n => new Date(n.created_at).getTime() >= cutoff);
+      .filter(n => new Date(n.created_at).getTime() >= cutoff)
+      .filter(n => {
+        if (n.source === 'manual' || !n.source_ref_id) return true;
+        const k = `${n.source}|${n.source_ref_id}|${n.body}`;
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
   }, [notes, filter, dateFilter]);
 
   const sources = Array.from(new Set(notes.map(n => n.source)));

@@ -93,9 +93,9 @@ export default function PatientQRSticker({
     mode === 'snap' ? 'text-amber-700' :
     mode === 'patient' ? 'text-emerald-700' : 'text-blue-700';
   const caption =
-    mode === 'snap' ? 'Snap · scan to capture (voice / photo / doc)' :
-    mode === 'patient' ? 'Public · share with patient' :
-    'In-app · scan to open case';
+    mode === 'snap' ? 'Snap · scan sticker to capture voice / photos / docs for this project' :
+    mode === 'patient' ? 'Public · share with patient (no login)' :
+    'In-app · scan to open case (login required)';
 
   return (
     <div className="inline-flex flex-col items-center gap-2 p-3 border rounded-lg bg-white">
