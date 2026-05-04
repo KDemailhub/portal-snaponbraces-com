@@ -343,6 +343,8 @@ export default function GlobalKanban() {
   const [pendingMove, setPendingMove] = useState<{ id: string; oldStatus: string; newStatus: string; label: string; patient_id: string } | null>(null);
 
 
+  const [historyCard, setHistoryCard] = useState<{ kind: EntityKind; id: string; title: string } | null>(null);
+
   return (
     <div className="min-h-screen bg-background">
       <Header title="Kanban Board" />
