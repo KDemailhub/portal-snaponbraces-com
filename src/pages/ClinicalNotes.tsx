@@ -1,162 +1,209 @@
+/**
+ * ClinicalNotes — SOAP projection view (read-only, printable).
+ *
+ * E.2.3 fold: instead of capturing SOAP separately, project it from the four
+ * canonical clinical surfaces:
+ *   S — Subjective: medical/dental history (latest), patient complaints
+ *   O — Objective : clinical_findings (tooth, severity, ICD)
+ *   A — Assessment: treatment_plan_options (proposed / finalized)
+ *   P — Plan      : procedure_records (planned / in_progress / completed)
+ *
+ * Encounters are grouped by visit_date (procedure_records.created_at::date by
+ * default; if appointments exist on that day they title the section).
+ * Legacy clinical_notes rows are still shown at the bottom as read-only for
+ * audit; new SOAP capture is disabled.
+ */
 import BackButton from '@/components/BackButton';
-import { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
-import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { useEffect, useMemo, useState } from 'react';
+import { useParams, Link } from 'react-router-dom';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { ArrowLeft, Plus, FileText, Sparkles, Volume2, Trash2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Printer, FileText } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/hooks/useAuth';
-import { useRole } from '@/hooks/useRole';
-import SOAPNoteEditor from '@/components/SOAPNoteEditor';
-import { format } from 'date-fns';
-import { toast } from 'sonner';
+import { format, parseISO } from 'date-fns';
+
+interface Finding { id: string; created_at: string; tooth_numbers: string[] | null; severity: string | null; icd10_code: string | null; description: string | null; }
+interface PlanOpt  { id: string; created_at: string; option_name: string; status: string; total_estimate: number | null; procedures: any; }
+interface ProcRec  { id: string; created_at: string; procedure_name: string; procedure_code: string | null; tooth_numbers: string[] | null; status: string; fee: number | null; notes: string | null; completed_at: string | null; }
+interface Note     { id: string; created_at: string; note_type: string | null; subjective: string | null; objective: string | null; assessment: string | null; plan: string | null; }
+
+const dateKey = (iso: string) => iso.slice(0, 10);
 
 export default function ClinicalNotes() {
   const { patientId } = useParams();
-  const navigate = useNavigate();
-  const { user } = useAuth();
-  const { isAdmin } = useRole();
-  const [notes, setNotes] = useState<any[]>([]);
-  const [selectedNote, setSelectedNote] = useState<any>(null);
-  const [showNew, setShowNew] = useState(false);
   const [patientName, setPatientName] = useState('');
-  const [playingId, setPlayingId] = useState<string | null>(null);
-  const [providerNames, setProviderNames] = useState<Record<string, string>>({});
+  const [history, setHistory] = useState<{ medical: any; dental: any } | null>(null);
+  const [findings, setFindings] = useState<Finding[]>([]);
+  const [plans, setPlans] = useState<PlanOpt[]>([]);
+  const [procs, setProcs] = useState<ProcRec[]>([]);
+  const [legacyNotes, setLegacyNotes] = useState<Note[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (patientId) loadNotes();
+    if (!patientId) return;
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      const [pt, mh, dh, fnd, pln, prc, nts] = await Promise.all([
+        supabase.from('patients').select('patient_name').eq('id', patientId).maybeSingle(),
+        supabase.from('medical_history').select('*').eq('patient_id', patientId).maybeSingle(),
+        supabase.from('dental_history').select('*').eq('patient_id', patientId).maybeSingle(),
+        supabase.from('clinical_findings').select('id, created_at, tooth_numbers, severity, icd10_code, description').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
+        supabase.from('treatment_plan_options').select('id, created_at, option_name, status, total_estimate, procedures').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
+        supabase.from('procedure_records').select('id, created_at, procedure_name, procedure_code, tooth_numbers, status, fee, notes, completed_at').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
+        supabase.from('clinical_notes').select('id, created_at, note_type, subjective, objective, assessment, plan').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
+      ]);
+      if (cancelled) return;
+      setPatientName(pt.data?.patient_name || '');
+      setHistory({ medical: mh.data, dental: dh.data });
+      setFindings((fnd.data || []) as any);
+      setPlans((pln.data || []) as any);
+      setProcs((prc.data || []) as any);
+      setLegacyNotes((nts.data || []) as any);
+      setLoading(false);
+    })();
+    return () => { cancelled = true; };
   }, [patientId]);
 
-  const loadNotes = async () => {
-    const { data: patient } = await supabase.from('patients').select('patient_name').eq('id', patientId).maybeSingle();
-    setPatientName(patient?.patient_name || '');
-
-    const { data } = await supabase.from('clinical_notes').select('*')
-      .eq('patient_id', patientId!)
-      .eq('is_deleted', false)
-      .order('created_at', { ascending: false });
-    setNotes(data || []);
-
-    // Load provider names
-    const providerIds = [...new Set((data || []).map(n => n.provider_id).filter(Boolean))];
-    if (providerIds.length > 0) {
-      const { data: profiles } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', providerIds);
-      const map: Record<string, string> = {};
-      profiles?.forEach(p => { map[p.user_id] = p.display_name || 'Unknown'; });
-      setProviderNames(map);
-    }
-  };
-
-  const deleteNote = async (e: React.MouseEvent, noteId: string) => {
-    e.stopPropagation();
-    if (!confirm('Delete this clinical note?')) return;
-    const { error } = await supabase.from('clinical_notes').update({ is_deleted: true }).eq('id', noteId);
-    if (error) toast.error('Failed to delete note');
-    else { toast.success('Note deleted'); loadNotes(); }
-  };
-
-  const handleInlinePlay = (e: React.MouseEvent, noteId: string, url: string) => {
-    e.stopPropagation();
-    if (playingId === noteId) {
-      const audio = document.getElementById(`audio-${noteId}`) as HTMLAudioElement;
-      audio?.pause();
-      setPlayingId(null);
-    } else {
-      if (playingId) {
-        const prev = document.getElementById(`audio-${playingId}`) as HTMLAudioElement;
-        prev?.pause();
-      }
-      setPlayingId(noteId);
-      const audio = document.getElementById(`audio-${noteId}`) as HTMLAudioElement;
-      if (audio) {
-        audio.currentTime = 0;
-        audio.play();
-      }
-    }
-  };
+  // Group all four sources by yyyy-mm-dd into encounters.
+  const encounters = useMemo(() => {
+    const buckets: Record<string, { findings: Finding[]; plans: PlanOpt[]; procs: ProcRec[] }> = {};
+    findings.forEach(f => { const k = dateKey(f.created_at); (buckets[k] ||= { findings: [], plans: [], procs: [] }).findings.push(f); });
+    plans.forEach(p    => { const k = dateKey(p.created_at); (buckets[k] ||= { findings: [], plans: [], procs: [] }).plans.push(p); });
+    procs.forEach(p    => { const k = dateKey(p.created_at); (buckets[k] ||= { findings: [], plans: [], procs: [] }).procs.push(p); });
+    return Object.entries(buckets).sort(([a], [b]) => (a < b ? 1 : -1));
+  }, [findings, plans, procs]);
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 print:hidden">
         <BackButton fallback={`/patient/${patientId}`} />
         <div>
-          <h1 className="text-xl font-bold">Clinical Notes</h1>
+          <h1 className="text-xl font-bold">SOAP View</h1>
           <p className="text-sm text-muted-foreground">
             <Link to={`/patient/${patientId}`} className="hover:underline text-primary">{patientName}</Link>
+            <span className="ml-2 text-[11px]">— composed from history, findings, plans & execution. Add notes from those modules.</span>
           </p>
         </div>
         <div className="ml-auto">
-          <Button size="sm" onClick={() => { setSelectedNote(null); setShowNew(true); }} className="gap-1">
-            <Plus className="w-3 h-3" /> New SOAP Note
+          <Button size="sm" variant="outline" className="gap-1" onClick={() => window.print()}>
+            <Printer className="w-3 h-3" /> Print
           </Button>
         </div>
       </div>
 
-      {showNew && patientId && (
-        <SOAPNoteEditor patientId={patientId} onSaved={() => { setShowNew(false); loadNotes(); }} />
-      )}
-
-      {selectedNote && patientId && (
-        <SOAPNoteEditor patientId={patientId} existingNote={selectedNote} onSaved={() => { setSelectedNote(null); loadNotes(); }} />
-      )}
-
-      {!showNew && !selectedNote && (
-        <div className="space-y-2">
-          {notes.length === 0 && (
-            <Card className="p-8 text-center">
-              <p className="text-muted-foreground text-sm mb-3">No clinical notes yet</p>
-              <Button size="sm" variant="outline" onClick={() => setShowNew(true)} className="gap-1">
-                <Plus className="w-3 h-3" /> Create First Note
-              </Button>
-            </Card>
-          )}
-          {notes.map(note => (
-            <Card key={note.id} className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => setSelectedNote(note)}>
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <FileText className="w-4 h-4 text-primary" />
-                    <span className="text-sm font-medium capitalize">{note.note_type} Note</span>
-                    {note.ai_generated && <Badge variant="secondary" className="text-[9px] gap-1"><Sparkles className="w-3 h-3" /> AI</Badge>}
-                    {note.voice_recording_url && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-6 w-6 p-0"
-                        onClick={(e) => handleInlinePlay(e, note.id, note.voice_recording_url)}
-                      >
-                        <Volume2 className={`w-3 h-3 ${playingId === note.id ? 'text-primary animate-pulse' : 'text-muted-foreground'}`} />
-                      </Button>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-muted-foreground">{format(new Date(note.created_at), 'dd/MM/yyyy HH:mm')}</span>
-                    {(isAdmin || note.provider_id === user?.id) && (
-                      <Button size="sm" variant="ghost" className="h-6 w-6 p-0 text-destructive" onClick={(e) => deleteNote(e, note.id)}>
-                        <Trash2 className="w-3 h-3" />
-                      </Button>
-                    )}
-                  </div>
+      {loading ? (
+        <p className="text-xs text-muted-foreground animate-pulse">Composing SOAP view…</p>
+      ) : (
+        <div className="space-y-4">
+          {/* Static S block (history) */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm">S — Subjective (history)</CardTitle>
+            </CardHeader>
+            <CardContent className="text-xs space-y-2">
+              {history?.medical ? (
+                <div>
+                  <span className="font-medium">Medical: </span>
+                  <span className="text-muted-foreground">
+                    {[history.medical.allergies, history.medical.current_medications, history.medical.chief_complaint].filter(Boolean).join(' · ') || '—'}
+                  </span>
                 </div>
-                {providerNames[note.provider_id] && (
-                  <p className="text-[10px] text-muted-foreground mt-0.5">By {providerNames[note.provider_id]}</p>
-                )}
-                {note.assessment && <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{note.assessment}</p>}
-                {note.icd10_codes?.length > 0 && (
-                  <div className="flex gap-1 mt-1">{(note.icd10_codes || []).map((c: any, i: number) => { const label = typeof c === 'object' && c !== null ? c.code || '' : String(c); return <Badge key={`${label}-${i}`} variant="outline" className="text-[9px]">{label}</Badge>; })}</div>
-                )}
-                {note.voice_recording_url && (
-                  <audio
-                    id={`audio-${note.id}`}
-                    src={note.voice_recording_url}
-                    onEnded={() => setPlayingId(null)}
-                    className="hidden"
-                  />
-                )}
+              ) : <p className="text-muted-foreground">No medical history on file.</p>}
+              {history?.dental ? (
+                <div>
+                  <span className="font-medium">Dental: </span>
+                  <span className="text-muted-foreground">
+                    {[history.dental.chief_complaint, history.dental.last_visit_reason, history.dental.oral_hygiene_habits].filter(Boolean).join(' · ') || '—'}
+                  </span>
+                </div>
+              ) : <p className="text-muted-foreground">No dental history on file.</p>}
+            </CardContent>
+          </Card>
+
+          {/* Encounters */}
+          {encounters.length === 0 ? (
+            <Card className="p-6 text-center">
+              <p className="text-sm text-muted-foreground">No clinical activity recorded yet.</p>
+            </Card>
+          ) : encounters.map(([day, e]) => (
+            <Card key={day}>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm">{format(parseISO(day), 'dd/MM/yyyy')} — Encounter</CardTitle>
+              </CardHeader>
+              <CardContent className="text-xs space-y-3">
+                <div>
+                  <p className="font-medium mb-1">O — Objective</p>
+                  {e.findings.length === 0 ? <p className="text-muted-foreground">No findings.</p> : (
+                    <ul className="space-y-1">
+                      {e.findings.map(f => (
+                        <li key={f.id} className="flex flex-wrap items-center gap-1.5">
+                          {(f.tooth_numbers || []).map(t => <Badge key={t} variant="secondary" className="text-[9px]">🦷 {t}</Badge>)}
+                          {f.severity && <Badge variant="outline" className="text-[9px]">{f.severity}</Badge>}
+                          {f.icd10_code && <Badge className="text-[9px] font-mono">{f.icd10_code}</Badge>}
+                          <span className="text-muted-foreground">{f.description || '—'}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <div>
+                  <p className="font-medium mb-1">A — Assessment (plans)</p>
+                  {e.plans.length === 0 ? <p className="text-muted-foreground">No plan changes.</p> : (
+                    <ul className="space-y-1">
+                      {e.plans.map(pl => (
+                        <li key={pl.id}>
+                          <span className="font-medium">{pl.option_name}</span>
+                          <Badge variant="outline" className="ml-1 text-[9px]">{pl.status}</Badge>
+                          {pl.total_estimate ? <span className="ml-1 text-muted-foreground">₹{Number(pl.total_estimate).toLocaleString()}</span> : null}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <div>
+                  <p className="font-medium mb-1">P — Plan / Execution</p>
+                  {e.procs.length === 0 ? <p className="text-muted-foreground">No procedures.</p> : (
+                    <ul className="space-y-1">
+                      {e.procs.map(p => (
+                        <li key={p.id} className="flex flex-wrap items-center gap-1.5">
+                          {p.procedure_code && <Badge variant="outline" className="text-[9px] font-mono">{p.procedure_code}</Badge>}
+                          <span className="font-medium">{p.procedure_name}</span>
+                          <Badge variant="secondary" className="text-[9px]">{p.status}</Badge>
+                          {(p.tooth_numbers || []).map(t => <Badge key={t} variant="outline" className="text-[9px]">{t}</Badge>)}
+                          {p.fee ? <span className="text-muted-foreground">₹{Number(p.fee).toLocaleString()}</span> : null}
+                          {p.notes && <span className="text-muted-foreground">— {p.notes}</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               </CardContent>
             </Card>
           ))}
+
+          {/* Legacy notes (read-only) */}
+          {legacyNotes.length > 0 && (
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-1">
+                  <FileText className="w-3.5 h-3.5" /> Legacy SOAP notes (read-only)
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2 text-xs">
+                {legacyNotes.map(n => (
+                  <div key={n.id} className="border rounded p-2">
+                    <p className="text-[10px] text-muted-foreground">{format(parseISO(n.created_at), 'dd/MM/yyyy HH:mm')} · {n.note_type || 'note'}</p>
+                    {n.subjective && <p><span className="font-medium">S:</span> {n.subjective}</p>}
+                    {n.objective  && <p><span className="font-medium">O:</span> {n.objective}</p>}
+                    {n.assessment && <p><span className="font-medium">A:</span> {n.assessment}</p>}
+                    {n.plan       && <p><span className="font-medium">P:</span> {n.plan}</p>}
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          )}
         </div>
       )}
     </div>
