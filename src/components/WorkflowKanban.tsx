@@ -274,6 +274,8 @@ export default function WorkflowKanban({ lane, search }: Props) {
                             }`}
                             onClick={() => {
                               if (lane.table === 'production_jobs') navigate(`/production/job/${c.id}`);
+                              else if (lane.table === 'invoices') navigate(`/billing?invoice=${c.id}`);
+                              else if (lane.table === 'appointments' && c.patient_id) navigate(`/appointments?patient=${c.patient_id}`);
                               else if (c.patient_id) navigate(`/patient/${c.patient_id}`);
                             }}
                           >
