@@ -131,30 +131,43 @@ function BottomNavMobile() {
       {/* New Action Sheet */}
       <Sheet open={newSheetOpen} onOpenChange={setNewSheetOpen}>
         <SheetContent side="bottom" className="rounded-t-2xl pb-8">
-          <div className="grid grid-cols-3 gap-4 pt-4">
+          <p className="pt-3 text-[11px] font-medium text-muted-foreground">What do you want to add?</p>
+          <div className="grid grid-cols-2 gap-3 pt-2">
+            <Button
+              variant="default"
+              className="flex flex-col items-center gap-2 h-auto py-5 col-span-2"
+              onClick={() => {
+                setNewSheetOpen(false);
+                window.dispatchEvent(new CustomEvent('lov:open-quick-capture'));
+              }}
+            >
+              <PlusCircle className="h-6 w-6" />
+              <span className="text-xs font-semibold">Quick Capture (voice / photo / note)</span>
+              <span className="text-[10px] opacity-80 -mt-1">AI sorts it later — fastest entry</span>
+            </Button>
             <Button
               variant="outline"
-              className="flex flex-col items-center gap-2 h-auto py-6"
+              className="flex flex-col items-center gap-2 h-auto py-4"
               onClick={() => { setNewSheetOpen(false); navigate('/patient/new'); }}
             >
-              <LayoutGrid className="h-6 w-6 text-primary" />
-              <span className="text-xs font-medium">New Project</span>
+              <LayoutGrid className="h-5 w-5 text-primary" />
+              <span className="text-[11px] font-medium">New Project</span>
             </Button>
             <Button
               variant="outline"
-              className="flex flex-col items-center gap-2 h-auto py-6"
+              className="flex flex-col items-center gap-2 h-auto py-4"
               onClick={() => { setNewSheetOpen(false); navigate('/case-submission'); }}
             >
-              <FolderOpen className="h-6 w-6 text-primary" />
-              <span className="text-xs font-medium">New Case</span>
+              <FolderOpen className="h-5 w-5 text-primary" />
+              <span className="text-[11px] font-medium">New Case</span>
             </Button>
             <Button
               variant="outline"
-              className="flex flex-col items-center gap-2 h-auto py-6"
+              className="flex flex-col items-center gap-2 h-auto py-4 col-span-2"
               onClick={() => { setNewSheetOpen(false); navigate('/billing/new'); }}
             >
-              <MessageSquare className="h-6 w-6 text-primary" />
-              <span className="text-xs font-medium">New Invoice</span>
+              <MessageSquare className="h-5 w-5 text-primary" />
+              <span className="text-[11px] font-medium">New Invoice</span>
             </Button>
           </div>
         </SheetContent>
