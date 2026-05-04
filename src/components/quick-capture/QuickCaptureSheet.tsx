@@ -59,7 +59,7 @@ const INTENTS: { id: Intent; label: string; icon: typeof Stethoscope; labels: st
 
 interface PatientHit { id: string; patient_name: string; }
 
-export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient }: QuickCaptureSheetProps) {
+export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, mode = 'global', targetHint }: QuickCaptureSheetProps) {
   const isMobile = useIsMobile();
   const { user } = useAuth();
   const { createCapture } = useQuickCaptures({ status: 'pending' });
@@ -76,7 +76,10 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient }:
   const [pickedPatient, setPickedPatient] = useState<PatientHit | null>(null);
   const [capturedAt, setCapturedAt] = useState<string>('');
   const [busy, setBusy] = useState(false);
+  const [intent, setIntent] = useState<Intent | null>(null);
   const [adHocPayload, setAdHocPayload] = useState<AdHocCapturePayload | null>(null);
+
+  const isSnap = mode === 'snap' || !!lockedPatient;
 
   const onTranscript = useCallback((t: string, isFinal: boolean) => {
     if (isFinal) setText((prev) => (prev ? prev + ' ' : '') + t);
@@ -84,20 +87,31 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient }:
   }, []);
   const voice = useVoiceIntent(onTranscript);
 
-  // Reset on close; pre-fill locked patient when opening
+  // Reset on close; pre-fill locked patient + mode-specific labels on open
   useEffect(() => {
     if (!open) {
       setEventName(''); setText(''); setTeeth([]); setShowTeeth(false); setFiles([]);
       setLabels([]); setLabelDraft(''); setPatientQuery('');
       setPatientHits([]); setPickedPatient(null); setCapturedAt('');
+      setIntent(null);
       voice.stop();
-    } else if (lockedPatient) {
-      setPickedPatient(lockedPatient);
-      // Auto-tag captures coming from a snap session for easier triage
-      setLabels((prev) => prev.includes('snap') ? prev : [...prev, 'snap']);
+      return;
     }
+    if (lockedPatient) setPickedPatient(lockedPatient);
+    const seed: string[] = [];
+    if (isSnap) seed.push('snap');
+    if (targetHint) seed.push(`hint:${targetHint}`);
+    if (seed.length) setLabels((prev) => Array.from(new Set([...prev, ...seed])));
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, lockedPatient?.id]);
+  }, [open, lockedPatient?.id, mode, targetHint]);
+
+  const pickIntent = (i: Intent) => {
+    setIntent(i);
+    const meta = INTENTS.find((m) => m.id === i);
+    if (!meta) return;
+    setLabels((prev) => Array.from(new Set([...prev, ...meta.labels])));
+  };
+
 
   // Patient typeahead
   useEffect(() => {
