@@ -157,6 +157,38 @@ export default function PatientPortalPublic() {
   if (loading) {
     return <main className="min-h-screen flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></main>;
   }
+  if (pinRequired) {
+    return (
+      <main className="min-h-screen flex items-center justify-center p-6 bg-background">
+        <Card className="max-w-sm w-full p-8 text-center space-y-4">
+          <div className="mx-auto h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center">
+            <CheckCircle2 className="h-6 w-6 text-primary" />
+          </div>
+          <div>
+            <h1 className="text-lg font-semibold">Enter your PIN</h1>
+            <p className="text-xs text-muted-foreground mt-1">
+              Your clinic protected this link with a private PIN. Ask them if you don't have it.
+            </p>
+          </div>
+          <Input
+            type="password"
+            inputMode="numeric"
+            autoFocus
+            value={pin}
+            onChange={(e) => { setPin(e.target.value); setPinError(null); }}
+            onKeyDown={(e) => { if (e.key === 'Enter') submitPin(); }}
+            placeholder="••••"
+            className="text-center text-lg tracking-[0.5em] font-mono"
+            maxLength={12}
+          />
+          {pinError && <p className="text-xs text-destructive">{pinError}</p>}
+          <Button className="w-full" onClick={submitPin} disabled={pinSubmitting || !pin.trim()}>
+            {pinSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Unlock'}
+          </Button>
+        </Card>
+      </main>
+    );
+  }
   if (error || !data) {
     return (
       <main className="min-h-screen flex items-center justify-center p-6 bg-background">
