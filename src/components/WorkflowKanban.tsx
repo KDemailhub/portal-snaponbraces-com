@@ -343,6 +343,9 @@ export default function WorkflowKanban({ lane, search }: Props) {
                                 <p className="text-[11px] text-muted-foreground line-clamp-2">{c.finding_description}</p>
                               )}
                               <div className="flex flex-wrap gap-1">
+                                {(CRITICAL_DESTS[lane.id] || []).includes(c.status) && (
+                                  <Badge variant="outline" className="text-[9px] uppercase border-destructive text-destructive">⚠ {c.status.replace('_',' ')}</Badge>
+                                )}
                                 {c.job_type && <Badge variant="outline" className="text-[9px]">{c.job_type}</Badge>}
                                 {c.arch && <Badge variant="outline" className="text-[9px] uppercase">{c.arch}</Badge>}
                                 {c.phase_name && (
