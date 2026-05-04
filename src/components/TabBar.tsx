@@ -60,9 +60,13 @@ async function fetchFriendlyTitle(route: string): Promise<string | null> {
     }
     const planMatch = path.match(/^\/plan\/([0-9a-f-]+)$/i);
     if (planMatch) {
-      const { data } = await supabase.from('treatment_plans').select('plan_name, patient_id, patients(patient_name)').eq('id', planMatch[1]).maybeSingle();
+      const { data } = await supabase
+        .from('treatment_plans')
+        .select('plan_name, phases(patients(patient_name))')
+        .eq('id', planMatch[1])
+        .maybeSingle();
       if (data) {
-        const pn = (data as any).patients?.patient_name;
+        const pn = (data as any).phases?.patients?.patient_name;
         return pn ? `${pn} · ${data.plan_name || 'Plan'}` : (data.plan_name || 'Plan');
       }
       return null;
@@ -78,10 +82,14 @@ async function fetchFriendlyTitle(route: string): Promise<string | null> {
     }
     const woMatch = path.match(/^\/work-order\/([0-9a-f-]+)$/i);
     if (woMatch) {
-      const { data } = await supabase.from('production_jobs').select('job_number, patients(patient_name)').eq('id', woMatch[1]).maybeSingle();
+      const { data } = await supabase
+        .from('production_jobs')
+        .select('display_id, patients(patient_name)')
+        .eq('id', woMatch[1])
+        .maybeSingle();
       if (data) {
         const pn = (data as any).patients?.patient_name;
-        return pn ? `${data.job_number || 'Job'} · ${pn}` : (data.job_number || 'Work Order');
+        return pn ? `${data.display_id || 'Job'} · ${pn}` : (data.display_id || 'Work Order');
       }
       return null;
     }
