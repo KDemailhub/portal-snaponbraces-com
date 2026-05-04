@@ -90,13 +90,13 @@ async function loadStageRows(stage: StageId, patientId: string): Promise<{ rows:
     }
     case 'consent': {
       const { data } = await supabase.from('patient_consents')
-        .select('id, consent_type, status, signed_at, created_at')
+        .select('id, status, signed_at, created_at')
         .eq('patient_id', patientId).eq('is_deleted', false)
         .order('created_at', { ascending: false });
       return {
         openHref: `/patient/${patientId}?tab=consents`,
         rows: (data || []).map((c) => ({
-          title: c.consent_type || 'Consent',
+          title: 'Consent',
           subtitle: c.signed_at ? `Signed ${fmt(c.signed_at)}` : `Pending · ${fmt(c.created_at)}`,
           status: c.status || undefined,
         })),
