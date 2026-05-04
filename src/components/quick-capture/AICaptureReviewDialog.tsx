@@ -50,6 +50,7 @@ type BlockKey = 'findings' | 'plan' | 'assets' | 'event' | 'appointment' | 'invo
 
 export default function AICaptureReviewDialog({ open, onOpenChange, capture, onApplied }: Props) {
   const { user } = useAuth();
+  const { effectiveUserId } = useEffectiveUser();
   const [loading, setLoading] = useState(false);
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [error, setError] = useState<string | null>(null);
