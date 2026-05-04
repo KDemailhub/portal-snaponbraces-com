@@ -128,6 +128,9 @@ const TRIGGER_EVENTS = [
   { value: 'quick_reply', label: '💬 Quick Reply Template', group: 'Communication' },
 ];
 
+// Tabs that map to `presets.type` (cross-cutting catalogs) vs `category` (legacy form types).
+const TYPE_TABS = new Set(['procedure', 'icd10']);
+
 export default function PresetForms() {
   const { user } = useAuth();
   const [presets, setPresets] = useState<PresetRecord[]>([]);
