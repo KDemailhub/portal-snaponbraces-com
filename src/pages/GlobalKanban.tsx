@@ -25,6 +25,9 @@ import ReasonDialog from '@/components/ReasonDialog';
 import WorkflowKanban from '@/components/WorkflowKanban';
 import { WORKFLOW_LANES, getLane } from '@/lib/workflow-lanes';
 import { usePermissions } from '@/hooks/usePermissions';
+import KanbanTransferPopover from '@/components/kanban/KanbanTransferPopover';
+import CardHistoryDrawer from '@/components/kanban/CardHistoryDrawer';
+import type { EntityKind } from '@/lib/kanban-transfer';
 
 const PLAN_COLUMNS = [
   { id: 'draft', title: 'Draft', color: 'bg-muted-foreground' },
