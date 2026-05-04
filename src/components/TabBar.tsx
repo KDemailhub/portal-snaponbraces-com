@@ -15,7 +15,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { X, Plus, FileText, User, Receipt, ClipboardList, Wrench, LayoutGrid, FileSpreadsheet, ChevronDown } from 'lucide-react';
 import {
-  useOpenTabs, upsertTab, setTabScroll, getTabScroll, setTabTitle, isTabbableRoute, type OpenTab,
+  useOpenTabs, upsertTab, setTabScroll, getTabScroll, setTabTitle, isTabbableRoute, deriveTabMeta, type OpenTab,
 } from '@/hooks/useOpenTabs';
 import {
   ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger,
@@ -125,7 +125,16 @@ export default function TabBar() {
       const y = main?.scrollTop ?? window.scrollY;
       setTabScroll(prevRouteRef.current, y);
     }
-    upsertTab(route);
+
+    // Tab discipline: only auto-upsert "entity" routes (patient/plan/invoice/case/job).
+    // Module pages (Dashboard, Kanban, Billing list, etc.) only become tabs when
+    // the user explicitly opens them in a tab (shift/ctrl-click, "open in tab").
+    const meta = deriveTabMeta(route);
+    const isEntity = meta.kind !== 'module' && meta.kind !== 'page';
+    const alreadyOpen = tabs.some((t) => t.route === route);
+    if (isEntity || alreadyOpen) {
+      upsertTab(route);
+    }
     prevRouteRef.current = route;
 
     // Restore scroll for incoming tab (on next paint, after content mounts)
@@ -139,12 +148,14 @@ export default function TabBar() {
     }
 
     // Async — fetch friendly entity title and patch tab
-    fetchFriendlyTitle(route).then((title) => {
-      if (title) {
-        setTabTitle(route, title);
-        force((n) => n + 1);
-      }
-    });
+    if (isEntity || alreadyOpen) {
+      fetchFriendlyTitle(route).then((title) => {
+        if (title) {
+          setTabTitle(route, title);
+          force((n) => n + 1);
+        }
+      });
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route]);
 
@@ -153,6 +164,15 @@ export default function TabBar() {
     const el = stripRef.current?.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(activeId)}"]`);
     el?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
   }, [activeId, tabs.length]);
+
+  // Publish --tabbar-h so FloatingDock + Layout can clear the strip.
+  const visible = !isPatient && isTabbableRoute(location.pathname) && tabs.length > 0;
+  useEffect(() => {
+    const root = document.documentElement;
+    if (visible) root.style.setProperty('--tabbar-h', '40px');
+    else root.style.removeProperty('--tabbar-h');
+    return () => { root.style.removeProperty('--tabbar-h'); };
+  }, [visible]);
 
   // Hide on patient role and on non-tabbable routes
   if (isPatient) return null;
@@ -177,7 +197,9 @@ export default function TabBar() {
 
   return (
     <div
-      className="border-t border-border/50 bg-card/95 backdrop-blur-md shadow-[0_-2px_8px_-4px_rgba(0,0,0,0.1)] fixed left-0 right-0 z-30 bottom-0 md:bottom-0 pb-[env(safe-area-inset-bottom)] md:pb-0 mb-14 md:mb-0"
+      data-tabbar-root
+      style={{ ['--tabbar-h' as any]: '40px' }}
+      className="border-t border-border/50 bg-card/95 backdrop-blur-md shadow-[0_-2px_8px_-4px_rgba(0,0,0,0.1)] fixed left-0 right-0 z-40 bottom-14 md:bottom-0 pb-[env(safe-area-inset-bottom)] md:pb-0"
     >
       <div className="container mx-auto px-1 sm:px-4 relative">
         <div className="flex items-stretch">

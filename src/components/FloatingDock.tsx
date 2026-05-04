@@ -78,12 +78,13 @@ export default function FloatingDock() {
       {/* Quick Find pill — desktop only. Mobile users get "Find" inside the dock. */}
       <div className="hidden md:block">
         <Suspense fallback={null}>
-          <MiniHubPill className="!bottom-20 !right-4" />
+          <MiniHubPill className="!bottom-[calc(var(--tabbar-h,0px)+72px)] !right-4" />
         </Suspense>
       </div>
 
-      <div className="fixed right-3 md:right-4 bottom-20 md:bottom-4 z-40 flex flex-col items-end gap-2 pointer-events-none">
-        {/* Expandable tools — mobile collapses by default, desktop always shown */}
+      <div
+        className="fixed right-3 md:right-4 z-30 flex flex-col items-end gap-2 pointer-events-none bottom-[calc(var(--tabbar-h,0px)+72px)] md:bottom-[calc(var(--tabbar-h,0px)+12px)]"
+      >
         <div
           className={cn(
             'pointer-events-auto flex flex-col items-end gap-2 transition-all duration-200',
