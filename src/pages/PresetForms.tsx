@@ -16,7 +16,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { toast } from 'sonner';
-import { Plus, Trash2, GripVertical, ChevronDown, HelpCircle, Mail, Eye, Send, Save } from 'lucide-react';
+import { Plus, Trash2, GripVertical, ChevronDown, HelpCircle, Mail, Eye, Send, Save, Search } from 'lucide-react';
 import ToothChartSelector, { ToothSelection } from '@/components/ToothChartSelector';
 import ItemSpecEditor from '@/components/preset/ItemSpecEditor';
 
@@ -134,7 +134,13 @@ const TYPE_TABS = new Set(['procedure', 'icd10']);
 export default function PresetForms() {
   const { user } = useAuth();
   const [presets, setPresets] = useState<PresetRecord[]>([]);
-  const [activeTab, setActiveTab] = useState('request_type');
+  const [activeTab, setActiveTab] = useState(() => localStorage.getItem('presetForms.activeTab') || 'request_type');
+  const [tabSearch, setTabSearch] = useState<Record<string, string>>(() => {
+    try { return JSON.parse(localStorage.getItem('presetForms.search') || '{}'); } catch { return {}; }
+  });
+  useEffect(() => { localStorage.setItem('presetForms.activeTab', activeTab); }, [activeTab]);
+  useEffect(() => { localStorage.setItem('presetForms.search', JSON.stringify(tabSearch)); }, [tabSearch]);
+  const currentSearch = (tabSearch[activeTab] || '').toLowerCase().trim();
   const [dentalPanelOpen, setDentalPanelOpen] = useState(false);
   const [showFormPreview, setShowFormPreview] = useState(false);
   const [previewToothData, setPreviewToothData] = useState<ToothSelection[]>([]);
@@ -583,9 +589,15 @@ export default function PresetForms() {
     return result;
   };
 
-  const tabPresets = TYPE_TABS.has(activeTab)
+  const baseTabPresets = TYPE_TABS.has(activeTab)
     ? presets.filter(p => p.type === activeTab)
     : presets.filter(p => p.category === activeTab);
+  const tabPresets = currentSearch
+    ? baseTabPresets.filter(p => {
+        const hay = [p.name, (p as any).code, p.description, p.subcategory].filter(Boolean).join(' ').toLowerCase();
+        return hay.includes(currentSearch);
+      })
+    : baseTabPresets;
 
   return (
     <div className="min-h-screen bg-background">
@@ -1215,14 +1227,25 @@ export default function PresetForms() {
         {/* Existing Presets for active tab (not email_templates) */}
         {activeTab !== 'email_templates' && (
           <div className="mt-6 space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-muted-foreground">Existing {activeTab.replace('_', ' ')} presets ({tabPresets.length})</h3>
-              {tabPresets.length === 0 && (
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <h3 className="text-sm font-semibold text-muted-foreground">Existing {activeTab.replace('_', ' ')} presets ({tabPresets.length}{currentSearch ? ` of ${baseTabPresets.length}` : ''})</h3>
+              {baseTabPresets.length === 0 && (
                 <Button size="sm" variant="outline" onClick={seedDefaults} disabled={seeding} className="gap-1">
                   {seeding ? '⏳ Seeding...' : '🌱 Seed Industry Defaults'}
                 </Button>
               )}
             </div>
+            {baseTabPresets.length > 0 && (
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  placeholder={`Search ${activeTab.replace('_', ' ')} by name, code, description…`}
+                  value={tabSearch[activeTab] || ''}
+                  onChange={e => setTabSearch(prev => ({ ...prev, [activeTab]: e.target.value }))}
+                  className="h-8 text-xs pl-8"
+                />
+              </div>
+            )}
             {tabPresets.length === 0 && !seeding && (
               <Card className="p-6 text-center border-dashed">
                 <p className="text-sm text-muted-foreground mb-3">No {activeTab.replace('_', ' ')} presets yet.</p>

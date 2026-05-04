@@ -22,6 +22,7 @@ interface ProcedureItem {
   tooth_numbers: string[];
   fee: number;
   units: number;
+  preset_id?: string | null;
 }
 
 interface PresetOption {
@@ -131,8 +132,12 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
   }, [autoShowForm, findingIds]);
 
   const loadPresets = async () => {
-    const { data } = await supabase.from('presets').select('id, name, description, unit_price, unit').eq('type', 'fee').order('name');
-    setPresets(data || []);
+    // Pull both fee + procedure presets so plan rows can map to CDT catalog with prices.
+    const { data } = await supabase.from('presets')
+      .select('id, name, description, unit_price, unit, code')
+      .in('type', ['fee', 'procedure', 'item'])
+      .order('name');
+    setPresets((data || []) as any);
   };
 
   const addProcedureRow = () => {
@@ -148,8 +153,9 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
     if (!preset) return;
     setProcedures(prev => prev.map((p, i) => i === idx ? {
       ...p,
+      preset_id: preset.id,
       procedure_name: preset.name,
-      code: preset.description || '',
+      code: (preset as any).code || preset.description || '',
       fee: preset.unit_price || 0,
       units: 1,
     } : p));
@@ -214,6 +220,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
         treatment_option_id: optionId,
         provider_id: providerId,
         billing_status: 'unbilled',
+        preset_id: p.preset_id || null,
       }));
       if (procRecords.length > 0) {
         await supabase.from('procedure_records').insert(procRecords);
@@ -328,13 +335,16 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
                   <div className="grid grid-cols-12 gap-1 items-center">
                     <Input className="col-span-4 h-7 text-xs" placeholder="Procedure name" value={p.procedure_name} onChange={e => updateProcedure(idx, 'procedure_name', e.target.value)} />
                     <Input className="col-span-2 h-7 text-xs" placeholder="Code" value={p.code} onChange={e => updateProcedure(idx, 'code', e.target.value)} />
-                    <Input className="col-span-2 h-7 text-xs" type="number" placeholder="Fee" value={p.fee || ''} onChange={e => updateProcedure(idx, 'fee', parseFloat(e.target.value) || 0)} />
+                    <Input className={`col-span-2 h-7 text-xs ${(!p.fee && p.procedure_name) ? 'border-orange-500' : ''}`} type="number" placeholder="Fee" value={p.fee || ''} onChange={e => updateProcedure(idx, 'fee', parseFloat(e.target.value) || 0)} />
                     <Input className="col-span-2 h-7 text-xs" type="number" placeholder="Units" value={p.units || ''} onChange={e => updateProcedure(idx, 'units', parseInt(e.target.value) || 1)} />
                     <div className="col-span-1 text-right text-[10px] font-medium">₹{(p.fee * p.units).toLocaleString()}</div>
                     <Button variant="ghost" size="icon" className="col-span-1 h-6 w-6" onClick={() => removeProcedure(idx)}>
                       <Trash2 className="w-2.5 h-2.5" />
                     </Button>
                   </div>
+                  {!p.fee && p.procedure_name && (
+                    <p className="text-[9px] text-orange-600">⚠ Fee is 0 — pick a preset or set a price, otherwise the invoice line will be ₹0.</p>
+                  )}
                 </div>
               ))}
               <Button size="sm" variant="ghost" className="text-xs h-6" onClick={addProcedureRow}>

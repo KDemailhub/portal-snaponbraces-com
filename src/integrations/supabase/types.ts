@@ -2679,6 +2679,7 @@ export type Database = {
           materials_used: Json | null
           notes: string | null
           patient_id: string
+          preset_id: string | null
           procedure_code: string | null
           procedure_name: string
           provider_id: string | null
@@ -2709,6 +2710,7 @@ export type Database = {
           materials_used?: Json | null
           notes?: string | null
           patient_id: string
+          preset_id?: string | null
           procedure_code?: string | null
           procedure_name: string
           provider_id?: string | null
@@ -2739,6 +2741,7 @@ export type Database = {
           materials_used?: Json | null
           notes?: string | null
           patient_id?: string
+          preset_id?: string | null
           procedure_code?: string | null
           procedure_name?: string
           provider_id?: string | null
@@ -2751,7 +2754,15 @@ export type Database = {
           tooth_numbers?: string[] | null
           treatment_option_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "procedure_records_preset_id_fkey"
+            columns: ["preset_id"]
+            isOneToOne: false
+            referencedRelation: "presets"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       production_batches: {
         Row: {

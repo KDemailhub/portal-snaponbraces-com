@@ -1,139 +1,80 @@
 
-# Revised plan — close gaps, then ship F→I
+# Plan — Fees, Presets, Kanban-rethink, then ship the tail
 
-This rolls your latest findings into the existing plan and fixes things that were marked done but aren't behaving correctly.
+## Part 1 — Why billing shows ₹0 (root cause)
 
----
+Where each fee comes from today:
+- `TreatmentPlanOptionsPanel.applyPreset` copies `presets.unit_price` → `procedures[i].fee`. If you didn't pick a preset (or the preset's `unit_price` was null), the row's fee stays `0`.
+- On "Finalize Plan" the panel inserts `procedure_records.fee = p.fee * p.units` — so a 0-fee row becomes a 0-fee procedure.
+- `ProcedureExecutionInline.generateInvoice` then prefills the invoice with `procedure_name : fee : teeth`. Zero in → zero out. Billing isn't pulling from any catalog at that point.
 
-## Phase E.2 — Corrective sweep (do first, before F)
-
-These are bugs / regressions that block the rest from feeling production-ready.
-
-### E.2.1 Tab strip & FAB collision (re-do §1/§2 properly)
-What's wrong now: sidebar clicks still spawn tabs; FloatingDock still overlaps the tab strip; "close all" missing.
+So "fees came from Billing UI" is wrong — Billing is just echoing what the plan stored. The wiring gap is: **plan rows can be saved without a preset link, and procedure execution never re-resolves the fee from the catalog before invoicing.**
 
 Fix:
-- `TabBar` writes `--tabbar-h` on mount, clears on unmount. Verified via `getComputedStyle(document.documentElement)`.
-- `FloatingDock` bottom = `calc(var(--tabbar-h,0px) + 12px)` desktop / `calc(56px + var(--tabbar-h,0px) + 12px)` mobile. z-index: BottomNav 50 > TabBar 40 > Dock 30.
-- Layout placement:
-  - **Desktop**: TabBar pinned to bottom of viewport (above FAB), horizontally scrollable with shadow gradients on overflow.
-  - **Mobile**: TabBar sits **above** BottomNav, scrolls horizontally.
-- Tab discipline (real this time):
-  - Remove the `useEffect` in `Layout` that calls `upsertTab` on every route change.
-  - New `useOpenTabs` helpers: `openInTab(route, title)`, `navigateReplace(route)`.
-  - Sidebar / BottomNav / breadcrumb / NavLink → `navigateReplace` (no tab).
-  - Card / RelationalChip / "Open in tab" menu / Cmd-click / middle-click → `openInTab`.
-- Tab popover (the `▾` arrow): list all open tabs + a **Close all** button + per-row close.
+1. `TreatmentPlanOptionsPanel`: store `preset_id` on each row (new column on `procedure_records.preset_id` if missing). Show inline warning when fee is 0 and no preset selected.
+2. `ProcedureExecutionInline.generateInvoice`: re-resolve missing fees from `presets` (by `preset_id`, then by `procedure_code`) before navigating, and pass `presetId` in the prefill triple `name:fee:teeth:presetId`.
+3. `Billing` prefill parser: when fee is 0 and a `presetId` is present, fetch `presets.unit_price` and `tax_rate` to fill rate + GST. Show a "fee resolved from catalog" badge.
+4. Add a one-time migration to backfill `preset_id` on existing `procedure_records` by best-match on `procedure_code`/`procedure_name`.
 
-Files: `TabBar.tsx`, `FloatingDock.tsx`, `Layout.tsx`, `BottomNav.tsx`, `useOpenTabs.tsx`, `Sidebar.tsx`, `RelationalChip.tsx`, `CommandPalette.tsx`, `index.css`.
+## Part 2 — Presets: per-tab live search, edit, save
 
-### E.2.2 Clinical proposal — actually mark findings & wire execution
-What's wrong: voice → proposal accepts plans but doesn't insert into `clinical_findings`; ProcedureExecution has its own duplicate recorder.
+Currently each tab renders the full filtered list with no search; long catalogs (CDT, ICD-10) are unusable.
 
-Fix:
-- `apply-clinical-proposal.ts`: when proposal contains `findings[]`, insert into `clinical_findings` (with `tooth_fdi`, `severity`, `icd10_code` mapped from preset_catalog), link them to the new plan via `entity_links (finding → plan)`.
-- Remove the duplicate recorder in `ProcedureExecution`; reuse `VoiceClinicalCapture` already used on findings/plans, scoped to `mode='execution'`. The same proposal sheet handles all three contexts (findings / plans / execution) via a `target` param so user dictates once and routes correctly.
-- Execution proposals → write `procedure_executions` rows + advance `journey_steps`.
+- Add a sticky search Input at the top of every tab (`q` state per `activeTab`, debounced 150ms).
+- Match across `name`, `code`, `description`, `subcategory` case-insensitively.
+- Each row gets inline edit (pencil → fields swap to inputs → Save / Cancel). Updates write through `presets` table with optimistic UI and toast.
+- Persist `activeTab` and `q` per tab in `localStorage` so reopening the page restores context.
+- Verify `applies_to`, `unit_price`, `tax_rate`, `applicable_modules`, `mappings` all round-trip on edit (currently `ItemSpecEditor` covers this, but the row-level edit path drops them — fix).
 
-Files: `lib/apply-clinical-proposal.ts`, `pages/ProcedureExecution.tsx`, `components/VoiceClinicalCapture.tsx`, `extract-clinical-from-voice/index.ts` (add `target` field to output schema).
+## Part 3 — Global Kanban: honest assessment + replacement
 
-### E.2.3 SOAP notes — keep or fold?
-Decision: **fold**. Medical/dental history covers S; findings covers O; plans covers A; execution covers P. Replace the SOAP page with a read-only **"SOAP view"** that composes those four sources for any encounter. No new data captured there — purely a printable/exportable projection.
+Frank opinion: a single board that mixes Plans / Aligners / Findings / Jobs / Invoices / Appointments will always feel wrong, because each lane vocabulary is module-specific (a "draft plan" and a "scheduled appointment" don't belong on the same flow). The current `/kanban` page is closer to a tab-switcher between several boards than a real cross-module Kanban — and the `▸` transfer popover, while useful, is the only true cross-module bit.
 
-Files: `pages/ClinicalNotes.tsx` becomes a projection view; remove SOAPNoteEditor write paths (keep component for legacy view-only).
+Recommendation: **keep per-module Kanbans** (Plans / Production / Aligners / Findings — they work), but **replace the `/kanban` landing with a Patient-Centric Ledger** that matches your description:
 
-### E.2.4 Case Pathway — make interactive (Phase E remainder)
-What's pending from Phase E:
-- Each pathway chip = button → opens that stage's detail drawer (finding / plan row / procedure / lab job / invoice line).
-- Hover/tap popup shows tooth, ICD, fee, consent state, lab job status, last update — pulled from `entity_links` ancestry (not the basic chip).
-- Chevron between stages = same `KanbanTransferPopover` (move/copy/history).
-- Realtime subscription so lab/job movement updates the strip live.
-
-Files: `components/clinical/CasePathwayStrip.tsx`, `components/clinical/StageDetailDrawer.tsx` (new).
-
-### E.2.5 Confirm Phase D for all modules (intra + inter)
-Audit checklist before moving on:
-- [ ] Plans Kanban card has `▸` (added in D.5 — verify renders).
-- [ ] Patients Kanban card has `▸`.
-- [ ] Aligner Kanban card has `▸`.
-- [ ] Production jobs has `▸` (WorkflowKanban — done).
-- [ ] Findings has `▸` (WorkflowKanban — done).
-- [ ] Invoices Kanban (still pending board itself — added in §10) gets `▸`.
-- [ ] Appointments Kanban gets `▸`.
-- [ ] Each board's transfer targets are real downstream modules (not just sibling lanes). Targets registered in `kanban-transfer.ts` per `EntityKind`:
-  - finding → plan, procedure
-  - plan → production_job (design), invoice (draft), procedure
-  - production_job (design) → production_job (production batch), dispatch
-  - production_job (production) → dispatch, invoice
-  - dispatch → invoice (lab), patient_note
-  - appointment → procedure, plan
-  - invoice → receipt
-- [ ] Card history drawer opens from `▸` and shows full ancestry (verified for findings/jobs; verify for plans/aligners/invoices).
-- [ ] "Previous cycles" collapsible footer on each card showing closed upstream entities (read-only chips).
-
-Risks called out: orphan target (no doctor in receiving module) → drops into `Unassigned` lane + Inbox card. Idempotency: `entity_links (source_kind+source_id+target_kind)` unique to prevent double-spawn.
-
-Files: `kanban-transfer.ts` (target registry), `GlobalKanban.tsx` (Invoices + Appointments boards), `WorkflowKanban.tsx`, `CardHistoryDrawer.tsx`.
-
----
-
-## Phase F — Global Voice-to-Notes
-
-(unchanged from earlier §7, plus E.2.2 makes it route into findings/plans/execution correctly)
-
-- `FloatingDock` mic → `GlobalVoiceCapture` sheet.
-- `transcribe-audio` → `extract-clinical-from-voice` with `mode='auto'`, `route`, `patient_id`, `module`, `target`.
-- Routing:
-  - On a patient page → existing proposal sheet, pre-selecting findings/plans/execution based on current section.
-  - Off-patient → "Where to?" picker (patient search / quick capture / new plan / new appointment / new expense).
-- Speciality prompt blocks: ortho, perio, endo, prostho, pedo, oral surgery.
-- Long unstructured → `quick_captures` raw fallback.
-
-Files: `GlobalVoiceCapture.tsx`, `FloatingDock.tsx`, `extract-clinical-from-voice/index.ts`, `useQuickCaptures.ts`.
-
----
-
-## Phase G — Patient Companion (full self-service + PIN + revoke)
-
-- Table `patient_companion_access (id, patient_id, token, pin_hash, pin_hint, pin_kind enum dob|phone4|name|custom, expires_at, revoked_at, last_seen_at, created_by)`.
-- `CompanionAccessCard` on PatientDetail: token URL, pin_hint, last_seen, expires, **Reveal PIN**, **Regenerate**, **Revoke**, **Extend**.
-- Public `/companion/:token`: PIN gate (edge fn `verify-companion-pin`, 12h signed cookie) → reuses PatientPortal blocks: aligner confirm/track, plan accept/decline, appointment request, journey timeline, message thread, photo upload.
-- Every companion action writes `patient_notes(source='companion')` → ledger + Inbox.
-
-Files: migration; `verify-companion-pin/index.ts`; `pages/PatientCompanion.tsx`; `components/CompanionAccessCard.tsx`; route in `App.tsx`.
-
----
-
-## Phase H — Calendar share & public booking
-
-- Tables `availability_share`, `appointment_requests`.
-- `AppointmentCalendar` "Share availability" dialog (label, slot length, working hours, services, expiry) + active list with revoke.
-- `/book/:token` shows next 14 days of free slots; realtime channel removes slots as they get booked.
-- Visitor → `appointment_requests` row → owner Inbox card → Approve to existing patient (CRM resolve by phone) or Create new → inserts `appointments`, doctor=owner, writes `entity_links (request → appointment → patient)`, sends confirmation email.
-- Spam: IP rate-limit + phone OTP via `send-consent-otp`.
-
-Files: migration; `public-availability/index.ts`; `pages/PublicBooking.tsx`; `components/calendar/ShareAvailabilityDialog.tsx`.
-
----
-
-## Phase I — Cross-cutting hardening
-
-- Every state change goes through `lib/state-change.ts` (single ledger).
-- RLS on all new tables via `can_access_patient` / company scoping.
-- Realtime publication adds: `preset_catalog`, `appointment_requests`, `availability_share`, `user_permission_overrides`, `patient_companion_access`, `production_batches`.
-- QA pass at viewports 1280 / 768 / 390 — TabBar/FAB/BottomNav stack verified.
-- Permissions audit: every nav entry, kanban board, FAB action filtered by merged matrix from §5.
-
----
-
-## Execution order (revised)
-
-```
-E.2  Corrective sweep (tabs+FAB, voice→findings, SOAP fold, Pathway, D-audit)   ← next
-F    Global voice
-G    Patient Companion + revoke
-H    Calendar share & public booking
-I    Realtime + RLS + audit pass + viewport QA
+```text
+┌──────────────────────────────┬──────────────────────────────────────────┐
+│ Projects (collapsible)       │ Stages of selected entity                │
+│  ▸ ✓ Patel R. (3)            │  Findings ▸ Plan ▸ Execution ▸ Invoice  │
+│      Clinical    ✓ ✓ ·       │  ●─────────●──────────○─────────○        │
+│      Aligners    ✓ ─ ─       │   2 active   1 draft   —        —        │
+│      Production  ─ ─ ─        │                                          │
+│  ▸   Singh A.    (1)         │  Click any node → opens module Kanban    │
+│      Aligners    ✓ ✓ ✓       │  filtered to this patient + lane.        │
+└──────────────────────────────┴──────────────────────────────────────────┘
 ```
 
-Reply **"go"** to start Phase E.2, or tell me to reorder.
+Implementation:
+- New `PatientLedger.tsx` mounted at `/kanban` (old board moves to `/kanban/board`).
+- Left column: virtualized list of patients the user can access. Each row expands to show modules with tick / dash markers driven by counts from `patients`, `clinical_findings`, `treatment_plans`, `procedure_records`, `aligner_treatments`, `production_jobs`, `invoices`, `appointments`.
+- Right pane: when a module row is clicked, render the relevant per-module Kanban inline, pre-filtered by `patient_id`. Each card retains its existing `▸` transfer popover.
+- Header chips show the patient's "live count" per module; click "Open module" to navigate to the full module page with the same filter applied.
+- Realtime: subscribe to per-patient channels so ticks update live as entities move between modules.
+
+This keeps the current modular Kanbans (which actually map to real workflows) and gives you the relational, intermodule visibility you wanted without forcing a fake unified board.
+
+## Part 4 — Finish the tail (in order, after the above lands)
+
+E.2.3 SOAP fold → make `ClinicalNotes` a read-only projection over history+findings+plans+execution; remove duplicate write paths.
+E.2.4 Case Pathway interactivity → `StageDetailDrawer` + ancestry hover popups + realtime.
+E.2.5 Kanban audit → add Invoices + Appointments boards to `WorkflowKanban`, register full transfer-target map in `kanban-transfer.ts`, verify history drawer on every kind.
+F  Global voice (route from FAB → proposal sheet using current section as `target`).
+G  Patient Companion + revoke + PIN.
+H  Calendar share / public booking.
+I  Realtime + RLS audit + viewport QA.
+
+## Risk / dedup notes
+
+- `procedure_records.preset_id` may already exist as nullable; verify before adding migration.
+- Patient Ledger counts must respect `can_access_patient` RLS — count via existing helper functions, not raw aggregation, to avoid leaks.
+- Preset row-level edit must preserve `applies_to`/`mappings` JSON — easy to accidentally null on shallow update.
+- Replacement of `/kanban` route: keep deep-link `/kanban/board` redirecting old bookmarks.
+
+## Execution order
+
+1. Part 1 (fee wiring) — small, unblocks billing today.
+2. Part 2 (presets search/edit) — same surface, low risk.
+3. Part 3 (PatientLedger replacement) — bigger; behind a feature flag for one cycle.
+4. Then E.2.3 → E.2.4 → E.2.5 → F → G → H → I as already approved.
+
+Reply **"go"** to proceed in this order, or tell me to reshuffle (e.g. ledger first, fees later).
