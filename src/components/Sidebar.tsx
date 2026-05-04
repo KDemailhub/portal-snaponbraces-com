@@ -31,6 +31,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const { data: pendingCaptureCount = 0 } = usePendingCaptureCount();
   const { messagesUnread, notificationsUnread, casesPending, inboxAllUnread } = useNavCounts();
+  const { can, loading: permsLoading } = usePermissions();
   const [isCasesExpanded, setIsCasesExpanded] = useState(false);
   const [isBillingExpanded, setIsBillingExpanded] = useState(location.pathname.startsWith('/billing'));
   const [requestsPaneOpen, setRequestsPaneOpen] = useState(false);
