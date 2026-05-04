@@ -36,7 +36,14 @@ export default function CommandPalette() {
       }
     };
     document.addEventListener('keydown', handler);
-    return () => document.removeEventListener('keydown', handler);
+    // Global event so the TabBar "+" (and any other UI) can open quick-nav
+    // from any route, regardless of whether <Header /> is mounted.
+    const openHandler = () => setOpen(true);
+    window.addEventListener('lov:open-quick-nav', openHandler);
+    return () => {
+      document.removeEventListener('keydown', handler);
+      window.removeEventListener('lov:open-quick-nav', openHandler);
+    };
   }, []);
 
   useEffect(() => {
