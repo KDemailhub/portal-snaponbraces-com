@@ -79,23 +79,27 @@ export default function KanbanTransferPopover({
       <PopoverContent className="w-64 p-2" onClick={(e) => e.stopPropagation()}>
         <div className="text-[11px] font-semibold text-muted-foreground uppercase px-1 mb-1">Move to</div>
         <div className="flex flex-col gap-0.5">
-          {columns.filter(c => c.id !== currentStatus).map(c => (
-            <Button
-              key={c.id}
-              variant="ghost"
-              size="sm"
-              className="justify-start h-7 text-xs"
-              disabled={busy}
-              onClick={() => handleMove(c.id)}
-            >
-              <ArrowRight className="w-3 h-3 mr-1.5" /> {c.title}
-            </Button>
-          ))}
+          {columns.filter(c => c.id !== currentStatus).map(c => {
+            const critical = isCritical(c.id);
+            return (
+              <Button
+                key={c.id}
+                variant="ghost"
+                size="sm"
+                className={`justify-start h-7 text-xs ${critical ? 'text-destructive' : ''}`}
+                disabled={busy}
+                onClick={() => handleMove(c.id)}
+              >
+                <ArrowRight className="w-3 h-3 mr-1.5" /> {c.title}
+                {critical && <span className="ml-auto text-[9px] uppercase">reason*</span>}
+              </Button>
+            );
+          })}
         </div>
         <Input
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          placeholder="Reason (optional)"
+          placeholder="Reason (required for backward / critical)"
           className="mt-2 h-7 text-xs"
         />
         <Separator className="my-2" />
