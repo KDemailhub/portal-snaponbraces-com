@@ -385,6 +385,8 @@ export default function ClinicalExecutionDashboard({ patientId }: Props) {
           )}
         </CardContent>
       </Card>
+
+      <StageDetailDrawer patientId={patientId} stage={openStage} onClose={() => setOpenStage(null)} />
     </div>
   );
 }
