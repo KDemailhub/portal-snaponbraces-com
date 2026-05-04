@@ -26,6 +26,10 @@ export default function Auth() {
   const [signupsEnabled, setSignupsEnabled] = useState<boolean>(true);
   const { signIn, signUp } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  // Honor ?next= so flows like /snap/:token can deep-link through Auth.
+  const next = searchParams.get('next');
+  const goNext = () => navigate(next && next.startsWith('/') ? next : '/');
 
   // Read the public signup gate flag (no auth required to read app_feature_flags).
   // If the flag is OFF, hide the Sign Up tab and show an invite-only message.
