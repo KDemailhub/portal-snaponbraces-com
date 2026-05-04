@@ -224,6 +224,7 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
             </div>
           </div>
         )}
+        <div className="mb-2"><ProcedureExecutionVoice patientId={patientId} onApplied={loadProcedures} /></div>
         {loading ? (
           <p className="text-xs text-muted-foreground animate-pulse">Loading procedures...</p>
         ) : procedures.length === 0 ? (
