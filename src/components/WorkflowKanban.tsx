@@ -297,6 +297,15 @@ export default function WorkflowKanban({ lane, search }: Props) {
           </div>
         ))}
       </div>
+      {historyCard && (
+        <CardHistoryDrawer
+          open={!!historyCard}
+          onOpenChange={(o) => !o && setHistoryCard(null)}
+          kind={historyCard.kind}
+          id={historyCard.id}
+          title={historyCard.title}
+        />
+      )}
     </DragDropContext>
   );
 }
