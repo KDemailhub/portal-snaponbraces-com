@@ -23,6 +23,9 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { useAuth } from '@/hooks/useAuth';
 import { logAction } from '@/lib/audit';
 import { WorkflowLane } from '@/lib/workflow-lanes';
+import KanbanTransferPopover from '@/components/kanban/KanbanTransferPopover';
+import CardHistoryDrawer from '@/components/kanban/CardHistoryDrawer';
+import { EntityKind } from '@/lib/kanban-transfer';
 
 interface Card {
   id: string;
