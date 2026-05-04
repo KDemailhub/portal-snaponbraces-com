@@ -12,6 +12,8 @@ type WiringReport = {
   pendingEmails: number;
   dlqEmails: number;
   stalePending: number;
+  emailsDisabledRecently: boolean;
+  lastDisabledAt: string | null;
 };
 
 type Check = { name: string; ok: boolean; ms: number; detail?: string };
@@ -37,7 +39,7 @@ export default function AdminHealth() {
       const [{ data: events }, { data: templates }, { data: emails }] = await Promise.all([
         supabase.from("domain_events").select("event_type").limit(1000),
         supabase.from("notification_templates").select("event_type"),
-        supabase.from("email_send_log").select("status, created_at").gte(
+        supabase.from("email_send_log").select("status, created_at, error_message").gte(
           "created_at",
           new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
         ),
@@ -51,7 +53,28 @@ export default function AdminHealth() {
         e.status === "pending" &&
         Date.now() - new Date(e.created_at).getTime() > 30 * 60 * 1000
       ).length;
-      setWiring({ unmappedEvents: unmapped, pendingEmails: pending, dlqEmails: dlq, stalePending: stale });
+      // Detect "Emails disabled for this project" failures in the last 24h —
+      // surfaces when the project-level email toggle is off so an admin can
+      // re-enable it immediately. The toggle is project-scoped, not workspace-scoped.
+      const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+      const disabledRows = (emails ?? []).filter((e: any) =>
+        e.status === "dlq" &&
+        typeof e.error_message === "string" &&
+        e.error_message.toLowerCase().includes("emails disabled") &&
+        new Date(e.created_at).getTime() > cutoff
+      );
+      const lastDisabled = disabledRows
+        .map((r: any) => r.created_at)
+        .sort()
+        .pop() ?? null;
+      setWiring({
+        unmappedEvents: unmapped,
+        pendingEmails: pending,
+        dlqEmails: dlq,
+        stalePending: stale,
+        emailsDisabledRecently: disabledRows.length > 0,
+        lastDisabledAt: lastDisabled,
+      });
     } catch (e) {
       // non-fatal
     }
@@ -155,6 +178,29 @@ export default function AdminHealth() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
+                {wiring.emailsDisabledRecently ? (
+                  <div className="rounded-md border border-destructive/50 bg-destructive/5 p-3 flex items-start gap-3">
+                    <XCircle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
+                    <div className="flex-1 min-w-0 text-sm">
+                      <div className="font-medium text-destructive">Project Emails: DISABLED</div>
+                      <div className="text-muted-foreground mt-0.5">
+                        Sends were rejected with "Emails disabled for this project"
+                        {wiring.lastDisabledAt
+                          ? ` (last at ${format(new Date(wiring.lastDisabledAt), "dd/MM/yyyy HH:mm")})`
+                          : ""}
+                        . Re-enable in <strong>Cloud → Emails</strong>. This setting is project-scoped and persists across workspace switches.
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="rounded-md border border-green-600/30 bg-green-600/5 p-3 flex items-center gap-3">
+                    <CheckCircle2 className="h-5 w-5 text-green-600 shrink-0" />
+                    <div className="text-sm">
+                      <span className="font-medium text-green-700 dark:text-green-500">Project Emails: ENABLED</span>
+                      <span className="text-muted-foreground"> — no "disabled" rejections in the last 24h.</span>
+                    </div>
+                  </div>
+                )}
                 <div className="grid grid-cols-3 gap-3 text-center">
                   <div className="rounded-md border p-3">
                     <div className="text-2xl font-semibold">{wiring.pendingEmails}</div>

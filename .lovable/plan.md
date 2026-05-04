@@ -1,73 +1,104 @@
-## Findings (from quick audit)
+## Phase A — Critical fixes (do now)
 
-1. **Emails are disabled at the project level.**
-   `email_send_log` shows every send for the last 24h alternating `pending` → `dlq` with error: **"Emails disabled for this project"**. Domain `notify.portal.snaponbraces.in` is **Verified** — the queue and DNS are fine. Only the project email toggle is off.
+### 1. Patient mini-app link "error screen" — root cause found
 
-2. **Share/portal links use the preview origin, not the custom domain.**
-   - `src/components/PatientQRSticker.tsx` builds the URL from `window.location.origin` → resolves to `…lovableproject.com` when generated from the editor preview.
-   - `src/pages/PatientDetail.tsx` (line 741) also builds `${window.location.origin}/p/${share_token}`.
-   - `src/lib/share-utils.ts` already exports `SHARE_BASE_URL = 'https://portal.snaponbraces.in'` — it just isn't being used in these spots.
+The RPC `get_patient_portal(_token uuid)` does:
+```sql
+WHERE share_token = _token
+```
+but `patients.share_token` is **text**, while `_token` is **uuid**. PostgreSQL throws `42883: operator does not exist: text = uuid` for every anon call → `PatientPortalPublic.tsx` shows the "Link not found" error screen for **every** patient link.
 
-3. **QR sticker has no "copy link" affordance.** Only the canvas + name are rendered.
+I reproduced it with a direct REST call as anon: confirmed 42883.
 
-4. **Q-Snap voice flow** already has `extract-clinical-from-voice` (Gemini) but its output is only routed to a few fields. Tooth-chart findings, treatment-plan comments, and reconciliation entries are not auto-populated.
+**Fix:** new migration changing both portal RPCs to compare with an explicit cast:
+- `get_patient_portal(_token uuid)` → `WHERE share_token = _token::text`
+- `submit_patient_portal_action(_token uuid, ...)` → same cast (likely same bug)
+- Re-grant `EXECUTE` to `anon` (already in place, keep)
 
-5. **Access-request flow (image #12)** — that "Request access" page is the **Lovable editor's** project access screen (it's the editor URL `lovableproject.com`, not your app). Patients should never reach this URL. They reach it only because the app handed them a `lovableproject.com` link instead of `portal.snaponbraces.in/p/<token>`. Fixing #2 removes this entirely.
+No client changes needed. Existing token `5d555daa-…` will start working immediately.
 
-6. **Mobile headers** — `Header.tsx`, `PatientContextStrip.tsx`, `ProductionStatusStrip.tsx`, and several module headers overflow horizontally on <640px and clip without a scroll affordance.
+### 2. Email sending — persisting "enabled" across workspace switches
 
----
+Diagnosis from `email_send_log`:
+- 16:00 send → `dlq` with `Emails disabled for this project`
+- 16:16 send (after I re-enabled) → `sent` ✅
 
-## Plan
+So the pipeline works. The DLQ rows came from the **project-level emails toggle being off**. That toggle is already project-scoped (not workspace-scoped) — switching workspaces does not turn it off. What likely happened: a prior step disabled it, and re-enabling now persists.
 
-### Step 1 — Re-enable transactional/auth emails
-- Call the project email toggle to `enabled: true` so the queue stops DLQ-ing every send.
-- Re-process the existing pending rows by nudging the cron (no code change needed — once enabled, the next cycle drains the queue).
+To make this durable and visible:
+1. Verify the toggle is **on** right now (it is — the 16:16 send confirms).
+2. Add a guardrail panel in `/admin/health` → **Email pipeline** card already added: extend it to show a clear "Project Emails: ENABLED/DISABLED" badge sourced from a server-side check (call `email_domain--check_email_domain_status` equivalent via an edge function) so any future flip is immediately visible.
+3. Add a startup probe in `process-email-queue` logs (one-line warning) when `emails_disabled` is encountered so DLQ root-cause is unambiguous.
+4. **Replay the DLQ:** I will write a one-shot script that re-enqueues the 3 recent DLQ rows so missed notifications go out.
 
-### Step 2 — Force all public/share links to the custom domain
-- Add a single `getPublicShareBase()` helper in `src/lib/share-utils.ts` that returns `SHARE_BASE_URL` in production and `window.location.origin` only when running on `localhost`.
-- Replace every `${window.location.origin}/p/...`, `/patient/...`, `/c/...` construction with this helper. Concrete files:
-  - `src/components/PatientQRSticker.tsx`
-  - `src/pages/PatientDetail.tsx` (the `copyShareLink` and the QR-builder block)
-  - Any other share-link builders found by an `rg` sweep (`/p/`, `/patient/`, `/c/`, `/share/`).
-- Update `src/lib/notifications.ts` `link` payloads so notification emails point to `portal.snaponbraces.in/...` rather than the relative path resolved on the editor origin.
-
-### Step 3 — QR sticker improvements
-- Add a small "Copy link" button + a visible truncated URL beneath the QR.
-- Use the new `getPublicShareBase()` helper so QR + copied URL match.
-- Optional: expose share format toggle (Patient mini-app `/p/<token>` vs. clinician `/patient/<id>`) so the doctor can pick which URL the QR encodes.
-
-### Step 4 — Q-Snap voice → full clinical autofill
-- Extend `supabase/functions/extract-clinical-from-voice/index.ts` prompt to return a structured payload covering: SOAP note, ICD-10 candidates, FDI tooth-chart findings (per-tooth), treatment plan comments, and reconciliation/aligner entries.
-- Update `src/components/VoiceClinicalCapture.tsx` to:
-  - Show the verbatim transcript in a collapsible panel (user request).
-  - Apply the structured payload across `ClinicalFindingsPanel`, `SOAPNoteEditor`, `TreatmentPlanOptionsPanel`, `ToothChartSelector`, and the aligner reconciliation form via existing setters.
-  - Each auto-applied field gets an "AI-filled" chip + revertable diff so nothing writes silently.
-
-### Step 5 — Mobile-friendly headers
-- Convert the cramped `Header.tsx` and module strips (`PatientContextStrip`, `ProductionStatusStrip`, kanban headers) to a two-row pattern on `<sm`:
-  - Row 1: title + primary action.
-  - Row 2: horizontally scrollable chip rail (`overflow-x-auto snap-x` with a fade mask) for filters/badges/secondary actions.
-- Promote overflow actions into a `MoreDrawer` trigger on `<sm` so nothing is clipped silently.
-- Add `pt-safe`, larger 44×44 tap targets, and ensure the bottom nav doesn't overlap content (`pb-[env(safe-area-inset-bottom)+72px]`).
-
-### Step 6 — Wiring audit (what's it for, what gets fixed)
-"Wiring" = making sure that when one module emits an event/state change, every dependent module reacts (UI refresh, notifications, journeys, kanban lanes, inbox items, billing/credit tracking). Today several edges are loose. The audit will:
-- Cross-reference `patient_event_allowlist.ts`, `notification_templates`, `journey_steps`, and the realtime publication to ensure each domain event has: (a) an allowlisted event row, (b) a notification template, (c) a journey step bump where relevant, (d) a realtime channel, (e) a kanban lane reaction.
-- Produce a one-page report at `/admin/health` listing any orphans (event without template, template without trigger, journey without resolver). Then patch the gaps in this same step.
-- Specific known gaps to close in this pass:
-  - `appointment_requested`, `kiosk_check_in`, and all `aligner_lot.*` / `device_lot.*` / `vendor_order.*` events are mapped to the generic `notification-test` template — replace with proper templates.
-  - Production-job creation on case conversion isn't surfacing in the dispatch kanban for `coordinator` role (RLS narrows it out).
-  - Inventory low-stock alert fires but isn't linked into the inbox feed.
+I will NOT touch domain settings or workspace-level email infra — those are already correct (`notify.portal.snaponbraces.in` is verified).
 
 ---
 
-## Order of execution
-1. Re-enable emails (unblocks every notification).
-2. Share/QR/portal URL fix (stops patients seeing the editor's "Access denied" page).
-3. QR copy-link affordance.
-4. Mobile header pass.
-5. Voice → full clinical autofill.
-6. Wiring audit + gap-fix patches + `/admin/health` orphan report.
+## Phase B — Idea evaluation (no code yet, present for approval before building)
 
-Each step ships independently; #1 and #2 are the production-blocking ones and will land first.
+### 3. Browser-tab style horizontal navigation under the header
+
+**Verdict: feasible, high value, medium effort.** Fits the existing single-page React Router shell.
+
+Proposed shape:
+```text
+[Header — logo, search, profile]
+[Tab bar — Patient A | Plan #42 | Inventory | + ]   ← new strip
+[ModuleAccentStrip + page content of active tab    ]
+```
+
+Mechanics:
+- New `useOpenTabs` zustand store: `{ id, kind, entityId?, route, title, scrollY }[]` persisted in `sessionStorage`.
+- `<TabBar />` rendered in `Layout.tsx` between `Header` and `Outlet`. Each tab is a route snapshot. Clicking a tab calls `navigate(tab.route)`.
+- "+" opens the existing Quick Nav popover (already in `Header.tsx`) repositioned to act as the tab opener.
+- **Dedup rule:** any `navigateTo()` (RelationalNav, RelationalChip, deep links, command palette) checks if a tab with the same `route` already exists. If yes → activate that tab instead of opening a new one. This is the key "no duplicate" guarantee.
+- Scroll position is restored per-tab via the existing `ScrollToTop` swap.
+- Route-level state continues to live in URL params, so reloading a tab gives identical content.
+
+Risks & mitigations:
+- Memory: cap at 12 tabs; evict LRU.
+- Mobile: hide tab bar < `sm`; show it as a horizontal scroll strip with current tab highlighted (matches the existing `PatientContextStrip` mobile pattern).
+- Breaks no existing wiring — `RelationalNav` preview drawer stays as the in-context preview; tabs are for full pages only.
+
+Phasing:
+- **B-3.1**: Tab store + `<TabBar />` + dedup logic on `navigate`.
+- **B-3.2**: Wire Quick Nav "+" + drag-reorder + close-other-tabs.
+- **B-3.3**: Persistence + middle-click open-in-new-tab via `Cmd/Ctrl+click`.
+
+### 4. Inter-module Kanban (drag a card from Plan → Production → Invoice → Dispatch)
+
+**Verdict: feasible within current schema, but requires a typed transition contract — do not free-form drag.** Otherwise wiring/RLS/state-machine integrity will break.
+
+Why it works: every transactional entity in this app already has `patient_id` (the universal project key per project memory) and an explicit state column. The codebase already has `logStateChange()` (`src/lib/state-change.ts`) — a single SECURITY DEFINER RPC that atomically writes the timeline row, audit row, and notification fan-out. That is the safe pivot point.
+
+Design:
+- New table `cross_module_transitions(from_entity, from_state, to_entity, to_state, condition_sql, action_rpc)` — declarative whitelist of allowed inter-module moves. Examples:
+  - `treatment_plan.approved` → creates `production_job(pending)` (already exists via `case-conversion.ts` — formalise it here)
+  - `production_job.ready_to_dispatch` → creates `shipment(packed)`
+  - `shipment.delivered` → unlocks `invoice(draftable)`
+  - `appointment.checked_in` → opens `clinical_note(in_progress)`
+- New unified `<CrossModuleKanban />` page at `/flow` with swim-lanes per module and visual arrows showing legal transitions. Drag a card to another lane → calls the matching `action_rpc` through `logStateChange()`.
+- Intra-module Kanban (the existing `WorkflowKanban.tsx`) stays unchanged; cross-module is a new view layer that **reads** the same data.
+- RLS: every `action_rpc` keeps the existing `can_access_patient()` check; no role bypass.
+- Idempotency: each transition uses `(source_id, target_kind)` as a uniqueness key so double-drops do not duplicate downstream rows.
+
+Risks & mitigations:
+- Confusion with existing per-module boards → keep `/flow` as opt-in, don't replace existing Kanbans.
+- Over-broad permissions → admin-only initially; per-role allow-list later.
+- Hidden side-effects → every transition row in the table includes `description` field shown in the confirm dialog so the user sees what will happen.
+
+Phasing:
+- **B-4.1**: Create `cross_module_transitions` table + seed the 4 transitions already implemented implicitly today.
+- **B-4.2**: Build `/flow` read-only Sankey/Kanban hybrid showing live counts per state (no drag yet) — ships value immediately.
+- **B-4.3**: Add drag-to-transition with confirmation dialog.
+- **B-4.4**: Expose to non-admin roles per transition.
+
+---
+
+## What I will do once you approve
+
+1. Phase A (both fixes) — single migration + a DLQ replay script + AdminHealth badge enhancement. ~5 file changes.
+2. Wait for your go-ahead before starting Phase B-3 or B-4 (each is its own multi-step build).
+
+Tell me: **"go A only"**, **"go A + B-3"**, **"go A + B-4"**, or **"go all"**.
