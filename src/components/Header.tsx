@@ -63,12 +63,10 @@ export default function Header({ title, children, leftActions }: HeaderProps) {
     return () => document.removeEventListener('mousedown', handler);
   }, [showQuickNav]);
 
-  // Listen for "+" tab opener event from <TabBar />
-  useEffect(() => {
-    const open = () => setShowQuickNav(true);
-    window.addEventListener('lov:open-quick-nav', open);
-    return () => window.removeEventListener('lov:open-quick-nav', open);
-  }, []);
+  // Note: the global CommandPalette (mounted in Layout.tsx) listens for
+  // `lov:open-quick-nav` so the TabBar "+" works on every route, including
+  // ones where <Header /> isn't mounted (kiosk, public). Don't add a
+  // duplicate listener here — it would race with the palette.
 
   const filteredItems = quickSearch
     ? quickNavItems.filter(i => i.label.toLowerCase().includes(quickSearch.toLowerCase()))
