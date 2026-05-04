@@ -39,7 +39,6 @@ export default function FloatingDock() {
   const [captureOpen, setCaptureOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
-  const [findOpen, setFindOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const { data: count = 0 } = usePendingCaptureCount();
 
