@@ -717,38 +717,73 @@ export default function PatientDetail() {
     <div className="min-h-screen bg-background">
       {/* Header */}
       <header className="border-b border-border/50 bg-card shadow-sm sticky top-0 z-10">
-        <div className="container mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between h-auto sm:h-14 px-4 py-2 sm:py-0 gap-2 sm:gap-0">
-          <div className="items-center justify-start flex flex-row gap-[12px] shadow-none text-lg">
+        <div className="container mx-auto flex flex-col md:flex-row md:items-center md:justify-between md:h-14 px-4 py-2 md:py-0 gap-2">
+          <div className="items-center justify-start flex flex-row gap-[12px] shadow-none text-lg min-w-0">
             <BackButton fallback="/" />
             <SnaponLogo size={24} showText={false} />
-            <span className="font-semibold shadow-none text-xl">{patientName}</span>
-            {patientIdLabel && <Badge variant="secondary" className="text-xs">{patientIdLabel}</Badge>}
-            {patientAge && <span className="text-xs text-muted-foreground">{patientAge}y {patientSex}</span>}
+            <span className="font-semibold shadow-none text-xl truncate">{patientName}</span>
+            {patientIdLabel && <Badge variant="secondary" className="text-xs shrink-0">{patientIdLabel}</Badge>}
+            {patientAge && <span className="text-xs text-muted-foreground shrink-0">{patientAge}y {patientSex}</span>}
           </div>
-          <div className="flex items-center gap-2">
+          {/* Desktop: 2 primary + Share dropdown. Mobile: swipeable chip rail. */}
+          <div className="hidden md:flex items-center gap-2 shrink-0">
             <Button variant="outline" size="sm" onClick={() => navigate(`/case/${id}`)} title="Open in CaseGraph workspace">
               <Activity className="w-3 h-3 mr-1" /> CaseGraph
             </Button>
-            {patient?.share_token &&
-            <>
-                <Button variant="outline" size="sm" onClick={() => copyShareLink(patient.share_token!, 'journey')}>
+            {patient?.share_token && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm">
+                    <Share2 className="w-3 h-3 mr-1" /> Share <ChevronDown className="w-3 h-3 ml-1" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => copyShareLink(patient.share_token!, 'journey')}>
+                    <Share2 className="w-3 h-3 mr-2" /> Copy Journey link
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => navigate(getInAppShareUrl('journey', patient.share_token!))}>
+                    <ExternalLink className="w-3 h-3 mr-2" /> View Journey
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => {
+                    const url = getPublicUrl(`/p/${patient.share_token}`);
+                    navigator.clipboard.writeText(url);
+                    toast.success('Patient link copied');
+                  }}>
+                    <Share2 className="w-3 h-3 mr-2" /> Copy Patient companion link
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+            <Button variant="outline" size="sm" title="Show printable QR sticker" onClick={() => setQrOpen(true)}>
+              <QrCode className="w-3 h-3 mr-1" /> QR
+            </Button>
+          </div>
+          {/* Mobile chip rail */}
+          <div className="md:hidden relative -mx-4 px-4">
+            <div className="flex items-center gap-2 overflow-x-auto snap-x snap-mandatory pb-1 scrollbar-none">
+              <Button variant="outline" size="sm" className="snap-start shrink-0 h-8" onClick={() => navigate(`/case/${id}`)}>
+                <Activity className="w-3 h-3 mr-1" /> Graph
+              </Button>
+              {patient?.share_token && <>
+                <Button variant="outline" size="sm" className="snap-start shrink-0 h-8" onClick={() => copyShareLink(patient.share_token!, 'journey')}>
                   <Share2 className="w-3 h-3 mr-1" /> Journey
                 </Button>
-                <Button variant="outline" size="sm" onClick={() => navigate(getInAppShareUrl('journey', patient.share_token!))}>
-                  <ExternalLink className="w-3 h-3 mr-1" /> View Journey
+                <Button variant="outline" size="sm" className="snap-start shrink-0 h-8" onClick={() => navigate(getInAppShareUrl('journey', patient.share_token!))}>
+                  <ExternalLink className="w-3 h-3 mr-1" /> View
                 </Button>
-                <Button variant="outline" size="sm" title="Copy patient companion link" onClick={() => {
+                <Button variant="outline" size="sm" className="snap-start shrink-0 h-8" onClick={() => {
                   const url = getPublicUrl(`/p/${patient.share_token}`);
                   navigator.clipboard.writeText(url);
                   toast.success('Patient link copied');
                 }}>
-                  <Share2 className="w-3 h-3 mr-1" /> Patient Link
+                  <Share2 className="w-3 h-3 mr-1" /> Link
                 </Button>
-                <Button variant="outline" size="sm" title="Show printable QR sticker" onClick={() => setQrOpen(true)}>
-                  <QrCode className="w-3 h-3 mr-1" /> QR
-                </Button>
-              </>
-            }
+              </>}
+              <Button variant="outline" size="sm" className="snap-start shrink-0 h-8" onClick={() => setQrOpen(true)}>
+                <QrCode className="w-3 h-3 mr-1" /> QR
+              </Button>
+            </div>
+            <div className="pointer-events-none absolute right-0 top-0 bottom-1 w-8 bg-gradient-to-l from-card to-transparent" />
           </div>
         </div>
       </header>
