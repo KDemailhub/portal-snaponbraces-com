@@ -172,6 +172,7 @@ const App = () => (
                     <Route path="/aligner-confirm" element={<AlignerConfirm />} />
                     <Route path="/install" element={<Install />} />
                     <Route path="/p/:token" element={<PatientPortalPublic />} />
+                    <Route path="/snap/:token" element={<SnapCapture />} />
                     <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
                       <Route index element={<Index />} />
                       <Route path="patient/:id" element={
