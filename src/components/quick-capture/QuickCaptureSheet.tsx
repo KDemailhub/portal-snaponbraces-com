@@ -291,41 +291,51 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient }:
         )}
       </div>
 
-      {/* Patient hint */}
-      <div className="space-y-1.5">
-        <span className="text-xs font-medium text-muted-foreground">Patient hint (optional)</span>
-        {pickedPatient ? (
-          <div className="flex items-center gap-2 rounded-md border bg-muted/30 px-2 py-1.5 text-xs">
-            <span className="font-medium flex-1 truncate">{pickedPatient.patient_name}</span>
-            <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => { setPickedPatient(null); setPatientQuery(''); }}>
-              <X className="h-3 w-3" />
-            </Button>
+      {/* Patient hint — hidden when a patient is locked in (Snap workflow) */}
+      {lockedPatient ? (
+        <div className="space-y-1.5">
+          <span className="text-xs font-medium text-muted-foreground">Patient</span>
+          <div className="flex items-center gap-2 rounded-md border bg-primary/5 px-2 py-1.5 text-xs">
+            <span className="font-medium flex-1 truncate">{lockedPatient.patient_name}</span>
+            <Badge variant="secondary" className="text-[9px]">locked</Badge>
           </div>
-        ) : (
-          <div className="relative">
-            <SearchIcon className="absolute left-2 top-2 h-3 w-3 text-muted-foreground" />
-            <Input
-              value={patientQuery}
-              onChange={(e) => setPatientQuery(e.target.value)}
-              placeholder="Search patient name…"
-              className="pl-7 h-8 text-xs"
-            />
-            {patientHits.length > 0 && (
-              <div className="absolute z-10 mt-1 w-full rounded-md border bg-popover shadow-md">
-                {patientHits.map((h) => (
-                  <button
-                    key={h.id}
-                    onClick={() => { setPickedPatient(h); setPatientQuery(h.patient_name); setPatientHits([]); }}
-                    className="block w-full text-left px-2 py-1.5 text-xs hover:bg-muted"
-                  >
-                    {h.patient_name}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+        </div>
+      ) : (
+        <div className="space-y-1.5">
+          <span className="text-xs font-medium text-muted-foreground">Patient hint (optional)</span>
+          {pickedPatient ? (
+            <div className="flex items-center gap-2 rounded-md border bg-muted/30 px-2 py-1.5 text-xs">
+              <span className="font-medium flex-1 truncate">{pickedPatient.patient_name}</span>
+              <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => { setPickedPatient(null); setPatientQuery(''); }}>
+                <X className="h-3 w-3" />
+              </Button>
+            </div>
+          ) : (
+            <div className="relative">
+              <SearchIcon className="absolute left-2 top-2 h-3 w-3 text-muted-foreground" />
+              <Input
+                value={patientQuery}
+                onChange={(e) => setPatientQuery(e.target.value)}
+                placeholder="Search patient name…"
+                className="pl-7 h-8 text-xs"
+              />
+              {patientHits.length > 0 && (
+                <div className="absolute z-10 mt-1 w-full rounded-md border bg-popover shadow-md">
+                  {patientHits.map((h) => (
+                    <button
+                      key={h.id}
+                      onClick={() => { setPickedPatient(h); setPatientQuery(h.patient_name); setPatientHits([]); }}
+                      className="block w-full text-left px-2 py-1.5 text-xs hover:bg-muted"
+                    >
+                      {h.patient_name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Captured at */}
       <div className="space-y-1.5">
