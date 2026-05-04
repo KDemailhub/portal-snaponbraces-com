@@ -126,13 +126,40 @@ Deno.serve(async (req) => {
 
     const knownProcs: string[] = Array.isArray(known_procedures) ? known_procedures : [];
     const isExecution = mode === "execution";
-    const tool = isExecution ? EXECUTION_TOOL : CLINICAL_TOOL;
+    const isUnified = mode === "unified";
+
+    // Unified mode = clinical tool + an `execution` sub-object on the same payload.
+    const UNIFIED_TOOL = (() => {
+      const base = JSON.parse(JSON.stringify(CLINICAL_TOOL));
+      base.function.name = "extract_unified";
+      base.function.description = "Extract findings, plan, chart AND execution updates against existing procedures";
+      base.function.parameters.properties.execution = {
+        type: "object",
+        properties: {
+          updates: EXECUTION_TOOL.function.parameters.properties.updates,
+        },
+      };
+      return base;
+    })();
+
+    const tool = isUnified ? UNIFIED_TOOL : isExecution ? EXECUTION_TOOL : CLINICAL_TOOL;
+
+    const existingProcsBlob = Array.isArray(existing_procedures) && existing_procedures.length
+      ? `\nExisting procedure_records on this patient (match against these for the execution.updates list):\n${existing_procedures.map((p: { name: string; status: string; teeth?: string[] }) => `- ${p.name} [${p.status}]${p.teeth?.length ? ` teeth ${p.teeth.join(',')}` : ''}`).join('\n')}`
+      : '';
 
     const systemPrompt = isExecution
       ? `You extract procedure-execution updates from a clinician's spoken note.
 Match each spoken procedure to one item in the known list when possible.
 Tooth numbers must use FDI notation. Be conservative — leave fields empty if unsure.
 Known procedures (current plan / records): ${knownProcs.join(", ") || "(none provided)"}.
+Return ONLY via the tool call.`
+      : isUnified
+      ? `You extract structured dental clinical workflow data from a clinician's spoken note.
+Tooth numbers must use FDI notation.
+If the clinician describes findings or treatment intent → fill findings/plan/tooth_chart/procedures.
+If the clinician describes work done DURING/AFTER a procedure (e.g. "16 composite done", "28 extracted today") → also populate execution.updates, matching against the existing procedure list below. Set status to 'in_progress' or 'completed'. Be conservative — only include execution updates that clearly map to an existing procedure.
+${knownProcs.length ? `Known fee items: ${knownProcs.join(", ")}.` : ''}${existingProcsBlob}
 Return ONLY via the tool call.`
       : `You extract structured dental clinical workflow data from a clinician's spoken note.
 Tooth numbers must use FDI notation (e.g. 16, 26, 36, 46 for first molars; 11-18 upper right; 21-28 upper left; 31-38 lower left; 41-48 lower right; deciduous 51-85).
