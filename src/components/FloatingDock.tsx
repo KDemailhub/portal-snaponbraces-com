@@ -96,6 +96,19 @@ export default function FloatingDock() {
             variant="outline"
             size="icon"
             className="rounded-full h-9 w-9 shadow-md backdrop-blur-xl bg-card/90 border-border/60"
+            onClick={() => setScanOpen(true)}
+            aria-label="Scan patient QR"
+            title="Scan QR"
+          >
+            <QrCode className="h-4 w-4" />
+          </Button>
+        </div>
+
+        <div className="pointer-events-auto">
+          <Button
+            variant="outline"
+            size="icon"
+            className="rounded-full h-9 w-9 shadow-md backdrop-blur-xl bg-card/90 border-border/60"
             onClick={() => setHelpOpen(true)}
             aria-label="Open visual help guides"
             title="Help"
@@ -110,6 +123,7 @@ export default function FloatingDock() {
         {helpOpen && (
           <VisualGuidePane open={helpOpen} onOpenChange={setHelpOpen} currentRoute={pathname} />
         )}
+        {scanOpen && <ScanQRButton open={scanOpen} onOpenChange={setScanOpen} />}
       </Suspense>
     </>
   );
