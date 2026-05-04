@@ -178,21 +178,42 @@ export default function Billing() {
     const prefillPhaseId = searchParams.get('phaseId');
     const procedurePrefill = searchParams.get('prefill');
     if (isNew && procedurePrefill) {
-      const parsedItems = procedurePrefill.split(',').map((raw): LineItem | null => {
-        const [description, rawRate, rawTeeth] = raw.split(':');
-        const cleanDescription = (description || '').trim();
-        if (!cleanDescription) return null;
-        const teeth = (rawTeeth || '').split('|').filter(Boolean);
-        return {
-          description: `${cleanDescription}${teeth.length ? ` (${teeth.join(', ')})` : ''}`,
-          hsn: '9993',
-          qty: 1,
-          rate: Number(rawRate || 0),
-          disc_pct: 0,
-          gst_pct: 18,
-        };
-      }).filter((item): item is LineItem => !!item);
-      if (parsedItems.length) setItems(parsedItems);
+      const rawItems = procedurePrefill.split(',').map((raw) => {
+        const parts = raw.split(':');
+        const description = (parts[0] || '').trim();
+        if (!description) return null;
+        const rate = Number(parts[1] || 0);
+        const teeth = (parts[2] || '').split('|').filter(Boolean);
+        const presetId = (parts[3] || '').trim() || null;
+        return { description, rate, teeth, presetId };
+      }).filter(Boolean) as { description: string; rate: number; teeth: string[]; presetId: string | null }[];
+
+      // Resolve missing rates from the catalog by preset id (last-line safety net).
+      const missingPresetIds = rawItems.filter(i => !i.rate && i.presetId).map(i => i.presetId!) as string[];
+      const fillFromCatalog = async () => {
+        let priceMap: Record<string, { unit_price: number | null; tax_rate: number | null }> = {};
+        if (missingPresetIds.length) {
+          const { data: rows } = await supabase.from('presets')
+            .select('id, unit_price, tax_rate')
+            .in('id', missingPresetIds);
+          (rows || []).forEach(r => { priceMap[r.id] = { unit_price: r.unit_price, tax_rate: r.tax_rate }; });
+        }
+        const parsedItems: LineItem[] = rawItems.map(i => {
+          const fallback = i.presetId ? priceMap[i.presetId] : null;
+          const rate = i.rate || Number(fallback?.unit_price || 0);
+          const gst = fallback?.tax_rate != null ? Number(fallback.tax_rate) : 18;
+          return {
+            description: `${i.description}${i.teeth.length ? ` (${i.teeth.join(', ')})` : ''}`,
+            hsn: '9993',
+            qty: 1,
+            rate,
+            disc_pct: 0,
+            gst_pct: gst,
+          };
+        });
+        if (parsedItems.length) setItems(parsedItems);
+      };
+      fillFromCatalog();
     }
     if (prefillPatientId) {
       setPatientId(prefillPatientId);

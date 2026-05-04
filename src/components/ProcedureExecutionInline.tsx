@@ -32,6 +32,7 @@ interface ProcedureRecord {
   notes: string | null;
   created_at: string;
   invoice_id: string | null;
+  preset_id: string | null;
   provider_name?: string;
   plan_name?: string;
 }
@@ -176,12 +177,40 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
 
   const canGenerateInvoice = isAdmin || isReceptionist || isAccounts;
 
-  const generateInvoice = () => {
-    // Pass procedure IDs so Billing can link them
+  const generateInvoice = async () => {
+    // Re-resolve missing fees from the preset catalog (by preset_id, then by procedure_code)
+    // before handing off to Billing — guards against ₹0 lines from earlier zero-fee plans.
+    const needLookup = unbilledProcedures.filter(p => (!p.fee || p.fee === 0));
+    const presetIds = [...new Set(needLookup.map(p => p.preset_id).filter(Boolean))] as string[];
+    const codes = [...new Set(needLookup.map(p => p.procedure_code).filter(Boolean))] as string[];
+    const lookups: Record<string, number> = {};
+    if (presetIds.length || codes.length) {
+      const orParts: string[] = [];
+      if (presetIds.length) orParts.push(`id.in.(${presetIds.join(',')})`);
+      if (codes.length) orParts.push(`code.in.(${codes.map(c => `"${c}"`).join(',')})`);
+      const { data: presetRows } = await supabase.from('presets')
+        .select('id, code, unit_price')
+        .or(orParts.join(','));
+      (presetRows || []).forEach(r => {
+        if (r.id && r.unit_price != null) lookups[`id:${r.id}`] = Number(r.unit_price);
+        if (r.code && r.unit_price != null) lookups[`code:${r.code.toLowerCase()}`] = Number(r.unit_price);
+      });
+    }
+
+    let resolvedAny = false;
     const procIds = unbilledProcedures.map(p => p.id).join(',');
     const items = unbilledProcedures
-      .map(p => `${p.procedure_name}:${Number(p.fee || 0)}:${(p.tooth_numbers || []).join('|')}`)
+      .map(p => {
+        let fee = Number(p.fee || 0);
+        if (!fee) {
+          const v = (p.preset_id && lookups[`id:${p.preset_id}`]) ?? (p.procedure_code && lookups[`code:${p.procedure_code.toLowerCase()}`]);
+          if (v) { fee = v; resolvedAny = true; }
+        }
+        const teeth = (p.tooth_numbers || []).join('|');
+        return `${p.procedure_name}:${fee}:${teeth}:${p.preset_id || ''}`;
+      })
       .join(',');
+    if (resolvedAny) toast.success('Fees resolved from catalog for ₹0 procedures');
     const optionId = unbilledProcedures.find(p => p.treatment_option_id)?.treatment_option_id;
     navigate(`/billing/new?patientId=${patientId}&patientName=${encodeURIComponent(patientName || '')}&prefill=${encodeURIComponent(items)}&procedureIds=${encodeURIComponent(procIds)}${optionId ? `&planOptionId=${optionId}` : ''}`);
   };
