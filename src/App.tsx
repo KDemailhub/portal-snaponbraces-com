@@ -262,7 +262,7 @@ const App = () => (
                         </ProtectedRoute>
                       } />
                       <Route path="billing/new" element={
-                        <ProtectedRoute allowedRoles={['admin', 'accounts']} moduleAccess={{ accounts: 'full' }}>
+                        <ProtectedRoute allowedRoles={['admin', 'accounts', 'receptionist']} moduleAccess={{ accounts: 'full', receptionist: 'full' }}>
                           <Billing />
                         </ProtectedRoute>
                       } />
