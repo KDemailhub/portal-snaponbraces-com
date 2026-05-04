@@ -199,7 +199,7 @@ export default function TabBar() {
     <div
       data-tabbar-root
       style={{ ['--tabbar-h' as any]: '40px' }}
-      className="border-t border-border/50 bg-card/95 backdrop-blur-md shadow-[0_-2px_8px_-4px_rgba(0,0,0,0.1)] fixed left-0 right-0 z-40 bottom-14 md:bottom-0 pb-[env(safe-area-inset-bottom)] md:pb-0"
+      className="border-t border-border/50 bg-card/95 backdrop-blur-md shadow-[0_-2px_8px_-4px_rgba(0,0,0,0.1)] fixed left-0 right-0 md:right-[76px] z-40 bottom-14 md:bottom-0 pb-[env(safe-area-inset-bottom)] md:pb-0"
     >
       <div className="container mx-auto px-1 sm:px-4 relative">
         <div className="flex items-stretch">
