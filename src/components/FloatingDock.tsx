@@ -168,11 +168,6 @@ export default function FloatingDock() {
         )}
         {scanOpen && <ScanQRButton open={scanOpen} onOpenChange={setScanOpen} />}
       </Suspense>
-        {helpOpen && (
-          <VisualGuidePane open={helpOpen} onOpenChange={setHelpOpen} currentRoute={pathname} />
-        )}
-        {scanOpen && <ScanQRButton open={scanOpen} onOpenChange={setScanOpen} />}
-      </Suspense>
     </>
   );
 }
