@@ -34,7 +34,35 @@ export default function Header({ title, children, leftActions }: HeaderProps) {
   const [showQuickNav, setShowQuickNav] = useState(false);
   const [quickSearch, setQuickSearch] = useState('');
   const [helpOpen, setHelpOpen] = useState(false);
+  const [compact, setCompact] = useState(false);
   const quickNavRef = useRef<HTMLDivElement>(null);
+
+  // Compact-on-scroll: shrink header from 56px → 40px once the main scroller
+  // passes ~24px. Publishes --header-h on <html> so the TabBar can stick
+  // directly underneath without a gap.
+  useEffect(() => {
+    const main = document.querySelector('main[class*="overflow-auto"]') as HTMLElement | null;
+    const target: HTMLElement | Window = main || window;
+    const getY = () => (main ? main.scrollTop : window.scrollY);
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const next = getY() > 24;
+        setCompact((prev) => (prev !== next ? next : prev));
+      });
+    };
+    target.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => {
+      target.removeEventListener('scroll', onScroll as EventListener);
+      cancelAnimationFrame(raf);
+    };
+  }, [location.pathname]);
+
+  useEffect(() => {
+    document.documentElement.style.setProperty('--header-h', compact ? '40px' : '56px');
+  }, [compact]);
 
   // Load quick nav items only when popover is opened; cache for 60s to avoid refetching
   const { data: quickNavItems = [] } = useQuery<QuickNavItem[]>({
