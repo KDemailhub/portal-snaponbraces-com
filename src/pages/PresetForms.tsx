@@ -432,10 +432,21 @@ export default function PresetForms() {
 
   const addPreset = async () => {
     if (!newName || !user) return;
+    const isCatalog = TYPE_TABS.has(activeTab);
     const payload: any = {
-      name: newName, fee_usd: parseFloat(newFee) || 0, type: 'case',
-      category: activeTab, user_id: user.id, description: newDescription || null,
+      name: newName,
+      fee_usd: parseFloat(newFee) || 0,
+      type: isCatalog ? activeTab : 'case',
+      category: isCatalog ? (newCatCategory || 'general') : activeTab,
+      user_id: user.id,
+      description: newDescription || null,
     };
+    if (isCatalog) {
+      payload.code = newCode || null;
+      payload.subcategory = newSubcategory || null;
+      payload.unit_price = parseFloat(newUnitPrice) || 0;
+      payload.applicable_modules = activeTab === 'procedure' ? ['clinical'] : ['clinical'];
+    }
     if (activeTab === 'fee' || activeTab === 'item') {
       payload.unit_price = parseFloat(newUnitPrice) || 0;
       payload.unit = newUnit || null;
