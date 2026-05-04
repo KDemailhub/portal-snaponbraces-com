@@ -152,6 +152,10 @@ export default function PresetForms() {
   const [newDiscountValue, setNewDiscountValue] = useState('');
   const [newTaxRate, setNewTaxRate] = useState('');
   const [newFields, setNewFields] = useState<PresetField[]>([]);
+  // Catalog-level (procedure / icd10) extras
+  const [newCode, setNewCode] = useState('');
+  const [newSubcategory, setNewSubcategory] = useState('');
+  const [newCatCategory, setNewCatCategory] = useState(''); // dental specialty / chapter
 
   // Email templates state
   const [emailTemplates, setEmailTemplates] = useState<EmailTemplate[]>([]);
