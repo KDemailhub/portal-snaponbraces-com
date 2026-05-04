@@ -6,6 +6,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { toast } from 'sonner';
+import ClinicalProposalDialog from './quick-capture/ClinicalProposalDialog';
+import type { ClinicalProposal } from '@/lib/apply-clinical-proposal';
 
 interface ExtractedFinding {
   tooth_numbers?: string[];
