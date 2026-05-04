@@ -22,6 +22,7 @@ interface ProcedureItem {
   tooth_numbers: string[];
   fee: number;
   units: number;
+  preset_id?: string | null;
 }
 
 interface PresetOption {
@@ -131,8 +132,12 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
   }, [autoShowForm, findingIds]);
 
   const loadPresets = async () => {
-    const { data } = await supabase.from('presets').select('id, name, description, unit_price, unit').eq('type', 'fee').order('name');
-    setPresets(data || []);
+    // Pull both fee + procedure presets so plan rows can map to CDT catalog with prices.
+    const { data } = await supabase.from('presets')
+      .select('id, name, description, unit_price, unit, code')
+      .in('type', ['fee', 'procedure', 'item'])
+      .order('name');
+    setPresets((data || []) as any);
   };
 
   const addProcedureRow = () => {
@@ -148,8 +153,9 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
     if (!preset) return;
     setProcedures(prev => prev.map((p, i) => i === idx ? {
       ...p,
+      preset_id: preset.id,
       procedure_name: preset.name,
-      code: preset.description || '',
+      code: (preset as any).code || preset.description || '',
       fee: preset.unit_price || 0,
       units: 1,
     } : p));
@@ -214,6 +220,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
         treatment_option_id: optionId,
         provider_id: providerId,
         billing_status: 'unbilled',
+        preset_id: p.preset_id || null,
       }));
       if (procRecords.length > 0) {
         await supabase.from('procedure_records').insert(procRecords);
