@@ -173,13 +173,14 @@ export default function TabBar() {
   };
 
   return (
-    <div className="border-b border-border/50 bg-card/60 backdrop-blur-sm sticky top-14 z-[9]">
-      <div className="container mx-auto px-2 sm:px-4">
-        <div
-          ref={stripRef}
-          className="flex items-center gap-1 overflow-x-auto scrollbar-thin py-1 [scrollbar-width:thin]"
-          style={{ scrollbarWidth: 'thin' }}
-        >
+    <div className="border-b border-border/50 bg-card/95 backdrop-blur-md shadow-sm sticky top-14 z-20">
+      <div className="container mx-auto px-1 sm:px-4 relative">
+        <div className="flex items-stretch">
+          <div
+            ref={stripRef}
+            className="flex-1 flex items-center gap-1 overflow-x-auto scrollbar-thin py-1 pr-10 [scrollbar-width:thin] [-ms-overflow-style:none] [&::-webkit-scrollbar]:h-1"
+            style={{ scrollbarWidth: 'thin' }}
+          >
           {tabs
             .slice()
             .sort((a, b) => a.visitedAt - b.visitedAt) // stable insertion order
