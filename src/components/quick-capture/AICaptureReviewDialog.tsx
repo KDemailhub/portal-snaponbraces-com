@@ -82,12 +82,11 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
       if (picks.findings && proposal.findings?.length) {
         const rows = proposal.findings.map((f) => ({
           patient_id: patientId,
-          finding_text: f.description,
+          provider_id: user.id,
+          finding_description: f.description,
           tooth_numbers: f.tooth_numbers ?? [],
-          severity: f.severity && f.severity !== 'unspecified' ? f.severity : null,
-          source: 'ai-capture-review',
-          source_capture_id: capture.id,
-        } as never));
+          severity: f.severity && f.severity !== 'unspecified' ? f.severity : 'moderate',
+        }));
         const { error } = await supabase.from('clinical_findings').insert(rows as never);
         if (error) console.warn('[ai-review] findings insert failed', error);
         else writes += rows.length;

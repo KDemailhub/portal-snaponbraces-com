@@ -3,13 +3,16 @@
  * Shows text, teeth count, attachments thumbnail strip, labels, age,
  * and per-card actions (Attach, Archive, Delete).
  */
-import { Archive, Trash2, Link as LinkIcon, Calendar, User as UserIcon, Tag } from 'lucide-react';
+import { useState, lazy, Suspense } from 'react';
+import { Archive, Trash2, Link as LinkIcon, Calendar, User as UserIcon, Tag, Sparkles } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { QuickCapture } from '@/hooks/useQuickCaptures';
 import { formatDate } from '@/lib/utils';
+
+const AICaptureReviewDialog = lazy(() => import('./AICaptureReviewDialog'));
 
 interface CaptureCardProps {
   capture: QuickCapture;
