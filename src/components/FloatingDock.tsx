@@ -19,6 +19,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { usePendingCaptureCount } from '@/hooks/useQuickCaptures';
 import { cn } from '@/lib/utils';
+import { targetHintForPath } from '@/lib/route-target-hint';
 
 const MiniHubPill = lazy(() => import('@/components/MiniHubPill'));
 const QuickCaptureSheet = lazy(() => import('./quick-capture/QuickCaptureSheet'));
@@ -37,6 +38,10 @@ export default function FloatingDock() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [captureOpen, setCaptureOpen] = useState(false);
+  const [captureOverride, setCaptureOverride] = useState<{
+    targetHint?: string;
+    lockedPatient?: { id: string; patient_name: string } | null;
+  } | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -44,12 +49,18 @@ export default function FloatingDock() {
 
   useEffect(() => {
     const openScan = () => setScanOpen(true);
-    const openCapture = () => setCaptureOpen(true);
+    const openCapture = (e: Event) => {
+      const detail = (e as CustomEvent).detail as
+        | { targetHint?: string; lockedPatient?: { id: string; patient_name: string } | null }
+        | undefined;
+      setCaptureOverride(detail ?? null);
+      setCaptureOpen(true);
+    };
     window.addEventListener('lov:open-scan-qr', openScan);
-    window.addEventListener('lov:open-quick-capture', openCapture);
+    window.addEventListener('lov:open-quick-capture', openCapture as EventListener);
     return () => {
       window.removeEventListener('lov:open-scan-qr', openScan);
-      window.removeEventListener('lov:open-quick-capture', openCapture);
+      window.removeEventListener('lov:open-quick-capture', openCapture as EventListener);
     };
   }, []);
 
@@ -136,7 +147,22 @@ export default function FloatingDock() {
       </div>
 
       <Suspense fallback={null}>
-        {captureOpen && <QuickCaptureSheet open={captureOpen} onOpenChange={setCaptureOpen} />}
+        {captureOpen && (() => {
+          const hint = captureOverride?.targetHint ?? targetHintForPath(pathname);
+          const locked = captureOverride?.lockedPatient ?? null;
+          return (
+            <QuickCaptureSheet
+              open={captureOpen}
+              onOpenChange={(v) => {
+                setCaptureOpen(v);
+                if (!v) setCaptureOverride(null);
+              }}
+              mode={locked ? 'snap' : (hint ? 'contextual' : 'global')}
+              targetHint={hint}
+              lockedPatient={locked}
+            />
+          );
+        })()}
         {helpOpen && (
           <VisualGuidePane open={helpOpen} onOpenChange={setHelpOpen} currentRoute={pathname} />
         )}
