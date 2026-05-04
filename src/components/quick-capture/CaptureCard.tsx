@@ -105,9 +105,8 @@ export default function CaptureCard({ capture, selected, onToggleSelect, onAttac
           <AICaptureReviewDialog open={reviewOpen} onOpenChange={setReviewOpen} capture={capture} onApplied={onArchive} />
         </Suspense>
       )}
-      {/* dummy to balance */}
-      <div hidden></div>
-      </CardContent>
     </Card>
+  );
+}
   );
 }
