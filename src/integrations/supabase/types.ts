@@ -3039,6 +3039,57 @@ export type Database = {
         }
         Relationships: []
       }
+      provider_booking_tokens: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          duration_minutes: number
+          expires_at: string | null
+          id: string
+          label: string | null
+          lookahead_days: number
+          pin_hash: string | null
+          provider_id: string
+          revoked_at: string | null
+          slot_end_hour: number
+          slot_start_hour: number
+          token: string
+          weekdays: number[]
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          duration_minutes?: number
+          expires_at?: string | null
+          id?: string
+          label?: string | null
+          lookahead_days?: number
+          pin_hash?: string | null
+          provider_id: string
+          revoked_at?: string | null
+          slot_end_hour?: number
+          slot_start_hour?: number
+          token?: string
+          weekdays?: number[]
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          duration_minutes?: number
+          expires_at?: string | null
+          id?: string
+          label?: string | null
+          lookahead_days?: number
+          pin_hash?: string | null
+          provider_id?: string
+          revoked_at?: string | null
+          slot_end_hour?: number
+          slot_start_hour?: number
+          token?: string
+          weekdays?: number[]
+        }
+        Relationships: []
+      }
       quick_capture_attachments: {
         Row: {
           capture_id: string
@@ -4277,6 +4328,18 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      create_public_booking: {
+        Args: {
+          _contact_email: string
+          _contact_phone: string
+          _notes?: string
+          _patient_name: string
+          _pin?: string
+          _start_at: string
+          _token: string
+        }
+        Returns: Json
+      }
       dashboard_counts: { Args: never; Returns: Json }
       delete_email: {
         Args: { message_id: number; queue_name: string }
@@ -4338,6 +4401,10 @@ export type Database = {
         }[]
       }
       get_patient_portal: {
+        Args: { _pin?: string; _token: string }
+        Returns: Json
+      }
+      get_public_booking_slots: {
         Args: { _pin?: string; _token: string }
         Returns: Json
       }
@@ -4439,6 +4506,7 @@ export type Database = {
       resolve_capture_token: { Args: { _token: string }; Returns: string }
       resolve_event: { Args: { _event_id: string }; Returns: undefined }
       retry_event: { Args: { _event_id: string }; Returns: undefined }
+      revoke_booking_token: { Args: { _token: string }; Returns: undefined }
       set_patient_portal_pin: {
         Args: { _patient_id: string; _pin: string }
         Returns: undefined
@@ -4461,6 +4529,20 @@ export type Database = {
       }
       supersede_device_lot: {
         Args: { p_lot_id: string; p_reason?: string }
+        Returns: string
+      }
+      upsert_booking_token: {
+        Args: {
+          _duration_minutes?: number
+          _expires_in_days?: number
+          _label?: string
+          _lookahead_days?: number
+          _pin?: string
+          _provider_id: string
+          _slot_end_hour?: number
+          _slot_start_hour?: number
+          _weekdays?: number[]
+        }
         Returns: string
       }
       user_has_any_role: {

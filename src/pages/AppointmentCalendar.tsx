@@ -21,6 +21,8 @@ import { logAction } from '@/lib/audit';
 import ReasonDialog from '@/components/ReasonDialog';
 import { logStateChange } from '@/lib/state-change';
 import { ExportMenu } from '@/components/ExportMenu';
+import BookingLinkDialog from '@/components/BookingLinkDialog';
+import { Link2 } from 'lucide-react';
 
 interface Appointment {
   id: string;
@@ -69,6 +71,7 @@ export default function AppointmentCalendar() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [search, setSearch] = useState(searchParams.get('q') || '');
   useEffect(() => { setSearch(searchParams.get('q') || ''); }, [searchParams]);
+  const [bookingDialogOpen, setBookingDialogOpen] = useState(false);
 
   // Doctors list for check-in assignment
   const [doctors, setDoctors] = useState<{ user_id: string; display_name: string }[]>([]);
@@ -345,6 +348,9 @@ export default function AppointmentCalendar() {
               { key: 'room', label: 'Room' },
             ]}
           />
+          <Button size="sm" variant="outline" onClick={() => setBookingDialogOpen(true)} className="gap-1">
+            <Link2 className="w-3 h-3" /> Booking link
+          </Button>
           <Button size="sm" onClick={() => setDialogOpen(true)} className="gap-1">
             <Plus className="w-3 h-3" /> New
           </Button>
@@ -739,6 +745,14 @@ export default function AppointmentCalendar() {
           setCancelTarget(null);
         }}
       />
+
+      <BookingLinkDialog
+        open={bookingDialogOpen}
+        onOpenChange={setBookingDialogOpen}
+        providerId={effectiveUserId || user?.id || ''}
+        providerName={user?.email || undefined}
+      />
     </div>
   );
 }
+
