@@ -10,7 +10,7 @@
  */
 import type { WorkflowLane } from '@/lib/workflow-lanes';
 
-const CRITICAL_DESTS: Record<WorkflowLane['id'], string[]> = {
+export const CRITICAL_DESTS: Record<WorkflowLane['id'], string[]> = {
   clinical:    ['active'], // re-opening
   design:      [],
   production:  ['returned'],
