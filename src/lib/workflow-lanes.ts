@@ -19,13 +19,13 @@ export interface LaneColumn {
 }
 
 export interface WorkflowLane {
-  id: 'clinical' | 'design' | 'production' | 'dispatch';
+  id: 'clinical' | 'design' | 'production' | 'dispatch' | 'invoices' | 'appointments';
   label: string;
   /** Permission required to view the lane at all. */
   view: { module: PermModule; action: PermAction };
   /** Permission required to drag cards (state mutation). */
   edit: { module: PermModule; action: PermAction };
-  table: 'production_jobs' | 'clinical_findings';
+  table: 'production_jobs' | 'clinical_findings' | 'invoices' | 'appointments';
   statusField: string;
   columns: LaneColumn[];
 }
@@ -91,6 +91,38 @@ export const WORKFLOW_LANES: WorkflowLane[] = [
       { id: 'shipped', title: 'Shipped', color: 'bg-primary' },
       { id: 'delivered', title: 'Delivered', color: 'bg-green-500' },
       { id: 'returned', title: 'Returned', color: 'bg-destructive' },
+    ],
+  },
+  {
+    id: 'invoices',
+    label: 'Invoices',
+    view: { module: 'invoicing', action: 'view' },
+    edit: { module: 'invoicing', action: 'edit' },
+    table: 'invoices',
+    statusField: 'status',
+    columns: [
+      { id: 'draft', title: 'Draft', color: 'bg-muted-foreground' },
+      { id: 'pending', title: 'Pending', color: 'bg-yellow-500' },
+      { id: 'partially_paid', title: 'Partially Paid', color: 'bg-orange-500' },
+      { id: 'paid', title: 'Paid', color: 'bg-green-500' },
+      { id: 'overdue', title: 'Overdue', color: 'bg-destructive' },
+      { id: 'cancelled', title: 'Cancelled', color: 'bg-muted-foreground' },
+    ],
+  },
+  {
+    id: 'appointments',
+    label: 'Appointments',
+    view: { module: 'crm', action: 'view' },
+    edit: { module: 'crm', action: 'edit' },
+    table: 'appointments',
+    statusField: 'status',
+    columns: [
+      { id: 'scheduled', title: 'Scheduled', color: 'bg-blue-500' },
+      { id: 'confirmed', title: 'Confirmed', color: 'bg-primary' },
+      { id: 'checked_in', title: 'Checked In', color: 'bg-yellow-500' },
+      { id: 'completed', title: 'Completed', color: 'bg-green-500' },
+      { id: 'no_show', title: 'No Show', color: 'bg-orange-500' },
+      { id: 'cancelled', title: 'Cancelled', color: 'bg-destructive' },
     ],
   },
 ];
