@@ -171,7 +171,7 @@ export default function VoiceClinicalCapture({ patientId, onExtracted }: Props) 
           <p className="text-[10px] text-muted-foreground truncate">
             {recording
               ? 'Speak: tooth #, finding, severity, suggested procedure'
-              : lastSummary || 'Speak findings & plan — AI auto-creates findings'}
+              : lastSummary || 'Speak — AI proposes findings, chart, plan & SOAP for you to approve'}
           </p>
         </div>
         {!recording ? (
