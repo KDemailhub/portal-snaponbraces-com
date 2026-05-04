@@ -108,6 +108,17 @@ export default function ClinicalExecutionDashboard({ patientId }: Props) {
       setLoading(false);
     })();
     return () => { cancelled = true; };
+  }, [patientId, refreshKey]);
+
+  // Realtime — refresh on any change to relevant patient-scoped tables.
+  useEffect(() => {
+    const tables = ['case_requests', 'appointments', 'clinical_findings', 'patient_consents', 'invoices', 'production_jobs', 'treatment_plans', 'procedure_records', 'aligner_treatments', 'aligner_changes'];
+    const ch = supabase.channel(`careflow-${patientId}`);
+    tables.forEach((t) => {
+      ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, () => setRefreshKey((k) => k + 1));
+    });
+    ch.subscribe();
+    return () => { supabase.removeChannel(ch); };
   }, [patientId]);
 
   // Findings severity by tooth — pick highest severity per tooth
