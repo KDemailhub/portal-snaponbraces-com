@@ -1,0 +1,179 @@
+/**
+ * useOpenTabs — browser-tab style horizontal navigation store.
+ *
+ * Tracks open "tabs" (route snapshots) in sessionStorage so reload preserves them.
+ * Each route the user visits is upserted as a tab. Re-navigating to the same
+ * route activates the existing tab instead of duplicating.
+ *
+ * Per-tab scroll position is restored when re-activating a tab.
+ *
+ * Capped at MAX_TABS via LRU eviction.
+ */
+import { useEffect, useState, useCallback } from 'react';
+
+export interface OpenTab {
+  /** Stable id derived from route (so dedup works across reloads). */
+  id: string;
+  /** Full path including search/hash, e.g. "/patient/abc?tab=plans". */
+  route: string;
+  /** Human-friendly label shown in the tab strip. */
+  title: string;
+  /** Tab kind drives the icon + colour accent. */
+  kind: 'patient' | 'plan' | 'invoice' | 'case' | 'job' | 'module' | 'page';
+  /** Last vertical scroll position, restored on re-activation. */
+  scrollY: number;
+  /** Last touched (ms) — drives LRU eviction. */
+  visitedAt: number;
+}
+
+const KEY = 'lov:open-tabs';
+const MAX_TABS = 12;
+const EVT = 'lov:open-tabs-updated';
+
+/** Routes that should never become tabs (auth, public, kiosk). */
+const EXCLUDED_PREFIXES = [
+  '/auth', '/reset-password', '/unsubscribe', '/email-unsubscribe',
+  '/admin-activate', '/aligner-confirm', '/install', '/p/', '/journey',
+  '/report', '/phase', '/kiosk', '/consent-verify',
+];
+
+export function isTabbableRoute(pathname: string): boolean {
+  if (!pathname || pathname === '/') return false;
+  return !EXCLUDED_PREFIXES.some((p) => pathname.startsWith(p));
+}
+
+function read(): OpenTab[] {
+  try {
+    const raw = sessionStorage.getItem(KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch { return []; }
+}
+
+function write(tabs: OpenTab[]) {
+  try { sessionStorage.setItem(KEY, JSON.stringify(tabs)); } catch { /* ignore */ }
+  window.dispatchEvent(new CustomEvent(EVT));
+}
+
+function routeId(route: string): string {
+  // Strip trailing slashes; keep query because ?tab= matters for patient pages.
+  return route.replace(/\/+$/, '') || '/';
+}
+
+/** Heuristics — derive tab kind + nice title from a route + optional override. */
+export function deriveTabMeta(route: string, overrideTitle?: string): { kind: OpenTab['kind']; title: string } {
+  const path = route.split('?')[0];
+  if (path.startsWith('/patient/')) return { kind: 'patient', title: overrideTitle || 'Project' };
+  if (path.startsWith('/plan/')) return { kind: 'plan', title: overrideTitle || 'Plan' };
+  if (path.startsWith('/billing/') && !['/billing/expenses', '/billing/receipts', '/billing/new'].includes(path)) {
+    return { kind: 'invoice', title: overrideTitle || 'Invoice' };
+  }
+  if (path.startsWith('/case-submission')) return { kind: 'case', title: overrideTitle || 'Case' };
+  if (path.startsWith('/case/')) return { kind: 'case', title: overrideTitle || 'Case' };
+  if (path.startsWith('/work-order/')) return { kind: 'job', title: overrideTitle || 'Work Order' };
+  if (path.startsWith('/production/new')) return { kind: 'job', title: overrideTitle || 'New Job' };
+
+  // Module pages
+  const moduleTitles: Record<string, string> = {
+    '/dashboard': 'Dashboard', '/kanban': 'Kanban', '/billing': 'Billing',
+    '/billing/expenses': 'Expenses', '/billing/receipts': 'Receipts', '/billing/new': 'New Invoice',
+    '/messages': 'Messages', '/assets': 'Assets', '/crm': 'CRM',
+    '/production': 'Production', '/production/pipeline': 'Production Pipeline',
+    '/dispatch': 'Dispatch', '/inventory': 'Inventory',
+    '/appointments': 'Appointments', '/clinical-notes': 'Clinical Notes',
+    '/consent-forms': 'Consents', '/notifications': 'Notifications',
+    '/settings': 'Settings', '/team': 'Team', '/profile': 'Profile',
+    '/preset-forms': 'Presets', '/notification-settings': 'Notification Settings',
+    '/audit-logs': 'Audit Logs', '/archives': 'Archives',
+    '/analytics': 'Analytics', '/financial': 'Financial', '/inbox': 'Inbox',
+    '/inbox/all': 'All Inbox', '/inbox/next': 'Next', '/search': 'Search',
+    '/command': 'Command', '/graph': 'Graph', '/tools': 'Tools',
+    '/admin/health': 'Health', '/admin/exports': 'Exports',
+    '/admin/automation': 'Automation', '/admin/permissions': 'Permissions',
+    '/admin/visual-guides': 'Visual Guides',
+  };
+  return { kind: 'module', title: overrideTitle || moduleTitles[path] || path.replace(/^\//, '') || 'Page' };
+}
+
+export function upsertTab(route: string, overrideTitle?: string) {
+  if (!isTabbableRoute(route)) return;
+  const id = routeId(route);
+  const tabs = read();
+  const existing = tabs.find((t) => t.id === id);
+  const meta = deriveTabMeta(route, overrideTitle);
+  if (existing) {
+    existing.visitedAt = Date.now();
+    if (overrideTitle) existing.title = overrideTitle;
+    write(tabs);
+    return;
+  }
+  const newTab: OpenTab = {
+    id, route, title: meta.title, kind: meta.kind,
+    scrollY: 0, visitedAt: Date.now(),
+  };
+  let next = [...tabs, newTab];
+  // Evict oldest if over cap (LRU)
+  if (next.length > MAX_TABS) {
+    next = next.sort((a, b) => b.visitedAt - a.visitedAt).slice(0, MAX_TABS);
+  }
+  write(next);
+}
+
+export function closeTab(id: string) {
+  write(read().filter((t) => t.id !== id));
+}
+
+export function closeOtherTabs(keepId: string) {
+  write(read().filter((t) => t.id === keepId));
+}
+
+export function closeAllTabs() {
+  write([]);
+}
+
+export function setTabTitle(route: string, title: string) {
+  const id = routeId(route);
+  const tabs = read();
+  const t = tabs.find((x) => x.id === id);
+  if (t && t.title !== title) {
+    t.title = title;
+    write(tabs);
+  }
+}
+
+export function setTabScroll(route: string, scrollY: number) {
+  const id = routeId(route);
+  const tabs = read();
+  const t = tabs.find((x) => x.id === id);
+  if (t) {
+    t.scrollY = scrollY;
+    // Don't broadcast — scroll updates shouldn't re-render tab bar
+    try { sessionStorage.setItem(KEY, JSON.stringify(tabs)); } catch { /* ignore */ }
+  }
+}
+
+export function getTabScroll(route: string): number {
+  const id = routeId(route);
+  return read().find((t) => t.id === id)?.scrollY ?? 0;
+}
+
+export function useOpenTabs() {
+  const [tabs, setTabs] = useState<OpenTab[]>(() => read());
+
+  useEffect(() => {
+    const refresh = () => setTabs(read());
+    window.addEventListener(EVT, refresh);
+    window.addEventListener('storage', refresh);
+    return () => {
+      window.removeEventListener(EVT, refresh);
+      window.removeEventListener('storage', refresh);
+    };
+  }, []);
+
+  const close = useCallback((id: string) => closeTab(id), []);
+  const closeOthers = useCallback((id: string) => closeOtherTabs(id), []);
+  const closeAll = useCallback(() => closeAllTabs(), []);
+
+  return { tabs, close, closeOthers, closeAll };
+}
