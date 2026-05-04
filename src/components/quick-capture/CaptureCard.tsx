@@ -85,7 +85,10 @@ export default function CaptureCard({ capture, selected, onToggleSelect, onAttac
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-1 pt-1 border-t">
+        <div className="flex items-center justify-end gap-1 pt-1 border-t flex-wrap">
+          <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => setReviewOpen(true)} title="AI Review — propose findings, plan, assets, event">
+            <Sparkles className="h-3 w-3" /> AI Review
+          </Button>
           <Button size="sm" variant="default" className="h-7 text-xs gap-1" onClick={onAttach}>
             <LinkIcon className="h-3 w-3" /> Attach to…
           </Button>
@@ -96,6 +99,14 @@ export default function CaptureCard({ capture, selected, onToggleSelect, onAttac
             <Trash2 className="h-3 w-3" /> Delete
           </Button>
         </div>
+      </CardContent>
+      {reviewOpen && (
+        <Suspense fallback={null}>
+          <AICaptureReviewDialog open={reviewOpen} onOpenChange={setReviewOpen} capture={capture} onApplied={onArchive} />
+        </Suspense>
+      )}
+      {/* dummy to balance */}
+      <div hidden></div>
       </CardContent>
     </Card>
   );
