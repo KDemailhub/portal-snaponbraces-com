@@ -59,8 +59,8 @@ export default function ClinicalExecutionDashboard({ patientId }: Props) {
   const [changes, setChanges] = useState<any[]>([]);
   const [findings, setFindings] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
+  const [openStage, setOpenStage] = useState<Stage | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
     let cancelled = false;
     (async () => {
       setLoading(true);
