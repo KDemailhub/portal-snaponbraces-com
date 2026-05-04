@@ -9,25 +9,37 @@
  */
 import { supabase } from '@/integrations/supabase/client';
 
+export interface ExecutionUpdate {
+  procedure_id: string;
+  procedure_name: string;
+  current_status: string;
+  proposed_status: 'in_progress' | 'completed';
+  completed_teeth?: string[];
+  materials_used?: string[];
+  notes?: string;
+}
+
 export interface ClinicalProposal {
   summary?: string;
   primary_intent?: string;
   findings?: { description: string; tooth_numbers?: string[]; severity?: string; icd10_codes?: string[] }[];
   plan_name?: string;
   procedures?: { procedure_name: string; tooth_numbers?: string[]; fee?: number; units?: number; code?: string }[];
+  /** SOAP retained in type for backward compat but no longer surfaced/written. */
   soap?: { subjective?: string; objective?: string; assessment?: string; plan_text?: string };
   tooth_chart?: { tooth: string; condition: string; surfaces?: string[]; note?: string }[];
   event_note?: string;
   kb_candidate?: { is_generic: boolean; title?: string; summary?: string; tags?: string[] };
+  execution_updates?: ExecutionUpdate[];
 }
 
 export interface PickFlags {
   findings?: boolean;
   plan?: boolean;
-  soap?: boolean;
   chart?: boolean;
   event?: boolean;
   knowledge?: boolean;
+  execution?: boolean;
 }
 
 export interface ApplyContext {
@@ -77,12 +89,13 @@ export async function applyClinicalProposal(
         writes += rows.length;
         const summary = rows.map((r) => `${r.finding_description}${r.tooth_numbers.length ? ` (${r.tooth_numbers.join(',')})` : ''}`).join('; ');
         await ledger(ctx, `Findings · ${summary}`);
+      } else {
+        console.error('[apply-clinical] findings insert failed', error);
       }
     }
   }
 
   // 2) Tooth chart — store each chart entry as a finding so the dental chart picks it up
-  //    (dental chart in this app reads clinical_findings; no separate chart table).
   if (picks.chart && proposal.tooth_chart?.length) {
     const rows = proposal.tooth_chart
       .filter((c) => c.tooth && c.condition)
@@ -136,22 +149,32 @@ export async function applyClinicalProposal(
     }
   }
 
-  // 4) SOAP note
-  if (picks.soap && proposal.soap && (proposal.soap.subjective || proposal.soap.objective || proposal.soap.assessment || proposal.soap.plan_text)) {
-    const { data, error } = await supabase.from('clinical_notes').insert({
-      patient_id: ctx.patientId,
-      provider_id: ctx.providerId,
-      note_type: 'SOAP',
-      subjective: proposal.soap.subjective ?? null,
-      objective: proposal.soap.objective ?? null,
-      assessment: proposal.soap.assessment ?? null,
-      plan_text: proposal.soap.plan_text ?? null,
-      ai_generated: true,
-    } as never).select('id').single();
-    if (!error) {
-      writes += 1;
-      const refId = (data as { id: string } | null)?.id;
-      await ledger(ctx, `SOAP note added`, refId);
+  // 4) Execution updates — apply directly to procedure_records, ledger each.
+  if (picks.execution && proposal.execution_updates?.length) {
+    for (const u of proposal.execution_updates) {
+      const patch: Record<string, unknown> = { status: u.proposed_status };
+      if (u.proposed_status === 'in_progress') {
+        patch.start_time = new Date().toISOString();
+        patch.provider_id = ctx.providerId;
+      }
+      if (u.proposed_status === 'completed') {
+        patch.end_time = new Date().toISOString();
+        patch.completed_by = ctx.providerId;
+        patch.completed_at = new Date().toISOString();
+        patch.billing_status = 'unbilled';
+        if (u.notes) patch.notes = u.notes;
+      }
+      const { error } = await supabase.from('procedure_records').update(patch as never).eq('id', u.procedure_id);
+      if (!error) {
+        writes += 1;
+        await ledger(
+          ctx,
+          `Execution · ${u.procedure_name} → ${u.proposed_status}${u.completed_teeth?.length ? ` (${u.completed_teeth.join(',')})` : ''}${u.materials_used?.length ? ` · materials: ${u.materials_used.join(', ')}` : ''}`,
+          u.procedure_id,
+        );
+      } else {
+        console.error('[apply-clinical] execution update failed', error);
+      }
     }
   }
 
