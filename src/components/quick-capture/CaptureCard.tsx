@@ -108,5 +108,3 @@ export default function CaptureCard({ capture, selected, onToggleSelect, onAttac
     </Card>
   );
 }
-  );
-}
