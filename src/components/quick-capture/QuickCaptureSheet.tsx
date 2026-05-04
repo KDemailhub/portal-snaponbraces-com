@@ -1,12 +1,19 @@
 /**
- * QuickCaptureSheet — mobile-first form (Drawer on small screens, Dialog on desktop)
- * for jotting a fragment now: text + teeth notations + media + optional patient hint + labels.
- * Uploads media to the existing case-files bucket under quick-capture/<user_id>/.
+ * QuickCaptureSheet — single capture surface for the whole app.
+ *
+ * Three entry modes (no schema fork — same `quick_captures` row):
+ *   - global       : opened from the floating + button, no patient locked
+ *   - snap         : opened by /snap/:token or "Capture" chip on a project,
+ *                    patient locked, "snap" label auto-applied, intent chips visible
+ *   - contextual   : opened from inside a module (e.g. dental chart), patient
+ *                    locked + a target hint biases later AI/destination suggestions
+ *
+ * Intent chips drive labels + AI prompt bias. They never change storage shape.
  */
 import { useEffect, useMemo, useState, useCallback } from 'react';
-import { Mic, MicOff, Plus, Trash2, Upload, X, Loader2, Search as SearchIcon } from 'lucide-react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
+import { Mic, MicOff, Plus, Trash2, Upload, X, Loader2, Search as SearchIcon, Stethoscope, Camera, FileScan, Receipt, CalendarPlus, FileText as FileTextIcon, Sparkles } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription } from '@/components/ui/drawer';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
