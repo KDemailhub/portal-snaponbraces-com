@@ -1198,13 +1198,25 @@ export default function PresetForms() {
                 <Card key={p.id}>
                   <CardContent className="p-4 space-y-2">
                     <div className="flex items-center justify-between">
-                      <div>
+                      <div className="min-w-0">
+                        {(p as any).code && (
+                          <Badge variant="secondary" className="mr-2 font-mono text-[10px]">{(p as any).code}</Badge>
+                        )}
                         <span className="font-medium text-sm">{p.name}</span>
                         {p.fee_usd > 0 && <span className="text-xs text-muted-foreground ml-2">₹{p.fee_usd.toLocaleString()}</span>}
                         {p.unit_price && activeTab !== 'request_type' && activeTab !== 'plan_preset' && <span className="text-xs text-muted-foreground ml-2">₹{p.unit_price}{p.unit ? `/${p.unit}` : ''}</span>}
                         {p.discount_value && activeTab === 'discount' && <span className="text-xs text-muted-foreground ml-2">{p.discount_type === 'percentage' ? `${p.discount_value}%` : `₹${p.discount_value}`}</span>}
                         {p.tax_rate !== undefined && activeTab === 'tax' && <span className="text-xs text-muted-foreground ml-2">{p.tax_rate}%</span>}
                         {p.fields && p.fields.length > 0 && <span className="text-[10px] text-muted-foreground ml-2">({p.fields.length} {activeTab === 'plan_preset' ? 'sections' : 'fields'})</span>}
+                        {(activeTab === 'procedure' || activeTab === 'icd10') && p.category && (
+                          <span className="text-[10px] text-muted-foreground ml-2 capitalize">· {p.category}{p.subcategory ? ` / ${p.subcategory}` : ''}</span>
+                        )}
+                        {activeTab === 'procedure' && p.description && (
+                          <p className="text-[11px] text-muted-foreground mt-0.5 truncate">{p.description}</p>
+                        )}
+                        {activeTab === 'icd10' && p.description && (
+                          <p className="text-[11px] text-muted-foreground mt-0.5 truncate">{p.description}</p>
+                        )}
                       </div>
                       <div className="flex items-center gap-1">
                         {(activeTab === 'request_type' || activeTab === 'plan_preset') && (
