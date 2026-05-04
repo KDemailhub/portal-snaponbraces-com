@@ -2579,8 +2579,12 @@ export type Database = {
       }
       presets: {
         Row: {
+          active: boolean
+          applicable_modules: string[]
           applies_to: Json | null
           category: string | null
+          code: string | null
+          company_id: string | null
           created_at: string
           description: string | null
           discount_type: string | null
@@ -2588,7 +2592,9 @@ export type Database = {
           fee_usd: number | null
           fields: Json | null
           id: string
+          mappings: Json
           name: string
+          parent_id: string | null
           subcategory: string | null
           tax_rate: number | null
           type: string | null
@@ -2597,8 +2603,12 @@ export type Database = {
           user_id: string | null
         }
         Insert: {
+          active?: boolean
+          applicable_modules?: string[]
           applies_to?: Json | null
           category?: string | null
+          code?: string | null
+          company_id?: string | null
           created_at?: string
           description?: string | null
           discount_type?: string | null
@@ -2606,7 +2616,9 @@ export type Database = {
           fee_usd?: number | null
           fields?: Json | null
           id?: string
+          mappings?: Json
           name: string
+          parent_id?: string | null
           subcategory?: string | null
           tax_rate?: number | null
           type?: string | null
@@ -2615,8 +2627,12 @@ export type Database = {
           user_id?: string | null
         }
         Update: {
+          active?: boolean
+          applicable_modules?: string[]
           applies_to?: Json | null
           category?: string | null
+          code?: string | null
+          company_id?: string | null
           created_at?: string
           description?: string | null
           discount_type?: string | null
@@ -2624,7 +2640,9 @@ export type Database = {
           fee_usd?: number | null
           fields?: Json | null
           id?: string
+          mappings?: Json
           name?: string
+          parent_id?: string | null
           subcategory?: string | null
           tax_rate?: number | null
           type?: string | null
@@ -2632,7 +2650,15 @@ export type Database = {
           unit_price?: number | null
           user_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "presets_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "presets"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       procedure_records: {
         Row: {
