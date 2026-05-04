@@ -21,6 +21,8 @@ import {
 import { differenceInDays, format } from 'date-fns';
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
 import { Activity, CalendarClock, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import StageDetailDrawer from './StageDetailDrawer';
+import type { Stage } from '@/lib/careflow-stages';
 
 interface Props { patientId: string }
 
