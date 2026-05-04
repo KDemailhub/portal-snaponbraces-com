@@ -176,6 +176,24 @@ export default function Billing() {
     const prefillPatientId = searchParams.get('patientId');
     const prefillPatientName = searchParams.get('patientName');
     const prefillPhaseId = searchParams.get('phaseId');
+    const procedurePrefill = searchParams.get('prefill');
+    if (isNew && procedurePrefill) {
+      const parsedItems = procedurePrefill.split(',').map((raw): LineItem | null => {
+        const [description, rawRate, rawTeeth] = raw.split(':');
+        const cleanDescription = decodeURIComponent(description || '').trim();
+        if (!cleanDescription) return null;
+        const teeth = (rawTeeth || '').split('|').filter(Boolean);
+        return {
+          description: `${cleanDescription}${teeth.length ? ` (${teeth.join(', ')})` : ''}`,
+          hsn: '9993',
+          qty: 1,
+          rate: Number(rawRate || 0),
+          disc_pct: 0,
+          gst_pct: 18,
+        };
+      }).filter((item): item is LineItem => !!item);
+      if (parsedItems.length) setItems(parsedItems);
+    }
     if (prefillPatientId) {
       setPatientId(prefillPatientId);
       // Fetch full patient + resolve CRM for pre-filled patient
@@ -221,6 +239,11 @@ export default function Billing() {
         }
         const { data: phasesData } = await supabase.from('phases').select('id, phase_name').eq('patient_id', prefillPatientId).eq('is_deleted', false).order('phase_order');
         setPatientPhases(phasesData || []);
+        const planOptionId = searchParams.get('planOptionId');
+        if (!prefillPhaseId && planOptionId) {
+          const { data: option } = await supabase.from('treatment_plan_options').select('id').eq('id', planOptionId).maybeSingle();
+          if (option && phasesData?.length) setPhaseId(phasesData[phasesData.length - 1].id);
+        }
       })();
     } else if (prefillPatientName) {
       setPatientName(prefillPatientName);
