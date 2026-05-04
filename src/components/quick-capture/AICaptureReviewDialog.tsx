@@ -122,6 +122,30 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
         if (!error) writes += 1;
       }
 
+      // Knowledge Engine candidate → kb-ingest (PHI scrubbed)
+      if (picks.knowledge && proposal.kb_candidate?.is_generic) {
+        const scrub = (s?: string) => (s ?? '')
+          .replace(/\b\d{10,}\b/g, '[redacted-id]')
+          .replace(/\b[\w.+-]+@[\w-]+\.[\w.-]+\b/gi, '[redacted-email]')
+          .replace(/\b(mr|mrs|ms|dr)\.?\s+[A-Z][a-z]+/g, '[redacted-name]');
+        const rawText = [
+          proposal.kb_candidate.title,
+          proposal.kb_candidate.summary,
+          scrub(capture.body_text ?? ''),
+        ].filter(Boolean).join('\n\n');
+        try {
+          const { error: kbErr } = await supabase.functions.invoke('kb-ingest', {
+            body: {
+              title: proposal.kb_candidate.title ?? proposal.summary,
+              source_type: 'note',
+              raw_text: rawText,
+            },
+          });
+          if (kbErr) console.warn('[ai-review] kb-ingest failed', kbErr);
+          else { writes += 1; toast.success('Sent to Knowledge for admin review'); }
+        } catch (e) { console.warn('[ai-review] kb-ingest threw', e); }
+      }
+
       // Mark capture attached
       await supabase.from('quick_captures').update({
         status: 'attached',
