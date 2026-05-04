@@ -755,8 +755,8 @@ export default function PatientDetail() {
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
-            <Button variant="outline" size="sm" title="Show printable QR sticker" onClick={() => setQrOpen(true)}>
-              <QrCode className="w-3 h-3 mr-1" /> QR
+            <Button variant="outline" size="sm" title="Show printable Snap QR sticker for this project" onClick={() => setQrOpen(true)}>
+              <QrCode className="w-3 h-3 mr-1" /> Snap QR
             </Button>
           </div>
           {/* Mobile chip rail */}
@@ -777,11 +777,11 @@ export default function PatientDetail() {
                   navigator.clipboard.writeText(url);
                   toast.success('Patient link copied');
                 }}>
-                  <Share2 className="w-3 h-3 mr-1" /> Link
+                  <Share2 className="w-3 h-3 mr-1" /> Patient Link
                 </Button>
               </>}
               <Button variant="outline" size="sm" className="snap-start shrink-0 h-8" onClick={() => setQrOpen(true)}>
-                <QrCode className="w-3 h-3 mr-1" /> QR
+                <QrCode className="w-3 h-3 mr-1" /> Snap QR
               </Button>
             </div>
             <div className="pointer-events-none absolute right-0 top-0 bottom-1 w-8 bg-gradient-to-l from-card to-transparent" />

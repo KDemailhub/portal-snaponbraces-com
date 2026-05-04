@@ -1,37 +1,47 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Scanner } from '@yudiel/react-qr-scanner';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { X } from 'lucide-react';
+import { Camera, Link as LinkIcon, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface ScanQRButtonProps {
-  /** Controlled open state — when provided, this component renders only the dialog (no FAB). */
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
 /**
- * Controlled QR-scan dialog. Works on desktop (webcam) and mobile (back camera).
- * Includes a "Paste link instead" fallback for environments where the camera
- * isn't available (e.g. preview iframes, denied permissions, kiosks).
+ * Gesture-gated QR scan dialog.
+ * Camera only mounts after the user taps "Start camera scan" — this avoids
+ * automatic NotAllowedError in desktop browsers and preview iframes, and
+ * keeps the camera permission tied to a direct user gesture.
+ * A "Paste link" fallback is always available.
  */
 export default function ScanQRButton({ open, onOpenChange }: ScanQRButtonProps) {
   const navigate = useNavigate();
   const [pasted, setPasted] = useState('');
+  const [cameraOn, setCameraOn] = useState(false);
+  const [camError, setCamError] = useState<string | null>(null);
+
+  const reset = () => { setCameraOn(false); setCamError(null); setPasted(''); };
+  const close = () => { reset(); onOpenChange(false); };
 
   const route = (raw: string): boolean => {
     try {
       const url = raw.startsWith('http') ? new URL(raw) : new URL(raw, window.location.origin);
       const mSnap = url.pathname.match(/\/snap\/([\w-]{6,})/);
-      if (mSnap) { onOpenChange(false); navigate(`/snap/${mSnap[1]}`); return true; }
+      if (mSnap) { close(); navigate(`/snap/${mSnap[1]}`); return true; }
       const m = url.pathname.match(/\/patient\/([0-9a-f-]{36})/i);
-      if (m) { onOpenChange(false); navigate(`/patient/${m[1]}`); return true; }
+      if (m) { close(); navigate(`/patient/${m[1]}`); return true; }
       const m2 = url.pathname.match(/\/p\/([0-9a-f-]{36})/i);
-      if (m2) { onOpenChange(false); navigate(`/p/${m2[1]}`); return true; }
+      if (m2) { close(); navigate(`/p/${m2[1]}`); return true; }
     } catch { /* fall through */ }
+    // Raw token (no slashes) — treat as snap token
+    if (/^[\w-]{8,}$/.test(raw.trim()) && !raw.includes('/')) {
+      close(); navigate(`/snap/${raw.trim()}`); return true;
+    }
     return false;
   };
 
@@ -41,44 +51,78 @@ export default function ScanQRButton({ open, onOpenChange }: ScanQRButtonProps) 
     if (!route(raw)) toast.error('Not a Snap-on patient QR code');
   };
 
+  const handleCamError = (e: unknown) => {
+    const msg = (e as Error)?.message || String(e);
+    if (/NotAllowed|Permission/i.test(msg)) {
+      setCamError('Camera permission was blocked or dismissed. Allow camera access in your browser, or paste the link below.');
+    } else if (/NotFound|device/i.test(msg)) {
+      setCamError('No camera detected on this device. Paste the link below instead.');
+    } else {
+      setCamError('Camera unavailable. Paste the link below instead.');
+    }
+    setCameraOn(false);
+  };
+
   const handlePaste = () => {
     if (!pasted.trim()) return;
     if (!route(pasted.trim())) toast.error('Link not recognised');
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(o) => { if (!o) reset(); onOpenChange(o); }}>
       <DialogContent className="max-w-sm p-0 overflow-hidden">
-        <DialogHeader className="p-4 pb-2 flex flex-row items-center justify-between">
-          <DialogTitle>Scan patient folder</DialogTitle>
-          <Button variant="ghost" size="icon" onClick={() => onOpenChange(false)}>
-            <X className="h-4 w-4" />
-          </Button>
+        <DialogHeader className="p-4 pb-2">
+          <DialogTitle>Scan patient QR</DialogTitle>
+          <DialogDescription className="text-xs">
+            Scan a patient sticker, chairside print or lab slip to jump straight into Snap Capture for that project.
+          </DialogDescription>
         </DialogHeader>
-        <div className="aspect-square bg-black">
-          {open && (
+
+        {cameraOn ? (
+          <div className="aspect-square bg-black">
             <Scanner
               onScan={handleScan}
-              onError={(e) => console.warn('QR scan error', e)}
+              onError={handleCamError}
               constraints={{ facingMode: 'environment' }}
               styles={{ container: { width: '100%', height: '100%' } }}
             />
-          )}
-        </div>
-        <div className="p-3 space-y-2">
-          <p className="text-xs text-muted-foreground text-center">
-            Point camera at the QR sticker — or paste a link below.
-          </p>
+          </div>
+        ) : (
+          <div className="aspect-square bg-muted/30 flex flex-col items-center justify-center p-6 gap-3">
+            <Camera className="h-10 w-10 text-muted-foreground" />
+            <Button onClick={() => { setCamError(null); setCameraOn(true); }} className="gap-2">
+              <Camera className="h-4 w-4" /> Start camera scan
+            </Button>
+            {camError && (
+              <p className="text-[11px] text-destructive flex items-start gap-1.5 text-center">
+                <AlertCircle className="h-3 w-3 mt-0.5 shrink-0" /> {camError}
+              </p>
+            )}
+            <p className="text-[11px] text-muted-foreground text-center">
+              Or paste a Snap link below — works on any device.
+            </p>
+          </div>
+        )}
+
+        <div className="p-3 space-y-2 border-t">
           <div className="flex gap-2">
-            <Input
-              placeholder="Paste /snap/… or /patient/… link"
-              value={pasted}
-              onChange={(e) => setPasted(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handlePaste()}
-              className="text-xs"
-            />
+            <div className="relative flex-1">
+              <LinkIcon className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+              <Input
+                placeholder="Paste /snap/… link or token"
+                value={pasted}
+                onChange={(e) => setPasted(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handlePaste()}
+                className="text-xs pl-7"
+              />
+            </div>
             <Button size="sm" onClick={handlePaste} disabled={!pasted.trim()}>Open</Button>
           </div>
+          {cameraOn && (
+            <Button variant="ghost" size="sm" className="w-full text-xs" onClick={() => setCameraOn(false)}>
+              Stop camera
+            </Button>
+          )}
         </div>
       </DialogContent>
     </Dialog>
