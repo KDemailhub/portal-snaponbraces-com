@@ -68,7 +68,7 @@ export default function Auth() {
       setLoading(false);
       return;
     }
-    navigate('/');
+    goNext();
     setLoading(false);
   };
 
@@ -81,7 +81,7 @@ export default function Auth() {
     const { error: verifyErr } = await supabase.auth.mfa.verify({ factorId: mfaChallenge.factorId, challengeId: challenge.id, code: totpCode });
     if (verifyErr) { toast.error('Invalid code. Please try again.'); setLoading(false); return; }
     setMfaChallenge(null);
-    navigate('/');
+    goNext();
     setLoading(false);
   };
 
@@ -109,7 +109,7 @@ export default function Auth() {
           return;
         }
       }
-      navigate('/');
+      goNext();
     } catch {
       toast.error('Google sign-in failed');
     }
