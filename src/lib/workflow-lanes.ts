@@ -39,7 +39,7 @@ export const WORKFLOW_LANES: WorkflowLane[] = [
     table: 'clinical_findings',
     statusField: 'status',
     columns: [
-      { id: 'new', title: 'New Findings', color: 'bg-yellow-500' },
+      { id: 'active', title: 'Active Findings', color: 'bg-yellow-500' },
       { id: 'plan_pending', title: 'Plan Pending', color: 'bg-orange-500' },
       { id: 'plan_approved', title: 'Plan Approved', color: 'bg-blue-500' },
       { id: 'in_treatment', title: 'In Treatment', color: 'bg-primary' },

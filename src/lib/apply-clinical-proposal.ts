@@ -67,6 +67,7 @@ export async function applyClinicalProposal(
   let writes = 0;
   let planOptionId: string | undefined;
   const findingIds: string[] = [];
+  const blockErrors: string[] = [];
 
   // 1) Findings
   if (picks.findings && proposal.findings?.length) {
@@ -91,6 +92,7 @@ export async function applyClinicalProposal(
         await ledger(ctx, `Findings · ${summary}`);
       } else {
         console.error('[apply-clinical] findings insert failed', error);
+        blockErrors.push(`Findings: ${error.message}`);
       }
     }
   }
@@ -114,6 +116,9 @@ export async function applyClinicalProposal(
         writes += rows.length;
         const summary = rows.map((r) => `${r.tooth_numbers[0]}:${r.finding_description.replace('[chart] ', '')}`).join('; ');
         await ledger(ctx, `Chart · ${summary}`);
+      } else {
+        console.error('[apply-clinical] chart insert failed', error);
+        blockErrors.push(`Chart: ${error.message}`);
       }
     }
   }
@@ -145,6 +150,9 @@ export async function applyClinicalProposal(
         planOptionId = (data as { id: string }).id;
         writes += 1;
         await ledger(ctx, `Plan proposed · ${procs.map((p) => `${p.procedure_name}${p.tooth_numbers.length ? ` (${p.tooth_numbers.join(',')})` : ''}`).join(' + ')}  → review`, planOptionId);
+      } else if (error) {
+        console.error('[apply-clinical] plan insert failed', error);
+        blockErrors.push(`Plan: ${error.message}`);
       }
     }
   }
@@ -167,13 +175,9 @@ export async function applyClinicalProposal(
       const { error } = await supabase.from('procedure_records').update(patch as never).eq('id', u.procedure_id);
       if (!error) {
         writes += 1;
-        await ledger(
-          ctx,
-          `Execution · ${u.procedure_name} → ${u.proposed_status}${u.completed_teeth?.length ? ` (${u.completed_teeth.join(',')})` : ''}${u.materials_used?.length ? ` · materials: ${u.materials_used.join(', ')}` : ''}`,
-          u.procedure_id,
-        );
       } else {
         console.error('[apply-clinical] execution update failed', error);
+        blockErrors.push(`Execution: ${error.message}`);
       }
     }
   }
@@ -203,6 +207,10 @@ export async function applyClinicalProposal(
     } catch (e) {
       console.warn('[apply-clinical] kb-ingest failed', e);
     }
+  }
+
+  if (blockErrors.length) {
+    throw new Error(blockErrors.join('\n'));
   }
 
   return { writes, planOptionId, findingIds };
