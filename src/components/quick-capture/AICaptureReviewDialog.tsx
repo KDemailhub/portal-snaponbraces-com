@@ -24,6 +24,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import type { QuickCapture } from '@/hooks/useQuickCaptures';
 import { useAuth } from '@/hooks/useAuth';
+import { useEffectiveUser } from '@/hooks/useEffectiveUser';
+import { applyClinicalProposal, type ClinicalProposal } from '@/lib/apply-clinical-proposal';
 
 interface Proposal {
   summary: string;
@@ -48,11 +50,12 @@ type BlockKey = 'findings' | 'plan' | 'assets' | 'event' | 'appointment' | 'invo
 
 export default function AICaptureReviewDialog({ open, onOpenChange, capture, onApplied }: Props) {
   const { user } = useAuth();
+  const { effectiveUserId } = useEffectiveUser();
   const [loading, setLoading] = useState(false);
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [picks, setPicks] = useState<Record<BlockKey, boolean>>({
-    findings: true, plan: true, assets: true, event: true, appointment: false, invoice: false, knowledge: false,
+    findings: false, plan: false, assets: false, event: false, appointment: false, invoice: false, knowledge: false,
   });
   const [applying, setApplying] = useState(false);
 
@@ -76,23 +79,26 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
     if (!patientId) { toast.error('Link a patient first — the capture has no project.'); return; }
     setApplying(true);
     let writes = 0;
+    const providerId = effectiveUserId || user.id;
 
     try {
-      // Findings → clinical_findings rows
-      if (picks.findings && proposal.findings?.length) {
-        const rows = proposal.findings.map((f) => ({
-          patient_id: patientId,
-          provider_id: user.id,
-          finding_description: f.description,
-          tooth_numbers: f.tooth_numbers ?? [],
-          severity: f.severity && f.severity !== 'unspecified' ? f.severity : 'moderate',
-        }));
-        const { error } = await supabase.from('clinical_findings').insert(rows as never);
-        if (error) console.warn('[ai-review] findings insert failed', error);
-        else writes += rows.length;
-      }
+      // Route shared blocks (findings, plan, event, knowledge) through the unified writer.
+      const shared: ClinicalProposal = {
+        summary: proposal.summary,
+        findings: proposal.findings,
+        plan_name: proposal.plan_suggestions?.[0]?.option_name,
+        procedures: proposal.plan_suggestions?.[0]?.procedures,
+        event_note: proposal.event_note,
+        kb_candidate: proposal.kb_candidate,
+      };
+      const result = await applyClinicalProposal(
+        { patientId, providerId, source: 'ai-snap' },
+        shared,
+        { findings: picks.findings, plan: picks.plan, event: picks.event, knowledge: picks.knowledge },
+      );
+      writes += result.writes;
 
-      // Asset tags → patch capture's attachments into assets
+      // Snap-specific: asset tags
       if (picks.assets && (capture.quick_capture_attachments?.length ?? 0) > 0) {
         const tags = Array.from(new Set(['quick-capture', 'ai-review', ...(proposal.asset_tags ?? [])]));
         const rows = (capture.quick_capture_attachments ?? []).map((a) => ({
@@ -106,44 +112,8 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
         }));
         if (rows.length) {
           const { error } = await supabase.from('assets').insert(rows as never);
-          if (error) console.warn('[ai-review] asset insert failed', error);
-          else writes += rows.length;
+          if (!error) writes += rows.length;
         }
-      }
-
-      // Event note → patient_notes
-      if (picks.event && proposal.event_note?.trim()) {
-        const { error } = await supabase.from('patient_notes').insert({
-          patient_id: patientId,
-          source: 'manual',
-          body: `[AI] ${proposal.event_note.trim()}`,
-          author_id: user.id,
-        } as never);
-        if (!error) writes += 1;
-      }
-
-      // Knowledge Engine candidate → kb-ingest (PHI scrubbed)
-      if (picks.knowledge && proposal.kb_candidate?.is_generic) {
-        const scrub = (s?: string) => (s ?? '')
-          .replace(/\b\d{10,}\b/g, '[redacted-id]')
-          .replace(/\b[\w.+-]+@[\w-]+\.[\w.-]+\b/gi, '[redacted-email]')
-          .replace(/\b(mr|mrs|ms|dr)\.?\s+[A-Z][a-z]+/g, '[redacted-name]');
-        const rawText = [
-          proposal.kb_candidate.title,
-          proposal.kb_candidate.summary,
-          scrub(capture.body_text ?? ''),
-        ].filter(Boolean).join('\n\n');
-        try {
-          const { error: kbErr } = await supabase.functions.invoke('kb-ingest', {
-            body: {
-              title: proposal.kb_candidate.title ?? proposal.summary,
-              source_type: 'note',
-              raw_text: rawText,
-            },
-          });
-          if (kbErr) console.warn('[ai-review] kb-ingest failed', kbErr);
-          else { writes += 1; toast.success('Sent to Knowledge for admin review'); }
-        } catch (e) { console.warn('[ai-review] kb-ingest threw', e); }
       }
 
       // Mark capture attached

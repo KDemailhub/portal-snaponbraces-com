@@ -363,6 +363,9 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-medium text-sm">{opt.option_name}</span>
                     <Badge className={`text-[9px] ${statusColor(opt.status)}`}>{opt.status}</Badge>
+                    {opt.option_name?.startsWith('AI · ') && (
+                      <Badge variant="outline" className="text-[9px] border-primary/40 text-primary gap-0.5">✨ AI proposed · review &amp; finalise</Badge>
+                    )}
                     <EditHistoryPopover entityType="plan_option" entityId={opt.id} />
                   </div>
                   <div className="flex items-center gap-1">
