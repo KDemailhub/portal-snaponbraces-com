@@ -16,6 +16,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { checkAccess, getUserAssignments } from '@/lib/access-control';
 import { usePendingCaptureCount } from '@/hooks/useQuickCaptures';
 import { useNavCounts } from '@/hooks/useNavCounts';
+import { usePermissions } from '@/hooks/usePermissions';
 
 interface SidebarProps {
   onClose?: () => void;
