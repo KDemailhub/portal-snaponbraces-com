@@ -685,6 +685,15 @@ export default function GlobalKanban() {
           setPendingMove(null);
         }}
       />
+      {historyCard && (
+        <CardHistoryDrawer
+          open={!!historyCard}
+          onOpenChange={(o) => !o && setHistoryCard(null)}
+          kind={historyCard.kind}
+          id={historyCard.id}
+          title={historyCard.title}
+        />
+      )}
     </div>
   );
 }
