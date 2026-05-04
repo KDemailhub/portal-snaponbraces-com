@@ -228,16 +228,18 @@ export default function TabBar() {
                 </ContextMenu>
               );
             })}
+          </div>
 
-          {/* "+" — open Quick Nav (header search) by dispatching a focus event */}
+          {/* "+" — pinned to right edge so it's always reachable, even when tabs overflow */}
           <Button
-            variant="ghost"
+            variant="default"
             size="icon"
-            className="h-7 w-7 shrink-0 ml-1"
-            title="Open new (Quick Nav)"
+            className="h-7 w-8 shrink-0 absolute right-1 sm:right-4 top-1/2 -translate-y-1/2 shadow-md rounded-md z-10"
+            title="Open new tab (Quick Nav)"
+            aria-label="Open new tab"
             onClick={() => window.dispatchEvent(new CustomEvent('lov:open-quick-nav'))}
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-4 h-4" />
           </Button>
         </div>
       </div>
