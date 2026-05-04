@@ -180,7 +180,7 @@ export default function Billing() {
     if (isNew && procedurePrefill) {
       const parsedItems = procedurePrefill.split(',').map((raw): LineItem | null => {
         const [description, rawRate, rawTeeth] = raw.split(':');
-        const cleanDescription = decodeURIComponent(description || '').trim();
+        const cleanDescription = (description || '').trim();
         if (!cleanDescription) return null;
         const teeth = (rawTeeth || '').split('|').filter(Boolean);
         return {
