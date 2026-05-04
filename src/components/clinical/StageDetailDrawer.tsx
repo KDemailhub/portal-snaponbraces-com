@@ -62,13 +62,13 @@ async function loadStageRows(stage: StageId, patientId: string): Promise<{ rows:
     }
     case 'records': {
       const { data } = await supabase.from('assets')
-        .select('id, name, category, created_at, file_url')
+        .select('id, original_name, category, created_at, file_url')
         .eq('related_id', patientId).eq('is_deleted', false)
         .order('created_at', { ascending: false }).limit(20);
       return {
         openHref: `/patient/${patientId}?tab=records`,
         rows: (data || []).map((a) => ({
-          title: a.name || a.category || 'Asset',
+          title: a.original_name || a.category || 'Asset',
           subtitle: `${a.category || 'file'} · ${fmt(a.created_at)}`,
           href: a.file_url || undefined,
         })),
