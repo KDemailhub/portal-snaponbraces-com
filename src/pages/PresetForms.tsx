@@ -404,6 +404,7 @@ export default function PresetForms() {
   const resetForm = () => {
     setNewName(''); setNewFee(''); setNewDescription(''); setNewUnitPrice('');
     setNewUnit(''); setNewDiscountValue(''); setNewTaxRate(''); setNewFields([]);
+    setNewCode(''); setNewSubcategory(''); setNewCatCategory('');
     setEditingPresetId(null);
   };
 
@@ -417,8 +418,12 @@ export default function PresetForms() {
     setNewDiscountValue(String(p.discount_value || ''));
     setNewTaxRate(String(p.tax_rate || ''));
     setNewFields(p.fields || []);
+    setNewCode((p as any).code || '');
+    setNewSubcategory(p.subcategory || '');
+    setNewCatCategory(p.category || '');
     if (p.discount_type) setNewDiscountType(p.discount_type);
-    setActiveTab(p.category);
+    // For catalog rows, the active tab is type-driven (procedure / icd10)
+    setActiveTab(TYPE_TABS.has(p.type) ? p.type : p.category);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
