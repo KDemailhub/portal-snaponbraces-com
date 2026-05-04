@@ -36,7 +36,7 @@ interface PendingFile {
 
 interface PatientHit { id: string; patient_name: string; }
 
-export default function QuickCaptureSheet({ open, onOpenChange }: QuickCaptureSheetProps) {
+export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient }: QuickCaptureSheetProps) {
   const isMobile = useIsMobile();
   const { user } = useAuth();
   const { createCapture } = useQuickCaptures({ status: 'pending' });
