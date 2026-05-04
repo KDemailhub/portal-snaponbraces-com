@@ -38,6 +38,10 @@ export default function FloatingDock() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [captureOpen, setCaptureOpen] = useState(false);
+  const [captureOverride, setCaptureOverride] = useState<{
+    targetHint?: string;
+    lockedPatient?: { id: string; patient_name: string } | null;
+  } | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -45,12 +49,18 @@ export default function FloatingDock() {
 
   useEffect(() => {
     const openScan = () => setScanOpen(true);
-    const openCapture = () => setCaptureOpen(true);
+    const openCapture = (e: Event) => {
+      const detail = (e as CustomEvent).detail as
+        | { targetHint?: string; lockedPatient?: { id: string; patient_name: string } | null }
+        | undefined;
+      setCaptureOverride(detail ?? null);
+      setCaptureOpen(true);
+    };
     window.addEventListener('lov:open-scan-qr', openScan);
-    window.addEventListener('lov:open-quick-capture', openCapture);
+    window.addEventListener('lov:open-quick-capture', openCapture as EventListener);
     return () => {
       window.removeEventListener('lov:open-scan-qr', openScan);
-      window.removeEventListener('lov:open-quick-capture', openCapture);
+      window.removeEventListener('lov:open-quick-capture', openCapture as EventListener);
     };
   }, []);
 
