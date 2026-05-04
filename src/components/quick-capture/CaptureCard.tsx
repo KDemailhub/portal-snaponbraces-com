@@ -3,13 +3,16 @@
  * Shows text, teeth count, attachments thumbnail strip, labels, age,
  * and per-card actions (Attach, Archive, Delete).
  */
-import { Archive, Trash2, Link as LinkIcon, Calendar, User as UserIcon, Tag } from 'lucide-react';
+import { useState, lazy, Suspense } from 'react';
+import { Archive, Trash2, Link as LinkIcon, Calendar, User as UserIcon, Tag, Sparkles } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { QuickCapture } from '@/hooks/useQuickCaptures';
 import { formatDate } from '@/lib/utils';
+
+const AICaptureReviewDialog = lazy(() => import('./AICaptureReviewDialog'));
 
 interface CaptureCardProps {
   capture: QuickCapture;
@@ -22,6 +25,7 @@ interface CaptureCardProps {
 }
 
 export default function CaptureCard({ capture, selected, onToggleSelect, onAttach, onArchive, onDelete, ownerLabel }: CaptureCardProps) {
+  const [reviewOpen, setReviewOpen] = useState(false);
   const teethArr = Array.isArray(capture.teeth) ? (capture.teeth as { teeth?: string[] }[]) : [];
   const teethCount = teethArr.reduce((acc, s) => acc + (s.teeth?.length ?? 0), 0);
   const atts = capture.quick_capture_attachments ?? [];
@@ -81,7 +85,10 @@ export default function CaptureCard({ capture, selected, onToggleSelect, onAttac
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-1 pt-1 border-t">
+        <div className="flex items-center justify-end gap-1 pt-1 border-t flex-wrap">
+          <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => setReviewOpen(true)} title="AI Review — propose findings, plan, assets, event">
+            <Sparkles className="h-3 w-3" /> AI Review
+          </Button>
           <Button size="sm" variant="default" className="h-7 text-xs gap-1" onClick={onAttach}>
             <LinkIcon className="h-3 w-3" /> Attach to…
           </Button>
@@ -93,6 +100,11 @@ export default function CaptureCard({ capture, selected, onToggleSelect, onAttac
           </Button>
         </div>
       </CardContent>
+      {reviewOpen && (
+        <Suspense fallback={null}>
+          <AICaptureReviewDialog open={reviewOpen} onOpenChange={setReviewOpen} capture={capture} onApplied={onArchive} />
+        </Suspense>
+      )}
     </Card>
   );
 }

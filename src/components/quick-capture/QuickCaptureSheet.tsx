@@ -1,12 +1,19 @@
 /**
- * QuickCaptureSheet — mobile-first form (Drawer on small screens, Dialog on desktop)
- * for jotting a fragment now: text + teeth notations + media + optional patient hint + labels.
- * Uploads media to the existing case-files bucket under quick-capture/<user_id>/.
+ * QuickCaptureSheet — single capture surface for the whole app.
+ *
+ * Three entry modes (no schema fork — same `quick_captures` row):
+ *   - global       : opened from the floating + button, no patient locked
+ *   - snap         : opened by /snap/:token or "Capture" chip on a project,
+ *                    patient locked, "snap" label auto-applied, intent chips visible
+ *   - contextual   : opened from inside a module (e.g. dental chart), patient
+ *                    locked + a target hint biases later AI/destination suggestions
+ *
+ * Intent chips drive labels + AI prompt bias. They never change storage shape.
  */
 import { useEffect, useMemo, useState, useCallback } from 'react';
-import { Mic, MicOff, Plus, Trash2, Upload, X, Loader2, Search as SearchIcon } from 'lucide-react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
+import { Mic, MicOff, Plus, Trash2, Upload, X, Loader2, Search as SearchIcon, Stethoscope, Camera, FileScan, Receipt, CalendarPlus, FileText as FileTextIcon, Sparkles } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription } from '@/components/ui/drawer';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -27,6 +34,11 @@ interface QuickCaptureSheetProps {
   /** When provided, the patient picker is hidden and this patient is pre-attached.
    *  Used by the Snap workflow (/snap/:token) so doctors don't have to re-pick. */
   lockedPatient?: { id: string; patient_name: string } | null;
+  /** Capture entry mode — controls header copy, default labels and intent chips. */
+  mode?: 'global' | 'snap' | 'contextual';
+  /** Optional contextual hint (e.g. 'finding', 'plan_section', 'asset', 'invoice') —
+   *  added as a label so AI Review can rank destinations more precisely. */
+  targetHint?: string;
 }
 
 interface PendingFile {
@@ -34,9 +46,20 @@ interface PendingFile {
   previewUrl?: string;
 }
 
+type Intent = 'voice' | 'intraoral' | 'xray' | 'referral' | 'appointment' | 'invoice' | 'note';
+const INTENTS: { id: Intent; label: string; icon: typeof Stethoscope; labels: string[] }[] = [
+  { id: 'voice',       label: 'Voice note',     icon: Mic,            labels: ['voice'] },
+  { id: 'intraoral',   label: 'Intra-oral',     icon: Camera,         labels: ['intraoral'] },
+  { id: 'xray',        label: 'X-ray',          icon: Stethoscope,    labels: ['xray'] },
+  { id: 'referral',    label: 'Referral / lab', icon: FileScan,       labels: ['referral', 'document'] },
+  { id: 'appointment', label: 'Appointment',    icon: CalendarPlus,   labels: ['appointment'] },
+  { id: 'invoice',     label: 'Invoice draft',  icon: Receipt,        labels: ['invoice-draft'] },
+  { id: 'note',        label: 'Free note',      icon: FileTextIcon,   labels: [] },
+];
+
 interface PatientHit { id: string; patient_name: string; }
 
-export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient }: QuickCaptureSheetProps) {
+export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, mode = 'global', targetHint }: QuickCaptureSheetProps) {
   const isMobile = useIsMobile();
   const { user } = useAuth();
   const { createCapture } = useQuickCaptures({ status: 'pending' });
@@ -53,7 +76,10 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient }:
   const [pickedPatient, setPickedPatient] = useState<PatientHit | null>(null);
   const [capturedAt, setCapturedAt] = useState<string>('');
   const [busy, setBusy] = useState(false);
+  const [intent, setIntent] = useState<Intent | null>(null);
   const [adHocPayload, setAdHocPayload] = useState<AdHocCapturePayload | null>(null);
+
+  const isSnap = mode === 'snap' || !!lockedPatient;
 
   const onTranscript = useCallback((t: string, isFinal: boolean) => {
     if (isFinal) setText((prev) => (prev ? prev + ' ' : '') + t);
@@ -61,20 +87,31 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient }:
   }, []);
   const voice = useVoiceIntent(onTranscript);
 
-  // Reset on close; pre-fill locked patient when opening
+  // Reset on close; pre-fill locked patient + mode-specific labels on open
   useEffect(() => {
     if (!open) {
       setEventName(''); setText(''); setTeeth([]); setShowTeeth(false); setFiles([]);
       setLabels([]); setLabelDraft(''); setPatientQuery('');
       setPatientHits([]); setPickedPatient(null); setCapturedAt('');
+      setIntent(null);
       voice.stop();
-    } else if (lockedPatient) {
-      setPickedPatient(lockedPatient);
-      // Auto-tag captures coming from a snap session for easier triage
-      setLabels((prev) => prev.includes('snap') ? prev : [...prev, 'snap']);
+      return;
     }
+    if (lockedPatient) setPickedPatient(lockedPatient);
+    const seed: string[] = [];
+    if (isSnap) seed.push('snap');
+    if (targetHint) seed.push(`hint:${targetHint}`);
+    if (seed.length) setLabels((prev) => Array.from(new Set([...prev, ...seed])));
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, lockedPatient?.id]);
+  }, [open, lockedPatient?.id, mode, targetHint]);
+
+  const pickIntent = (i: Intent) => {
+    setIntent(i);
+    const meta = INTENTS.find((m) => m.id === i);
+    if (!meta) return;
+    setLabels((prev) => Array.from(new Set([...prev, ...meta.labels])));
+  };
+
 
   // Patient typeahead
   useEffect(() => {
@@ -173,6 +210,42 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient }:
 
   const Body = (
     <div className="space-y-4 px-1">
+      {/* Snap session banner */}
+      {isSnap && (
+        <div className="rounded-md border bg-primary/5 px-3 py-2 text-[11px] flex items-start gap-2">
+          <Sparkles className="h-3.5 w-3.5 text-primary mt-0.5 shrink-0" />
+          <div className="space-y-0.5">
+            <p className="font-medium text-foreground">Snap session{lockedPatient ? ` · ${lockedPatient.patient_name}` : ''}</p>
+            <p className="text-muted-foreground">
+              Capture voice, photos, X-rays or referral/lab slips. Saved to your inbox — AI Review can convert them into findings, plan, events or invoice draft.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Intent chips — guide the user + pre-tag for AI Review */}
+      <div className="space-y-1.5">
+        <span className="text-xs font-medium text-muted-foreground">What are you capturing?</span>
+        <div className="flex flex-wrap gap-1.5">
+          {INTENTS.map((m) => {
+            const Icon = m.icon;
+            const active = intent === m.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => pickIntent(m.id)}
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] transition-colors ${
+                  active ? 'bg-primary text-primary-foreground border-primary' : 'bg-card hover:bg-muted border-border'
+                }`}
+              >
+                <Icon className="h-3 w-3" /> {m.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Event name */}
       <div className="space-y-1.5">
         <span className="text-xs font-medium text-muted-foreground">Event name (optional)</span>
@@ -361,7 +434,10 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient }:
         <Drawer open={open} onOpenChange={onOpenChange}>
           <DrawerContent className="max-h-[92vh]">
             <DrawerHeader className="text-left">
-              <DrawerTitle>Quick Capture</DrawerTitle>
+              <DrawerTitle>{isSnap ? 'Snap Capture' : 'Quick Capture'}</DrawerTitle>
+              <DrawerDescription className="text-[11px]">
+                {isSnap ? 'Voice, photos, X-rays, referrals — saved to inbox for AI review.' : 'Jot a quick note, photo or chart — attach later.'}
+              </DrawerDescription>
             </DrawerHeader>
             <ScrollArea className="px-3 pb-3 max-h-[68vh]">{Body}</ScrollArea>
             <div className="px-3 pb-4">{Footer}</div>
@@ -384,7 +460,10 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient }:
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>Quick Capture</DialogTitle>
+            <DialogTitle>{isSnap ? 'Snap Capture' : 'Quick Capture'}</DialogTitle>
+            <DialogDescription className="text-[11px]">
+              {isSnap ? 'Voice, photos, X-rays, referrals — saved to inbox for AI review.' : 'Jot a quick note, photo or chart — attach later.'}
+            </DialogDescription>
           </DialogHeader>
           <ScrollArea className="max-h-[68vh] pr-3">{Body}</ScrollArea>
           {Footer}
