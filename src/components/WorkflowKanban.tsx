@@ -332,6 +332,7 @@ export default function WorkflowKanban({ lane, search }: Props) {
                                     patientId={c.patient_id}
                                     currentStatus={c.status}
                                     columns={lane.columns.map(col => ({ id: col.id, title: col.title }))}
+                                    criticalStatuses={(CRITICAL_DESTS[lane.id] || [])}
                                     disabled={!canEdit}
                                     onMoved={(next) => setCards(prev => prev.map(x => x.id === c.id ? { ...x, status: next } : x))}
                                     onOpenHistory={() => setHistoryCard({ kind: cardKind, id: c.id, title: c.patient_name })}
