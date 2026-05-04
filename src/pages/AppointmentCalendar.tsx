@@ -347,6 +347,9 @@ export default function AppointmentCalendar() {
               { key: 'room', label: 'Room' },
             ]}
           />
+          <Button size="sm" variant="outline" onClick={() => setBookingDialogOpen(true)} className="gap-1">
+            <Link2 className="w-3 h-3" /> Booking link
+          </Button>
           <Button size="sm" onClick={() => setDialogOpen(true)} className="gap-1">
             <Plus className="w-3 h-3" /> New
           </Button>
