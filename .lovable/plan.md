@@ -1,74 +1,91 @@
-## What you're hitting right now
+## What you saw vs what we'll change
 
-1. **Realtime crash on /inbox** — `cannot add postgres_changes callbacks for realtime:qc:<uid> after subscribe()`. Two components mount `useQuickCaptures` on the same screen; both call `supabase.channel('qc:'+uid)`, which returns the **same** already-subscribed channel, then try to add `.on()` again. Crashes.
-2. **Two different "+" buttons.** Bottom-nav "New" opens *New Project / New Case / New Invoice*. The floating-dock "+" opens *Quick Capture*. Same icon, different mental models — that's the "shows previous entries" confusion (you tapped one, expected the other).
-3. **Voice has no shared brain.** Voice-to-Clinical auto-saves findings, drops chart/SOAP/aligner data, and dumps you into a half-empty plan form. Snap AI Review is a separate dialog. They should be one.
+| Symptom | Cause | Fix |
+|---|---|---|
+| Findings ticked in dialog but no row appears in Findings tab | After Apply we don't refresh the active tab; also defaults are all-off so a single accidental click misses ticks | Pre-tick high-confidence blocks + force a Findings reload on `onApplied` |
+| "Execution didn't perform" — a separate Record button | Procedure-execution voice is a second component on the Execution tab | Fold execution into the same Voice-to-Clinical card; one recorder, three intents |
+| SOAP feels redundant | Medical/dental history + findings + plan + execution already cover it | Remove SOAP from dialog + ClinicalWorkflowPanel; keep `clinical_notes` table for backward read-only ledger only |
+| TabBar awkward at top | Sticks under header, eats vertical space | Move TabBar to **bottom of viewport on desktop** (above page footer/safe area), and on **mobile place it directly above BottomNav**. Full page scroll works because tabbar becomes a fixed bottom strip, not sticky-top. |
+| Open-tabs sheet has no Close-all | Only context menu | Add "Close all" button in sheet header |
 
 ## Plan
 
-### A. Stop the realtime crash (fixes /inbox blank screen)
+### Step 1 — Smarter proposal defaults
+`ClinicalProposalDialog`: pre-tick `findings`, `chart`, `plan` when the AI returns ≥1 entry **and** every entry has a non-empty description. `event`/`knowledge` stay off. User can still untick.
 
-`useQuickCaptures` → make channel name unique per hook instance: `qc:${user.id}:${useId()}`. Keep the `channelKeyRef` guard. Result: every mount gets its own channel, no shared-channel `.on()`-after-subscribe.
+### Step 2 — One voice card, three intents
+Rebuild `VoiceClinicalCapture` so the extractor returns BOTH a clinical proposal (findings/chart/plan) AND, if the transcript references existing procedures by tooth ("28 extracted today", "16 composite done"), a list of **execution updates** matched against `procedure_records`. Both surfaces show in the same dialog as separate ticked sections:
+- Findings (proposed)
+- Chart (proposed)
+- Plan — proposed (needs Finalise in Plan tab)
+- Execution updates — list of `{procedure → status, completed_teeth, materials}` rows with current→proposed diff
+- Optional event note
 
-### B. Untangle the "+" buttons
+Drop the standalone "Procedure Execution Voice" card from the Execution tab; replace with a hint pointing to the Voice-to-Clinical card at the top of the panel. Keep `ProcedureExecutionVoice.tsx` as an internal helper called by the unified flow but no longer rendered separately.
 
-- **Floating-dock "+" (FAB)** stays the **Quick Capture** entry — the universal "speak/snap/type anything, AI sorts later" surface.
-- **BottomNav "+" (New)** keeps Project/Case/Invoice but adds a 4th tile **"Quick Capture"** that opens the same sheet. So both paths land in the same place; no dead-end.
-- Add a one-line subtitle under the FAB on first open (`localStorage` flag) explaining the workflow.
+### Step 3 — Findings refresh after Apply
+`ClinicalWorkflowPanel` already exposes `findingsReloadSignal`; pass an `onApplied` from the dialog that bumps the signal AND `loadProcedures()`/`loadCounts()`.
 
-### C. One AI brain — Confirm-Diff dialog used by Voice **and** Snap
+### Step 4 — Remove SOAP from active UI
+- Drop SOAP block from `ClinicalProposalDialog` and from extractor output
+- Remove SOAP tab/badge from `ClinicalWorkflowPanel` (lines 252, 374)
+- Stop seeding SOAP in voice flow (`VoiceClinicalCapture` no longer reads `extracted.soap`)
+- Keep `SOAPNoteEditor` file untouched (legacy `clinical_notes` rows still readable in Ledger)
 
-(this is the previous plan, condensed and now wired in for real)
+### Step 5 — TabBar repositioning
+- New `TabBar` variant: fixed bottom on desktop (`md:fixed md:bottom-0 md:left-0 md:right-0`), with the desktop main pane gaining `md:pb-10` so content isn't hidden under it.
+- On mobile: render TabBar inside `BottomNav` as a horizontally-scrolling row directly above the icon row (still fixed bottom).
+- Remove `sticky` + `top: var(--header-h)` so the page scrolls fully.
+- Add **"Close all"** button to the open-tabs Sheet header beside the count.
 
-1. Generalise `AICaptureReviewDialog` → `ClinicalProposalDialog` that accepts a `proposal` prop directly. Default all picks **off** — nothing writes silently.
-2. Extract `applyClinicalProposal(patientId, picks)` writer in `src/lib/apply-clinical-proposal.ts`. Each block writes its domain row + ONE ledger line. Dedup index already in place.
-3. **Voice-to-Clinical** stops auto-inserting. After transcription it opens `ClinicalProposalDialog` showing tickable blocks: Findings · Tooth chart · Plan (proposed) · SOAP · Aligner reconciliation · Knowledge candidate.
-4. **Plan block writes a real `treatment_plan_options` row in `status='proposed'`** with auto-name and pre-mapped procedures → Plan tab shows it as an "AI proposed" card with Review & Finalise. *That* is your approval step.
-5. **Tooth chart block** updates `clinical_findings.tooth_numbers` + a per-tooth condition note that the Dental Chart already reads, so the chart updates immediately.
-6. **SOAP block** writes `clinical_notes`.
-7. **Aligner block** upserts `aligner_progress` and logs to ledger.
-8. **Edit transcript** before Apply, so "1617 curious" → "16, 17 carious" can be fixed by you (this is a transcription error, not an AI error).
+### Step 6 — Earlier remaining items (recap, will be folded into the same loop)
+- Plan card "AI proposed" badge: already shipped; double-check rendering on plans that came in before the badge.
+- Snap AI Review: already routed through `ClinicalProposalDialog`'s writer; ensure same default-pick behaviour as Step 1.
+- Extractor `mode='execution'` branch: now subsumed by Step 2 (single call returns both shapes).
 
-### D. Procedure Execution voice path
+## Kanban (B-4) cross-module review
 
-- Same recorder embedded in `ProcedureExecutionInline`.
-- `extract-clinical-from-voice` gets a `mode` param. With `mode='execution'` it returns `{ updates: [{ match, status, completed_teeth, materials_used, notes }] }`.
-- Confirm-Diff dialog shows each procedure update; on apply we update `procedure_records` (existing triggers handle ledger, dedup index keeps it idempotent). Unmatched procedure name → inline "Create procedure_record".
+The B-4 plan added doctor-specific filtering + SLA tracking on the Kanban. How it actually behaves per module today:
 
-### E. Snap converges on the same dialog
+| Module | Lane source | Card grouping | SLA clock | Doctor filter | Risk |
+|---|---|---|---|---|---|
+| Clinical | `treatment_plan_options.status` (proposed → accepted → in_progress → completed) | `patient_id` (= project) | created_at → first transition | `patients.assigned_doctor_id` | Plans with no doctor stay in "unassigned" — easy to lose; needs a **bucket** column. |
+| Production | `production_jobs.status` lane map | `display_id` | `due_at` | `production_jobs.assigned_to` | Multi-job patients render twice — already accepted. SLA breach colour only fires if `due_at` set; jobs created without due_at silently never breach. **Fix**: default `due_at = created_at + sla_default_days`. |
+| Design | `production_jobs.job_type='design'` slice | same | same | designer_id (sub-role of production) | Designers see same board as production unless filtered; rely on `useUserScope` role projection — verified in `ClinicalExecutionDashboard`. |
+| Financial | `invoices.status` (draft → sent → paid → overdue) | `invoice_number` | `due_date` | `invoices.assigned_doctor_id` (doctor of patient) | Overdue not auto-flipped — needs a nightly job or a derived view. Today the lane shows "sent" past due. |
+| Appointment | `appointments.status` (scheduled → checked_in → completed → no_show) | `appointment.id` | `appointment.start_at` | `appointments.doctor_id` | Realtime hop required; without `useRealtimePatient` subscription, two doctors can drag the same card. Needs **optimistic-lock** column or `updated_at` guard. |
 
-- Snap captures opened from the procedure-execution screen pass `targetHint='execution'` so AI Review proposes execution updates instead of new findings.
-- Same `ClinicalProposalDialog` + `applyClinicalProposal` as Voice.
-- Result: Voice and Snap leave **identical-looking ledger trails**, and one mental model for the doctor.
+### Intra-module risks
+- All boards write status via `supabase.from(table).update`. No central state-change audit table for board moves → ledger silence. **Mitigation**: pipe every drag through `lib/state-change.ts` so it lands in `patient_notes` like other ledger writes.
+- Doctor filter is client-side after query → with >1000 cards Supabase truncates and the doctor sees a partial board. **Mitigation**: push `eq('assigned_doctor_id', ...)` server-side when a filter is active.
 
-### F. Voice context handling (fixes "needs to understand all that's spoken")
+### Inter-module flow (the real value)
+1. Clinical "Plan accepted" → should move card forward in Clinical AND auto-create Production jobs (already wired via `lib/case-conversion.ts`).
+2. Production "Job dispatched" → should auto-create Appointment slot for fitting (currently a manual step).
+3. Financial "Invoice paid" → should unblock dispatch (today no gate exists; nothing stops dispatch on unpaid). **Decision needed**: gate or warn-only?
+4. Appointment "No-show" → should re-open the Plan card to "follow-up needed" (today it just sits in no_show).
 
-- Send the *whole transcript* (not just the last sentence) plus the patient's recent ledger snippet (last 30 days summary) as system context to the extractor. So when you say "the same teeth need restoration", the AI knows which teeth.
-- `extract-clinical-from-voice` already returns a `summary` field — surface it at the top of the dialog so you can sanity-check what the AI heard before applying anything.
+### Workarounds for the gaps above
+- Add a thin `kanban_link_event` row written on every board move, listing `from_module`, `to_module`, `effect` so the Inbox can surface "this Plan moved → 2 production jobs spawned" without parsing each table.
+- Use existing `entity_links` (memory: dental-os entity-links) instead of inventing a table — same shape.
 
-## Build order
+### Use-cases this unlocks
+- A doctor's Kanban shows their patients across **all five modules** in one view, grouped by module column with SLA chips.
+- Coordinator sees the inverse: all overdue cards across doctors, with the doctor as the swimlane.
+- Lab manager sees production+dispatch only, with financial gate as a warning chip on each card.
 
-1. **Hot-fix realtime channel** (one-liner in `useQuickCaptures.ts`) — unblocks /inbox today.
-2. **BottomNav "+" gains Quick Capture tile** — kills the two-button confusion.
-3. **`ClinicalProposalDialog` + `applyClinicalProposal` helper** — generalise from `AICaptureReviewDialog`.
-4. **Rewire `VoiceClinicalCapture`** to open the dialog (no auto-write) + pipe `tooth_chart`/`soap`/`plan_name`/`procedures`.
-5. **Plan-as-proposed writer** + "AI proposed" badge in `TreatmentPlanOptionsPanel` with Review & Finalise CTA.
-6. **`extract-clinical-from-voice` `mode='execution'` branch** + recorder in `ProcedureExecutionInline`.
-7. **Snap AI Review switches to `ClinicalProposalDialog`** so both paths converge.
-8. **Edit-transcript** + ledger context in extractor prompt.
+### Files touched (read-only confirmed)
 
-## Files touched
+- `src/components/quick-capture/ClinicalProposalDialog.tsx` — pre-tick defaults, drop SOAP block, add `onApplied` callback wiring
+- `src/components/VoiceClinicalCapture.tsx` — extractor request asks for execution diffs too; pass execution to dialog; remove SOAP read
+- `src/components/ProcedureExecutionInline.tsx` — drop standalone voice card, add hint
+- `src/components/ClinicalWorkflowPanel.tsx` — remove SOAP tab/badge, refresh findings on dialog apply
+- `src/components/TabBar.tsx` — bottom-fixed positioning, "Close all" in sheet
+- `src/components/Layout.tsx` — main `pb-` padding to clear bottom tabbar
+- `src/components/BottomNav.tsx` — render TabBar slot above icon row on mobile
+- `supabase/functions/extract-clinical-from-voice/index.ts` — when `mode='clinical'` and `existing_procedures` provided, also return `execution_updates[]`
+- `src/lib/apply-clinical-proposal.ts` — add `execution` pick that updates `procedure_records` (idempotent on existing dedup index)
 
-- `src/hooks/useQuickCaptures.ts` (realtime fix)
-- `src/components/BottomNav.tsx` (Quick Capture tile)
-- `src/components/quick-capture/AICaptureReviewDialog.tsx` → renamed `ClinicalProposalDialog`
-- `src/lib/apply-clinical-proposal.ts` (new — single writer)
-- `src/components/VoiceClinicalCapture.tsx` (no auto-write, edit transcript, opens dialog)
-- `src/components/ClinicalWorkflowPanel.tsx` (drop autoShowPlanForm path)
-- `src/components/TreatmentPlanOptionsPanel.tsx` (AI proposed badge)
-- `src/components/ProcedureExecutionInline.tsx` (recorder + dialog)
-- `supabase/functions/extract-clinical-from-voice/index.ts` (mode + ledger context)
+No DB schema changes. All RLS already in place.
 
-No DB schema changes — tables and dedup index already exist.
-
-Reply **"go"** for steps 1–4 (hot-fix + capture button + voice dialog), or **"go all"** for 1–8 in one pass.
+Reply **"go"** to ship Steps 1–6 in one pass.
