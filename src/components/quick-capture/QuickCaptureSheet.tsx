@@ -24,6 +24,9 @@ import AttachToDialog, { AdHocCapturePayload } from '@/components/quick-capture/
 interface QuickCaptureSheetProps {
   open: boolean;
   onOpenChange: (v: boolean) => void;
+  /** When provided, the patient picker is hidden and this patient is pre-attached.
+   *  Used by the Snap workflow (/snap/:token) so doctors don't have to re-pick. */
+  lockedPatient?: { id: string; patient_name: string } | null;
 }
 
 interface PendingFile {
