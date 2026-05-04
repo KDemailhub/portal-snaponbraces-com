@@ -1726,6 +1726,13 @@ export default function PatientDetail() {
         </Tabs>
       </main>
 
+      <ShareSettingsDialog
+        open={shareSettingsOpen}
+        onOpenChange={setShareSettingsOpen}
+        patientId={id!}
+        patientName={patientName || patient?.patient_name}
+      />
+
       {/* Patient QR Sticker (printable) */}
       <QRDialog open={qrOpen} onOpenChange={setQrOpen}>
         <QRDialogContent className="max-w-xs">
