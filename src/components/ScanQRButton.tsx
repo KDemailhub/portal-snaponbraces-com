@@ -18,6 +18,13 @@ export default function ScanQRButton() {
     if (!raw) return;
     try {
       const url = new URL(raw);
+      // /snap/<token> — doctor capture session
+      const mSnap = url.pathname.match(/\/snap\/([\w-]{6,})/);
+      if (mSnap) {
+        setOpen(false);
+        navigate(`/snap/${mSnap[1]}`);
+        return;
+      }
       const m = url.pathname.match(/\/patient\/([0-9a-f-]{36})/i);
       if (m) {
         setOpen(false);
