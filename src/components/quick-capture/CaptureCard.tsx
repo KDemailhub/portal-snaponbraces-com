@@ -25,6 +25,7 @@ interface CaptureCardProps {
 }
 
 export default function CaptureCard({ capture, selected, onToggleSelect, onAttach, onArchive, onDelete, ownerLabel }: CaptureCardProps) {
+  const [reviewOpen, setReviewOpen] = useState(false);
   const teethArr = Array.isArray(capture.teeth) ? (capture.teeth as { teeth?: string[] }[]) : [];
   const teethCount = teethArr.reduce((acc, s) => acc + (s.teeth?.length ?? 0), 0);
   const atts = capture.quick_capture_attachments ?? [];
