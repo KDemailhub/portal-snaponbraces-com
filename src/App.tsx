@@ -34,6 +34,7 @@ const Unsubscribe = lazy(() => import("./pages/Unsubscribe"));
 const EmailUnsubscribe = lazy(() => import("./pages/EmailUnsubscribe"));
 const Install = lazy(() => import("./pages/Install"));
 const PatientPortalPublic = lazy(() => import("./pages/PatientPortalPublic"));
+const PublicBooking = lazy(() => import("./pages/PublicBooking"));
 const SnapCapture = lazy(() => import("./pages/SnapCapture"));
 const PatientDetail = lazy(() => import("./pages/PatientDetail"));
 const PlanEditor = lazy(() => import("./pages/PlanEditor"));
