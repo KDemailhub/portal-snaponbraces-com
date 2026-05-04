@@ -161,7 +161,6 @@ const App = () => (
                   <ShortcutsOverlay />
                   <RecentlyViewedStrip />
                   <FloatingDock />
-                  <ScanQRButton />
                   <Suspense fallback={<PageLoader />}>
                   <Routes>
                     <Route path="/auth" element={<Auth />} />
