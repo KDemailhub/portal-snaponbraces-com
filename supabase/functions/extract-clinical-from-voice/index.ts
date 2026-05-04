@@ -208,7 +208,7 @@ Return ONLY via the tool call.`;
       try { extracted = JSON.parse(toolCall.function.arguments); } catch { extracted = {}; }
     }
 
-    return new Response(JSON.stringify({ extracted, mode: isExecution ? "execution" : "clinical" }), {
+    return new Response(JSON.stringify({ extracted, mode: isUnified ? "unified" : isExecution ? "execution" : "clinical" }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (e) {
