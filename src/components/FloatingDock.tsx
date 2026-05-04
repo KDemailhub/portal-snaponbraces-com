@@ -1,18 +1,24 @@
 /**
- * FloatingDock — single bottom-right column that stacks every persistent
- * floating tool: Quick Find pill, Quick Capture FAB, Inbox badge, Command
- * Center shortcut, and Help button (visual guides).
+ * FloatingDock — single bottom-right tools surface.
  *
- * Hidden on auth/kiosk/public-share routes (same allow-list as the legacy FAB).
+ * Mobile: one Capture FAB + a small "tools" toggle. Tapping the toggle
+ * reveals Scan QR / Find / Command / Help in a vertical stack so nothing
+ * overlaps the bottom nav or content.
+ *
+ * Desktop: full vertical stack always visible (room to spare).
+ *
+ * MiniHubPill (Quick Find) is rendered desktop-only; on mobile the same
+ * action lives inside this dock as "Find".
  */
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Inbox, Sparkles, HelpCircle, QrCode } from 'lucide-react';
+import { Plus, Inbox, Sparkles, HelpCircle, QrCode, Search, MoreHorizontal, X } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { usePendingCaptureCount } from '@/hooks/useQuickCaptures';
+import { cn } from '@/lib/utils';
 
 const MiniHubPill = lazy(() => import('@/components/MiniHubPill'));
 const QuickCaptureSheet = lazy(() => import('./quick-capture/QuickCaptureSheet'));
@@ -33,6 +39,8 @@ export default function FloatingDock() {
   const [captureOpen, setCaptureOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
+  const [findOpen, setFindOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const { data: count = 0 } = usePendingCaptureCount();
 
   useEffect(() => {
@@ -41,18 +49,64 @@ export default function FloatingDock() {
     return () => window.removeEventListener('lov:open-scan-qr', open);
   }, []);
 
+  // Trigger MiniHub open from inside the dock (mobile Find)
+  useEffect(() => {
+    if (!findOpen) return;
+    const t = setTimeout(() => {
+      // simulate '/' shortcut to open MiniHubPill on desktop; on mobile we
+      // navigate to /command which is the full search experience.
+      navigate('/command');
+      setFindOpen(false);
+      setExpanded(false);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [findOpen, navigate]);
+
   const hidden = !user || isPatient || HIDDEN_PREFIXES.some(
     (p) => pathname === p || pathname.startsWith(p + '/') || pathname.startsWith(p),
   );
   if (hidden) return null;
 
+  const toolBtn = (icon: React.ReactNode, label: string, onClick: () => void) => (
+    <Button
+      variant="outline"
+      size="icon"
+      className="rounded-full h-10 w-10 shadow-md backdrop-blur-xl bg-card/95 border-border/60"
+      onClick={() => { onClick(); setExpanded(false); }}
+      aria-label={label}
+      title={label}
+    >
+      {icon}
+    </Button>
+  );
+
   return (
     <>
-      <Suspense fallback={null}>
-        <MiniHubPill className="!bottom-32 md:!bottom-20 !right-3 md:!right-4" />
-      </Suspense>
+      {/* Quick Find pill — desktop only. Mobile users get "Find" inside the dock. */}
+      <div className="hidden md:block">
+        <Suspense fallback={null}>
+          <MiniHubPill className="!bottom-20 !right-4" />
+        </Suspense>
+      </div>
 
       <div className="fixed right-3 md:right-4 bottom-20 md:bottom-4 z-40 flex flex-col items-end gap-2 pointer-events-none">
+        {/* Expandable tools — mobile collapses by default, desktop always shown */}
+        <div
+          className={cn(
+            'pointer-events-auto flex flex-col items-end gap-2 transition-all duration-200',
+            // Desktop: always visible
+            'md:opacity-100 md:translate-y-0 md:pointer-events-auto',
+            // Mobile: visible only when expanded
+            expanded ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none md:!pointer-events-auto md:!opacity-100 md:!translate-y-0',
+          )}
+        >
+          {toolBtn(<Search className="h-4 w-4" />, 'Find', () => navigate('/command'))}
+          {toolBtn(<QrCode className="h-4 w-4" />, 'Scan QR', () => setScanOpen(true))}
+          {toolBtn(<Sparkles className="h-4 w-4" />, 'Command Center', () => navigate('/command'))}
+          {toolBtn(<HelpCircle className="h-4 w-4" />, 'Help', () => setHelpOpen(true))}
+        </div>
+
+        {/* Primary row: inbox badge + capture FAB + mobile tools toggle */}
         <div className="pointer-events-auto flex items-center gap-2">
           {count > 0 && (
             <Button
@@ -66,54 +120,23 @@ export default function FloatingDock() {
               <Badge variant="destructive" className="text-[10px] h-4 px-1">{count}</Badge>
             </Button>
           )}
+          {/* Mobile-only tools toggle */}
+          <Button
+            variant="outline"
+            size="icon"
+            className="md:hidden rounded-full h-10 w-10 shadow-md backdrop-blur-xl bg-card/95 border-border/60"
+            onClick={() => setExpanded((e) => !e)}
+            aria-label={expanded ? 'Close tools' : 'Open tools'}
+            aria-expanded={expanded}
+          >
+            {expanded ? <X className="h-4 w-4" /> : <MoreHorizontal className="h-4 w-4" />}
+          </Button>
           <Button
             onClick={() => setCaptureOpen(true)}
-            aria-label="Quick Capture — jot a note, photo or teeth chart"
-            className="rounded-full shadow-lg h-11 w-11 p-0"
-            size="sm"
+            aria-label="Quick Capture — voice, photo, doc or note"
+            className="rounded-full shadow-lg h-12 w-12 p-0"
           >
             <Plus className="h-5 w-5" />
-          </Button>
-        </div>
-
-        {!isPatient && (
-          <div className="pointer-events-auto">
-            <Button
-              variant="outline"
-              size="icon"
-              className="rounded-full h-9 w-9 shadow-md backdrop-blur-xl bg-card/90 border-border/60"
-              onClick={() => navigate('/command')}
-              aria-label="Open Command Center"
-              title="Command Center"
-            >
-              <Sparkles className="h-4 w-4" />
-            </Button>
-          </div>
-        )}
-
-        <div className="pointer-events-auto">
-          <Button
-            variant="outline"
-            size="icon"
-            className="rounded-full h-9 w-9 shadow-md backdrop-blur-xl bg-card/90 border-border/60"
-            onClick={() => setScanOpen(true)}
-            aria-label="Scan patient QR"
-            title="Scan QR"
-          >
-            <QrCode className="h-4 w-4" />
-          </Button>
-        </div>
-
-        <div className="pointer-events-auto">
-          <Button
-            variant="outline"
-            size="icon"
-            className="rounded-full h-9 w-9 shadow-md backdrop-blur-xl bg-card/90 border-border/60"
-            onClick={() => setHelpOpen(true)}
-            aria-label="Open visual help guides"
-            title="Help"
-          >
-            <HelpCircle className="h-4 w-4" />
           </Button>
         </div>
       </div>
