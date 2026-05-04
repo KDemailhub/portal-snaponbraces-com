@@ -19,13 +19,13 @@ export interface LaneColumn {
 }
 
 export interface WorkflowLane {
-  id: 'clinical' | 'design' | 'production' | 'dispatch';
+  id: 'clinical' | 'design' | 'production' | 'dispatch' | 'invoices' | 'appointments';
   label: string;
   /** Permission required to view the lane at all. */
   view: { module: PermModule; action: PermAction };
   /** Permission required to drag cards (state mutation). */
   edit: { module: PermModule; action: PermAction };
-  table: 'production_jobs' | 'clinical_findings';
+  table: 'production_jobs' | 'clinical_findings' | 'invoices' | 'appointments';
   statusField: string;
   columns: LaneColumn[];
 }
