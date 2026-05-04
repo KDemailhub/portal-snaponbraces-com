@@ -137,7 +137,14 @@ export default function FloatingDock() {
       </div>
 
       <Suspense fallback={null}>
-        {captureOpen && <QuickCaptureSheet open={captureOpen} onOpenChange={setCaptureOpen} />}
+        {captureOpen && (
+          <QuickCaptureSheet
+            open={captureOpen}
+            onOpenChange={setCaptureOpen}
+            mode={targetHintForPath(pathname) ? 'contextual' : 'global'}
+            targetHint={targetHintForPath(pathname)}
+          />
+        )}
         {helpOpen && (
           <VisualGuidePane open={helpOpen} onOpenChange={setHelpOpen} currentRoute={pathname} />
         )}
