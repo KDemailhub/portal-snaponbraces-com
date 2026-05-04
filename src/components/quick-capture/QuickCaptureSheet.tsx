@@ -34,12 +34,28 @@ interface QuickCaptureSheetProps {
   /** When provided, the patient picker is hidden and this patient is pre-attached.
    *  Used by the Snap workflow (/snap/:token) so doctors don't have to re-pick. */
   lockedPatient?: { id: string; patient_name: string } | null;
+  /** Capture entry mode — controls header copy, default labels and intent chips. */
+  mode?: 'global' | 'snap' | 'contextual';
+  /** Optional contextual hint (e.g. 'finding', 'plan_section', 'asset', 'invoice') —
+   *  added as a label so AI Review can rank destinations more precisely. */
+  targetHint?: string;
 }
 
 interface PendingFile {
   file: File;
   previewUrl?: string;
 }
+
+type Intent = 'voice' | 'intraoral' | 'xray' | 'referral' | 'appointment' | 'invoice' | 'note';
+const INTENTS: { id: Intent; label: string; icon: typeof Stethoscope; labels: string[] }[] = [
+  { id: 'voice',       label: 'Voice note',     icon: Mic,            labels: ['voice'] },
+  { id: 'intraoral',   label: 'Intra-oral',     icon: Camera,         labels: ['intraoral'] },
+  { id: 'xray',        label: 'X-ray',          icon: Stethoscope,    labels: ['xray'] },
+  { id: 'referral',    label: 'Referral / lab', icon: FileScan,       labels: ['referral', 'document'] },
+  { id: 'appointment', label: 'Appointment',    icon: CalendarPlus,   labels: ['appointment'] },
+  { id: 'invoice',     label: 'Invoice draft',  icon: Receipt,        labels: ['invoice-draft'] },
+  { id: 'note',        label: 'Free note',      icon: FileTextIcon,   labels: [] },
+];
 
 interface PatientHit { id: string; patient_name: string; }
 
