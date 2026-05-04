@@ -16,7 +16,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { toast } from 'sonner';
-import { Plus, Trash2, GripVertical, ChevronDown, HelpCircle, Mail, Eye, Send, Save } from 'lucide-react';
+import { Plus, Trash2, GripVertical, ChevronDown, HelpCircle, Mail, Eye, Send, Save, Search } from 'lucide-react';
 import ToothChartSelector, { ToothSelection } from '@/components/ToothChartSelector';
 import ItemSpecEditor from '@/components/preset/ItemSpecEditor';
 
