@@ -192,12 +192,14 @@ export default function ClinicalExecutionDashboard({ patientId }: Props) {
                   <li key={s.id} className="flex items-center gap-1">
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <div
-                          className={`flex flex-col items-center gap-1 px-2 py-1 rounded-md cursor-default ring-1 ${STATUS_RING[s.status]}`}
+                        <button
+                          type="button"
+                          onClick={() => setOpenStage(s)}
+                          className={`flex flex-col items-center gap-1 px-2 py-1 rounded-md cursor-pointer transition hover:bg-muted/40 ring-1 ${STATUS_RING[s.status]}`}
                         >
                           <span className={`w-3 h-3 rounded-full ${STATUS_BG[s.status]}`} />
                           <span className="text-[10px] font-medium whitespace-nowrap">{s.label}</span>
-                        </div>
+                        </button>
                       </TooltipTrigger>
                       <TooltipContent>
                         <div className="text-xs space-y-0.5">
