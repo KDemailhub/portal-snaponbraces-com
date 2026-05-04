@@ -1227,14 +1227,25 @@ export default function PresetForms() {
         {/* Existing Presets for active tab (not email_templates) */}
         {activeTab !== 'email_templates' && (
           <div className="mt-6 space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-muted-foreground">Existing {activeTab.replace('_', ' ')} presets ({tabPresets.length})</h3>
-              {tabPresets.length === 0 && (
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <h3 className="text-sm font-semibold text-muted-foreground">Existing {activeTab.replace('_', ' ')} presets ({tabPresets.length}{currentSearch ? ` of ${baseTabPresets.length}` : ''})</h3>
+              {baseTabPresets.length === 0 && (
                 <Button size="sm" variant="outline" onClick={seedDefaults} disabled={seeding} className="gap-1">
                   {seeding ? '⏳ Seeding...' : '🌱 Seed Industry Defaults'}
                 </Button>
               )}
             </div>
+            {baseTabPresets.length > 0 && (
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  placeholder={`Search ${activeTab.replace('_', ' ')} by name, code, description…`}
+                  value={tabSearch[activeTab] || ''}
+                  onChange={e => setTabSearch(prev => ({ ...prev, [activeTab]: e.target.value }))}
+                  className="h-8 text-xs pl-8"
+                />
+              </div>
+            )}
             {tabPresets.length === 0 && !seeding && (
               <Card className="p-6 text-center border-dashed">
                 <p className="text-sm text-muted-foreground mb-3">No {activeTab.replace('_', ' ')} presets yet.</p>
