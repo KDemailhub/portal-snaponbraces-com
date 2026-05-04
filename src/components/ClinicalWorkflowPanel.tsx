@@ -249,7 +249,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
           </div>
           <div>
             <p className="text-lg font-bold">{notesCount}</p>
-            <p className="text-[10px] text-muted-foreground">SOAP Notes</p>
+            <p className="text-[10px] text-muted-foreground">Notes</p>
           </div>
         </div>
       </CardContent>
@@ -370,18 +370,16 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
         {/* Header */}
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h2 className="text-lg font-bold">Clinical Workflow</h2>
-          <Button size="sm" variant="outline" onClick={() => navigate(`/clinical-notes/${patientId}`)}>
-            <Stethoscope className="w-3 h-3 mr-1" /> SOAP Notes
-          </Button>
         </div>
 
-        {/* Voice-to-Clinical — opens Confirm-Diff dialog; nothing writes without your tick */}
+        {/* Voice-to-Clinical — one mic for findings · plan · execution */}
         <VoiceClinicalCapture
           patientId={patientId}
-          onExtracted={() => {
-            // Refresh after dialog applies; cheap to do unconditionally.
+          onExtracted={() => { /* dialog hasn't applied yet */ }}
+          onApplied={() => {
             setFindingsReloadSignal((k) => k + 1);
             loadProcedures();
+            loadCounts();
           }}
         />
 
