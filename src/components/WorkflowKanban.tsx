@@ -396,6 +396,23 @@ export default function WorkflowKanban({ lane, search }: Props) {
           title={historyCard.title}
         />
       )}
+      {pendingMove && (
+        <ReasonDialog
+          open={!!pendingMove}
+          onOpenChange={(o) => { if (!o) setPendingMove(null); }}
+          title={pendingMove.backward ? 'Reason for moving card backward' : 'Reason for critical move'}
+          description={`${pendingMove.card.patient_name || 'Card'} · ${lane.columns.find(c=>c.id===pendingMove.from)?.title} → ${lane.columns.find(c=>c.id===pendingMove.to)?.title}`}
+          presetReasons={pendingMove.backward
+            ? ['Information was incorrect', 'Patient request', 'QC failed', 'Rework needed']
+            : ['Cancelled by patient', 'Voided by admin', 'No-show', 'Returned for rework']}
+          confirmLabel="Confirm move"
+          destructive
+          onConfirm={async (reason) => {
+            await performMove(pendingMove.card, pendingMove.from, pendingMove.to, reason);
+            setPendingMove(null);
+          }}
+        />
+      )}
     </DragDropContext>
   );
 }
