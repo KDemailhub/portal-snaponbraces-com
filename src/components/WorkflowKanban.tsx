@@ -113,7 +113,7 @@ export default function WorkflowKanban({ lane, search }: Props) {
           phase_name: phaseMap.get(j.phase_id) || null,
           raw: j,
         })));
-      } else {
+      } else if (lane.table === 'clinical_findings') {
         // clinical_findings lane
         const { data: findings } = await supabase
           .from('clinical_findings')
@@ -136,6 +136,48 @@ export default function WorkflowKanban({ lane, search }: Props) {
           finding_description: f.finding_description,
           severity: f.severity,
           raw: f,
+        })));
+      } else if (lane.table === 'invoices') {
+        const { data: invs } = await supabase
+          .from('invoices')
+          .select('id, status, patient_id, patient_name, invoice_number, amount_usd, balance_due, due_date, created_at')
+          .eq('is_deleted', false)
+          .order('created_at', { ascending: false })
+          .limit(200);
+        if (cancelled) return;
+        setCards((invs || []).map((i: any) => ({
+          id: i.id,
+          status: i.status || 'draft',
+          patient_id: i.patient_id,
+          patient_name: i.patient_name || '—',
+          display_id: i.invoice_number || null,
+          finding_description: `Total ₹${Number(i.amount_usd || 0).toFixed(0)} · Balance ₹${Number(i.balance_due || 0).toFixed(0)}`,
+          due_date: i.due_date,
+          raw: i,
+        })));
+      } else if (lane.table === 'appointments') {
+        const { data: appts } = await supabase
+          .from('appointments')
+          .select('id, status, patient_id, type, appointment_date, duration_minutes, notes')
+          .eq('is_deleted', false)
+          .order('appointment_date', { ascending: false })
+          .limit(200);
+        const ids = Array.from(new Set((appts || []).map((a: any) => a.patient_id).filter(Boolean)));
+        const { data: pats } = ids.length
+          ? await supabase.from('patients').select('id, patient_name, doctor_name').in('id', ids)
+          : { data: [] as any[] };
+        const pmap = new Map((pats || []).map((p: any) => [p.id, p]));
+        if (cancelled) return;
+        setCards((appts || []).map((a: any) => ({
+          id: a.id,
+          status: a.status || 'scheduled',
+          patient_id: a.patient_id,
+          patient_name: pmap.get(a.patient_id)?.patient_name || '—',
+          doctor_name: pmap.get(a.patient_id)?.doctor_name,
+          job_type: a.type || null,
+          due_date: a.appointment_date,
+          finding_description: a.notes || null,
+          raw: a,
         })));
       }
       setLoading(false);
