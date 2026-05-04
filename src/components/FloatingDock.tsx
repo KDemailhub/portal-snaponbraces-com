@@ -32,7 +32,14 @@ export default function FloatingDock() {
   const navigate = useNavigate();
   const [captureOpen, setCaptureOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
   const { data: count = 0 } = usePendingCaptureCount();
+
+  useEffect(() => {
+    const open = () => setScanOpen(true);
+    window.addEventListener('lov:open-scan-qr', open);
+    return () => window.removeEventListener('lov:open-scan-qr', open);
+  }, []);
 
   const hidden = !user || isPatient || HIDDEN_PREFIXES.some(
     (p) => pathname === p || pathname.startsWith(p + '/') || pathname.startsWith(p),
