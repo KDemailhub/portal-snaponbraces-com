@@ -113,7 +113,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { transcript, known_procedures, mode, ledger_context } = await req.json();
+    const { transcript, known_procedures, mode, ledger_context, existing_procedures } = await req.json();
     if (!transcript || typeof transcript !== "string") {
       return new Response(JSON.stringify({ error: "transcript required" }), {
         status: 400,
