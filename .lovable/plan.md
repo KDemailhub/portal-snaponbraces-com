@@ -1,226 +1,74 @@
-## Direction shift you asked for
+## What you're hitting right now
 
-You want one **unified Capture surface**, not two parallel things (Snap vs Quick Capture). Here is how they merge cleanly without breaking what already works, plus where the Knowledge Engine fits.
+1. **Realtime crash on /inbox** — `cannot add postgres_changes callbacks for realtime:qc:<uid> after subscribe()`. Two components mount `useQuickCaptures` on the same screen; both call `supabase.channel('qc:'+uid)`, which returns the **same** already-subscribed channel, then try to add `.on()` again. Crashes.
+2. **Two different "+" buttons.** Bottom-nav "New" opens *New Project / New Case / New Invoice*. The floating-dock "+" opens *Quick Capture*. Same icon, different mental models — that's the "shows previous entries" confusion (you tapped one, expected the other).
+3. **Voice has no shared brain.** Voice-to-Clinical auto-saves findings, drops chart/SOAP/aligner data, and dumps you into a half-empty plan form. Snap AI Review is a separate dialog. They should be one.
 
-## Unified mental model
+## Plan
 
-```text
-                        ┌─────────────────────────┐
-                        │       ONE CAPTURE       │
-                        │   (voice / photo /      │
-                        │   doc / teeth / text)   │
-                        └────────────┬────────────┘
-                                     │
-            ┌────────────────────────┼────────────────────────┐
-            │                        │                        │
-   No project context         Locked to project          Inside a module
-   (global +)                 (Snap QR / chip)           (chart, plan, asset)
-            │                        │                        │
-            └────────────────────────┴────────────────────────┘
-                                     │
-                              quick_captures row
-                              + attachments + labels
-                                     │
-                          ┌──────────┴──────────┐
-                          │   AI Co-Pilot pass   │
-                          │ (transcribe, OCR,    │
-                          │  classify, suggest)  │
-                          └──────────┬──────────┘
-                                     │
-                Suggested destinations (chips, ranked):
-                ─ Finding   ─ Treatment Plan draft
-                ─ Procedure ─ Asset (tagged)
-                ─ Event/Note ─ Appointment ─ Invoice line
-                ─ Knowledge Engine (if generic / educational)
-                                     │
-                          Clinician confirms (diff dialog)
-                                     │
-                          Writes to correct modules
-                          + one ledger entry per source
-```
+### A. Stop the realtime crash (fixes /inbox blank screen)
 
-Snap QR becomes just **one entry point** into the same capture pipeline, not its own pipeline. The benefits: one inbox, one AI review, one apply flow, no duplicated UI, no duplicated wiring.
+`useQuickCaptures` → make channel name unique per hook instance: `qc:${user.id}:${useId()}`. Keep the `channelKeyRef` guard. Result: every mount gets its own channel, no shared-channel `.on()`-after-subscribe.
 
-## Concrete unification
+### B. Untangle the "+" buttons
 
-### A. Single capture component, three entry modes
+- **Floating-dock "+" (FAB)** stays the **Quick Capture** entry — the universal "speak/snap/type anything, AI sorts later" surface.
+- **BottomNav "+" (New)** keeps Project/Case/Invoice but adds a 4th tile **"Quick Capture"** that opens the same sheet. So both paths land in the same place; no dead-end.
+- Add a one-line subtitle under the FAB on first open (`localStorage` flag) explaining the workflow.
 
-`QuickCaptureSheet` becomes the only capture UI. It already accepts `lockedPatient`. Add a `mode` prop that only changes header copy and default labels:
+### C. One AI brain — Confirm-Diff dialog used by Voice **and** Snap
 
-- `mode="global"` — current global `+` button. No patient locked, normal search.
-- `mode="snap"` — opened by `/snap/:token` and by Patient header chip "Capture for this project". Patient locked; default label `snap`; capture-type chips visible.
-- `mode="contextual"` — opened from inside a module (e.g. dental chart, plan editor). Patient locked AND a default `target_hint` set (e.g. `finding`, `plan_section`, `asset`). The hint pre-fills the AI suggestion ranking.
+(this is the previous plan, condensed and now wired in for real)
 
-`/snap/:token` page just resolves the token and opens this sheet with `mode="snap"`. The Patient header gets one button **"Capture"** that opens the same sheet with `mode="snap"` and the patient already locked — no scanner needed when you are already on the project.
+1. Generalise `AICaptureReviewDialog` → `ClinicalProposalDialog` that accepts a `proposal` prop directly. Default all picks **off** — nothing writes silently.
+2. Extract `applyClinicalProposal(patientId, picks)` writer in `src/lib/apply-clinical-proposal.ts`. Each block writes its domain row + ONE ledger line. Dedup index already in place.
+3. **Voice-to-Clinical** stops auto-inserting. After transcription it opens `ClinicalProposalDialog` showing tickable blocks: Findings · Tooth chart · Plan (proposed) · SOAP · Aligner reconciliation · Knowledge candidate.
+4. **Plan block writes a real `treatment_plan_options` row in `status='proposed'`** with auto-name and pre-mapped procedures → Plan tab shows it as an "AI proposed" card with Review & Finalise. *That* is your approval step.
+5. **Tooth chart block** updates `clinical_findings.tooth_numbers` + a per-tooth condition note that the Dental Chart already reads, so the chart updates immediately.
+6. **SOAP block** writes `clinical_notes`.
+7. **Aligner block** upserts `aligner_progress` and logs to ledger.
+8. **Edit transcript** before Apply, so "1617 curious" → "16, 17 carious" can be fixed by you (this is a transcription error, not an AI error).
 
-This collapses 3 surfaces into 1.
+### D. Procedure Execution voice path
 
-### B. Capture type chips drive AI classifier, not separate forms
+- Same recorder embedded in `ProcedureExecutionInline`.
+- `extract-clinical-from-voice` gets a `mode` param. With `mode='execution'` it returns `{ updates: [{ match, status, completed_teeth, materials_used, notes }] }`.
+- Confirm-Diff dialog shows each procedure update; on apply we update `procedure_records` (existing triggers handle ledger, dedup index keeps it idempotent). Unmatched procedure name → inline "Create procedure_record".
 
-Inside the sheet, show a thin row of intent chips:
+### E. Snap converges on the same dialog
 
-- `Voice note`
-- `Intra-oral photo`
-- `X-ray`
-- `Referral / lab slip`
-- `Appointment`
-- `Invoice draft`
-- `Free text`
+- Snap captures opened from the procedure-execution screen pass `targetHint='execution'` so AI Review proposes execution updates instead of new findings.
+- Same `ClinicalProposalDialog` + `applyClinicalProposal` as Voice.
+- Result: Voice and Snap leave **identical-looking ledger trails**, and one mental model for the doctor.
 
-Selecting a chip:
-- Adds a label (`voice`, `xray`, `referral`, `appointment`, `invoice-draft` …).
-- Adjusts the recommended attachment type and AI prompt.
-- Does NOT change the underlying schema — still one `quick_captures` row.
+### F. Voice context handling (fixes "needs to understand all that's spoken")
 
-This way the user feels guided without us forking storage models.
+- Send the *whole transcript* (not just the last sentence) plus the patient's recent ledger snippet (last 30 days summary) as system context to the extractor. So when you say "the same teeth need restoration", the AI knows which teeth.
+- `extract-clinical-from-voice` already returns a `summary` field — surface it at the top of the dialog so you can sanity-check what the AI heard before applying anything.
 
-### C. AI Co-Pilot pass (one edge function, reused everywhere)
+## Build order
 
-New edge function `ai-capture-review` (Lovable AI, default `google/gemini-3-flash-preview`, uses tool calling for structured output):
+1. **Hot-fix realtime channel** (one-liner in `useQuickCaptures.ts`) — unblocks /inbox today.
+2. **BottomNav "+" gains Quick Capture tile** — kills the two-button confusion.
+3. **`ClinicalProposalDialog` + `applyClinicalProposal` helper** — generalise from `AICaptureReviewDialog`.
+4. **Rewire `VoiceClinicalCapture`** to open the dialog (no auto-write) + pipe `tooth_chart`/`soap`/`plan_name`/`procedures`.
+5. **Plan-as-proposed writer** + "AI proposed" badge in `TreatmentPlanOptionsPanel` with Review & Finalise CTA.
+6. **`extract-clinical-from-voice` `mode='execution'` branch** + recorder in `ProcedureExecutionInline`.
+7. **Snap AI Review switches to `ClinicalProposalDialog`** so both paths converge.
+8. **Edit-transcript** + ledger context in extractor prompt.
 
-Input
-- `capture_id`
-- text body, labels, intent chip
-- list of attachments with file_url + mime_type
-- optional `patient_id` for context fetch (light: name, age, recent findings count, open plan id)
-- optional `target_hint`
+## Files touched
 
-Server-side enrichment (no client prompts):
-- For audio attachments → call existing `transcribe-audio`.
-- For PDF/image referrals → call existing `parse-document`.
-- Merge transcript + OCR + body into a single text payload.
+- `src/hooks/useQuickCaptures.ts` (realtime fix)
+- `src/components/BottomNav.tsx` (Quick Capture tile)
+- `src/components/quick-capture/AICaptureReviewDialog.tsx` → renamed `ClinicalProposalDialog`
+- `src/lib/apply-clinical-proposal.ts` (new — single writer)
+- `src/components/VoiceClinicalCapture.tsx` (no auto-write, edit transcript, opens dialog)
+- `src/components/ClinicalWorkflowPanel.tsx` (drop autoShowPlanForm path)
+- `src/components/TreatmentPlanOptionsPanel.tsx` (AI proposed badge)
+- `src/components/ProcedureExecutionInline.tsx` (recorder + dialog)
+- `supabase/functions/extract-clinical-from-voice/index.ts` (mode + ledger context)
 
-Model output (tool schema):
-```json
-{
-  "summary": "short human title",
-  "intent": "finding|plan|procedure|asset|event|appointment|invoice|knowledge",
-  "findings": [{"description":"…","tooth_numbers":["11","12"],"severity":"mild|moderate|severe","icd10":["K02.1"]}],
-  "plan_suggestions": [{"option_name":"…","procedures":[{"procedure_name":"…","tooth_numbers":[],"fee":0,"units":1}]}],
-  "procedures": [{"procedure_name":"…","tooth_numbers":[],"status":"planned"}],
-  "asset_tags": ["xray","panoramic","upper-arch"],
-  "event_note": "single-line timeline entry",
-  "appointment": {"when":"ISO","duration_min":30,"reason":"…"},
-  "invoice_lines": [{"name":"…","qty":1,"unit_price":0}],
-  "kb_candidate": {"is_generic": true, "title":"…", "summary":"…", "tags":[]}
-}
-```
+No DB schema changes — tables and dedup index already exist.
 
-UI: a `ConfirmDiffDialog`-style review panel listing the AI's proposed writes. Each block has a checkbox; the clinician confirms what to apply. On confirm we run the existing deterministic writers in `AttachToDialog`. Nothing new is invented for storage.
-
-This is the “AI-assisted data entry + media management with suggested wiring” you asked for.
-
-### D. Smart suggestion chips for destinations (live)
-
-Even before the AI pass, show **destination chips** the moment the patient is known, ranked by simple rules:
-
-- Has teeth → `Create finding`
-- Has X-ray attachment → `Add to assets (tag: xray)`
-- Has audio → `Transcribe and create finding`
-- Mentions “refer” or has “referral” label → `Create event + asset`
-- Mentions “₹” or “fee” → `Create invoice draft`
-- Has open plan → `Append to plan: <name>`
-- Has open phase → `Add phase note: <name>`
-
-These reuse `AttachToDialog`'s `Destination` types, so no new write paths.
-
-### E. One ledger entry, always
-
-The double-entry bug is independent of capture. We still fix it:
-- DB migration: drop both `trg_procedure_to_note` and `tg_procedure_to_note`, recreate one canonical trigger.
-- Add unique partial index `(source, source_ref_id, body) WHERE is_deleted = false AND source <> 'manual'`.
-- Visual dedupe in `PatientNotesLedger` keyed on `source|source_ref_id|body`.
-- Cleanup script via insert tool to soft-delete old duplicates keeping earliest.
-
-Capture writes go through one path → one ledger row per resulting entity.
-
-## Knowledge Engine — what to feed it (and what NOT to)
-
-The Knowledge Engine (`kb_documents / kb_chunks / kb_tags`, with `kb-ingest` + `kb-query` functions) is intentionally isolated from clinical data. Recommendation: keep that boundary strict.
-
-### Feed it (high value, no PHI risk)
-
-1. **Reference / educational uploads** — protocols, supplier IFUs, training PDFs, compliance docs, SOPs.
-2. **Anonymised case templates** — completed plan templates with names/IDs stripped, tagged by procedure type.
-3. **Internal playbooks** — billing rules, dispatch rules, vendor SLAs, troubleshooting guides.
-4. **Generic snippets from captures** when the AI Co-Pilot marks `kb_candidate.is_generic = true` (e.g. doctor dictated a generic technique tip, not patient-specific). The clinician must explicitly tick "Add to Knowledge" in the diff dialog. PHI fields (name, id, teeth + clinical findings) are stripped server-side before insert.
-5. **Finalised SOAP/plan summaries** — only after explicit "Publish to KB (anonymised)" action. Never automatic.
-
-### Do NOT feed it
-
-- Raw patient captures, raw findings, procedures, invoices, appointments.
-- Any row with `patient_id`, names, contact info, IDs, billing amounts tied to a person.
-- Audio recordings or images that contain identifiable patient context.
-- Anything that would let the KB return a patient-specific answer to another user.
-
-### Future use cases the KB unlocks
-
-- **Capture-time hints**: while clinician is typing/dictating, query KB silently for matching protocols/snippets and surface them as "Suggested protocol: …" in the sheet. Clinician can attach the KB reference to the capture (link only, not copy).
-- **AI Co-Pilot grounding**: the `ai-capture-review` function calls `kb-query` first, attaches top 3 snippet refs to the prompt context. The model's suggestions become better and cite internal sources.
-- **Plan templates**: when AI suggests a treatment plan, it can pull a matching anonymised template from KB and fill it.
-- **Onboarding & help**: `VisualGuidePane` can be backed by KB so help content is searchable and updatable without code changes.
-- **Vendor / supplier knowledge**: dispatch and production teams query KB for SLAs, packaging rules, IFUs.
-
-### How KB stays safe
-
-- `kb_*` tables remain RLS-isolated; no joins to clinical schema.
-- Server-side PHI scrubber before any KB insert (regex on names, phones, emails, patient IDs, plus an LLM "is this generic?" check).
-- Audit log every KB insert with the source capture_id (kept only in audit, not in kb_*).
-- Admin-only "Publish to KB" UI; clinicians can suggest, admin approves.
-
-## Build order (revised, includes your unification ask)
-
-1. **Stabilise UX**
-   - Scanner: gesture-gated camera, paste-first dialog, NotAllowedError UI.
-   - One floating dock on mobile (expand-on-tap), Quick Find folds into it.
-   - Patient header: action carousel, segmented module tabs + "More sections" sheet.
-   - Rename QR vs Scan QR consistently.
-
-2. **Fix data integrity**
-   - Migration: dedupe procedure trigger, add unique partial index.
-   - Visual dedupe in ledger.
-   - Cleanup existing duplicates via insert tool.
-
-3. **Unify capture surface**
-   - `QuickCaptureSheet` gains `mode` + intent chips.
-   - `/snap/:token` opens the same sheet in `mode="snap"`.
-   - Patient header "Capture" chip opens it in `mode="snap"` (no QR needed inside app).
-   - In-module "Capture" buttons (chart, plan, asset) open `mode="contextual"`.
-
-4. **AI Co-Pilot review**
-   - New edge function `ai-capture-review` (transcribe + OCR + classify + suggest, tool-calling output).
-   - `CaptureCard` gets `Review with AI` button.
-   - Diff dialog reuses `AttachToDialog` writers per checked block.
-   - One ledger entry per applied write.
-
-5. **Knowledge Engine wiring (safe, opt-in)**
-   - Add `Suggest from Knowledge` chip in capture sheet (calls `kb-query`, shows top 3 references; attach as link only).
-   - Add admin-only `Publish to KB (anonymised)` action on captures and on finalised plans.
-   - Server-side PHI scrubber + "is_generic" gate before `kb-ingest`.
-   - Wire `ai-capture-review` to ground on KB results.
-
-6. **B-3 / B-4**
-   - B-3: tab `+` works on every route; pinned/recent tabs; mobile sheet polish.
-   - B-4: same-project move/attach across modules using `patient_id` as the universal key.
-
-7. **QA pass at 390x844, 768, 1366, 1536** before you shift workspace for email config.
-
-## Files likely to change
-
-- `src/components/quick-capture/QuickCaptureSheet.tsx` — `mode`, intent chips, suggestion chips
-- `src/components/quick-capture/CaptureCard.tsx` — `Review with AI` button
-- `src/components/quick-capture/AttachToDialog.tsx` — diff-mode rendering of AI proposals
-- `src/pages/SnapCapture.tsx` — open unified sheet
-- `src/components/PatientQRSticker.tsx` — copy + Snap clarity
-- `src/pages/PatientDetail.tsx` — header carousel, segmented tabs, "Capture" chip
-- `src/components/FloatingDock.tsx` — single expandable dock
-- `src/components/MiniHubPill.tsx` — fold into dock on mobile
-- `src/components/ScanQRButton.tsx` — gesture-gated, paste-first, error UI
-- `src/components/PatientNotesLedger.tsx` — visual dedupe + mobile-safe header
-- `src/components/SideRailDrawer.tsx` — repositioned away from dock
-- `supabase/functions/ai-capture-review/index.ts` — NEW
-- `supabase/migrations/<new>_ledger_dedupe_and_kb_safety.sql` — trigger fix, unique index, KB scrubber helpers
-- `supabase/functions/kb-ingest/index.ts` — accept "from_capture" path with PHI scrubber
-- `src/services/knowledge.ts` — helpers for `kb-query` from capture sheet
-
-Reply **go** to start with step 1 (UX stabilisation), or pick a different starting step.
+Reply **"go"** for steps 1–4 (hot-fix + capture button + voice dialog), or **"go all"** for 1–8 in one pass.

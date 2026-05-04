@@ -6,6 +6,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { toast } from 'sonner';
+import ClinicalProposalDialog from './quick-capture/ClinicalProposalDialog';
+import type { ClinicalProposal } from '@/lib/apply-clinical-proposal';
 
 interface ExtractedFinding {
   tooth_numbers?: string[];
@@ -50,6 +52,8 @@ export default function VoiceClinicalCapture({ patientId, onExtracted }: Props) 
   const [lastSummary, setLastSummary] = useState<string | null>(null);
   const [lastTranscript, setLastTranscript] = useState<string | null>(null);
   const [showTranscript, setShowTranscript] = useState(false);
+  const [proposal, setProposal] = useState<ClinicalProposal | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
   const recorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const stream = useRef<MediaStream | null>(null);
@@ -117,39 +121,20 @@ export default function VoiceClinicalCapture({ patientId, onExtracted }: Props) 
       if (eErr) throw eErr;
       const extracted: ExtractedClinical = eData?.extracted || {};
 
-      // 4) auto-save findings (if any)
-      const providerId = effectiveUserId || user.id;
-      const savedIds: string[] = [];
-      if (Array.isArray(extracted.findings) && extracted.findings.length > 0) {
-        const rows = extracted.findings
-          .filter((f) => (f.description || '').trim())
-          .map((f) => ({
-            patient_id: patientId,
-            provider_id: providerId,
-            tooth_numbers: f.tooth_numbers || [],
-            finding_description: f.description.trim(),
-            icd10_codes: f.icd10_codes || [],
-            severity: f.severity || 'moderate',
-            status: 'active',
-            created_by: providerId,
-          }));
-        if (rows.length > 0) {
-          const { data: ins, error: insErr } = await supabase
-            .from('clinical_findings')
-            .insert(rows)
-            .select('id');
-          if (insErr) console.error('findings insert error', insErr);
-          else (ins || []).forEach((r) => savedIds.push(r.id));
-        }
-      }
-
-      setLastSummary(extracted.summary || `Saved ${savedIds.length} finding(s)`);
+      // 4) Open Confirm-Diff dialog. NO auto-writes — clinician picks blocks.
+      const proposalShape: ClinicalProposal = {
+        summary: extracted.summary,
+        findings: extracted.findings,
+        plan_name: extracted.plan_name,
+        procedures: extracted.procedures,
+        soap: extracted.soap,
+        tooth_chart: extracted.tooth_chart,
+      };
+      setProposal(proposalShape);
+      setLastSummary(extracted.summary || 'Voice captured — review below');
       setLastTranscript(transcript);
-      onExtracted?.(extracted, savedIds, transcript);
-      toast.success(
-        `Voice captured · ${savedIds.length} finding(s) saved${extracted.procedures?.length ? ` · ${extracted.procedures.length} procedure(s) suggested` : ''}`,
-        { icon: <Sparkles className="h-4 w-4" /> },
-      );
+      setDialogOpen(true);
+      onExtracted?.(extracted, [], transcript);
     } catch (e: any) {
       console.error(e);
       toast.error(e?.message || 'Failed to process voice note');
@@ -186,7 +171,7 @@ export default function VoiceClinicalCapture({ patientId, onExtracted }: Props) 
           <p className="text-[10px] text-muted-foreground truncate">
             {recording
               ? 'Speak: tooth #, finding, severity, suggested procedure'
-              : lastSummary || 'Speak findings & plan — AI auto-creates findings'}
+              : lastSummary || 'Speak — AI proposes findings, chart, plan & SOAP for you to approve'}
           </p>
         </div>
         {!recording ? (
@@ -200,7 +185,7 @@ export default function VoiceClinicalCapture({ patientId, onExtracted }: Props) 
         )}
       </div>
       {lastTranscript && (
-        <div className="mt-2 border-t border-border/50 pt-1.5">
+        <div className="mt-2 border-t border-border/50 pt-1.5 flex items-center justify-between gap-2">
           <button
             type="button"
             className="text-[10px] text-muted-foreground hover:text-foreground underline-offset-2 hover:underline"
@@ -208,12 +193,31 @@ export default function VoiceClinicalCapture({ patientId, onExtracted }: Props) 
           >
             {showTranscript ? 'Hide transcript' : 'Show verbatim transcript'}
           </button>
-          {showTranscript && (
-            <p className="mt-1 max-h-32 overflow-y-auto whitespace-pre-wrap text-[11px] leading-snug text-muted-foreground bg-background/60 rounded p-2 border border-border/40">
-              {lastTranscript}
-            </p>
+          {proposal && (
+            <button
+              type="button"
+              className="text-[10px] text-primary hover:underline inline-flex items-center gap-1"
+              onClick={() => setDialogOpen(true)}
+            >
+              <Sparkles className="h-3 w-3" /> Review AI proposal
+            </button>
           )}
         </div>
+      )}
+      {showTranscript && lastTranscript && (
+        <p className="mt-1 max-h-32 overflow-y-auto whitespace-pre-wrap text-[11px] leading-snug text-muted-foreground bg-background/60 rounded p-2 border border-border/40">
+          {lastTranscript}
+        </p>
+      )}
+      {proposal && (
+        <ClinicalProposalDialog
+          open={dialogOpen}
+          onOpenChange={setDialogOpen}
+          patientId={patientId}
+          proposal={proposal}
+          source="ai-voice"
+          transcript={lastTranscript ?? undefined}
+        />
       )}
     </Card>
   );

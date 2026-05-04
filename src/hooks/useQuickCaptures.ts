@@ -75,9 +75,13 @@ export function useQuickCaptures(opts: UseQuickCapturesOpts = {}) {
   // "tried to add postgres_changes callback after subscribe()" runtime errors.
   // Gated behind a ref so React StrictMode / re-renders don't re-subscribe.
   const channelKeyRef = useRef<string | null>(null);
+  // Unique per hook instance — multiple components can mount this hook on the
+  // same screen without colliding on a shared subscribed channel (would throw
+  // "cannot add postgres_changes callbacks ... after subscribe()").
+  const instanceIdRef = useRef<string>(Math.random().toString(36).slice(2, 10));
   useEffect(() => {
     if (!user) return;
-    const key = `qc:${user.id}`;
+    const key = `qc:${user.id}:${instanceIdRef.current}`;
     if (channelKeyRef.current === key) return;
     channelKeyRef.current = key;
 

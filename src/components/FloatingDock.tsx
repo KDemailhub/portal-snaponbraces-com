@@ -43,9 +43,14 @@ export default function FloatingDock() {
   const { data: count = 0 } = usePendingCaptureCount();
 
   useEffect(() => {
-    const open = () => setScanOpen(true);
-    window.addEventListener('lov:open-scan-qr', open);
-    return () => window.removeEventListener('lov:open-scan-qr', open);
+    const openScan = () => setScanOpen(true);
+    const openCapture = () => setCaptureOpen(true);
+    window.addEventListener('lov:open-scan-qr', openScan);
+    window.addEventListener('lov:open-quick-capture', openCapture);
+    return () => {
+      window.removeEventListener('lov:open-scan-qr', openScan);
+      window.removeEventListener('lov:open-quick-capture', openCapture);
+    };
   }, []);
 
 
