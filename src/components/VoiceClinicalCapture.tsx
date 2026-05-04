@@ -106,17 +106,23 @@ export default function VoiceClinicalCapture({ patientId, onExtracted }: Props) 
       const transcript = tData?.transcription || '';
       if (!transcript) { toast.error('No speech detected'); return; }
 
-      // 2) load known procedures (presets) for better matching
-      const { data: presets } = await supabase
-        .from('presets')
-        .select('name')
-        .eq('type', 'fee')
-        .limit(50);
+      // 2) load known procedures (presets) + recent ledger context for better matching
+      const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+      const [{ data: presets }, { data: recentNotes }] = await Promise.all([
+        supabase.from('presets').select('name').eq('type', 'fee').limit(50),
+        supabase.from('patient_notes').select('body, created_at, source')
+          .eq('patient_id', patientId).gte('created_at', since)
+          .order('created_at', { ascending: false }).limit(20),
+      ]);
       const knownProcedures = (presets || []).map((p) => p.name);
+      const ledger_context = (recentNotes || [])
+        .map((n) => `- [${n.source}] ${(n.body || '').slice(0, 140)}`)
+        .join('\n')
+        .slice(0, 2000);
 
       // 3) extract structured clinical data
       const { data: eData, error: eErr } = await supabase.functions.invoke('extract-clinical-from-voice', {
-        body: { transcript, known_procedures: knownProcedures },
+        body: { transcript, known_procedures: knownProcedures, ledger_context, mode: 'clinical' },
       });
       if (eErr) throw eErr;
       const extracted: ExtractedClinical = eData?.extracted || {};
