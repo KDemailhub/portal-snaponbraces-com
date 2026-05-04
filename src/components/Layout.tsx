@@ -20,11 +20,11 @@ export default function Layout() {
         <Sidebar />
       </div>
 
-      <main className="flex-1 overflow-auto w-full relative pb-16 md:pb-0">
+      <main className="flex-1 overflow-auto w-full relative pb-28 md:pb-12">
         <ModuleAccentStrip />
-        <TabBar />
         <Outlet />
       </main>
+      <TabBar />
 
       {/* Mobile bottom nav */}
       <BottomNav />

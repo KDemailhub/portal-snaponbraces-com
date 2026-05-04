@@ -1,17 +1,18 @@
 /**
  * ClinicalProposalDialog — single confirm-diff surface used by Voice and Snap.
  *
- * Pass a `proposal` object directly (no DB row required). All checkboxes
- * default OFF — nothing is written without explicit consent.
+ * Pass a `proposal` object directly (no DB row required). Blocks with confident
+ * AI output are pre-ticked; user can untick. SOAP block removed (history +
+ * findings + plan + execution cover the same ground in this app).
  */
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Textarea } from '@/components/ui/textarea';
-import { Loader2, Sparkles, Stethoscope, ClipboardList, Activity, BookOpen, FileText, Grid3x3, Pencil, Check } from 'lucide-react';
+import { Loader2, Sparkles, Stethoscope, ClipboardList, Activity, BookOpen, Grid3x3, Pencil, Check, Syringe } from 'lucide-react';
 import { toast } from 'sonner';
 import { applyClinicalProposal, type ClinicalProposal, type PickFlags } from '@/lib/apply-clinical-proposal';
 import { useAuth } from '@/hooks/useAuth';
@@ -33,12 +34,25 @@ export default function ClinicalProposalDialog({
 }: Props) {
   const { user } = useAuth();
   const { effectiveUserId } = useEffectiveUser();
-  const [picks, setPicks] = useState<PickFlags>({
-    findings: false, plan: false, soap: false, chart: false, event: false, knowledge: false,
-  });
+
+  // Pre-tick high-confidence blocks: AI returned ≥1 entry.
+  const initialPicks = useMemo<PickFlags>(() => ({
+    findings: !!proposal.findings?.some((f) => (f.description || '').trim()),
+    chart: !!proposal.tooth_chart?.some((c) => c.tooth && c.condition),
+    plan: !!proposal.procedures?.some((p) => (p.procedure_name || '').trim()),
+    execution: !!proposal.execution_updates?.length,
+    event: false,
+    knowledge: false,
+  }), [proposal]);
+
+  const [picks, setPicks] = useState<PickFlags>(initialPicks);
+  // Reset whenever a fresh proposal opens
+  useEffect(() => { if (open) setPicks(initialPicks); }, [open, initialPicks]);
+
   const [applying, setApplying] = useState(false);
   const [editingTranscript, setEditingTranscript] = useState(false);
   const [transcriptDraft, setTranscriptDraft] = useState(transcript ?? '');
+  useEffect(() => { setTranscriptDraft(transcript ?? ''); }, [transcript]);
 
   const providerId = effectiveUserId || user?.id || '';
   const toggle = (k: keyof PickFlags) => setPicks((p) => ({ ...p, [k]: !p[k] }));
@@ -68,7 +82,7 @@ export default function ClinicalProposalDialog({
             <Sparkles className="h-4 w-4 text-primary" /> AI proposal — review &amp; apply
           </DialogTitle>
           <DialogDescription className="text-xs">
-            Nothing is written until you tick blocks and confirm. Plan goes in as <b>proposed</b> for you to finalise.
+            High-confidence blocks are pre-ticked. Plan goes in as <b>proposed</b> — finalise it in the Plan tab.
           </DialogDescription>
         </DialogHeader>
 
@@ -90,7 +104,7 @@ export default function ClinicalProposalDialog({
                       <Pencil className="h-3 w-3" /> Edit
                     </button>
                   ) : (
-                    <button type="button" onClick={() => { onTranscriptEdit?.(transcriptDraft); setEditingTranscript(false); toast.message('Re-run AI from voice card to use the edited transcript'); }} className="text-[10px] inline-flex items-center gap-1 text-primary hover:underline">
+                    <button type="button" onClick={() => { onTranscriptEdit?.(transcriptDraft); setEditingTranscript(false); toast.message('Re-record to apply edited transcript'); }} className="text-[10px] inline-flex items-center gap-1 text-primary hover:underline">
                       <Check className="h-3 w-3" /> Save
                     </button>
                   )}
@@ -140,14 +154,20 @@ export default function ClinicalProposalDialog({
               </Block>
             ) : null}
 
-            {proposal.soap && (proposal.soap.subjective || proposal.soap.objective || proposal.soap.assessment || proposal.soap.plan_text) ? (
-              <Block icon={FileText} title="SOAP note" picked={!!picks.soap} onToggle={() => toggle('soap')}>
-                <div className="text-[11px] text-muted-foreground space-y-0.5">
-                  {proposal.soap.subjective && <p><b>S:</b> {proposal.soap.subjective}</p>}
-                  {proposal.soap.objective && <p><b>O:</b> {proposal.soap.objective}</p>}
-                  {proposal.soap.assessment && <p><b>A:</b> {proposal.soap.assessment}</p>}
-                  {proposal.soap.plan_text && <p><b>P:</b> {proposal.soap.plan_text}</p>}
-                </div>
+            {proposal.execution_updates?.length ? (
+              <Block icon={Syringe} title={`Execution updates · ${proposal.execution_updates.length}`} picked={!!picks.execution} onToggle={() => toggle('execution')}>
+                <ul className="space-y-1">
+                  {proposal.execution_updates.map((u, i) => (
+                    <li key={i} className="text-xs">
+                      <span className="font-medium">{u.procedure_name}</span>
+                      <span className="text-muted-foreground"> · {u.current_status}</span>
+                      <span className="mx-1">→</span>
+                      <Badge variant="outline" className="text-[9px]">{u.proposed_status}</Badge>
+                      {u.completed_teeth?.length ? <span className="text-muted-foreground"> · teeth {u.completed_teeth.join(', ')}</span> : null}
+                      {u.materials_used?.length ? <span className="text-muted-foreground"> · {u.materials_used.join(', ')}</span> : null}
+                    </li>
+                  ))}
+                </ul>
               </Block>
             ) : null}
 

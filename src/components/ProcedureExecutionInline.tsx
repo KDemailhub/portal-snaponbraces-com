@@ -13,7 +13,8 @@ import { format } from 'date-fns';
 import { useNavigate } from 'react-router-dom';
 import EditHistoryPopover from './EditHistoryPopover';
 import { sendNotification } from '@/lib/notifications';
-import ProcedureExecutionVoice from './ProcedureExecutionVoice';
+// ProcedureExecutionVoice was removed in favor of the unified Voice-to-Clinical
+// recorder at the top of the Clinical Workflow panel — one mic, three intents.
 
 interface ProcedureRecord {
   id: string;
@@ -224,7 +225,7 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
             </div>
           </div>
         )}
-        <div className="mb-2"><ProcedureExecutionVoice patientId={patientId} onApplied={loadProcedures} /></div>
+        <p className="mb-2 text-[10px] text-muted-foreground bg-muted/40 rounded px-2 py-1">💡 To update statuses by voice, use the Voice-to-Clinical recorder at the top of this panel — say e.g. "16 composite done" or "28 extracted today".</p>
         {loading ? (
           <p className="text-xs text-muted-foreground animate-pulse">Loading procedures...</p>
         ) : procedures.length === 0 ? (

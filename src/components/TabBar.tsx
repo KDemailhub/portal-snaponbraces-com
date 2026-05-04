@@ -177,8 +177,7 @@ export default function TabBar() {
 
   return (
     <div
-      className="border-b border-border/50 bg-card/95 backdrop-blur-md shadow-sm sticky z-20"
-      style={{ top: 'var(--header-h, 56px)' }}
+      className="border-t border-border/50 bg-card/95 backdrop-blur-md shadow-[0_-2px_8px_-4px_rgba(0,0,0,0.1)] fixed left-0 right-0 z-30 bottom-0 md:bottom-0 pb-[env(safe-area-inset-bottom)] md:pb-0 mb-14 md:mb-0"
     >
       <div className="container mx-auto px-1 sm:px-4 relative">
         <div className="flex items-stretch">
@@ -255,7 +254,19 @@ export default function TabBar() {
               </SheetTrigger>
               <SheetContent side="bottom" className="max-h-[70vh] overflow-y-auto">
                 <SheetHeader>
-                  <SheetTitle>Open tabs ({tabs.length})</SheetTitle>
+                  <div className="flex items-center justify-between gap-2">
+                    <SheetTitle>Open tabs ({tabs.length})</SheetTitle>
+                    {tabs.length > 0 && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 text-[11px] text-destructive hover:text-destructive"
+                        onClick={() => closeAll()}
+                      >
+                        Close all
+                      </Button>
+                    )}
+                  </div>
                 </SheetHeader>
                 <div className="mt-3 space-y-1">
                   {tabs
