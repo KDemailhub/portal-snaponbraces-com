@@ -101,15 +101,20 @@ export default function Header({ title, children, leftActions }: HeaderProps) {
     : quickNavItems;
 
   return (
-    <header className="border-b border-border/50 bg-card shadow-sm sticky top-0 z-10">
-      <div className="container mx-auto flex items-center justify-between h-14 px-2 sm:px-4">
+    <header
+      className="border-b border-border/50 bg-card/95 backdrop-blur-md shadow-sm sticky top-0 z-30 transition-[height] duration-200"
+      style={{ height: 'var(--header-h, 56px)' }}
+    >
+      <div
+        className="container mx-auto flex items-center justify-between h-full px-2 sm:px-4"
+      >
         <div className="flex items-center gap-2 sm:gap-4 min-w-0">
           {leftActions}
           <div className="shrink-0 cursor-pointer" onClick={() => navigate('/')} title="Home">
-            <SnaponLogo size={28} />
+            <SnaponLogo size={compact ? 22 : 28} />
           </div>
           {title && (
-            <span className="font-semibold text-sm truncate hidden sm:inline-block max-w-[40vw] sm:max-w-xs">
+            <span className={`font-semibold truncate hidden sm:inline-block max-w-[40vw] sm:max-w-xs transition-all ${compact ? 'text-xs' : 'text-sm'}`}>
               {title}
             </span>
           )}
