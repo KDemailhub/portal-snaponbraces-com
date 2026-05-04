@@ -574,6 +574,8 @@ export default function PresetForms() {
           <TabsList className="flex flex-wrap h-auto gap-1 mb-6">
             <TabsTrigger value="request_type" className="text-xs">Services</TabsTrigger>
             <TabsTrigger value="plan_preset" className="text-xs">Plan Presets</TabsTrigger>
+            <TabsTrigger value="procedure" className="text-xs">Procedures (CDT)</TabsTrigger>
+            <TabsTrigger value="icd10" className="text-xs">Diagnoses (ICD-10)</TabsTrigger>
             <TabsTrigger value="fee" className="text-xs">Fees</TabsTrigger>
             <TabsTrigger value="item" className="text-xs">Items</TabsTrigger>
             <TabsTrigger value="expense_item" className="text-xs">Expense Presets</TabsTrigger>
@@ -582,6 +584,40 @@ export default function PresetForms() {
             <TabsTrigger value="tax" className="text-xs">Taxes</TabsTrigger>
             <TabsTrigger value="email_templates" className="text-xs"><Mail className="w-3 h-3 mr-1" />Email</TabsTrigger>
           </TabsList>
+
+          {/* Procedures (CDT) — sourced from presets.type='procedure'. Read-mostly catalog
+              that drives clinical fees, plan rows, and auto-invoice on completion. */}
+          <TabsContent value="procedure">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Procedures (CDT)</CardTitle>
+                <p className="text-xs text-muted-foreground">
+                  Canonical clinical procedures. Used by Findings → Plan → Execution and as the
+                  billing source for clinical invoices. Edit any row's fee inline below.
+                </p>
+              </CardHeader>
+              <CardContent className="text-xs text-muted-foreground">
+                Showing {tabPresets.length} procedures across {new Set(tabPresets.map(p => p.subcategory || p.category).filter(Boolean)).size} categories.
+                To add a new procedure code, use the seed flow or insert via Settings → Data.
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* Diagnoses (ICD-10) — sourced from presets.type='icd10'. Used by ICD10Picker
+              in clinical findings and case proposals. */}
+          <TabsContent value="icd10">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Diagnoses (ICD-10)</CardTitle>
+                <p className="text-xs text-muted-foreground">
+                  Dental ICD-10 codes used for findings, clinical notes, and insurance claims.
+                </p>
+              </CardHeader>
+              <CardContent className="text-xs text-muted-foreground">
+                Showing {tabPresets.length} codes across {new Set(tabPresets.map(p => p.category).filter(Boolean)).size} categories.
+              </CardContent>
+            </Card>
+          </TabsContent>
 
           {/* Work Order Presets */}
           <TabsContent value="work_order">
