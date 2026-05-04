@@ -194,15 +194,16 @@ Files: `GlobalKanban.tsx`, `WorkflowKanban.tsx`, view migration.
 ## Execution order
 
 ```
-Phase A  Layout + tab discipline                                       §1, §2  ✅
-Phase B  Preset catalog migration + wiring                             §6      ✅ (extended `presets` table; CDT + ICD-10 seeded; UI tabs added)
-Phase C  Per-user permissions overrides + RBAC-scoped boards           §5, §10 ✅ (Sidebar gated via usePermissions.can; matrix dialog already in TeamManagement)
-Phase D  Kanban transfer + batch tracking + card history               §4      ✅ (transfer popover + v_card_history view + production_batches table; batch UI deferred to E)
-Phase E  Lifecycle + Case Pathway interactivity                        §9
-Phase F  Global voice                                                  §7
-Phase G  Patient Companion + revoke                                    §3
-Phase H  Calendar share & public booking                               §8
-Phase I  Realtime + RLS + audit pass                                   §11
+Phase A   Layout + tab discipline                                       §1, §2  ✅
+Phase B   Preset catalog migration + wiring                             §6      ✅
+Phase C   Per-user permissions overrides + RBAC-scoped boards           §5, §10 ✅
+Phase D   Kanban transfer + batch tracking + card history               §4      ✅
+Phase D.5 Editable CDT/ICD-10 + Plans/Aligners transfer popover                 ✅
+Phase E   Lifecycle (already wired via domain_events) + Pathway interactivity §9 — Lifecycle ✅, Pathway pending
+Phase F   Global voice                                                  §7
+Phase G   Patient Companion + revoke                                    §3
+Phase H   Calendar share & public booking                               §8
+Phase I   Realtime + RLS + audit pass                                   §11
 ```
 
 Each phase ships independently; B underpins D/E/G/H.
