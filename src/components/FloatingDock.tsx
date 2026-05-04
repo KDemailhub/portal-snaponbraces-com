@@ -5,11 +5,11 @@
  *
  * Hidden on auth/kiosk/public-share routes (same allow-list as the legacy FAB).
  */
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Inbox, Sparkles, HelpCircle } from 'lucide-react';
+import { Plus, Inbox, Sparkles, HelpCircle, QrCode } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { usePendingCaptureCount } from '@/hooks/useQuickCaptures';
@@ -17,6 +17,7 @@ import { usePendingCaptureCount } from '@/hooks/useQuickCaptures';
 const MiniHubPill = lazy(() => import('@/components/MiniHubPill'));
 const QuickCaptureSheet = lazy(() => import('./quick-capture/QuickCaptureSheet'));
 const VisualGuidePane = lazy(() => import('@/components/VisualGuidePane'));
+const ScanQRButton = lazy(() => import('@/components/ScanQRButton'));
 
 const HIDDEN_PREFIXES = [
   '/auth', '/reset-password', '/aligner-confirm',
@@ -31,7 +32,14 @@ export default function FloatingDock() {
   const navigate = useNavigate();
   const [captureOpen, setCaptureOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
   const { data: count = 0 } = usePendingCaptureCount();
+
+  useEffect(() => {
+    const open = () => setScanOpen(true);
+    window.addEventListener('lov:open-scan-qr', open);
+    return () => window.removeEventListener('lov:open-scan-qr', open);
+  }, []);
 
   const hidden = !user || isPatient || HIDDEN_PREFIXES.some(
     (p) => pathname === p || pathname.startsWith(p + '/') || pathname.startsWith(p),
@@ -88,6 +96,19 @@ export default function FloatingDock() {
             variant="outline"
             size="icon"
             className="rounded-full h-9 w-9 shadow-md backdrop-blur-xl bg-card/90 border-border/60"
+            onClick={() => setScanOpen(true)}
+            aria-label="Scan patient QR"
+            title="Scan QR"
+          >
+            <QrCode className="h-4 w-4" />
+          </Button>
+        </div>
+
+        <div className="pointer-events-auto">
+          <Button
+            variant="outline"
+            size="icon"
+            className="rounded-full h-9 w-9 shadow-md backdrop-blur-xl bg-card/90 border-border/60"
             onClick={() => setHelpOpen(true)}
             aria-label="Open visual help guides"
             title="Help"
@@ -102,6 +123,7 @@ export default function FloatingDock() {
         {helpOpen && (
           <VisualGuidePane open={helpOpen} onOpenChange={setHelpOpen} currentRoute={pathname} />
         )}
+        {scanOpen && <ScanQRButton open={scanOpen} onOpenChange={setScanOpen} />}
       </Suspense>
     </>
   );
