@@ -2177,6 +2177,44 @@ export type Database = {
         }
         Relationships: []
       }
+      patient_capture_tokens: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          last_used_at: string | null
+          patient_id: string
+          revoked_at: string | null
+          token: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          last_used_at?: string | null
+          patient_id: string
+          revoked_at?: string | null
+          token: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          last_used_at?: string | null
+          patient_id?: string
+          revoked_at?: string | null
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "patient_capture_tokens_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       patient_consents: {
         Row: {
           created_at: string | null
@@ -4200,6 +4238,7 @@ export type Database = {
         Args: { _expires_at: string; _revoked_at: string }
         Returns: boolean
       }
+      issue_capture_token: { Args: { _patient_id: string }; Returns: string }
       link_vendor_order_to_invoice: {
         Args: {
           p_invoice_id: string
@@ -4266,6 +4305,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      resolve_capture_token: { Args: { _token: string }; Returns: string }
       resolve_event: { Args: { _event_id: string }; Returns: undefined }
       retry_event: { Args: { _event_id: string }; Returns: undefined }
       show_limit: { Args: never; Returns: number }

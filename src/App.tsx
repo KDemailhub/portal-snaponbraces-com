@@ -34,6 +34,7 @@ const Unsubscribe = lazy(() => import("./pages/Unsubscribe"));
 const EmailUnsubscribe = lazy(() => import("./pages/EmailUnsubscribe"));
 const Install = lazy(() => import("./pages/Install"));
 const PatientPortalPublic = lazy(() => import("./pages/PatientPortalPublic"));
+const SnapCapture = lazy(() => import("./pages/SnapCapture"));
 const PatientDetail = lazy(() => import("./pages/PatientDetail"));
 const PlanEditor = lazy(() => import("./pages/PlanEditor"));
 const ReportView = lazy(() => import("./pages/ReportView"));
@@ -171,6 +172,7 @@ const App = () => (
                     <Route path="/aligner-confirm" element={<AlignerConfirm />} />
                     <Route path="/install" element={<Install />} />
                     <Route path="/p/:token" element={<PatientPortalPublic />} />
+                    <Route path="/snap/:token" element={<SnapCapture />} />
                     <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
                       <Route index element={<Index />} />
                       <Route path="patient/:id" element={

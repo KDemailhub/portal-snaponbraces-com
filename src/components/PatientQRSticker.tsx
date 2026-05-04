@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { Button } from '@/components/ui/button';
-import { Copy, Check, Stethoscope, Users } from 'lucide-react';
+import { Copy, Check, Stethoscope, Users, Camera, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { getPublicUrl } from '@/lib/share-utils';
 import { cn } from '@/lib/utils';
+import { supabase } from '@/integrations/supabase/client';
 
 interface PatientQRStickerProps {
   patientId: string;
@@ -12,45 +13,57 @@ interface PatientQRStickerProps {
   patientIdLabel?: string | null;
   size?: number;
   /**
-   * Optional public share token. When present, the user can toggle between:
-   *  - "Clinician" QR → /patient/<id> (deep link into the case; opens after
-   *    sign-in). Use for in-app scan-to-open workflow at the chair.
-   *  - "Patient" QR → /p/<token> (public mini-app; no login). Hand to the
-   *    patient/relative for tracking, consents, appointments.
-   * Without a share token, only the clinician QR is rendered.
+   * Optional public share token. Three QR modes are exposed:
+   *  - "Clinician" → /patient/<id>     in-app deep link (login required)
+   *  - "Patient"   → /p/<share_token>  public mini-app (no login)
+   *  - "Snap"      → /snap/<capture_token>  doctor's snap & capture session
+   *                  (phone camera or in-app scanner; login required to write)
    */
   shareToken?: string | null;
-  /** Initial mode; defaults to 'clinician' (the doctor's quick-snap workflow). */
-  defaultMode?: 'clinician' | 'patient';
+  /** Initial mode; defaults to 'snap' (the production sticker workflow). */
+  defaultMode?: 'clinician' | 'patient' | 'snap';
 }
 
-/**
- * Printable QR sticker. Always uses the production custom domain so the
- * scanner never lands on the editor's "Request access" page.
- *
- * Two modes serve two distinct workflows:
- *   • Clinician: in-app scan jumps the doctor straight into the case.
- *   • Patient: public mini-app for the patient/relative — no login needed.
- */
+type Mode = 'clinician' | 'patient' | 'snap';
+
 export default function PatientQRSticker({
   patientId, patientName, patientIdLabel, size = 180, shareToken,
-  defaultMode = 'clinician',
+  defaultMode = 'snap',
 }: PatientQRStickerProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [copied, setCopied] = useState(false);
-  const [mode, setMode] = useState<'clinician' | 'patient'>(
-    shareToken ? defaultMode : 'clinician',
-  );
+  const [mode, setMode] = useState<Mode>(defaultMode);
+  const [captureToken, setCaptureToken] = useState<string | null>(null);
+  const [issuing, setIssuing] = useState(false);
+
+  // Lazily issue/fetch the capture token the first time Snap mode is selected.
+  useEffect(() => {
+    if (mode !== 'snap' || captureToken || issuing) return;
+    setIssuing(true);
+    (async () => {
+      const { data, error } = await supabase.rpc('issue_capture_token', { _patient_id: patientId });
+      if (error) {
+        console.error('[snap] issue token failed', error);
+        toast.error('Could not create snap link');
+      } else if (typeof data === 'string') {
+        setCaptureToken(data);
+      }
+      setIssuing(false);
+    })();
+  }, [mode, captureToken, issuing, patientId]);
 
   const path = mode === 'patient' && shareToken
     ? `/p/${shareToken}`
-    : `/patient/${patientId}`;
+    : mode === 'snap' && captureToken
+      ? `/snap/${captureToken}`
+      : `/patient/${patientId}`;
   const url = getPublicUrl(path);
+  const qrReady = mode !== 'snap' || !!captureToken;
 
   useEffect(() => {
-    if (!canvasRef.current || !url) return;
+    if (!canvasRef.current || !url || !qrReady) return;
     QRCode.toCanvas(canvasRef.current, url, { width: size, margin: 1, errorCorrectionLevel: 'M' });
-  }, [url, size]);
+  }, [url, size, qrReady]);
 
   const copy = async () => {
     try {
@@ -63,50 +76,53 @@ export default function PatientQRSticker({
     }
   };
 
-  const isClinician = mode === 'clinician';
+  const ModeBtn = ({ value, icon: Icon, label }: { value: Mode; icon: typeof Stethoscope; label: string }) => (
+    <button
+      type="button"
+      onClick={() => setMode(value)}
+      className={cn(
+        'flex items-center gap-1 px-2 py-1 text-[11px] rounded transition-colors',
+        mode === value ? 'bg-white text-black shadow-sm' : 'text-gray-600 hover:text-black',
+      )}
+    >
+      <Icon className="h-3 w-3" /> {label}
+    </button>
+  );
+
+  const accent =
+    mode === 'snap' ? 'text-amber-700' :
+    mode === 'patient' ? 'text-emerald-700' : 'text-blue-700';
+  const caption =
+    mode === 'snap' ? 'Snap · scan to capture (voice / photo / doc)' :
+    mode === 'patient' ? 'Public · share with patient' :
+    'In-app · scan to open case';
 
   return (
     <div className="inline-flex flex-col items-center gap-2 p-3 border rounded-lg bg-white">
-      {/* Mode toggle — only meaningful when both URLs are available */}
-      {shareToken && (
-        <div className="flex items-center gap-1 p-0.5 rounded-md bg-gray-100 print:hidden">
-          <button
-            type="button"
-            onClick={() => setMode('clinician')}
-            className={cn(
-              'flex items-center gap-1 px-2 py-1 text-[11px] rounded transition-colors',
-              isClinician ? 'bg-white text-black shadow-sm' : 'text-gray-600 hover:text-black',
-            )}
-          >
-            <Stethoscope className="h-3 w-3" /> Clinician
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode('patient')}
-            className={cn(
-              'flex items-center gap-1 px-2 py-1 text-[11px] rounded transition-colors',
-              !isClinician ? 'bg-white text-black shadow-sm' : 'text-gray-600 hover:text-black',
-            )}
-          >
-            <Users className="h-3 w-3" /> Patient
-          </button>
-        </div>
-      )}
+      <div className="flex items-center gap-1 p-0.5 rounded-md bg-gray-100 print:hidden">
+        <ModeBtn value="snap" icon={Camera} label="Snap" />
+        <ModeBtn value="clinician" icon={Stethoscope} label="Clinician" />
+        {shareToken && <ModeBtn value="patient" icon={Users} label="Patient" />}
+      </div>
 
-      <canvas ref={canvasRef} />
+      <div className="relative" style={{ width: size, height: size }}>
+        <canvas ref={canvasRef} className={qrReady ? '' : 'opacity-30'} />
+        {!qrReady && (
+          <div className="absolute inset-0 flex items-center justify-center">
+            <Loader2 className="h-6 w-6 animate-spin text-gray-500" />
+          </div>
+        )}
+      </div>
 
       {patientName && <p className="text-xs font-semibold text-black mt-1 max-w-[180px] truncate">{patientName}</p>}
       {patientIdLabel && <p className="text-[10px] text-gray-600 font-mono">{patientIdLabel}</p>}
 
-      <p className={cn(
-        'text-[10px] font-semibold uppercase tracking-wide print:hidden',
-        isClinician ? 'text-blue-700' : 'text-emerald-700',
-      )}>
-        {isClinician ? 'In-app · scan to open case' : 'Public · share with patient'}
+      <p className={cn('text-[10px] font-semibold uppercase tracking-wide print:hidden', accent)}>
+        {caption}
       </p>
 
       <p className="text-[10px] text-gray-700 font-mono max-w-[200px] break-all text-center leading-tight">{url}</p>
-      <Button type="button" variant="outline" size="sm" className="h-7 text-xs gap-1 print:hidden" onClick={copy}>
+      <Button type="button" variant="outline" size="sm" className="h-7 text-xs gap-1 print:hidden" onClick={copy} disabled={!qrReady}>
         {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
         {copied ? 'Copied' : 'Copy link'}
       </Button>

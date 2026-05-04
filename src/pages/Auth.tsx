@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { lovable } from '@/integrations/lovable/index';
 import { Button } from '@/components/ui/button';
@@ -26,6 +26,10 @@ export default function Auth() {
   const [signupsEnabled, setSignupsEnabled] = useState<boolean>(true);
   const { signIn, signUp } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  // Honor ?next= so flows like /snap/:token can deep-link through Auth.
+  const next = searchParams.get('next');
+  const goNext = () => navigate(next && next.startsWith('/') ? next : '/');
 
   // Read the public signup gate flag (no auth required to read app_feature_flags).
   // If the flag is OFF, hide the Sign Up tab and show an invite-only message.
@@ -64,7 +68,7 @@ export default function Auth() {
       setLoading(false);
       return;
     }
-    navigate('/');
+    goNext();
     setLoading(false);
   };
 
@@ -77,7 +81,7 @@ export default function Auth() {
     const { error: verifyErr } = await supabase.auth.mfa.verify({ factorId: mfaChallenge.factorId, challengeId: challenge.id, code: totpCode });
     if (verifyErr) { toast.error('Invalid code. Please try again.'); setLoading(false); return; }
     setMfaChallenge(null);
-    navigate('/');
+    goNext();
     setLoading(false);
   };
 
@@ -105,7 +109,7 @@ export default function Auth() {
           return;
         }
       }
-      navigate('/');
+      goNext();
     } catch {
       toast.error('Google sign-in failed');
     }
