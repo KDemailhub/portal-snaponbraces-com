@@ -20,7 +20,7 @@ export default function Layout() {
         <Sidebar />
       </div>
 
-      <main className="flex-1 overflow-auto w-full relative pb-28 md:pb-12">
+      <main className="flex-1 overflow-auto w-full relative pb-[calc(7rem+var(--tabbar-h,0px))] md:pb-[calc(3rem+var(--tabbar-h,0px))]">
         <ModuleAccentStrip />
         <Outlet />
       </main>
