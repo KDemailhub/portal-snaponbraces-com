@@ -21,6 +21,8 @@ import { logAction } from '@/lib/audit';
 import ReasonDialog from '@/components/ReasonDialog';
 import { logStateChange } from '@/lib/state-change';
 import { ExportMenu } from '@/components/ExportMenu';
+import BookingLinkDialog from '@/components/BookingLinkDialog';
+import { Link2 } from 'lucide-react';
 
 interface Appointment {
   id: string;
