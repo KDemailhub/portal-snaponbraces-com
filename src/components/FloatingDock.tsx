@@ -48,18 +48,7 @@ export default function FloatingDock() {
     return () => window.removeEventListener('lov:open-scan-qr', open);
   }, []);
 
-  // Trigger MiniHub open from inside the dock (mobile Find)
-  useEffect(() => {
-    if (!findOpen) return;
-    const t = setTimeout(() => {
-      // simulate '/' shortcut to open MiniHubPill on desktop; on mobile we
-      // navigate to /command which is the full search experience.
-      navigate('/command');
-      setFindOpen(false);
-      setExpanded(false);
-    }, 0);
-    return () => clearTimeout(t);
-  }, [findOpen, navigate]);
+
 
   const hidden = !user || isPatient || HIDDEN_PREFIXES.some(
     (p) => pathname === p || pathname.startsWith(p + '/') || pathname.startsWith(p),
