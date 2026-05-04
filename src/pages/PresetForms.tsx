@@ -128,6 +128,9 @@ const TRIGGER_EVENTS = [
   { value: 'quick_reply', label: '💬 Quick Reply Template', group: 'Communication' },
 ];
 
+// Tabs that map to `presets.type` (cross-cutting catalogs) vs `category` (legacy form types).
+const TYPE_TABS = new Set(['procedure', 'icd10']);
+
 export default function PresetForms() {
   const { user } = useAuth();
   const [presets, setPresets] = useState<PresetRecord[]>([]);
@@ -152,6 +155,10 @@ export default function PresetForms() {
   const [newDiscountValue, setNewDiscountValue] = useState('');
   const [newTaxRate, setNewTaxRate] = useState('');
   const [newFields, setNewFields] = useState<PresetField[]>([]);
+  // Catalog-level (procedure / icd10) extras
+  const [newCode, setNewCode] = useState('');
+  const [newSubcategory, setNewSubcategory] = useState('');
+  const [newCatCategory, setNewCatCategory] = useState(''); // dental specialty / chapter
 
   // Email templates state
   const [emailTemplates, setEmailTemplates] = useState<EmailTemplate[]>([]);
@@ -400,6 +407,7 @@ export default function PresetForms() {
   const resetForm = () => {
     setNewName(''); setNewFee(''); setNewDescription(''); setNewUnitPrice('');
     setNewUnit(''); setNewDiscountValue(''); setNewTaxRate(''); setNewFields([]);
+    setNewCode(''); setNewSubcategory(''); setNewCatCategory('');
     setEditingPresetId(null);
   };
 
@@ -413,17 +421,32 @@ export default function PresetForms() {
     setNewDiscountValue(String(p.discount_value || ''));
     setNewTaxRate(String(p.tax_rate || ''));
     setNewFields(p.fields || []);
+    setNewCode((p as any).code || '');
+    setNewSubcategory(p.subcategory || '');
+    setNewCatCategory(p.category || '');
     if (p.discount_type) setNewDiscountType(p.discount_type);
-    setActiveTab(p.category);
+    // For catalog rows, the active tab is type-driven (procedure / icd10)
+    setActiveTab(TYPE_TABS.has(p.type) ? p.type : p.category);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const addPreset = async () => {
     if (!newName || !user) return;
+    const isCatalog = TYPE_TABS.has(activeTab);
     const payload: any = {
-      name: newName, fee_usd: parseFloat(newFee) || 0, type: 'case',
-      category: activeTab, user_id: user.id, description: newDescription || null,
+      name: newName,
+      fee_usd: parseFloat(newFee) || 0,
+      type: isCatalog ? activeTab : 'case',
+      category: isCatalog ? (newCatCategory || 'general') : activeTab,
+      user_id: user.id,
+      description: newDescription || null,
     };
+    if (isCatalog) {
+      payload.code = newCode || null;
+      payload.subcategory = newSubcategory || null;
+      payload.unit_price = parseFloat(newUnitPrice) || 0;
+      payload.applicable_modules = activeTab === 'procedure' ? ['clinical'] : ['clinical'];
+    }
     if (activeTab === 'fee' || activeTab === 'item') {
       payload.unit_price = parseFloat(newUnitPrice) || 0;
       payload.unit = newUnit || null;
@@ -560,8 +583,6 @@ export default function PresetForms() {
     return result;
   };
 
-  // Tabs that map to `presets.type` (cross-cutting catalogs) vs `category` (legacy form types).
-  const TYPE_TABS = new Set(['procedure', 'icd10']);
   const tabPresets = TYPE_TABS.has(activeTab)
     ? presets.filter(p => p.type === activeTab)
     : presets.filter(p => p.category === activeTab);
@@ -585,36 +606,57 @@ export default function PresetForms() {
             <TabsTrigger value="email_templates" className="text-xs"><Mail className="w-3 h-3 mr-1" />Email</TabsTrigger>
           </TabsList>
 
-          {/* Procedures (CDT) — sourced from presets.type='procedure'. Read-mostly catalog
-              that drives clinical fees, plan rows, and auto-invoice on completion. */}
+          {/* Procedures (CDT) — editable catalog. Drives clinical fees, plan rows, and auto-invoice on completion. */}
           <TabsContent value="procedure">
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Procedures (CDT)</CardTitle>
+                <CardTitle className="text-base">{editingPresetId ? 'Edit Procedure (CDT)' : 'Add Procedure (CDT)'}</CardTitle>
                 <p className="text-xs text-muted-foreground">
-                  Canonical clinical procedures. Used by Findings → Plan → Execution and as the
-                  billing source for clinical invoices. Edit any row's fee inline below.
+                  Canonical clinical procedures. Used by Findings → Plan → Execution and as the billing source for clinical invoices.
                 </p>
               </CardHeader>
-              <CardContent className="text-xs text-muted-foreground">
-                Showing {tabPresets.length} procedures across {new Set(tabPresets.map(p => p.subcategory || p.category).filter(Boolean)).size} categories.
-                To add a new procedure code, use the seed flow or insert via Settings → Data.
+              <CardContent className="space-y-3">
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="space-y-1"><Label className="text-xs">CDT Code</Label><Input value={newCode} onChange={e => setNewCode(e.target.value)} placeholder="e.g. D2740" className="h-8 text-xs font-mono" /></div>
+                  <div className="space-y-1 col-span-2"><Label className="text-xs">Procedure Name *</Label><Input value={newName} onChange={e => setNewName(e.target.value)} placeholder="e.g. Crown - porcelain/ceramic" className="h-8 text-xs" /></div>
+                </div>
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="space-y-1"><Label className="text-xs">Specialty / Category</Label><Input value={newCatCategory} onChange={e => setNewCatCategory(e.target.value)} placeholder="restorative, endo, perio…" className="h-8 text-xs" /></div>
+                  <div className="space-y-1"><Label className="text-xs">Subcategory</Label><Input value={newSubcategory} onChange={e => setNewSubcategory(e.target.value)} placeholder="optional" className="h-8 text-xs" /></div>
+                  <div className="space-y-1"><Label className="text-xs">Default Fee (₹)</Label><Input type="number" value={newUnitPrice} onChange={e => setNewUnitPrice(e.target.value)} placeholder="0" className="h-8 text-xs" /></div>
+                </div>
+                <div className="space-y-1"><Label className="text-xs">Description</Label><Textarea value={newDescription} onChange={e => setNewDescription(e.target.value)} rows={2} className="text-xs" /></div>
+                <div className="flex gap-2">
+                  <Button onClick={addPreset} size="sm" className="gap-1"><Plus className="w-3 h-3" /> {editingPresetId ? 'Update Procedure' : 'Add Procedure'}</Button>
+                  {editingPresetId && <Button variant="ghost" size="sm" onClick={resetForm} className="text-xs">Cancel Edit</Button>}
+                </div>
               </CardContent>
             </Card>
           </TabsContent>
 
-          {/* Diagnoses (ICD-10) — sourced from presets.type='icd10'. Used by ICD10Picker
-              in clinical findings and case proposals. */}
+          {/* Diagnoses (ICD-10) — editable catalog. Used by ICD10Picker. */}
           <TabsContent value="icd10">
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Diagnoses (ICD-10)</CardTitle>
+                <CardTitle className="text-base">{editingPresetId ? 'Edit Diagnosis (ICD-10)' : 'Add Diagnosis (ICD-10)'}</CardTitle>
                 <p className="text-xs text-muted-foreground">
                   Dental ICD-10 codes used for findings, clinical notes, and insurance claims.
                 </p>
               </CardHeader>
-              <CardContent className="text-xs text-muted-foreground">
-                Showing {tabPresets.length} codes across {new Set(tabPresets.map(p => p.category).filter(Boolean)).size} categories.
+              <CardContent className="space-y-3">
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="space-y-1"><Label className="text-xs">ICD-10 Code *</Label><Input value={newCode} onChange={e => setNewCode(e.target.value)} placeholder="e.g. K02.1" className="h-8 text-xs font-mono" /></div>
+                  <div className="space-y-1 col-span-2"><Label className="text-xs">Diagnosis Name *</Label><Input value={newName} onChange={e => setNewName(e.target.value)} placeholder="e.g. Caries of dentine" className="h-8 text-xs" /></div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1"><Label className="text-xs">Chapter / Category</Label><Input value={newCatCategory} onChange={e => setNewCatCategory(e.target.value)} placeholder="caries, periodontal…" className="h-8 text-xs" /></div>
+                  <div className="space-y-1"><Label className="text-xs">Subcategory</Label><Input value={newSubcategory} onChange={e => setNewSubcategory(e.target.value)} placeholder="optional" className="h-8 text-xs" /></div>
+                </div>
+                <div className="space-y-1"><Label className="text-xs">Description</Label><Textarea value={newDescription} onChange={e => setNewDescription(e.target.value)} rows={2} className="text-xs" /></div>
+                <div className="flex gap-2">
+                  <Button onClick={addPreset} size="sm" className="gap-1"><Plus className="w-3 h-3" /> {editingPresetId ? 'Update Diagnosis' : 'Add Diagnosis'}</Button>
+                  {editingPresetId && <Button variant="ghost" size="sm" onClick={resetForm} className="text-xs">Cancel Edit</Button>}
+                </div>
               </CardContent>
             </Card>
           </TabsContent>

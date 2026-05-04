@@ -25,6 +25,9 @@ import ReasonDialog from '@/components/ReasonDialog';
 import WorkflowKanban from '@/components/WorkflowKanban';
 import { WORKFLOW_LANES, getLane } from '@/lib/workflow-lanes';
 import { usePermissions } from '@/hooks/usePermissions';
+import KanbanTransferPopover from '@/components/kanban/KanbanTransferPopover';
+import CardHistoryDrawer from '@/components/kanban/CardHistoryDrawer';
+import type { EntityKind } from '@/lib/kanban-transfer';
 
 const PLAN_COLUMNS = [
   { id: 'draft', title: 'Draft', color: 'bg-muted-foreground' },
@@ -340,6 +343,8 @@ export default function GlobalKanban() {
   const [pendingMove, setPendingMove] = useState<{ id: string; oldStatus: string; newStatus: string; label: string; patient_id: string } | null>(null);
 
 
+  const [historyCard, setHistoryCard] = useState<{ kind: EntityKind; id: string; title: string } | null>(null);
+
   return (
     <div className="min-h-screen bg-background">
       <Header title="Kanban Board" />
@@ -430,7 +435,19 @@ export default function GlobalKanban() {
                                     <CardContent className="p-3 space-y-2">
                                       <div className="flex items-center justify-between gap-1">
                                         <h4 className="font-bold text-sm truncate">{a.patient_name}</h4>
-                                        <Badge variant="outline" className="text-[9px] uppercase">{a.arch}</Badge>
+                                        <div className="flex items-center gap-1 shrink-0">
+                                          <Badge variant="outline" className="text-[9px] uppercase">{a.arch}</Badge>
+                                          <KanbanTransferPopover
+                                            kind={'aligner_treatment' as any}
+                                            id={a.id}
+                                            patientId={a.patient_id}
+                                            currentStatus={a.status}
+                                            columns={ALIGNER_LANES.map(l => ({ id: l.id, title: l.title }))}
+                                            disabled={!isAdmin}
+                                            onMoved={(next) => setAligners(prev => prev.map(x => x.id === a.id ? { ...x, status: next } : x))}
+                                            onOpenHistory={() => setHistoryCard({ kind: 'aligner_treatment' as any, id: a.id, title: a.patient_name })}
+                                          />
+                                        </div>
                                       </div>
                                       <div className="flex items-center justify-between text-[10px] text-muted-foreground">
                                         <span className="tabular-nums">Stage {a.current_aligner_number}/{a.total_aligners}</span>
@@ -481,11 +498,21 @@ export default function GlobalKanban() {
                                     <CardContent className="p-3 space-y-2">
                                       <div className="flex items-center justify-between gap-1">
                                         <h4 className="font-bold text-sm truncate">{plan.patient_name}</h4>
-                                        <div className="flex items-center gap-1 shrink-0">
-                                          {plan.is_finalized && <Lock className="w-3 h-3 text-yellow-500" />}
-                                          {sla.daysLeft <= 2 && sla.pct < 100 && <AlertTriangle className="w-3 h-3 text-yellow-500" />}
-                                        </div>
+                                      <div className="flex items-center gap-1 shrink-0">
+                                        {plan.is_finalized && <Lock className="w-3 h-3 text-yellow-500" />}
+                                        {sla.daysLeft <= 2 && sla.pct < 100 && <AlertTriangle className="w-3 h-3 text-yellow-500" />}
+                                        <KanbanTransferPopover
+                                          kind="treatment_plan"
+                                          id={plan.id}
+                                          patientId={plan.patient_id}
+                                          currentStatus={plan.status}
+                                          columns={visibleColumns.map(c => ({ id: c.id, title: c.title }))}
+                                          disabled={!isAdmin || plan.is_finalized}
+                                          onMoved={(next) => setPlans(prev => prev.map(p => p.id === plan.id ? { ...p, status: next } : p))}
+                                          onOpenHistory={() => setHistoryCard({ kind: 'treatment_plan', id: plan.id, title: plan.patient_name })}
+                                        />
                                       </div>
+                                    </div>
                                       <div className="flex flex-wrap gap-1">
                                         <Badge variant="outline" className="text-[9px] h-4">{plan.phase_name}</Badge>
                                         <span className="text-[10px] text-muted-foreground truncate">{plan.plan_name}</span>
@@ -658,6 +685,15 @@ export default function GlobalKanban() {
           setPendingMove(null);
         }}
       />
+      {historyCard && (
+        <CardHistoryDrawer
+          open={!!historyCard}
+          onOpenChange={(o) => !o && setHistoryCard(null)}
+          kind={historyCard.kind}
+          id={historyCard.id}
+          title={historyCard.title}
+        />
+      )}
     </div>
   );
 }
