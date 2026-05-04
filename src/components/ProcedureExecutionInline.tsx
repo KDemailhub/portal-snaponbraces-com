@@ -13,6 +13,7 @@ import { format } from 'date-fns';
 import { useNavigate } from 'react-router-dom';
 import EditHistoryPopover from './EditHistoryPopover';
 import { sendNotification } from '@/lib/notifications';
+import ProcedureExecutionVoice from './ProcedureExecutionVoice';
 
 interface ProcedureRecord {
   id: string;
