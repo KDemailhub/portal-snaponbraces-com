@@ -52,6 +52,8 @@ export default function VoiceClinicalCapture({ patientId, onExtracted }: Props) 
   const [lastSummary, setLastSummary] = useState<string | null>(null);
   const [lastTranscript, setLastTranscript] = useState<string | null>(null);
   const [showTranscript, setShowTranscript] = useState(false);
+  const [proposal, setProposal] = useState<ClinicalProposal | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
   const recorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const stream = useRef<MediaStream | null>(null);
