@@ -12,6 +12,8 @@ type WiringReport = {
   pendingEmails: number;
   dlqEmails: number;
   stalePending: number;
+  emailsDisabledRecently: boolean;
+  lastDisabledAt: string | null;
 };
 
 type Check = { name: string; ok: boolean; ms: number; detail?: string };
@@ -37,7 +39,7 @@ export default function AdminHealth() {
       const [{ data: events }, { data: templates }, { data: emails }] = await Promise.all([
         supabase.from("domain_events").select("event_type").limit(1000),
         supabase.from("notification_templates").select("event_type"),
-        supabase.from("email_send_log").select("status, created_at").gte(
+        supabase.from("email_send_log").select("status, created_at, error_message").gte(
           "created_at",
           new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
         ),
@@ -51,7 +53,28 @@ export default function AdminHealth() {
         e.status === "pending" &&
         Date.now() - new Date(e.created_at).getTime() > 30 * 60 * 1000
       ).length;
-      setWiring({ unmappedEvents: unmapped, pendingEmails: pending, dlqEmails: dlq, stalePending: stale });
+      // Detect "Emails disabled for this project" failures in the last 24h —
+      // surfaces when the project-level email toggle is off so an admin can
+      // re-enable it immediately. The toggle is project-scoped, not workspace-scoped.
+      const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+      const disabledRows = (emails ?? []).filter((e: any) =>
+        e.status === "dlq" &&
+        typeof e.error_message === "string" &&
+        e.error_message.toLowerCase().includes("emails disabled") &&
+        new Date(e.created_at).getTime() > cutoff
+      );
+      const lastDisabled = disabledRows
+        .map((r: any) => r.created_at)
+        .sort()
+        .pop() ?? null;
+      setWiring({
+        unmappedEvents: unmapped,
+        pendingEmails: pending,
+        dlqEmails: dlq,
+        stalePending: stale,
+        emailsDisabledRecently: disabledRows.length > 0,
+        lastDisabledAt: lastDisabled,
+      });
     } catch (e) {
       // non-fatal
     }
