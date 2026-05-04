@@ -173,13 +173,14 @@ export default function TabBar() {
   };
 
   return (
-    <div className="border-b border-border/50 bg-card/60 backdrop-blur-sm sticky top-14 z-[9]">
-      <div className="container mx-auto px-2 sm:px-4">
-        <div
-          ref={stripRef}
-          className="flex items-center gap-1 overflow-x-auto scrollbar-thin py-1 [scrollbar-width:thin]"
-          style={{ scrollbarWidth: 'thin' }}
-        >
+    <div className="border-b border-border/50 bg-card/95 backdrop-blur-md shadow-sm sticky top-14 z-20">
+      <div className="container mx-auto px-1 sm:px-4 relative">
+        <div className="flex items-stretch">
+          <div
+            ref={stripRef}
+            className="flex-1 flex items-center gap-1 overflow-x-auto scrollbar-thin py-1 pr-10 [scrollbar-width:thin] [-ms-overflow-style:none] [&::-webkit-scrollbar]:h-1"
+            style={{ scrollbarWidth: 'thin' }}
+          >
           {tabs
             .slice()
             .sort((a, b) => a.visitedAt - b.visitedAt) // stable insertion order
@@ -195,10 +196,10 @@ export default function TabBar() {
                       onAuxClick={(e) => handleAuxClick(e, tab.id)}
                       title={tab.route}
                       className={cn(
-                        'group shrink-0 flex items-center gap-1.5 pl-2.5 pr-1 h-7 rounded-md border text-xs transition-all max-w-[200px]',
+                        'group shrink-0 flex items-center gap-1.5 pl-2 pr-0.5 h-7 rounded-t-md rounded-b-none border-t border-x text-xs transition-all max-w-[140px] sm:max-w-[200px] -mb-px',
                         isActive
-                          ? cn('bg-background shadow-sm border-l-2', KIND_COLORS[tab.kind])
-                          : 'bg-muted/40 border-transparent hover:bg-muted text-muted-foreground hover:text-foreground',
+                          ? cn('bg-background shadow-sm border-t-2 border-b-0', KIND_COLORS[tab.kind])
+                          : 'bg-muted/30 border-transparent hover:bg-muted/60 text-muted-foreground hover:text-foreground',
                       )}
                     >
                       <Icon className={cn('w-3 h-3 shrink-0', isActive ? 'text-primary' : '')} />
@@ -227,16 +228,18 @@ export default function TabBar() {
                 </ContextMenu>
               );
             })}
+          </div>
 
-          {/* "+" — open Quick Nav (header search) by dispatching a focus event */}
+          {/* "+" — pinned to right edge so it's always reachable, even when tabs overflow */}
           <Button
-            variant="ghost"
+            variant="default"
             size="icon"
-            className="h-7 w-7 shrink-0 ml-1"
-            title="Open new (Quick Nav)"
+            className="h-7 w-8 shrink-0 absolute right-1 sm:right-4 top-1/2 -translate-y-1/2 shadow-md rounded-md z-10"
+            title="Open new tab (Quick Nav)"
+            aria-label="Open new tab"
             onClick={() => window.dispatchEvent(new CustomEvent('lov:open-quick-nav'))}
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-4 h-4" />
           </Button>
         </div>
       </div>
