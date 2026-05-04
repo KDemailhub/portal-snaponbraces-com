@@ -43,6 +43,7 @@ const TeamManagement = lazy(() => import("./pages/TeamManagement"));
 const AdminActivate = lazy(() => import("./pages/AdminActivate"));
 const Settings = lazy(() => import("./pages/Settings"));
 const GlobalKanban = lazy(() => import("./pages/GlobalKanban"));
+const PatientLedger = lazy(() => import("./pages/PatientLedger"));
 const AuditLogs = lazy(() => import("./pages/AuditLogs"));
 const CaseSubmission = lazy(() => import("./pages/CaseSubmission"));
 const SubmittedCases = lazy(() => import("./pages/SubmittedCases"));
@@ -191,6 +192,13 @@ const App = () => (
                       } />
                       <Route path="team" element={<ProtectedRoute requireAdmin><TeamManagement /></ProtectedRoute>} />
                       <Route path="kanban" element={
+                        <ProtectedRoute
+                          allowedRoles={['admin', 'coordinator', 'customer_agent', 'sales', 'doctor', 'receptionist', 'accounts']}
+                        >
+                          <PatientLedger />
+                        </ProtectedRoute>
+                      } />
+                      <Route path="kanban/board" element={
                         <ProtectedRoute
                           allowedRoles={['admin', 'coordinator', 'customer_agent', 'sales']}
                           moduleAccess={{ customer_agent: 'read', sales: 'read' }}
