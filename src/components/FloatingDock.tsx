@@ -5,11 +5,11 @@
  *
  * Hidden on auth/kiosk/public-share routes (same allow-list as the legacy FAB).
  */
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Inbox, Sparkles, HelpCircle } from 'lucide-react';
+import { Plus, Inbox, Sparkles, HelpCircle, QrCode } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { usePendingCaptureCount } from '@/hooks/useQuickCaptures';
@@ -17,6 +17,7 @@ import { usePendingCaptureCount } from '@/hooks/useQuickCaptures';
 const MiniHubPill = lazy(() => import('@/components/MiniHubPill'));
 const QuickCaptureSheet = lazy(() => import('./quick-capture/QuickCaptureSheet'));
 const VisualGuidePane = lazy(() => import('@/components/VisualGuidePane'));
+const ScanQRButton = lazy(() => import('@/components/ScanQRButton'));
 
 const HIDDEN_PREFIXES = [
   '/auth', '/reset-password', '/aligner-confirm',
