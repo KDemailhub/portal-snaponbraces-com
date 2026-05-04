@@ -82,8 +82,16 @@ export default function FloatingDock() {
         </Suspense>
       </div>
 
-      <div className="fixed right-3 md:right-4 bottom-20 md:bottom-4 z-40 flex flex-col items-end gap-2 pointer-events-none">
-        {/* Expandable tools — mobile collapses by default, desktop always shown */}
+      <div
+        className="fixed right-3 md:right-4 z-30 flex flex-col items-end gap-2 pointer-events-none"
+        style={{
+          // Mobile: clear BottomNav (56px) + tabbar (if any) + breathing room.
+          // Desktop: clear tabbar (if any) + breathing room.
+          bottom: `calc(var(--tabbar-h, 0px) + 12px + var(--dock-extra, 0px))`,
+        }}
+      >
+        {/* Mobile-specific extra clearance for BottomNav */}
+        <style>{`@media (max-width: 767px) { :root { --dock-extra: 64px; } } @media (min-width: 768px) { :root { --dock-extra: 0px; } }`}</style>
         <div
           className={cn(
             'pointer-events-auto flex flex-col items-end gap-2 transition-all duration-200',
