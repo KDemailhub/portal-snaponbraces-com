@@ -560,7 +560,11 @@ export default function PresetForms() {
     return result;
   };
 
-  const tabPresets = presets.filter(p => p.category === activeTab);
+  // Tabs that map to `presets.type` (cross-cutting catalogs) vs `category` (legacy form types).
+  const TYPE_TABS = new Set(['procedure', 'icd10']);
+  const tabPresets = TYPE_TABS.has(activeTab)
+    ? presets.filter(p => p.type === activeTab)
+    : presets.filter(p => p.category === activeTab);
 
   return (
     <div className="min-h-screen bg-background">
