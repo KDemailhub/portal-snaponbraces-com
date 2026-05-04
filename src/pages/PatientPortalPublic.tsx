@@ -30,6 +30,10 @@ export default function PatientPortalPublic() {
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<PortalData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pinRequired, setPinRequired] = useState(false);
+  const [pin, setPin] = useState('');
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [pinSubmitting, setPinSubmitting] = useState(false);
   const [message, setMessage] = useState('');
   const [photoNote, setPhotoNote] = useState('');
   const [photoFile, setPhotoFile] = useState<File | null>(null);
@@ -57,9 +61,17 @@ export default function PatientPortalPublic() {
     return () => window.removeEventListener('beforeinstallprompt', handler as EventListener);
   }, []);
 
+  // Cache verified PIN per token in sessionStorage so a refresh doesn't re-prompt.
+  const pinKey = token ? `snapon_portal_pin_${token}` : '';
+  const cachedPin = () => (pinKey && typeof window !== 'undefined') ? window.sessionStorage.getItem(pinKey) || '' : '';
+
+  const callPortal = async (withPin: string | null) => {
+    return await supabase.rpc('get_patient_portal', { _token: token, _pin: withPin });
+  };
+
   const reloadPortal = async () => {
     if (!token) return;
-    const { data: res } = await supabase.rpc('get_patient_portal', { _token: token });
+    const { data: res } = await callPortal(cachedPin() || null);
     const obj = res as any;
     if (obj && !obj.error) setData(obj as PortalData);
   };
@@ -74,10 +86,14 @@ export default function PatientPortalPublic() {
   useEffect(() => {
     if (!token) return;
     (async () => {
-      const { data: res, error: rpcErr } = await supabase.rpc('get_patient_portal', { _token: token });
+      const { data: res, error: rpcErr } = await callPortal(cachedPin() || null);
       if (rpcErr) { setError('Could not load your portal.'); setLoading(false); return; }
       const obj = res as any;
-      if (obj?.error) {
+      if (obj?.error === 'pin_required' || obj?.error === 'bad_pin') {
+        setPinRequired(true);
+        if (obj.error === 'bad_pin') setPinError('Incorrect PIN. Try again.');
+        try { window.sessionStorage.removeItem(pinKey); } catch { /* noop */ }
+      } else if (obj?.error) {
         setError(obj.error === 'expired' ? 'This link has expired.' :
                  obj.error === 'revoked' ? 'This link has been deactivated by your clinic.' :
                  'Link not found. Please check with your clinic.');
@@ -86,7 +102,26 @@ export default function PatientPortalPublic() {
       }
       setLoading(false);
     })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
+
+  const submitPin = async () => {
+    if (!pin.trim()) return;
+    setPinSubmitting(true); setPinError(null);
+    const { data: res, error: e } = await callPortal(pin.trim());
+    setPinSubmitting(false);
+    const obj = res as any;
+    if (e) { setPinError('Could not verify PIN.'); return; }
+    if (obj?.error === 'bad_pin' || obj?.error === 'pin_required') {
+      setPinError('Incorrect PIN. Try again.');
+      return;
+    }
+    if (obj?.error) { setError('Link unavailable.'); setPinRequired(false); return; }
+    try { window.sessionStorage.setItem(pinKey, pin.trim()); } catch { /* noop */ }
+    setData(obj as PortalData);
+    setPinRequired(false);
+    setPin('');
+  };
 
   const submitAction = async (action_type: 'appointment_request' | 'message' | 'progress_photo', payload: Record<string, any>) => {
     if (!token) return;
@@ -121,6 +156,38 @@ export default function PatientPortalPublic() {
 
   if (loading) {
     return <main className="min-h-screen flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></main>;
+  }
+  if (pinRequired) {
+    return (
+      <main className="min-h-screen flex items-center justify-center p-6 bg-background">
+        <Card className="max-w-sm w-full p-8 text-center space-y-4">
+          <div className="mx-auto h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center">
+            <CheckCircle2 className="h-6 w-6 text-primary" />
+          </div>
+          <div>
+            <h1 className="text-lg font-semibold">Enter your PIN</h1>
+            <p className="text-xs text-muted-foreground mt-1">
+              Your clinic protected this link with a private PIN. Ask them if you don't have it.
+            </p>
+          </div>
+          <Input
+            type="password"
+            inputMode="numeric"
+            autoFocus
+            value={pin}
+            onChange={(e) => { setPin(e.target.value); setPinError(null); }}
+            onKeyDown={(e) => { if (e.key === 'Enter') submitPin(); }}
+            placeholder="••••"
+            className="text-center text-lg tracking-[0.5em] font-mono"
+            maxLength={12}
+          />
+          {pinError && <p className="text-xs text-destructive">{pinError}</p>}
+          <Button className="w-full" onClick={submitPin} disabled={pinSubmitting || !pin.trim()}>
+            {pinSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Unlock'}
+          </Button>
+        </Card>
+      </main>
+    );
   }
   if (error || !data) {
     return (

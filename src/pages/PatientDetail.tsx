@@ -36,7 +36,9 @@ import {
   Briefcase, Receipt, Paperclip, CalendarDays, CheckCircle, XCircle, Factory,
   HeartPulse, Stethoscope, ClipboardList, Syringe, Activity, ChevronDown } from
 'lucide-react';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import ShareSettingsDialog from '@/components/ShareSettingsDialog';
+import { ShieldCheck } from 'lucide-react';
 // Lazy-load heavy tab content — only load when user opens that tab
 const MedicalHistoryForm = lazy(() => import('@/components/MedicalHistoryForm'));
 const DentalHistoryForm = lazy(() => import('@/components/DentalHistoryForm'));
@@ -225,6 +227,7 @@ export default function PatientDetail() {
   // Delete confirmation
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
+  const [shareSettingsOpen, setShareSettingsOpen] = useState(false);
   const [deleteType, setDeleteType] = useState<'phase' | 'plan'>('phase');
   const [deleteTargetId, setDeleteTargetId] = useState<string>('');
   const [deleteTargetName, setDeleteTargetName] = useState('');
@@ -751,6 +754,10 @@ export default function PatientDetail() {
                     toast.success('Patient link copied');
                   }}>
                     <Share2 className="w-3 h-3 mr-2" /> Copy Patient companion link
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => setShareSettingsOpen(true)}>
+                    <ShieldCheck className="w-3 h-3 mr-2" /> Companion link settings (PIN, expiry, revoke)
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -1718,6 +1725,13 @@ export default function PatientDetail() {
 
         </Tabs>
       </main>
+
+      <ShareSettingsDialog
+        open={shareSettingsOpen}
+        onOpenChange={setShareSettingsOpen}
+        patientId={id!}
+        patientName={patientName || patient?.patient_name}
+      />
 
       {/* Patient QR Sticker (printable) */}
       <QRDialog open={qrOpen} onOpenChange={setQrOpen}>
