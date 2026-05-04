@@ -134,7 +134,13 @@ const TYPE_TABS = new Set(['procedure', 'icd10']);
 export default function PresetForms() {
   const { user } = useAuth();
   const [presets, setPresets] = useState<PresetRecord[]>([]);
-  const [activeTab, setActiveTab] = useState('request_type');
+  const [activeTab, setActiveTab] = useState(() => localStorage.getItem('presetForms.activeTab') || 'request_type');
+  const [tabSearch, setTabSearch] = useState<Record<string, string>>(() => {
+    try { return JSON.parse(localStorage.getItem('presetForms.search') || '{}'); } catch { return {}; }
+  });
+  useEffect(() => { localStorage.setItem('presetForms.activeTab', activeTab); }, [activeTab]);
+  useEffect(() => { localStorage.setItem('presetForms.search', JSON.stringify(tabSearch)); }, [tabSearch]);
+  const currentSearch = (tabSearch[activeTab] || '').toLowerCase().trim();
   const [dentalPanelOpen, setDentalPanelOpen] = useState(false);
   const [showFormPreview, setShowFormPreview] = useState(false);
   const [previewToothData, setPreviewToothData] = useState<ToothSelection[]>([]);
@@ -583,9 +589,15 @@ export default function PresetForms() {
     return result;
   };
 
-  const tabPresets = TYPE_TABS.has(activeTab)
+  const baseTabPresets = TYPE_TABS.has(activeTab)
     ? presets.filter(p => p.type === activeTab)
     : presets.filter(p => p.category === activeTab);
+  const tabPresets = currentSearch
+    ? baseTabPresets.filter(p => {
+        const hay = [p.name, (p as any).code, p.description, p.subcategory].filter(Boolean).join(' ').toLowerCase();
+        return hay.includes(currentSearch);
+      })
+    : baseTabPresets;
 
   return (
     <div className="min-h-screen bg-background">
