@@ -3,6 +3,7 @@ import { Outlet } from 'react-router-dom';
 import Sidebar from '@/components/Sidebar';
 import BottomNav from '@/components/BottomNav';
 import ModuleAccentStrip from '@/components/ModuleAccentStrip';
+import TabBar from '@/components/TabBar';
 import { useAuth } from '@/hooks/useAuth';
 
 // Heavy chrome: lazy-mount on first interaction.
@@ -21,6 +22,7 @@ export default function Layout() {
 
       <main className="flex-1 overflow-auto w-full relative pb-16 md:pb-0">
         <ModuleAccentStrip />
+        <TabBar />
         <Outlet />
       </main>
 
