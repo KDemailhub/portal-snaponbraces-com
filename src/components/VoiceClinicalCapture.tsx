@@ -185,7 +185,7 @@ export default function VoiceClinicalCapture({ patientId, onExtracted }: Props) 
         )}
       </div>
       {lastTranscript && (
-        <div className="mt-2 border-t border-border/50 pt-1.5">
+        <div className="mt-2 border-t border-border/50 pt-1.5 flex items-center justify-between gap-2">
           <button
             type="button"
             className="text-[10px] text-muted-foreground hover:text-foreground underline-offset-2 hover:underline"
@@ -193,12 +193,31 @@ export default function VoiceClinicalCapture({ patientId, onExtracted }: Props) 
           >
             {showTranscript ? 'Hide transcript' : 'Show verbatim transcript'}
           </button>
-          {showTranscript && (
-            <p className="mt-1 max-h-32 overflow-y-auto whitespace-pre-wrap text-[11px] leading-snug text-muted-foreground bg-background/60 rounded p-2 border border-border/40">
-              {lastTranscript}
-            </p>
+          {proposal && (
+            <button
+              type="button"
+              className="text-[10px] text-primary hover:underline inline-flex items-center gap-1"
+              onClick={() => setDialogOpen(true)}
+            >
+              <Sparkles className="h-3 w-3" /> Review AI proposal
+            </button>
           )}
         </div>
+      )}
+      {showTranscript && lastTranscript && (
+        <p className="mt-1 max-h-32 overflow-y-auto whitespace-pre-wrap text-[11px] leading-snug text-muted-foreground bg-background/60 rounded p-2 border border-border/40">
+          {lastTranscript}
+        </p>
+      )}
+      {proposal && (
+        <ClinicalProposalDialog
+          open={dialogOpen}
+          onOpenChange={setDialogOpen}
+          patientId={patientId}
+          proposal={proposal}
+          source="ai-voice"
+          transcript={lastTranscript ?? undefined}
+        />
       )}
     </Card>
   );
