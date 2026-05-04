@@ -210,6 +210,42 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
 
   const Body = (
     <div className="space-y-4 px-1">
+      {/* Snap session banner */}
+      {isSnap && (
+        <div className="rounded-md border bg-primary/5 px-3 py-2 text-[11px] flex items-start gap-2">
+          <Sparkles className="h-3.5 w-3.5 text-primary mt-0.5 shrink-0" />
+          <div className="space-y-0.5">
+            <p className="font-medium text-foreground">Snap session{lockedPatient ? ` · ${lockedPatient.patient_name}` : ''}</p>
+            <p className="text-muted-foreground">
+              Capture voice, photos, X-rays or referral/lab slips. Saved to your inbox — AI Review can convert them into findings, plan, events or invoice draft.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Intent chips — guide the user + pre-tag for AI Review */}
+      <div className="space-y-1.5">
+        <span className="text-xs font-medium text-muted-foreground">What are you capturing?</span>
+        <div className="flex flex-wrap gap-1.5">
+          {INTENTS.map((m) => {
+            const Icon = m.icon;
+            const active = intent === m.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => pickIntent(m.id)}
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] transition-colors ${
+                  active ? 'bg-primary text-primary-foreground border-primary' : 'bg-card hover:bg-muted border-border'
+                }`}
+              >
+                <Icon className="h-3 w-3" /> {m.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Event name */}
       <div className="space-y-1.5">
         <span className="text-xs font-medium text-muted-foreground">Event name (optional)</span>
