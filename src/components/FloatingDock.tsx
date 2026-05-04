@@ -78,7 +78,7 @@ export default function FloatingDock() {
       {/* Quick Find pill — desktop only. Mobile users get "Find" inside the dock. */}
       <div className="hidden md:block">
         <Suspense fallback={null}>
-          <MiniHubPill className="!bottom-20 !right-4" />
+          <MiniHubPill className="!bottom-[calc(var(--tabbar-h,0px)+72px)] !right-4" />
         </Suspense>
       </div>
 
