@@ -125,7 +125,16 @@ export default function TabBar() {
       const y = main?.scrollTop ?? window.scrollY;
       setTabScroll(prevRouteRef.current, y);
     }
-    upsertTab(route);
+
+    // Tab discipline: only auto-upsert "entity" routes (patient/plan/invoice/case/job).
+    // Module pages (Dashboard, Kanban, Billing list, etc.) only become tabs when
+    // the user explicitly opens them in a tab (shift/ctrl-click, "open in tab").
+    const meta = deriveTabMeta(route);
+    const isEntity = meta.kind !== 'module' && meta.kind !== 'page';
+    const alreadyOpen = tabs.some((t) => t.route === route);
+    if (isEntity || alreadyOpen) {
+      upsertTab(route);
+    }
     prevRouteRef.current = route;
 
     // Restore scroll for incoming tab (on next paint, after content mounts)
@@ -139,12 +148,14 @@ export default function TabBar() {
     }
 
     // Async — fetch friendly entity title and patch tab
-    fetchFriendlyTitle(route).then((title) => {
-      if (title) {
-        setTabTitle(route, title);
-        force((n) => n + 1);
-      }
-    });
+    if (isEntity || alreadyOpen) {
+      fetchFriendlyTitle(route).then((title) => {
+        if (title) {
+          setTabTitle(route, title);
+          force((n) => n + 1);
+        }
+      });
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route]);
 
