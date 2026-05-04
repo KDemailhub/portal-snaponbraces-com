@@ -73,10 +73,9 @@ export default function PatientLedger() {
       const { data: pts } = await supabase
         .from('patients')
         .select('id, patient_name, patient_id_label, doctor_name, clinic_name, lab_name, company_name, primary_user_id, secondary_user_id, user_id')
-        .eq('is_deleted', false)
         .order('updated_at', { ascending: false })
         .limit(500);
-      const visible = (pts || []).filter((p: any) => canAccessPatient(p)) as PatientRow[];
+      const visible = ((pts as any[]) || []).filter((p: any) => canAccessPatient(p)) as PatientRow[];
       if (cancelled) return;
       setPatients(visible);
 
