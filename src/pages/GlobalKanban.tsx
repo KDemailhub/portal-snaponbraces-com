@@ -486,11 +486,21 @@ export default function GlobalKanban() {
                                     <CardContent className="p-3 space-y-2">
                                       <div className="flex items-center justify-between gap-1">
                                         <h4 className="font-bold text-sm truncate">{plan.patient_name}</h4>
-                                        <div className="flex items-center gap-1 shrink-0">
-                                          {plan.is_finalized && <Lock className="w-3 h-3 text-yellow-500" />}
-                                          {sla.daysLeft <= 2 && sla.pct < 100 && <AlertTriangle className="w-3 h-3 text-yellow-500" />}
-                                        </div>
+                                      <div className="flex items-center gap-1 shrink-0">
+                                        {plan.is_finalized && <Lock className="w-3 h-3 text-yellow-500" />}
+                                        {sla.daysLeft <= 2 && sla.pct < 100 && <AlertTriangle className="w-3 h-3 text-yellow-500" />}
+                                        <KanbanTransferPopover
+                                          kind="treatment_plan"
+                                          id={plan.id}
+                                          patientId={plan.patient_id}
+                                          currentStatus={plan.status}
+                                          columns={visibleColumns.map(c => ({ id: c.id, title: c.title }))}
+                                          disabled={!isAdmin || plan.is_finalized}
+                                          onMoved={(next) => setPlans(prev => prev.map(p => p.id === plan.id ? { ...p, status: next } : p))}
+                                          onOpenHistory={() => setHistoryCard({ kind: 'treatment_plan', id: plan.id, title: plan.patient_name })}
+                                        />
                                       </div>
+                                    </div>
                                       <div className="flex flex-wrap gap-1">
                                         <Badge variant="outline" className="text-[9px] h-4">{plan.phase_name}</Badge>
                                         <span className="text-[10px] text-muted-foreground truncate">{plan.plan_name}</span>
