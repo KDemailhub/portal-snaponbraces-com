@@ -61,16 +61,20 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient }:
   }, []);
   const voice = useVoiceIntent(onTranscript);
 
-  // Reset on close
+  // Reset on close; pre-fill locked patient when opening
   useEffect(() => {
     if (!open) {
       setEventName(''); setText(''); setTeeth([]); setShowTeeth(false); setFiles([]);
       setLabels([]); setLabelDraft(''); setPatientQuery('');
       setPatientHits([]); setPickedPatient(null); setCapturedAt('');
       voice.stop();
+    } else if (lockedPatient) {
+      setPickedPatient(lockedPatient);
+      // Auto-tag captures coming from a snap session for easier triage
+      setLabels((prev) => prev.includes('snap') ? prev : [...prev, 'snap']);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, lockedPatient?.id]);
 
   // Patient typeahead
   useEffect(() => {
