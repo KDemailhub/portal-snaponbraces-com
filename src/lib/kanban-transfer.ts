@@ -40,7 +40,7 @@ export interface MoveCardInput {
 
 export async function moveCard(input: MoveCardInput) {
   const map = TABLE_BY_KIND[input.kind];
-  const { error } = await (supabase.from(map.table) as any)
+  const { error } = await (supabase.from(map.table as any) as any)
     .update({ [map.statusField]: input.toStatus })
     .eq('id', input.id);
   if (error) throw error;
