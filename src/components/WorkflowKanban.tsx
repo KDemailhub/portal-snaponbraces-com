@@ -69,6 +69,7 @@ export default function WorkflowKanban({ lane, search }: Props) {
     : lane.table === 'invoices'
     ? 'invoice'
     : 'appointment';
+  const [pendingMove, setPendingMove] = useState<{ card: Card; from: string; to: string; backward: boolean } | null>(null);
 
   useEffect(() => {
     if (!canView) { setCards([]); setLoading(false); return; }
