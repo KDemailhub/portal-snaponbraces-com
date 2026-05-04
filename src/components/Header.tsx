@@ -34,7 +34,35 @@ export default function Header({ title, children, leftActions }: HeaderProps) {
   const [showQuickNav, setShowQuickNav] = useState(false);
   const [quickSearch, setQuickSearch] = useState('');
   const [helpOpen, setHelpOpen] = useState(false);
+  const [compact, setCompact] = useState(false);
   const quickNavRef = useRef<HTMLDivElement>(null);
+
+  // Compact-on-scroll: shrink header from 56px → 40px once the main scroller
+  // passes ~24px. Publishes --header-h on <html> so the TabBar can stick
+  // directly underneath without a gap.
+  useEffect(() => {
+    const main = document.querySelector('main[class*="overflow-auto"]') as HTMLElement | null;
+    const target: HTMLElement | Window = main || window;
+    const getY = () => (main ? main.scrollTop : window.scrollY);
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const next = getY() > 24;
+        setCompact((prev) => (prev !== next ? next : prev));
+      });
+    };
+    target.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => {
+      target.removeEventListener('scroll', onScroll as EventListener);
+      cancelAnimationFrame(raf);
+    };
+  }, [location.pathname]);
+
+  useEffect(() => {
+    document.documentElement.style.setProperty('--header-h', compact ? '40px' : '56px');
+  }, [compact]);
 
   // Load quick nav items only when popover is opened; cache for 60s to avoid refetching
   const { data: quickNavItems = [] } = useQuery<QuickNavItem[]>({
@@ -63,27 +91,30 @@ export default function Header({ title, children, leftActions }: HeaderProps) {
     return () => document.removeEventListener('mousedown', handler);
   }, [showQuickNav]);
 
-  // Listen for "+" tab opener event from <TabBar />
-  useEffect(() => {
-    const open = () => setShowQuickNav(true);
-    window.addEventListener('lov:open-quick-nav', open);
-    return () => window.removeEventListener('lov:open-quick-nav', open);
-  }, []);
+  // Note: the global CommandPalette (mounted in Layout.tsx) listens for
+  // `lov:open-quick-nav` so the TabBar "+" works on every route, including
+  // ones where <Header /> isn't mounted (kiosk, public). Don't add a
+  // duplicate listener here — it would race with the palette.
 
   const filteredItems = quickSearch
     ? quickNavItems.filter(i => i.label.toLowerCase().includes(quickSearch.toLowerCase()))
     : quickNavItems;
 
   return (
-    <header className="border-b border-border/50 bg-card shadow-sm sticky top-0 z-10">
-      <div className="container mx-auto flex items-center justify-between h-14 px-2 sm:px-4">
+    <header
+      className="border-b border-border/50 bg-card/95 backdrop-blur-md shadow-sm sticky top-0 z-30 transition-[height] duration-200"
+      style={{ height: 'var(--header-h, 56px)' }}
+    >
+      <div
+        className="container mx-auto flex items-center justify-between h-full px-2 sm:px-4"
+      >
         <div className="flex items-center gap-2 sm:gap-4 min-w-0">
           {leftActions}
           <div className="shrink-0 cursor-pointer" onClick={() => navigate('/')} title="Home">
-            <SnaponLogo size={28} />
+            <SnaponLogo size={compact ? 22 : 28} />
           </div>
           {title && (
-            <span className="font-semibold text-sm truncate hidden sm:inline-block max-w-[40vw] sm:max-w-xs">
+            <span className={`font-semibold truncate hidden sm:inline-block max-w-[40vw] sm:max-w-xs transition-all ${compact ? 'text-xs' : 'text-sm'}`}>
               {title}
             </span>
           )}

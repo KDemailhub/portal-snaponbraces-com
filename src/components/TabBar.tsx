@@ -13,13 +13,16 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { X, Plus, FileText, User, Receipt, ClipboardList, Wrench, LayoutGrid, FileSpreadsheet } from 'lucide-react';
+import { X, Plus, FileText, User, Receipt, ClipboardList, Wrench, LayoutGrid, FileSpreadsheet, ChevronDown } from 'lucide-react';
 import {
   useOpenTabs, upsertTab, setTabScroll, getTabScroll, setTabTitle, isTabbableRoute, type OpenTab,
 } from '@/hooks/useOpenTabs';
 import {
   ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger,
 } from '@/components/ui/context-menu';
+import {
+  Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger,
+} from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { useRole } from '@/hooks/useRole';
 import { cn } from '@/lib/utils';
@@ -173,17 +176,20 @@ export default function TabBar() {
   };
 
   return (
-    <div className="border-b border-border/50 bg-card/95 backdrop-blur-md shadow-sm sticky top-14 z-20">
+    <div
+      className="border-b border-border/50 bg-card/95 backdrop-blur-md shadow-sm sticky z-20"
+      style={{ top: 'var(--header-h, 56px)' }}
+    >
       <div className="container mx-auto px-1 sm:px-4 relative">
         <div className="flex items-stretch">
           <div
             ref={stripRef}
-            className="flex-1 flex items-center gap-1 overflow-x-auto scrollbar-thin py-1 pr-10 [scrollbar-width:thin] [-ms-overflow-style:none] [&::-webkit-scrollbar]:h-1"
+            className="flex-1 flex items-center gap-1 overflow-x-auto scrollbar-thin py-1 pr-[88px] [scrollbar-width:thin] [-ms-overflow-style:none] [&::-webkit-scrollbar]:h-1"
             style={{ scrollbarWidth: 'thin' }}
           >
           {tabs
             .slice()
-            .sort((a, b) => a.visitedAt - b.visitedAt) // stable insertion order
+            .sort((a, b) => a.visitedAt - b.visitedAt)
             .map((tab) => {
               const Icon = ICONS[tab.kind] || FileText;
               const isActive = tab.id === activeId;
@@ -196,7 +202,7 @@ export default function TabBar() {
                       onAuxClick={(e) => handleAuxClick(e, tab.id)}
                       title={tab.route}
                       className={cn(
-                        'group shrink-0 flex items-center gap-1.5 pl-2 pr-0.5 h-7 rounded-t-md rounded-b-none border-t border-x text-xs transition-all max-w-[140px] sm:max-w-[200px] -mb-px',
+                        'group shrink-0 flex items-center gap-1.5 pl-2 pr-0.5 h-7 rounded-t-md rounded-b-none border-t border-x text-xs transition-all max-w-[110px] sm:max-w-[200px] -mb-px',
                         isActive
                           ? cn('bg-background shadow-sm border-t-2 border-b-0', KIND_COLORS[tab.kind])
                           : 'bg-muted/30 border-transparent hover:bg-muted/60 text-muted-foreground hover:text-foreground',
@@ -210,7 +216,9 @@ export default function TabBar() {
                         onClick={(e) => handleClose(e, tab.id)}
                         className={cn(
                           'shrink-0 p-0.5 rounded hover:bg-destructive/20 hover:text-destructive transition-opacity',
-                          isActive ? 'opacity-70' : 'opacity-0 group-hover:opacity-70',
+                          isActive ? 'opacity-70' : 'opacity-0 group-hover:opacity-70 sm:opacity-0 sm:group-hover:opacity-70',
+                          // Always show close on mobile (no hover) for the active tab
+                          isActive && 'opacity-100',
                         )}
                       >
                         <X className="w-3 h-3" />
@@ -230,17 +238,77 @@ export default function TabBar() {
             })}
           </div>
 
-          {/* "+" — pinned to right edge so it's always reachable, even when tabs overflow */}
-          <Button
-            variant="default"
-            size="icon"
-            className="h-7 w-8 shrink-0 absolute right-1 sm:right-4 top-1/2 -translate-y-1/2 shadow-md rounded-md z-10"
-            title="Open new tab (Quick Nav)"
-            aria-label="Open new tab"
-            onClick={() => window.dispatchEvent(new CustomEvent('lov:open-quick-nav'))}
-          >
-            <Plus className="w-4 h-4" />
-          </Button>
+          {/* Right-edge action cluster: gradient fade + overflow sheet + "+" */}
+          <div className="absolute right-0 top-0 h-full flex items-center gap-1 pr-1 sm:pr-4 pl-6 bg-gradient-to-l from-card via-card/95 to-transparent z-10">
+            {/* Tab overflow list — handy on mobile where horizontal scroll hides tabs */}
+            <Sheet>
+              <SheetTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 shrink-0"
+                  title="All open tabs"
+                  aria-label="All open tabs"
+                >
+                  <ChevronDown className="w-4 h-4" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="bottom" className="max-h-[70vh] overflow-y-auto">
+                <SheetHeader>
+                  <SheetTitle>Open tabs ({tabs.length})</SheetTitle>
+                </SheetHeader>
+                <div className="mt-3 space-y-1">
+                  {tabs
+                    .slice()
+                    .sort((a, b) => b.visitedAt - a.visitedAt)
+                    .map((tab) => {
+                      const Icon = ICONS[tab.kind] || FileText;
+                      const isActive = tab.id === activeId;
+                      return (
+                        <div
+                          key={tab.id}
+                          className={cn(
+                            'flex items-center gap-2 p-2 rounded-md hover:bg-accent cursor-pointer',
+                            isActive && 'bg-accent/60',
+                          )}
+                          onClick={() => navigate(tab.route)}
+                        >
+                          <Icon className="w-4 h-4 shrink-0 text-primary" />
+                          <div className="flex-1 min-w-0">
+                            <div className="text-sm font-medium truncate">{tab.title}</div>
+                            <div className="text-[10px] text-muted-foreground truncate">{tab.route}</div>
+                          </div>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 shrink-0"
+                            onClick={(e) => { e.stopPropagation(); handleClose(e, tab.id); }}
+                            aria-label="Close tab"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </Button>
+                        </div>
+                      );
+                    })}
+                  {tabs.length === 0 && (
+                    <p className="text-xs text-muted-foreground text-center py-4">No tabs open</p>
+                  )}
+                </div>
+              </SheetContent>
+            </Sheet>
+
+            {/* "+" — always reachable */}
+            <Button
+              variant="default"
+              size="icon"
+              className="h-7 w-8 shrink-0 shadow-md rounded-md"
+              title="Open new tab (Quick Nav)"
+              aria-label="Open new tab"
+              onClick={() => window.dispatchEvent(new CustomEvent('lov:open-quick-nav'))}
+            >
+              <Plus className="w-4 h-4" />
+            </Button>
+          </div>
         </div>
       </div>
     </div>
