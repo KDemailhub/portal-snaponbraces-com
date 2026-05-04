@@ -71,6 +71,7 @@ export default function AppointmentCalendar() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [search, setSearch] = useState(searchParams.get('q') || '');
   useEffect(() => { setSearch(searchParams.get('q') || ''); }, [searchParams]);
+  const [bookingDialogOpen, setBookingDialogOpen] = useState(false);
 
   // Doctors list for check-in assignment
   const [doctors, setDoctors] = useState<{ user_id: string; display_name: string }[]>([]);
