@@ -434,7 +434,10 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
         <Drawer open={open} onOpenChange={onOpenChange}>
           <DrawerContent className="max-h-[92vh]">
             <DrawerHeader className="text-left">
-              <DrawerTitle>Quick Capture</DrawerTitle>
+              <DrawerTitle>{isSnap ? 'Snap Capture' : 'Quick Capture'}</DrawerTitle>
+              <DrawerDescription className="text-[11px]">
+                {isSnap ? 'Voice, photos, X-rays, referrals — saved to inbox for AI review.' : 'Jot a quick note, photo or chart — attach later.'}
+              </DrawerDescription>
             </DrawerHeader>
             <ScrollArea className="px-3 pb-3 max-h-[68vh]">{Body}</ScrollArea>
             <div className="px-3 pb-4">{Footer}</div>
@@ -457,7 +460,10 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>Quick Capture</DialogTitle>
+            <DialogTitle>{isSnap ? 'Snap Capture' : 'Quick Capture'}</DialogTitle>
+            <DialogDescription className="text-[11px]">
+              {isSnap ? 'Voice, photos, X-rays, referrals — saved to inbox for AI review.' : 'Jot a quick note, photo or chart — attach later.'}
+            </DialogDescription>
           </DialogHeader>
           <ScrollArea className="max-h-[68vh] pr-3">{Body}</ScrollArea>
           {Footer}
