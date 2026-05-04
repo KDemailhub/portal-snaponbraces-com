@@ -17,7 +17,8 @@ export type EntityKind =
   | 'invoice'
   | 'appointment'
   | 'case_request'
-  | 'phase';
+  | 'phase'
+  | 'aligner_treatment';
 
 const TABLE_BY_KIND: Record<EntityKind, { table: string; statusField: string }> = {
   production_job: { table: 'production_jobs', statusField: 'current_stage' },
@@ -27,6 +28,7 @@ const TABLE_BY_KIND: Record<EntityKind, { table: string; statusField: string }> 
   appointment: { table: 'appointments', statusField: 'status' },
   case_request: { table: 'case_requests', statusField: 'status' },
   phase: { table: 'phases', statusField: 'status' },
+  aligner_treatment: { table: 'aligner_treatments', statusField: 'status' },
 };
 
 export interface MoveCardInput {
