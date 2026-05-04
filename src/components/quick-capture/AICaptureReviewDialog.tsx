@@ -55,7 +55,7 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [picks, setPicks] = useState<Record<BlockKey, boolean>>({
-    findings: true, plan: true, assets: true, event: true, appointment: false, invoice: false, knowledge: false,
+    findings: false, plan: false, assets: false, event: false, appointment: false, invoice: false, knowledge: false,
   });
   const [applying, setApplying] = useState(false);
 
