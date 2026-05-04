@@ -13,13 +13,16 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { X, Plus, FileText, User, Receipt, ClipboardList, Wrench, LayoutGrid, FileSpreadsheet } from 'lucide-react';
+import { X, Plus, FileText, User, Receipt, ClipboardList, Wrench, LayoutGrid, FileSpreadsheet, ChevronDown } from 'lucide-react';
 import {
   useOpenTabs, upsertTab, setTabScroll, getTabScroll, setTabTitle, isTabbableRoute, type OpenTab,
 } from '@/hooks/useOpenTabs';
 import {
   ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger,
 } from '@/components/ui/context-menu';
+import {
+  Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger,
+} from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { useRole } from '@/hooks/useRole';
 import { cn } from '@/lib/utils';
