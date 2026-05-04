@@ -210,16 +210,21 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
 
   const Body = (
     <div className="space-y-4 px-1">
-      {/* Snap session banner */}
-      {isSnap && (
+      {/* How-it-works hint */}
+      {isSnap ? (
         <div className="rounded-md border bg-primary/5 px-3 py-2 text-[11px] flex items-start gap-2">
           <Sparkles className="h-3.5 w-3.5 text-primary mt-0.5 shrink-0" />
           <div className="space-y-0.5">
             <p className="font-medium text-foreground">Snap session{lockedPatient ? ` · ${lockedPatient.patient_name}` : ''}</p>
             <p className="text-muted-foreground">
-              Capture voice, photos, X-rays or referral/lab slips. Saved to your inbox — AI Review can convert them into findings, plan, events or invoice draft.
+              1) Pick what you're capturing · 2) Speak / type / attach · 3) Save → lands in <b>Inbox</b> · 4) Tap <b>AI Review</b> to convert into findings, plan, events or invoice.
             </p>
           </div>
+        </div>
+      ) : (
+        <div className="rounded-md border bg-muted/40 px-3 py-2 text-[11px] text-muted-foreground flex items-start gap-2">
+          <Sparkles className="h-3.5 w-3.5 text-primary mt-0.5 shrink-0" />
+          <span>Save anything fast — it lands in your <b>Inbox</b>. From there, attach to a project or run <b>AI Review</b> to auto-suggest findings/plan/events.</span>
         </div>
       )}
 
