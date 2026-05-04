@@ -206,6 +206,59 @@ export default function WorkflowKanban({ lane, search }: Props) {
     return map;
   }, [filtered, lane.columns]);
 
+  const performMove = async (
+    card: Card, oldStatus: string, newStatus: string, reason?: string,
+  ) => {
+    // Optimistic update
+    setCards((prev) => prev.map((c) => c.id === card.id ? { ...c, status: newStatus } : c));
+
+    const update: any = { [lane.statusField]: newStatus };
+    const { error } = await (supabase.from(lane.table) as any).update(update).eq('id', card.id);
+    if (error) {
+      setCards((prev) => prev.map((c) => c.id === card.id ? { ...c, status: oldStatus } : c));
+      toast.error('Failed to move card');
+      throw error;
+    }
+
+    // Always log to audit
+    await logAction({
+      action: 'kanban_move',
+      target_type: lane.table,
+      target_id: card.id,
+      target_name: card.patient_name || card.id,
+      user_id: user?.id || '',
+      user_name: user?.email || user?.user_metadata?.display_name || '',
+      old_value: oldStatus,
+      new_value: newStatus,
+      details: `${lane.label} kanban moved ${oldStatus} → ${newStatus}${reason ? ` · ${reason}` : ''}`,
+      severity: reason ? 'critical' : 'normal',
+    });
+
+    // Reason-bearing critical moves also write to patient timeline + notifications
+    if (reason) {
+      try {
+        await logStateChange({
+          entity_type: cardKind as StateChangeEntity,
+          entity_id: card.id,
+          patient_id: card.patient_id ?? null,
+          action: 'kanban_move',
+          reason,
+          old_value: oldStatus,
+          new_value: newStatus,
+          link: lane.table === 'invoices'
+            ? `/billing?invoice=${card.id}`
+            : lane.table === 'appointments' && card.patient_id
+            ? `/appointments?patient=${card.patient_id}`
+            : lane.table === 'production_jobs'
+            ? `/production/job/${card.id}`
+            : card.patient_id ? `/patient/${card.patient_id}` : null,
+        });
+      } catch (e) { console.warn('logStateChange failed', e); }
+    }
+
+    toast.success(`Moved to ${lane.columns.find((c) => c.id === newStatus)?.title || newStatus}`);
+  };
+
   const onDragEnd = async (result: DropResult) => {
     if (!canEdit) { toast.error('You do not have permission to move cards on this lane'); return; }
     const { destination, draggableId } = result;
@@ -215,30 +268,13 @@ export default function WorkflowKanban({ lane, search }: Props) {
     const newStatus = destination.droppableId;
     const oldStatus = card.status;
 
-    // Optimistic update
-    setCards((prev) => prev.map((c) => c.id === draggableId ? { ...c, status: newStatus } : c));
-
-    const update: any = { [lane.statusField]: newStatus };
-    const { error } = await (supabase.from(lane.table) as any).update(update).eq('id', draggableId);
-    if (error) {
-      setCards((prev) => prev.map((c) => c.id === draggableId ? { ...c, status: oldStatus } : c));
-      toast.error('Failed to move card');
+    const decision = evaluateMove(lane, oldStatus, newStatus);
+    if (decision.critical) {
+      setPendingMove({ card, from: oldStatus, to: newStatus, backward: decision.backward });
       return;
     }
 
-    await logAction({
-      action: 'kanban_move',
-      target_type: lane.table,
-      target_id: draggableId,
-      target_name: card.patient_name || draggableId,
-      user_id: user?.id || '',
-      user_name: user?.email || '',
-      old_value: oldStatus,
-      new_value: newStatus,
-      details: `${lane.label} kanban moved ${oldStatus} → ${newStatus}`,
-    });
-
-    toast.success(`Moved to ${lane.columns.find((c) => c.id === newStatus)?.title || newStatus}`);
+    try { await performMove(card, oldStatus, newStatus); } catch { /* handled */ }
   };
 
   if (!canView) {
