@@ -19,7 +19,9 @@ export type StateChangeEntity =
   | 'inventory_item'
   | 'asset'
   | 'treatment_plan'
-  | 'case_request';
+  | 'case_request'
+  | 'clinical_finding'
+  | 'phase';
 
 export interface LogStateChangeInput {
   entity_type: StateChangeEntity;
