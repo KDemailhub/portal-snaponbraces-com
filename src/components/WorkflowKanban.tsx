@@ -26,6 +26,9 @@ import { WorkflowLane } from '@/lib/workflow-lanes';
 import KanbanTransferPopover from '@/components/kanban/KanbanTransferPopover';
 import CardHistoryDrawer from '@/components/kanban/CardHistoryDrawer';
 import { EntityKind } from '@/lib/kanban-transfer';
+import { evaluateMove } from '@/lib/critical-transitions';
+import { logStateChange, StateChangeEntity } from '@/lib/state-change';
+import ReasonDialog from '@/components/ReasonDialog';
 
 interface Card {
   id: string;
