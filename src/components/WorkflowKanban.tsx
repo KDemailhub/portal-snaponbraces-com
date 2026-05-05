@@ -322,7 +322,19 @@ export default function WorkflowKanban({ lane, search }: Props) {
                           >
                             <CardContent className="p-3 space-y-2">
                               <div className="flex items-center justify-between gap-1">
-                                <h4 className="font-bold text-sm truncate">{c.patient_name}</h4>
+                                <div className="flex items-center gap-1 min-w-0 flex-1">
+                                  {c.patient_id ? (
+                                    <RelationalChip
+                                      type="patient"
+                                      id={c.patient_id}
+                                      label={c.patient_name || '—'}
+                                      variant="secondary"
+                                      className="font-bold text-xs max-w-full"
+                                    />
+                                  ) : (
+                                    <h4 className="font-bold text-sm truncate">{c.patient_name}</h4>
+                                  )}
+                                </div>
                                 <div className="flex items-center gap-1 shrink-0">
                                   {c.display_id && (
                                     <Badge variant="outline" className="text-[9px] uppercase">{c.display_id}</Badge>
