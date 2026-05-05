@@ -166,7 +166,9 @@ export default function TabBar() {
   }, [activeId, tabs.length]);
 
   // Publish --tabbar-h so FloatingDock + Layout can clear the strip.
-  const visible = !isPatient && isTabbableRoute(location.pathname) && tabs.length > 0;
+  // Bar is now always visible on tabbable routes (even with 0 tabs) so users
+  // can always pin the current page from anywhere.
+  const visible = !isPatient && isTabbableRoute(location.pathname);
   useEffect(() => {
     const root = document.documentElement;
     if (visible) root.style.setProperty('--tabbar-h', '40px');
@@ -177,7 +179,11 @@ export default function TabBar() {
   // Hide on patient role and on non-tabbable routes
   if (isPatient) return null;
   if (!isTabbableRoute(location.pathname)) return null;
-  if (tabs.length === 0) return null;
+
+  const currentRouteHasTab = tabs.some((t) => t.id === activeId);
+  const handlePinCurrent = () => {
+    if (!currentRouteHasTab) upsertTab(route);
+  };
 
   const handleClose = (e: React.MouseEvent, tabId: string) => {
     e.stopPropagation();
@@ -199,17 +205,21 @@ export default function TabBar() {
     <div
       data-tabbar-root
       style={{ ['--tabbar-h' as any]: '40px' }}
-      className="border-t border-border/50 bg-card/95 backdrop-blur-md shadow-[0_-2px_8px_-4px_rgba(0,0,0,0.1)] fixed left-0 right-0 md:right-[76px] z-40 bottom-14 md:bottom-0 pb-[env(safe-area-inset-bottom)] md:pb-0"
+      className="border-t border-border/50 bg-card/95 backdrop-blur-md shadow-[0_-2px_8px_-4px_rgba(0,0,0,0.1)] fixed left-0 right-0 md:left-64 md:right-0 z-40 bottom-14 md:bottom-0 pb-[env(safe-area-inset-bottom)] md:pb-0"
     >
       <div className="container mx-auto px-1 sm:px-4 relative">
         <div className="flex items-stretch">
           <div
             ref={stripRef}
-            className="flex-1 flex items-center gap-1 overflow-x-auto scrollbar-thin py-1 pr-[88px] [scrollbar-width:thin] [-ms-overflow-style:none] [&::-webkit-scrollbar]:h-1"
+            className="flex-1 flex items-center gap-1 overflow-x-auto scrollbar-thin py-1 pr-[120px] [scrollbar-width:thin] [-ms-overflow-style:none] [&::-webkit-scrollbar]:h-1"
             style={{ scrollbarWidth: 'thin' }}
           >
-          {tabs
-            .slice()
+            {tabs.length === 0 && (
+              <span className="text-[11px] text-muted-foreground italic px-2">
+                No pinned tabs — use <kbd className="px-1 rounded bg-muted text-foreground">+</kbd> to pin this page
+              </span>
+            )}
+            {tabs
             .sort((a, b) => a.visitedAt - b.visitedAt)
             .map((tab) => {
               const Icon = ICONS[tab.kind] || FileText;
@@ -330,7 +340,21 @@ export default function TabBar() {
               </SheetContent>
             </Sheet>
 
-            {/* "+" — always reachable */}
+            {/* Pin current page — only when not already a tab */}
+            {!currentRouteHasTab && (
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-7 w-7 shrink-0"
+                title="Pin this page as a tab"
+                aria-label="Pin this page"
+                onClick={handlePinCurrent}
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </Button>
+            )}
+
+            {/* Quick Nav — open new tab via search */}
             <Button
               variant="default"
               size="icon"
