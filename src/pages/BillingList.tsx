@@ -21,6 +21,7 @@ import { Separator } from '@/components/ui/separator';
 import { format } from 'date-fns';
 import { Search, CreditCard, ArrowUpDown, Plus, TrendingUp, CheckCircle, Clock, AlertCircle, BookOpen, Trash2, LayoutGrid, List } from 'lucide-react';
 import { useRelationalNav } from '@/hooks/useRelationalNav';
+import { RelationalChip } from '@/components/RelationalChip';
 import { ExportMenu } from '@/components/ExportMenu';
 
 type SortOption = 'date_desc' | 'date_asc' | 'amount_asc' | 'amount_desc' | 'name_az' | 'name_za';
@@ -366,6 +367,16 @@ export default function BillingList() {
                       {inv.invoice_number && <span className="text-[10px] font-mono text-muted-foreground">{inv.invoice_number}</span>}
                       <Badge className={`text-[10px] ${statusColor(inv.status)}`}>{inv.status.replace('_', ' ')}</Badge>
                       {(inv.balance_due || 0) < 0 && <Badge className="text-[10px] bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400">Credit</Badge>}
+                      {inv.patient_id && (
+                        <div onClick={e => e.stopPropagation()}>
+                          <RelationalChip type="patient" id={inv.patient_id} label={inv.patient_name} />
+                        </div>
+                      )}
+                      {inv.case_request_id && (
+                        <div onClick={e => e.stopPropagation()}>
+                          <RelationalChip type="case" id={inv.case_request_id} label="Source case" />
+                        </div>
+                      )}
                     </div>
                     <div className="text-xs text-muted-foreground mt-0.5">
                       {formatINR(inv.amount_usd)} • {formatDate(inv.created_at)}
@@ -376,8 +387,8 @@ export default function BillingList() {
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
                     {inv.patient_id && (
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); openPreview('patient', inv.patient_id!); }} title="Patient preview">
-                        <span className="text-[10px]">👤</span>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); openPreview('patient', inv.patient_id!); }} title="Quick patient preview">
+                        <span className="text-[10px]">👁</span>
                       </Button>
                     )}
                     <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); setLedgerPatient({ name: inv.patient_name, id: inv.patient_id || '' }); }} title="View ledger">
