@@ -219,7 +219,7 @@ export default function TabBar() {
                 No pinned tabs — use <kbd className="px-1 rounded bg-muted text-foreground">+</kbd> to pin this page
               </span>
             )}
-            .slice()
+            {tabs
             .sort((a, b) => a.visitedAt - b.visitedAt)
             .map((tab) => {
               const Icon = ICONS[tab.kind] || FileText;
