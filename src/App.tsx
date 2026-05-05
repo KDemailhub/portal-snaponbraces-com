@@ -24,12 +24,12 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import SessionGuard from "@/components/SessionGuard";
 import Layout from "@/components/Layout";
 import Index from "./pages/Index";
-const RoleHome = lazy(() => import("./pages/RoleHome"));
 import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
 import { lazy, Suspense } from "react";
 
 // Lazy-loaded pages for code splitting
+const RoleHome = lazy(() => import("./pages/RoleHome"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const Unsubscribe = lazy(() => import("./pages/Unsubscribe"));
 const EmailUnsubscribe = lazy(() => import("./pages/EmailUnsubscribe"));
