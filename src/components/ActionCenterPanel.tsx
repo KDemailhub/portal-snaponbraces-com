@@ -186,8 +186,22 @@ export default function ActionCenterPanel() {
         <div className="flex-1 min-w-0">
           <div className="text-sm font-medium truncate">{it.title}</div>
           {it.subtitle && <div className="text-xs text-muted-foreground truncate">{it.subtitle}</div>}
-          <div className="text-[10px] text-muted-foreground mt-0.5">
-            {new Date(it.createdAt).toLocaleString('en-GB')}
+          <div className="flex flex-wrap items-center gap-1 mt-1">
+            {it.patientId && (
+              <RelationalChip type="patient" id={it.patientId} label="Project" variant="outline" className="text-[10px] h-5" />
+            )}
+            {ENTITY_CHIP_MAP[it.entityType] && (
+              <RelationalChip
+                type={ENTITY_CHIP_MAP[it.entityType]}
+                id={it.entityId}
+                label={it.entityType.replace('_', ' ')}
+                variant="outline"
+                className="text-[10px] h-5"
+              />
+            )}
+            <span className="text-[10px] text-muted-foreground ml-auto">
+              {new Date(it.createdAt).toLocaleString('en-GB')}
+            </span>
           </div>
         </div>
         <div className="flex items-center gap-1 shrink-0">
