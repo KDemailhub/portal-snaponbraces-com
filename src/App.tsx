@@ -29,6 +29,7 @@ import NotFound from "./pages/NotFound";
 import { lazy, Suspense } from "react";
 
 // Lazy-loaded pages for code splitting
+const RoleHome = lazy(() => import("./pages/RoleHome"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const Unsubscribe = lazy(() => import("./pages/Unsubscribe"));
 const EmailUnsubscribe = lazy(() => import("./pages/EmailUnsubscribe"));
@@ -177,6 +178,7 @@ const App = () => (
                     <Route path="/snap/:token" element={<SnapCapture />} />
                     <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
                       <Route index element={<Index />} />
+                      <Route path="home" element={<ProtectedRoute><RoleHome /></ProtectedRoute>} />
                       <Route path="patient/:id" element={
                         <ProtectedRoute allowedRoles={['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'receptionist', 'production', 'designer', 'dispatch', 'accounts', 'lab', 'clinic', 'user']}>
                           <PatientDetail />

@@ -260,6 +260,18 @@ export default function Billing() {
         }
         const { data: phasesData } = await supabase.from('phases').select('id, phase_name').eq('patient_id', prefillPatientId).eq('is_deleted', false).order('phase_order');
         setPatientPhases(phasesData || []);
+        // Pull plans early so the Plan chip can resolve from ?planId=
+        const phaseIds = (phasesData || []).map(d => d.id);
+        if (phaseIds.length > 0) {
+          const { data: plansData } = await supabase.from('treatment_plans').select('id, plan_name, phase_id, case_request_id').in('phase_id', phaseIds);
+          setPatientPlans((plansData || []) as any);
+          // If a planId was passed but no phaseId, infer the phase from the plan.
+          const planIdParam = searchParams.get('planId');
+          if (!prefillPhaseId && planIdParam) {
+            const planRow = (plansData || []).find(p => p.id === planIdParam);
+            if (planRow?.phase_id) setPhaseId(planRow.phase_id);
+          }
+        }
         const planOptionId = searchParams.get('planOptionId');
         if (!prefillPhaseId && planOptionId) {
           const { data: option } = await supabase.from('treatment_plan_options').select('id').eq('id', planOptionId).maybeSingle();
@@ -716,6 +728,15 @@ export default function Billing() {
                 📁 {patientPhases.find(p => p.id === phaseId)?.phase_name || 'Phase'}
               </Badge>
             )}
+            {(() => {
+              const planIdParam = searchParams.get('planId');
+              const planForChip = patientPlans.find(p => p.id === planIdParam);
+              return planForChip ? (
+                <Badge variant="outline" className="text-[10px] cursor-pointer hover:bg-accent" onClick={() => openPreview('plan', planForChip.id)}>
+                  📄 {planForChip.plan_name}
+                </Badge>
+              ) : null;
+            })()}
             {primaryUserId && (
               <Badge variant="secondary" className="text-[10px]">
                 👤 {allProfiles.find(p => p.user_id === primaryUserId)?.display_name || 'User'}

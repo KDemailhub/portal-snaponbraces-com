@@ -58,6 +58,7 @@ import { IPRData, ToothMovementData } from '@/lib/csv-parser';
 import { AssigneeOption, formatAssigneeLabel, loadAssignableProfiles } from '@/lib/assignee-options';
 import { recordRecentView } from '@/hooks/useRecentlyViewed';
 import ProductionStatusStrip from '@/components/ProductionStatusStrip';
+import CreateInvoiceFromPlanButton from '@/components/billing/CreateInvoiceFromPlanButton';
 const LifecycleTimeline = lazy(() => import('@/components/LifecycleTimeline'));
 
 interface Phase {
@@ -1149,7 +1150,16 @@ export default function PatientDetail() {
                                       <Factory className="w-3 h-3 mr-1" /> Send to production
                                     </Button>
                                   )}
-                                  {isAdmin && <Button variant="outline" size="sm" onClick={() => navigate(`/plan/${plan.id}`)}><Edit className="w-3 h-3 mr-1" /> Edit</Button>}
+                                   {isAdmin && patient && (
+                                     <CreateInvoiceFromPlanButton
+                                       patientId={patient.id}
+                                       patientName={patientName}
+                                       phaseId={activePhase?.id ?? null}
+                                       planId={plan.id}
+                                       label="Invoice"
+                                     />
+                                   )}
+                                   {isAdmin && <Button variant="outline" size="sm" onClick={() => navigate(`/plan/${plan.id}`)}><Edit className="w-3 h-3 mr-1" /> Edit</Button>}
                                   {plan.share_token && plan.status === 'published' &&
                             <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => copyShareLink(plan.share_token!, 'plan')}><Copy className="w-3 h-3" /></Button>
                             }
@@ -1636,11 +1646,17 @@ export default function PatientDetail() {
           <TabsContent value="billing" className="space-y-6">
             <div className="flex items-center justify-between mb-2">
               <h2 className="text-lg font-bold">Billing</h2>
-              {isAdmin && patient &&
-              <Button size="sm" onClick={() => navigate(`/billing/new?patientId=${patient.id}&patientName=${encodeURIComponent(patientName)}${activePhaseId ? `&phaseId=${activePhaseId}` : ''}`)}>
-                  <Plus className="w-3 h-3 mr-1" /> Bill This Case
-                </Button>
-              }
+              {isAdmin && patient && (
+                <CreateInvoiceFromPlanButton
+                  patientId={patient.id}
+                  patientName={patientName}
+                  phaseId={activePhaseId ?? null}
+                  variant="default"
+                  className=""
+                  label="Bill This Case"
+                  hideIcon
+                />
+              )}
             </div>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <Card>
