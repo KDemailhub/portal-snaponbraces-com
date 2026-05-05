@@ -67,6 +67,7 @@ export const WidgetStack = forwardRef<HTMLDivElement, Props>(function WidgetStac
 
   return (
     <div
+      ref={ref}
       className={cn(
         'fixed z-40 pointer-events-none',
         mobile
