@@ -27,6 +27,8 @@ import { WORKFLOW_LANES, getLane } from '@/lib/workflow-lanes';
 import { usePermissions } from '@/hooks/usePermissions';
 import KanbanTransferPopover from '@/components/kanban/KanbanTransferPopover';
 import CardHistoryDrawer from '@/components/kanban/CardHistoryDrawer';
+import LedgerBoardToggle from '@/components/kanban/LedgerBoardToggle';
+import KanbanHelpPopover from '@/components/kanban/KanbanHelpPopover';
 import type { EntityKind } from '@/lib/kanban-transfer';
 
 const PLAN_COLUMNS = [
