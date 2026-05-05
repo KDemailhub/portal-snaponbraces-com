@@ -59,6 +59,8 @@ import { AssigneeOption, formatAssigneeLabel, loadAssignableProfiles } from '@/l
 import { recordRecentView } from '@/hooks/useRecentlyViewed';
 import ProductionStatusStrip from '@/components/ProductionStatusStrip';
 const LifecycleTimeline = lazy(() => import('@/components/LifecycleTimeline'));
+const ProductionJobsTab = lazy(() => import('@/pages/patient/tabs/ProductionJobsTab'));
+const PatientAppointmentsTab = lazy(() => import('@/pages/patient/tabs/PatientAppointmentsTab'));
 
 interface Phase {
   id: string;
