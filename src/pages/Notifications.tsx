@@ -11,6 +11,20 @@ import { Bell, FilePlus, RefreshCw, MessageSquare, AtSign, Receipt, AlertCircle,
 import { formatDistanceToNow } from 'date-fns';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
+import { RelationalChip } from '@/components/RelationalChip';
+import type { EntityType } from '@/hooks/useRelationalNav';
+
+function deriveEntity(link: string): { type: EntityType; id: string } | null {
+  if (!link) return null;
+  const m = link.match(/^\/patient\/([^/?#]+)/); if (m) return { type: 'patient', id: m[1] };
+  const inv = link.match(/[?&]invoice=([^&#]+)/) || link.match(/^\/billing\/([^/?#]+)/);
+  if (inv) return { type: 'invoice', id: inv[1] };
+  const plan = link.match(/^\/plan\/([^/?#]+)/); if (plan) return { type: 'plan', id: plan[1] };
+  const job = link.match(/^\/production\/job\/([^/?#]+)/); if (job) return { type: 'production_job', id: job[1] };
+  const cs = link.match(/[?&]case=([^&#]+)/); if (cs) return { type: 'case', id: cs[1] };
+  const wo = link.match(/^\/workorder\/([^/?#]+)/); if (wo) return { type: 'workorder', id: wo[1] };
+  return null;
+}
 
 interface Notification {
   id: string;
@@ -107,7 +121,9 @@ export default function Notifications() {
           </div>
         ) : (
           <div className="space-y-2">
-            {filtered.map(n => (
+            {filtered.map(n => {
+              const ent = deriveEntity(n.link);
+              return (
               <Card
                 key={n.id}
                 className={`cursor-pointer hover:shadow-md transition-all ${!n.is_read ? 'border-primary/30 bg-primary/5' : ''}`}
@@ -118,14 +134,22 @@ export default function Notifications() {
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium">{n.title}</p>
                     <p className="text-xs text-muted-foreground line-clamp-2">{n.body}</p>
-                    <p className="text-[10px] text-muted-foreground mt-1">
-                      {formatDistanceToNow(new Date(n.created_at), { addSuffix: true })}
-                    </p>
+                    <div className="flex items-center gap-2 mt-1 flex-wrap">
+                      <p className="text-[10px] text-muted-foreground">
+                        {formatDistanceToNow(new Date(n.created_at), { addSuffix: true })}
+                      </p>
+                      {ent && (
+                        <div onClick={e => e.stopPropagation()}>
+                          <RelationalChip type={ent.type} id={ent.id} label={ent.type} />
+                        </div>
+                      )}
+                    </div>
                   </div>
                   {!n.is_read && <div className="w-2 h-2 rounded-full bg-primary shrink-0 mt-1.5" />}
                 </CardContent>
               </Card>
-            ))}
+              );
+            })}
           </div>
         )}
       </main>

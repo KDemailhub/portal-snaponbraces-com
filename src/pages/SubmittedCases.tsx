@@ -9,6 +9,7 @@ import { useRole } from '@/hooks/useRole';
 import { useUserScope } from '@/hooks/useUserScope';
 import { supabase } from '@/integrations/supabase/client';
 import { useRelationalNav } from '@/hooks/useRelationalNav';
+import { RelationalChip } from '@/components/RelationalChip';
 import Header from '@/components/Header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -256,9 +257,9 @@ export default function SubmittedCases() {
                       {c.attachments && c.attachments.length > 0 && ` • ${c.attachments.length} files`}
                     </div>
                     {(c as any).patient_id && (
-                      <Badge variant="outline" className="text-[10px] mt-1 cursor-pointer hover:bg-accent" onClick={(e) => { e.stopPropagation(); openPreview('patient', (c as any).patient_id); }}>
-                        👤 Linked Project
-                      </Badge>
+                      <div className="mt-1">
+                        <RelationalChip type="patient" id={(c as any).patient_id} label={c.patient_name} />
+                      </div>
                     )}
                   </div>
                   <div className="flex items-center gap-1">
@@ -343,9 +344,9 @@ export default function SubmittedCases() {
                       </>
                     )}
                     {(c as any).patient_id && (
-                      <Badge variant="outline" className="text-[10px] cursor-pointer hover:bg-accent" onClick={e => { e.stopPropagation(); navigate(`/patient/${(c as any).patient_id}`); }}>
-                        👤 Linked
-                      </Badge>
+                      <div onClick={e => e.stopPropagation()}>
+                        <RelationalChip type="patient" id={(c as any).patient_id} label={c.patient_name} />
+                      </div>
                     )}
                   </div>
                 </CardContent>
