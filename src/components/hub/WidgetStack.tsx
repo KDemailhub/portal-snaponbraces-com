@@ -40,10 +40,7 @@ interface Props {
 
 const isMobile = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches;
 
-export const WidgetStack = forwardRef<HTMLDivElement, Props>(function WidgetStack(
-  { cards, onClose, onTogglePin, onFocus, maxDesktop = 3 },
-  ref,
-) {
+export function WidgetStack({ cards, onClose, onTogglePin, onFocus, maxDesktop = 3 }: Props) {
   const navigate = useNavigate();
   const [mobile, setMobile] = useState(isMobile());
   const [activeIdx, setActiveIdx] = useState(0);
