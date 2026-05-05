@@ -82,7 +82,7 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
               <Brain className="h-4 w-4 text-primary" /> Knowledge Engine
             </Button>
           )}
-          {(isAdmin || isCoordinator || isCustomerAgent || isSales) && (
+          {gate(isAdmin || isCoordinator || isCustomerAgent || isSales, 'kanban') && (
             <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/kanban')}>
               <Columns3 className="h-4 w-4 text-primary" /> Kanban Board
             </Button>
