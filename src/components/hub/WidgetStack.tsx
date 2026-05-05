@@ -11,7 +11,7 @@
  * - X: closes one card.
  * - Each card runs in its own ErrorBoundary so a broken widget can't kill the hub.
  */
-import { Suspense, useCallback, useEffect, useState, forwardRef } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { X, ExternalLink, Pin, PinOff, Layers } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
