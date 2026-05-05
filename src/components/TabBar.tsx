@@ -340,7 +340,21 @@ export default function TabBar() {
               </SheetContent>
             </Sheet>
 
-            {/* "+" — always reachable */}
+            {/* Pin current page — only when not already a tab */}
+            {!currentRouteHasTab && (
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-7 w-7 shrink-0"
+                title="Pin this page as a tab"
+                aria-label="Pin this page"
+                onClick={handlePinCurrent}
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </Button>
+            )}
+
+            {/* Quick Nav — open new tab via search */}
             <Button
               variant="default"
               size="icon"
