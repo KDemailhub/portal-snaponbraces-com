@@ -205,16 +205,20 @@ export default function TabBar() {
     <div
       data-tabbar-root
       style={{ ['--tabbar-h' as any]: '40px' }}
-      className="border-t border-border/50 bg-card/95 backdrop-blur-md shadow-[0_-2px_8px_-4px_rgba(0,0,0,0.1)] fixed left-0 right-0 md:right-[76px] z-40 bottom-14 md:bottom-0 pb-[env(safe-area-inset-bottom)] md:pb-0"
+      className="border-t border-border/50 bg-card/95 backdrop-blur-md shadow-[0_-2px_8px_-4px_rgba(0,0,0,0.1)] fixed left-0 right-0 md:left-64 md:right-0 z-40 bottom-14 md:bottom-0 pb-[env(safe-area-inset-bottom)] md:pb-0"
     >
       <div className="container mx-auto px-1 sm:px-4 relative">
         <div className="flex items-stretch">
           <div
             ref={stripRef}
-            className="flex-1 flex items-center gap-1 overflow-x-auto scrollbar-thin py-1 pr-[88px] [scrollbar-width:thin] [-ms-overflow-style:none] [&::-webkit-scrollbar]:h-1"
+            className="flex-1 flex items-center gap-1 overflow-x-auto scrollbar-thin py-1 pr-[120px] [scrollbar-width:thin] [-ms-overflow-style:none] [&::-webkit-scrollbar]:h-1"
             style={{ scrollbarWidth: 'thin' }}
           >
-          {tabs
+            {tabs.length === 0 && (
+              <span className="text-[11px] text-muted-foreground italic px-2">
+                No pinned tabs — use <kbd className="px-1 rounded bg-muted text-foreground">+</kbd> to pin this page
+              </span>
+            )}
             .slice()
             .sort((a, b) => a.visitedAt - b.visitedAt)
             .map((tab) => {
