@@ -11,7 +11,7 @@ import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useRole } from '@/hooks/useRole';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
-import EditHistoryPopover from './EditHistoryPopover';
+import EditHistoryPopover from '../EditHistoryPopover';
 import ConsentFormEditor from './ConsentFormEditor';
 import { sendNotification } from '@/lib/notifications';
 import type { Finding } from './ClinicalFindingsPanel';
