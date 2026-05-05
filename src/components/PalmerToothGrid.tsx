@@ -315,7 +315,7 @@ const PalmerToothGrid: React.FC<PalmerToothGridProps> = ({
 
       {useQuadrants ? (
         <>
-          <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-2 gap-1.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
             {renderQuadrantCard('q1', 'Upper R · Q1', Q1)}
             {renderQuadrantCard('q2', 'Upper L · Q2', Q2)}
             {renderQuadrantCard('q4', 'Lower R · Q4', Q4)}
@@ -324,7 +324,7 @@ const PalmerToothGrid: React.FC<PalmerToothGridProps> = ({
           {showDeciduous && (
             <>
               <p className="text-[9px] text-muted-foreground text-center font-medium mt-2">DECIDUOUS</p>
-              <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                 {renderQuadrantCard('q5', 'Upper R · Q5', Q5)}
                 {renderQuadrantCard('q6', 'Upper L · Q6', Q6)}
                 {renderQuadrantCard('q8', 'Lower R · Q8', Q8)}
