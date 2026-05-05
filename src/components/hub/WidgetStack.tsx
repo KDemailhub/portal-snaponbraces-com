@@ -166,4 +166,4 @@ export const WidgetStack = forwardRef<HTMLDivElement, Props>(function WidgetStac
       )}
     </div>
   );
-}
+});
