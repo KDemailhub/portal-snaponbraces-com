@@ -26,6 +26,7 @@ import { WorkflowLane } from '@/lib/workflow-lanes';
 import KanbanTransferPopover from '@/components/kanban/KanbanTransferPopover';
 import CardHistoryDrawer from '@/components/kanban/CardHistoryDrawer';
 import { EntityKind } from '@/lib/kanban-transfer';
+import RelationalChip from '@/components/RelationalChip';
 import { evaluateMove, CRITICAL_DESTS } from '@/lib/critical-transitions';
 import { logStateChange, StateChangeEntity } from '@/lib/state-change';
 import ReasonDialog from '@/components/ReasonDialog';
@@ -321,7 +322,19 @@ export default function WorkflowKanban({ lane, search }: Props) {
                           >
                             <CardContent className="p-3 space-y-2">
                               <div className="flex items-center justify-between gap-1">
-                                <h4 className="font-bold text-sm truncate">{c.patient_name}</h4>
+                                <div className="flex items-center gap-1 min-w-0 flex-1">
+                                  {c.patient_id ? (
+                                    <RelationalChip
+                                      type="patient"
+                                      id={c.patient_id}
+                                      label={c.patient_name || '—'}
+                                      variant="secondary"
+                                      className="font-bold text-xs max-w-full"
+                                    />
+                                  ) : (
+                                    <h4 className="font-bold text-sm truncate">{c.patient_name}</h4>
+                                  )}
+                                </div>
                                 <div className="flex items-center gap-1 shrink-0">
                                   {c.display_id && (
                                     <Badge variant="outline" className="text-[9px] uppercase">{c.display_id}</Badge>
