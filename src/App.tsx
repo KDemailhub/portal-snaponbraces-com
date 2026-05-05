@@ -24,6 +24,7 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import SessionGuard from "@/components/SessionGuard";
 import Layout from "@/components/Layout";
 import Index from "./pages/Index";
+const RoleHome = lazy(() => import("./pages/RoleHome"));
 import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
 import { lazy, Suspense } from "react";
