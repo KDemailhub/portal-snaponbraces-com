@@ -1699,12 +1699,16 @@ export default function PatientDetail() {
 
           {/* ===== TAB: PRODUCTION ===== */}
           <TabsContent value="production" className="space-y-6">
-            <ProductionJobsTab patientId={id!} navigate={navigate} />
+            <Suspense fallback={<Skeleton className="h-32 w-full" />}>
+              <ProductionJobsTab patientId={id!} navigate={navigate} />
+            </Suspense>
           </TabsContent>
 
           {/* ===== TAB: PATIENT APPOINTMENTS (Doctor) ===== */}
           <TabsContent value="appointments" className="space-y-6">
-            <PatientAppointmentsTab patientId={id!} userId={user?.id || ''} profiles={profiles} navigate={navigate} />
+            <Suspense fallback={<Skeleton className="h-32 w-full" />}>
+              <PatientAppointmentsTab patientId={id!} userId={user?.id || ''} profiles={profiles} navigate={navigate} />
+            </Suspense>
           </TabsContent>
 
           {/* ===== TAB: ALIGNERS ===== */}
