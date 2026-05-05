@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { ArrowLeft, Plus, Trash2, Edit, ChevronDown, Search, Save, X, Building2, User, Phone, Mail, MapPin, Users, KeyRound, Loader2, FolderOpen, Archive, Bell, SlidersHorizontal, Image as ImageIcon, FileDown, Wrench, Activity } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, Edit, ChevronDown, Search, Save, X, Building2, User, Phone, Mail, MapPin, Users, KeyRound, Loader2, FolderOpen, Archive, Bell, SlidersHorizontal, Image as ImageIcon, FileDown, Wrench, Activity, HeartPulse, ShieldCheck, BarChart3 } from 'lucide-react';
 import { toast } from 'sonner';
 import { logAction } from '@/lib/audit';
 import SnaponLogo from '@/components/SnaponLogo';
