@@ -185,7 +185,7 @@ export default function ExpensesList() {
           <CardContent className="p-4 flex items-center justify-between">
             <div>
               <p className="text-xs text-muted-foreground uppercase tracking-wider">Total Expenses</p>
-              <p className="text-2xl font-bold">₹{totalAmount.toLocaleString()}</p>
+              <p className="text-2xl font-bold">{formatINR(totalAmount)}</p>
             </div>
             <Badge variant="outline">{filtered.length} records</Badge>
           </CardContent>
@@ -320,7 +320,7 @@ export default function ExpensesList() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="font-bold text-sm">₹{exp.amount.toLocaleString()}</span>
+                    <span className="font-bold text-sm">{formatINR(exp.amount)}</span>
                     {isAdmin && (
                       <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleDelete(exp.id)}>
                         <Trash2 className="w-3.5 h-3.5" />

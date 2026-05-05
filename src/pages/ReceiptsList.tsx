@@ -92,7 +92,7 @@ export default function ReceiptsList() {
           <CardContent className="p-4 flex items-center justify-between">
             <div>
               <p className="text-xs text-muted-foreground uppercase tracking-wider">Total Collected</p>
-              <p className="text-2xl font-bold">₹{totalAmount.toLocaleString()}</p>
+              <p className="text-2xl font-bold">{formatINR(totalAmount)}</p>
             </div>
             <Badge variant="outline">{filtered.length} receipts</Badge>
           </CardContent>
@@ -150,7 +150,7 @@ export default function ReceiptsList() {
                       )}
                     </div>
                   </div>
-                  <span className="font-bold text-sm text-success shrink-0">₹{rec.amount.toLocaleString()}</span>
+                  <span className="font-bold text-sm text-success shrink-0">{formatINR(rec.amount)}</span>
                 </CardContent>
               </Card>
             ))}
