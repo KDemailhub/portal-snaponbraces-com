@@ -166,7 +166,9 @@ export default function TabBar() {
   }, [activeId, tabs.length]);
 
   // Publish --tabbar-h so FloatingDock + Layout can clear the strip.
-  const visible = !isPatient && isTabbableRoute(location.pathname) && tabs.length > 0;
+  // Bar is now always visible on tabbable routes (even with 0 tabs) so users
+  // can always pin the current page from anywhere.
+  const visible = !isPatient && isTabbableRoute(location.pathname);
   useEffect(() => {
     const root = document.documentElement;
     if (visible) root.style.setProperty('--tabbar-h', '40px');
@@ -177,7 +179,11 @@ export default function TabBar() {
   // Hide on patient role and on non-tabbable routes
   if (isPatient) return null;
   if (!isTabbableRoute(location.pathname)) return null;
-  if (tabs.length === 0) return null;
+
+  const currentRouteHasTab = tabs.some((t) => t.id === activeId);
+  const handlePinCurrent = () => {
+    if (!currentRouteHasTab) upsertTab(route);
+  };
 
   const handleClose = (e: React.MouseEvent, tabId: string) => {
     e.stopPropagation();
