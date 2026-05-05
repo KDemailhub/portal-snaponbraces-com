@@ -12,6 +12,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { formatDateTime } from '@/lib/utils';
 import { History, User, Tag, Activity, Archive, Search, ChevronRight, Shield, AlertTriangle } from 'lucide-react';
+import { RelationalChip } from '@/components/RelationalChip';
+import type { EntityType } from '@/hooks/useRelationalNav';
+
+const TARGET_TO_ENTITY: Record<string, EntityType> = {
+  invoice: 'invoice',
+  patient: 'patient',
+  treatment_plan: 'plan',
+  case_request: 'case',
+  production_job: 'production_job',
+};
 import { ExportMenu } from '@/components/ExportMenu';
 import { AuditLog } from '@/types';
 
@@ -107,6 +117,14 @@ export default function AuditLogs() {
           </div>
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Tag className="w-3 h-3" /> Target: <span className="text-foreground font-medium">{log.target_name}</span>
+            {TARGET_TO_ENTITY[log.target_type] && log.target_id && (
+              <RelationalChip
+                type={TARGET_TO_ENTITY[log.target_type]}
+                id={log.target_id}
+                label={log.target_name || log.target_type}
+                className="ml-1"
+              />
+            )}
           </div>
         </div>
         <div className="mt-2 text-xs bg-background/50 p-2 rounded border border-border/30">
