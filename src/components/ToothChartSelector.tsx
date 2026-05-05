@@ -18,7 +18,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Trash2, Plus, ChevronDown, Stethoscope, FileText, ClipboardList, FilePlus } from 'lucide-react';
-import PalmerToothPicker from './clinical/PalmerToothPicker';
+import PalmerToothPicker from './PalmerToothPicker';
 
 export interface ToothSelection {
   id: string;
