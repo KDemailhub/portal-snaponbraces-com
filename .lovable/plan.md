@@ -59,9 +59,13 @@ E.2.3 SOAP fold → make `ClinicalNotes` a read-only projection over history+fin
 E.2.4 Case Pathway interactivity → `StageDetailDrawer` + ancestry hover popups + realtime.
 E.2.5 Kanban audit → add Invoices + Appointments boards to `WorkflowKanban`, register full transfer-target map in `kanban-transfer.ts`, verify history drawer on every kind.
 F  Global voice (route from FAB → proposal sheet using current section as `target`).
-G  Patient Companion + revoke + PIN.
-H  Calendar share / public booking.
-I  Realtime + RLS audit + viewport QA.
+G  Patient Companion + revoke + PIN. ✅
+H  Calendar share / public booking. ✅
+I  Realtime + RLS audit + viewport QA. ✅
+   - Realtime publication covers patients, appointments, journeys, journey_steps, entity_links, phases, treatment_plans, invoices, notifications, production_jobs, signed_consents, patient_portal_actions, case_requests, assets, quick_captures, device_lots, vendor_orders, plus existing clinical_findings/notes/procedure_records/tasks.
+   - REPLICA IDENTITY FULL applied to all of the above so UPDATE payloads carry full row state for client diffing.
+   - RLS verified ON for every patient-scoped + new portal/booking table; helper `can_access_patient(_user_id,_patient_id)` is the single gate. Public surfaces (PIN gate, public booking) go through SECURITY DEFINER RPCs that revoke direct table access.
+   - 110 linter warnings are pre-existing SECURITY DEFINER notices on intentionally public-callable RPCs (share/PIN/booking/consent verify) — these are by design.
 
 ## Risk / dedup notes
 
