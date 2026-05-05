@@ -1,5 +1,9 @@
 import { useState, useEffect } from 'react';
 import { formatDate } from '@/lib/utils';
+import { formatINR } from '@/lib/format';
+import { EmptyState } from '@/components/ui/empty-state';
+import { ListSkeleton } from '@/components/ui/list-skeleton';
+
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
@@ -185,7 +189,7 @@ export default function ExpensesList() {
           <CardContent className="p-4 flex items-center justify-between">
             <div>
               <p className="text-xs text-muted-foreground uppercase tracking-wider">Total Expenses</p>
-              <p className="text-2xl font-bold">₹{totalAmount.toLocaleString()}</p>
+              <p className="text-2xl font-bold">{formatINR(totalAmount)}</p>
             </div>
             <Badge variant="outline">{filtered.length} records</Badge>
           </CardContent>
@@ -284,11 +288,8 @@ export default function ExpensesList() {
         </div>
 
         {/* List */}
-        {loading ? <p className="text-center py-10 text-muted-foreground">Loading...</p> : filtered.length === 0 ? (
-          <div className="text-center py-16">
-            <Receipt className="w-10 h-10 text-muted-foreground/30 mx-auto mb-3" />
-            <p className="text-muted-foreground">No expenses found</p>
-          </div>
+        {loading ? <ListSkeleton /> : filtered.length === 0 ? (
+          <EmptyState icon={Receipt} title="No expenses found" description="Add an expense to start tracking spend." />
         ) : (
           <div className="space-y-2">
             {filtered.map(exp => (
@@ -320,7 +321,7 @@ export default function ExpensesList() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="font-bold text-sm">₹{exp.amount.toLocaleString()}</span>
+                    <span className="font-bold text-sm">{formatINR(exp.amount)}</span>
                     {isAdmin && (
                       <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleDelete(exp.id)}>
                         <Trash2 className="w-3.5 h-3.5" />

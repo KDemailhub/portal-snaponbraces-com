@@ -1,5 +1,9 @@
 import { useState, useEffect, useMemo } from 'react';
 import { formatDate } from '@/lib/utils';
+import { formatINR } from '@/lib/format';
+import { EmptyState } from '@/components/ui/empty-state';
+import { ListSkeleton } from '@/components/ui/list-skeleton';
+
 import { toast } from 'sonner';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
@@ -227,7 +231,7 @@ export default function BillingList() {
               </div>
               <div>
                 <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Total Billed</p>
-                <p className="text-lg font-bold">₹{kpis.totalBilled.toLocaleString()}</p>
+                <p className="text-lg font-bold">{formatINR(kpis.totalBilled)}</p>
               </div>
             </CardContent>
           </Card>
@@ -238,7 +242,7 @@ export default function BillingList() {
               </div>
               <div>
                 <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Collected</p>
-                <p className="text-lg font-bold">₹{kpis.collected.toLocaleString()}</p>
+                <p className="text-lg font-bold">{formatINR(kpis.collected)}</p>
               </div>
             </CardContent>
           </Card>
@@ -249,7 +253,7 @@ export default function BillingList() {
               </div>
               <div>
                 <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Outstanding</p>
-                <p className="text-lg font-bold">₹{kpis.outstanding.toLocaleString()}</p>
+                <p className="text-lg font-bold">{formatINR(kpis.outstanding)}</p>
               </div>
             </CardContent>
           </Card>
@@ -349,11 +353,8 @@ export default function BillingList() {
         </div>
 
         {/* Invoice list */}
-        {loading ? <p className="text-center py-10 text-muted-foreground">Loading...</p> : filtered.length === 0 ? (
-          <div className="text-center py-16">
-            <CreditCard className="w-10 h-10 text-muted-foreground/30 mx-auto mb-3" />
-            <p className="text-muted-foreground">No invoices found</p>
-          </div>
+        {loading ? <ListSkeleton /> : filtered.length === 0 ? (
+          <EmptyState icon={CreditCard} title="No invoices found" description="Try adjusting your filters or create a new invoice." />
         ) : viewMode === 'list' ? (
           <div className="space-y-2">
             {filtered.map(inv => (
@@ -367,10 +368,10 @@ export default function BillingList() {
                       {(inv.balance_due || 0) < 0 && <Badge className="text-[10px] bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400">Credit</Badge>}
                     </div>
                     <div className="text-xs text-muted-foreground mt-0.5">
-                      ₹{inv.amount_usd.toLocaleString()} • {formatDate(inv.created_at)}
+                      {formatINR(inv.amount_usd)} • {formatDate(inv.created_at)}
                       {inv.due_date && ` • Due: ${formatDate(inv.due_date)}`}
-                      {inv.balance_due > 0 && <span className="text-destructive"> • Balance: ₹{inv.balance_due.toLocaleString()}</span>}
-                      {(inv.balance_due || 0) < 0 && <span className="text-blue-600"> • Credit: ₹{Math.abs(inv.balance_due).toLocaleString()}</span>}
+                      {inv.balance_due > 0 && <span className="text-destructive"> • Balance: {formatINR(inv.balance_due)}</span>}
+                      {(inv.balance_due || 0) < 0 && <span className="text-blue-600"> • Credit: {formatINR(Math.abs(inv.balance_due))}</span>}
                     </div>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
@@ -402,9 +403,9 @@ export default function BillingList() {
                     <Badge className={`text-[10px] ${statusColor(inv.status)}`}>{inv.status.replace('_', ' ')}</Badge>
                   </div>
                   {inv.invoice_number && <p className="text-[10px] font-mono text-muted-foreground">{inv.invoice_number}</p>}
-                  <p className="text-lg font-bold">₹{inv.amount_usd.toLocaleString()}</p>
+                  <p className="text-lg font-bold">{formatINR(inv.amount_usd)}</p>
                   <p className="text-[10px] text-muted-foreground">{formatDate(inv.created_at)}</p>
-                  {inv.balance_due > 0 && <p className="text-xs text-destructive">Balance: ₹{inv.balance_due.toLocaleString()}</p>}
+                  {inv.balance_due > 0 && <p className="text-xs text-destructive">Balance: {formatINR(inv.balance_due)}</p>}
                   <div className="flex items-center gap-1 pt-1" onClick={e => e.stopPropagation()}>
                     <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setLedgerPatient({ name: inv.patient_name, id: inv.patient_id || '' })} title="Ledger">
                       <BookOpen className="w-3 h-3" />
@@ -440,16 +441,16 @@ export default function BillingList() {
                       <p className="text-[10px] text-muted-foreground">{formatDate(i.created_at)}</p>
                     </div>
                     <div className="text-right">
-                      <p className="font-medium text-xs">₹{i.amount_usd.toLocaleString()}</p>
+                      <p className="font-medium text-xs">{formatINR(i.amount_usd)}</p>
                       <Badge className={`text-[9px] ${statusColor(i.status)}`}>{i.status}</Badge>
                     </div>
                   </div>
                 ))}
                 <Separator />
                 <div className="space-y-1 text-sm">
-                  <div className="flex justify-between"><span className="text-muted-foreground">Total Billed</span><span className="font-medium">₹{ledgerInvoices.reduce((s, i) => s + i.amount_usd, 0).toLocaleString()}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">Total Paid</span><span className="font-medium text-green-600">₹{ledgerInvoices.filter(i => i.status === 'paid').reduce((s, i) => s + i.amount_usd, 0).toLocaleString()}</span></div>
-                  <div className="flex justify-between font-bold"><span>Outstanding</span><span className="text-destructive">₹{ledgerInvoices.reduce((s, i) => s + (i.balance_due || 0), 0).toLocaleString()}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Total Billed</span><span className="font-medium">{formatINR(ledgerInvoices.reduce((s, i) => s + i.amount_usd, 0))}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Total Paid</span><span className="font-medium text-green-600">{formatINR(ledgerInvoices.filter(i => i.status === 'paid').reduce((s, i) => s + i.amount_usd, 0))}</span></div>
+                  <div className="flex justify-between font-bold"><span>Outstanding</span><span className="text-destructive">{formatINR(ledgerInvoices.reduce((s, i) => s + (i.balance_due || 0), 0))}</span></div>
                 </div>
               </>
             )}

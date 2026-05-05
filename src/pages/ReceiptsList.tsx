@@ -1,5 +1,9 @@
 import { useState, useEffect } from 'react';
 import { formatDate } from '@/lib/utils';
+import { formatINR } from '@/lib/format';
+import { EmptyState } from '@/components/ui/empty-state';
+import { ListSkeleton } from '@/components/ui/list-skeleton';
+
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
@@ -92,7 +96,7 @@ export default function ReceiptsList() {
           <CardContent className="p-4 flex items-center justify-between">
             <div>
               <p className="text-xs text-muted-foreground uppercase tracking-wider">Total Collected</p>
-              <p className="text-2xl font-bold">₹{totalAmount.toLocaleString()}</p>
+              <p className="text-2xl font-bold">{formatINR(totalAmount)}</p>
             </div>
             <Badge variant="outline">{filtered.length} receipts</Badge>
           </CardContent>
@@ -121,11 +125,8 @@ export default function ReceiptsList() {
           ]} />
         </div>
 
-        {loading ? <p className="text-center py-10 text-muted-foreground">Loading...</p> : filtered.length === 0 ? (
-          <div className="text-center py-16">
-            <Receipt className="w-10 h-10 text-muted-foreground/30 mx-auto mb-3" />
-            <p className="text-muted-foreground">No receipts found</p>
-          </div>
+        {loading ? <ListSkeleton /> : filtered.length === 0 ? (
+          <EmptyState icon={Receipt} title="No receipts found" description="Receipts appear here once payments are recorded." />
         ) : (
           <div className="space-y-2">
             {filtered.map(rec => (
@@ -150,7 +151,7 @@ export default function ReceiptsList() {
                       )}
                     </div>
                   </div>
-                  <span className="font-bold text-sm text-success shrink-0">₹{rec.amount.toLocaleString()}</span>
+                  <span className="font-bold text-sm text-success shrink-0">{formatINR(rec.amount)}</span>
                 </CardContent>
               </Card>
             ))}

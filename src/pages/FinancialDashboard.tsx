@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { formatDate } from '@/lib/utils';
+import { formatINR } from '@/lib/format';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
@@ -128,31 +129,31 @@ export default function FinancialDashboard() {
           <Card>
             <CardContent className="p-4">
               <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1"><TrendingUp className="w-3.5 h-3.5" /> Total Revenue</div>
-              <p className="text-xl font-bold">₹{totalRevenue.toLocaleString()}</p>
+              <p className="text-xl font-bold">{formatINR(totalRevenue)}</p>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="p-4">
               <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1"><Clock className="w-3.5 h-3.5" /> Receivables</div>
-              <p className="text-xl font-bold text-amber-600">₹{totalReceivables.toLocaleString()}</p>
+              <p className="text-xl font-bold text-amber-600">{formatINR(totalReceivables)}</p>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="p-4">
               <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1"><TrendingDown className="w-3.5 h-3.5" /> Total Expenses</div>
-              <p className="text-xl font-bold">₹{totalExpenses.toLocaleString()}</p>
+              <p className="text-xl font-bold">{formatINR(totalExpenses)}</p>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="p-4">
               <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1"><DollarSign className="w-3.5 h-3.5" /> Net Profit</div>
-              <p className={`text-xl font-bold ${netProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>₹{netProfit.toLocaleString()}</p>
+              <p className={`text-xl font-bold ${netProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>{formatINR(netProfit)}</p>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="p-4">
               <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1"><Users className="w-3.5 h-3.5" /> Billable Expenses</div>
-              <p className="text-xl font-bold">₹{billableExpenses.toLocaleString()}</p>
+              <p className="text-xl font-bold">{formatINR(billableExpenses)}</p>
             </CardContent>
           </Card>
         </div>
@@ -178,7 +179,7 @@ export default function FinancialDashboard() {
                         <div className="flex-1 bg-muted rounded-full h-5 relative overflow-hidden">
                           <div className="bg-primary h-full rounded-full transition-all" style={{ width: `${(amount / maxRev) * 100}%` }} />
                         </div>
-                        <span className="text-xs font-medium w-24 text-right">₹{amount.toLocaleString()}</span>
+                        <span className="text-xs font-medium w-24 text-right">{formatINR(amount)}</span>
                       </div>
                     );
                   })}
@@ -201,7 +202,7 @@ export default function FinancialDashboard() {
                   ].map(b => (
                     <div key={b.label} className="text-center p-3 bg-muted/50 rounded-lg">
                       <p className="text-xs text-muted-foreground mb-1">{b.label}</p>
-                      <p className={`text-lg font-bold ${b.color}`}>₹{b.amount.toLocaleString()}</p>
+                      <p className={`text-lg font-bold ${b.color}`}>{formatINR(b.amount)}</p>
                     </div>
                   ))}
                 </div>
@@ -223,9 +224,9 @@ export default function FinancialDashboard() {
                     {clientLedger.slice(0, 20).map(cl => (
                       <div key={cl.name} className="grid grid-cols-5 text-sm items-center py-1.5 border-b border-border/30">
                         <span className="font-medium truncate pr-2">{cl.name}</span>
-                        <span className="text-right text-xs">₹{cl.invoiced.toLocaleString()}</span>
-                        <span className="text-right text-xs text-green-600">₹{cl.paid.toLocaleString()}</span>
-                        <span className={`text-right text-xs font-medium ${cl.balance > 0 ? 'text-amber-600' : 'text-green-600'}`}>₹{cl.balance.toLocaleString()}</span>
+                        <span className="text-right text-xs">{formatINR(cl.invoiced)}</span>
+                        <span className="text-right text-xs text-green-600">{formatINR(cl.paid)}</span>
+                        <span className={`text-right text-xs font-medium ${cl.balance > 0 ? 'text-amber-600' : 'text-green-600'}`}>{formatINR(cl.balance)}</span>
                         <span className="text-right text-xs">{cl.count}</span>
                       </div>
                     ))}
@@ -251,14 +252,14 @@ export default function FinancialDashboard() {
                           <div className="flex-1 bg-muted rounded-full h-4 relative overflow-hidden">
                             <div className="bg-destructive/60 h-full rounded-full transition-all" style={{ width: `${(amount / maxExp) * 100}%` }} />
                           </div>
-                          <span className="text-xs font-medium w-24 text-right">₹{amount.toLocaleString()}</span>
+                          <span className="text-xs font-medium w-24 text-right">{formatINR(amount)}</span>
                         </div>
                       );
                     })}
                     <Separator className="my-3" />
                     <div className="flex justify-between text-sm font-bold">
                       <span>Total</span>
-                      <span>₹{totalExpenses.toLocaleString()}</span>
+                      <span>{formatINR(totalExpenses)}</span>
                     </div>
                   </div>
                 )}
