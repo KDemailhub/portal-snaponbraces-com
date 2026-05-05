@@ -14,7 +14,7 @@ import { useRole } from '@/hooks/useRole';
 import { useClinicalCodes, useFindings, useInvalidateClinical } from '@/hooks/useClinicalData';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
-import EditHistoryPopover from './EditHistoryPopover';
+import EditHistoryPopover from '../EditHistoryPopover';
 import { sendNotification } from '@/lib/notifications';
 
 // Permanent teeth

@@ -15,7 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ArrowRight } from 'lucide-react';
-import PalmerToothGrid from '@/components/PalmerToothGrid';
+import PalmerToothGrid from '@/components/clinical/PalmerToothGrid';
 import { useNavigate } from 'react-router-dom';
 
 export interface SubmittedItem {
