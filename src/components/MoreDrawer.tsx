@@ -13,6 +13,8 @@ import { Badge as BadgeUI } from '@/components/ui/badge';
 import { usePendingCaptureCount } from '@/hooks/useQuickCaptures';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
+import { usePermissions } from '@/hooks/usePermissions';
+import { Wrench } from 'lucide-react';
 import ThemeToggle from './ThemeToggle';
 
 interface MoreDrawerProps {
