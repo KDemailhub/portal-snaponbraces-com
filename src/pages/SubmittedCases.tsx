@@ -348,11 +348,6 @@ export default function SubmittedCases() {
                         <RelationalChip type="patient" id={(c as any).patient_id} label={c.patient_name} />
                       </div>
                     )}
-                    {false && (
-                      <Badge variant="outline" className="text-[10px] cursor-pointer hover:bg-accent" onClick={e => { e.stopPropagation(); navigate(`/patient/${(c as any).patient_id}`); }}>
-                        👤 Linked
-                      </Badge>
-                    )}
                   </div>
                 </CardContent>
               </Card>
