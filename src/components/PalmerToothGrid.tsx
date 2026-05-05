@@ -84,8 +84,25 @@ const PalmerToothGrid: React.FC<PalmerToothGridProps> = ({
 }) => {
   const lastClickedRef = useRef<string | null>(null);
   const isNarrow = useIsNarrow(480);
-  const useQuadrants = !forceFlat && isNarrow;
+  // Quadrant layout is now the default everywhere — flat rows only when forceFlat=true.
+  const useQuadrants = !forceFlat;
   const [expanded, setExpanded] = useState<string | null>(null); // single quadrant focus
+
+  const bulkSelect = useCallback((teeth: string[], mode: 'add' | 'replace' | 'toggle' = 'add') => {
+    if (readOnly) return;
+    let next: Set<string>;
+    if (mode === 'replace') next = new Set(teeth);
+    else if (mode === 'toggle') {
+      const allOn = teeth.every((t) => selected.has(t));
+      next = new Set(selected);
+      if (allOn) teeth.forEach((t) => next.delete(t));
+      else teeth.forEach((t) => next.add(t));
+    } else {
+      next = new Set(selected);
+      teeth.forEach((t) => next.add(t));
+    }
+    onChange(next);
+  }, [readOnly, selected, onChange]);
 
   const toggleTooth = useCallback((tooth: string, e?: React.MouseEvent) => {
     if (readOnly) return;
