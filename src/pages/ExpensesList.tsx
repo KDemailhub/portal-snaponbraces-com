@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { formatDate } from '@/lib/utils';
+import { formatINR } from '@/lib/format';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
