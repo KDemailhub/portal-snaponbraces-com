@@ -27,6 +27,8 @@ import { WORKFLOW_LANES, getLane } from '@/lib/workflow-lanes';
 import { usePermissions } from '@/hooks/usePermissions';
 import KanbanTransferPopover from '@/components/kanban/KanbanTransferPopover';
 import CardHistoryDrawer from '@/components/kanban/CardHistoryDrawer';
+import LedgerBoardToggle from '@/components/kanban/LedgerBoardToggle';
+import KanbanHelpPopover from '@/components/kanban/KanbanHelpPopover';
 import type { EntityKind } from '@/lib/kanban-transfer';
 
 const PLAN_COLUMNS = [
@@ -349,6 +351,10 @@ export default function GlobalKanban() {
     <div className="min-h-screen bg-background">
       <Header title="Kanban Board" />
       <main className="p-4">
+        <div className="flex items-center gap-2 mb-3 flex-wrap">
+          <LedgerBoardToggle active="board" />
+          <KanbanHelpPopover />
+        </div>
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-4">
           <Tabs value={activeView} onValueChange={setActiveView} className="w-auto">
             <TabsList className="flex-wrap h-auto">

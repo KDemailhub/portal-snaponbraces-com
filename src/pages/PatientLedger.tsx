@@ -22,8 +22,10 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { ChevronRight, Search, LayoutGrid, ExternalLink, CheckCircle2, Minus } from 'lucide-react';
+import { ChevronRight, Search, ExternalLink, CheckCircle2, Minus } from 'lucide-react';
 import { useUserScope } from '@/hooks/useUserScope';
+import LedgerBoardToggle, { rememberKanbanView } from '@/components/kanban/LedgerBoardToggle';
+import KanbanHelpPopover from '@/components/kanban/KanbanHelpPopover';
 
 type ModuleKey =
   | 'findings' | 'plans' | 'execution' | 'aligners'
@@ -151,9 +153,10 @@ export default function PatientLedger() {
               Each project (patient) ticks the modules it touches. Click a module to open its Kanban filtered to that project.
             </p>
           </div>
-          <Button asChild variant="outline" size="sm" className="h-7 text-xs gap-1">
-            <Link to="/kanban/board"><LayoutGrid className="w-3 h-3" /> Open module boards</Link>
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <LedgerBoardToggle active="ledger" />
+            <KanbanHelpPopover />
+          </div>
         </div>
 
         <div className="relative mb-3">
