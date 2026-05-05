@@ -192,7 +192,7 @@ const App = () => (
                           <PlanEditor />
                         </ProtectedRoute>
                       } />
-                      <Route path="team" element={<ProtectedRoute requireAdmin><TeamManagement /></ProtectedRoute>} />
+                      <Route path="team" element={<ProtectedRoute requirePermission={{ module: 'settings', action: 'administer' }}><TeamManagement /></ProtectedRoute>} />
                       <Route path="kanban" element={
                         <ProtectedRoute
                           allowedRoles={['admin', 'coordinator', 'customer_agent', 'sales', 'doctor', 'receptionist', 'accounts']}

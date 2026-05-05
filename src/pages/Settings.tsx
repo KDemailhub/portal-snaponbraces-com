@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { ArrowLeft, Plus, Trash2, Edit, ChevronDown, Search, Save, X, Building2, User, Phone, Mail, MapPin, Users, KeyRound, Loader2, FolderOpen, Archive, Bell, SlidersHorizontal, Image as ImageIcon, FileDown, Wrench, Activity } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2, Edit, ChevronDown, Search, Save, X, Building2, User, Phone, Mail, MapPin, Users, KeyRound, Loader2, FolderOpen, Archive, Bell, SlidersHorizontal, Image as ImageIcon, FileDown, Wrench, Activity, HeartPulse, ShieldCheck, BarChart3 } from 'lucide-react';
 import { toast } from 'sonner';
 import { logAction } from '@/lib/audit';
 import SnaponLogo from '@/components/SnaponLogo';
@@ -410,6 +410,34 @@ export default function Settings() {
                   <div className="text-left">
                     <div className="text-xs font-medium">Admin Handbook</div>
                     <div className="text-[10px] text-muted-foreground">Live PDF snapshot</div>
+                  </div>
+                </Button>
+                <Button variant="outline" className="justify-start gap-2 h-auto py-3" onClick={() => navigate('/admin/health')}>
+                  <HeartPulse className="w-4 h-4 text-primary" />
+                  <div className="text-left">
+                    <div className="text-xs font-medium">System Health</div>
+                    <div className="text-[10px] text-muted-foreground">Backend & queue status</div>
+                  </div>
+                </Button>
+                <Button variant="outline" className="justify-start gap-2 h-auto py-3" onClick={() => navigate('/admin/permissions-matrix')}>
+                  <ShieldCheck className="w-4 h-4 text-primary" />
+                  <div className="text-left">
+                    <div className="text-xs font-medium">Permissions Matrix</div>
+                    <div className="text-[10px] text-muted-foreground">Role × action audit</div>
+                  </div>
+                </Button>
+                <Button variant="outline" className="justify-start gap-2 h-auto py-3" onClick={() => navigate('/vendor-performance')}>
+                  <BarChart3 className="w-4 h-4 text-primary" />
+                  <div className="text-left">
+                    <div className="text-xs font-medium">Vendor Performance</div>
+                    <div className="text-[10px] text-muted-foreground">SLA & quality metrics</div>
+                  </div>
+                </Button>
+                <Button variant="outline" className="justify-start gap-2 h-auto py-3" onClick={() => navigate('/inbox/all')}>
+                  <Bell className="w-4 h-4 text-primary" />
+                  <div className="text-left">
+                    <div className="text-xs font-medium">Inbox (All)</div>
+                    <div className="text-[10px] text-muted-foreground">Cross-user inbox view</div>
                   </div>
                 </Button>
               </div>
