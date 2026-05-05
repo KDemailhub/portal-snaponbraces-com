@@ -22,8 +22,10 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { ChevronRight, Search, LayoutGrid, ExternalLink, CheckCircle2, Minus } from 'lucide-react';
+import { ChevronRight, Search, ExternalLink, CheckCircle2, Minus } from 'lucide-react';
 import { useUserScope } from '@/hooks/useUserScope';
+import LedgerBoardToggle, { rememberKanbanView } from '@/components/kanban/LedgerBoardToggle';
+import KanbanHelpPopover from '@/components/kanban/KanbanHelpPopover';
 
 type ModuleKey =
   | 'findings' | 'plans' | 'execution' | 'aligners'
