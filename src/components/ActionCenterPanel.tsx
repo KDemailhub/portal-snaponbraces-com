@@ -20,6 +20,17 @@ import { logAction } from '@/lib/audit';
 import { toast } from 'sonner';
 import { CheckCircle2, XCircle, MessageSquare, ExternalLink, Loader2, Inbox as InboxIcon, Flag, Users, AlertTriangle, FileEdit } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import RelationalChip from '@/components/RelationalChip';
+import type { EntityType as ChipEntityType } from '@/hooks/useRelationalNav';
+
+const ENTITY_CHIP_MAP: Record<string, ChipEntityType> = {
+  treatment_plan: 'plan',
+  plan_remark: 'remark',
+  communication: 'remark',
+  production_job: 'production_job',
+  invoice: 'invoice',
+  agent_alert: 'remark',
+};
 
 const TABS: Array<{ id: ActionTab; label: string }> = [
   { id: 'all', label: 'All' },
