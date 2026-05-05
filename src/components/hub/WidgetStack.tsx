@@ -163,4 +163,4 @@ export function WidgetStack({ cards, onClose, onTogglePin, onFocus, maxDesktop =
       )}
     </div>
   );
-});
+}
