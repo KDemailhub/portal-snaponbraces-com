@@ -26,7 +26,7 @@ export const ContextChips = forwardRef<HTMLDivElement, Props>(function ContextCh
   const { nudge, chipKey } = useProactiveNudge(role ?? undefined);
 
   return (
-    <div className="flex flex-wrap items-center justify-center gap-2">
+    <div ref={ref} className="flex flex-wrap items-center justify-center gap-2">
       {chips.map((chip) => {
         const Icon = chip.icon ? ICONS[chip.icon] : null;
         const glow = chipKey === chip.key && nudge;
@@ -50,7 +50,7 @@ export const ContextChips = forwardRef<HTMLDivElement, Props>(function ContextCh
       })}
     </div>
   );
-}
+});
 
 function NudgeExplain({ nudge }: { nudge: Nudge }) {
   return (
