@@ -13,6 +13,8 @@ import { Badge as BadgeUI } from '@/components/ui/badge';
 import { usePendingCaptureCount } from '@/hooks/useQuickCaptures';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
+import { usePermissions } from '@/hooks/usePermissions';
+import { Wrench } from 'lucide-react';
 import ThemeToggle from './ThemeToggle';
 
 interface MoreDrawerProps {
@@ -25,6 +27,7 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
   const { user, signOut } = useAuth();
   const { isAdmin, isStaff, isProduction, isCoordinator, isDispatch, isDesigner, isAccounts, isCustomerAgent, isSales, isReceptionist, isDentist, role } = useRole();
   const { data: captureCount = 0 } = usePendingCaptureCount();
+  const { can, loading: permsLoading } = usePermissions();
 
   const go = (route: string) => {
     onOpenChange(false);
@@ -34,10 +37,17 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
   const email = user?.email || '';
   const initials = email.slice(0, 2).toUpperCase();
 
-  const showProduction = isAdmin || isProduction || isCoordinator || isDesigner || isDispatch;
-  const showFinance = isAdmin || isAccounts || isCoordinator;
-  const showCRM = isAdmin || isSales || isCustomerAgent || isCoordinator;
-  const showClinical = isAdmin || isCoordinator || isReceptionist || isDentist;
+  // Combined gate: role OR-allow + permission overlay (deny wins once perms loaded).
+  const gate = (roleAllow: boolean, mod?: Parameters<typeof can>[0], action: Parameters<typeof can>[1] = 'view') => {
+    if (!roleAllow) return false;
+    if (permsLoading || !mod) return roleAllow;
+    return can(mod, action);
+  };
+
+  const showProduction = gate(isAdmin || isProduction || isCoordinator || isDesigner || isDispatch, 'production');
+  const showFinance = gate(isAdmin || isAccounts || isCoordinator, 'invoicing');
+  const showCRM = gate(isAdmin || isSales || isCustomerAgent || isCoordinator, 'crm');
+  const showClinical = gate(isAdmin || isCoordinator || isReceptionist || isDentist, 'clinical');
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -72,7 +82,7 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
               <Brain className="h-4 w-4 text-primary" /> Knowledge Engine
             </Button>
           )}
-          {(isAdmin || isCoordinator || isCustomerAgent || isSales) && (
+          {gate(isAdmin || isCoordinator || isCustomerAgent || isSales, 'kanban') && (
             <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/kanban')}>
               <Columns3 className="h-4 w-4 text-primary" /> Kanban Board
             </Button>
@@ -95,8 +105,13 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
               <Contact className="h-4 w-4 text-primary" /> CRM Hub
             </Button>
           )}
-          <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/assets')}>
-            <FolderOpen className="h-4 w-4 text-primary" /> Global Assets
+          {gate(true, 'assets') && (
+            <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/assets')}>
+              <FolderOpen className="h-4 w-4 text-primary" /> Global Assets
+            </Button>
+          )}
+          <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/tools')}>
+            <Wrench className="h-4 w-4 text-primary" /> Tools
           </Button>
         </div>
 
@@ -120,22 +135,22 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
           <>
             <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider px-1 mb-1">Production</p>
             <div className="space-y-0.5 mb-3">
-              {(isAdmin || isProduction || isCoordinator || isDesigner) && (
+              {gate(isAdmin || isProduction || isCoordinator || isDesigner, 'production') && (
                 <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/production')}>
                   <Factory className="h-4 w-4 text-primary" /> Production Board
                 </Button>
               )}
-              {(isAdmin || isProduction || isCoordinator) && (
+              {gate(isAdmin || isProduction || isCoordinator, 'production') && (
                 <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/production/pipeline')}>
                   <Columns3 className="h-4 w-4 text-primary" /> Pipeline
                 </Button>
               )}
-              {(isAdmin || isDispatch || isCoordinator) && (
+              {gate(isAdmin || isDispatch || isCoordinator, 'dispatch') && (
                 <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/dispatch')}>
                   <Truck className="h-4 w-4 text-primary" /> Dispatch
                 </Button>
               )}
-              {(isAdmin || isProduction || isCoordinator || isAccounts) && (
+              {gate(isAdmin || isProduction || isCoordinator || isAccounts, 'assets') && (
                 <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/inventory')}>
                   <Package className="h-4 w-4 text-primary" /> Inventory
                 </Button>
@@ -145,26 +160,29 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
         )}
 
         {/* Billing */}
-        <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider px-1 mb-1">Billing</p>
-        <div className="space-y-0.5 mb-3">
-          <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/billing')}>
-            <CreditCard className="h-4 w-4 text-primary" /> Invoices
-          </Button>
-          {(isAdmin || isAccounts || isCoordinator) && (
-            <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/billing/expenses')}>
-              <DollarSign className="h-4 w-4 text-primary" /> Expenses
-            </Button>
-          )}
-          <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/billing/receipts')}>
-            <Receipt className="h-4 w-4 text-primary" /> Receipts
-          </Button>
-          {showFinance && (
-            <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/finance')}>
-              <BarChart3 className="h-4 w-4 text-primary" /> Financial Ledger
-            </Button>
-          )}
-        </div>
-
+        {gate(true, 'invoicing') && (
+          <>
+            <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider px-1 mb-1">Billing</p>
+            <div className="space-y-0.5 mb-3">
+              <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/billing')}>
+                <CreditCard className="h-4 w-4 text-primary" /> Invoices
+              </Button>
+              {gate(isAdmin || isAccounts || isCoordinator, 'invoicing') && (
+                <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/billing/expenses')}>
+                  <DollarSign className="h-4 w-4 text-primary" /> Expenses
+                </Button>
+              )}
+              <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/billing/receipts')}>
+                <Receipt className="h-4 w-4 text-primary" /> Receipts
+              </Button>
+              {showFinance && (
+                <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/finance')}>
+                  <BarChart3 className="h-4 w-4 text-primary" /> Financial Ledger
+                </Button>
+              )}
+            </div>
+          </>
+        )}
         {/* Settings (admin + staff with domain access) */}
         {(isAdmin || isStaff) && (
           <>
