@@ -40,10 +40,10 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import ShareSettingsDialog from '@/components/ShareSettingsDialog';
 import { ShieldCheck } from 'lucide-react';
 // Lazy-load heavy tab content — only load when user opens that tab
-const MedicalHistoryForm = lazy(() => import('@/components/clinical/MedicalHistoryForm'));
-const DentalHistoryForm = lazy(() => import('@/components/clinical/DentalHistoryForm'));
+const MedicalHistoryForm = lazy(() => import('@/components/MedicalHistoryForm'));
+const DentalHistoryForm = lazy(() => import('@/components/DentalHistoryForm'));
 const CommunicationHub = lazy(() => import('@/components/CommunicationHub'));
-const ClinicalWorkflowPanel = lazy(() => import('@/components/clinical/ClinicalWorkflowPanel'));
+const ClinicalWorkflowPanel = lazy(() => import('@/components/ClinicalWorkflowPanel'));
 const PatientAlignersTab = lazy(() => import('@/components/aligner/PatientAlignersTab'));
 const LotsTracker = lazy(() => import('@/components/lots/LotsTracker'));
 const RequestProductionFromReport = lazy(() => import('@/components/lots/RequestProductionFromReport'));
@@ -51,7 +51,7 @@ const ClinicalExecutionDashboard = lazy(() => import('@/components/clinical/Clin
 import { formatDistanceToNow } from 'date-fns';
 import SnaponLogo from '@/components/SnaponLogo';
 import { logAction } from '@/lib/audit';
-import IPRQuadrantDiagram from '@/components/clinical/IPRQuadrantDiagram';
+import IPRQuadrantDiagram from '@/components/IPRQuadrantDiagram';
 import ToothMovementChart from '@/components/ToothMovementChart';
 import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 import { IPRData, ToothMovementData } from '@/lib/csv-parser';

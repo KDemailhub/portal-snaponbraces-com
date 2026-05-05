@@ -14,7 +14,7 @@ import { useRole } from '@/hooks/useRole';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { sanitizeHtml } from '@/lib/sanitize';
-import ConsentSignDialog from '@/components/clinical/ConsentSignDialog';
+import ConsentSignDialog from '@/components/ConsentSignDialog';
 
 interface ConsentTemplate {
   id: string;

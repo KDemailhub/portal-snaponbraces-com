@@ -6,7 +6,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { toast } from 'sonner';
-import ClinicalProposalDialog from '../quick-capture/ClinicalProposalDialog';
+import ClinicalProposalDialog from './quick-capture/ClinicalProposalDialog';
 import type { ClinicalProposal, ExecutionUpdate } from '@/lib/apply-clinical-proposal';
 
 export interface ExtractedClinical {

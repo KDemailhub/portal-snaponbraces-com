@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { format } from 'date-fns';
 import { formatDate, formatDateTime } from '@/lib/utils';
 import { Printer } from 'lucide-react';
-import IPRQuadrantDiagram from '@/components/clinical/IPRQuadrantDiagram';
+import IPRQuadrantDiagram from '@/components/IPRQuadrantDiagram';
 import ToothMovementChart from '@/components/ToothMovementChart';
 import { IPRData, ToothMovementData } from '@/lib/csv-parser';
 import ReportNav from '@/components/ReportNav';

@@ -19,7 +19,7 @@ import { ArrowLeft, Save, Upload, Eye, Trash2, FileText, Image, Pencil, ChevronD
 import { logAction } from '@/lib/audit';
 import SnaponLogo from '@/components/SnaponLogo';
 import { parseIPRCSV, parseToothMovementCSV, parseCombinedCSV, readFileAsText, readFileAsTextUTF8, IPRData, ToothMovementData } from '@/lib/csv-parser';
-import IPRQuadrantDiagram, { getAllContactKeys } from '@/components/clinical/IPRQuadrantDiagram';
+import IPRQuadrantDiagram, { getAllContactKeys } from '@/components/IPRQuadrantDiagram';
 import ToothMovementChart from '@/components/ToothMovementChart';
 import AudioRecorder from '@/components/AudioRecorder';
 import { resolveMediaUrl, isTemporaryUrl, ensureMediaKey, getStableStoragePath, syncMediaToAssets, softDeleteRemovedMedia } from '@/lib/media-utils';

@@ -21,7 +21,7 @@
  *   time so case-conversion + downstream consumers keep working.
  */
 import React, { useMemo, useState } from 'react';
-import PalmerToothGrid from '@/components/clinical/PalmerToothGrid';
+import PalmerToothGrid from '@/components/PalmerToothGrid';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
