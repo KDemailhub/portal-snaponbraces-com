@@ -160,26 +160,29 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
         )}
 
         {/* Billing */}
-        <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider px-1 mb-1">Billing</p>
-        <div className="space-y-0.5 mb-3">
-          <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/billing')}>
-            <CreditCard className="h-4 w-4 text-primary" /> Invoices
-          </Button>
-          {(isAdmin || isAccounts || isCoordinator) && (
-            <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/billing/expenses')}>
-              <DollarSign className="h-4 w-4 text-primary" /> Expenses
-            </Button>
-          )}
-          <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/billing/receipts')}>
-            <Receipt className="h-4 w-4 text-primary" /> Receipts
-          </Button>
-          {showFinance && (
-            <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/finance')}>
-              <BarChart3 className="h-4 w-4 text-primary" /> Financial Ledger
-            </Button>
-          )}
-        </div>
-
+        {gate(true, 'invoicing') && (
+          <>
+            <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider px-1 mb-1">Billing</p>
+            <div className="space-y-0.5 mb-3">
+              <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/billing')}>
+                <CreditCard className="h-4 w-4 text-primary" /> Invoices
+              </Button>
+              {gate(isAdmin || isAccounts || isCoordinator, 'invoicing') && (
+                <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/billing/expenses')}>
+                  <DollarSign className="h-4 w-4 text-primary" /> Expenses
+                </Button>
+              )}
+              <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/billing/receipts')}>
+                <Receipt className="h-4 w-4 text-primary" /> Receipts
+              </Button>
+              {showFinance && (
+                <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/finance')}>
+                  <BarChart3 className="h-4 w-4 text-primary" /> Financial Ledger
+                </Button>
+              )}
+            </div>
+          </>
+        )}
         {/* Settings (admin + staff with domain access) */}
         {(isAdmin || isStaff) && (
           <>
