@@ -350,11 +350,8 @@ export default function BillingList() {
         </div>
 
         {/* Invoice list */}
-        {loading ? <p className="text-center py-10 text-muted-foreground">Loading...</p> : filtered.length === 0 ? (
-          <div className="text-center py-16">
-            <CreditCard className="w-10 h-10 text-muted-foreground/30 mx-auto mb-3" />
-            <p className="text-muted-foreground">No invoices found</p>
-          </div>
+        {loading ? <ListSkeleton /> : filtered.length === 0 ? (
+          <EmptyState icon={CreditCard} title="No invoices found" description="Try adjusting your filters or create a new invoice." />
         ) : viewMode === 'list' ? (
           <div className="space-y-2">
             {filtered.map(inv => (

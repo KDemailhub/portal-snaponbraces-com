@@ -285,11 +285,8 @@ export default function ExpensesList() {
         </div>
 
         {/* List */}
-        {loading ? <p className="text-center py-10 text-muted-foreground">Loading...</p> : filtered.length === 0 ? (
-          <div className="text-center py-16">
-            <Receipt className="w-10 h-10 text-muted-foreground/30 mx-auto mb-3" />
-            <p className="text-muted-foreground">No expenses found</p>
-          </div>
+        {loading ? <ListSkeleton /> : filtered.length === 0 ? (
+          <EmptyState icon={Receipt} title="No expenses found" description="Add an expense to start tracking spend." />
         ) : (
           <div className="space-y-2">
             {filtered.map(exp => (
