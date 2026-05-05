@@ -64,7 +64,6 @@ export function WidgetStack({ cards, onClose, onTogglePin, onFocus, maxDesktop =
 
   return (
     <div
-      ref={ref}
       className={cn(
         'fixed z-40 pointer-events-none',
         mobile
