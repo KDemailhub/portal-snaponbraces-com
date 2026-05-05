@@ -105,8 +105,13 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
               <Contact className="h-4 w-4 text-primary" /> CRM Hub
             </Button>
           )}
-          <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/assets')}>
-            <FolderOpen className="h-4 w-4 text-primary" /> Global Assets
+          {gate(true, 'assets') && (
+            <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/assets')}>
+              <FolderOpen className="h-4 w-4 text-primary" /> Global Assets
+            </Button>
+          )}
+          <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/tools')}>
+            <Wrench className="h-4 w-4 text-primary" /> Tools
           </Button>
         </div>
 
