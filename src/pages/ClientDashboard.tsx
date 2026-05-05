@@ -264,7 +264,7 @@ export default function ClientDashboard() {
         {expiresAt && (
           <Alert className="border-yellow-500/50 bg-yellow-500/10">
             <AlertDescription className="text-sm">
-              Your access expires on <strong>{new Date(expiresAt).toLocaleDateString()}</strong>. Contact your admin to extend.
+              Your access expires on <strong>{formatDate(expiresAt)}</strong>. Contact your admin to extend.
             </AlertDescription>
           </Alert>
         )}
