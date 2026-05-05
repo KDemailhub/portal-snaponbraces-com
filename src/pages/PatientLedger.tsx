@@ -153,9 +153,10 @@ export default function PatientLedger() {
               Each project (patient) ticks the modules it touches. Click a module to open its Kanban filtered to that project.
             </p>
           </div>
-          <Button asChild variant="outline" size="sm" className="h-7 text-xs gap-1">
-            <Link to="/kanban/board"><LayoutGrid className="w-3 h-3" /> Open module boards</Link>
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <LedgerBoardToggle active="ledger" />
+            <KanbanHelpPopover />
+          </div>
         </div>
 
         <div className="relative mb-3">
