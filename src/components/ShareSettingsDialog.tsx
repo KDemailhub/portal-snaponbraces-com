@@ -139,7 +139,13 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, pat
                 <Badge variant="default" className="gap-1"><ShieldCheck className="w-3 h-3" /> Active</Badge>
               )}
               {state.expires_at && !isRevoked && (
-                <Badge variant="outline">Expires {new Date(state.expires_at).toLocaleDateString()}</Badge>
+                <Badge variant="outline" title={new Date(state.expires_at).toLocaleString()}>
+                  Expires {new Date(state.expires_at).toLocaleDateString()}
+                  {(() => {
+                    const days = Math.ceil((new Date(state.expires_at).getTime() - Date.now()) / 86400000);
+                    return days >= 0 ? ` (in ${days}d)` : ` (${Math.abs(days)}d ago)`;
+                  })()}
+                </Badge>
               )}
               {state.pin_set_at && (
                 <Badge variant="outline" className="gap-1"><KeyRound className="w-3 h-3" /> PIN required</Badge>
@@ -170,11 +176,17 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, pat
                   <Save className="w-3 h-3" /> Save
                 </Button>
               </div>
-              <div className="flex gap-1 flex-wrap">
+              <div className="flex gap-1 flex-wrap items-center">
                 {[7, 30, 90, 180].map(d => (
                   <Button key={d} variant="outline" size="sm" className="h-6 text-[10px] px-2"
                     onClick={() => setDays(String(d))}>{d}d</Button>
                 ))}
+                {state.expires_at && (
+                  <Button variant="ghost" size="sm" className="h-6 text-[10px] px-2 text-muted-foreground"
+                    onClick={async () => { setDays(''); await handleSaveExpiry(); }}>
+                    Clear expiry
+                  </Button>
+                )}
               </div>
             </div>
 
