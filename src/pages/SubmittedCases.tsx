@@ -1,5 +1,8 @@
 import { useState, useEffect, useMemo } from 'react';
 import { formatDate } from '@/lib/utils';
+import { EmptyState } from '@/components/ui/empty-state';
+import { ListSkeleton } from '@/components/ui/list-skeleton';
+import { Inbox as InboxIcon } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
@@ -234,9 +237,9 @@ export default function SubmittedCases() {
         </div>
 
         {loading ? (
-          <p className="text-center py-10 text-muted-foreground">Loading...</p>
+          <ListSkeleton />
         ) : filtered.length === 0 ? (
-          <p className="text-center py-10 text-muted-foreground">No case requests found</p>
+          <EmptyState icon={InboxIcon} title="No case requests found" description="Submitted cases will appear here." />
         ) : viewMode === 'list' ? (
           <div className="space-y-3">
             {filtered.map(c => (
