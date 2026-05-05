@@ -177,6 +177,7 @@ const App = () => (
                     <Route path="/snap/:token" element={<SnapCapture />} />
                     <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
                       <Route index element={<Index />} />
+                      <Route path="home" element={<ProtectedRoute><RoleHome /></ProtectedRoute>} />
                       <Route path="patient/:id" element={
                         <ProtectedRoute allowedRoles={['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'receptionist', 'production', 'designer', 'dispatch', 'accounts', 'lab', 'clinic', 'user']}>
                           <PatientDetail />
