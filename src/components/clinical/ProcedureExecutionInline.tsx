@@ -11,7 +11,7 @@ import { useRole } from '@/hooks/useRole';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { useNavigate } from 'react-router-dom';
-import EditHistoryPopover from './EditHistoryPopover';
+import EditHistoryPopover from '../EditHistoryPopover';
 import { sendNotification } from '@/lib/notifications';
 // ProcedureExecutionVoice was removed in favor of the unified Voice-to-Clinical
 // recorder at the top of the Clinical Workflow panel — one mic, three intents.

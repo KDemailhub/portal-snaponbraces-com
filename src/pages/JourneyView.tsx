@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Printer, Search, AlertTriangle } from 'lucide-react';
 import { formatDate, formatDateTime } from '@/lib/utils';
 import { format } from 'date-fns';
-import IPRQuadrantDiagram from '@/components/IPRQuadrantDiagram';
+import IPRQuadrantDiagram from '@/components/clinical/IPRQuadrantDiagram';
 import ToothMovementChart from '@/components/ToothMovementChart';
 import { IPRData, ToothMovementData } from '@/lib/csv-parser';
 import SnaponLogo from '@/components/SnaponLogo';
