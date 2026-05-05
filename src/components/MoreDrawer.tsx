@@ -135,22 +135,22 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
           <>
             <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider px-1 mb-1">Production</p>
             <div className="space-y-0.5 mb-3">
-              {(isAdmin || isProduction || isCoordinator || isDesigner) && (
+              {gate(isAdmin || isProduction || isCoordinator || isDesigner, 'production') && (
                 <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/production')}>
                   <Factory className="h-4 w-4 text-primary" /> Production Board
                 </Button>
               )}
-              {(isAdmin || isProduction || isCoordinator) && (
+              {gate(isAdmin || isProduction || isCoordinator, 'production') && (
                 <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/production/pipeline')}>
                   <Columns3 className="h-4 w-4 text-primary" /> Pipeline
                 </Button>
               )}
-              {(isAdmin || isDispatch || isCoordinator) && (
+              {gate(isAdmin || isDispatch || isCoordinator, 'dispatch') && (
                 <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/dispatch')}>
                   <Truck className="h-4 w-4 text-primary" /> Dispatch
                 </Button>
               )}
-              {(isAdmin || isProduction || isCoordinator || isAccounts) && (
+              {gate(isAdmin || isProduction || isCoordinator || isAccounts, 'assets') && (
                 <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/inventory')}>
                   <Package className="h-4 w-4 text-primary" /> Inventory
                 </Button>
