@@ -84,8 +84,25 @@ const PalmerToothGrid: React.FC<PalmerToothGridProps> = ({
 }) => {
   const lastClickedRef = useRef<string | null>(null);
   const isNarrow = useIsNarrow(480);
-  const useQuadrants = !forceFlat && isNarrow;
+  // Quadrant layout is now the default everywhere — flat rows only when forceFlat=true.
+  const useQuadrants = !forceFlat;
   const [expanded, setExpanded] = useState<string | null>(null); // single quadrant focus
+
+  const bulkSelect = useCallback((teeth: string[], mode: 'add' | 'replace' | 'toggle' = 'add') => {
+    if (readOnly) return;
+    let next: Set<string>;
+    if (mode === 'replace') next = new Set(teeth);
+    else if (mode === 'toggle') {
+      const allOn = teeth.every((t) => selected.has(t));
+      next = new Set(selected);
+      if (allOn) teeth.forEach((t) => next.delete(t));
+      else teeth.forEach((t) => next.add(t));
+    } else {
+      next = new Set(selected);
+      teeth.forEach((t) => next.add(t));
+    }
+    onChange(next);
+  }, [readOnly, selected, onChange]);
 
   const toggleTooth = useCallback((tooth: string, e?: React.MouseEvent) => {
     if (readOnly) return;
@@ -264,9 +281,41 @@ const PalmerToothGrid: React.FC<PalmerToothGridProps> = ({
         <p className="text-[8px] text-muted-foreground text-center">Click to select · Shift+Click for range</p>
       )}
 
+      {/* Arch / quadrant quick-pick chip strip */}
+      {!readOnly && useQuadrants && (
+        <div className="flex flex-wrap gap-1 justify-center text-[9px]">
+          {[
+            { l: 'Upper arch', t: [...UPPER_TEETH] },
+            { l: 'Lower arch', t: [...LOWER_TEETH] },
+            { l: 'Full permanent', t: [...UPPER_TEETH, ...LOWER_TEETH] },
+            ...(showDeciduous
+              ? [{ l: 'Full deciduous', t: [...UPPER_DECIDUOUS, ...LOWER_DECIDUOUS] }]
+              : []),
+          ].map((g) => (
+            <button
+              key={g.l}
+              type="button"
+              onClick={() => bulkSelect(g.t, 'toggle')}
+              className="px-1.5 py-0.5 rounded border border-border bg-background hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+            >
+              {g.l}
+            </button>
+          ))}
+          {selected.size > 0 && (
+            <button
+              type="button"
+              onClick={() => onChange(new Set())}
+              className="px-1.5 py-0.5 rounded border border-destructive/40 bg-destructive/5 text-destructive hover:bg-destructive/10"
+            >
+              Clear ({selected.size})
+            </button>
+          )}
+        </div>
+      )}
+
       {useQuadrants ? (
         <>
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
             {renderQuadrantCard('q1', 'Upper R · Q1', Q1)}
             {renderQuadrantCard('q2', 'Upper L · Q2', Q2)}
             {renderQuadrantCard('q4', 'Lower R · Q4', Q4)}
@@ -275,7 +324,7 @@ const PalmerToothGrid: React.FC<PalmerToothGridProps> = ({
           {showDeciduous && (
             <>
               <p className="text-[9px] text-muted-foreground text-center font-medium mt-2">DECIDUOUS</p>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                 {renderQuadrantCard('q5', 'Upper R · Q5', Q5)}
                 {renderQuadrantCard('q6', 'Upper L · Q6', Q6)}
                 {renderQuadrantCard('q8', 'Lower R · Q8', Q8)}
