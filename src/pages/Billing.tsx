@@ -716,6 +716,15 @@ export default function Billing() {
                 📁 {patientPhases.find(p => p.id === phaseId)?.phase_name || 'Phase'}
               </Badge>
             )}
+            {(() => {
+              const planIdParam = searchParams.get('planId');
+              const planForChip = patientPlans.find(p => p.id === planIdParam);
+              return planForChip ? (
+                <Badge variant="outline" className="text-[10px] cursor-pointer hover:bg-accent" onClick={() => openPreview('plan', planForChip.id)}>
+                  📄 {planForChip.plan_name}
+                </Badge>
+              ) : null;
+            })()}
             {primaryUserId && (
               <Badge variant="secondary" className="text-[10px]">
                 👤 {allProfiles.find(p => p.user_id === primaryUserId)?.display_name || 'User'}
