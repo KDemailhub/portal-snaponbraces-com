@@ -27,6 +27,7 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
   const { user, signOut } = useAuth();
   const { isAdmin, isStaff, isProduction, isCoordinator, isDispatch, isDesigner, isAccounts, isCustomerAgent, isSales, isReceptionist, isDentist, role } = useRole();
   const { data: captureCount = 0 } = usePendingCaptureCount();
+  const { can, loading: permsLoading } = usePermissions();
 
   const go = (route: string) => {
     onOpenChange(false);
@@ -36,10 +37,17 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
   const email = user?.email || '';
   const initials = email.slice(0, 2).toUpperCase();
 
-  const showProduction = isAdmin || isProduction || isCoordinator || isDesigner || isDispatch;
-  const showFinance = isAdmin || isAccounts || isCoordinator;
-  const showCRM = isAdmin || isSales || isCustomerAgent || isCoordinator;
-  const showClinical = isAdmin || isCoordinator || isReceptionist || isDentist;
+  // Combined gate: role OR-allow + permission overlay (deny wins once perms loaded).
+  const gate = (roleAllow: boolean, mod?: Parameters<typeof can>[0], action: Parameters<typeof can>[1] = 'view') => {
+    if (!roleAllow) return false;
+    if (permsLoading || !mod) return roleAllow;
+    return can(mod, action);
+  };
+
+  const showProduction = gate(isAdmin || isProduction || isCoordinator || isDesigner || isDispatch, 'production');
+  const showFinance = gate(isAdmin || isAccounts || isCoordinator, 'invoicing');
+  const showCRM = gate(isAdmin || isSales || isCustomerAgent || isCoordinator, 'crm');
+  const showClinical = gate(isAdmin || isCoordinator || isReceptionist || isDentist, 'clinical');
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
