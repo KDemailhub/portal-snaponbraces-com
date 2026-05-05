@@ -3,7 +3,6 @@
  * Glows the chip linked to the top open agent_alert via useProactiveNudge.
  * Includes an "explain why" popover citing the alert (Grounded-Data Rule).
  */
-import { forwardRef } from 'react';
 import { Brain, UserPlus, Stethoscope, Calendar, Receipt, AlertTriangle, Package, Activity, Workflow, HelpCircle, type LucideIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -21,12 +20,12 @@ interface Props {
   onPick: (chip: IntentChip) => void;
 }
 
-export const ContextChips = forwardRef<HTMLDivElement, Props>(function ContextChips({ role, onPick }, ref) {
+export function ContextChips({ role, onPick }: Props) {
   const chips = getRoleChips(role);
   const { nudge, chipKey } = useProactiveNudge(role ?? undefined);
 
   return (
-    <div ref={ref} className="flex flex-wrap items-center justify-center gap-2">
+    <div className="flex flex-wrap items-center justify-center gap-2">
       {chips.map((chip) => {
         const Icon = chip.icon ? ICONS[chip.icon] : null;
         const glow = chipKey === chip.key && nudge;
@@ -50,7 +49,7 @@ export const ContextChips = forwardRef<HTMLDivElement, Props>(function ContextCh
       })}
     </div>
   );
-});
+}
 
 function NudgeExplain({ nudge }: { nudge: Nudge }) {
   return (

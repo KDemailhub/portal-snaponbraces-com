@@ -11,7 +11,7 @@
  * - X: closes one card.
  * - Each card runs in its own ErrorBoundary so a broken widget can't kill the hub.
  */
-import { Suspense, useCallback, useEffect, useState, forwardRef } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { X, ExternalLink, Pin, PinOff, Layers } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -40,10 +40,7 @@ interface Props {
 
 const isMobile = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches;
 
-export const WidgetStack = forwardRef<HTMLDivElement, Props>(function WidgetStack(
-  { cards, onClose, onTogglePin, onFocus, maxDesktop = 3 },
-  ref,
-) {
+export function WidgetStack({ cards, onClose, onTogglePin, onFocus, maxDesktop = 3 }: Props) {
   const navigate = useNavigate();
   const [mobile, setMobile] = useState(isMobile());
   const [activeIdx, setActiveIdx] = useState(0);
@@ -67,7 +64,6 @@ export const WidgetStack = forwardRef<HTMLDivElement, Props>(function WidgetStac
 
   return (
     <div
-      ref={ref}
       className={cn(
         'fixed z-40 pointer-events-none',
         mobile
@@ -166,4 +162,4 @@ export const WidgetStack = forwardRef<HTMLDivElement, Props>(function WidgetStac
       )}
     </div>
   );
-});
+}
