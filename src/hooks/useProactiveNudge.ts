@@ -24,7 +24,7 @@ const ALERT_TO_CHIP: Record<string, string> = {
   capacity_overload:     'capacity_view',
 };
 
-export function useProactiveNudge(roleScope?: string): { nudge: Nudge | null; chipKey: string | null } {
+export function useProactiveNudge(roleScope?: string): { nudge: Nudge | null; chipKey: string | null; dismiss: () => Promise<void> } {
   const [nudge, setNudge] = useState<Nudge | null>(null);
 
   useEffect(() => {
