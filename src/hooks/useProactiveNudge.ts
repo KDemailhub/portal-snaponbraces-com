@@ -65,6 +65,12 @@ export function useProactiveNudge(roleScope?: string): { nudge: Nudge | null; ch
     };
   }, [roleScope]);
 
+  const dismiss = async () => {
+    if (!nudge) return;
+    await supabase.from('agent_alerts').update({ status: 'resolved', resolved_at: new Date().toISOString() }).eq('id', nudge.id);
+    setNudge(null);
+  };
+
   const chipKey = nudge ? ALERT_TO_CHIP[nudge.alert_type] ?? null : null;
-  return { nudge, chipKey };
+  return { nudge, chipKey, dismiss };
 }
