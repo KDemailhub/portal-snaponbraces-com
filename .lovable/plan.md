@@ -1,108 +1,125 @@
-## Quick answers to your direct questions
+# Floating Dock, Permissions Matrix & Cross-Module Wiring Sweep
 
-**FAB** = the round "+" Floating Action Button at bottom-right (`src/components/FloatingDock.tsx`). It opens **Quick Capture** (voice / photo / doc / note) and is the same surface that hosts Scan QR, Quick Find, Command Center and Help. On mobile it collapses to one capture button + a tools toggle; on desktop the full vertical stack is always visible.
-
-**Global AI intake** = Quick Capture → `ai-capture-review` edge function → Gemini classifies the blob → returns structured suggestions (patient match, intent, draft fields). Today the FAB writes the capture row, but the **Inbox row's "Review with AI" action is not wired**, so users can't actually accept/apply the AI proposal. The dialog `AICaptureReviewDialog.tsx` exists; only the inbox card action and the "apply" path back to the target module are missing.
-
-**Vendor Performance** — page (`/admin/vendor-performance`) and service exist and are functional (reads `vendor_orders` + `device_lots`); it just has **no entry point**. It belongs under **CRM Hub → Vendors tab** for accounts/admin (and a sidebar item under "Production" for accounts/admin).
-
-**Knowledge Base ingest** = admin-only RAG store (`kb-ingest` / `kb-query` edge functions). Purpose: feed manuals, SOPs, and old case PDFs so the in-app "Brain" widget and `SuggestReferencesButton` can answer staff questions and recommend references inside Plans/Findings. It needs a **Settings → Knowledge Base** page (upload, list, re-index, delete) — currently there is no admin UI.
-
-**Aligner backtrack/fast-track** — UI lives inside `AlignerManageWidget` (the widget rendered in `PatientAlignersTab`). The Patient **Timeline** tab does not currently link aligner-state events back to the manage widget. Fix = render `RelationalChip` for aligner events with a "Manage aligners" CTA jumping to `?tab=aligners`.
-
-**Critical Transitions Ledger** — table + writer exist (`critical_transitions`, `src/lib/critical-transitions.ts`); no viewer. Add a read-only admin page `/admin/critical-transitions` (filter by patient/type/date).
-
-**Visual Guides admin** — page exists and IS linked from sidebar (`/admin/visual-guides` line 197). Confirmed wired. No action needed there.
-
-**Proactive Nudges** — `useProactiveNudge` reads top open `agent_alert` and the chip glows in `ContextChips`. Today it has no **dismiss** path and the alert producer (`agent-pulse-monitor`) only inserts; nudges never auto-resolve. Fix = add a dismiss button on the chip glow + mark the alert resolved.
-
-**Plan↔Invoice↔Production wiring** — `CreateInvoiceFromPlanButton` is in place and used in `PatientDetail`. Need to re-verify: (a) Billing page reads `?planId=` and shows the Plan chip (already done in last loop), (b) production-job auto-invoice trigger fires once and links back to the plan, (c) PatientDetail "Bill this case" still passes phase/plan IDs.
+Three connected workstreams. Steps 1–2 fix the concrete issues you flagged; Step 3 is the full integration pass to make the app feel like one product instead of stitched modules.
 
 ---
 
-## The bigger ask: role-based wiring sweep
+## 1. Fix the FAB / Quick-Find overlap
 
-The app already has two layers of access control:
+**Symptom (your screenshot):** the green `+` Capture FAB sits on top of the "Quick find" pill because both are anchored to `bottom-4 right-4`.
 
-```text
-Role gate (useRole flags)  →  Permission gate (usePermissions.can(module, action))
-```
+**Cause:** `MiniHubPill` is positioned independently (`fixed bottom-4 right-4`) and `FloatingDock` already passes a custom offset class, but the Pill ignores it on its collapsed state because the inline `className` is overridden by the component's own `bottom-4 right-4` in the wrapper div.
 
-But sidebar / page / FAB visibility is hand-wired per file, so drift exists:
-- Dispatch user sees Quick Capture inbox showing clinical captures (no role-scoped filter)
-- Receptionist role has no path to Appointments/Patient Detail (sidebar gate excludes)
-- Admin-only items (KB ingest, Critical Transitions, Vendor Performance) have no entry
-- FAB Quick Capture target hint isn't role-aware (clinical hint shown to dispatch)
+**Fix:**
+- In `MiniHubPill`, drop the hard-coded `bottom-4 right-4` so the parent-supplied offset (`!bottom-[calc(var(--tabbar-h,0px)+72px)] !right-4`) actually wins.
+- Move the Pill ABOVE the FAB stack (Pill = `bottom + 60px` so it sits where "Quick find" appears in the screenshot, FAB stays at `bottom-12px`).
+- Add `z-index: 30` to the Pill (currently 40 — collides). FAB stays z-30; Pill goes z-20 so the FAB's tap target is never blocked.
+- On mobile (`<768px`) keep current behaviour: Pill hidden, "Find" lives inside the dock.
 
-The plan below fixes the missing surfaces AND rationalises the role × module matrix in one pass.
+Result: the `+` button sits cleanly below the Quick-find pill instead of being covered.
 
 ---
 
-## Plan
+## 2. Permissions Matrix — make it real, role-default editable
 
-### Step 1 — Canonical role × module matrix (single source of truth)
-Create `src/lib/role-modules.ts` that returns, for a given role, the set of modules it can see in nav and the **default capture target** for that role. Sidebar, MoreDrawer, FloatingDock, RoleHome and ProtectedRoute all consume this file (today each has its own `isAdmin || isFoo` literal).
+### What's wrong today
+- `permissions` table has 107 rows but only **per-action** granularity for most modules. There is no row for inventory, knowledge-base, vendor, kanban-export, critical-transitions, etc., so admins literally cannot grant/deny those things.
+- `PermissionMatrixDialog` is per-USER overrides only — admins cannot edit a ROLE's defaults from the UI. Today they have to write a SQL migration to change "what a Receptionist sees by default."
+- `AdminPermissionsMatrix` is read-only and doesn't surface resource-level rows.
+- `PermissionMatrixDialog` MODULE_ORDER is missing: `inventory`, `knowledge`, `vendor`, `analytics`, `tools`. So those toggles don't even render.
 
-Matrix (V = view, E = edit, A = approve, — = hidden):
+### Plan
 
-```text
-                    admin doctor clinic lab production dispatch designer coord  c.agent accounts sales recept patient
-Patients/Plans       E    E      V      —    V          —        V        E      E       V        V     V      own
-Clinical/Procedures  E    E      —      —    —          —        —        E      —       —        —     —      —
-Appointments         E    E      V      —    —          —        —        E      —       —        —     E      own
-Cases/Submission     E    V      E      V    V          V        V        E      E       —        E     E      —
-Kanban               E    V      —      —    V          V        V        E      E       —        E     —      —
-Production           E    —      V      V    E          V        E        E      —       V        —     —      —
-Dispatch             E    —      V      V    V          E        —        E      —       V        —     —      —
-Inventory            E    —      —      V    E          V        V        E      —       E        —     —      —
-Billing              E    V*     V      V    —          —        —        E      V       E        V     V      own
-Finance Ledger       E    —      —      —    —          —        —        V      V       E        —     —      —
-CRM Hub              E    V      V      V    —          —        —        E      E       V        E     V      —
-Vendor Performance   E    —      —      —    —          —        —        —      —       E        —     —      —
-Comms/Messages       E    E      E      E    E          E        E        E      E       E        E     E      own
-Quick Capture        E    E      E      E    E          E        E        E      E       E        E     E      —
-Knowledge Base       E    V      —      —    —          —        —        V      V       —        —     —      —
-Audit Logs           E    —      —      —    V          —        —        V      —       V        —     —      —
-Critical Transitions E    —      —      —    —          —        —        —      —       —        —     —      —
-Settings/Presets/Team E   —      —      —    —          —        —        —      —       —        —     —      —
-Visual Guides admin  E    —      —      —    —          —        —        —      —       —        —     —      —
-```
-* doctors: own clinic invoices only.
+**A. Expand the permissions catalogue (DB migration)**  
+Add the missing modules + their action rows so the matrix has cells to click:
+- `inventory` (view/create/edit/delete/export/administer)
+- `knowledge` (view/create/edit/delete/administer)  ← Knowledge Base ingest
+- `vendor` (view/create/edit/approve/delete + already-existing `manage`) — replaces the loose `vendor.manage`
+- `analytics` (view/export)
+- `appointments` (view/create/edit/delete/export)
+- `tools` (view/administer)
+- `critical_transitions` (view/export)
+- Resource rows for invoicing (`credit_note`, `refund`), production (`outsource`, `lot`), clinical (`procedures`, `notes`, `findings`), inventory (`vendor_cost`, `lot_audit`).
 
-A migration aligns `role_permissions` rows to this matrix so server-side `has_permission` mirrors the UI; the sidebar then uses `can(module,'view')` exclusively (no role literals).
+**B. New page `Settings → Roles & Permissions`** (admin-only)  
+Replaces `AdminPermissionsMatrix` (read-only) with a full editor:
+- Tabs: **Role defaults** | **User overrides** | **Audit log of changes**
+- **Role defaults tab:** 13 roles down the left, modules×actions grid on the right. Click cell → grant/deny/none. Save → diff against `role_permissions`, INSERT or DELETE rows, write `audit_logs` entry per change.
+- Resource-level expansion (chevron) like the user dialog.
+- "Clone from role" button (e.g. start a new "Lab QA" preset by cloning Production).
+- "Add custom role" — currently `app_role` is a Postgres ENUM, so adding a new role at runtime requires `ALTER TYPE`. We'll instead introduce a `custom_roles` table (label + base role) so admins can create variants; permissions still attach via `role_permissions.role` using a synthesized text key. (Existing enum roles untouched, so no breaking change.)
 
-### Step 2 — Wire the missing entry points
-- **Sidebar**: add for accounts/admin → `/admin/vendor-performance` (Production group), `/settings#knowledge-base` (admin), `/admin/critical-transitions` (admin), and a **Receptionist** group (Appointments, Kiosk Check-in, Patient Directory).
-- **CRM Hub**: add **Vendors** tab listing vendor orders + a "Performance" link.
-- **Settings**: add **Knowledge Base** section (upload PDF/MD, list, re-ingest, delete; calls `kb-ingest`). Admin only.
-- **AdminCriticalTransitions** new page: filter by patient/type/date, paginated, read-only.
-- **Patient Timeline tab**: when a row is `aligner.*` add a "Manage aligners" button → `?tab=aligners`.
-- **Quick Capture Inbox row**: add **"Review with AI"** action that opens `AICaptureReviewDialog` (already exists) and on apply, navigates to the resolved target.
-- **FloatingDock**: derive the Quick Capture `targetHint` from the user's role when the current route is generic (clinical default for doctor/coord, production for production/dispatch, etc.).
-- **Proactive Nudges**: add dismiss × on the glow chip; on click insert `resolved_at` on the `agent_alert`.
+**C. Make `PermissionMatrixDialog` complete**  
+- Drive `MODULE_ORDER` from the `permissions` table itself (no hard-coded array).
+- Drive `ACTION_ORDER` the same way per-module.
+- Add the missing templates: "Receptionist + Billing", "Designer + Vendor Read", "Coordinator full read".
+- Show role default chip per row so admins see "default Grant" vs "default Deny" before overriding.
 
-### Step 3 — Re-verify Plan↔Invoice↔Production
-- Confirm `CreateInvoiceFromPlanButton` is the single entry from PatientDetail and Plan Editor (remove any stale handlers).
-- Confirm `/billing/new?planId=…` populates phase/patient/plan and renders the Plan chip on save.
-- Confirm the `auto_create_invoice_on_job_completion` trigger sets `plan_id`/`phase_id` on the draft invoice.
-- Add a regression test (vitest) that resolves the chain `plan → production_job → invoice` for one fixture patient.
+**D. Wire `Can` and `usePermissions` to the new modules**  
+Add the new modules to the `PermModule` union and update every `<Can>` site that today uses `||` flags (Sidebar, MoreDrawer, BottomNav, FloatingDock, RoleHome, page-level guards) to call `can('inventory','view')`, `can('knowledge','administer')`, etc. — collapsing the role-flag duplication into one server-truth path.
 
-### Step 4 — Per-role smoke checks (manual + automated)
-For each of the 13 roles, RoleHome should land on its dashboard and the sidebar should match the matrix. Add a small `src/test/role-nav.test.ts` that renders Sidebar with each role mocked and asserts the visible link set.
+---
 
-### Technical notes
-- Permissions data model is unchanged; we only **align** `role_permissions` rows and stop using role literals at the UI layer.
-- All new admin pages reuse `ProtectedRoute requireAdmin`.
-- Knowledge Base UI calls `kb-ingest` / `kb-query` (already deployed); no new edge functions.
-- New page count: 2 (`AdminCriticalTransitions`, KB section inside Settings).
-- New components: `RoleAwareCaptureHint`, `AICaptureReviewAction` (inbox row).
-- DB migrations: 1 to align role_permissions; no schema changes.
+## 3. Cross-module integration sweep
 
-### Out of scope (call out, not building now)
-- Visual Guides admin link (already wired).
-- Replacing role flags inside business-logic services (only nav/UI layer in this pass).
+Goal: remove the "patchy" feel by making every patient-touching event flow through the **same relational spine** (`patient_id` = project id) with consistent chips, jumps, and notifications. Below is what I found scanning the code, grouped by the seam where things break.
+
+### 3.1 Patient ⇄ Plan ⇄ Production ⇄ Dispatch ⇄ Inventory
+- ✅ `CreateInvoiceFromPlanButton` and the trigger `auto_create_invoice_on_job_completion` are in. Need a regression test (one is missing) so future migrations don't silently break the chain.
+- ❌ Production job completion does NOT push a row into the patient timeline `patient_events` even though billing fires. Add an event so the Patient → Timeline tab shows "Production complete · Job #123" with a chip that jumps to `?tab=production`.
+- ❌ Dispatch shipment marked delivered does NOT close the matching job's `delivered_at`. There are two writers (`dispatch.service` + manual `production_jobs` update) — consolidate behind one `markDelivered(shipmentId)` helper.
+- ❌ Inventory: when a `device_lot` is consumed by a production job, no link is written to `entity_links`, so the Patient → Lots widget doesn't render. Add link on consume.
+
+### 3.2 Clinical ⇄ Plan ⇄ Procedures ⇄ Consents
+- ❌ `ProcedureExecutionInline` writes to `clinical_procedures` but never resolves which `treatment_plan_id` it belongs to, so the Plan view doesn't reflect "executed". Add `plan_id` capture from URL and persist.
+- ❌ Consent signed via `ConsentSignDialog` does not auto-attach to the active plan/phase — surface as Plan timeline chip.
+- ❌ AI parsed clinical proposal ("ai-capture-review") cannot apply directly into Plan; "Apply" only writes findings. Add a "Apply as plan revision" path.
+
+### 3.3 CRM Hub ⇄ Patient ⇄ Vendor ⇄ Communications
+- ❌ CRM Hub Vendor tab does not link out to the new `/admin/vendor-performance` page (we wired the sidebar entry but not the contextual jump from a vendor card).
+- ❌ Communications: external messages (WhatsApp, email) land in `communications` but most don't carry `patient_id`, so they don't appear on the patient strip. Backfill via `patient_id` resolver + enforce on insert via trigger.
+
+### 3.4 Appointments ⇄ Receptionist ⇄ Kiosk ⇄ Patient
+- ❌ Kiosk check-in writes `kiosk_checkins` but does not flip the appointment to "checked_in". Wire trigger.
+- ❌ Receptionist's Inbox lacks "Today's check-ins" tile. Add in `useInbox`.
+
+### 3.5 Knowledge Base ⇄ Brain Widget ⇄ Suggest References
+- ❌ `kb-ingest` works from the new admin page, but `BrainQueryWidget` and `SuggestReferencesButton` still call `kb-query` with no `module_tag` filter, so a clinical question retrieves dispatch SOPs. Pass current `moduleTagForRoute(pathname)` into the query.
+- ❌ Knowledge documents have no per-role visibility — needs `visible_roles text[]` column + RLS, mirroring `visual_guides`.
+
+### 3.6 Quick Capture ⇄ Inbox ⇄ AI Review
+- ❌ Inbox row "Review with AI" action still missing on `CaptureCard` (it's only on the dedicated review page). Add the action so a coordinator can triage from the inbox without opening the row.
+- ❌ When AI review classifies a capture as e.g. "billing receipt", "Apply" jumps to capture detail not Billing. Wire deep-link.
+
+### 3.7 Notifications & Proactive Nudges
+- ✅ Dismiss path now exists.
+- ❌ Notifications fan-out: many writes still hit `notifications` directly without setting `category`, so the new Notification Settings filters don't apply. Centralize via `notify()` helper.
+
+### 3.8 Redundancies / contradictions found
+- Two helpers for "is this user a clinic side?" (`isClient` in useRole vs `isClinical` flag in Sidebar) — collapse to `useRole().isClient`.
+- Two Patient timeline components (`LifecycleTimeline` and `PatientJourneyTimeline`) drifting in event types. Merge to one with mode prop.
+- `production_jobs.status` and `device_lots.stage` overlap when a job has lots — pick one as source of truth (recommend job.status, derive lot.stage).
+- `Settings.tsx` and `AdminAutomation.tsx` both expose feature flags — consolidate to Settings.
+
+### 3.9 Bugs noticed in passing
+- `Sidebar` "Critical Transitions" link routes to `/admin/critical-transitions` but route in `App.tsx` may be the alternate spelling — verify and align.
+- `usePermissions` admin short-circuit set is `['*']` but `can(module, action, 'resource')` only checks `*` at top — works, but subsequent resource-deny checks could falsely return false; add admin guard at start of resource branch (defensive).
+- `MiniHubPill` `HIDDEN_PREFIXES` includes `/admin-activate` but not `/admin/critical-transitions` etc — fine, but worth confirming we want the pill on admin pages.
+
+---
+
+## Execution order
+
+1. **Step 1 (FAB overlap)** — 1 file (`MiniHubPill.tsx`) and one z-index nudge in `FloatingDock`. Ship first.
+2. **Step 2 (Permissions)** — DB migration to expand catalogue → new `Settings → Roles & Permissions` page → refactor `PermissionMatrixDialog` to data-driven module list → swap `Can` callers off role flags onto `can()` for the new modules.
+3. **Step 3 (Wiring sweep)** — tackle in this order: 3.1 (Plan/Prod/Dispatch/Inventory) → 3.2 (Clinical) → 3.4 (Appointments/Kiosk) → 3.6 (Quick Capture/Inbox) → 3.5 (KB) → 3.3 (CRM/Comms) → 3.7 (Notifications) → 3.8 (dedupe) → 3.9 (bugs).
+
+Each item in Step 3 is small (<3 files) and independently testable; we can ship them in batches and you can stop at any point.
+
+---
+
+## Out of scope
 - Patient-portal redesign.
-
----
-
-Approve this and I'll execute Steps 1→4 in order, with the role-permissions migration and `role-modules.ts` first so the rest of the wiring becomes mechanical.
+- Adding new business modules.
+- Replacing the role enum (we extend via `custom_roles` instead).
+- Reworking realtime channels.

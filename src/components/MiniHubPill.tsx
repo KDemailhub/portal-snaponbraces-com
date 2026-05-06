@@ -104,7 +104,9 @@ export default function MiniHubPill({ className }: { className?: string }) {
     <div
       ref={wrapRef}
       className={cn(
-        'fixed z-40 bottom-4 right-4',
+        // z-20 sits below the FloatingDock (z-30) so the Capture FAB tap target is never blocked.
+        // Position is supplied by the parent (FloatingDock) via className overrides; default is bottom-right.
+        'fixed z-20 bottom-4 right-4',
         // Mobile FAB; desktop expands to a wider panel
         open ? 'w-[min(92vw,520px)]' : 'w-auto',
         className,
