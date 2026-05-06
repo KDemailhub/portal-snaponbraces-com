@@ -4,13 +4,15 @@
  * cross-module timeline (plan, job, invoice, appointment, consent, etc.).
  */
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { formatDateTime } from '@/lib/utils';
 import {
   Activity, Loader2, Calendar, ClipboardCheck, Truck, Receipt, AlertTriangle,
-  Stethoscope, Package, FileText, ShoppingCart, Smile, Factory,
+  Stethoscope, Package, FileText, ShoppingCart, Smile, Factory, ArrowUpRight,
 } from 'lucide-react';
 
 interface DomainEventRow {
@@ -145,6 +147,17 @@ export default function LifecycleTimeline({ patientId }: { patientId: string }) 
         {events.map((ev) => {
           const tone = EVENT_TONE[ev.aggregate_type] || 'bg-muted text-muted-foreground';
           const Icon = iconFor(ev);
+          const jumpTo = ev.aggregate_type === 'aligner_treatment'
+            ? `/patient/${patientId}?tab=aligners`
+            : ev.aggregate_type === 'treatment_plan'
+              ? `/patient/${patientId}?tab=workbench`
+              : ev.aggregate_type === 'production_job'
+                ? `/patient/${patientId}?tab=production`
+                : ev.aggregate_type === 'invoice'
+                  ? `/patient/${patientId}?tab=billing`
+                  : ev.aggregate_type === 'appointment'
+                    ? `/patient/${patientId}?tab=appointments`
+                    : null;
           return (
             <div key={ev.id} className="flex items-start gap-3 py-2 pl-1">
               <div className="w-6 h-6 rounded-full bg-background border-2 border-primary shrink-0 mt-0.5 ring-2 ring-background z-10 flex items-center justify-center">
@@ -156,6 +169,13 @@ export default function LifecycleTimeline({ patientId }: { patientId: string }) 
                   <Badge variant="secondary" className={`text-[9px] ${tone}`}>{ev.aggregate_type}</Badge>
                   {ev.status !== 'processed' && (
                     <Badge variant="outline" className="text-[9px]">{ev.status}</Badge>
+                  )}
+                  {jumpTo && (
+                    <Button asChild size="sm" variant="ghost" className="h-5 px-1.5 text-[10px] gap-0.5">
+                      <Link to={jumpTo}>
+                        Open <ArrowUpRight className="h-2.5 w-2.5" />
+                      </Link>
+                    </Button>
                   )}
                 </div>
                 <p className="text-[10px] text-muted-foreground/60 mt-0.5 font-mono">

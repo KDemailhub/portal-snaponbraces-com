@@ -3,7 +3,7 @@
  * Glows the chip linked to the top open agent_alert via useProactiveNudge.
  * Includes an "explain why" popover citing the alert (Grounded-Data Rule).
  */
-import { Brain, UserPlus, Stethoscope, Calendar, Receipt, AlertTriangle, Package, Activity, Workflow, HelpCircle, type LucideIcon } from 'lucide-react';
+import { Brain, UserPlus, Stethoscope, Calendar, Receipt, AlertTriangle, Package, Activity, Workflow, HelpCircle, X, type LucideIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -22,7 +22,7 @@ interface Props {
 
 export function ContextChips({ role, onPick }: Props) {
   const chips = getRoleChips(role);
-  const { nudge, chipKey } = useProactiveNudge(role ?? undefined);
+  const { nudge, chipKey, dismiss } = useProactiveNudge(role ?? undefined);
 
   return (
     <div className="flex flex-wrap items-center justify-center gap-2">
@@ -44,6 +44,18 @@ export function ContextChips({ role, onPick }: Props) {
               {chip.label}
             </Button>
             {glow && nudge && <NudgeExplain nudge={nudge} />}
+            {glow && nudge && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-6 w-6 ml-0.5"
+                aria-label="Dismiss this nudge"
+                title="Dismiss"
+                onClick={(e) => { e.stopPropagation(); void dismiss(); }}
+              >
+                <X className="h-3.5 w-3.5 text-muted-foreground" />
+              </Button>
+            )}
           </div>
         );
       })}

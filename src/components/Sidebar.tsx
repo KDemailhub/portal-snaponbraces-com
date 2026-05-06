@@ -17,13 +17,14 @@ import { checkAccess, getUserAssignments } from '@/lib/access-control';
 import { usePendingCaptureCount } from '@/hooks/useQuickCaptures';
 import { useNavCounts } from '@/hooks/useNavCounts';
 import { usePermissions } from '@/hooks/usePermissions';
+import { canSee } from '@/lib/role-modules';
 
 interface SidebarProps {
   onClose?: () => void;
 }
 
 export default function Sidebar({ onClose }: SidebarProps) {
-  const { isAdmin, isProduction, isCoordinator, isDispatch, isDesigner, isAccounts, isCustomerAgent, isSales, isStaff, isReceptionist, isDentist, isPatient } = useRole();
+  const { isAdmin, isProduction, isCoordinator, isDispatch, isDesigner, isAccounts, isCustomerAgent, isSales, isStaff, isReceptionist, isDentist, isPatient, role } = useRole();
   const { user, signOut } = useAuth();
   const { effectiveUserId, isImpersonating } = useEffectiveUser();
   const qc = useQueryClient();
@@ -184,7 +185,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
     { to: '/production/pipeline', icon: Columns3, label: 'Pipeline', show: gate(isAdmin || isProduction || isCoordinator, 'production') },
     { to: '/dispatch', icon: Truck, label: 'Dispatch', show: gate(isAdmin || isDispatch || isCoordinator, 'dispatch') },
     { to: '/inventory', icon: Package, label: 'Inventory', show: gate(isAdmin || isProduction || isCoordinator || isAccounts, 'assets') },
-    { to: '/analytics/vendors', icon: BarChart3, label: 'Vendor Performance', show: isAdmin || isAccounts || isCoordinator },
+    { to: '/analytics/vendors', icon: BarChart3, label: 'Vendor Performance', show: canSee(role, 'vendor-performance') },
   ];
 
   const adminLinks = [
@@ -198,8 +199,8 @@ export default function Sidebar({ onClose }: SidebarProps) {
     { to: '/admin/visual-guides', icon: ImageIcon, label: 'Visual Guides', show: isAdmin },
     { to: '/admin/tools', icon: Wrench, label: 'Tools Library', show: isAdmin },
     { to: '/admin/permissions-matrix', icon: ShieldCheck, label: 'Permissions Matrix', show: isAdmin },
-    { to: '/admin/knowledge-base', icon: BookOpen, label: 'Knowledge Base', show: isAdmin },
-    { to: '/admin/critical-transitions', icon: ShieldAlert, label: 'Critical Transitions', show: isAdmin },
+    { to: '/admin/knowledge-base', icon: BookOpen, label: 'Knowledge Base', show: canSee(role, 'knowledge-base') && isAdmin },
+    { to: '/admin/critical-transitions', icon: ShieldAlert, label: 'Critical Transitions', show: canSee(role, 'critical-transitions') },
     { to: '/admin/health', icon: HeartPulse, label: 'System Health', show: isAdmin },
   ];
 

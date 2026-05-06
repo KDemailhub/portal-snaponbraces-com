@@ -20,6 +20,7 @@ import { useRole } from '@/hooks/useRole';
 import { usePendingCaptureCount } from '@/hooks/useQuickCaptures';
 import { cn } from '@/lib/utils';
 import { targetHintForPath } from '@/lib/route-target-hint';
+import { ROLE_DEFAULT_CAPTURE } from '@/lib/role-modules';
 
 const MiniHubPill = lazy(() => import('@/components/MiniHubPill'));
 const QuickCaptureSheet = lazy(() => import('./quick-capture/QuickCaptureSheet'));
@@ -34,7 +35,7 @@ const HIDDEN_PREFIXES = [
 
 export default function FloatingDock() {
   const { user } = useAuth();
-  const { isPatient } = useRole();
+  const { isPatient, role } = useRole();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [captureOpen, setCaptureOpen] = useState(false);
@@ -148,7 +149,7 @@ export default function FloatingDock() {
 
       <Suspense fallback={null}>
         {captureOpen && (() => {
-          const hint = captureOverride?.targetHint ?? targetHintForPath(pathname);
+          const hint = captureOverride?.targetHint ?? targetHintForPath(pathname) ?? (role ? ROLE_DEFAULT_CAPTURE[role] : undefined);
           const locked = captureOverride?.lockedPatient ?? null;
           return (
             <QuickCaptureSheet

@@ -24,7 +24,7 @@ const ALERT_TO_CHIP: Record<string, string> = {
   capacity_overload:     'capacity_view',
 };
 
-export function useProactiveNudge(roleScope?: string): { nudge: Nudge | null; chipKey: string | null } {
+export function useProactiveNudge(roleScope?: string): { nudge: Nudge | null; chipKey: string | null; dismiss: () => Promise<void> } {
   const [nudge, setNudge] = useState<Nudge | null>(null);
 
   useEffect(() => {
@@ -65,6 +65,12 @@ export function useProactiveNudge(roleScope?: string): { nudge: Nudge | null; ch
     };
   }, [roleScope]);
 
+  const dismiss = async () => {
+    if (!nudge) return;
+    await supabase.from('agent_alerts').update({ status: 'resolved', acknowledged_at: new Date().toISOString() }).eq('id', nudge.id);
+    setNudge(null);
+  };
+
   const chipKey = nudge ? ALERT_TO_CHIP[nudge.alert_type] ?? null : null;
-  return { nudge, chipKey };
+  return { nudge, chipKey, dismiss };
 }
