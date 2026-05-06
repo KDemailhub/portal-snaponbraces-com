@@ -61,7 +61,7 @@ export default function AdminRolePermissions() {
     ]);
     setPerms((pRes.data || []) as Perm[]);
     setRolePerms((rpRes.data || []) as RP[]);
-    setCustomRoles((crRes.data || []) as CustomRole[]);
+    setCustomRoles(((crRes.data as unknown) || []) as CustomRole[]);
     setLoading(false);
   }, []);
 
