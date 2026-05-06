@@ -199,8 +199,8 @@ export default function Sidebar({ onClose }: SidebarProps) {
     { to: '/admin/visual-guides', icon: ImageIcon, label: 'Visual Guides', show: isAdmin },
     { to: '/admin/tools', icon: Wrench, label: 'Tools Library', show: isAdmin },
     { to: '/admin/permissions-matrix', icon: ShieldCheck, label: 'Permissions Matrix', show: isAdmin },
-    { to: '/admin/knowledge-base', icon: BookOpen, label: 'Knowledge Base', show: isAdmin },
-    { to: '/admin/critical-transitions', icon: ShieldAlert, label: 'Critical Transitions', show: isAdmin },
+    { to: '/admin/knowledge-base', icon: BookOpen, label: 'Knowledge Base', show: canSee(role, 'knowledge-base') && isAdmin },
+    { to: '/admin/critical-transitions', icon: ShieldAlert, label: 'Critical Transitions', show: canSee(role, 'critical-transitions') },
     { to: '/admin/health', icon: HeartPulse, label: 'System Health', show: isAdmin },
   ];
 
