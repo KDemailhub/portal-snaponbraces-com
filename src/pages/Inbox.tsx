@@ -123,7 +123,10 @@ export default function Inbox() {
 
       <main className="container mx-auto px-3 py-4 max-w-3xl space-y-3">
         {view === 'actions' ? (
-          <ActionCenterPanel />
+          <>
+            <TodayCheckInsTile />
+            <ActionCenterPanel />
+          </>
         ) : (<>
         <div className="flex items-center gap-2">
           <div className="relative flex-1">
