@@ -35,7 +35,7 @@ const HIDDEN_PREFIXES = [
 
 export default function FloatingDock() {
   const { user } = useAuth();
-  const { isPatient } = useRole();
+  const { isPatient, role } = useRole();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [captureOpen, setCaptureOpen] = useState(false);
