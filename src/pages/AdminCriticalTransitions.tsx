@@ -13,7 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Loader2, ShieldAlert } from 'lucide-react';
 import { formatDate } from '@/lib/utils';
 import RelationalChip from '@/components/RelationalChip';
-import type { EntityType } from '@/components/RelationalChip';
+import type { EntityType } from '@/hooks/useRelationalNav';
 
 interface Row {
   id: string;
@@ -127,8 +127,8 @@ export default function AdminCriticalTransitions() {
                   <div className="flex flex-wrap gap-1.5 items-center text-[10px] text-muted-foreground">
                     {r.related_type && <Badge variant="outline" className="h-4 text-[9px]">{r.related_type}</Badge>}
                     {r.sender_name && <span>by {r.sender_name}</span>}
-                    {r.case_id && <RelationalChip type="patient" id={r.case_id} />}
-                    {ent && r.related_id && <RelationalChip type={ent} id={r.related_id} />}
+                    {r.case_id && <RelationalChip type="patient" id={r.case_id} label="Project" />}
+                    {ent && r.related_id && <RelationalChip type={ent} id={r.related_id} label={r.related_type ?? ent} />}
                   </div>
                 </li>
               );
