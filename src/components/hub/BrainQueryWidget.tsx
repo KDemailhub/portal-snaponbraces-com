@@ -32,6 +32,7 @@ export default function BrainQueryWidget({ entities }: WidgetProps) {
   const [busy, setBusy] = useState(false);
   const { isAdmin } = useRole();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const ask = async () => {
     if (!q.trim()) return;
@@ -43,7 +44,9 @@ export default function BrainQueryWidget({ entities }: WidgetProps) {
     try {
       // Run RAG + local nav matcher in parallel
       const navPromise = Promise.resolve(matchCatalogue(q, 5));
-      const ragPromise = supabase.functions.invoke('kb-query', { body: { question: q } });
+      const ragPromise = supabase.functions.invoke('kb-query', {
+        body: { question: q, module_tag: moduleTagForRoute(location.pathname) },
+      });
       const [{ data, error }, hits] = await Promise.all([ragPromise, navPromise]);
       setNavHits(hits);
 
