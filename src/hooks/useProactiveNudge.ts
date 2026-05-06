@@ -67,7 +67,7 @@ export function useProactiveNudge(roleScope?: string): { nudge: Nudge | null; ch
 
   const dismiss = async () => {
     if (!nudge) return;
-    await supabase.from('agent_alerts').update({ status: 'resolved', resolved_at: new Date().toISOString() }).eq('id', nudge.id);
+    await supabase.from('agent_alerts').update({ status: 'resolved', acknowledged_at: new Date().toISOString() }).eq('id', nudge.id);
     setNudge(null);
   };
 
