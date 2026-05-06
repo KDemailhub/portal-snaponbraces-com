@@ -176,12 +176,13 @@ export default function AdminRolePermissions() {
       </header>
 
       <Tabs value={activeRole} onValueChange={setActiveRole}>
-        <ScrollArea className="w-full">
-          <TabsList className="flex w-max">
+        <ScrollArea className="w-full whitespace-nowrap">
+          <TabsList className="inline-flex w-max">
             {allRoles.map(r => (
               <TabsTrigger key={r} value={r} className="capitalize">{r.replace(/_/g, ' ')}</TabsTrigger>
             ))}
           </TabsList>
+          <ScrollBar orientation="horizontal" />
         </ScrollArea>
 
         {allRoles.map(r => (
