@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Search, ChevronRight, PanelLeftClose, PanelLeftOpen, LayoutGrid, X, FilePlus, Archive, Settings as SettingsIcon, Bell, User, History, CreditCard, UserCog, Columns3, LogOut, MessageSquare, FolderOpen, Inbox, Briefcase, FileText, Receipt, DollarSign, Contact, Factory, Truck, Palette, Package, BarChart3, Calendar, ClipboardList, Stethoscope, Sparkles, Brain, Users, Image as ImageIcon, Wrench, ShieldCheck, HeartPulse } from 'lucide-react';
+import { Search, ChevronRight, PanelLeftClose, PanelLeftOpen, LayoutGrid, X, FilePlus, Archive, Settings as SettingsIcon, Bell, User, History, CreditCard, UserCog, Columns3, LogOut, MessageSquare, FolderOpen, Inbox, Briefcase, FileText, Receipt, DollarSign, Contact, Factory, Truck, Palette, Package, BarChart3, Calendar, ClipboardList, Stethoscope, Sparkles, Brain, Users, Image as ImageIcon, Wrench, ShieldCheck, HeartPulse, BookOpen, ShieldAlert } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -184,6 +184,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
     { to: '/production/pipeline', icon: Columns3, label: 'Pipeline', show: gate(isAdmin || isProduction || isCoordinator, 'production') },
     { to: '/dispatch', icon: Truck, label: 'Dispatch', show: gate(isAdmin || isDispatch || isCoordinator, 'dispatch') },
     { to: '/inventory', icon: Package, label: 'Inventory', show: gate(isAdmin || isProduction || isCoordinator || isAccounts, 'assets') },
+    { to: '/analytics/vendors', icon: BarChart3, label: 'Vendor Performance', show: isAdmin || isAccounts || isCoordinator },
   ];
 
   const adminLinks = [
@@ -197,6 +198,8 @@ export default function Sidebar({ onClose }: SidebarProps) {
     { to: '/admin/visual-guides', icon: ImageIcon, label: 'Visual Guides', show: isAdmin },
     { to: '/admin/tools', icon: Wrench, label: 'Tools Library', show: isAdmin },
     { to: '/admin/permissions-matrix', icon: ShieldCheck, label: 'Permissions Matrix', show: isAdmin },
+    { to: '/admin/knowledge-base', icon: BookOpen, label: 'Knowledge Base', show: isAdmin },
+    { to: '/admin/critical-transitions', icon: ShieldAlert, label: 'Critical Transitions', show: isAdmin },
     { to: '/admin/health', icon: HeartPulse, label: 'System Health', show: isAdmin },
   ];
 

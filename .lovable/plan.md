@@ -1,179 +1,108 @@
+## Quick answers to your direct questions
 
-# Production-Readiness Sweep — Plan J
+**FAB** = the round "+" Floating Action Button at bottom-right (`src/components/FloatingDock.tsx`). It opens **Quick Capture** (voice / photo / doc / note) and is the same surface that hosts Scan QR, Quick Find, Command Center and Help. On mobile it collapses to one capture button + a tools toggle; on desktop the full vertical stack is always visible.
 
-Goal: take the app from "feature-complete" to **PRODUCTION READY** across desktop + mobile, with every preset, tag, chip, and role properly wired. Final step (your responsibility) is workspace migration + email reconfig.
+**Global AI intake** = Quick Capture → `ai-capture-review` edge function → Gemini classifies the blob → returns structured suggestions (patient match, intent, draft fields). Today the FAB writes the capture row, but the **Inbox row's "Review with AI" action is not wired**, so users can't actually accept/apply the AI proposal. The dialog `AICaptureReviewDialog.tsx` exists; only the inbox card action and the "apply" path back to the target module are missing.
 
----
+**Vendor Performance** — page (`/admin/vendor-performance`) and service exist and are functional (reads `vendor_orders` + `device_lots`); it just has **no entry point**. It belongs under **CRM Hub → Vendors tab** for accounts/admin (and a sidebar item under "Production" for accounts/admin).
 
-## J.1 — Clinical Layout & Palmer Quadrants
+**Knowledge Base ingest** = admin-only RAG store (`kb-ingest` / `kb-query` edge functions). Purpose: feed manuals, SOPs, and old case PDFs so the in-app "Brain" widget and `SuggestReferencesButton` can answer staff questions and recommend references inside Plans/Findings. It needs a **Settings → Knowledge Base** page (upload, list, re-index, delete) — currently there is no admin UI.
 
-**Palmer chart (`PalmerToothGrid.tsx`)**
-- Desktop ≥1024px: render as a 2×2 quadrant grid (Q1|Q2 / Q4|Q3) with a midline + occlusal divider, instead of two long flat rows. Removes the empty whitespace right of the chart shown in your screenshot.
-- Tablet 480–1024px: same 2×2 but tighter cells.
-- Mobile <480px: each quadrant on its **own line** (full-width row), with collapsible header. (Current quadrant cards render 2-up; switch to single-column stacked.)
-- Add quadrant-level controls: **All Q1 / All Q2 / Upper arch / Lower arch / Full permanent / Full deciduous** as a small chip strip above the chart. (User-reported gap from earlier — never landed.)
-- Same chart used in Clinical, Case Request, Aligner setup → single source of truth, no fork.
+**Aligner backtrack/fast-track** — UI lives inside `AlignerManageWidget` (the widget rendered in `PatientAlignersTab`). The Patient **Timeline** tab does not currently link aligner-state events back to the manage widget. Fix = render `RelationalChip` for aligner events with a "Manage aligners" CTA jumping to `?tab=aligners`.
 
-**Clinical module declutter**
-- Convert the dense Clinical tab (Findings + ICD-10 picker + form + list) into a 3-pane layout on desktop, **stepper on mobile** (Tooth → Code → Detail → Save).
-- Reconciliation Ledger: currently sits below fold and gets covered by bottom tab bar. Move to a **right-side collapsible drawer** (sticky toggle on the edge), accessible from any sub-tab.
-- Other cluttered surfaces to audit + apply same pattern (drawer / stepper / segmented tabs):
-  - Plan Editor (procedures + visits + fees in one screen)
-  - Production Job Entry
-  - Case Submission long form
-  - Patient Detail header (too many badges) — collapse into "More ▾"
+**Critical Transitions Ledger** — table + writer exist (`critical_transitions`, `src/lib/critical-transitions.ts`); no viewer. Add a read-only admin page `/admin/critical-transitions` (filter by patient/type/date).
+
+**Visual Guides admin** — page exists and IS linked from sidebar (`/admin/visual-guides` line 197). Confirmed wired. No action needed there.
+
+**Proactive Nudges** — `useProactiveNudge` reads top open `agent_alert` and the chip glows in `ContextChips`. Today it has no **dismiss** path and the alert producer (`agent-pulse-monitor`) only inserts; nudges never auto-resolve. Fix = add a dismiss button on the chip glow + mark the alert resolved.
+
+**Plan↔Invoice↔Production wiring** — `CreateInvoiceFromPlanButton` is in place and used in `PatientDetail`. Need to re-verify: (a) Billing page reads `?planId=` and shows the Plan chip (already done in last loop), (b) production-job auto-invoice trigger fires once and links back to the plan, (c) PatientDetail "Bill this case" still passes phase/plan IDs.
 
 ---
 
-## J.2 — Bottom Tab Bar (Open Tabs)
+## The bigger ask: role-based wiring sweep
 
-Symptoms: covers Sign-out + content; only renders on Patient/Dashboard pages; inconsistent.
+The app already has two layers of access control:
 
-Fix:
-- Render `OpenTabsBar` **globally** in `Layout`, not per-page.
-- Sticky bottom, auto-hides on scroll-down / reveals on scroll-up (mobile).
-- Add **safe-area padding** (`pb-[env(safe-area-inset-bottom)]`) and reserve space in main scroll container so it never covers Sign-out, FAB, or Quick-find.
-- Always show "+" pin-current-tab button regardless of route, so tab can be added from any page.
-- Mobile: collapse to a single chip "3 tabs ▾" that expands upward; prevents overflow.
+```text
+Role gate (useRole flags)  →  Permission gate (usePermissions.can(module, action))
+```
 
----
+But sidebar / page / FAB visibility is hand-wired per file, so drift exists:
+- Dispatch user sees Quick Capture inbox showing clinical captures (no role-scoped filter)
+- Receptionist role has no path to Appointments/Patient Detail (sidebar gate excludes)
+- Admin-only items (KB ingest, Critical Transitions, Vendor Performance) have no entry
+- FAB Quick Capture target hint isn't role-aware (clinical hint shown to dispatch)
 
-## J.3 — Mobile Compatibility Pass
-
-Systematic audit of every page at 360×800, 390×844, 768×1024:
-- Replace fixed widths / `min-w-[Npx]` with `min-w-0` + `flex-1` where they break.
-- Tables → card list under `md:` (Billing, Production, Inventory, Submitted Cases, Vendor Performance).
-- Dialogs → `Sheet` on `<md` for Booking link, BillingForm, BookingDialog, ProcedureExecution.
-- Sidebar: confirm collapses to a Sheet drawer; ensure nav-hub button always reachable.
-- Header action overflow → "⋯" menu under `md`.
+The plan below fixes the missing surfaces AND rationalises the role × module matrix in one pass.
 
 ---
 
-## J.4 — Kanban / Ledger Toggle + Icon Polish
+## Plan
 
-- After per-module Kanbans, **no way back to Patient Ledger**. Add a segmented `[ Ledger | Board ]` toggle in the Kanban page header (with `LayoutList` / `Columns3` icons). Persist last view per user.
-- Replace verbose action buttons across Kanban, Patient header, and Production cards with **icon-only buttons** (`Tooltip` on hover + `aria-label`). Curate one canonical icon per action (no duplicates):
-  - Move → `ArrowRightCircle`
-  - Link/derive → `Link2`
-  - History → `History`
-  - Open in module → `ExternalLink`
-  - Share → `Share2`
-- Add a small `?` **Help button** per board (top-right) → opens a popover legend mapping icon → meaning. Auto-fades after 5s; reopenable.
-- Apply same icon-button pattern to PatientDetail tab header (Workbench/Medical/Dental/...) on mobile to remove cluttered text.
+### Step 1 — Canonical role × module matrix (single source of truth)
+Create `src/lib/role-modules.ts` that returns, for a given role, the set of modules it can see in nav and the **default capture target** for that role. Sidebar, MoreDrawer, FloatingDock, RoleHome and ProtectedRoute all consume this file (today each has its own `isAdmin || isFoo` literal).
 
----
+Matrix (V = view, E = edit, A = approve, — = hidden):
 
-## J.5 — Preset Wiring Audit (full-app)
+```text
+                    admin doctor clinic lab production dispatch designer coord  c.agent accounts sales recept patient
+Patients/Plans       E    E      V      —    V          —        V        E      E       V        V     V      own
+Clinical/Procedures  E    E      —      —    —          —        —        E      —       —        —     —      —
+Appointments         E    E      V      —    —          —        —        E      —       —        —     E      own
+Cases/Submission     E    V      E      V    V          V        V        E      E       —        E     E      —
+Kanban               E    V      —      —    V          V        V        E      E       —        E     —      —
+Production           E    —      V      V    E          V        E        E      —       V        —     —      —
+Dispatch             E    —      V      V    V          E        —        E      —       V        —     —      —
+Inventory            E    —      —      V    E          V        V        E      —       E        —     —      —
+Billing              E    V*     V      V    —          —        —        E      V       E        V     V      own
+Finance Ledger       E    —      —      —    —          —        —        V      V       E        —     —      —
+CRM Hub              E    V      V      V    —          —        —        E      E       V        E     V      —
+Vendor Performance   E    —      —      —    —          —        —        —      —       E        —     —      —
+Comms/Messages       E    E      E      E    E          E        E        E      E       E        E     E      own
+Quick Capture        E    E      E      E    E          E        E        E      E       E        E     E      —
+Knowledge Base       E    V      —      —    —          —        —        V      V       —        —     —      —
+Audit Logs           E    —      —      —    V          —        —        V      —       V        —     —      —
+Critical Transitions E    —      —      —    —          —        —        —      —       —        —     —      —
+Settings/Presets/Team E   —      —      —    —          —        —        —      —       —        —     —      —
+Visual Guides admin  E    —      —      —    —          —        —        —      —       —        —     —      —
+```
+* doctors: own clinic invoices only.
 
-User flagged: ICD-10 presets show fewer rows in Clinical than in PresetForms. Likely cause: clinical picker hard-codes a `limit(50)` or filters by `applicable_modules` while seeded ICD-10 rows lack `'clinical'` in that array.
+A migration aligns `role_permissions` rows to this matrix so server-side `has_permission` mirrors the UI; the sidebar then uses `can(module,'view')` exclusively (no role literals).
 
-Actions:
-1. Migration to **backfill `applicable_modules`** for every seeded preset based on `type`:
-   - `procedure` → clinical, financial
-   - `icd10` → clinical
-   - `material` → production
-   - `expense` → expense, financial
-   - `tag`/`request_type`/`consent_template`/`email_template` → all relevant modules
-2. Audit every consumer that reads `presets`:
-   - ClinicalFindings ICD-10 picker (remove hard limit, add infinite scroll/search)
-   - PlanEditor procedure picker
-   - CaseRequest type picker
-   - Production material picker
-   - Expense item picker
-   - Invoice line picker
-   - Tag pickers (case, dental, orthodontic)
-   - Consent template picker
-   - Email template selector
-3. Confirm `listPresets({ kind, module, search })` is the **only** access path — replace ad-hoc `supabase.from('presets')` calls.
-4. Render preset metadata badges (code, mappings) consistently in every picker.
+### Step 2 — Wire the missing entry points
+- **Sidebar**: add for accounts/admin → `/admin/vendor-performance` (Production group), `/settings#knowledge-base` (admin), `/admin/critical-transitions` (admin), and a **Receptionist** group (Appointments, Kiosk Check-in, Patient Directory).
+- **CRM Hub**: add **Vendors** tab listing vendor orders + a "Performance" link.
+- **Settings**: add **Knowledge Base** section (upload PDF/MD, list, re-ingest, delete; calls `kb-ingest`). Admin only.
+- **AdminCriticalTransitions** new page: filter by patient/type/date, paginated, read-only.
+- **Patient Timeline tab**: when a row is `aligner.*` add a "Manage aligners" button → `?tab=aligners`.
+- **Quick Capture Inbox row**: add **"Review with AI"** action that opens `AICaptureReviewDialog` (already exists) and on apply, navigates to the resolved target.
+- **FloatingDock**: derive the Quick Capture `targetHint` from the user's role when the current route is generic (clinical default for doctor/coord, production for production/dispatch, etc.).
+- **Proactive Nudges**: add dismiss × on the glow chip; on click insert `resolved_at` on the `agent_alert`.
 
----
+### Step 3 — Re-verify Plan↔Invoice↔Production
+- Confirm `CreateInvoiceFromPlanButton` is the single entry from PatientDetail and Plan Editor (remove any stale handlers).
+- Confirm `/billing/new?planId=…` populates phase/patient/plan and renders the Plan chip on save.
+- Confirm the `auto_create_invoice_on_job_completion` trigger sets `plan_id`/`phase_id` on the draft invoice.
+- Add a regression test (vitest) that resolves the chain `plan → production_job → invoice` for one fixture patient.
 
-## J.6 — Relational Wiring & Navigation
+### Step 4 — Per-role smoke checks (manual + automated)
+For each of the 13 roles, RoleHome should land on its dashboard and the sidebar should match the matrix. Add a small `src/test/role-nav.test.ts` that renders Sidebar with each role mocked and asserts the visible link set.
 
-Audit goal: **no orphan entities, no dead chips, every card navigable both ways.**
+### Technical notes
+- Permissions data model is unchanged; we only **align** `role_permissions` rows and stop using role literals at the UI layer.
+- All new admin pages reuse `ProtectedRoute requireAdmin`.
+- Knowledge Base UI calls `kb-ingest` / `kb-query` (already deployed); no new edge functions.
+- New page count: 2 (`AdminCriticalTransitions`, KB section inside Settings).
+- New components: `RoleAwareCaptureHint`, `AICaptureReviewAction` (inbox row).
+- DB migrations: 1 to align role_permissions; no schema changes.
 
-- **Entity links (`entity_links` table):** verify auto-creation on every conversion path (case → plan, plan → production, plan → invoice, finding → plan, appointment → procedure, lot → vendor order). Add missing edges via triggers.
-- **Context chips:** every detail page shows chips for parent + sibling + child entities; clicking opens that entity. Currently inconsistent — standardize via a single `<RelationalChips entityKind entityId />` component.
-- **Tasks:** user noted tasks "lose relevance, not wired". Wire `tasks.entity_kind/entity_id` so each task surfaces on its parent entity's detail page (and vice-versa "Open task" link). Auto-resolve task when parent entity reaches terminal status.
-- **Quick Capture, Notifications, Inbox:** confirm every item links back to its `patient_id` + `entity_kind/id` and opens it (not a dead end).
-- **Breadcrumbs / back-stack:** `useRelationalNav` is present but underused — add to all module headers so user always sees "← Back to <parent>".
-
----
-
-## J.7 — RBAC Hardening
-
-Roles defined: admin, user, lab, clinic, doctor, production, coordinator, dispatch, designer, customer_agent, accounts, sales.
-
-Audit pass:
-1. Build a **role × route × action matrix** (script using `nav-catalogue.ts` + `permission-resources.ts`) and diff against actual sidebar render + page guards.
-2. Restrict sidebar items per role (e.g., `accounts` should not see Production board; `dispatch` should not see Clinical write actions). Currently many roles see all entries.
-3. Verify RLS policies match UI guards — every page that hides a button should be backed by a policy that blocks the mutation (defense in depth).
-4. Hide global FAB intents per role (no "Create plan" for `dispatch`).
-5. Impersonation banner fix — confirm clearly visible on mobile.
-
----
-
-## J.8 — Half-done / Orphan Features Cleanup
-
-Sweep for things partially built but not surfaced:
-- **Aligner backtrack/fasttrack flow** — UI exists, link from Patient timeline missing.
-- **Vendor Performance** — page exists, no entry from sidebar/CRM Hub for `accounts`/`admin`.
-- **Tools Library / ToolViewer** — orphan; add link from each module header where applicable.
-- **Knowledge Base ingest** — admin-only; surface in Settings.
-- **AI Capture Review** — wire to Quick Capture inbox row action.
-- **Critical transitions ledger** — exists, no UI viewer; add admin page.
-- **Visual Guides admin page** — confirm linked from Admin nav.
-- **Proactive Nudges** — hook exists, ensure it actually fires + dismissable.
-- Remove confirmed-dead code paths flagged during pass.
+### Out of scope (call out, not building now)
+- Visual Guides admin link (already wired).
+- Replacing role flags inside business-logic services (only nav/UI layer in this pass).
+- Patient-portal redesign.
 
 ---
 
-## J.9 — PWA + Mobile Shell
-
-- Verify `vite-plugin-pwa` config (manifest, icons, install page) — currently a basic `Install.tsx` exists.
-- Ensure offline shell loads, but `/~oauth` and Supabase calls bypass SW cache.
-- Add iOS splash + maskable icon set.
-- Test "Add to Home Screen" on portal.snaponbraces.in; verify standalone display.
-- Safe-area handling for bottom tab bar + FAB.
-
----
-
-## J.10 — QA Gauntlet (final gate before handoff)
-
-**Automated (done):**
-- ✅ Supabase linter: 0 ERRORs. 110 WARNs reviewed → all by-design:
-  - 2× `pg_trgm`/`vector` in `public` schema (move = destructive; accepted).
-  - 108× `SECURITY DEFINER` callable by `authenticated` — these are RLS helpers
-    (`has_role`, `has_permission`, `can_access_patient`, `get_my_inbox`, etc.)
-    and must remain executable for policies to evaluate. By design.
-
-**Manual (owner to drive in a signed-in session):**
-1. Viewport sweep: 360 / 390 / 768 / 1024 / 1440 / 1920 — top-level routes.
-2. Per-role smoke test: log in as each role, walk happy path, capture 403s/dead chips.
-3. Realtime sanity: 2-tab test on Plans, Findings, Production, Appointments.
-4. Email events dry-run (templates only — actual send config is your post-migration step).
-5. PWA install verification on `portal.snaponbraces.in` (iOS Safari + Android Chrome).
-
----
-
-## Plan J — COMPLETE ✅
-All build-side items (J.1 → J.9) shipped. J.10 manual QA + workspace migration + email
-reconfig are owner responsibilities post-handoff.
-
-
-
-## Execution Order
-
-1. **J.2** Global tab bar fix (unblocks all other testing) — small.
-2. **J.1** Palmer + Clinical declutter.
-3. **J.4** Kanban toggle + icon system + help popover.
-4. **J.5** Preset wiring backfill + consumer audit.
-5. **J.6** Relational chips + task wiring.
-6. **J.7** RBAC matrix + guards.
-7. **J.3** Mobile pass (continuous, finalised here).
-8. **J.8** Orphan-feature cleanup.
-9. **J.9** PWA polish.
-10. **J.10** QA gauntlet → handoff.
-
-Each phase ends with a screenshot diff + a note in `.lovable/plan.md`. Reply **"go"** to start with J.2, or tell me to reorder / drop sections.
+Approve this and I'll execute Steps 1→4 in order, with the role-permissions migration and `role-modules.ts` first so the rest of the wiring becomes mechanical.
