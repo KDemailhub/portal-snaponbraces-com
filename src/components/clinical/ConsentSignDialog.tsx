@@ -20,6 +20,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { toast } from 'sonner';
 import { Loader2, CheckCircle2, Eraser, ShieldCheck } from 'lucide-react';
+import { logStateChange } from '@/lib/state-change';
 
 interface Props {
   open: boolean;
@@ -111,6 +112,18 @@ export default function ConsentSignDialog({
     setStep('done');
     onSigned?.(ins.id);
     toast.success('Consent signed and verified.');
+    // Surface on the patient/plan timeline as a state-change chip.
+    try {
+      await logStateChange({
+        entity_type: 'consent',
+        entity_id: ins.id,
+        patient_id: patientId,
+        action: 'consent.signed',
+        reason: `${templateName} signed by ${signerName.trim()}`,
+        new_value: 'signed',
+        link: `/patient/${patientId}?tab=consents`,
+      });
+    } catch (e) { console.warn('logStateChange consent.signed failed', e); }
   };
 
   const verifyUrl = signedId ? `${(typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) ? window.location.origin : 'https://portal.snaponbraces.in'}/v/${signedId}` : '';

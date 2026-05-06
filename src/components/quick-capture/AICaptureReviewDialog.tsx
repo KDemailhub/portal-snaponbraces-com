@@ -125,6 +125,17 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
       toast.success(`Applied ${writes} update${writes === 1 ? '' : 's'}`);
       onApplied();
       onOpenChange(false);
+      // Deep-link to the most relevant module based on AI's primary_intent.
+      try {
+        const intent = (proposal.primary_intent || '').toLowerCase();
+        if (/bill|invoice|receipt|payment/.test(intent)) {
+          window.location.assign(`/billing/new?patientId=${patientId}`);
+        } else if (/dispatch|courier|shipment/.test(intent)) {
+          window.location.assign(`/dispatch?patientId=${patientId}`);
+        } else if (/plan|treatment|clinical|finding/.test(intent)) {
+          window.location.assign(`/patient/${patientId}?tab=clinical`);
+        }
+      } catch {}
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Apply failed');
     } finally {
