@@ -20,9 +20,10 @@ import {
 import { toast } from 'sonner';
 import {
   Search, Users, Building2, FlaskConical, Briefcase, User, Edit2, Save, X, Trash2,
-  FolderOpen, FileText, CreditCard, Receipt, DollarSign, MessageSquare, History, Link2, Plus, ChevronRight
+  FolderOpen, FileText, CreditCard, Receipt, DollarSign, MessageSquare, History, Link2, Plus, ChevronRight, TrendingUp,
 } from 'lucide-react';
 import { ExportMenu } from '@/components/ExportMenu';
+import { useRole } from '@/hooks/useRole';
 
 // Unified entity type for both users and settings_entities
 interface CRMEntity {
@@ -45,6 +46,7 @@ interface CRMEntity {
 
 export default function CRMHub() {
   const { user } = useAuth();
+  const { isAdmin, isAccounts } = useRole();
   const navigate = useNavigate();
   const [entities, setEntities] = useState<CRMEntity[]>([]);
   const [loading, setLoading] = useState(true);
@@ -304,7 +306,12 @@ export default function CRMHub() {
     <div className="min-h-screen bg-background">
       <Header title="CRM Hub" />
       <main className="container mx-auto px-4 py-6">
-        <div className="flex justify-end mb-3">
+        <div className="flex justify-end mb-3 gap-2">
+          {(isAdmin || isAccounts) && (
+            <Button size="sm" variant="outline" onClick={() => navigate('/admin/vendor-performance')}>
+              <TrendingUp className="h-3.5 w-3.5 mr-1.5" /> Vendor performance
+            </Button>
+          )}
           <Button size="sm" variant="outline" onClick={async () => {
             try {
               const { data, error } = await supabase.functions.invoke('seed-demo-users');

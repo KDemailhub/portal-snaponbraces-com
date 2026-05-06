@@ -2019,36 +2019,42 @@ export type Database = {
           file_url: string | null
           id: string
           mime_type: string | null
+          module_tag: string
           processed_at: string | null
           source_type: string
           status: string
           summary: string | null
           title: string | null
           uploaded_by: string | null
+          visible_roles: string[]
         }
         Insert: {
           created_at?: string
           file_url?: string | null
           id?: string
           mime_type?: string | null
+          module_tag?: string
           processed_at?: string | null
           source_type?: string
           status?: string
           summary?: string | null
           title?: string | null
           uploaded_by?: string | null
+          visible_roles?: string[]
         }
         Update: {
           created_at?: string
           file_url?: string | null
           id?: string
           mime_type?: string | null
+          module_tag?: string
           processed_at?: string | null
           source_type?: string
           status?: string
           summary?: string | null
           title?: string | null
           uploaded_by?: string | null
+          visible_roles?: string[]
         }
         Relationships: []
       }

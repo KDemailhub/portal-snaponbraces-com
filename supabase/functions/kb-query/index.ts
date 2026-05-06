@@ -24,6 +24,8 @@ const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 interface QueryRequest {
   question: string;
   limit?: number;
+  /** Optional module tag (e.g. 'billing', 'production') to bias retrieval. */
+  module_tag?: string;
 }
 
 function tokenize(s: string): string[] {
@@ -50,20 +52,40 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { question, limit = 5 } = (await req.json()) as QueryRequest;
+    const { question, limit = 5, module_tag } = (await req.json()) as QueryRequest;
     if (!question || question.trim().length < 3) {
       return new Response(JSON.stringify({ error: 'question too short' }), {
         status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
-    const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
+    // Use the *user-scoped* client so kb_documents/kb_chunks RLS
+    // (Role-scoped read) automatically filters out docs the caller can't see.
+    // Module tag biases — not restricts — by adding ranking weight.
+    const { data: visibleDocs } = await userClient
+      .from('kb_documents')
+      .select('id, title, module_tag')
+      .eq('status', 'ready')
+      .limit(2000);
+    const docIdsAllowed = new Set((visibleDocs ?? []).map((d: any) => d.id));
+    const moduleByDoc = new Map<string, string>(
+      (visibleDocs ?? []).map((d: any) => [d.id, d.module_tag ?? 'general']),
+    );
+    const titleByDoc = new Map<string, string>(
+      (visibleDocs ?? []).map((d: any) => [d.id, d.title ?? 'Untitled']),
+    );
 
-    // 1. Pull a candidate pool of recent chunks, then rank by keyword overlap.
-    //    For M2 this is sufficient; M2.5 swaps in pgvector cosine search.
-    const { data: chunks } = await admin
+    if (docIdsAllowed.size === 0) {
+      return new Response(JSON.stringify({
+        empty: true,
+        message: 'No knowledge documents are visible to your role yet.',
+      }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+
+    const { data: chunks } = await userClient
       .from('kb_chunks')
       .select('id, doc_id, content, chunk_index')
+      .in('doc_id', Array.from(docIdsAllowed))
       .order('created_at', { ascending: false })
       .limit(500);
 
@@ -73,6 +95,8 @@ Deno.serve(async (req) => {
         const ct = tokenize(c.content);
         let score = 0;
         for (const t of ct) if (tokens.has(t)) score++;
+        // Module bias: same module as caller's current page → +2
+        if (module_tag && moduleByDoc.get(c.doc_id) === module_tag) score += 2;
         return { ...c, score };
       })
       .filter((c) => c.score > 0)
@@ -80,20 +104,16 @@ Deno.serve(async (req) => {
       .slice(0, limit);
 
     if (!scored.length) {
-      // GROUNDED: refuse to answer when nothing matches.
       return new Response(JSON.stringify({
         empty: true,
         message: 'No matching context in the Knowledge Engine. Upload relevant material in /agent/ingest.',
       }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
-    // 2. Resolve doc titles for citations
-    const docIds = Array.from(new Set(scored.map((c) => c.doc_id)));
-    const { data: docs } = await admin
-      .from('kb_documents')
-      .select('id, title')
-      .in('id', docIds);
-    const titleById = Object.fromEntries((docs ?? []).map((d) => [d.id, d.title ?? 'Untitled']));
+    const titleById = Object.fromEntries(
+      Array.from(titleByDoc.entries()).filter(([id]) => scored.some((s) => s.doc_id === id)),
+    );
+
 
     const contextBlock = scored
       .map((c, i) => `[${i + 1}] (${titleById[c.doc_id]} #${c.chunk_index})\n${c.content}`)

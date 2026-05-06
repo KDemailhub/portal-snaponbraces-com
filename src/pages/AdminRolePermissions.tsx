@@ -19,7 +19,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ScrollArea } from '@/components/ui/scroll-area';
+import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { toast } from 'sonner';
 import { logAction } from '@/lib/audit';
 import { useAuth } from '@/hooks/useAuth';
@@ -176,12 +176,13 @@ export default function AdminRolePermissions() {
       </header>
 
       <Tabs value={activeRole} onValueChange={setActiveRole}>
-        <ScrollArea className="w-full">
-          <TabsList className="flex w-max">
+        <ScrollArea className="w-full whitespace-nowrap">
+          <TabsList className="inline-flex w-max">
             {allRoles.map(r => (
               <TabsTrigger key={r} value={r} className="capitalize">{r.replace(/_/g, ' ')}</TabsTrigger>
             ))}
           </TabsList>
+          <ScrollBar orientation="horizontal" />
         </ScrollArea>
 
         {allRoles.map(r => (
