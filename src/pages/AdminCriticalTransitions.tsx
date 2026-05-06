@@ -27,14 +27,10 @@ interface Row {
 }
 
 const TYPE_TO_ENTITY: Record<string, EntityType> = {
-  aligner_treatment: 'aligner',
   production_job: 'production_job',
   treatment_plan: 'plan',
   invoice: 'invoice',
-  appointment: 'appointment',
   case_request: 'case',
-  consent: 'consent',
-  phase: 'phase',
 };
 
 export default function AdminCriticalTransitions() {
