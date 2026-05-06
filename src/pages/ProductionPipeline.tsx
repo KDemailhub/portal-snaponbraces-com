@@ -190,6 +190,26 @@ export default function ProductionPipeline() {
       severity: isCritical ? 'critical' : 'normal',
     });
 
+    // Patient timeline integration — log every move so it shows on the
+    // PatientDetail timeline (production tab) and feeds journey progress.
+    try {
+      const { logStateChange } = await import('@/lib/state-change');
+      await logStateChange({
+        entity_type: 'production_job',
+        entity_id: job.id,
+        patient_id: job.patient_id ?? null,
+        action: ['completed', 'dispatched', 'delivered'].includes(toStage)
+          ? `production.${toStage}`
+          : 'production.stage_changed',
+        reason: comment || `${job.current_stage} → ${toStage}`,
+        old_value: job.current_stage,
+        new_value: toStage,
+        link: `/work-order/${job.case_request_id || job.id}`,
+      });
+    } catch (e) {
+      console.warn('Failed to log production state change', e);
+    }
+
     // Send notifications for stage transitions
     if (isCritical) {
       await sendNotification({
