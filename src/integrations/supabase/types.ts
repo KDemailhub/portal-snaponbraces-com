@@ -1059,6 +1059,33 @@ export type Database = {
         }
         Relationships: []
       }
+      custom_roles: {
+        Row: {
+          base_role: string
+          created_at: string
+          created_by: string | null
+          id: string
+          key: string
+          label: string
+        }
+        Insert: {
+          base_role: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          key: string
+          label: string
+        }
+        Update: {
+          base_role?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          key?: string
+          label?: string
+        }
+        Relationships: []
+      }
       dental_history: {
         Row: {
           brushing_frequency: string | null

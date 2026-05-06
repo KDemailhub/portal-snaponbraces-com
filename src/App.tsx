@@ -97,6 +97,7 @@ const ToolViewer = lazy(() => import("./pages/ToolViewer"));
 const AdminAutomation = lazy(() => import("./pages/AdminAutomation"));
 const AdminHealth = lazy(() => import("./pages/AdminHealth"));
 const AdminPermissionsMatrix = lazy(() => import("./pages/AdminPermissionsMatrix"));
+const AdminRolePermissions = lazy(() => import("./pages/AdminRolePermissions"));
 const AdminKnowledgeBase = lazy(() => import("./pages/AdminKnowledgeBase"));
 const AdminCriticalTransitions = lazy(() => import("./pages/AdminCriticalTransitions"));
 const PublicConsentVerify = lazy(() => import("./pages/PublicConsentVerify"));
@@ -460,6 +461,7 @@ const App = () => (
                       <Route path="admin/automation" element={<ProtectedRoute requireAdmin><AdminAutomation /></ProtectedRoute>} />
                       <Route path="admin/health" element={<ProtectedRoute requireAdmin><AdminHealth /></ProtectedRoute>} />
                       <Route path="admin/permissions-matrix" element={<ProtectedRoute requireAdmin><AdminPermissionsMatrix /></ProtectedRoute>} />
+                      <Route path="admin/roles" element={<ProtectedRoute requireAdmin><AdminRolePermissions /></ProtectedRoute>} />
                       <Route path="admin/knowledge-base" element={<ProtectedRoute requireAdmin><AdminKnowledgeBase /></ProtectedRoute>} />
                       <Route path="admin/critical-transitions" element={<ProtectedRoute requireAdmin><AdminCriticalTransitions /></ProtectedRoute>} />
                       <Route path="tools" element={<ProtectedRoute><Tools /></ProtectedRoute>} />

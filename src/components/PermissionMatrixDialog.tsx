@@ -39,11 +39,13 @@ interface Props {
   currentAdminName: string;
 }
 
-const ACTION_ORDER = ['view', 'create', 'edit', 'approve', 'delete', 'export', 'administer'];
+const ACTION_ORDER = ['view', 'create', 'edit', 'approve', 'delete', 'export', 'administer', 'manage'];
 const MODULE_ORDER = [
   'clinical', 'design', 'production', 'dispatch',
   'invoicing', 'finance', 'crm', 'communications',
   'assets', 'kanban', 'audit', 'settings', 'presets', 'kiosk',
+  'inventory', 'knowledge', 'vendor', 'analytics',
+  'appointments', 'tools', 'critical_transitions',
 ];
 
 const TEMPLATES: { name: string; description: string; grants: Array<[string, string]>; denies?: Array<[string, string]> }[] = [
@@ -60,13 +62,37 @@ const TEMPLATES: { name: string; description: string; grants: Array<[string, str
       ['design', 'view'], ['design', 'edit'], ['design', 'approve'],
       ['dispatch', 'view'], ['dispatch', 'edit'],
       ['invoicing', 'view'], ['assets', 'view'], ['assets', 'create'],
+      ['inventory', 'view'], ['inventory', 'edit'], ['vendor', 'view'], ['vendor', 'edit'],
     ],
   },
   {
     name: 'Accounts read-only',
-    description: 'View invoicing, finance, export billing data',
-    grants: [['invoicing', 'view'], ['invoicing', 'export'], ['finance', 'view'], ['finance', 'export']],
+    description: 'View invoicing, finance, analytics, vendor costs',
+    grants: [
+      ['invoicing', 'view'], ['invoicing', 'export'], ['finance', 'view'], ['finance', 'export'],
+      ['analytics', 'view'], ['analytics', 'export'], ['vendor', 'view'], ['inventory', 'view'],
+      ['critical_transitions', 'view'],
+    ],
     denies: [['invoicing', 'edit'], ['invoicing', 'approve'], ['invoicing', 'delete']],
+  },
+  {
+    name: 'Receptionist + Billing',
+    description: 'Front-desk: appointments, kiosk, comms, view + create invoices',
+    grants: [
+      ['appointments', 'view'], ['appointments', 'create'], ['appointments', 'edit'],
+      ['kiosk', 'view'], ['kiosk', 'create'], ['communications', 'view'], ['communications', 'create'],
+      ['invoicing', 'view'], ['invoicing', 'create'], ['clinical', 'view'],
+    ],
+  },
+  {
+    name: 'Coordinator full read',
+    description: 'Read everything across the spine, edit nothing',
+    grants: [
+      ['clinical', 'view'], ['design', 'view'], ['production', 'view'], ['dispatch', 'view'],
+      ['invoicing', 'view'], ['finance', 'view'], ['crm', 'view'], ['communications', 'view'],
+      ['inventory', 'view'], ['vendor', 'view'], ['kanban', 'view'], ['analytics', 'view'],
+      ['knowledge', 'view'], ['critical_transitions', 'view'],
+    ],
   },
 ];
 
