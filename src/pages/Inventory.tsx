@@ -158,6 +158,18 @@ export default function Inventory() {
       const delta = txForm.transaction_type === 'use' ? -txForm.qty : txForm.qty;
       await supabase.from('inventory_items').update({ current_stock: item.current_stock + delta }).eq('id', item.id);
       if (user) await logAction({ action: `Inventory ${txForm.transaction_type === 'use' ? 'Usage' : 'Restock'}`, target_type: 'inventory_transaction', target_id: item.id, target_name: item.name, user_id: user.id, user_name: user.email || '', details: `${txForm.transaction_type}: ${txForm.qty} ${item.unit}`, old_value: item.current_stock, new_value: item.current_stock + delta });
+      // When consuming for a job, link inventory item ⇄ production_job so Patient → Lots/Materials widget renders it.
+      if (txForm.transaction_type === 'use' && (txForm as any).job_id) {
+        await supabase.from('entity_links').insert({
+          from_kind: 'inventory_item',
+          from_id: item.id,
+          to_kind: 'production_job',
+          to_id: (txForm as any).job_id,
+          rel_type: 'consumed_by',
+          metadata: { qty: txForm.qty, unit: item.unit } as never,
+          created_by: user?.id,
+        } as never);
+      }
       const newStock = item.current_stock + delta;
       if (newStock <= item.min_stock && item.current_stock > item.min_stock) {
         await sendNotification({
