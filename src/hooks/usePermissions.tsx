@@ -23,10 +23,13 @@ import { useImpersonation } from './useImpersonation';
 export type PermModule =
   | 'clinical' | 'design' | 'production' | 'dispatch'
   | 'invoicing' | 'finance' | 'crm' | 'communications'
-  | 'assets' | 'kanban' | 'audit' | 'settings' | 'presets' | 'kiosk';
+  | 'assets' | 'kanban' | 'audit' | 'settings' | 'presets' | 'kiosk'
+  | 'inventory' | 'knowledge' | 'vendor' | 'analytics'
+  | 'appointments' | 'tools' | 'critical_transitions';
 
 export type PermAction =
-  | 'view' | 'create' | 'edit' | 'approve' | 'delete' | 'export' | 'administer';
+  | 'view' | 'create' | 'edit' | 'approve' | 'delete' | 'export' | 'administer'
+  | 'manage';
 
 interface PermissionsState {
   loading: boolean;
