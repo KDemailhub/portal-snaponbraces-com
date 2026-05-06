@@ -4,13 +4,15 @@
  * cross-module timeline (plan, job, invoice, appointment, consent, etc.).
  */
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { formatDateTime } from '@/lib/utils';
 import {
   Activity, Loader2, Calendar, ClipboardCheck, Truck, Receipt, AlertTriangle,
-  Stethoscope, Package, FileText, ShoppingCart, Smile, Factory,
+  Stethoscope, Package, FileText, ShoppingCart, Smile, Factory, ArrowUpRight,
 } from 'lucide-react';
 
 interface DomainEventRow {
