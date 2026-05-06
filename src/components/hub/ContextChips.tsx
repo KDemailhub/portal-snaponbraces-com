@@ -3,7 +3,7 @@
  * Glows the chip linked to the top open agent_alert via useProactiveNudge.
  * Includes an "explain why" popover citing the alert (Grounded-Data Rule).
  */
-import { Brain, UserPlus, Stethoscope, Calendar, Receipt, AlertTriangle, Package, Activity, Workflow, HelpCircle, type LucideIcon } from 'lucide-react';
+import { Brain, UserPlus, Stethoscope, Calendar, Receipt, AlertTriangle, Package, Activity, Workflow, HelpCircle, X, type LucideIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
