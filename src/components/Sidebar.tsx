@@ -17,6 +17,7 @@ import { checkAccess, getUserAssignments } from '@/lib/access-control';
 import { usePendingCaptureCount } from '@/hooks/useQuickCaptures';
 import { useNavCounts } from '@/hooks/useNavCounts';
 import { usePermissions } from '@/hooks/usePermissions';
+import { canSee } from '@/lib/role-modules';
 
 interface SidebarProps {
   onClose?: () => void;
