@@ -10,9 +10,10 @@ import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useRole } from '@/hooks/useRole';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import EditHistoryPopover from '../EditHistoryPopover';
 import { sendNotification } from '@/lib/notifications';
+import { logStateChange } from '@/lib/state-change';
 // ProcedureExecutionVoice was removed in favor of the unified Voice-to-Clinical
 // recorder at the top of the Clinical Workflow panel — one mic, three intents.
 
@@ -49,6 +50,8 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
   const { effectiveUserId } = useEffectiveUser();
   const { isAdmin, isReceptionist, isAccounts } = useRole();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const planIdFromUrl = searchParams.get('planId') || searchParams.get('plan_id') || null;
   const [procedures, setProcedures] = useState<ProcedureRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const initialLoadDone = useRef(false);
@@ -151,6 +154,19 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
       link: `/patient/${patientId}`,
       patientId,
     });
+    // Emit unified timeline event so Plan/Patient timelines reflect the completion.
+    try {
+      await logStateChange({
+        entity_type: 'treatment_plan',
+        entity_id: proc?.treatment_option_id || planIdFromUrl || patientId,
+        patient_id: patientId,
+        action: 'procedure.completed',
+        reason: notes || 'Procedure completed',
+        old_value: 'in_progress',
+        new_value: 'completed',
+        link: `/patient/${patientId}?tab=clinical`,
+      });
+    } catch (e) { console.warn('logStateChange procedure.completed failed', e); }
     onBillingUpdate?.();
     loadProcedures();
   };
