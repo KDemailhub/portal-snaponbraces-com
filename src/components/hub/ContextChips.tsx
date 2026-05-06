@@ -22,7 +22,7 @@ interface Props {
 
 export function ContextChips({ role, onPick }: Props) {
   const chips = getRoleChips(role);
-  const { nudge, chipKey } = useProactiveNudge(role ?? undefined);
+  const { nudge, chipKey, dismiss } = useProactiveNudge(role ?? undefined);
 
   return (
     <div className="flex flex-wrap items-center justify-center gap-2">
