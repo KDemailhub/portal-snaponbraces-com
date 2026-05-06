@@ -97,6 +97,7 @@ const ToolViewer = lazy(() => import("./pages/ToolViewer"));
 const AdminAutomation = lazy(() => import("./pages/AdminAutomation"));
 const AdminHealth = lazy(() => import("./pages/AdminHealth"));
 const AdminPermissionsMatrix = lazy(() => import("./pages/AdminPermissionsMatrix"));
+const AdminRolePermissions = lazy(() => import("./pages/AdminRolePermissions"));
 const AdminKnowledgeBase = lazy(() => import("./pages/AdminKnowledgeBase"));
 const AdminCriticalTransitions = lazy(() => import("./pages/AdminCriticalTransitions"));
 const PublicConsentVerify = lazy(() => import("./pages/PublicConsentVerify"));
