@@ -44,6 +44,18 @@ export function ContextChips({ role, onPick }: Props) {
               {chip.label}
             </Button>
             {glow && nudge && <NudgeExplain nudge={nudge} />}
+            {glow && nudge && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-6 w-6 ml-0.5"
+                aria-label="Dismiss this nudge"
+                title="Dismiss"
+                onClick={(e) => { e.stopPropagation(); void dismiss(); }}
+              >
+                <X className="h-3.5 w-3.5 text-muted-foreground" />
+              </Button>
+            )}
           </div>
         );
       })}
