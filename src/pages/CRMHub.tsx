@@ -306,7 +306,12 @@ export default function CRMHub() {
     <div className="min-h-screen bg-background">
       <Header title="CRM Hub" />
       <main className="container mx-auto px-4 py-6">
-        <div className="flex justify-end mb-3">
+        <div className="flex justify-end mb-3 gap-2">
+          {(isAdmin || isAccounts) && (
+            <Button size="sm" variant="outline" onClick={() => navigate('/admin/vendor-performance')}>
+              <TrendingUp className="h-3.5 w-3.5 mr-1.5" /> Vendor performance
+            </Button>
+          )}
           <Button size="sm" variant="outline" onClick={async () => {
             try {
               const { data, error } = await supabase.functions.invoke('seed-demo-users');
