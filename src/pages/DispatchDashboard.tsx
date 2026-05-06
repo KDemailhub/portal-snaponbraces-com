@@ -124,12 +124,40 @@ export default function DispatchDashboard() {
   };
 
   const markDelivered = async (shipmentId: string) => {
+    const { data: ship } = await supabase
+      .from('shipments')
+      .select('patient_id, tracking_number, courier_name')
+      .eq('id', shipmentId)
+      .maybeSingle();
+
     await supabase.from('shipments').update({
       status: 'delivered',
       delivery_date: new Date().toISOString().split('T')[0],
       updated_at: new Date().toISOString(),
     }).eq('id', shipmentId);
+
     if (user) await logAction({ action: 'Shipment Delivered', target_type: 'shipment', target_id: shipmentId, target_name: 'Shipment', user_id: user.id, user_name: user.email || '', details: 'Marked shipment as delivered' });
+
+    // Patient timeline integration — emit a `shipment.delivered` event so it
+    // shows on the patient journey + portal "Next steps" card.
+    try {
+      const { logStateChange } = await import('@/lib/state-change');
+      await logStateChange({
+        entity_type: 'asset',
+        entity_id: shipmentId,
+        patient_id: ship?.patient_id ?? null,
+        action: 'shipment.delivered',
+        reason: ship?.tracking_number
+          ? `${ship.courier_name || 'Courier'} · #${ship.tracking_number}`
+          : 'Shipment delivered',
+        old_value: 'shipped',
+        new_value: 'delivered',
+        link: `/dispatch?status=delivered`,
+      });
+    } catch (e) {
+      console.warn('Failed to log shipment delivery', e);
+    }
+
     toast.success('Marked as delivered');
     fetchData();
   };

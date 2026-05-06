@@ -14,6 +14,7 @@ import CaptureCard from '@/components/quick-capture/CaptureCard';
 import AttachToDialog from '@/components/quick-capture/AttachToDialog';
 import { useRole } from '@/hooks/useRole';
 import ActionCenterPanel from '@/components/ActionCenterPanel';
+import TodayCheckInsTile from '@/components/inbox/TodayCheckInsTile';
 import { useMemo } from 'react';
 
 export default function Inbox() {
@@ -122,7 +123,10 @@ export default function Inbox() {
 
       <main className="container mx-auto px-3 py-4 max-w-3xl space-y-3">
         {view === 'actions' ? (
-          <ActionCenterPanel />
+          <>
+            <TodayCheckInsTile />
+            <ActionCenterPanel />
+          </>
         ) : (<>
         <div className="flex items-center gap-2">
           <div className="relative flex-1">
