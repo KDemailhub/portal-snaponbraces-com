@@ -149,7 +149,7 @@ export default function FloatingDock() {
 
       <Suspense fallback={null}>
         {captureOpen && (() => {
-          const hint = captureOverride?.targetHint ?? targetHintForPath(pathname);
+          const hint = captureOverride?.targetHint ?? targetHintForPath(pathname) ?? (role ? ROLE_DEFAULT_CAPTURE[role] : undefined);
           const locked = captureOverride?.lockedPatient ?? null;
           return (
             <QuickCaptureSheet
