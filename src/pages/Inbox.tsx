@@ -14,6 +14,7 @@ import CaptureCard from '@/components/quick-capture/CaptureCard';
 import AttachToDialog from '@/components/quick-capture/AttachToDialog';
 import { useRole } from '@/hooks/useRole';
 import ActionCenterPanel from '@/components/ActionCenterPanel';
+import TodayCheckInsTile from '@/components/inbox/TodayCheckInsTile';
 import { useMemo } from 'react';
 
 export default function Inbox() {
