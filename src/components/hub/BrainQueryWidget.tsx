@@ -8,10 +8,11 @@ import { BookOpen, Send, FileText, ArrowRight } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useRole } from '@/hooks/useRole';
 import { matchCatalogue, resolveRoute, type CatalogueHit } from '@/lib/nav-catalogue';
+import { moduleTagForRoute } from '@/lib/module-tags';
 import type { WidgetProps } from '@/lib/intent-registry';
 
 interface Citation {
