@@ -20,6 +20,7 @@ import { useRole } from '@/hooks/useRole';
 import { usePendingCaptureCount } from '@/hooks/useQuickCaptures';
 import { cn } from '@/lib/utils';
 import { targetHintForPath } from '@/lib/route-target-hint';
+import { ROLE_DEFAULT_CAPTURE } from '@/lib/role-modules';
 
 const MiniHubPill = lazy(() => import('@/components/MiniHubPill'));
 const QuickCaptureSheet = lazy(() => import('./quick-capture/QuickCaptureSheet'));
