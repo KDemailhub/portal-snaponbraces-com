@@ -347,7 +347,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
       </div>
 
       <div className="p-3 border-t border-border/50 space-y-2">
-        {isAdmin &&
+        {canInternal &&
         <div className="flex items-center gap-2">
             <Switch id="internal" checked={isInternal} onCheckedChange={setIsInternal} className="h-4 w-7" />
             <Label htmlFor="internal" className="text-xs text-muted-foreground flex items-center gap-1">
