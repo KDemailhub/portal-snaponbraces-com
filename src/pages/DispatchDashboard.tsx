@@ -43,6 +43,8 @@ interface ReadyJob {
 export default function DispatchDashboard() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { can } = usePermissions();
+  const canDispatch = can('dispatch', 'create') || can('dispatch', 'edit') || can('production', 'edit', 'dispatch');
   const [searchParams] = useSearchParams();
   const [shipments, setShipments] = useState<Shipment[]>([]);
   const [readyJobs, setReadyJobs] = useState<ReadyJob[]>([]);
