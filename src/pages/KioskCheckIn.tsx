@@ -28,6 +28,8 @@ interface TodayAppointment {
 
 export default function KioskCheckIn() {
   const { user } = useAuth();
+  const { can } = usePermissions();
+  const canCheckIn = can('kiosk', 'edit') || can('kiosk', 'create') || can('appointments', 'edit');
   const [search, setSearch] = useState('');
   const [appointments, setAppointments] = useState<TodayAppointment[]>([]);
   const [loading, setLoading] = useState(true);
