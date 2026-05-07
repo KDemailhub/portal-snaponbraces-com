@@ -59,13 +59,20 @@ export default function ProductionDashboard() {
   const navigate = useNavigate();
   const { isAdmin, isDesigner, isProduction, isCustomerAgent, isAccounts, isDispatch } = useRole();
   const { access } = useModuleAccess();
+  const isMobile = useIsMobile();
   const [jobs, setJobs] = useState<ProductionJob[]>([]);
   const [loading, setLoading] = useState(true);
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>(searchParams.get('status') || 'all');
   const [filterPriority, setFilterPriority] = useState<string>(searchParams.get('priority') || 'all');
   const [filterStage, setFilterStage] = useState<string>(searchParams.get('stage') || 'all');
+  const view = (searchParams.get('view') as 'list' | 'kanban') || (isMobile ? 'list' : 'list');
+  const setView = (v: 'list' | 'kanban') => {
+    const next = new URLSearchParams(searchParams);
+    if (v === 'list') next.delete('view'); else next.set('view', v);
+    setSearchParams(next, { replace: true });
+  };
   useEffect(() => {
     setFilterStatus(searchParams.get('status') || 'all');
     setFilterPriority(searchParams.get('priority') || 'all');
