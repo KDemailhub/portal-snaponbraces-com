@@ -182,7 +182,6 @@ export default function Sidebar({ onClose }: SidebarProps) {
   // Production links
   const productionLinks = [
     { to: '/production', icon: Factory, label: 'Production Board', show: gate(isAdmin || isProduction || isCoordinator || isDesigner, 'production') },
-    { to: '/production/pipeline', icon: Columns3, label: 'Pipeline', show: gate(isAdmin || isProduction || isCoordinator, 'production') },
     { to: '/dispatch', icon: Truck, label: 'Dispatch', show: gate(isAdmin || isDispatch || isCoordinator, 'dispatch') },
     { to: '/inventory', icon: Package, label: 'Inventory', show: gate(isAdmin || isProduction || isCoordinator || isAccounts, 'assets') },
     { to: '/analytics/vendors', icon: BarChart3, label: 'Vendor Performance', show: canSee(role, 'vendor-performance') },
