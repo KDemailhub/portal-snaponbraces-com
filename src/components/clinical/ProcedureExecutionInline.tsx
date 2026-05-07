@@ -321,12 +321,12 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
                         {proc.completed_at && ` · Completed ${format(new Date(proc.completed_at), 'dd/MM/yyyy HH:mm')}`}
                       </p>
                       <div className="flex gap-1">
-                        {proc.status === 'planned' && (
+                        {proc.status === 'planned' && canExecuteProc && (
                           <Button size="sm" variant="outline" className="h-6 text-[10px] gap-1" onClick={() => startProcedure(proc.id)}>
                             <Play className="w-3 h-3" /> Start
                           </Button>
                         )}
-                        {proc.status === 'in_progress' && (
+                        {proc.status === 'in_progress' && canExecuteProc && (
                           <div className="flex items-center gap-1">
                             <Textarea className="text-[10px] h-6 min-h-0 w-40" placeholder="Completion notes..."
                               value={completionNotes[proc.id] || ''}
