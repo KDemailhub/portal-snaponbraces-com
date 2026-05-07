@@ -1032,10 +1032,10 @@ export default function PlanEditor() {
                 <Button variant="outline" size="sm" onClick={savePlan} disabled={saving}>
                   <Save className="w-3 h-3 mr-1" /> Save
                 </Button>
-                <Button size="sm" onClick={publishPlan} className="dental-gradient" disabled={saving || !planName}>
+                <Button size="sm" onClick={publishPlan} className="dental-gradient" disabled={saving || !planName || !canPublishPlan} title={!canPublishPlan ? 'You do not have permission to publish' : undefined}>
                   <Eye className="w-3 h-3 mr-1" /> Publish
                 </Button>
-                {isAdmin && planStatus === 'published' && (
+                {canApprovePlan && planStatus === 'published' && (
                   <Button variant="outline" size="sm" className="text-orange-600 border-orange-300" onClick={() => {
                     if (confirm('Unpublish this plan? The public share link will stop working.')) unpublishPlan();
                   }}>
