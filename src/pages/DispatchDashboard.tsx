@@ -349,7 +349,7 @@ export default function DispatchDashboard() {
               </div>
               <div className="text-right shrink-0 space-y-1">
                 {shipment.ship_date && <p className="text-xs text-muted-foreground">Shipped: {format(new Date(shipment.ship_date), 'dd/MM/yyyy')}</p>}
-                {shipment.status === 'shipped' && (
+                {shipment.status === 'shipped' && canDispatch && (
                   <Button variant="outline" size="sm" className="text-xs h-7" onClick={() => markDelivered(shipment.id)}>
                     Mark Delivered
                   </Button>
