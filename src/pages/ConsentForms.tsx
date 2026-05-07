@@ -185,7 +185,7 @@ export default function ConsentForms() {
           <h1 className="text-xl font-bold">Consent Form Templates</h1>
           <p className="text-sm text-muted-foreground">Manage printable consent forms with auto-fill placeholders</p>
         </div>
-        {isAdmin && (
+        {canManageTemplates && (
           <Button size="sm" onClick={openNew} className="gap-1"><Plus className="w-3 h-3" /> New Template</Button>
         )}
       </div>
@@ -246,7 +246,7 @@ export default function ConsentForms() {
                 <CardTitle className="text-sm flex items-center gap-2">
                   <FileText className="w-4 h-4 text-primary" /> {tpl.name}
                 </CardTitle>
-                {isAdmin && (
+                {canManageTemplates && (
                   <div className="flex gap-1">
                     <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => openEdit(tpl)}>
                       <Edit className="w-3 h-3" />
