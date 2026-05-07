@@ -171,7 +171,7 @@ export default function SOAPNoteEditor({ patientId, appointmentId, existingNote,
               <Badge variant="secondary" className="text-[9px] gap-1"><Sparkles className="w-3 h-3" /> AI Transcribed</Badge>
             )}
           </div>
-          {!readOnly && (
+          {!effectiveReadOnly && (
             <div className="flex gap-1">
               <Button size="sm" variant="outline" onClick={() => setShowRecorder(!showRecorder)} className="gap-1 text-xs">
                 <Mic className="w-3 h-3" />
@@ -187,7 +187,7 @@ export default function SOAPNoteEditor({ patientId, appointmentId, existingNote,
       </CardHeader>
       <CardContent className="space-y-4">
         {/* Voice Recorder */}
-        {showRecorder && !readOnly && (
+        {showRecorder && !effectiveReadOnly && (
           <AudioRecorder
             onRecorded={handleRecorded}
             onAIAnalysis={handleAIAnalysisFromRecorder}
@@ -224,22 +224,22 @@ export default function SOAPNoteEditor({ patientId, appointmentId, existingNote,
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <div className="space-y-1">
               <Label className="text-[10px] text-muted-foreground">BP (mmHg)</Label>
-              <Input className="h-7 text-xs" placeholder="120/80" value={vitals.bp || ''} disabled={readOnly}
+              <Input className="h-7 text-xs" placeholder="120/80" value={vitals.bp || ''} disabled={effectiveReadOnly}
                 onChange={e => setVitals((v: any) => ({ ...v, bp: e.target.value }))} />
             </div>
             <div className="space-y-1">
               <Label className="text-[10px] text-muted-foreground">Pulse</Label>
-              <Input className="h-7 text-xs" placeholder="72" value={vitals.pulse || ''} disabled={readOnly}
+              <Input className="h-7 text-xs" placeholder="72" value={vitals.pulse || ''} disabled={effectiveReadOnly}
                 onChange={e => setVitals((v: any) => ({ ...v, pulse: e.target.value }))} />
             </div>
             <div className="space-y-1">
               <Label className="text-[10px] text-muted-foreground">Temp (°F)</Label>
-              <Input className="h-7 text-xs" placeholder="98.6" value={vitals.temp || ''} disabled={readOnly}
+              <Input className="h-7 text-xs" placeholder="98.6" value={vitals.temp || ''} disabled={effectiveReadOnly}
                 onChange={e => setVitals((v: any) => ({ ...v, temp: e.target.value }))} />
             </div>
             <div className="space-y-1">
               <Label className="text-[10px] text-muted-foreground">SpO2 (%)</Label>
-              <Input className="h-7 text-xs" placeholder="98" value={vitals.spo2 || ''} disabled={readOnly}
+              <Input className="h-7 text-xs" placeholder="98" value={vitals.spo2 || ''} disabled={effectiveReadOnly}
                 onChange={e => setVitals((v: any) => ({ ...v, spo2: e.target.value }))} />
             </div>
           </div>
@@ -247,31 +247,31 @@ export default function SOAPNoteEditor({ patientId, appointmentId, existingNote,
 
         <div className="space-y-1">
           <Label className="text-xs font-medium">S — Subjective</Label>
-          <Textarea className="text-xs" rows={3} value={subjective} disabled={readOnly}
+          <Textarea className="text-xs" rows={3} value={subjective} disabled={effectiveReadOnly}
             onChange={e => setSubjective(e.target.value)} placeholder="Patient's complaints, history of present illness..." />
         </div>
         <div className="space-y-1">
           <Label className="text-xs font-medium">O — Objective</Label>
-          <Textarea className="text-xs" rows={3} value={objective} disabled={readOnly}
+          <Textarea className="text-xs" rows={3} value={objective} disabled={effectiveReadOnly}
             onChange={e => setObjective(e.target.value)} placeholder="Clinical findings, examination results..." />
         </div>
         <div className="space-y-1">
           <Label className="text-xs font-medium">A — Assessment</Label>
-          <Textarea className="text-xs" rows={3} value={assessment} disabled={readOnly}
+          <Textarea className="text-xs" rows={3} value={assessment} disabled={effectiveReadOnly}
             onChange={e => setAssessment(e.target.value)} placeholder="Diagnosis, clinical impression..." />
         </div>
         <div className="space-y-1">
           <Label className="text-xs font-medium">P — Plan</Label>
-          <Textarea className="text-xs" rows={3} value={planText} disabled={readOnly}
+          <Textarea className="text-xs" rows={3} value={planText} disabled={effectiveReadOnly}
             onChange={e => setPlanText(e.target.value)} placeholder="Treatment plan, medications, follow-up..." />
         </div>
 
         <div className="space-y-1">
           <Label className="text-xs font-medium">ICD-10 Codes</Label>
-          <ICD10Picker selectedCodes={icd10Codes} onCodesChange={setIcd10Codes} readOnly={readOnly} />
+          <ICD10Picker selectedCodes={icd10Codes} onCodesChange={setIcd10Codes} readOnly={effectiveReadOnly} />
         </div>
 
-        {!readOnly && (
+        {!effectiveReadOnly && (
           <div className="flex gap-2 flex-wrap">
             <Button size="sm" onClick={save} disabled={saving || audioUploading}>
               {audioUploading ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Save className="w-3 h-3 mr-1" />}
