@@ -392,7 +392,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
                     })}
                     <EditHistoryPopover entityType="finding" entityId={f.id} />
                   </div>
-                  {(isAdmin || f.provider_id === user?.id) && (
+                  {canDeleteFindings && (isAdmin || f.provider_id === user?.id) && (
                     <Button variant="ghost" size="icon" className="h-5 w-5 text-destructive" onClick={() => deleteFinding(f.id)}>
                       <Trash2 className="w-3 h-3" />
                     </Button>
