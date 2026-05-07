@@ -10,6 +10,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { useModuleAccess } from '@/hooks/useModuleAccess';
+import { usePermissions } from '@/hooks/usePermissions';
 import { format } from 'date-fns';
 import { ArrowLeft, Package, Clock, AlertTriangle, Search } from 'lucide-react';
 import { toast } from 'sonner';
@@ -60,6 +61,7 @@ export default function ProductionPipeline() {
   const { user, session } = useAuth();
   const { isAdmin, isDesigner, isProduction, role } = useRole();
   const { access } = useModuleAccess();
+  const { can } = usePermissions();
   const [jobs, setJobs] = useState<ProductionJob[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterPriority, setFilterPriority] = useState<string>('all');
@@ -92,7 +94,7 @@ export default function ProductionPipeline() {
     return ALL_PIPELINE_STAGES;
   })();
 
-  const canMoveJobs = isAdmin || access === 'full';
+  const canMoveJobs = can('production', 'edit', 'job') || can('production', 'edit') || isAdmin || access === 'full';
 
   useEffect(() => {
     if (user?.id) {

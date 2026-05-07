@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { usePermissions } from '@/hooks/usePermissions';
 import { format } from 'date-fns';
 import { Truck, Package, MapPin, Plus, Search, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -42,6 +43,8 @@ interface ReadyJob {
 export default function DispatchDashboard() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { can } = usePermissions();
+  const canDispatch = can('dispatch', 'create') || can('dispatch', 'edit') || can('production', 'edit', 'dispatch');
   const [searchParams] = useSearchParams();
   const [shipments, setShipments] = useState<Shipment[]>([]);
   const [readyJobs, setReadyJobs] = useState<ReadyJob[]>([]);
@@ -211,7 +214,7 @@ export default function DispatchDashboard() {
         />
         <Dialog open={createOpen} onOpenChange={setCreateOpen}>
           <DialogTrigger asChild>
-            <Button disabled={readyJobs.length === 0}>
+            <Button disabled={readyJobs.length === 0 || !canDispatch} title={!canDispatch ? 'You do not have permission to dispatch' : undefined}>
               <Plus className="h-4 w-4 mr-2" /> Create Shipment
             </Button>
           </DialogTrigger>
@@ -346,7 +349,7 @@ export default function DispatchDashboard() {
               </div>
               <div className="text-right shrink-0 space-y-1">
                 {shipment.ship_date && <p className="text-xs text-muted-foreground">Shipped: {format(new Date(shipment.ship_date), 'dd/MM/yyyy')}</p>}
-                {shipment.status === 'shipped' && (
+                {shipment.status === 'shipped' && canDispatch && (
                   <Button variant="outline" size="sm" className="text-xs h-7" onClick={() => markDelivered(shipment.id)}>
                     Mark Delivered
                   </Button>
