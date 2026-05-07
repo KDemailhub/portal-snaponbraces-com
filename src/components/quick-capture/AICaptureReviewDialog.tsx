@@ -25,6 +25,7 @@ import { toast } from 'sonner';
 import type { QuickCapture } from '@/hooks/useQuickCaptures';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
+import { usePermissions } from '@/hooks/usePermissions';
 import { applyClinicalProposal, type ClinicalProposal } from '@/lib/apply-clinical-proposal';
 
 interface Proposal {
