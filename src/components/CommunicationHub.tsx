@@ -13,6 +13,7 @@ import { format } from 'date-fns';
 import { toast } from 'sonner';
 import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 import AssetPickerDialog from '@/components/AssetPickerDialog';
+import { notify } from '@/lib/notify';
 
 interface Attachment {
   name: string;
