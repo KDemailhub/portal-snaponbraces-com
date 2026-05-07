@@ -32,6 +32,9 @@ const CATEGORIES = ['general', 'surgical', 'orthodontic', 'implant', 'pediatric'
 
 export default function ConsentForms() {
   const { isAdmin } = useRole();
+  const { can } = usePermissions();
+  const canManageTemplates = isAdmin || can('clinical', 'edit', 'consents') || can('settings', 'administer', 'templates');
+  const canSign = can('clinical', 'approve') || can('clinical', 'edit', 'consents') || can('clinical', 'edit') || isAdmin;
   const [templates, setTemplates] = useState<ConsentTemplate[]>([]);
   const [search, setSearch] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
