@@ -226,7 +226,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
             )}
           </div>
         )}
-        {showForm && (
+        {showForm && canEditFindings && (
           <Card className="border-primary/20 bg-primary/5 p-4 space-y-3">
             {/* Tooth Selection — hidden when parent chart drives it */}
             {!hasExternalTeeth && (
