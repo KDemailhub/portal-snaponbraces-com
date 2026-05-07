@@ -407,14 +407,16 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
         treatment.primary_doctor_id, treatment.assigned_designer_id, ...(treatment.secondary_user_ids ?? []),
       ].filter((x): x is string => !!x && x !== user?.id)));
       if (recipients.length) {
-        await supabase.from('notifications').insert(
-          recipients.map((uid) => ({
-            user_id: uid,
+        await notify({
+          eventType: 'aligner_team_update',
+          placeholders: {
+            patient_name: patientName || 'Patient',
             title: `${patientName || 'Patient'}: ${ARCH_LABEL[treatment.arch] ?? treatment.arch} refinement started`,
             body: `${refineReason} — new series of ${refineTotal} stages every ${refineDays}d`,
-            link: `/patients/${treatment.patient_id}?tab=aligners`,
-          })) as never
-        );
+          },
+          link: `/patients/${treatment.patient_id}?tab=aligners`,
+          to: { userIds: recipients },
+        });
       }
       toast.success('Refinement series started');
       setRefineOpen(false);
