@@ -48,6 +48,9 @@ interface CRMEntity {
 export default function CRMHub() {
   const { user } = useAuth();
   const { isAdmin, isAccounts } = useRole();
+  const { can } = usePermissions();
+  const canEditCrm = isAdmin || can('crm', 'edit');
+  const canDeleteCrm = isAdmin || can('crm', 'delete');
   const navigate = useNavigate();
   const [entities, setEntities] = useState<CRMEntity[]>([]);
   const [loading, setLoading] = useState(true);
