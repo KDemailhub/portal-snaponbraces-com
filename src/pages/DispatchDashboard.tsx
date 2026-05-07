@@ -214,7 +214,7 @@ export default function DispatchDashboard() {
         />
         <Dialog open={createOpen} onOpenChange={setCreateOpen}>
           <DialogTrigger asChild>
-            <Button disabled={readyJobs.length === 0}>
+            <Button disabled={readyJobs.length === 0 || !canDispatch} title={!canDispatch ? 'You do not have permission to dispatch' : undefined}>
               <Plus className="h-4 w-4 mr-2" /> Create Shipment
             </Button>
           </DialogTrigger>
