@@ -11,6 +11,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useRole } from '@/hooks/useRole';
+import { usePermissions } from '@/hooks/usePermissions';
 import { useClinicalCodes, useFindings, useInvalidateClinical } from '@/hooks/useClinicalData';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
