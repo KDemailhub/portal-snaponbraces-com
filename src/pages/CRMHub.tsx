@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { ExportMenu } from '@/components/ExportMenu';
 import { useRole } from '@/hooks/useRole';
+import { usePermissions } from '@/hooks/usePermissions';
 
 // Unified entity type for both users and settings_entities
 interface CRMEntity {
