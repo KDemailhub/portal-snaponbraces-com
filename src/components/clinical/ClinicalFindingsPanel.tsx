@@ -207,9 +207,11 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
             <CardTitle className="text-sm flex items-center gap-2">
               <Eye className="w-4 h-4" /> Clinical Findings
             </CardTitle>
-            <Button size="sm" variant="outline" onClick={() => setShowForm(!showForm)} className="gap-1 text-xs">
-              <Plus className="w-3 h-3" /> Add Finding
-            </Button>
+            {canEditFindings && (
+              <Button size="sm" variant="outline" onClick={() => setShowForm(!showForm)} className="gap-1 text-xs">
+                <Plus className="w-3 h-3" /> Add Finding
+              </Button>
+            )}
           </div>
         </CardHeader>
       )}
