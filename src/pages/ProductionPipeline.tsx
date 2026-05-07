@@ -61,6 +61,7 @@ export default function ProductionPipeline() {
   const { user, session } = useAuth();
   const { isAdmin, isDesigner, isProduction, role } = useRole();
   const { access } = useModuleAccess();
+  const { can } = usePermissions();
   const [jobs, setJobs] = useState<ProductionJob[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterPriority, setFilterPriority] = useState<string>('all');
