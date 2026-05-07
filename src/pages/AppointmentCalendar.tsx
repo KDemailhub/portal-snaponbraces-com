@@ -62,6 +62,9 @@ export default function AppointmentCalendar() {
   const { user } = useAuth();
   const { effectiveUserId } = useEffectiveUser();
   const { isAdmin, isDoctor } = useRole();
+  const { can } = usePermissions();
+  const canCreateAppt = can('appointments', 'create') || can('appointments', 'edit') || isAdmin || isDoctor;
+  const canEditAppt = can('appointments', 'edit') || isAdmin || isDoctor;
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
