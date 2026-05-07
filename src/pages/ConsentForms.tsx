@@ -226,9 +226,11 @@ export default function ConsentForms() {
             <div className="space-y-3">
               <div className="prose prose-sm max-w-none border rounded p-3 bg-white text-black max-h-72 overflow-y-auto" dangerouslySetInnerHTML={{ __html: sanitizeHtml(renderedHtml) }} />
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" className="gap-1" onClick={() => setSignOpen(true)}>
-                  <ShieldCheck className="w-4 h-4" /> E-sign
-                </Button>
+                {canSign && (
+                  <Button size="sm" className="gap-1" onClick={() => setSignOpen(true)}>
+                    <ShieldCheck className="w-4 h-4" /> E-sign
+                  </Button>
+                )}
                 <Button size="sm" variant="outline" className="gap-1" onClick={printRendered}>
                   <Printer className="w-4 h-4" /> Print
                 </Button>
