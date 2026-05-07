@@ -51,9 +51,11 @@ const CATEGORIES = ['material', 'consumable', 'tool', 'packaging', 'other'];
 export default function Inventory() {
   const { user } = useAuth();
   const { isAdmin, isProduction, isCoordinator } = useRole();
+  const { can } = usePermissions();
   const { access } = useModuleAccess();
-  const canEdit = isAdmin || access === 'full';
-  const canTransact = canEdit || isProduction || isCoordinator || access === 'domain';
+  // Layered: explicit permission grant > role default > legacy module access.
+  const canEdit = can('production', 'edit', 'inventory') || can('inventory', 'edit') || isAdmin || access === 'full';
+  const canTransact = canEdit || can('inventory', 'create') || isProduction || isCoordinator || access === 'domain';
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [transactions, setTransactions] = useState<InventoryTransaction[]>([]);
   const [loading, setLoading] = useState(true);
