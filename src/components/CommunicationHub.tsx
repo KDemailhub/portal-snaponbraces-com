@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
+import { usePermissions } from '@/hooks/usePermissions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -43,6 +44,9 @@ interface CommunicationHubProps {
 export default function CommunicationHub({ caseId, relatedType, relatedId, subject }: CommunicationHubProps) {
   const { user } = useAuth();
   const { isAdmin } = useRole();
+  const { can } = usePermissions();
+  const canPin = isAdmin || can('communications', 'edit');
+  const canInternal = isAdmin || can('communications', 'edit', 'internal') || can('communications', 'create', 'internal');
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState('');
   const [isInternal, setIsInternal] = useState(false);
@@ -327,7 +331,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
                           </button>);
 
                     })}
-                      {isAdmin &&
+                      {canPin &&
                     <button className="text-[10px] px-1 py-0.5 rounded hover:bg-background/30 opacity-50 hover:opacity-100" onClick={() => togglePin(msg)}>
                           <Pin className="w-2.5 h-2.5" />
                         </button>
@@ -343,7 +347,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
       </div>
 
       <div className="p-3 border-t border-border/50 space-y-2">
-        {isAdmin &&
+        {canInternal &&
         <div className="flex items-center gap-2">
             <Switch id="internal" checked={isInternal} onCheckedChange={setIsInternal} className="h-4 w-7" />
             <Label htmlFor="internal" className="text-xs text-muted-foreground flex items-center gap-1">

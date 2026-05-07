@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { ExportMenu } from '@/components/ExportMenu';
 import { useRole } from '@/hooks/useRole';
+import { usePermissions } from '@/hooks/usePermissions';
 
 // Unified entity type for both users and settings_entities
 interface CRMEntity {
@@ -47,6 +48,9 @@ interface CRMEntity {
 export default function CRMHub() {
   const { user } = useAuth();
   const { isAdmin, isAccounts } = useRole();
+  const { can } = usePermissions();
+  const canEditCrm = isAdmin || can('crm', 'edit');
+  const canDeleteCrm = isAdmin || can('crm', 'delete');
   const navigate = useNavigate();
   const [entities, setEntities] = useState<CRMEntity[]>([]);
   const [loading, setLoading] = useState(true);
@@ -397,16 +401,18 @@ export default function CRMHub() {
                   </div>
                   <div className="flex gap-1">
                     {!editing ? (
-                      <Button variant="outline" size="sm" onClick={startEdit}><Edit2 className="w-3 h-3 mr-1" /> Edit</Button>
+                      canEditCrm && <Button variant="outline" size="sm" onClick={startEdit}><Edit2 className="w-3 h-3 mr-1" /> Edit</Button>
                     ) : (
                       <>
                         <Button variant="default" size="sm" onClick={saveEdit}><Save className="w-3 h-3 mr-1" /> Save</Button>
                         <Button variant="ghost" size="sm" onClick={() => setEditing(false)}><X className="w-3 h-3" /></Button>
                       </>
                     )}
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => setDeleteTarget(selected)}>
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </Button>
+                    {canDeleteCrm && (
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => setDeleteTarget(selected)}>
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    )}
                   </div>
                 </div>
 
