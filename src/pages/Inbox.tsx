@@ -136,7 +136,7 @@ export default function Inbox() {
             <Filter className="absolute left-2 top-2 h-3 w-3 text-muted-foreground" />
             <Input value={labelFilter} onChange={(e) => setLabelFilter(e.target.value)} placeholder="Filter by label or text…" className="pl-7 h-8 text-xs" />
           </div>
-          {selected.size > 0 && (
+          {selected.size > 0 && canAttach && (
             <Button size="sm" className="h-8 text-xs" onClick={openAttachBulk}>
               Attach {selected.size} to…
             </Button>
