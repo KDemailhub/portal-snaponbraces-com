@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Search, CheckCircle, ArrowLeft, Monitor } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { usePermissions } from '@/hooks/usePermissions';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 
@@ -27,6 +28,8 @@ interface TodayAppointment {
 
 export default function KioskCheckIn() {
   const { user } = useAuth();
+  const { can } = usePermissions();
+  const canCheckIn = can('kiosk', 'edit') || can('kiosk', 'create') || can('appointments', 'edit');
   const [search, setSearch] = useState('');
   const [appointments, setAppointments] = useState<TodayAppointment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -212,6 +215,7 @@ export default function KioskCheckIn() {
                             size="lg"
                             className="h-14 px-8 text-lg gap-2 rounded-xl"
                             onClick={() => handleCheckIn(appt)}
+                            disabled={!canCheckIn}
                           >
                             <CheckCircle className="w-5 h-5" /> Check In
                           </Button>

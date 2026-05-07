@@ -14,6 +14,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useRole } from '@/hooks/useRole';
+import { usePermissions } from '@/hooks/usePermissions';
 import { toast } from 'sonner';
 import { format, addDays, startOfWeek, isSameDay, parseISO, startOfMonth, endOfMonth, eachDayOfInterval, addMonths, getDay } from 'date-fns';
 import { sendNotification } from '@/lib/notifications';
@@ -61,6 +62,9 @@ export default function AppointmentCalendar() {
   const { user } = useAuth();
   const { effectiveUserId } = useEffectiveUser();
   const { isAdmin, isDoctor } = useRole();
+  const { can } = usePermissions();
+  const canCreateAppt = can('appointments', 'create') || can('appointments', 'edit') || isAdmin || isDoctor;
+  const canEditAppt = can('appointments', 'edit') || isAdmin || isDoctor;
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
@@ -348,12 +352,16 @@ export default function AppointmentCalendar() {
               { key: 'room', label: 'Room' },
             ]}
           />
-          <Button size="sm" variant="outline" onClick={() => setBookingDialogOpen(true)} className="gap-1">
-            <Link2 className="w-3 h-3" /> Booking link
-          </Button>
-          <Button size="sm" onClick={() => setDialogOpen(true)} className="gap-1">
-            <Plus className="w-3 h-3" /> New
-          </Button>
+          {canCreateAppt && (
+            <Button size="sm" variant="outline" onClick={() => setBookingDialogOpen(true)} className="gap-1">
+              <Link2 className="w-3 h-3" /> Booking link
+            </Button>
+          )}
+          {canCreateAppt && (
+            <Button size="sm" onClick={() => setDialogOpen(true)} className="gap-1">
+              <Plus className="w-3 h-3" /> New
+            </Button>
+          )}
         </div>
       </div>
 
