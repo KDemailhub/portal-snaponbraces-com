@@ -25,6 +25,9 @@ interface SOAPNoteEditorProps {
 export default function SOAPNoteEditor({ patientId, appointmentId, existingNote, onSaved, readOnly }: SOAPNoteEditorProps) {
   const { user } = useAuth();
   const { effectiveUserId } = useEffectiveUser();
+  const { can } = usePermissions();
+  const canEditNotes = can('clinical', 'edit', 'notes') || can('clinical', 'edit') || can('clinical', 'create');
+  const effectiveReadOnly = readOnly || !canEditNotes;
   const [subjective, setSubjective] = useState(existingNote?.subjective || '');
   const [objective, setObjective] = useState(existingNote?.objective || '');
   const [assessment, setAssessment] = useState(existingNote?.assessment || '');
