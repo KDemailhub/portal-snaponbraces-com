@@ -219,9 +219,11 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
         {embedded && (
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold flex items-center gap-1"><Eye className="w-3 h-3" /> Findings</p>
-            <Button size="sm" variant="outline" onClick={() => setShowForm(!showForm)} className="gap-1 text-[10px] h-6">
-              <Plus className="w-3 h-3" /> Add
-            </Button>
+            {canEditFindings && (
+              <Button size="sm" variant="outline" onClick={() => setShowForm(!showForm)} className="gap-1 text-[10px] h-6">
+                <Plus className="w-3 h-3" /> Add
+              </Button>
+            )}
           </div>
         )}
         {showForm && (
