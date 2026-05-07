@@ -43,6 +43,9 @@ interface CommunicationHubProps {
 export default function CommunicationHub({ caseId, relatedType, relatedId, subject }: CommunicationHubProps) {
   const { user } = useAuth();
   const { isAdmin } = useRole();
+  const { can } = (require('@/hooks/usePermissions') as typeof import('@/hooks/usePermissions')).usePermissions();
+  const canPin = isAdmin || can('communications', 'edit');
+  const canInternal = isAdmin || can('communications', 'edit', 'internal') || can('communications', 'create', 'internal');
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState('');
   const [isInternal, setIsInternal] = useState(false);
