@@ -92,20 +92,76 @@ export default function ConsentForms() {
     loadTemplates();
   };
 
-  const renderSelectedTemplate = () => {
+  const renderSelectedTemplate = async () => {
     const tpl = templates.find(t => t.id === selectedRenderTemplateId);
     const patient = patients.find(p => p.id === selectedPatientId);
     if (!tpl || !patient) { toast.error('Select a project and template'); return; }
+
+    // Pull live clinical context so consent placeholders aren't stubbed.
+    const [findingsRes, proceduresRes, planRes] = await Promise.all([
+      supabase
+        .from('clinical_findings')
+        .select('tooth_numbers, finding_description, icd10_codes, severity')
+        .eq('patient_id', patient.id)
+        .eq('is_deleted', false)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('procedure_records')
+        .select('tooth_numbers, procedure_name, procedure_code, status')
+        .eq('patient_id', patient.id)
+        .eq('is_deleted', false)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('treatment_plans')
+        .select('plan_name, notes, status')
+        .eq('is_deleted', false)
+        .order('created_at', { ascending: false })
+        .limit(1),
+    ]);
+
+    const findings = findingsRes.data || [];
+    const procedures = proceduresRes.data || [];
+    const plan = planRes.data?.[0];
+
+    const allTeeth = Array.from(new Set([
+      ...findings.flatMap((f: any) => (f.tooth_numbers || []) as string[]),
+      ...procedures.flatMap((p: any) => (p.tooth_numbers || []) as string[]),
+    ])).sort();
+
+    const findingKeywords = findings
+      .map((f: any) => {
+        const teeth = (f.tooth_numbers || []).join(', ');
+        return `${f.finding_description || '—'}${teeth ? ` (teeth ${teeth})` : ''}`;
+      })
+      .join('; ') || '—';
+
+    const icd10 = Array.from(new Set(
+      findings.flatMap((f: any) => Array.isArray(f.icd10_codes)
+        ? (f.icd10_codes as any[]).map((c) => typeof c === 'string' ? c : c?.code).filter(Boolean)
+        : [])
+    )).join(', ') || '—';
+
+    const proceduresStr = procedures
+      .map((p: any) => {
+        const teeth = (p.tooth_numbers || []).join(', ');
+        return `${p.procedure_name || p.procedure_code || '—'}${teeth ? ` (teeth ${teeth})` : ''}`;
+      })
+      .join('; ') || '—';
+
+    const treatmentPlanStr = plan
+      ? `${plan.plan_name || 'Treatment plan'}${plan.notes ? ` — ${plan.notes}` : ''}`
+      : '—';
+
     const html = tpl.body_html
       .replace(/\{\{patient_name\}\}/g, patient.patient_name || '')
       .replace(/\{\{doctor_name\}\}/g, patient.doctor_name || 'Dr.')
       .replace(/\{\{date\}\}/g, format(new Date(), 'dd/MM/yyyy'))
       .replace(/\{\{patient_age\}\}/g, String(patient.patient_age ?? ''))
-      .replace(/\{\{tooth_numbers\}\}/g, '—')
-      .replace(/\{\{procedures?\}\}/g, '—')
-      .replace(/\{\{treatment_plan\}\}/g, '—')
-      .replace(/\{\{finding_keywords\}\}/g, '—')
-      .replace(/\{\{icd10_codes\}\}/g, '—');
+      .replace(/\{\{tooth_numbers\}\}/g, allTeeth.length ? allTeeth.join(', ') : '—')
+      .replace(/\{\{procedures?\}\}/g, proceduresStr)
+      .replace(/\{\{treatment_plan\}\}/g, treatmentPlanStr)
+      .replace(/\{\{finding_keywords\}\}/g, findingKeywords)
+      .replace(/\{\{icd10_codes\}\}/g, icd10);
     setRenderedHtml(html);
   };
 
