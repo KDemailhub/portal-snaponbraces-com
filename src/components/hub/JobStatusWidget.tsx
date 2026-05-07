@@ -15,7 +15,7 @@ export default function JobStatusWidget({ entities, onDone }: WidgetProps) {
       </p>
       <div className="flex justify-end gap-2">
         <Button variant="outline" onClick={onDone}>Cancel</Button>
-        <Button onClick={() => { navigate(jobId ? `/production/${jobId}` : '/production/pipeline'); onDone?.(); }}>
+        <Button onClick={() => { navigate(jobId ? `/production/${jobId}` : '/production?view=kanban'); onDone?.(); }}>
           Open production
         </Button>
       </div>

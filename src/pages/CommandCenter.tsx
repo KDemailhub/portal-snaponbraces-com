@@ -81,7 +81,7 @@ export default function CommandCenter() {
     if (!p) return null;
     if ((p.open_alerts ?? 0) > 0) return { title: 'Review open agent alerts', to: '/notifications' };
     if ((p.overdue_invoices ?? 0) > 0) return { title: `Chase ${p.overdue_invoices} overdue invoice(s)`, to: '/billing' };
-    if ((p.overdue_jobs ?? 0) > 0) return { title: `${p.overdue_jobs} production job(s) past ETA`, to: '/production/pipeline' };
+    if ((p.overdue_jobs ?? 0) > 0) return { title: `${p.overdue_jobs} production job(s) past ETA`, to: '/production?view=kanban' };
     if ((p.upcoming_appointments_24h ?? 0) > 0) return { title: `${p.upcoming_appointments_24h} appointment(s) in next 24h`, to: '/appointments' };
     if ((p.pending_findings ?? 0) > 0) return { title: 'Review pending clinical findings', to: '/' };
     return { title: 'All clear — open the dashboard', to: '/' };
@@ -131,10 +131,10 @@ export default function CommandCenter() {
           <Stat title="Pending consents" value={projection.data.pending_consents} to="/consent-forms" />
         )}
         {projection.data?.active_jobs !== undefined && (
-          <Stat title="Active production jobs" value={projection.data.active_jobs} to="/production/pipeline" />
+          <Stat title="Active production jobs" value={projection.data.active_jobs} to="/production?view=kanban" />
         )}
         {projection.data?.overdue_jobs !== undefined && (
-          <Stat title="Overdue production" value={projection.data.overdue_jobs} to="/production/pipeline"
+          <Stat title="Overdue production" value={projection.data.overdue_jobs} to="/production?view=kanban"
                 glow={projection.data.overdue_jobs > 0 ? 'warning' : 'none'} />
         )}
         {projection.data?.overdue_invoices !== undefined && (

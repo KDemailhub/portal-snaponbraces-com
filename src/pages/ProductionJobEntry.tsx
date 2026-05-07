@@ -12,9 +12,11 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { useModuleAccess } from '@/hooks/useModuleAccess';
-import { ArrowLeft, Save, MessageSquare } from 'lucide-react';
+import { ArrowLeft, Save, MessageSquare, Activity } from 'lucide-react';
 import { toast } from 'sonner';
 import { logAction } from '@/lib/audit';
+import JobStageStrip from '@/components/production/JobStageStrip';
+import ExecutionLifecycle from '@/components/lifecycle/ExecutionLifecycle';
 import CommunicationHub from '@/components/CommunicationHub';
 
 const JOB_TYPES = [
@@ -194,6 +196,25 @@ export default function ProductionJobEntry() {
         </div>
       )}
 
+      {/* Job-scoped Stage Strip — mobile-friendly mini-Kanban for THIS job */}
+      {isEdit && id && !isExternalView && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm">Stage Pipeline</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <JobStageStrip
+              jobId={id}
+              patientId={patientId || null}
+              caseRequestId={form.case_request_id || null}
+              currentStage={form.current_stage}
+              jobDisplayId={patientName || form.display_id || 'Job'}
+              onChanged={(s) => setForm(p => ({ ...p, current_stage: s }))}
+            />
+          </CardContent>
+        </Card>
+      )}
+
       {/* External / client view: show only stage status */}
       {isExternalView && isEdit && (
         <Card>
@@ -317,6 +338,23 @@ export default function ProductionJobEntry() {
             )}
           </CardContent>
         </Card>
+      )}
+
+      {/* Execution Lifecycle — unified cross-module narrative for this project */}
+      {isEdit && id && !isExternalView && patientId && (
+        <>
+          <Separator />
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <Activity className="h-4 w-4" /> Execution Lifecycle
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ExecutionLifecycle patientId={patientId} jobId={id} />
+            </CardContent>
+          </Card>
+        </>
       )}
 
       {/* Communication Hub — for staff on existing jobs */}

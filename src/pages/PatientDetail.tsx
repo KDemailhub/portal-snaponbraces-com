@@ -875,7 +875,7 @@ export default function PatientDetail() {
               )}
               {(isAdmin || isDoctor || isCoordinator) && (
                 <TabsTrigger value="lifecycle" className="gap-1.5 text-xs sm:text-sm">
-                  <Activity className="w-3 h-3 sm:w-4 sm:h-4" /> Lifecycle
+                  <Activity className="w-3 h-3 sm:w-4 sm:h-4" /> Execution Lifecycle
                 </TabsTrigger>
               )}
               {(isAdmin || isDoctor || isReceptionist || isCoordinator || isAccounts || isPatient) && (
@@ -1629,11 +1629,11 @@ export default function PatientDetail() {
           </TabsContent>
 
 
-          {/* ===== TAB: LIFECYCLE (cross-module event bus) ===== */}
+          {/* ===== TAB: EXECUTION LIFECYCLE (cross-module event bus + audit) ===== */}
           <TabsContent value="lifecycle" className="space-y-4">
-            <h2 className="text-lg font-bold flex items-center gap-2"><Activity className="w-5 h-5" /> Lifecycle Timeline</h2>
+            <h2 className="text-lg font-bold flex items-center gap-2"><Activity className="w-5 h-5" /> Execution Lifecycle</h2>
             <p className="text-xs text-muted-foreground -mt-2">
-              Cross-module events for this patient: plans, production jobs, invoices, appointments and more.
+              Cross-module events for this project: plans, production stages, dispatch, invoices, appointments and more.
             </p>
             {patient && (
               <Suspense fallback={<Skeleton className="h-32" />}>

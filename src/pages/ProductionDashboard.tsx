@@ -10,7 +10,9 @@ import { supabase } from '@/integrations/supabase/client';
 import { useRole } from '@/hooks/useRole';
 import { useModuleAccess } from '@/hooks/useModuleAccess';
 import { format } from 'date-fns';
-import { Factory, Clock, AlertTriangle, CheckCircle, Package, Plus, Search } from 'lucide-react';
+import { Factory, Clock, AlertTriangle, CheckCircle, Package, Plus, Search, List, Columns3 } from 'lucide-react';
+import { useIsMobile } from '@/hooks/use-mobile';
+import PipelineKanban from '@/components/production/PipelineKanban';
 
 interface ProductionJob {
   id: string;
@@ -57,13 +59,20 @@ export default function ProductionDashboard() {
   const navigate = useNavigate();
   const { isAdmin, isDesigner, isProduction, isCustomerAgent, isAccounts, isDispatch } = useRole();
   const { access } = useModuleAccess();
+  const isMobile = useIsMobile();
   const [jobs, setJobs] = useState<ProductionJob[]>([]);
   const [loading, setLoading] = useState(true);
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>(searchParams.get('status') || 'all');
   const [filterPriority, setFilterPriority] = useState<string>(searchParams.get('priority') || 'all');
   const [filterStage, setFilterStage] = useState<string>(searchParams.get('stage') || 'all');
+  const view = (searchParams.get('view') as 'list' | 'kanban') || (isMobile ? 'list' : 'list');
+  const setView = (v: 'list' | 'kanban') => {
+    const next = new URLSearchParams(searchParams);
+    if (v === 'list') next.delete('view'); else next.set('view', v);
+    setSearchParams(next, { replace: true });
+  };
   useEffect(() => {
     setFilterStatus(searchParams.get('status') || 'all');
     setFilterPriority(searchParams.get('priority') || 'all');
@@ -167,9 +176,14 @@ export default function ProductionDashboard() {
             </SelectContent>
           </Select>
           {!isReadOnly && !isExternalView && (
-            <Button variant="outline" onClick={() => navigate('/production/pipeline')}>
-              <Factory className="h-4 w-4 mr-2" /> Pipeline View
-            </Button>
+            <div className="flex rounded-md border overflow-hidden h-9">
+              <Button variant={view === 'list' ? 'default' : 'ghost'} size="sm" className="rounded-none h-full px-3" onClick={() => setView('list')}>
+                <List className="h-4 w-4 mr-1" /> List
+              </Button>
+              <Button variant={view === 'kanban' ? 'default' : 'ghost'} size="sm" className="rounded-none h-full px-3" onClick={() => setView('kanban')}>
+                <Columns3 className="h-4 w-4 mr-1" /> Kanban
+              </Button>
+            </div>
           )}
           {!isReadOnly && !isExternalView && !isDesigner && (
             <Button onClick={() => navigate('/production/new')}>
@@ -246,7 +260,7 @@ export default function ProductionDashboard() {
         </Card>
       </div>
 
-      {/* Pipeline Stage Summary */}
+      {/* Pipeline Stage Summary — click to switch to Kanban filtered by that stage */}
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Pipeline Stages</CardTitle>
@@ -255,7 +269,7 @@ export default function ProductionDashboard() {
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
             {Object.entries(STAGE_LABELS).map(([key, label]) => (
               <div key={key} className="flex items-center justify-between p-3 rounded-lg border bg-card hover:bg-muted/50 transition-colors cursor-pointer"
-                onClick={() => !isReadOnly && navigate('/production/pipeline')}>
+                onClick={() => !isReadOnly && setView('kanban')}>
                 <span className="text-xs font-medium">{label}</span>
                 <Badge variant="secondary" className="text-xs">{stageCounts[key] || 0}</Badge>
               </div>
@@ -264,7 +278,22 @@ export default function ProductionDashboard() {
         </CardContent>
       </Card>
 
-      {/* Recent Jobs */}
+      {/* Kanban view — embedded board */}
+      {view === 'kanban' && !isExternalView && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Columns3 className="h-4 w-4" /> Pipeline Board
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <PipelineKanban filterPriority={filterPriority} filterType="all" searchQuery={searchQuery} />
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Recent Jobs (list view) */}
+      {(view === 'list' || isExternalView) && (
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Recent Jobs</CardTitle>
@@ -326,6 +355,7 @@ export default function ProductionDashboard() {
           </div>
         </CardContent>
       </Card>
+      )}
     </div>
   );
 }

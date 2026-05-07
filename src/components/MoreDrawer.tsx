@@ -140,11 +140,6 @@ export default function MoreDrawer({ open, onOpenChange }: MoreDrawerProps) {
                   <Factory className="h-4 w-4 text-primary" /> Production Board
                 </Button>
               )}
-              {gate(isAdmin || isProduction || isCoordinator, 'production') && (
-                <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/production/pipeline')}>
-                  <Columns3 className="h-4 w-4 text-primary" /> Pipeline
-                </Button>
-              )}
               {gate(isAdmin || isDispatch || isCoordinator, 'dispatch') && (
                 <Button variant="ghost" className="w-full justify-start gap-3 h-10 text-sm" onClick={() => go('/dispatch')}>
                   <Truck className="h-4 w-4 text-primary" /> Dispatch

@@ -2,7 +2,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { ThemeProvider } from "@/hooks/useTheme";
 import { AuthProvider } from "@/hooks/useAuth";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -64,7 +64,7 @@ const ExpensesList = lazy(() => import("./pages/ExpensesList"));
 const ReceiptsList = lazy(() => import("./pages/ReceiptsList"));
 const CRMHub = lazy(() => import("./pages/CRMHub"));
 const ProductionDashboard = lazy(() => import("./pages/ProductionDashboard"));
-const ProductionPipeline = lazy(() => import("./pages/ProductionPipeline"));
+
 const ProductionJobEntry = lazy(() => import("./pages/ProductionJobEntry"));
 const DispatchDashboard = lazy(() => import("./pages/DispatchDashboard"));
 const Inventory = lazy(() => import("./pages/Inventory"));
@@ -331,14 +331,7 @@ const App = () => (
                           <ProductionDashboard />
                         </ProtectedRoute>
                       } />
-                      <Route path="production/pipeline" element={
-                        <ProtectedRoute
-                          allowedRoles={['admin', 'production', 'coordinator', 'designer']}
-                          moduleAccess={{ production: 'full', coordinator: 'full', designer: 'domain' }}
-                        >
-                          <ProductionPipeline />
-                        </ProtectedRoute>
-                      } />
+                      <Route path="production/pipeline" element={<Navigate to="/production?view=kanban" replace />} />
                       <Route path="production/new" element={
                         <ProtectedRoute allowedRoles={['admin', 'production', 'coordinator']}>
                           <ProductionJobEntry />
