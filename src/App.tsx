@@ -64,7 +64,7 @@ const ExpensesList = lazy(() => import("./pages/ExpensesList"));
 const ReceiptsList = lazy(() => import("./pages/ReceiptsList"));
 const CRMHub = lazy(() => import("./pages/CRMHub"));
 const ProductionDashboard = lazy(() => import("./pages/ProductionDashboard"));
-const ProductionPipeline = lazy(() => import("./pages/ProductionPipeline"));
+
 const ProductionJobEntry = lazy(() => import("./pages/ProductionJobEntry"));
 const DispatchDashboard = lazy(() => import("./pages/DispatchDashboard"));
 const Inventory = lazy(() => import("./pages/Inventory"));
