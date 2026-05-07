@@ -89,3 +89,14 @@
 3. Auto-create draft invoice on `ready_dispatch` or only on `dispatched`? (Earlier = accounts can pre-fill; later = avoids cancelled-job stale drafts.)
 
 Reply with answers (or "go") and I'll implement A→E and mark 3.8 done.
+
+---
+
+## ✅ Implementation status (current loop)
+
+- **A. Production page consolidation** ✅ — `ProductionDashboard` now has List ⇄ Kanban toggle (`?view=`). `/production/pipeline` redirects to `/production?view=kanban`. Legacy `ProductionPipeline.tsx` deleted; column board extracted to `src/components/production/PipelineKanban.tsx`. Sidebar / MoreDrawer / CommandPalette / nav-catalogue Pipeline entries removed.
+- **B. Job-scoped mini-Kanban** ✅ — `JobStageStrip.tsx` embedded in `ProductionJobEntry`. Mobile-friendly horizontal pill row, click-to-advance, ReAuth on rollback, writes audit + state-change ledger.
+- **C. Execution Lifecycle** ✅ (Phase 1) — `ExecutionLifecycle.tsx` wraps `LifecycleTimeline` for project-scoped narrative; embedded in PatientDetail (renamed tab "Execution Lifecycle") and ProductionJobEntry (when patient context exists). Job-only fallback shown.
+- **D. Dispatch → Invoice** — *deferred*: client-only "Generate Invoice" CTA on `ready_dispatch+` not yet wired; server reactions in `event-dispatcher` not yet added. To be picked up next loop alongside the Phase-2 Lifecycle merge (audit_logs + stage_history into ExecutionLifecycle directly).
+- **E. Redundancy/permissions (3.8)** ✅ — duplicate Pipeline route + nav entries removed; existing `production.edit` resource grants already gate stage moves; no orphan "Activity" tabs found duplicating audit_logs.
+
