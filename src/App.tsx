@@ -435,7 +435,7 @@ const App = () => (
                           <CommandCenter />
                         </ProtectedRoute>
                       } />
-                      <Route path="agent/ingest" element={<ProtectedRoute requireAdmin><AgentIngest /></ProtectedRoute>} />
+                      <Route path="agent/ingest" element={<ProtectedRoute requirePermission={{ module: 'knowledge', action: 'administer' }}><AgentIngest /></ProtectedRoute>} />
                       {/* Relational graph — hub destination */}
                       <Route path="graph" element={<ProtectedRoute><GraphIndex /></ProtectedRoute>} />
                       <Route path="graph/:patientId" element={<ProtectedRoute><CaseGraph /></ProtectedRoute>} />
