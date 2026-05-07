@@ -27,6 +27,7 @@ import { confirmChangeDoctor, getTreatment, listChanges, listActiveTreatments, l
   type AlignerChange, type AlignerTreatment } from '@/services/aligner';
 import ReasonDialog from '@/components/ReasonDialog';
 import { logStateChange } from '@/lib/state-change';
+import { notify } from '@/lib/notify';
 import { loadAssignableProfiles, type AssigneeOption } from '@/lib/assignee-options';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserScope } from '@/hooks/useUserScope';
