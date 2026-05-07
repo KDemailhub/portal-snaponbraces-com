@@ -176,9 +176,14 @@ export default function ProductionDashboard() {
             </SelectContent>
           </Select>
           {!isReadOnly && !isExternalView && (
-            <Button variant="outline" onClick={() => navigate('/production/pipeline')}>
-              <Factory className="h-4 w-4 mr-2" /> Pipeline View
-            </Button>
+            <div className="flex rounded-md border overflow-hidden h-9">
+              <Button variant={view === 'list' ? 'default' : 'ghost'} size="sm" className="rounded-none h-full px-3" onClick={() => setView('list')}>
+                <List className="h-4 w-4 mr-1" /> List
+              </Button>
+              <Button variant={view === 'kanban' ? 'default' : 'ghost'} size="sm" className="rounded-none h-full px-3" onClick={() => setView('kanban')}>
+                <Columns3 className="h-4 w-4 mr-1" /> Kanban
+              </Button>
+            </div>
           )}
           {!isReadOnly && !isExternalView && !isDesigner && (
             <Button onClick={() => navigate('/production/new')}>
