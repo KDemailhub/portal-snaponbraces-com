@@ -94,7 +94,7 @@ export default function ProductionPipeline() {
     return ALL_PIPELINE_STAGES;
   })();
 
-  const canMoveJobs = isAdmin || access === 'full';
+  const canMoveJobs = can('production', 'edit', 'job') || can('production', 'edit') || isAdmin || access === 'full';
 
   useEffect(() => {
     if (user?.id) {
