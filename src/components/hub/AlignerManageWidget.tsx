@@ -308,14 +308,16 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
 
       // 4. Notify the team
       if (recipients.length) {
-        await supabase.from('notifications').insert(
-          recipients.map((uid) => ({
-            user_id: uid,
+        await notify({
+          eventType: 'aligner_team_update',
+          placeholders: {
+            patient_name: patientName || 'Patient',
             title: `${patientName || 'Patient'}: aligner #${n} ${verb.toLowerCase()}`,
             body: chatBody,
-            link: `/patients/${treatment.patient_id}?tab=aligners`,
-          })) as never
-        );
+          },
+          link: `/patients/${treatment.patient_id}?tab=aligners`,
+          to: { userIds: recipients },
+        });
       }
       toast.success(`Aligner #${n} ${verb.toLowerCase()}`);
       setOpenAction(null);
