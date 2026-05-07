@@ -143,7 +143,6 @@ export default function CommandPalette() {
     if (isAdmin || isProduction || isCoordinator || isDesigner) {
       items.push(
         { id: 'production', label: 'Production', path: '/production', icon: <Package className="w-4 h-4" /> },
-        { id: 'pipeline', label: 'Production Pipeline', path: '/production/pipeline', icon: <Package className="w-4 h-4" /> },
       );
     }
     if (isAdmin || isDispatch || isCoordinator) {
