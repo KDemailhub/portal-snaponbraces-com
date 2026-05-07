@@ -260,7 +260,7 @@ export default function ProductionDashboard() {
         </Card>
       </div>
 
-      {/* Pipeline Stage Summary */}
+      {/* Pipeline Stage Summary — click to switch to Kanban filtered by that stage */}
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Pipeline Stages</CardTitle>
@@ -269,7 +269,7 @@ export default function ProductionDashboard() {
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
             {Object.entries(STAGE_LABELS).map(([key, label]) => (
               <div key={key} className="flex items-center justify-between p-3 rounded-lg border bg-card hover:bg-muted/50 transition-colors cursor-pointer"
-                onClick={() => !isReadOnly && navigate('/production/pipeline')}>
+                onClick={() => !isReadOnly && setView('kanban')}>
                 <span className="text-xs font-medium">{label}</span>
                 <Badge variant="secondary" className="text-xs">{stageCounts[key] || 0}</Badge>
               </div>
@@ -277,6 +277,20 @@ export default function ProductionDashboard() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Kanban view — embedded board */}
+      {view === 'kanban' && !isExternalView && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Columns3 className="h-4 w-4" /> Pipeline Board
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <PipelineKanban filterPriority={filterPriority} filterType="all" searchQuery={searchQuery} />
+          </CardContent>
+        </Card>
+      )}
 
       {/* Recent Jobs */}
       <Card>
