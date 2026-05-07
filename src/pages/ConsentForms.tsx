@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Plus, Edit, Trash2, FileText, Search, Printer, ShieldCheck } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useRole } from '@/hooks/useRole';
+import { usePermissions } from '@/hooks/usePermissions';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { sanitizeHtml } from '@/lib/sanitize';
@@ -31,6 +32,9 @@ const CATEGORIES = ['general', 'surgical', 'orthodontic', 'implant', 'pediatric'
 
 export default function ConsentForms() {
   const { isAdmin } = useRole();
+  const { can } = usePermissions();
+  const canManageTemplates = isAdmin || can('clinical', 'edit', 'consents') || can('settings', 'administer', 'templates');
+  const canSign = can('clinical', 'approve') || can('clinical', 'edit', 'consents') || can('clinical', 'edit') || isAdmin;
   const [templates, setTemplates] = useState<ConsentTemplate[]>([]);
   const [search, setSearch] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -181,7 +185,7 @@ export default function ConsentForms() {
           <h1 className="text-xl font-bold">Consent Form Templates</h1>
           <p className="text-sm text-muted-foreground">Manage printable consent forms with auto-fill placeholders</p>
         </div>
-        {isAdmin && (
+        {canManageTemplates && (
           <Button size="sm" onClick={openNew} className="gap-1"><Plus className="w-3 h-3" /> New Template</Button>
         )}
       </div>
@@ -222,9 +226,11 @@ export default function ConsentForms() {
             <div className="space-y-3">
               <div className="prose prose-sm max-w-none border rounded p-3 bg-white text-black max-h-72 overflow-y-auto" dangerouslySetInnerHTML={{ __html: sanitizeHtml(renderedHtml) }} />
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" className="gap-1" onClick={() => setSignOpen(true)}>
-                  <ShieldCheck className="w-4 h-4" /> E-sign
-                </Button>
+                {canSign && (
+                  <Button size="sm" className="gap-1" onClick={() => setSignOpen(true)}>
+                    <ShieldCheck className="w-4 h-4" /> E-sign
+                  </Button>
+                )}
                 <Button size="sm" variant="outline" className="gap-1" onClick={printRendered}>
                   <Printer className="w-4 h-4" /> Print
                 </Button>
@@ -242,7 +248,7 @@ export default function ConsentForms() {
                 <CardTitle className="text-sm flex items-center gap-2">
                   <FileText className="w-4 h-4 text-primary" /> {tpl.name}
                 </CardTitle>
-                {isAdmin && (
+                {canManageTemplates && (
                   <div className="flex gap-1">
                     <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => openEdit(tpl)}>
                       <Edit className="w-3 h-3" />

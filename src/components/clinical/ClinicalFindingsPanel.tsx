@@ -11,6 +11,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useRole } from '@/hooks/useRole';
+import { usePermissions } from '@/hooks/usePermissions';
 import { useClinicalCodes, useFindings, useInvalidateClinical } from '@/hooks/useClinicalData';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
@@ -62,6 +63,9 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
   const { user } = useAuth();
   const { effectiveUserId } = useEffectiveUser();
   const { isAdmin } = useRole();
+  const { can } = usePermissions();
+  const canEditFindings = can('clinical', 'edit', 'findings') || can('clinical', 'edit') || can('clinical', 'create');
+  const canDeleteFindings = can('clinical', 'delete', 'findings') || can('clinical', 'delete') || isAdmin;
   const invalidateClinical = useInvalidateClinical();
   // When the panel is embedded inside the Clinical Workflow (chart drives teeth),
   // keep the entry form open by default — selecting teeth and adding ICD/notes
@@ -203,9 +207,11 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
             <CardTitle className="text-sm flex items-center gap-2">
               <Eye className="w-4 h-4" /> Clinical Findings
             </CardTitle>
-            <Button size="sm" variant="outline" onClick={() => setShowForm(!showForm)} className="gap-1 text-xs">
-              <Plus className="w-3 h-3" /> Add Finding
-            </Button>
+            {canEditFindings && (
+              <Button size="sm" variant="outline" onClick={() => setShowForm(!showForm)} className="gap-1 text-xs">
+                <Plus className="w-3 h-3" /> Add Finding
+              </Button>
+            )}
           </div>
         </CardHeader>
       )}
@@ -213,12 +219,14 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
         {embedded && (
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold flex items-center gap-1"><Eye className="w-3 h-3" /> Findings</p>
-            <Button size="sm" variant="outline" onClick={() => setShowForm(!showForm)} className="gap-1 text-[10px] h-6">
-              <Plus className="w-3 h-3" /> Add
-            </Button>
+            {canEditFindings && (
+              <Button size="sm" variant="outline" onClick={() => setShowForm(!showForm)} className="gap-1 text-[10px] h-6">
+                <Plus className="w-3 h-3" /> Add
+              </Button>
+            )}
           </div>
         )}
-        {showForm && (
+        {showForm && canEditFindings && (
           <Card className="border-primary/20 bg-primary/5 p-4 space-y-3">
             {/* Tooth Selection — hidden when parent chart drives it */}
             {!hasExternalTeeth && (
@@ -384,7 +392,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
                     })}
                     <EditHistoryPopover entityType="finding" entityId={f.id} />
                   </div>
-                  {(isAdmin || f.provider_id === user?.id) && (
+                  {canDeleteFindings && (isAdmin || f.provider_id === user?.id) && (
                     <Button variant="ghost" size="icon" className="h-5 w-5 text-destructive" onClick={() => deleteFinding(f.id)}>
                       <Trash2 className="w-3 h-3" />
                     </Button>
