@@ -10,7 +10,9 @@ import { supabase } from '@/integrations/supabase/client';
 import { useRole } from '@/hooks/useRole';
 import { useModuleAccess } from '@/hooks/useModuleAccess';
 import { format } from 'date-fns';
-import { Factory, Clock, AlertTriangle, CheckCircle, Package, Plus, Search } from 'lucide-react';
+import { Factory, Clock, AlertTriangle, CheckCircle, Package, Plus, Search, List, Columns3 } from 'lucide-react';
+import { useIsMobile } from '@/hooks/use-mobile';
+import PipelineKanban from '@/components/production/PipelineKanban';
 
 interface ProductionJob {
   id: string;
