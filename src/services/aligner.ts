@@ -6,6 +6,7 @@
  * - Emits scoped notifications to tagged team members on lifecycle events.
  */
 import { supabase } from '@/integrations/supabase/client';
+import { notify } from '@/lib/notify';
 
 export type Arch = 'upper' | 'lower' | 'both';
 
