@@ -93,7 +93,7 @@ Goal: remove the "patchy" feel by making every patient-touching event flow throu
 
 ### 3.7 Notifications & Proactive Nudges
 - ✅ Dismiss path now exists.
-- ❌ Notifications fan-out: many writes still hit `notifications` directly without setting `category`, so the new Notification Settings filters don't apply. Centralize via `notify()` helper.
+- ✅ Client-side direct `notifications.insert()` calls in `aligner.ts`, `CommunicationHub` (@mentions), and `AlignerManageWidget` (lifecycle + refinement) routed through `notify()` so per-user template settings + email pipeline apply. Server `event-dispatcher` and `agent-pulse-monitor` continue to write directly with service-role; OK because they already centralize fan-out logic.
 
 ### 3.8 Redundancies / contradictions found
 - Two helpers for "is this user a clinic side?" (`isClient` in useRole vs `isClinical` flag in Sidebar) — collapse to `useRole().isClient`.

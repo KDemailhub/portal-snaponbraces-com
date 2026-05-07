@@ -106,7 +106,7 @@ export default function FloatingDock() {
             expanded ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none md:!pointer-events-auto md:!opacity-100 md:!translate-y-0',
           )}
         >
-          {toolBtn(<Search className="h-4 w-4" />, 'Find', () => navigate('/command'))}
+          {toolBtn(<Search className="h-4 w-4" />, 'Find — search projects, pages & actions (⌘K)', () => window.dispatchEvent(new CustomEvent('lov:open-quick-nav')))}
           {toolBtn(<QrCode className="h-4 w-4" />, 'Scan QR', () => setScanOpen(true))}
           {toolBtn(<Sparkles className="h-4 w-4" />, 'Command Center', () => navigate('/command'))}
           {toolBtn(<HelpCircle className="h-4 w-4" />, 'Help', () => setHelpOpen(true))}

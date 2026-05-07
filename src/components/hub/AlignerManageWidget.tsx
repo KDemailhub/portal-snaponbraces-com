@@ -27,6 +27,7 @@ import { confirmChangeDoctor, getTreatment, listChanges, listActiveTreatments, l
   type AlignerChange, type AlignerTreatment } from '@/services/aligner';
 import ReasonDialog from '@/components/ReasonDialog';
 import { logStateChange } from '@/lib/state-change';
+import { notify } from '@/lib/notify';
 import { loadAssignableProfiles, type AssigneeOption } from '@/lib/assignee-options';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserScope } from '@/hooks/useUserScope';
@@ -307,14 +308,16 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
 
       // 4. Notify the team
       if (recipients.length) {
-        await supabase.from('notifications').insert(
-          recipients.map((uid) => ({
-            user_id: uid,
+        await notify({
+          eventType: 'aligner_team_update',
+          placeholders: {
+            patient_name: patientName || 'Patient',
             title: `${patientName || 'Patient'}: aligner #${n} ${verb.toLowerCase()}`,
             body: chatBody,
-            link: `/patients/${treatment.patient_id}?tab=aligners`,
-          })) as never
-        );
+          },
+          link: `/patients/${treatment.patient_id}?tab=aligners`,
+          to: { userIds: recipients },
+        });
       }
       toast.success(`Aligner #${n} ${verb.toLowerCase()}`);
       setOpenAction(null);
@@ -404,14 +407,16 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
         treatment.primary_doctor_id, treatment.assigned_designer_id, ...(treatment.secondary_user_ids ?? []),
       ].filter((x): x is string => !!x && x !== user?.id)));
       if (recipients.length) {
-        await supabase.from('notifications').insert(
-          recipients.map((uid) => ({
-            user_id: uid,
+        await notify({
+          eventType: 'aligner_team_update',
+          placeholders: {
+            patient_name: patientName || 'Patient',
             title: `${patientName || 'Patient'}: ${ARCH_LABEL[treatment.arch] ?? treatment.arch} refinement started`,
             body: `${refineReason} — new series of ${refineTotal} stages every ${refineDays}d`,
-            link: `/patients/${treatment.patient_id}?tab=aligners`,
-          })) as never
-        );
+          },
+          link: `/patients/${treatment.patient_id}?tab=aligners`,
+          to: { userIds: recipients },
+        });
       }
       toast.success('Refinement series started');
       setRefineOpen(false);

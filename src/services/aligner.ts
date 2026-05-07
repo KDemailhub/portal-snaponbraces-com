@@ -6,6 +6,7 @@
  * - Emits scoped notifications to tagged team members on lifecycle events.
  */
 import { supabase } from '@/integrations/supabase/client';
+import { notify } from '@/lib/notify';
 
 export type Arch = 'upper' | 'lower' | 'both';
 
@@ -75,10 +76,14 @@ async function notifyTeam(opts: {
 }) {
   const ids = uniqueIds(opts.recipients);
   if (ids.length === 0) return;
-  const rows = ids.map((user_id) => ({
-    user_id, title: opts.title, body: opts.body, link: opts.link,
-  }));
-  await supabase.from('notifications').insert(rows);
+  // Route through notify() so per-user notification settings + email
+  // templates apply (instead of writing raw rows that bypass the pipeline).
+  await notify({
+    eventType: 'aligner_team_update',
+    placeholders: { title: opts.title, body: opts.body },
+    link: opts.link,
+    to: { userIds: ids },
+  });
 }
 
 export async function createAlignerTreatment(input: CreateTreatmentInput) {

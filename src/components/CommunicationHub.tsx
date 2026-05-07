@@ -13,6 +13,7 @@ import { format } from 'date-fns';
 import { toast } from 'sonner';
 import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 import AssetPickerDialog from '@/components/AssetPickerDialog';
+import { notify } from '@/lib/notify';
 
 interface Attachment {
   name: string;
@@ -169,11 +170,14 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
         p.display_name?.toLowerCase() === mentionedName.toLowerCase()
         );
         if (mentionedProfile && mentionedProfile.user_id !== user.id) {
-          await supabase.from('notifications').insert({
-            user_id: mentionedProfile.user_id,
-            title: `@Mention from ${profiles[user.id] || user.email}`,
-            body: newMessage.trim().slice(0, 100),
-            link: `/patient/${caseId}`
+          await notify({
+            eventType: 'mention',
+            placeholders: {
+              sender_name: profiles[user.id] || user.email || '',
+              message_text: newMessage.trim().slice(0, 100),
+            },
+            link: `/patient/${caseId}`,
+            to: { userIds: [mentionedProfile.user_id] },
           });
         }
       }
