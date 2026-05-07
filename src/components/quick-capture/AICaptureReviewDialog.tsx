@@ -25,6 +25,7 @@ import { toast } from 'sonner';
 import type { QuickCapture } from '@/hooks/useQuickCaptures';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
+import { usePermissions } from '@/hooks/usePermissions';
 import { applyClinicalProposal, type ClinicalProposal } from '@/lib/apply-clinical-proposal';
 
 interface Proposal {
@@ -51,6 +52,8 @@ type BlockKey = 'findings' | 'plan' | 'assets' | 'event' | 'appointment' | 'invo
 export default function AICaptureReviewDialog({ open, onOpenChange, capture, onApplied }: Props) {
   const { user } = useAuth();
   const { effectiveUserId } = useEffectiveUser();
+  const { can } = usePermissions();
+  const canApplyCapture = can('clinical', 'edit') || can('clinical', 'create') || can('tools', 'edit');
   const [loading, setLoading] = useState(false);
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -254,7 +257,7 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={applying}>Cancel</Button>
-          <Button onClick={apply} disabled={!proposal || applying}>
+          <Button onClick={apply} disabled={!proposal || applying || !canApplyCapture} title={!canApplyCapture ? 'You do not have permission to apply captures' : undefined}>
             {applying && <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />} Apply selected
           </Button>
         </DialogFooter>

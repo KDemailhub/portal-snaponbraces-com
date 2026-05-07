@@ -13,6 +13,7 @@ import { useQuickCaptures, type QuickCapture } from '@/hooks/useQuickCaptures';
 import CaptureCard from '@/components/quick-capture/CaptureCard';
 import AttachToDialog from '@/components/quick-capture/AttachToDialog';
 import { useRole } from '@/hooks/useRole';
+import { usePermissions } from '@/hooks/usePermissions';
 import ActionCenterPanel from '@/components/ActionCenterPanel';
 import TodayCheckInsTile from '@/components/inbox/TodayCheckInsTile';
 import { useMemo } from 'react';
@@ -20,6 +21,8 @@ import { useMemo } from 'react';
 export default function Inbox() {
   const navigate = useNavigate();
   const { isAdmin } = useRole();
+  const { can } = usePermissions();
+  const canAttach = can('clinical', 'edit') || can('clinical', 'create') || can('assets', 'edit') || isAdmin;
   const [searchParams] = useSearchParams();
   const initialView = searchParams.get('view') === 'captures' ? 'captures' : 'actions';
   const [view, setView] = useState<'actions' | 'captures'>(initialView);
@@ -133,7 +136,7 @@ export default function Inbox() {
             <Filter className="absolute left-2 top-2 h-3 w-3 text-muted-foreground" />
             <Input value={labelFilter} onChange={(e) => setLabelFilter(e.target.value)} placeholder="Filter by label or text…" className="pl-7 h-8 text-xs" />
           </div>
-          {selected.size > 0 && (
+          {selected.size > 0 && canAttach && (
             <Button size="sm" className="h-8 text-xs" onClick={openAttachBulk}>
               Attach {selected.size} to…
             </Button>
