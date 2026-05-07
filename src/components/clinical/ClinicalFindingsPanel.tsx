@@ -63,6 +63,9 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
   const { user } = useAuth();
   const { effectiveUserId } = useEffectiveUser();
   const { isAdmin } = useRole();
+  const { can } = usePermissions();
+  const canEditFindings = can('clinical', 'edit', 'findings') || can('clinical', 'edit') || can('clinical', 'create');
+  const canDeleteFindings = can('clinical', 'delete', 'findings') || can('clinical', 'delete') || isAdmin;
   const invalidateClinical = useInvalidateClinical();
   // When the panel is embedded inside the Clinical Workflow (chart drives teeth),
   // keep the entry form open by default — selecting teeth and adding ICD/notes
