@@ -215,6 +215,7 @@ export default function KioskCheckIn() {
                             size="lg"
                             className="h-14 px-8 text-lg gap-2 rounded-xl"
                             onClick={() => handleCheckIn(appt)}
+                            disabled={!canCheckIn}
                           >
                             <CheckCircle className="w-5 h-5" /> Check In
                           </Button>
