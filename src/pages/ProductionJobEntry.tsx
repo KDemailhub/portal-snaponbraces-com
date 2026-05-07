@@ -340,6 +340,23 @@ export default function ProductionJobEntry() {
         </Card>
       )}
 
+      {/* Execution Lifecycle — unified cross-module narrative for this project */}
+      {isEdit && id && !isExternalView && patientId && (
+        <>
+          <Separator />
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <Activity className="h-4 w-4" /> Execution Lifecycle
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ExecutionLifecycle patientId={patientId} jobId={id} />
+            </CardContent>
+          </Card>
+        </>
+      )}
+
       {/* Communication Hub — for staff on existing jobs */}
       {isEdit && id && !isExternalView && (
         <>
