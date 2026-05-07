@@ -331,14 +331,7 @@ const App = () => (
                           <ProductionDashboard />
                         </ProtectedRoute>
                       } />
-                      <Route path="production/pipeline" element={
-                        <ProtectedRoute
-                          allowedRoles={['admin', 'production', 'coordinator', 'designer']}
-                          moduleAccess={{ production: 'full', coordinator: 'full', designer: 'domain' }}
-                        >
-                          <ProductionPipeline />
-                        </ProtectedRoute>
-                      } />
+                      <Route path="production/pipeline" element={<Navigate to="/production?view=kanban" replace />} />
                       <Route path="production/new" element={
                         <ProtectedRoute allowedRoles={['admin', 'production', 'coordinator']}>
                           <ProductionJobEntry />
