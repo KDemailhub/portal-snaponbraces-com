@@ -79,7 +79,7 @@ export function deriveTabMeta(route: string, overrideTitle?: string): { kind: Op
     '/dashboard': 'Dashboard', '/kanban': 'Kanban', '/billing': 'Billing',
     '/billing/expenses': 'Expenses', '/billing/receipts': 'Receipts', '/billing/new': 'New Invoice',
     '/messages': 'Messages', '/assets': 'Assets', '/crm': 'CRM',
-    '/production': 'Production', '/production/pipeline': 'Production Pipeline',
+    '/production': 'Production', '/production?view=kanban': 'Production Pipeline',
     '/dispatch': 'Dispatch', '/inventory': 'Inventory',
     '/appointments': 'Appointments', '/clinical-notes': 'Clinical Notes',
     '/consent-forms': 'Consents', '/notifications': 'Notifications',
