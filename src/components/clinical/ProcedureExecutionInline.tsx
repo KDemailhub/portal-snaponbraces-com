@@ -50,6 +50,8 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
   const { user } = useAuth();
   const { effectiveUserId } = useEffectiveUser();
   const { isAdmin, isReceptionist, isAccounts } = useRole();
+  const { can } = usePermissions();
+  const canExecuteProc = can('clinical', 'edit', 'procedures') || can('clinical', 'edit') || can('clinical', 'create');
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const planIdFromUrl = searchParams.get('planId') || searchParams.get('plan_id') || null;
