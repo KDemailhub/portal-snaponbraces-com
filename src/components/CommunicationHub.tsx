@@ -331,7 +331,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
                           </button>);
 
                     })}
-                      {isAdmin &&
+                      {canPin &&
                     <button className="text-[10px] px-1 py-0.5 rounded hover:bg-background/30 opacity-50 hover:opacity-100" onClick={() => togglePin(msg)}>
                           <Pin className="w-2.5 h-2.5" />
                         </button>
