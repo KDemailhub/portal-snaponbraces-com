@@ -21,6 +21,8 @@ import { useMemo } from 'react';
 export default function Inbox() {
   const navigate = useNavigate();
   const { isAdmin } = useRole();
+  const { can } = usePermissions();
+  const canAttach = can('clinical', 'edit') || can('clinical', 'create') || can('assets', 'edit') || isAdmin;
   const [searchParams] = useSearchParams();
   const initialView = searchParams.get('view') === 'captures' ? 'captures' : 'actions';
   const [view, setView] = useState<'actions' | 'captures'>(initialView);
