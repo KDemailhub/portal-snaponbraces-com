@@ -73,6 +73,9 @@ export default function PlanEditor() {
   const phaseIdParam = searchParams.get('phaseId');
   const { user } = useAuth();
   const { isAdmin } = useRole();
+  const { can } = usePermissions();
+  const canApprovePlan = isAdmin || can('clinical', 'approve');
+  const canPublishPlan = isAdmin || can('clinical', 'edit') || can('clinical', 'approve');
   const navigate = useNavigate();
 
   const [saving, setSaving] = useState(false);
