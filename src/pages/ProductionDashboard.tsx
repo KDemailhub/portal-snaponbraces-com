@@ -292,7 +292,8 @@ export default function ProductionDashboard() {
         </Card>
       )}
 
-      {/* Recent Jobs */}
+      {/* Recent Jobs (list view) */}
+      {(view === 'list' || isExternalView) && (
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Recent Jobs</CardTitle>
