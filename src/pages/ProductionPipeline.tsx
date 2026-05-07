@@ -10,6 +10,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { useModuleAccess } from '@/hooks/useModuleAccess';
+import { usePermissions } from '@/hooks/usePermissions';
 import { format } from 'date-fns';
 import { ArrowLeft, Package, Clock, AlertTriangle, Search } from 'lucide-react';
 import { toast } from 'sonner';
