@@ -257,7 +257,7 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={applying}>Cancel</Button>
-          <Button onClick={apply} disabled={!proposal || applying}>
+          <Button onClick={apply} disabled={!proposal || applying || !canApplyCapture} title={!canApplyCapture ? 'You do not have permission to apply captures' : undefined}>
             {applying && <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />} Apply selected
           </Button>
         </DialogFooter>
