@@ -12,9 +12,11 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { useModuleAccess } from '@/hooks/useModuleAccess';
-import { ArrowLeft, Save, MessageSquare } from 'lucide-react';
+import { ArrowLeft, Save, MessageSquare, Activity } from 'lucide-react';
 import { toast } from 'sonner';
 import { logAction } from '@/lib/audit';
+import JobStageStrip from '@/components/production/JobStageStrip';
+import ExecutionLifecycle from '@/components/lifecycle/ExecutionLifecycle';
 import CommunicationHub from '@/components/CommunicationHub';
 
 const JOB_TYPES = [
