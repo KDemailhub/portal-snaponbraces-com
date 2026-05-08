@@ -67,7 +67,7 @@ export default function ProductionDashboard() {
   const [filterStatus, setFilterStatus] = useState<string>(searchParams.get('status') || 'all');
   const [filterPriority, setFilterPriority] = useState<string>(searchParams.get('priority') || 'all');
   const [filterStage, setFilterStage] = useState<string>(searchParams.get('stage') || 'all');
-  const view = (searchParams.get('view') as 'list' | 'kanban') || (isMobile ? 'list' : 'list');
+  const view = (searchParams.get('view') as 'list' | 'kanban') || (isMobile ? 'list' : 'kanban');
   const setView = (v: 'list' | 'kanban') => {
     const next = new URLSearchParams(searchParams);
     if (v === 'list') next.delete('view'); else next.set('view', v);
@@ -260,36 +260,9 @@ export default function ProductionDashboard() {
         </Card>
       </div>
 
-      {/* Pipeline Stage Summary — click to switch to Kanban filtered by that stage */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Pipeline Stages</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3">
-            {Object.entries(STAGE_LABELS).map(([key, label]) => (
-              <div key={key} className="flex items-center justify-between p-3 rounded-lg border bg-card hover:bg-muted/50 transition-colors cursor-pointer"
-                onClick={() => !isReadOnly && setView('kanban')}>
-                <span className="text-xs font-medium">{label}</span>
-                <Badge variant="secondary" className="text-xs">{stageCounts[key] || 0}</Badge>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Kanban view — embedded board */}
+      {/* Kanban view — embedded board (column headers carry stage names + counts, no separate stage card) */}
       {view === 'kanban' && !isExternalView && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <Columns3 className="h-4 w-4" /> Pipeline Board
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <PipelineKanban filterPriority={filterPriority} filterType="all" searchQuery={searchQuery} />
-          </CardContent>
-        </Card>
+        <PipelineKanban filterPriority={filterPriority} filterType="all" searchQuery={searchQuery} />
       )}
 
       {/* Recent Jobs (list view) */}

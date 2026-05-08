@@ -19,6 +19,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import JobStageStrip from '@/components/production/JobStageStrip';
+import ExecutionLifecycle from '@/components/lifecycle/ExecutionLifecycle';
 import {
   Collapsible, CollapsibleContent, CollapsibleTrigger } from
 '@/components/ui/collapsible';
@@ -192,7 +195,8 @@ export default function PatientDetail() {
   const [editingPhase, setEditingPhase] = useState<string | null>(null);
   const [editPhaseName, setEditPhaseName] = useState('');
   const [searchParams] = useSearchParams();
-  const initialTab = searchParams.get('tab') || (isDoctor ? 'procedures' : 'workbench');
+  const rawTab = searchParams.get('tab');
+  const initialTab = (rawTab === 'timeline' || rawTab === 'execution') ? 'lifecycle' : (rawTab || (isDoctor ? 'procedures' : 'workbench'));
   const [activeTab, setActiveTab] = useState(initialTab);
   const [activePhaseId, setActivePhaseId] = useState<string>('');
   const [activePlanId, setActivePlanId] = useState<string>('');
@@ -810,7 +814,7 @@ export default function PatientDetail() {
           <Badge variant="outline" className="cursor-pointer hover:bg-accent gap-1 shrink-0 py-1.5" onClick={() => setActiveTab('assets')}>
             <Paperclip className="w-3 h-3" /> {assets.length + allFiles.length} Files
           </Badge>
-          <Badge variant="outline" className="cursor-pointer hover:bg-accent gap-1 shrink-0 py-1.5" onClick={() => setActiveTab('timeline')}>
+          <Badge variant="outline" className="cursor-pointer hover:bg-accent gap-1 shrink-0 py-1.5" onClick={() => setActiveTab('lifecycle')}>
             <Clock className="w-3 h-3" /> {auditLogs.length} Events
           </Badge>
           {remarks.length > 0 &&
@@ -868,14 +872,9 @@ export default function PatientDetail() {
                   <Factory className="w-3 h-3 sm:w-4 sm:h-4" /> Production
                 </TabsTrigger>
               )}
-              {(isAdmin || isDoctor) && (
-                <TabsTrigger value="timeline" className="gap-1.5 text-xs sm:text-sm">
-                  <History className="w-3 h-3 sm:w-4 sm:h-4" /> Timeline
-                </TabsTrigger>
-              )}
               {(isAdmin || isDoctor || isCoordinator) && (
                 <TabsTrigger value="lifecycle" className="gap-1.5 text-xs sm:text-sm">
-                  <Activity className="w-3 h-3 sm:w-4 sm:h-4" /> Execution Lifecycle
+                  <Activity className="w-3 h-3 sm:w-4 sm:h-4" /> Lifecycle
                 </TabsTrigger>
               )}
               {(isAdmin || isDoctor || isReceptionist || isCoordinator || isAccounts || isPatient) && (
@@ -891,11 +890,6 @@ export default function PatientDetail() {
               {(isAdmin || isDoctor || isCoordinator || isPatient) && (
                 <TabsTrigger value="aligners" className="gap-1.5 text-xs sm:text-sm">
                   <Activity className="w-3 h-3 sm:w-4 sm:h-4" /> Aligners
-                </TabsTrigger>
-              )}
-              {(isAdmin || isDoctor || isCoordinator) && (
-                <TabsTrigger value="execution" className="gap-1.5 text-xs sm:text-sm">
-                  <Activity className="w-3 h-3 sm:w-4 sm:h-4" /> Execution
                 </TabsTrigger>
               )}
             </TabsList>
@@ -1580,66 +1574,77 @@ export default function PatientDetail() {
             )}
           </TabsContent>
 
-          {/* ===== TAB 4: TIMELINE ===== */}
-          <TabsContent value="timeline" className="space-y-4">
-            <h2 className="text-lg font-bold flex items-center gap-2"><History className="w-5 h-5" /> Activity Timeline</h2>
-            {auditLogs.length === 0 ?
-            <Card className="p-8 text-center">
-                <Clock className="w-10 h-10 mx-auto text-muted-foreground/40 mb-3" />
-                <p className="text-muted-foreground text-sm">No activity recorded for this case yet.</p>
-              </Card> :
-
-            <div className="relative">
-                <div className="absolute left-4 top-0 bottom-0 w-px bg-border" />
-                <div className="space-y-0">
-                  {auditLogs.map((log, i) => {
-                  const prevLog = auditLogs[i - 1];
-                  const thisDate = formatDate(log.created_at);
-                  const prevDate = prevLog ? format(new Date(prevLog.created_at), 'MMM d, yyyy') : '';
-                  const showDateSep = thisDate !== prevDate;
-                  const iconColor = log.action.includes('Delete') || log.action.includes('Reject') ? 'bg-destructive' :
-                  log.action.includes('Accept') || log.action.includes('Complete') || log.action.includes('Paid') ? 'bg-green-500' :
-                  log.action.includes('Submit') || log.action.includes('Create') ? 'bg-blue-500' : 'bg-muted-foreground';
-                  return (
-                    <div key={log.id}>
-                        {showDateSep &&
-                      <div className="ml-10 py-2">
-                            <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider bg-background px-2">{thisDate}</span>
-                          </div>
-                      }
-                        <div className="flex items-start gap-3 py-2 pl-1">
-                          <div className={`w-3 h-3 rounded-full ${iconColor} shrink-0 mt-1 ring-2 ring-background z-10 ml-[6px]`} />
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-sm font-medium">{log.action}</span>
-                              <Badge variant="outline" className="text-[9px]">{log.target_name}</Badge>
-                            </div>
-                            {log.details && <p className="text-xs text-muted-foreground mt-0.5">{log.details}</p>}
-                            <p className="text-[10px] text-muted-foreground/60 mt-0.5">
-                              {log.user_name} · {formatDateTime(log.created_at)}
-                            </p>
-                          </div>
-                        </div>
-                      </div>);
-
-                })}
-                </div>
-              </div>
-            }
-          </TabsContent>
-
-
-          {/* ===== TAB: EXECUTION LIFECYCLE (cross-module event bus + audit) ===== */}
+          {/* ===== TAB: LIFECYCLE (Events / Activity / Clinical merged) ===== */}
           <TabsContent value="lifecycle" className="space-y-4">
-            <h2 className="text-lg font-bold flex items-center gap-2"><Activity className="w-5 h-5" /> Execution Lifecycle</h2>
-            <p className="text-xs text-muted-foreground -mt-2">
-              Cross-module events for this project: plans, production stages, dispatch, invoices, appointments and more.
-            </p>
-            {patient && (
-              <Suspense fallback={<Skeleton className="h-32" />}>
-                <LifecycleTimeline patientId={patient.id} />
-              </Suspense>
-            )}
+            <h2 className="text-lg font-bold flex items-center gap-2"><Activity className="w-5 h-5" /> Lifecycle</h2>
+            <Tabs defaultValue="events" className="w-full">
+              <TabsList className="w-full sm:w-auto">
+                <TabsTrigger value="events" className="text-xs">Events</TabsTrigger>
+                <TabsTrigger value="activity" className="text-xs">Activity</TabsTrigger>
+                <TabsTrigger value="clinical" className="text-xs">Clinical</TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="events" className="mt-4 space-y-2">
+                <p className="text-xs text-muted-foreground">
+                  Cross-module events for this project: plans, production stages, dispatch, invoices, appointments and more.
+                </p>
+                {patient && (
+                  <Suspense fallback={<Skeleton className="h-32" />}>
+                    <LifecycleTimeline patientId={patient.id} />
+                  </Suspense>
+                )}
+              </TabsContent>
+
+              <TabsContent value="activity" className="mt-4">
+                {auditLogs.length === 0 ?
+                  <Card className="p-8 text-center">
+                    <Clock className="w-10 h-10 mx-auto text-muted-foreground/40 mb-3" />
+                    <p className="text-muted-foreground text-sm">No activity recorded for this case yet.</p>
+                  </Card> :
+                  <div className="relative">
+                    <div className="absolute left-4 top-0 bottom-0 w-px bg-border" />
+                    <div className="space-y-0">
+                      {auditLogs.map((log, i) => {
+                        const prevLog = auditLogs[i - 1];
+                        const thisDate = formatDate(log.created_at);
+                        const prevDate = prevLog ? format(new Date(prevLog.created_at), 'MMM d, yyyy') : '';
+                        const showDateSep = thisDate !== prevDate;
+                        const iconColor = log.action.includes('Delete') || log.action.includes('Reject') ? 'bg-destructive' :
+                          log.action.includes('Accept') || log.action.includes('Complete') || log.action.includes('Paid') ? 'bg-green-500' :
+                            log.action.includes('Submit') || log.action.includes('Create') ? 'bg-blue-500' : 'bg-muted-foreground';
+                        return (
+                          <div key={log.id}>
+                            {showDateSep &&
+                              <div className="ml-10 py-2">
+                                <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider bg-background px-2">{thisDate}</span>
+                              </div>
+                            }
+                            <div className="flex items-start gap-3 py-2 pl-1">
+                              <div className={`w-3 h-3 rounded-full ${iconColor} shrink-0 mt-1 ring-2 ring-background z-10 ml-[6px]`} />
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="text-sm font-medium">{log.action}</span>
+                                  <Badge variant="outline" className="text-[9px]">{log.target_name}</Badge>
+                                </div>
+                                {log.details && <p className="text-xs text-muted-foreground mt-0.5">{log.details}</p>}
+                                <p className="text-[10px] text-muted-foreground/60 mt-0.5">
+                                  {log.user_name} · {formatDateTime(log.created_at)}
+                                </p>
+                              </div>
+                            </div>
+                          </div>);
+                      })}
+                    </div>
+                  </div>
+                }
+              </TabsContent>
+
+              <TabsContent value="clinical" className="mt-4">
+                <Suspense fallback={<div className="text-sm text-muted-foreground py-8 text-center animate-pulse">Loading clinical snapshot…</div>}>
+                  <ClinicalExecutionDashboard patientId={id!} />
+                </Suspense>
+              </TabsContent>
+            </Tabs>
           </TabsContent>
 
           {/* ===== TAB 5: BILLING ===== */}
@@ -1732,12 +1737,6 @@ export default function PatientDetail() {
             </Suspense>
           </TabsContent>
 
-          {/* ===== TAB: CLINICAL EXECUTION DASHBOARD ===== */}
-          <TabsContent value="execution" className="space-y-6">
-            <Suspense fallback={<div className="text-sm text-muted-foreground py-8 text-center animate-pulse">Loading execution snapshot…</div>}>
-              <ClinicalExecutionDashboard patientId={id!} />
-            </Suspense>
-          </TabsContent>
 
         </Tabs>
       </main>
@@ -1797,9 +1796,10 @@ export default function PatientDetail() {
 function ProductionJobsTab({ patientId, navigate }: { patientId: string; navigate: (path: string) => void }) {
   const [jobs, setJobs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [expanded, setExpanded] = useState<string[]>([]);
 
-  useEffect(() => {
-    supabase
+  const fetchJobs = () => {
+    return supabase
       .from('production_jobs')
       .select('*')
       .eq('patient_id', patientId)
@@ -1809,51 +1809,96 @@ function ProductionJobsTab({ patientId, navigate }: { patientId: string; navigat
         setJobs(data || []);
         setLoading(false);
       });
+  };
+
+  useEffect(() => {
+    fetchJobs();
+    const ch = supabase
+      .channel(`patient-prod-${patientId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'production_jobs', filter: `patient_id=eq.${patientId}` },
+        () => fetchJobs())
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [patientId]);
 
   const STAGE_LABELS: Record<string, string> = {
     scan_received: 'Scan Received', design: 'Design', design_approval: 'Design Approval',
     printing: 'Printing', thermoforming: 'Thermoforming', trimming: 'Trimming',
-    qc: 'QC', packing: 'Packing', ready_dispatch: 'Ready', dispatched: 'Dispatched',
+    qc: 'QC', packing: 'Packing', ready_dispatch: 'Ready', dispatched: 'Dispatched', delivered: 'Delivered',
   };
 
   if (loading) return <div className="text-sm text-muted-foreground animate-pulse py-8 text-center">Loading production jobs...</div>;
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-2">
         <h2 className="text-lg font-bold">Production Jobs</h2>
-        <Button size="sm" variant="outline" onClick={() => navigate('/production/new')}>
-          <Plus className="h-3 w-3 mr-1" /> New Job
-        </Button>
+        <div className="flex gap-2">
+          {expanded.length > 0 && (
+            <Button size="sm" variant="ghost" onClick={() => setExpanded([])}>
+              Collapse all
+            </Button>
+          )}
+          <Button size="sm" variant="outline" onClick={() => navigate('/production/new')}>
+            <Plus className="h-3 w-3 mr-1" /> New Job
+          </Button>
+        </div>
       </div>
       {jobs.length === 0 ? (
         <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">No production jobs linked to this project.</CardContent></Card>
       ) : (
-        <div className="space-y-3">
-          {jobs.map(job => (
-            <Card key={job.id} className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate(`/production/${job.id}`)}>
-              <CardContent className="p-4 flex items-center gap-4">
-                <Factory className="h-5 w-5 text-muted-foreground shrink-0" />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-medium text-sm">{job.display_id || 'Production Job'}</span>
-                    <Badge variant="outline" className="text-[10px] capitalize">{job.job_type}</Badge>
-                    <Badge variant="secondary" className="text-[10px] capitalize">{job.status}</Badge>
+        <Accordion type="multiple" value={expanded} onValueChange={setExpanded} className="space-y-2">
+          {jobs.map(job => {
+            const overdue = job.expected_ship_date && new Date(job.expected_ship_date) < new Date() && !['completed', 'cancelled'].includes(job.status);
+            return (
+              <AccordionItem key={job.id} value={job.id} className={`border rounded-lg bg-card ${overdue ? 'border-l-4 border-l-destructive' : ''}`}>
+                <AccordionTrigger className="px-4 py-3 hover:no-underline">
+                  <div className="flex-1 flex items-center gap-3 min-w-0 text-left">
+                    <Factory className="h-4 w-4 text-muted-foreground shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-semibold text-base capitalize truncate">{job.job_type || 'Job'}</span>
+                        <Badge variant="secondary" className="text-[10px] capitalize">{job.status}</Badge>
+                        {job.priority && job.priority !== 'normal' && (
+                          <Badge variant="outline" className="text-[10px] capitalize">{job.priority}</Badge>
+                        )}
+                        {job.display_id && <span className="text-[10px] text-muted-foreground">#{job.display_id}</span>}
+                      </div>
+                      <p className="text-[11px] text-muted-foreground mt-0.5">
+                        {job.arch} arch · {STAGE_LABELS[job.current_stage] || job.current_stage}
+                        {job.expected_ship_date && (
+                          <span className={overdue ? ' text-destructive font-medium' : ''}>
+                            {' · Ship '}{format(new Date(job.expected_ship_date), 'dd/MM/yyyy')}
+                          </span>
+                        )}
+                      </p>
+                    </div>
                   </div>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    {job.arch} arch · {job.stage_count} stages · {STAGE_LABELS[job.current_stage] || job.current_stage}
-                  </p>
-                </div>
-                {job.expected_ship_date && (
-                  <span className={`text-xs ${new Date(job.expected_ship_date) < new Date() ? 'text-destructive font-medium' : 'text-muted-foreground'}`}>
-                    Ship: {format(new Date(job.expected_ship_date), 'dd/MM/yyyy')}
-                  </span>
-                )}
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+                </AccordionTrigger>
+                <AccordionContent className="px-4 pb-4 space-y-4">
+                  <JobStageStrip
+                    jobId={job.id}
+                    patientId={patientId}
+                    caseRequestId={job.case_request_id}
+                    currentStage={job.current_stage}
+                    jobDisplayId={job.display_id || undefined}
+                    onChanged={() => fetchJobs()}
+                  />
+                  <div className="border-t pt-3">
+                    <h4 className="text-xs font-semibold text-muted-foreground mb-2">Job Lifecycle</h4>
+                    <ExecutionLifecycle patientId={patientId} jobId={job.id} />
+                  </div>
+                  <div className="flex justify-end">
+                    <Button size="sm" variant="ghost" onClick={() => navigate(`/production/${job.id}`)}>
+                      Open full job →
+                    </Button>
+                  </div>
+                </AccordionContent>
+              </AccordionItem>
+            );
+          })}
+        </Accordion>
       )}
     </div>
   );
