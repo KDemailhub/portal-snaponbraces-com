@@ -396,48 +396,58 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
     </Tabs>
   );
 
-  // Workflow drawer state — Findings/Plans/Execution slide in from the
-  // right on desktop and from the bottom on mobile, freeing the main
-  // canvas to focus on the chart + ledger.
+  // Workflow surface state.
+  // Desktop: right-side Sheet (modal, focuses workflow).
+  // Mobile: non-modal BottomDockPanel — chart above stays interactive so user
+  //         can keep selecting teeth while editing findings/plans/execution.
   const [workflowOpen, setWorkflowOpen] = useState(false);
   const isMobile = useIsMobile();
-  const drawerSide = isMobile ? 'bottom' : 'right';
-  const drawerSizing = isMobile
-    ? 'h-[88vh] rounded-t-xl p-3'
-    : 'w-full sm:max-w-xl lg:max-w-2xl p-4';
+
+  const workflowHeaderExtra = selectedTeeth.length > 0 ? (
+    <span className="text-[10px] font-normal text-muted-foreground truncate">
+      {selectedTeeth.length} tooth · syncs with chart
+    </span>
+  ) : null;
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="space-y-3">
+      {/* Pad bottom on mobile when dock is open so chart + ledger remain reachable above it */}
+      <div className={`space-y-3 ${isMobile && workflowOpen ? 'pb-[42vh]' : ''}`}>
         {/* Header with workflow trigger */}
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h2 className="text-lg font-bold">Clinical Workflow</h2>
-          <Sheet open={workflowOpen} onOpenChange={setWorkflowOpen}>
-            <SheetTrigger asChild>
-              <Button size="sm" variant="default" className="gap-1.5 h-8">
-                <PanelRightOpen className="w-3.5 h-3.5" />
-                <span className="text-xs">Findings · Plans · Execution</span>
-                <Badge variant="secondary" className="ml-1 text-[9px] h-4 px-1">
-                  {findingsCount + proceduresCount}
-                </Badge>
-              </Button>
-            </SheetTrigger>
-            <SheetContent side={drawerSide} className={`${drawerSizing} flex flex-col overflow-hidden`}>
-              <SheetHeader className="shrink-0 pb-2 border-b">
-                <SheetTitle className="text-sm flex items-center justify-between gap-2">
-                  <span>Clinical Workflow</span>
-                  {selectedTeeth.length > 0 && (
-                    <span className="text-[10px] font-normal text-muted-foreground">
-                      {selectedTeeth.length} tooth selection · syncs with chart
-                    </span>
-                  )}
-                </SheetTitle>
-              </SheetHeader>
-              <div className="flex-1 min-h-0 mt-2 flex flex-col">
-                <SubTabs />
-              </div>
-            </SheetContent>
-          </Sheet>
+          {!isMobile ? (
+            <Sheet open={workflowOpen} onOpenChange={setWorkflowOpen}>
+              <SheetTrigger asChild>
+                <Button size="sm" variant="default" className="gap-1.5 h-8">
+                  <PanelRightOpen className="w-3.5 h-3.5" />
+                  <span className="text-xs">Findings · Plans · Execution</span>
+                  <Badge variant="secondary" className="ml-1 text-[9px] h-4 px-1">
+                    {findingsCount + proceduresCount}
+                  </Badge>
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="right" className="w-full sm:max-w-xl lg:max-w-2xl p-4 flex flex-col overflow-hidden">
+                <SheetHeader className="shrink-0 pb-2 border-b">
+                  <SheetTitle className="text-sm flex items-center justify-between gap-2">
+                    <span>Clinical Workflow</span>
+                    {workflowHeaderExtra}
+                  </SheetTitle>
+                </SheetHeader>
+                <div className="flex-1 min-h-0 mt-2 flex flex-col">
+                  <SubTabs />
+                </div>
+              </SheetContent>
+            </Sheet>
+          ) : (
+            <Button size="sm" variant="default" className="gap-1.5 h-8" onClick={() => setWorkflowOpen(true)}>
+              <PanelRightOpen className="w-3.5 h-3.5" />
+              <span className="text-xs">Findings · Plans · Execution</span>
+              <Badge variant="secondary" className="ml-1 text-[9px] h-4 px-1">
+                {findingsCount + proceduresCount}
+              </Badge>
+            </Button>
+          )}
         </div>
 
         {/* Voice-to-Clinical — one mic for findings · plan · execution */}
@@ -454,8 +464,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
         {/* Clinical Summary */}
         <ClinicalSummary />
 
-        {/* Primary canvas: full-width dental chart. Tap any tooth, then open
-            the workflow drawer to record/edit findings, plans, execution. */}
+        {/* Primary canvas: full-width dental chart. */}
         <div className="border rounded-lg p-3 bg-card">
           <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
             <p className="text-xs font-semibold">Dental Chart</p>
@@ -483,17 +492,32 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
           </SideRailDrawer>
         </div>
 
-        {/* Floating workflow FAB on mobile when drawer is closed and user has
-            scrolled past the trigger button — keeps the workflow one tap away. */}
-        {!workflowOpen && (
+        {/* Mobile FAB — only when dock is closed */}
+        {isMobile && !workflowOpen && (
           <button
             type="button"
             onClick={() => setWorkflowOpen(true)}
             aria-label="Open clinical workflow"
-            className="md:hidden fixed bottom-20 right-4 z-30 bg-primary text-primary-foreground rounded-full shadow-lg h-12 w-12 flex items-center justify-center hover:bg-primary/90 active:scale-95 transition"
+            className="fixed bottom-20 right-4 z-30 bg-primary text-primary-foreground rounded-full shadow-lg h-12 w-12 flex items-center justify-center hover:bg-primary/90 active:scale-95 transition"
           >
             <PanelRightOpen className="w-5 h-5" />
           </button>
+        )}
+
+        {/* Mobile non-modal dock — chart above stays interactive */}
+        {isMobile && (
+          <BottomDockPanel
+            open={workflowOpen}
+            onOpenChange={setWorkflowOpen}
+            snapPoints={[40, 60, 88]}
+            defaultSnapIndex={0}
+            title="Clinical Workflow"
+            headerExtra={workflowHeaderExtra}
+          >
+            <div className="flex flex-col h-full">
+              <SubTabs />
+            </div>
+          </BottomDockPanel>
         )}
       </div>
     </TooltipProvider>
