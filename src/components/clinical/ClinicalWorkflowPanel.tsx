@@ -14,6 +14,7 @@ import VoiceClinicalCapture, { ExtractedClinical } from './VoiceClinicalCapture'
 import PatientNotesLedger from '../PatientNotesLedger';
 import SideRailDrawer from '../SideRailDrawer';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { BottomDockPanel } from '@/components/ui/bottom-dock-panel';
 import { useIsMobile } from '@/hooks/use-mobile';
 
 const UPPER_TEETH = ['18','17','16','15','14','13','12','11','21','22','23','24','25','26','27','28'];
