@@ -69,11 +69,10 @@ Proposed scope for 3.9 + new 3.10–3.12 derived from this conversation:
 - ✅ Sticky context bar — WorkOrderDetail header `sticky top-14`.
 - ✅ 3.9 sweep — Pipeline-Stages dead route, lens icon to Quick Nav.
 - ✅ Mobile icon-only chips — BillingList "New Invoice"; Inventory "Use/Restock/Add Item".
-- ✅ 3.11 desktop polish — `ClinicalWorkflowPanel` now renders a 12-col workbench at xl: chart + ledger left (col-8), Findings/Plans/Execution right (col-4, sticky, always visible). Sheet trigger hidden at xl. Below xl: existing Sheet (desktop) / BottomDock (mobile) flow unchanged. SubTabs mounts only one instance per breakpoint via `hidden xl:flex` / `xl:hidden`.
+- ✅ 3.11 desktop polish — `ClinicalWorkflowPanel` 12-col workbench at xl.
+- ✅ 3.12 cross-module wiring audit — single `patient-${id}` channel via `useRealtimePatient`; extended to cover `patient_notes` and `shipments`. Remaining channels (`PatientNotesLedger` per-mount nonce, `ClinicalExecutionDashboard` careflow, `useQuickCaptures`, `SessionGuard`) are intentionally scoped.
 
 ## Next up
 
-- FAB consolidation via `useFabRegistry()` (existing FABs are already non-overlapping; defer unless conflicts appear).
-- 3.12 cross-module wiring audit.
-
+- FAB consolidation via `useFabRegistry()` (deferred — no current overlap).
 
