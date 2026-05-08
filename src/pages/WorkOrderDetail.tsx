@@ -108,7 +108,7 @@ export default function WorkOrderDetail() {
       } />
       <main className="container mx-auto px-4 py-6 max-w-4xl space-y-4">
         {/* Header */}
-        <Card>
+        <Card className="sticky top-14 z-10 backdrop-blur supports-[backdrop-filter]:bg-card/85">
           <CardContent className="p-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="space-y-1">
