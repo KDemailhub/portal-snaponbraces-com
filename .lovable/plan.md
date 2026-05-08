@@ -62,19 +62,16 @@ Proposed scope for 3.9 + new 3.10–3.12 derived from this conversation:
 
 ---
 
-## Execution order
+## Status
 
-1. Part 1 (chart pin) — single biggest UX win, ~1 file + 1 new lightweight component.
-2. Part 2 mobile sweep — incremental, module by module, starting with `PatientDetail` and `ProductionDashboard` (highest traffic).
-3. 3.9 bug sweep in parallel with Part 2.
-4. 3.11 desktop polish.
-5. 3.12 wiring audit (read-only review + minimal patches).
+- ✅ Part 1 (chart pin) — `BottomDockPanel` + `ClinicalWorkflowPanel` rewire shipped.
+- ✅ Compact tabs (PatientDetail, Analytics, CRMHub, Settings) — labels collapse to icon-only under 420px with `title`/`aria-label` for tooltip + a11y.
+- ✅ Sticky context bar — WorkOrderDetail header card now `sticky top-14` with backdrop blur. PatientDetail + JourneyView were already sticky.
+- ✅ 3.9 sweep (so far) — Pipeline-Stages dead route already redirected to `/production?view=kanban`; lens icon in `Header.tsx` already opens Quick Nav popover.
 
-Each step is independently shippable; preview after each.
+## Next up
 
-## Open questions
-
-- For the bottom-dock snap points, OK with **40 / 60 / 88 vh** or do you want different ratios?
-- For tab icons under 380px — keep label visible or fully icon-only with tooltip?
-
-Reply with answers (or "go") and I'll start with **Part 1 (chart pin)** immediately.
+- Mobile icon-only header chips for high-traffic pages (BillingList, Inventory, GlobalKanban, Inbox).
+- FAB consolidation via `useFabRegistry()`.
+- 3.11 desktop polish (12-col PatientDetail workbench at xl).
+- 3.12 cross-module wiring audit.

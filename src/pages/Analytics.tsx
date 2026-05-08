@@ -22,7 +22,7 @@ import {
 } from 'recharts';
 import {
   TrendingUp, AlertCircle, CheckCircle, Clock, Activity, Factory, Package,
-  Calendar, RefreshCw, DollarSign, Users, Stethoscope,
+  Calendar, RefreshCw, DollarSign, Users, Stethoscope, Wrench,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -157,11 +157,11 @@ export default function Analytics() {
         <Tabs value={tab} onValueChange={setTab}>
           <div className="overflow-x-auto -mx-4 px-4 pb-1">
             <TabsList className="inline-flex w-auto sm:grid sm:grid-cols-5 sm:w-full sm:max-w-2xl">
-              <TabsTrigger value="financial">Financial</TabsTrigger>
-              <TabsTrigger value="clinical">Clinical</TabsTrigger>
-              <TabsTrigger value="production">Production</TabsTrigger>
-              <TabsTrigger value="aligners">Aligners</TabsTrigger>
-              <TabsTrigger value="operations">Operations</TabsTrigger>
+              <TabsTrigger value="financial" aria-label="Financial" title="Financial" className="gap-1.5"><DollarSign className="w-3.5 h-3.5" /><span className="hidden min-[420px]:inline">Financial</span></TabsTrigger>
+              <TabsTrigger value="clinical" aria-label="Clinical" title="Clinical" className="gap-1.5"><Stethoscope className="w-3.5 h-3.5" /><span className="hidden min-[420px]:inline">Clinical</span></TabsTrigger>
+              <TabsTrigger value="production" aria-label="Production" title="Production" className="gap-1.5"><Factory className="w-3.5 h-3.5" /><span className="hidden min-[420px]:inline">Production</span></TabsTrigger>
+              <TabsTrigger value="aligners" aria-label="Aligners" title="Aligners" className="gap-1.5"><Activity className="w-3.5 h-3.5" /><span className="hidden min-[420px]:inline">Aligners</span></TabsTrigger>
+              <TabsTrigger value="operations" aria-label="Operations" title="Operations" className="gap-1.5"><Wrench className="w-3.5 h-3.5" /><span className="hidden min-[420px]:inline">Operations</span></TabsTrigger>
             </TabsList>
           </div>
 

@@ -302,11 +302,11 @@ export default function Settings() {
         </div>
 
         <Tabs value={activeTab} onValueChange={(v) => { setActiveTab(v); resetForm(); setSearchQuery(''); }}>
-          <TabsList>
-            <TabsTrigger value="doctor" className="gap-1"><User className="w-3 h-3" /> Doctors</TabsTrigger>
-            <TabsTrigger value="clinic" className="gap-1"><Building2 className="w-3 h-3" /> Clinics</TabsTrigger>
-            <TabsTrigger value="lab" className="gap-1"><Building2 className="w-3 h-3" /> Labs</TabsTrigger>
-            <TabsTrigger value="company" className="gap-1"><Building2 className="w-3 h-3" /> Companies</TabsTrigger>
+          <TabsList className="overflow-x-auto max-w-full">
+            <TabsTrigger value="doctor" className="gap-1" title="Doctors"><User className="w-3 h-3" /> <span className="hidden min-[420px]:inline">Doctors</span></TabsTrigger>
+            <TabsTrigger value="clinic" className="gap-1" title="Clinics"><Building2 className="w-3 h-3" /> <span className="hidden min-[420px]:inline">Clinics</span></TabsTrigger>
+            <TabsTrigger value="lab" className="gap-1" title="Labs"><Building2 className="w-3 h-3" /> <span className="hidden min-[420px]:inline">Labs</span></TabsTrigger>
+            <TabsTrigger value="company" className="gap-1" title="Companies"><Building2 className="w-3 h-3" /> <span className="hidden min-[420px]:inline">Companies</span></TabsTrigger>
           </TabsList>
 
           {['doctor', 'clinic', 'lab', 'company'].map(type => (
