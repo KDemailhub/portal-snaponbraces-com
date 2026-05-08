@@ -19,6 +19,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import JobStageStrip from '@/components/production/JobStageStrip';
+import ExecutionLifecycle from '@/components/lifecycle/ExecutionLifecycle';
 import {
   Collapsible, CollapsibleContent, CollapsibleTrigger } from
 '@/components/ui/collapsible';
