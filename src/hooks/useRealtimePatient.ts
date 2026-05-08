@@ -30,6 +30,8 @@ export function useRealtimePatient(patientId: string | undefined | null) {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'production_jobs', filter: `patient_id=eq.${patientId}` }, () => invalidate('jobs'))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'appointments', filter: `patient_id=eq.${patientId}` }, () => invalidate('appointments'))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks', filter: `patient_id=eq.${patientId}` }, () => invalidate('tasks'))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'patient_notes', filter: `patient_id=eq.${patientId}` }, () => invalidate('patient_notes'))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'shipments', filter: `patient_id=eq.${patientId}` }, () => invalidate('shipments'))
       .subscribe();
 
     return () => {
