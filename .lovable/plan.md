@@ -1,69 +1,80 @@
-# Plan — Production cleanup + Patient tab consolidation
 
-## Problems (from screenshots + ask)
+# Plan — Mobile-first overhaul + finish 3.9–3.x
 
-1. Global `/production` shows a **Pipeline Stages** grid and an empty **Pipeline Board** even when there are no jobs in those stages, with a click-target on the stage tiles that "switches to Kanban filtered by that stage" but **doesn't actually pass the stage filter** — looks broken/useless.
-2. Pipeline Board renders empty columns regardless — the user reads it as redundant.
-3. In `/patient/:id` → Production tab, jobs are rendered as click-through cards with the literal text "Production Job" prefixed, forcing navigation away to view details/ledger.
-4. Patient page has **three overlapping tabs**: `Timeline` (audit log), `Execution Lifecycle` (cross-module event bus), `Execution` (clinical KPIs). Confusing and cluttered.
+## Context
 
-## Fix
+You confirmed the clinical refactor is good but flagged one critical UX gap: on mobile the Findings / Plans / Execution drawer **covers the dental chart**, so users can't pick teeth while the drawer is open. You also want a wider mobile cleanup (icon-only chips, slide-over for non-critical info) and a review of remaining plan items.
 
-### A. Global `/production` page (`src/pages/ProductionDashboard.tsx`)
+---
 
-- **Remove** the standalone *Pipeline Stages* card. Its counts already appear on each Kanban column header.
-- Make the **List ⇄ Kanban toggle** the single source of truth. Default to List on mobile, Kanban on desktop (current code defaults to List always — fix).
-- When user picks Kanban, render `PipelineKanban` directly (no wrapper card with a redundant "Pipeline Board" title — the column headers already explain it).
-- Wire the (now removed) stage tiles' filter intent into the existing `?stage=` query param so clicking a Kanban column header could optionally filter list view — but in this iteration we simply drop the broken tiles to remove redundancy.
-- Keep stat cards (Active / Overdue / Urgent / Completed today) — they are useful and not redundant.
+## Part 1 — Pin the dental chart on mobile (highest priority)
 
-### B. Patient → Production tab (`ProductionJobsTab` inside `src/pages/PatientDetail.tsx`)
+**Problem.** `ClinicalWorkflowPanel` opens the workflow `Sheet` from `bottom` at `h-[88vh]` on mobile → chart is hidden → tooth selection (the whole point) breaks.
 
-Replace click-through cards with an **expandable accordion list** (Radix `Accordion` already in repo via shadcn):
+**Fix.** Convert the mobile workflow surface from a covering Sheet into a **non-modal bottom sheet** that leaves the dental chart visible and tappable above it.
 
-- Header row per job (descending by `created_at`): **Job type (large, e.g. "Splint")** + status pill + `display_id` (small muted) + ship date. No "Production Job" literal.
-- Expanding a row reveals inline:
-  - `JobStageStrip` (already mobile-first) so users advance/rollback stages in place.
-  - Mini job ledger: last 10 entries from `production_stages` + state-change events for this job (re-use `ExecutionLifecycle` filtered by `jobId`).
-  - "Open full job" link (only when user wants the dedicated page — not forced).
-- Toolbar: **Collapse all** button + **New Job** button. Track expansion state in component (`Set<string>`).
-- Mobile: rows stack; chevron on the right; horizontal `JobStageStrip` already scrolls.
+- Replace `Sheet` (modal, full-cover) with a custom **resizable bottom panel**: 40 / 60 / 88 vh snap points, drag handle on top edge, never modal — chart above stays interactive and `selectedTeeth` continues to sync live into Findings/Plans/Execution.
+- Default snap: **40 vh** when opened (chart fully visible). User drags up for full editing.
+- Backdrop: none (chart must remain clickable). Only a thin shadow line at the top of the panel.
+- Desktop unchanged (right-side Sheet at 50% width is fine since chart sits to the left).
+- Add a "Chart" mini-toggle inside the panel header to snap back to 40 vh quickly.
 
-### C. Merge Timeline / Execution Lifecycle / Execution tabs
+Files: `src/components/clinical/ClinicalWorkflowPanel.tsx` (replace Sheet on mobile with new `BottomDockPanel`), new `src/components/ui/bottom-dock-panel.tsx` (lightweight, no Radix dialog — just a fixed-positioned panel with drag handle).
 
-Collapse the three separate tabs into one tab labelled **"Lifecycle"** with internal horizontal sub-tabs:
+---
 
-```text
-[ Lifecycle ▼ ]
-   ├─ Events     ← was "Execution Lifecycle" (ExecutionLifecycle component)
-   ├─ Activity   ← was "Timeline" (audit-log feed)
-   └─ Clinical   ← was "Execution" (ClinicalExecutionDashboard)
-```
+## Part 2 — Mobile-first design system pass
 
-- Default sub-tab: Events (richest, cross-module).
-- Use the existing inline `Tabs` pattern already present in the workbench section.
-- Remove the three top-level `TabsTrigger`s (`timeline`, `lifecycle`, `execution`) and add a single `lifecycle` trigger.
-- Preserve deep-link compatibility: if URL `?tab=timeline|execution`, redirect to `?tab=lifecycle&sub=activity|clinical`.
+Apply consistently across modules:
 
-### D. Wiring & guardrails
+1. **Icon-only chip buttons under 768px**
+   - Header action buttons (New, Filter, Export, Search, Refresh) → render icon-only on `<md`, with `aria-label` + tooltip; full label returns on `≥md`.
+   - Components touched (highest traffic): `PatientDetail` toolbar, `ProductionDashboard`, `BillingList`, `CRMHub`, `Inventory`, `GlobalKanban`, `Inbox*`.
 
-- `ProductionJobsTab` → reuse `JobStageStrip` and `ExecutionLifecycle` (no new components needed for the inline ledger).
-- Permissions unchanged: `JobStageStrip` already gates stage moves on `production.edit` / admin / full module access; ledger is read-only.
-- Realtime: `ProductionJobsTab` adds a small `production_jobs` channel filter on `patient_id=eq.{id}` to refresh the list when stages change elsewhere.
-- Mobile: accordion + horizontal stage strip + sub-tabs all already mobile-tested patterns.
-- No new routes, no new tables, no role changes. Removes redundancy without breaking deep-links.
-- Update `.lovable/plan.md` 3.8 / 3.9 notes.
+2. **Move non-critical panels to slide-over rails**
+   - Standardize on the existing `SideRailDrawer` for: filters, secondary metadata (audit/notes/related), bulk actions, vendor-side data.
+   - On mobile rails open from bottom (40 vh default snap, same component as Part 1); on desktop rails open from right.
 
-## Files
+3. **Compact tab triggers**
+   - Replace text-only tabs with `icon + short label` (label hidden under 380px).
+   - Targets: `PatientDetail` (10 tabs already heavy), `ProductionDashboard`, `Settings`, `CRMHub`, `Analytics`.
 
-**Edit**
-- `src/pages/ProductionDashboard.tsx` — remove Pipeline Stages card + Pipeline Board wrapper; fix mobile-default; embed Kanban without redundant title.
-- `src/pages/PatientDetail.tsx` — rewrite `ProductionJobsTab` to accordion w/ inline ledger + collapse-all; merge `timeline`/`lifecycle`/`execution` triggers + content into a single `lifecycle` tab with sub-tabs; add legacy ?tab redirect.
+4. **Sticky context bars on scroll**
+   - On long pages (`PatientDetail`, `WorkOrderDetail`, `JourneyView`), pin patient/job header on scroll so identity + key actions remain reachable. Use `position: sticky; top: 0` with backdrop blur.
 
-**No new files, no deletions.**
+5. **FAB consolidation**
+   - One module-level FAB on mobile (e.g. "+ New" or contextual primary action). Today multiple components add their own floating buttons; consolidate via `useFabRegistry()` hook so only the most relevant one shows.
 
-## Open question
+6. **Touch targets ≥ 44px** swept across the app — quick audit using grep for `h-7`, `h-6`, `text-[8px]` in interactive elements; promote to `h-10` on mobile only.
 
-Should the merged tab keep the friendly name **"Lifecycle"** (shorter) or **"Execution Lifecycle"** (current)? Defaulting to **"Lifecycle"** for the trigger (sub-tabs already qualify the content). Reply if you'd prefer otherwise; otherwise I proceed.
+---
 
-After approval I'll implement, then continue to **3.9 (Bugs)** as previously queued.
+## Part 3 — Review of remaining `.lovable/plan.md` items
+
+Current plan file ends at step 3.8 (Production cleanup + Patient tab consolidation, **done**). Step **3.9 (Bugs)** is the only queued item, and it was left unspecific.
+
+Proposed scope for 3.9 + new 3.10–3.12 derived from this conversation:
+
+- **3.9 — Bug sweep**: PatientDetail tab redirect edge cases, accordion realtime cleanup on unmount, lens (Find) icon wired to GlobalSearch, Pipeline-Stages dead-link removal verification, console error sweep.
+- **3.10 — Mobile-first pass** (this plan, parts 1 + 2).
+- **3.11 — Computer-mode polish**: 12-col grid for `PatientDetail` workbench (chart + ledger + workflow visible side-by-side at ≥xl), keyboard shortcuts panel, denser typography option.
+- **3.12 — Cross-module wiring audit**: ensure every "project" surface (Production / Billing / Clinical / Dispatch / CRM) shares the same chart-of-truth IDs, no duplicate fetchers, single realtime channel per `patient_id`.
+
+---
+
+## Execution order
+
+1. Part 1 (chart pin) — single biggest UX win, ~1 file + 1 new lightweight component.
+2. Part 2 mobile sweep — incremental, module by module, starting with `PatientDetail` and `ProductionDashboard` (highest traffic).
+3. 3.9 bug sweep in parallel with Part 2.
+4. 3.11 desktop polish.
+5. 3.12 wiring audit (read-only review + minimal patches).
+
+Each step is independently shippable; preview after each.
+
+## Open questions
+
+- For the bottom-dock snap points, OK with **40 / 60 / 88 vh** or do you want different ratios?
+- For tab icons under 380px — keep label visible or fully icon-only with tooltip?
+
+Reply with answers (or "go") and I'll start with **Part 1 (chart pin)** immediately.
