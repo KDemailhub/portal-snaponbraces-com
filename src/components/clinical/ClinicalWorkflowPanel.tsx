@@ -227,7 +227,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
   const plannedCount = procedures.filter(p => p.status === 'planned').length;
   const inProgressCount = procedures.filter(p => p.status === 'in_progress').length;
   const completedCount = procedures.filter(p => p.status === 'completed').length;
-  const summaryText = `${selectedTeeth.length > 0 ? `${selectedTeeth.length} selected · ` : ''}${findingsCount} findings · ${proceduresCount} procedures`;
+  
 
   const ClinicalSummary = () => (
     <Card className="bg-muted/30">
