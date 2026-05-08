@@ -810,7 +810,7 @@ export default function PatientDetail() {
           <Badge variant="outline" className="cursor-pointer hover:bg-accent gap-1 shrink-0 py-1.5" onClick={() => setActiveTab('assets')}>
             <Paperclip className="w-3 h-3" /> {assets.length + allFiles.length} Files
           </Badge>
-          <Badge variant="outline" className="cursor-pointer hover:bg-accent gap-1 shrink-0 py-1.5" onClick={() => setActiveTab('timeline')}>
+          <Badge variant="outline" className="cursor-pointer hover:bg-accent gap-1 shrink-0 py-1.5" onClick={() => setActiveTab('lifecycle')}>
             <Clock className="w-3 h-3" /> {auditLogs.length} Events
           </Badge>
           {remarks.length > 0 &&
@@ -1733,12 +1733,6 @@ export default function PatientDetail() {
             </Suspense>
           </TabsContent>
 
-          {/* ===== TAB: CLINICAL EXECUTION DASHBOARD ===== */}
-          <TabsContent value="execution" className="space-y-6">
-            <Suspense fallback={<div className="text-sm text-muted-foreground py-8 text-center animate-pulse">Loading execution snapshot…</div>}>
-              <ClinicalExecutionDashboard patientId={id!} />
-            </Suspense>
-          </TabsContent>
 
         </Tabs>
       </main>
