@@ -214,11 +214,11 @@ export default function Inventory() {
         <div className="flex gap-2 flex-wrap">
           {canTransact && (
             <>
-              <Button variant="outline" size="sm" onClick={() => openTransaction('use')}><ArrowDownCircle className="h-4 w-4 mr-1" /> Use</Button>
-              <Button variant="outline" size="sm" onClick={() => openTransaction('restock')}><ArrowUpCircle className="h-4 w-4 mr-1" /> Restock</Button>
+              <Button variant="outline" size="sm" onClick={() => openTransaction('use')} title="Use" aria-label="Use"><ArrowDownCircle className="h-4 w-4 sm:mr-1" /><span className="hidden sm:inline">Use</span></Button>
+              <Button variant="outline" size="sm" onClick={() => openTransaction('restock')} title="Restock" aria-label="Restock"><ArrowUpCircle className="h-4 w-4 sm:mr-1" /><span className="hidden sm:inline">Restock</span></Button>
             </>
           )}
-          {canEdit && <Button size="sm" onClick={openAdd}><Plus className="h-4 w-4 mr-1" /> Add Item</Button>}
+          {canEdit && <Button size="sm" onClick={openAdd} title="Add Item" aria-label="Add Item"><Plus className="h-4 w-4 sm:mr-1" /><span className="hidden sm:inline">Add Item</span></Button>}
           <ExportMenu title="Inventory" rows={filteredItems} columns={exportColumns} />
         </div>
       </div>
