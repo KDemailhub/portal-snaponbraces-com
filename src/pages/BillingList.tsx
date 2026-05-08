@@ -304,7 +304,7 @@ export default function BillingList() {
               <Button variant={viewMode === 'grid' ? 'secondary' : 'ghost'} size="sm" className="h-8 rounded-none" onClick={() => setViewMode('grid')}><LayoutGrid className="w-3 h-3" /></Button>
             </div>
             {isAdmin && <ExportMenu title="Invoices" rows={filtered} columns={exportColumns} />}
-            {isAdmin && <Button size="sm" className="h-8 text-xs" onClick={() => navigate('/billing/new')}><Plus className="w-3 h-3 mr-1" /> New Invoice</Button>}
+            {isAdmin && <Button size="sm" className="h-8 text-xs" onClick={() => navigate('/billing/new')} title="New Invoice" aria-label="New Invoice"><Plus className="w-3 h-3 sm:mr-1" /><span className="hidden sm:inline"> New Invoice</span></Button>}
           </div>
         </div>
 
