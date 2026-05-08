@@ -397,12 +397,48 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
     </Tabs>
   );
 
+  // Workflow drawer state — Findings/Plans/Execution slide in from the
+  // right on desktop and from the bottom on mobile, freeing the main
+  // canvas to focus on the chart + ledger.
+  const [workflowOpen, setWorkflowOpen] = useState(false);
+  const isMobile = useIsMobile();
+  const drawerSide = isMobile ? 'bottom' : 'right';
+  const drawerSizing = isMobile
+    ? 'h-[88vh] rounded-t-xl p-3'
+    : 'w-full sm:max-w-xl lg:max-w-2xl p-4';
+
   return (
     <TooltipProvider delayDuration={200}>
       <div className="space-y-3">
-        {/* Header */}
+        {/* Header with workflow trigger */}
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h2 className="text-lg font-bold">Clinical Workflow</h2>
+          <Sheet open={workflowOpen} onOpenChange={setWorkflowOpen}>
+            <SheetTrigger asChild>
+              <Button size="sm" variant="default" className="gap-1.5 h-8">
+                <PanelRightOpen className="w-3.5 h-3.5" />
+                <span className="text-xs">Findings · Plans · Execution</span>
+                <Badge variant="secondary" className="ml-1 text-[9px] h-4 px-1">
+                  {findingsCount + proceduresCount}
+                </Badge>
+              </Button>
+            </SheetTrigger>
+            <SheetContent side={drawerSide} className={`${drawerSizing} flex flex-col overflow-hidden`}>
+              <SheetHeader className="shrink-0 pb-2 border-b">
+                <SheetTitle className="text-sm flex items-center justify-between gap-2">
+                  <span>Clinical Workflow</span>
+                  {selectedTeeth.length > 0 && (
+                    <span className="text-[10px] font-normal text-muted-foreground">
+                      {selectedTeeth.length} tooth selection · syncs with chart
+                    </span>
+                  )}
+                </SheetTitle>
+              </SheetHeader>
+              <div className="flex-1 min-h-0 mt-2 flex flex-col">
+                <SubTabs />
+              </div>
+            </SheetContent>
+          </Sheet>
         </div>
 
         {/* Voice-to-Clinical — one mic for findings · plan · execution */}
@@ -419,39 +455,25 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
         {/* Clinical Summary */}
         <ClinicalSummary />
 
-        {/* Desktop: Two-column — sticky chart left + sub-tabs right */}
-        <div className="hidden md:flex gap-3 items-start">
-          <div className="w-[40%] sticky top-0 shrink-0 border rounded-lg p-3 bg-card">
-            <p className="text-xs font-semibold mb-2">Dental Chart</p>
-            <DentalChart />
+        {/* Primary canvas: full-width dental chart. Tap any tooth, then open
+            the workflow drawer to record/edit findings, plans, execution. */}
+        <div className="border rounded-lg p-3 bg-card">
+          <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
+            <p className="text-xs font-semibold">Dental Chart</p>
+            <Button
+              size="sm"
+              variant="outline"
+              className="gap-1 h-7 text-[11px] md:hidden"
+              onClick={() => setWorkflowOpen(true)}
+            >
+              <PanelRightOpen className="w-3 h-3" /> Open workflow
+            </Button>
           </div>
-          <div className="flex-1 min-w-0 border rounded-lg p-3 bg-card max-h-[75vh] flex flex-col">
-            <SubTabs />
-          </div>
-        </div>
-
-        {/* Mobile: Sticky chart + collapsible sub-tabs */}
-        <div className="md:hidden space-y-2">
-          <div className="sticky top-0 z-10 bg-background pb-1">
-            <Collapsible open={!chartCollapsed} onOpenChange={(open) => setChartCollapsed(!open)}>
-              <CollapsibleTrigger asChild>
-                <Button variant="outline" size="sm" className="w-full justify-between text-xs">
-                  <span>🦷 {summaryText}</span>
-                  <ChevronDown className={`w-3 h-3 transition-transform ${!chartCollapsed ? 'rotate-180' : ''}`} />
-                </Button>
-              </CollapsibleTrigger>
-              <CollapsibleContent>
-                <div className="border rounded-b-lg p-2 bg-card">
-                  <DentalChart compact />
-                </div>
-              </CollapsibleContent>
-            </Collapsible>
-          </div>
-          <SubTabs />
+          <DentalChart />
         </div>
 
         {/* Reconciliation Ledger.
-            Desktop (≥lg): full-width panel below the chart row.
+            Desktop (≥lg): full-width panel below the chart.
             Mobile (<lg): collapsed into a left-edge SideRailDrawer. */}
         <div className="hidden lg:block border rounded-lg p-3 bg-card">
           <PatientNotesLedger patientId={patientId} embedded />
@@ -461,7 +483,21 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
             <PatientNotesLedger patientId={patientId} embedded />
           </SideRailDrawer>
         </div>
+
+        {/* Floating workflow FAB on mobile when drawer is closed and user has
+            scrolled past the trigger button — keeps the workflow one tap away. */}
+        {!workflowOpen && (
+          <button
+            type="button"
+            onClick={() => setWorkflowOpen(true)}
+            aria-label="Open clinical workflow"
+            className="md:hidden fixed bottom-20 right-4 z-30 bg-primary text-primary-foreground rounded-full shadow-lg h-12 w-12 flex items-center justify-center hover:bg-primary/90 active:scale-95 transition"
+          >
+            <PanelRightOpen className="w-5 h-5" />
+          </button>
+        )}
       </div>
     </TooltipProvider>
   );
 }
+
