@@ -419,15 +419,15 @@ export default function CRMHub() {
                 {/* Tabs */}
                 <Tabs value={detailTab} onValueChange={setDetailTab} className="flex-1 flex flex-col overflow-hidden">
                   <div className="px-4 pt-2 border-b overflow-x-auto">
-                    <TabsList className="h-8">
-                      <TabsTrigger value="profile" className="text-xs h-7">Profile</TabsTrigger>
-                      <TabsTrigger value="projects" className="text-xs h-7">Projects ({linkedProjects.length})</TabsTrigger>
-                      <TabsTrigger value="billing" className="text-xs h-7">Billing ({linkedInvoices.length})</TabsTrigger>
-                      <TabsTrigger value="ledger" className="text-xs h-7">Ledger</TabsTrigger>
-                      <TabsTrigger value="assignments" className="text-xs h-7">Links ({linkedAssignments.length})</TabsTrigger>
-                      <TabsTrigger value="assets" className="text-xs h-7">Assets ({linkedAssets.length})</TabsTrigger>
-                      <TabsTrigger value="activity" className="text-xs h-7">Activity</TabsTrigger>
-                      {selected.kind === 'user' && <TabsTrigger value="comms" className="text-xs h-7">Chat ({linkedComms.length})</TabsTrigger>}
+                    <TabsList className="h-8 overflow-x-auto max-w-full">
+                      <TabsTrigger value="profile" className="text-xs h-7" title="Profile">Profile</TabsTrigger>
+                      <TabsTrigger value="projects" className="text-xs h-7" title={`Projects (${linkedProjects.length})`}>Projects<span className="hidden min-[420px]:inline"> ({linkedProjects.length})</span></TabsTrigger>
+                      <TabsTrigger value="billing" className="text-xs h-7" title={`Billing (${linkedInvoices.length})`}>Billing<span className="hidden min-[420px]:inline"> ({linkedInvoices.length})</span></TabsTrigger>
+                      <TabsTrigger value="ledger" className="text-xs h-7" title="Ledger">Ledger</TabsTrigger>
+                      <TabsTrigger value="assignments" className="text-xs h-7" title={`Links (${linkedAssignments.length})`}>Links<span className="hidden min-[420px]:inline"> ({linkedAssignments.length})</span></TabsTrigger>
+                      <TabsTrigger value="assets" className="text-xs h-7" title={`Assets (${linkedAssets.length})`}>Assets<span className="hidden min-[420px]:inline"> ({linkedAssets.length})</span></TabsTrigger>
+                      <TabsTrigger value="activity" className="text-xs h-7" title="Activity">Activity</TabsTrigger>
+                      {selected.kind === 'user' && <TabsTrigger value="comms" className="text-xs h-7" title={`Chat (${linkedComms.length})`}>Chat<span className="hidden min-[420px]:inline"> ({linkedComms.length})</span></TabsTrigger>}
                     </TabsList>
                   </div>
 
