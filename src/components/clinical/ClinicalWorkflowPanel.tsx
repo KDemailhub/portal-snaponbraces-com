@@ -4,8 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { Eye, ClipboardList, Syringe, ChevronDown, FileCheck } from 'lucide-react';
+import { Eye, ClipboardList, Syringe, PanelRightOpen } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useNavigate } from 'react-router-dom';
 import ClinicalFindingsPanel, { Finding } from './ClinicalFindingsPanel';
@@ -14,6 +13,8 @@ import ProcedureExecutionInline from './ProcedureExecutionInline';
 import VoiceClinicalCapture, { ExtractedClinical } from './VoiceClinicalCapture';
 import PatientNotesLedger from '../PatientNotesLedger';
 import SideRailDrawer from '../SideRailDrawer';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 const UPPER_TEETH = ['18','17','16','15','14','13','12','11','21','22','23','24','25','26','27','28'];
 const LOWER_TEETH = ['48','47','46','45','44','43','42','41','31','32','33','34','35','36','37','38'];
@@ -43,7 +44,6 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
   const [notesCount, setNotesCount] = useState(0);
   const [showDeciduous, setShowDeciduous] = useState(false);
   const [activeTab, setActiveTab] = useState<string>('findings');
-  const [chartCollapsed, setChartCollapsed] = useState(false);
   const [findingsReloadSignal, setFindingsReloadSignal] = useState(0);
 
   // Shared interactive tooth selection
@@ -169,12 +169,12 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
     return 'bg-background hover:bg-muted border-border text-foreground';
   };
 
-  const renderToothRow = (teeth: string[], size = 'w-7 h-7 text-[9px]') => (
-    <div className="flex gap-0.5 justify-center flex-wrap">
-      {teeth.map((t, idx) => {
+  // Render a single quadrant (8 teeth) as a non-wrapping flex row.
+  const renderQuadrant = (teeth: string[], size: string, align: 'right' | 'left') => (
+    <div className={`flex gap-0.5 flex-1 min-w-0 ${align === 'right' ? 'justify-end' : 'justify-start'}`}>
+      {teeth.map((t) => {
         const info = toothInfoMap[t];
         const hasInfo = info && (info.findings.length > 0 || info.procedures.length > 0);
-        const isMidline = idx === teeth.length / 2;
         const btn = (
           <button
             key={t}
@@ -184,40 +184,50 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
             {t}
           </button>
         );
+        if (!hasInfo) return btn;
         return (
-          <span key={t} className="contents">
-            {isMidline && <span className="w-px bg-primary/40 mx-0.5 self-stretch" />}
-            {hasInfo ? (
-              <Tooltip>
-                <TooltipTrigger asChild>{btn}</TooltipTrigger>
-                <TooltipContent side="top" className="max-w-xs text-[10px] space-y-1 max-h-40 overflow-y-auto">
-                  {info!.findings.map((f, i) => (
-                    <div key={`f${i}`}>
-                      <span className="font-medium text-amber-600">Finding:</span> {f.description || f.codes.join(', ')}
-                      <Badge variant="outline" className="ml-1 text-[8px]">{f.severity}</Badge>
-                    </div>
-                  ))}
-                  {info!.procedures.map((p, i) => (
-                    <div key={`p${i}`}>
-                      <span className="font-medium text-blue-600">Procedure:</span> {p.name}
-                      <Badge variant="outline" className="ml-1 text-[8px]">{p.status}</Badge>
-                    </div>
-                  ))}
-                </TooltipContent>
-              </Tooltip>
-            ) : btn}
-          </span>
+          <Tooltip key={t}>
+            <TooltipTrigger asChild>{btn}</TooltipTrigger>
+            <TooltipContent side="top" className="max-w-xs text-[10px] space-y-1 max-h-40 overflow-y-auto">
+              {info!.findings.map((f, i) => (
+                <div key={`f${i}`}>
+                  <span className="font-medium text-amber-600">Finding:</span> {f.description || f.codes.join(', ')}
+                  <Badge variant="outline" className="ml-1 text-[8px]">{f.severity}</Badge>
+                </div>
+              ))}
+              {info!.procedures.map((p, i) => (
+                <div key={`p${i}`}>
+                  <span className="font-medium text-blue-600">Procedure:</span> {p.name}
+                  <Badge variant="outline" className="ml-1 text-[8px]">{p.status}</Badge>
+                </div>
+              ))}
+            </TooltipContent>
+          </Tooltip>
         );
       })}
     </div>
   );
+
+  // Render an arch as two quadrants split by a vertical midline divider.
+  const renderArch = (rightTeeth: string[], leftTeeth: string[], size: string, labels?: [string, string]) => (
+    <div className="flex items-stretch gap-1">
+      {labels && <span className="text-[8px] text-muted-foreground self-center w-5 text-center">{labels[0]}</span>}
+      {renderQuadrant(rightTeeth, size, 'right')}
+      <span className="w-px bg-primary/50 mx-1 self-stretch" aria-hidden />
+      {renderQuadrant(leftTeeth, size, 'left')}
+      {labels && <span className="text-[8px] text-muted-foreground self-center w-5 text-center">{labels[1]}</span>}
+    </div>
+  );
+
+  const splitArch = (arch: string[]) => [arch.slice(0, arch.length / 2), arch.slice(arch.length / 2)] as const;
+
 
   const findingsCount = findings.length;
   const proceduresCount = procedures.length;
   const plannedCount = procedures.filter(p => p.status === 'planned').length;
   const inProgressCount = procedures.filter(p => p.status === 'in_progress').length;
   const completedCount = procedures.filter(p => p.status === 'completed').length;
-  const summaryText = `${selectedTeeth.length > 0 ? `${selectedTeeth.length} selected · ` : ''}${findingsCount} findings · ${proceduresCount} procedures`;
+  
 
   const ClinicalSummary = () => (
     <Card className="bg-muted/30">
@@ -276,17 +286,38 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
           )}
         </div>
       </div>
-      <p className="text-[8px] text-muted-foreground text-center">Click to select · Shift+Click for range · Hover for ledger</p>
-      {renderToothRow(UPPER_TEETH, compact ? 'w-5 h-5 text-[7px]' : 'w-7 h-7 text-[9px]')}
-      <div className="border-t border-dashed border-border/40 my-0.5" />
-      {renderToothRow(LOWER_TEETH, compact ? 'w-5 h-5 text-[7px]' : 'w-7 h-7 text-[9px]')}
-      {showDeciduous && (
-        <>
-          <p className="text-[8px] text-muted-foreground text-center font-medium mt-1">DECIDUOUS</p>
-          {renderToothRow(UPPER_DECIDUOUS, compact ? 'w-5 h-5 text-[7px]' : 'w-6 h-6 text-[8px]')}
-          {renderToothRow(LOWER_DECIDUOUS, compact ? 'w-5 h-5 text-[7px]' : 'w-6 h-6 text-[8px]')}
-        </>
-      )}
+      <p className="text-[8px] text-muted-foreground text-center">Click to select · Shift+Click for range · Hover for ledger · Vertical line = midline</p>
+      {(() => {
+        const sz = compact ? 'w-5 h-5 text-[7px]' : 'w-7 h-7 text-[9px]';
+        const [ur, ul] = splitArch(UPPER_TEETH);
+        const [lr, ll] = splitArch(LOWER_TEETH);
+        return (
+          <div className="space-y-1">
+            <div className="flex justify-between text-[8px] uppercase tracking-wider text-muted-foreground px-6">
+              <span>Upper Right (Q1)</span><span>Upper Left (Q2)</span>
+            </div>
+            {renderArch(ur, ul, sz)}
+            <div className="border-t border-dashed border-border/40 my-1" />
+            {renderArch(lr, ll, sz)}
+            <div className="flex justify-between text-[8px] uppercase tracking-wider text-muted-foreground px-6">
+              <span>Lower Right (Q4)</span><span>Lower Left (Q3)</span>
+            </div>
+          </div>
+        );
+      })()}
+      {showDeciduous && (() => {
+        const sz = compact ? 'w-5 h-5 text-[7px]' : 'w-6 h-6 text-[8px]';
+        const [ur, ul] = splitArch(UPPER_DECIDUOUS);
+        const [lr, ll] = splitArch(LOWER_DECIDUOUS);
+        return (
+          <div className="space-y-1 mt-2 pt-2 border-t border-border/30">
+            <p className="text-[8px] text-muted-foreground text-center font-medium">DECIDUOUS</p>
+            {renderArch(ur, ul, sz)}
+            <div className="border-t border-dashed border-border/40 my-1" />
+            {renderArch(lr, ll, sz)}
+          </div>
+        );
+      })()}
       {selectedTeeth.length > 0 && (
         <div className="flex gap-1 mt-1 flex-wrap">
           {selectedTeeth.map(t => <Badge key={t} variant="secondary" className="text-[9px]">🦷 {t}</Badge>)}
@@ -364,12 +395,48 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
     </Tabs>
   );
 
+  // Workflow drawer state — Findings/Plans/Execution slide in from the
+  // right on desktop and from the bottom on mobile, freeing the main
+  // canvas to focus on the chart + ledger.
+  const [workflowOpen, setWorkflowOpen] = useState(false);
+  const isMobile = useIsMobile();
+  const drawerSide = isMobile ? 'bottom' : 'right';
+  const drawerSizing = isMobile
+    ? 'h-[88vh] rounded-t-xl p-3'
+    : 'w-full sm:max-w-xl lg:max-w-2xl p-4';
+
   return (
     <TooltipProvider delayDuration={200}>
       <div className="space-y-3">
-        {/* Header */}
+        {/* Header with workflow trigger */}
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h2 className="text-lg font-bold">Clinical Workflow</h2>
+          <Sheet open={workflowOpen} onOpenChange={setWorkflowOpen}>
+            <SheetTrigger asChild>
+              <Button size="sm" variant="default" className="gap-1.5 h-8">
+                <PanelRightOpen className="w-3.5 h-3.5" />
+                <span className="text-xs">Findings · Plans · Execution</span>
+                <Badge variant="secondary" className="ml-1 text-[9px] h-4 px-1">
+                  {findingsCount + proceduresCount}
+                </Badge>
+              </Button>
+            </SheetTrigger>
+            <SheetContent side={drawerSide} className={`${drawerSizing} flex flex-col overflow-hidden`}>
+              <SheetHeader className="shrink-0 pb-2 border-b">
+                <SheetTitle className="text-sm flex items-center justify-between gap-2">
+                  <span>Clinical Workflow</span>
+                  {selectedTeeth.length > 0 && (
+                    <span className="text-[10px] font-normal text-muted-foreground">
+                      {selectedTeeth.length} tooth selection · syncs with chart
+                    </span>
+                  )}
+                </SheetTitle>
+              </SheetHeader>
+              <div className="flex-1 min-h-0 mt-2 flex flex-col">
+                <SubTabs />
+              </div>
+            </SheetContent>
+          </Sheet>
         </div>
 
         {/* Voice-to-Clinical — one mic for findings · plan · execution */}
@@ -386,39 +453,25 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
         {/* Clinical Summary */}
         <ClinicalSummary />
 
-        {/* Desktop: Two-column — sticky chart left + sub-tabs right */}
-        <div className="hidden md:flex gap-3 items-start">
-          <div className="w-[40%] sticky top-0 shrink-0 border rounded-lg p-3 bg-card">
-            <p className="text-xs font-semibold mb-2">Dental Chart</p>
-            <DentalChart />
+        {/* Primary canvas: full-width dental chart. Tap any tooth, then open
+            the workflow drawer to record/edit findings, plans, execution. */}
+        <div className="border rounded-lg p-3 bg-card">
+          <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
+            <p className="text-xs font-semibold">Dental Chart</p>
+            <Button
+              size="sm"
+              variant="outline"
+              className="gap-1 h-7 text-[11px] md:hidden"
+              onClick={() => setWorkflowOpen(true)}
+            >
+              <PanelRightOpen className="w-3 h-3" /> Open workflow
+            </Button>
           </div>
-          <div className="flex-1 min-w-0 border rounded-lg p-3 bg-card max-h-[75vh] flex flex-col">
-            <SubTabs />
-          </div>
-        </div>
-
-        {/* Mobile: Sticky chart + collapsible sub-tabs */}
-        <div className="md:hidden space-y-2">
-          <div className="sticky top-0 z-10 bg-background pb-1">
-            <Collapsible open={!chartCollapsed} onOpenChange={(open) => setChartCollapsed(!open)}>
-              <CollapsibleTrigger asChild>
-                <Button variant="outline" size="sm" className="w-full justify-between text-xs">
-                  <span>🦷 {summaryText}</span>
-                  <ChevronDown className={`w-3 h-3 transition-transform ${!chartCollapsed ? 'rotate-180' : ''}`} />
-                </Button>
-              </CollapsibleTrigger>
-              <CollapsibleContent>
-                <div className="border rounded-b-lg p-2 bg-card">
-                  <DentalChart compact />
-                </div>
-              </CollapsibleContent>
-            </Collapsible>
-          </div>
-          <SubTabs />
+          <DentalChart />
         </div>
 
         {/* Reconciliation Ledger.
-            Desktop (≥lg): full-width panel below the chart row.
+            Desktop (≥lg): full-width panel below the chart.
             Mobile (<lg): collapsed into a left-edge SideRailDrawer. */}
         <div className="hidden lg:block border rounded-lg p-3 bg-card">
           <PatientNotesLedger patientId={patientId} embedded />
@@ -428,7 +481,21 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
             <PatientNotesLedger patientId={patientId} embedded />
           </SideRailDrawer>
         </div>
+
+        {/* Floating workflow FAB on mobile when drawer is closed and user has
+            scrolled past the trigger button — keeps the workflow one tap away. */}
+        {!workflowOpen && (
+          <button
+            type="button"
+            onClick={() => setWorkflowOpen(true)}
+            aria-label="Open clinical workflow"
+            className="md:hidden fixed bottom-20 right-4 z-30 bg-primary text-primary-foreground rounded-full shadow-lg h-12 w-12 flex items-center justify-center hover:bg-primary/90 active:scale-95 transition"
+          >
+            <PanelRightOpen className="w-5 h-5" />
+          </button>
+        )}
       </div>
     </TooltipProvider>
   );
 }
+
