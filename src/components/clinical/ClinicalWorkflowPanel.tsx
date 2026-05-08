@@ -288,17 +288,38 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
           )}
         </div>
       </div>
-      <p className="text-[8px] text-muted-foreground text-center">Click to select · Shift+Click for range · Hover for ledger</p>
-      {renderToothRow(UPPER_TEETH, compact ? 'w-5 h-5 text-[7px]' : 'w-7 h-7 text-[9px]')}
-      <div className="border-t border-dashed border-border/40 my-0.5" />
-      {renderToothRow(LOWER_TEETH, compact ? 'w-5 h-5 text-[7px]' : 'w-7 h-7 text-[9px]')}
-      {showDeciduous && (
-        <>
-          <p className="text-[8px] text-muted-foreground text-center font-medium mt-1">DECIDUOUS</p>
-          {renderToothRow(UPPER_DECIDUOUS, compact ? 'w-5 h-5 text-[7px]' : 'w-6 h-6 text-[8px]')}
-          {renderToothRow(LOWER_DECIDUOUS, compact ? 'w-5 h-5 text-[7px]' : 'w-6 h-6 text-[8px]')}
-        </>
-      )}
+      <p className="text-[8px] text-muted-foreground text-center">Click to select · Shift+Click for range · Hover for ledger · Vertical line = midline</p>
+      {(() => {
+        const sz = compact ? 'w-5 h-5 text-[7px]' : 'w-7 h-7 text-[9px]';
+        const [ur, ul] = splitArch(UPPER_TEETH);
+        const [lr, ll] = splitArch(LOWER_TEETH);
+        return (
+          <div className="space-y-1">
+            <div className="flex justify-between text-[8px] uppercase tracking-wider text-muted-foreground px-6">
+              <span>Upper Right (Q1)</span><span>Upper Left (Q2)</span>
+            </div>
+            {renderArch(ur, ul, sz)}
+            <div className="border-t border-dashed border-border/40 my-1" />
+            {renderArch(lr, ll, sz)}
+            <div className="flex justify-between text-[8px] uppercase tracking-wider text-muted-foreground px-6">
+              <span>Lower Right (Q4)</span><span>Lower Left (Q3)</span>
+            </div>
+          </div>
+        );
+      })()}
+      {showDeciduous && (() => {
+        const sz = compact ? 'w-5 h-5 text-[7px]' : 'w-6 h-6 text-[8px]';
+        const [ur, ul] = splitArch(UPPER_DECIDUOUS);
+        const [lr, ll] = splitArch(LOWER_DECIDUOUS);
+        return (
+          <div className="space-y-1 mt-2 pt-2 border-t border-border/30">
+            <p className="text-[8px] text-muted-foreground text-center font-medium">DECIDUOUS</p>
+            {renderArch(ur, ul, sz)}
+            <div className="border-t border-dashed border-border/40 my-1" />
+            {renderArch(lr, ll, sz)}
+          </div>
+        );
+      })()}
       {selectedTeeth.length > 0 && (
         <div className="flex gap-1 mt-1 flex-wrap">
           {selectedTeeth.map(t => <Badge key={t} variant="secondary" className="text-[9px]">🦷 {t}</Badge>)}
