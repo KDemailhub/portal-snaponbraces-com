@@ -5,7 +5,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { Eye, ClipboardList, Syringe, ChevronDown, FileCheck } from 'lucide-react';
+import { Eye, ClipboardList, Syringe, ChevronDown, FileCheck, PanelRightOpen } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useNavigate } from 'react-router-dom';
 import ClinicalFindingsPanel, { Finding } from './ClinicalFindingsPanel';
@@ -14,6 +14,8 @@ import ProcedureExecutionInline from './ProcedureExecutionInline';
 import VoiceClinicalCapture, { ExtractedClinical } from './VoiceClinicalCapture';
 import PatientNotesLedger from '../PatientNotesLedger';
 import SideRailDrawer from '../SideRailDrawer';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 const UPPER_TEETH = ['18','17','16','15','14','13','12','11','21','22','23','24','25','26','27','28'];
 const LOWER_TEETH = ['48','47','46','45','44','43','42','41','31','32','33','34','35','36','37','38'];
