@@ -1796,9 +1796,10 @@ export default function PatientDetail() {
 function ProductionJobsTab({ patientId, navigate }: { patientId: string; navigate: (path: string) => void }) {
   const [jobs, setJobs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [expanded, setExpanded] = useState<string[]>([]);
 
-  useEffect(() => {
-    supabase
+  const fetchJobs = () => {
+    return supabase
       .from('production_jobs')
       .select('*')
       .eq('patient_id', patientId)
@@ -1808,51 +1809,96 @@ function ProductionJobsTab({ patientId, navigate }: { patientId: string; navigat
         setJobs(data || []);
         setLoading(false);
       });
+  };
+
+  useEffect(() => {
+    fetchJobs();
+    const ch = supabase
+      .channel(`patient-prod-${patientId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'production_jobs', filter: `patient_id=eq.${patientId}` },
+        () => fetchJobs())
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [patientId]);
 
   const STAGE_LABELS: Record<string, string> = {
     scan_received: 'Scan Received', design: 'Design', design_approval: 'Design Approval',
     printing: 'Printing', thermoforming: 'Thermoforming', trimming: 'Trimming',
-    qc: 'QC', packing: 'Packing', ready_dispatch: 'Ready', dispatched: 'Dispatched',
+    qc: 'QC', packing: 'Packing', ready_dispatch: 'Ready', dispatched: 'Dispatched', delivered: 'Delivered',
   };
 
   if (loading) return <div className="text-sm text-muted-foreground animate-pulse py-8 text-center">Loading production jobs...</div>;
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-2">
         <h2 className="text-lg font-bold">Production Jobs</h2>
-        <Button size="sm" variant="outline" onClick={() => navigate('/production/new')}>
-          <Plus className="h-3 w-3 mr-1" /> New Job
-        </Button>
+        <div className="flex gap-2">
+          {expanded.length > 0 && (
+            <Button size="sm" variant="ghost" onClick={() => setExpanded([])}>
+              Collapse all
+            </Button>
+          )}
+          <Button size="sm" variant="outline" onClick={() => navigate('/production/new')}>
+            <Plus className="h-3 w-3 mr-1" /> New Job
+          </Button>
+        </div>
       </div>
       {jobs.length === 0 ? (
         <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">No production jobs linked to this project.</CardContent></Card>
       ) : (
-        <div className="space-y-3">
-          {jobs.map(job => (
-            <Card key={job.id} className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate(`/production/${job.id}`)}>
-              <CardContent className="p-4 flex items-center gap-4">
-                <Factory className="h-5 w-5 text-muted-foreground shrink-0" />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-medium text-sm">{job.display_id || 'Production Job'}</span>
-                    <Badge variant="outline" className="text-[10px] capitalize">{job.job_type}</Badge>
-                    <Badge variant="secondary" className="text-[10px] capitalize">{job.status}</Badge>
+        <Accordion type="multiple" value={expanded} onValueChange={setExpanded} className="space-y-2">
+          {jobs.map(job => {
+            const overdue = job.expected_ship_date && new Date(job.expected_ship_date) < new Date() && !['completed', 'cancelled'].includes(job.status);
+            return (
+              <AccordionItem key={job.id} value={job.id} className={`border rounded-lg bg-card ${overdue ? 'border-l-4 border-l-destructive' : ''}`}>
+                <AccordionTrigger className="px-4 py-3 hover:no-underline">
+                  <div className="flex-1 flex items-center gap-3 min-w-0 text-left">
+                    <Factory className="h-4 w-4 text-muted-foreground shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-semibold text-base capitalize truncate">{job.job_type || 'Job'}</span>
+                        <Badge variant="secondary" className="text-[10px] capitalize">{job.status}</Badge>
+                        {job.priority && job.priority !== 'normal' && (
+                          <Badge variant="outline" className="text-[10px] capitalize">{job.priority}</Badge>
+                        )}
+                        {job.display_id && <span className="text-[10px] text-muted-foreground">#{job.display_id}</span>}
+                      </div>
+                      <p className="text-[11px] text-muted-foreground mt-0.5">
+                        {job.arch} arch · {STAGE_LABELS[job.current_stage] || job.current_stage}
+                        {job.expected_ship_date && (
+                          <span className={overdue ? ' text-destructive font-medium' : ''}>
+                            {' · Ship '}{format(new Date(job.expected_ship_date), 'dd/MM/yyyy')}
+                          </span>
+                        )}
+                      </p>
+                    </div>
                   </div>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    {job.arch} arch · {job.stage_count} stages · {STAGE_LABELS[job.current_stage] || job.current_stage}
-                  </p>
-                </div>
-                {job.expected_ship_date && (
-                  <span className={`text-xs ${new Date(job.expected_ship_date) < new Date() ? 'text-destructive font-medium' : 'text-muted-foreground'}`}>
-                    Ship: {format(new Date(job.expected_ship_date), 'dd/MM/yyyy')}
-                  </span>
-                )}
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+                </AccordionTrigger>
+                <AccordionContent className="px-4 pb-4 space-y-4">
+                  <JobStageStrip
+                    jobId={job.id}
+                    patientId={patientId}
+                    caseRequestId={job.case_request_id}
+                    currentStage={job.current_stage}
+                    jobDisplayId={job.display_id || undefined}
+                    onChanged={() => fetchJobs()}
+                  />
+                  <div className="border-t pt-3">
+                    <h4 className="text-xs font-semibold text-muted-foreground mb-2">Job Lifecycle</h4>
+                    <ExecutionLifecycle patientId={patientId} jobId={job.id} />
+                  </div>
+                  <div className="flex justify-end">
+                    <Button size="sm" variant="ghost" onClick={() => navigate(`/production/${job.id}`)}>
+                      Open full job →
+                    </Button>
+                  </div>
+                </AccordionContent>
+              </AccordionItem>
+            );
+          })}
+        </Accordion>
       )}
     </div>
   );
