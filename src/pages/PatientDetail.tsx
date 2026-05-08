@@ -833,63 +833,63 @@ export default function PatientDetail() {
           <div className="overflow-x-auto mb-6 sticky top-14 z-[9] bg-background pb-2 pt-2 -mt-2" style={{ scrollSnapType: 'x mandatory' }}>
             <TabsList className="inline-flex w-auto min-w-full md:w-auto">
               {(isAdmin || isCoordinator) && (
-                <TabsTrigger value="workbench" className="gap-1.5 text-xs sm:text-sm scroll-snap-align-start">
-                  <FileText className="w-3 h-3 sm:w-4 sm:h-4" /> Workbench
+                <TabsTrigger value="workbench" aria-label="Workbench" title="Workbench" className="gap-1.5 text-xs sm:text-sm scroll-snap-align-start">
+                  <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Workbench</span>
                 </TabsTrigger>
               )}
               {(isAdmin || isDoctor) && (
-                <TabsTrigger value="medical" className="gap-1.5 text-xs sm:text-sm">
-                  <HeartPulse className="w-3 h-3 sm:w-4 sm:h-4" /> Medical
+                <TabsTrigger value="medical" aria-label="Medical" title="Medical" className="gap-1.5 text-xs sm:text-sm">
+                  <HeartPulse className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Medical</span>
                 </TabsTrigger>
               )}
               {(isAdmin || isDoctor) && (
-                <TabsTrigger value="dental" className="gap-1.5 text-xs sm:text-sm">
-                  <Stethoscope className="w-3 h-3 sm:w-4 sm:h-4" /> Dental
+                <TabsTrigger value="dental" aria-label="Dental" title="Dental" className="gap-1.5 text-xs sm:text-sm">
+                  <Stethoscope className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Dental</span>
                 </TabsTrigger>
               )}
               {(isAdmin || isDoctor || isCoordinator || isPatient) && (
-                <TabsTrigger value="procedures" className="gap-1.5 text-xs sm:text-sm">
-                  <Syringe className="w-3 h-3 sm:w-4 sm:h-4" /> Clinical
+                <TabsTrigger value="procedures" aria-label="Clinical" title="Clinical" className="gap-1.5 text-xs sm:text-sm">
+                  <Syringe className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Clinical</span>
                 </TabsTrigger>
               )}
               {(isAdmin || isDoctor || isCoordinator || isDesigner) && (
-                <TabsTrigger value="assets" className="gap-1.5 text-xs sm:text-sm">
-                  <ImageIcon className="w-3 h-3 sm:w-4 sm:h-4" /> Assets
+                <TabsTrigger value="assets" aria-label="Assets" title="Assets" className="gap-1.5 text-xs sm:text-sm">
+                  <ImageIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Assets</span>
                 </TabsTrigger>
               )}
               {(isAdmin || isCoordinator) && (
-                <TabsTrigger value="communication" className="gap-1.5 text-xs sm:text-sm">
-                  <MessageSquare className="w-3 h-3 sm:w-4 sm:h-4" /> Chat
+                <TabsTrigger value="communication" aria-label="Chat" title="Chat" className="gap-1.5 text-xs sm:text-sm">
+                  <MessageSquare className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Chat</span>
                 </TabsTrigger>
               )}
               {(isAdmin || isDoctor || isCoordinator) && (
-                <TabsTrigger value="tasks" className="gap-1.5 text-xs sm:text-sm">
-                  <Briefcase className="w-3 h-3 sm:w-4 sm:h-4" /> Tasks
+                <TabsTrigger value="tasks" aria-label="Tasks" title="Tasks" className="gap-1.5 text-xs sm:text-sm">
+                  <Briefcase className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Tasks</span>
                 </TabsTrigger>
               )}
               {(isAdmin || isCoordinator) && (
-                <TabsTrigger value="production" className="gap-1.5 text-xs sm:text-sm">
-                  <Factory className="w-3 h-3 sm:w-4 sm:h-4" /> Production
+                <TabsTrigger value="production" aria-label="Production" title="Production" className="gap-1.5 text-xs sm:text-sm">
+                  <Factory className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Production</span>
                 </TabsTrigger>
               )}
               {(isAdmin || isDoctor || isCoordinator) && (
-                <TabsTrigger value="lifecycle" className="gap-1.5 text-xs sm:text-sm">
-                  <Activity className="w-3 h-3 sm:w-4 sm:h-4" /> Lifecycle
+                <TabsTrigger value="lifecycle" aria-label="Lifecycle" title="Lifecycle" className="gap-1.5 text-xs sm:text-sm">
+                  <Activity className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Lifecycle</span>
                 </TabsTrigger>
               )}
               {(isAdmin || isDoctor || isReceptionist || isCoordinator || isAccounts || isPatient) && (
-                <TabsTrigger value="billing" className="gap-1.5 text-xs sm:text-sm">
-                  <CreditCard className="w-3 h-3 sm:w-4 sm:h-4" /> Billing
+                <TabsTrigger value="billing" aria-label="Billing" title="Billing" className="gap-1.5 text-xs sm:text-sm">
+                  <CreditCard className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Billing</span>
                 </TabsTrigger>
               )}
               {isDoctor && (
-                <TabsTrigger value="appointments" className="gap-1.5 text-xs sm:text-sm">
-                  <CalendarDays className="w-3 h-3 sm:w-4 sm:h-4" /> Appointments
+                <TabsTrigger value="appointments" aria-label="Appointments" title="Appointments" className="gap-1.5 text-xs sm:text-sm">
+                  <CalendarDays className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Appointments</span>
                 </TabsTrigger>
               )}
               {(isAdmin || isDoctor || isCoordinator || isPatient) && (
-                <TabsTrigger value="aligners" className="gap-1.5 text-xs sm:text-sm">
-                  <Activity className="w-3 h-3 sm:w-4 sm:h-4" /> Aligners
+                <TabsTrigger value="aligners" aria-label="Aligners" title="Aligners" className="gap-1.5 text-xs sm:text-sm">
+                  <Activity className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Aligners</span>
                 </TabsTrigger>
               )}
             </TabsList>
