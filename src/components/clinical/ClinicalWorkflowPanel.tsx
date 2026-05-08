@@ -44,7 +44,6 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
   const [notesCount, setNotesCount] = useState(0);
   const [showDeciduous, setShowDeciduous] = useState(false);
   const [activeTab, setActiveTab] = useState<string>('findings');
-  const [chartCollapsed, setChartCollapsed] = useState(false);
   const [findingsReloadSignal, setFindingsReloadSignal] = useState(0);
 
   // Shared interactive tooth selection
