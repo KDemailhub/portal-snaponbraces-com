@@ -868,14 +868,9 @@ export default function PatientDetail() {
                   <Factory className="w-3 h-3 sm:w-4 sm:h-4" /> Production
                 </TabsTrigger>
               )}
-              {(isAdmin || isDoctor) && (
-                <TabsTrigger value="timeline" className="gap-1.5 text-xs sm:text-sm">
-                  <History className="w-3 h-3 sm:w-4 sm:h-4" /> Timeline
-                </TabsTrigger>
-              )}
               {(isAdmin || isDoctor || isCoordinator) && (
                 <TabsTrigger value="lifecycle" className="gap-1.5 text-xs sm:text-sm">
-                  <Activity className="w-3 h-3 sm:w-4 sm:h-4" /> Execution Lifecycle
+                  <Activity className="w-3 h-3 sm:w-4 sm:h-4" /> Lifecycle
                 </TabsTrigger>
               )}
               {(isAdmin || isDoctor || isReceptionist || isCoordinator || isAccounts || isPatient) && (
@@ -891,11 +886,6 @@ export default function PatientDetail() {
               {(isAdmin || isDoctor || isCoordinator || isPatient) && (
                 <TabsTrigger value="aligners" className="gap-1.5 text-xs sm:text-sm">
                   <Activity className="w-3 h-3 sm:w-4 sm:h-4" /> Aligners
-                </TabsTrigger>
-              )}
-              {(isAdmin || isDoctor || isCoordinator) && (
-                <TabsTrigger value="execution" className="gap-1.5 text-xs sm:text-sm">
-                  <Activity className="w-3 h-3 sm:w-4 sm:h-4" /> Execution
                 </TabsTrigger>
               )}
             </TabsList>
