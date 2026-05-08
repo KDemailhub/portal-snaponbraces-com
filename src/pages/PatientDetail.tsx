@@ -192,7 +192,8 @@ export default function PatientDetail() {
   const [editingPhase, setEditingPhase] = useState<string | null>(null);
   const [editPhaseName, setEditPhaseName] = useState('');
   const [searchParams] = useSearchParams();
-  const initialTab = searchParams.get('tab') || (isDoctor ? 'procedures' : 'workbench');
+  const rawTab = searchParams.get('tab');
+  const initialTab = (rawTab === 'timeline' || rawTab === 'execution') ? 'lifecycle' : (rawTab || (isDoctor ? 'procedures' : 'workbench'));
   const [activeTab, setActiveTab] = useState(initialTab);
   const [activePhaseId, setActivePhaseId] = useState<string>('');
   const [activePlanId, setActivePlanId] = useState<string>('');
