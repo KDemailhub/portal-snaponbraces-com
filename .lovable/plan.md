@@ -65,14 +65,15 @@ Proposed scope for 3.9 + new 3.10–3.12 derived from this conversation:
 ## Status
 
 - ✅ Part 1 (chart pin) — `BottomDockPanel` + `ClinicalWorkflowPanel` rewire shipped.
-- ✅ Compact tabs (PatientDetail, Analytics, CRMHub, Settings) — labels collapse to icon-only under 420px.
-- ✅ Sticky context bar — WorkOrderDetail header `sticky top-14`. PatientDetail + JourneyView already sticky.
-- ✅ 3.9 sweep — Pipeline-Stages dead route redirected; lens icon opens Quick Nav.
-- ✅ Mobile icon-only header chips — BillingList ("New Invoice"), Inventory ("Use", "Restock", "Add Item") now collapse to icon-only under sm. GlobalKanban already icon-only.
+- ✅ Compact tabs (PatientDetail, Analytics, CRMHub, Settings).
+- ✅ Sticky context bar — WorkOrderDetail header `sticky top-14`.
+- ✅ 3.9 sweep — Pipeline-Stages dead route, lens icon to Quick Nav.
+- ✅ Mobile icon-only chips — BillingList "New Invoice"; Inventory "Use/Restock/Add Item".
+- ✅ 3.11 desktop polish — `ClinicalWorkflowPanel` now renders a 12-col workbench at xl: chart + ledger left (col-8), Findings/Plans/Execution right (col-4, sticky, always visible). Sheet trigger hidden at xl. Below xl: existing Sheet (desktop) / BottomDock (mobile) flow unchanged. SubTabs mounts only one instance per breakpoint via `hidden xl:flex` / `xl:hidden`.
 
 ## Next up
 
-- FAB consolidation via `useFabRegistry()`.
-- 3.11 desktop polish (12-col PatientDetail workbench at xl).
+- FAB consolidation via `useFabRegistry()` (existing FABs are already non-overlapping; defer unless conflicts appear).
 - 3.12 cross-module wiring audit.
+
 

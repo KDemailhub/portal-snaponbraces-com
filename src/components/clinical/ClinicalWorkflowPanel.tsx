@@ -413,13 +413,13 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
     <TooltipProvider delayDuration={200}>
       {/* Pad bottom on mobile when dock is open so chart + ledger remain reachable above it */}
       <div className={`space-y-3 ${isMobile && workflowOpen ? 'pb-[42vh]' : ''}`}>
-        {/* Header with workflow trigger */}
+        {/* Header with workflow trigger (hidden at xl — workflow is inline) */}
         <div className="flex items-center justify-between flex-wrap gap-2">
           <h2 className="text-lg font-bold">Clinical Workflow</h2>
           {!isMobile ? (
             <Sheet open={workflowOpen} onOpenChange={setWorkflowOpen}>
               <SheetTrigger asChild>
-                <Button size="sm" variant="default" className="gap-1.5 h-8">
+                <Button size="sm" variant="default" className="gap-1.5 h-8 xl:hidden">
                   <PanelRightOpen className="w-3.5 h-3.5" />
                   <span className="text-xs">Findings · Plans · Execution</span>
                   <Badge variant="secondary" className="ml-1 text-[9px] h-4 px-1">
@@ -464,32 +464,49 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
         {/* Clinical Summary */}
         <ClinicalSummary />
 
-        {/* Primary canvas: full-width dental chart. */}
-        <div className="border rounded-lg p-3 bg-card">
-          <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
-            <p className="text-xs font-semibold">Dental Chart</p>
-            <Button
-              size="sm"
-              variant="outline"
-              className="gap-1 h-7 text-[11px] md:hidden"
-              onClick={() => setWorkflowOpen(true)}
-            >
-              <PanelRightOpen className="w-3 h-3" /> Open workflow
-            </Button>
-          </div>
-          <DentalChart />
-        </div>
+        {/* xl+ : 12-col workbench — chart + ledger left (8), workflow right (4, sticky).
+            Below xl: stacked, with Sheet/Dock for workflow. */}
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-3">
+          <div className="xl:col-span-8 space-y-3 min-w-0">
+            {/* Primary canvas: full-width dental chart. */}
+            <div className="border rounded-lg p-3 bg-card">
+              <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
+                <p className="text-xs font-semibold">Dental Chart</p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="gap-1 h-7 text-[11px] md:hidden"
+                  onClick={() => setWorkflowOpen(true)}
+                >
+                  <PanelRightOpen className="w-3 h-3" /> Open workflow
+                </Button>
+              </div>
+              <DentalChart />
+            </div>
 
-        {/* Reconciliation Ledger.
-            Desktop (≥lg): full-width panel below the chart.
-            Mobile (<lg): collapsed into a left-edge SideRailDrawer. */}
-        <div className="hidden lg:block border rounded-lg p-3 bg-card">
-          <PatientNotesLedger patientId={patientId} embedded />
-        </div>
-        <div className="lg:hidden">
-          <SideRailDrawer label="Ledger" inlineOnDesktop={false}>
-            <PatientNotesLedger patientId={patientId} embedded />
-          </SideRailDrawer>
+            {/* Reconciliation Ledger.
+                Desktop (≥lg): full-width panel below the chart.
+                Mobile (<lg): collapsed into a left-edge SideRailDrawer. */}
+            <div className="hidden lg:block border rounded-lg p-3 bg-card">
+              <PatientNotesLedger patientId={patientId} embedded />
+            </div>
+            <div className="lg:hidden">
+              <SideRailDrawer label="Ledger" inlineOnDesktop={false}>
+                <PatientNotesLedger patientId={patientId} embedded />
+              </SideRailDrawer>
+            </div>
+          </div>
+
+          {/* Inline workflow at xl+ — always visible, sticky beside chart */}
+          <aside className="hidden xl:flex xl:col-span-4 flex-col border rounded-lg p-3 bg-card sticky top-16 self-start max-h-[calc(100vh-5rem)] min-h-0">
+            <div className="flex items-center justify-between pb-2 mb-2 border-b shrink-0 gap-2">
+              <p className="text-xs font-semibold">Findings · Plans · Execution</p>
+              {workflowHeaderExtra}
+            </div>
+            <div className="flex-1 min-h-0 flex flex-col">
+              <SubTabs />
+            </div>
+          </aside>
         </div>
 
         {/* Mobile FAB — only when dock is closed */}
@@ -521,6 +538,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
         )}
       </div>
     </TooltipProvider>
+
   );
 }
 
