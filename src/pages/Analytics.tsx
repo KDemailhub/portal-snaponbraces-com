@@ -22,7 +22,7 @@ import {
 } from 'recharts';
 import {
   TrendingUp, AlertCircle, CheckCircle, Clock, Activity, Factory, Package,
-  Calendar, RefreshCw, DollarSign, Users, Stethoscope,
+  Calendar, RefreshCw, DollarSign, Users, Stethoscope, Wrench,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
