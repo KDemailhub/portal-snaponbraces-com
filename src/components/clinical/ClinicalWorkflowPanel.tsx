@@ -171,12 +171,12 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
     return 'bg-background hover:bg-muted border-border text-foreground';
   };
 
-  const renderToothRow = (teeth: string[], size = 'w-7 h-7 text-[9px]') => (
-    <div className="flex gap-0.5 justify-center flex-wrap">
-      {teeth.map((t, idx) => {
+  // Render a single quadrant (8 teeth) as a non-wrapping flex row.
+  const renderQuadrant = (teeth: string[], size: string, align: 'right' | 'left') => (
+    <div className={`flex gap-0.5 flex-1 min-w-0 ${align === 'right' ? 'justify-end' : 'justify-start'}`}>
+      {teeth.map((t) => {
         const info = toothInfoMap[t];
         const hasInfo = info && (info.findings.length > 0 || info.procedures.length > 0);
-        const isMidline = idx === teeth.length / 2;
         const btn = (
           <button
             key={t}
@@ -186,33 +186,43 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
             {t}
           </button>
         );
+        if (!hasInfo) return btn;
         return (
-          <span key={t} className="contents">
-            {isMidline && <span className="w-px bg-primary/40 mx-0.5 self-stretch" />}
-            {hasInfo ? (
-              <Tooltip>
-                <TooltipTrigger asChild>{btn}</TooltipTrigger>
-                <TooltipContent side="top" className="max-w-xs text-[10px] space-y-1 max-h-40 overflow-y-auto">
-                  {info!.findings.map((f, i) => (
-                    <div key={`f${i}`}>
-                      <span className="font-medium text-amber-600">Finding:</span> {f.description || f.codes.join(', ')}
-                      <Badge variant="outline" className="ml-1 text-[8px]">{f.severity}</Badge>
-                    </div>
-                  ))}
-                  {info!.procedures.map((p, i) => (
-                    <div key={`p${i}`}>
-                      <span className="font-medium text-blue-600">Procedure:</span> {p.name}
-                      <Badge variant="outline" className="ml-1 text-[8px]">{p.status}</Badge>
-                    </div>
-                  ))}
-                </TooltipContent>
-              </Tooltip>
-            ) : btn}
-          </span>
+          <Tooltip key={t}>
+            <TooltipTrigger asChild>{btn}</TooltipTrigger>
+            <TooltipContent side="top" className="max-w-xs text-[10px] space-y-1 max-h-40 overflow-y-auto">
+              {info!.findings.map((f, i) => (
+                <div key={`f${i}`}>
+                  <span className="font-medium text-amber-600">Finding:</span> {f.description || f.codes.join(', ')}
+                  <Badge variant="outline" className="ml-1 text-[8px]">{f.severity}</Badge>
+                </div>
+              ))}
+              {info!.procedures.map((p, i) => (
+                <div key={`p${i}`}>
+                  <span className="font-medium text-blue-600">Procedure:</span> {p.name}
+                  <Badge variant="outline" className="ml-1 text-[8px]">{p.status}</Badge>
+                </div>
+              ))}
+            </TooltipContent>
+          </Tooltip>
         );
       })}
     </div>
   );
+
+  // Render an arch as two quadrants split by a vertical midline divider.
+  const renderArch = (rightTeeth: string[], leftTeeth: string[], size: string, labels?: [string, string]) => (
+    <div className="flex items-stretch gap-1">
+      {labels && <span className="text-[8px] text-muted-foreground self-center w-5 text-center">{labels[0]}</span>}
+      {renderQuadrant(rightTeeth, size, 'right')}
+      <span className="w-px bg-primary/50 mx-1 self-stretch" aria-hidden />
+      {renderQuadrant(leftTeeth, size, 'left')}
+      {labels && <span className="text-[8px] text-muted-foreground self-center w-5 text-center">{labels[1]}</span>}
+    </div>
+  );
+
+  const splitArch = (arch: string[]) => [arch.slice(0, arch.length / 2), arch.slice(arch.length / 2)] as const;
+
 
   const findingsCount = findings.length;
   const proceduresCount = procedures.length;
