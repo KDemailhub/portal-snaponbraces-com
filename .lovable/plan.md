@@ -9,10 +9,11 @@ The codebase is broad (75 pages, 33 edge functions, ~15 module folders). The pre
 
 ## Part A — Gaps & incomplete wiring (functional)
 
-### A1. FAB & floating-action consolidation (still open from prior plan)
-Multiple components mount their own floating buttons (clinical workflow FAB, BottomDockPanel, FloatingDock, MoreDrawer, command bar). On mobile they overlap with the new BottomDockPanel snap handle.
-- Build `useFabRegistry()` provider in `src/hooks/useFabRegistry.tsx`.
-- Refactor `FloatingDock`, `ClinicalWorkflowPanel`, `BottomDockPanel`, `CommandPalette` invokers to register; renderer picks highest-priority single FAB on mobile, stack on desktop.
+### A1. FAB & floating-action consolidation ✅
+- `src/hooks/useFabRegistry.tsx` — provider + `useRegisterFab(id, priority)` hook + `useFabRegistryState()` reader.
+- `ClinicalWorkflowPanel` opener and `OrderSummaryRail` mobile cart now register; both sit at `bottom=tabbar+136px`, stacking above QuickCapture FAB at `tabbar+72px`.
+- Mobile rule: only the highest-priority contextual FAB renders; others auto-hide via the `visible` flag.
+- Provider mounted in `App.tsx` between `RelationalNavProvider` and `TooltipProvider`.
 
 ### A2. Cross-module project surface audit
 Verify every "project" entry point uses `patient_id` consistently and shares one fetcher:
