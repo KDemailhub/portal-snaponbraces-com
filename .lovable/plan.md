@@ -132,7 +132,7 @@ Output: `docs/role-journeys.md` checklist; fix any 404, blank screen, or "not au
    1.1 A1 FAB registry
    1.2 A2 surface registry + lint
    1.3 A4 Inbox convergence
-   1.4 A5 Comms unification
+   1.4 A5 Comms unification ✅
    1.5 A6 billing/production/inventory loop + e2e harness
    1.6 A7 share-token audit
    1.7 A3 role-by-role smoke (uses fixes above)
