@@ -14,6 +14,7 @@ import { toast } from 'sonner';
 import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 import AssetPickerDialog from '@/components/AssetPickerDialog';
 import { notify } from '@/lib/notify';
+import { commKey, markRead } from '@/lib/comm-read-state';
 
 interface Attachment {
   name: string;
