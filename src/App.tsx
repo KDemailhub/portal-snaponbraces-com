@@ -78,14 +78,13 @@ const ProcedureExecution = lazy(() => import("./pages/ProcedureExecution"));
 const KioskCheckIn = lazy(() => import("./pages/KioskCheckIn"));
 const CaseGraph = lazy(() => import("./pages/CaseGraph"));
 const GraphIndex = lazy(() => import("./pages/GraphIndex"));
-const CommandCenter = lazy(() => import("./pages/CommandCenter"));
+// CommandCenter, Dashboard, DoctorDashboard, ClientDashboard, UserDashboard
+// are no longer routed from App.tsx — RoleHome (/home) lazy-loads the right
+// one per role and legacy URLs (/dashboard, /command/classic, etc.) redirect
+// to /home / /command. Files are kept in src/pages for RoleHome's imports.
 const CommandHub = lazy(() => import("./pages/CommandHub"));
 const AgentIngest = lazy(() => import("./pages/AgentIngest"));
 const AlignerConfirm = lazy(() => import("./pages/AlignerConfirm"));
-const Dashboard = lazy(() => import("./pages/Dashboard"));
-const DoctorDashboard = lazy(() => import("./pages/DoctorDashboard"));
-const ClientDashboard = lazy(() => import("./pages/ClientDashboard"));
-const UserDashboard = lazy(() => import("./pages/UserDashboard"));
 const Analytics = lazy(() => import("./pages/Analytics"));
 const VendorPerformance = lazy(() => import("./pages/VendorPerformance"));
 const Inbox = lazy(() => import("./pages/Inbox"));
