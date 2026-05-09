@@ -19,6 +19,7 @@ import { logAction } from '@/lib/audit';
 import { format } from 'date-fns';
 import { Package, Plus, AlertTriangle, ArrowDownCircle, ArrowUpCircle, RefreshCw, Search, LayoutGrid, List } from 'lucide-react';
 import { ExportMenu } from '@/components/ExportMenu';
+import { EmptyState } from '@/components/ui/empty-state';
 
 interface InventoryItem {
   id: string;
@@ -309,7 +310,16 @@ export default function Inventory() {
                   </CardContent>
                 </Card>
               ))}
-              {filteredItems.length === 0 && <p className="text-sm text-muted-foreground col-span-3 text-center py-8">No items found.</p>}
+              {filteredItems.length === 0 && (
+                <div className="col-span-full">
+                  <EmptyState
+                    icon={Package}
+                    title="No items found"
+                    description={searchQuery ? 'Try a different search term or clear the filter.' : 'Add your first inventory item to start tracking stock.'}
+                    action={canEdit && !searchQuery ? <Button size="sm" onClick={() => openEdit(null)}><Plus className="h-3.5 w-3.5 mr-1" />Add item</Button> : undefined}
+                  />
+                </div>
+              )}
             </div>
           ) : (
             <Card>
@@ -331,7 +341,11 @@ export default function Inventory() {
                       </div>
                     </div>
                   ))}
-                  {filteredItems.length === 0 && <p className="text-sm text-muted-foreground text-center py-8">No items found.</p>}
+                  {filteredItems.length === 0 && (
+                    <div className="p-4">
+                      <EmptyState icon={Package} title="No items found" description={searchQuery ? 'Try a different search term.' : 'Add your first inventory item.'} />
+                    </div>
+                  )}
                 </div>
               </CardContent>
             </Card>

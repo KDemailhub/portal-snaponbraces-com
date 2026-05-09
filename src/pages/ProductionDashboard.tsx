@@ -13,6 +13,7 @@ import { format } from 'date-fns';
 import { Factory, Clock, AlertTriangle, CheckCircle, Package, Plus, Search, List, Columns3 } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import PipelineKanban from '@/components/production/PipelineKanban';
+import { EmptyState } from '@/components/ui/empty-state';
 
 interface ProductionJob {
   id: string;
@@ -321,8 +322,13 @@ export default function ProductionDashboard() {
               </div>
             ))}
             {displayJobs.length === 0 && (
-              <div className="p-8 text-center text-sm text-muted-foreground">
-                {searchQuery ? 'No jobs match your search.' : 'No production jobs yet. Create your first job to get started.'}
+              <div className="p-6">
+                <EmptyState
+                  icon={Factory}
+                  title={searchQuery ? 'No matching jobs' : 'No production jobs yet'}
+                  description={searchQuery ? 'Try a different search or clear filters.' : 'Create your first job to start tracking work through the pipeline.'}
+                  action={!searchQuery ? <Button size="sm" onClick={() => navigate('/production/new')}><Plus className="h-3.5 w-3.5 mr-1" />New job</Button> : undefined}
+                />
               </div>
             )}
           </div>

@@ -23,6 +23,7 @@ import {
   FolderOpen, FileText, CreditCard, Receipt, DollarSign, MessageSquare, History, Link2, Plus, ChevronRight, TrendingUp,
 } from 'lucide-react';
 import { ExportMenu } from '@/components/ExportMenu';
+import { EmptyState } from '@/components/ui/empty-state';
 import { useRole } from '@/hooks/useRole';
 import { usePermissions } from '@/hooks/usePermissions';
 
@@ -356,7 +357,7 @@ export default function CRMHub() {
                 {loading ? (
                   <p className="text-sm text-muted-foreground text-center py-6">Loading...</p>
                 ) : filtered.length === 0 ? (
-                  <p className="text-sm text-muted-foreground text-center py-6">No entities found</p>
+                  <EmptyState icon={Users} title="No entities found" description="Try a different filter or add a new contact." className="py-6" />
                 ) : filtered.map(entity => (
                   <div
                     key={`${entity.kind}-${entity.id}`}
