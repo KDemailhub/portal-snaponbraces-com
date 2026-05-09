@@ -140,25 +140,31 @@ export default function Messages() {
 
     const allConvs = [...convMap.values()];
     const directConvsList = [...directMap.values()];
-    try {
-      const stored = localStorage.getItem(`msg_read_${user?.id}`);
-      if (stored) {
-        const parsed = JSON.parse(stored) as Record<string, string>;
-        allConvs.forEach(conv => {
-          const key = `${conv.case_id}-${conv.related_id}`;
-          const commsForKey = scopedProjectComms.filter(c => `${c.case_id}-${c.related_id || 'case'}` === key);
-          if (parsed[key]) {
-            const unreadMsgs = commsForKey.filter(c => new Date(c.created_at) > new Date(parsed[key]));
-            conv.unread_count = unreadMsgs.length;
-            conv.unread = unreadMsgs.length > 0;
-          } else {
-            conv.unread = true; conv.unread_count = commsForKey.length;
-          }
+    // Unified read-state: build a per-conversation key and compare timestamps.
+    if (user) {
+      const readMap = getAllReadMap(user.id);
+      const tally = (conv: ConversationItem, comms: typeof scopedProjectComms) => {
+        const key = commKey({
+          isDirect: !!conv.isDirect,
+          caseId: conv.case_id,
+          relatedType: conv.related_type,
+          relatedId: conv.related_id,
         });
-      } else {
-        allConvs.forEach(conv => { conv.unread = true; conv.unread_count = 1; });
-      }
-    } catch { /* ignore */ }
+        const readAt = readMap[key];
+        const unreadMsgs = readAt
+          ? comms.filter(c => new Date(c.created_at) > new Date(readAt))
+          : comms;
+        conv.unread = unreadMsgs.length > 0;
+        conv.unread_count = unreadMsgs.length;
+      };
+      allConvs.forEach(conv => {
+        const k = `${conv.case_id}-${conv.related_id || 'case'}`;
+        tally(conv, scopedProjectComms.filter(c => `${c.case_id}-${c.related_id || 'case'}` === k));
+      });
+      directConvsList.forEach(conv => {
+        tally(conv, directComms.filter(c => `direct-${c.subject || 'no-subject'}-${c.created_at.slice(0, 10)}` === conv.related_id));
+      });
+    }
 
     setConversations([...allConvs, ...directConvsList]);
     setLoading(false);
