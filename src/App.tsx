@@ -51,6 +51,7 @@ const AuditLogs = lazy(() => import("./pages/AuditLogs"));
 const CaseSubmission = lazy(() => import("./pages/CaseSubmission"));
 const SubmittedCases = lazy(() => import("./pages/SubmittedCases"));
 const AdminArchives = lazy(() => import("./pages/AdminArchives"));
+const AdminShareAudit = lazy(() => import("./pages/AdminShareAudit"));
 const AdminExports = lazy(() => import("./pages/AdminExports"));
 const Profile = lazy(() => import("./pages/Profile"));
 const Billing = lazy(() => import("./pages/Billing"));
