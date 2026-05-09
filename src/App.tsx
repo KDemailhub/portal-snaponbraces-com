@@ -10,6 +10,7 @@ import { RelationalNavProvider } from "@/hooks/useRelationalNav";
 import { ImpersonationProvider } from "@/hooks/useImpersonation";
 import { AuthBootstrapProvider } from "@/hooks/useAuthBootstrap";
 import { PermissionsProvider } from "@/hooks/usePermissions";
+import { FabRegistryProvider } from "@/hooks/useFabRegistry";
 import { NotificationsProvider } from "@/hooks/useNotifications";
 import { useRootAdminBoot } from "@/hooks/useRootAdminBoot";
 import RelationalPreviewDrawer from "@/components/RelationalPreviewDrawer";
