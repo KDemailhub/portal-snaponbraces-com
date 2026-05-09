@@ -171,13 +171,14 @@ export default function Messages() {
   };
 
   const markAsRead = (conv: ConversationItem) => {
-    const key = conv.isDirect ? conv.related_id : `${conv.case_id}-${conv.related_id}`;
-    try {
-      const stored = localStorage.getItem(`msg_read_${user?.id}`);
-      const parsed = stored ? JSON.parse(stored) : {};
-      parsed[key] = new Date().toISOString();
-      localStorage.setItem(`msg_read_${user?.id}`, JSON.stringify(parsed));
-    } catch { /* ignore */ }
+    if (!user) return;
+    const key = commKey({
+      isDirect: !!conv.isDirect,
+      caseId: conv.case_id,
+      relatedType: conv.related_type,
+      relatedId: conv.related_id,
+    });
+    markRead(user.id, key);
     setConversations(prev => prev.map(c =>
       c.case_id === conv.case_id && c.related_id === conv.related_id
         ? { ...c, unread: false, unread_count: 0 } : c
