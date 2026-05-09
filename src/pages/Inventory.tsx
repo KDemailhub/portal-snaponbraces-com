@@ -315,8 +315,8 @@ export default function Inventory() {
                   <EmptyState
                     icon={Package}
                     title="No items found"
-                    description={searchQuery ? 'Try a different search term or clear the filter.' : 'Add your first inventory item to start tracking stock.'}
-                    action={canEdit && !searchQuery ? <Button size="sm" onClick={() => openEdit(null)}><Plus className="h-3.5 w-3.5 mr-1" />Add item</Button> : undefined}
+                    description={search ? 'Try a different search term or clear the filter.' : 'Add your first inventory item to start tracking stock.'}
+                    action={canEdit && !search ? <Button size="sm" onClick={() => openEdit(null)}><Plus className="h-3.5 w-3.5 mr-1" />Add item</Button> : undefined}
                   />
                 </div>
               )}
@@ -343,7 +343,7 @@ export default function Inventory() {
                   ))}
                   {filteredItems.length === 0 && (
                     <div className="p-4">
-                      <EmptyState icon={Package} title="No items found" description={searchQuery ? 'Try a different search term.' : 'Add your first inventory item.'} />
+                      <EmptyState icon={Package} title="No items found" description={search ? 'Try a different search term.' : 'Add your first inventory item.'} />
                     </div>
                   )}
                 </div>
