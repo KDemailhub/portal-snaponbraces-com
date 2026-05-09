@@ -17,6 +17,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useNotifications } from '@/hooks/useNotifications';
 import { usePendingCaptureCount } from '@/hooks/useQuickCaptures';
 import { useRole } from '@/hooks/useRole';
+import { commKey, getAllReadMap, subscribeReadChanges } from '@/lib/comm-read-state';
 
 export interface NavCounts {
   messagesUnread: number;
@@ -51,21 +52,39 @@ export function useNavCounts(): NavCounts {
   const { data: messagesUnread = 0 } = useQuery({
     queryKey: ['nav-counts', 'messages-unread', user?.id],
     enabled: !!user,
-    staleTime: 60_000,
+    staleTime: 30_000,
     queryFn: async () => {
       if (!user) return 0;
-      // Direct messages where this user is in recipient_ids and not the sender
+      // Pull recent comms once; partition into direct + scoped, compare against
+      // the unified read store.
       const { data } = await supabase
         .from('communications')
-        .select('id, recipient_ids, sender_id, created_at')
+        .select('id, case_id, recipient_ids, sender_id, related_type, related_id, created_at')
         .neq('sender_id', user.id)
         .order('created_at', { ascending: false })
-        .limit(200);
+        .limit(500);
       if (!data) return 0;
-      return data.filter((c: any) => {
-        const r = Array.isArray(c.recipient_ids) ? c.recipient_ids : [];
-        return r.includes(user.id);
-      }).length;
+      const readMap = getAllReadMap(user.id);
+      const seenKeys = new Set<string>();
+      let unread = 0;
+      for (const c of data as any[]) {
+        const isDirect = !c.case_id;
+        if (isDirect) {
+          const recipients = Array.isArray(c.recipient_ids) ? c.recipient_ids : [];
+          if (!recipients.includes(user.id)) continue;
+        }
+        const key = commKey({
+          isDirect,
+          caseId: c.case_id,
+          relatedType: c.related_type,
+          relatedId: c.related_id,
+        });
+        if (seenKeys.has(key)) continue; // count one per conversation
+        seenKeys.add(key);
+        const readAt = readMap[key];
+        if (!readAt || new Date(c.created_at) > new Date(readAt)) unread += 1;
+      }
+      return unread;
     },
   });
 
@@ -118,6 +137,14 @@ export function useNavCounts(): NavCounts {
     return () => { supabase.removeChannel(channel); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
+
+  // Refresh when the user marks a conversation as read in Messages / Hub.
+  useEffect(() => {
+    if (!user) return;
+    return subscribeReadChanges(() => {
+      qc.invalidateQueries({ queryKey: ['nav-counts', 'messages-unread', user.id] });
+    });
+  }, [user?.id, qc]);
 
   return {
     messagesUnread,
