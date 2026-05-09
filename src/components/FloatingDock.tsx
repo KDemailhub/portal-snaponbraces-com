@@ -48,7 +48,8 @@ export default function FloatingDock() {
   const [scanOpen, setScanOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const { data: count = 0 } = usePendingCaptureCount();
-  const { hasContextual } = useFabRegistryState();
+  // Touch registry so renders react when contextual FABs (mobile) appear/disappear.
+  useFabRegistryState();
 
   useEffect(() => {
     const openScan = () => setScanOpen(true);
