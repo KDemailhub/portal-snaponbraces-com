@@ -510,17 +510,12 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
           </aside>
         </div>
 
-        {/* Mobile FAB — only when dock is closed */}
-        {isMobile && !workflowOpen && (
-          <button
-            type="button"
-            onClick={() => setWorkflowOpen(true)}
-            aria-label="Open clinical workflow"
-            className="fixed bottom-20 right-4 z-30 bg-primary text-primary-foreground rounded-full shadow-lg h-12 w-12 flex items-center justify-center hover:bg-primary/90 active:scale-95 transition"
-          >
-            <PanelRightOpen className="w-5 h-5" />
-          </button>
-        )}
+        {/* Mobile FAB — only when dock is closed; coordinated via FAB registry */}
+        <ClinicalWorkflowFab
+          visible={isMobile && !workflowOpen}
+          onOpen={() => setWorkflowOpen(true)}
+        />
+
 
         {/* Mobile non-modal dock — chart above stays interactive */}
         {isMobile && (
