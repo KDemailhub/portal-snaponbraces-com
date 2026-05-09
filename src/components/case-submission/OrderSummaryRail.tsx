@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { ShoppingCart, Trash2, Receipt } from 'lucide-react';
+import { useRegisterFab } from '@/hooks/useFabRegistry';
 
 export interface SelectedService {
   id: string;
