@@ -460,6 +460,7 @@ const App = () => (
                       <Route path="admin/roles" element={<ProtectedRoute requireAdmin><AdminRolePermissions /></ProtectedRoute>} />
                       <Route path="admin/knowledge-base" element={<ProtectedRoute requirePermission={{ module: 'knowledge', action: 'administer' }}><AdminKnowledgeBase /></ProtectedRoute>} />
                       <Route path="admin/critical-transitions" element={<ProtectedRoute requireAdmin><AdminCriticalTransitions /></ProtectedRoute>} />
+                      <Route path="admin/share-audit" element={<ProtectedRoute requireAdmin><AdminShareAudit /></ProtectedRoute>} />
                       <Route path="tools" element={<ProtectedRoute><Tools /></ProtectedRoute>} />
                       <Route path="tools/:slug" element={<ProtectedRoute><ToolViewer /></ProtectedRoute>} />
                       <Route path="analytics" element={
