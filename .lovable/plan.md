@@ -38,11 +38,12 @@ For each of the 12 roles, walk the primary journey and fix dead ends:
 
 Output: `docs/role-journeys.md` checklist; fix any 404, blank screen, or "not authorized" hit.
 
-### A4. Inbox / Next / All convergence
-Three inbox pages exist (`Inbox`, `InboxNext`, `InboxAll`). Audit:
-- Confirm `get_my_inbox` RPC drives all three with different filters.
-- Add tab-style switcher inside one canonical `/inbox` page; keep `/inbox/next` and `/inbox/all` as deep-links that pre-select the tab.
-- Wire counts to `useNavCounts`.
+### A4. Inbox / Next / All convergence ✅
+- Canonical `/inbox` shell with 4 tabs picked by `?view=`: Next (default) · Actions · Captures · All (admin).
+- Bodies extracted to `src/components/inbox/NextActionsView.tsx` and `AllUsersCapturesView.tsx`.
+- `/inbox/next` and `/inbox/all` are now thin redirects to `/inbox?view=…`.
+- `useNavCounts` exposes `nextActionsCount` (refreshes on `tasks` + `journey_steps` changes).
+- Tab pills are icon-only on mobile, icon+label from `sm` upward.
 
 ### A5. Communications duplication
 `CommunicationHub` global + plan-scoped chat + `Messages` page. Ensure:
