@@ -17,6 +17,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useNotifications } from '@/hooks/useNotifications';
 import { usePendingCaptureCount } from '@/hooks/useQuickCaptures';
 import { useRole } from '@/hooks/useRole';
+import { commKey, getAllReadMap, subscribeReadChanges } from '@/lib/comm-read-state';
 
 export interface NavCounts {
   messagesUnread: number;
