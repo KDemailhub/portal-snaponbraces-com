@@ -157,6 +157,7 @@ const App = () => (
             <RootAdminBoot />
             <SessionGuard>
             <RelationalNavProvider>
+            <FabRegistryProvider>
               <TooltipProvider>
                 <Toaster />
                 <Sonner />
