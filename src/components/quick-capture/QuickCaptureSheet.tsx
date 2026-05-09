@@ -23,6 +23,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+import { formatProjectDateTime } from '@/lib/format';
 import { useVoiceIntent } from '@/hooks/useVoiceIntent';
 import { useQuickCaptures } from '@/hooks/useQuickCaptures';
 import ToothChartSelector, { ToothSelection, AttachTarget } from '@/components/ToothChartSelector';
@@ -163,7 +164,7 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
     if (!user || !canSave) return;
     setBusy(true);
     try {
-      const finalEventName = eventName.trim() || `Capture · ${new Date().toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '')}`;
+      const finalEventName = eventName.trim() || `Capture · ${formatProjectDateTime(new Date())}`;
       const created = await createCapture.mutateAsync({
         body_text: text.trim() || null,
         teeth: teeth as never,

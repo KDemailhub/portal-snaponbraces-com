@@ -18,6 +18,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
+import { formatProjectDateTime } from '@/lib/format';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Loader2, Sparkles, Stethoscope, ClipboardList, FolderOpen, CalendarPlus, Receipt, BookOpen, Activity } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
@@ -225,7 +226,7 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
               {proposal.appointment?.when || proposal.appointment?.reason ? (
                 <Block icon={CalendarPlus} title="Appointment draft" picked={picks.appointment} onToggle={() => toggle('appointment')}>
                   <p className="text-xs">
-                    {proposal.appointment?.when ? new Date(proposal.appointment.when).toLocaleString() : 'Time TBD'}
+                    {proposal.appointment?.when ? formatProjectDateTime(proposal.appointment.when) : 'Time TBD'}
                     {proposal.appointment?.duration_min ? ` · ${proposal.appointment.duration_min}m` : ''}
                     {proposal.appointment?.reason ? ` — ${proposal.appointment.reason}` : ''}
                   </p>

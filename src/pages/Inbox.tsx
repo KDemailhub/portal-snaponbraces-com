@@ -23,6 +23,7 @@ import { useRole } from '@/hooks/useRole';
 import { usePermissions } from '@/hooks/usePermissions';
 import ActionCenterPanel from '@/components/ActionCenterPanel';
 import TodayCheckInsTile from '@/components/inbox/TodayCheckInsTile';
+import { formatProjectDateTime } from '@/lib/format';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useInbox } from '@/hooks/useInbox';
 
@@ -87,7 +88,7 @@ export default function Inbox() {
       } else {
         map.set(key, {
           key,
-          name: c.event_name || `Capture · ${new Date(c.created_at).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '')}`,
+          name: c.event_name || `Capture · ${formatProjectDateTime(c.created_at)}`,
           createdAt: c.created_at,
           rows: [c],
         });

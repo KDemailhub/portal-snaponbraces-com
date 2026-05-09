@@ -25,6 +25,7 @@ import {
   Calendar, RefreshCw, DollarSign, Users, Stethoscope, Wrench,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { formatProjectDateTime } from '@/lib/format';
 
 interface AnalyticsData {
   range_days: number;
@@ -132,7 +133,7 @@ export default function Analytics() {
           <div>
             <h1 className="text-2xl font-bold">Holistic Analytics</h1>
             <p className="text-sm text-muted-foreground">
-              {data ? `Last ${data.range_days} days · refreshed ${new Date(data.generated_at).toLocaleTimeString()}` : 'Loading…'}
+              {data ? `Last ${data.range_days} days · refreshed ${formatProjectDateTime(data.generated_at)}` : 'Loading…'}
             </p>
           </div>
           <div className="flex items-center gap-2">
