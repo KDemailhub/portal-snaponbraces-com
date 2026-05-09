@@ -426,20 +426,17 @@ const App = () => (
                           <CommandHub />
                         </ProtectedRoute>
                       } />
-                      <Route path="command/classic" element={
-                        <ProtectedRoute allowedRoles={['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'production', 'designer', 'dispatch', 'accounts', 'receptionist', 'lab', 'clinic', 'user']}>
-                          <CommandCenter />
-                        </ProtectedRoute>
-                      } />
+                      {/* Legacy /command/classic — redirect to canonical hub */}
+                      <Route path="command/classic" element={<Navigate to="/command" replace />} />
                       <Route path="agent/ingest" element={<ProtectedRoute requirePermission={{ module: 'knowledge', action: 'administer' }}><AgentIngest /></ProtectedRoute>} />
                       {/* Relational graph — hub destination */}
                       <Route path="graph" element={<ProtectedRoute><GraphIndex /></ProtectedRoute>} />
                       <Route path="graph/:patientId" element={<ProtectedRoute><CaseGraph /></ProtectedRoute>} />
-                      {/* Classic dashboards remain reachable as fallback destinations */}
-                      <Route path="dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-                      <Route path="doctor-dashboard" element={<ProtectedRoute allowedRoles={['admin','doctor']}><DoctorDashboard /></ProtectedRoute>} />
-                      <Route path="client-dashboard" element={<ProtectedRoute><ClientDashboard /></ProtectedRoute>} />
-                      <Route path="user-dashboard" element={<ProtectedRoute><UserDashboard /></ProtectedRoute>} />
+                      {/* Legacy dashboard URLs — funnel through RoleHome (/home) which picks the right one per role */}
+                      <Route path="dashboard" element={<Navigate to="/home" replace />} />
+                      <Route path="doctor-dashboard" element={<Navigate to="/home" replace />} />
+                      <Route path="client-dashboard" element={<Navigate to="/home" replace />} />
+                      <Route path="user-dashboard" element={<Navigate to="/home" replace />} />
                       <Route path="finance" element={
                         <ProtectedRoute
                           allowedRoles={['admin', 'accounts', 'coordinator']}
