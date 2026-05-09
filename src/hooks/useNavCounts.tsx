@@ -138,6 +138,14 @@ export function useNavCounts(): NavCounts {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
+  // Refresh when the user marks a conversation as read in Messages / Hub.
+  useEffect(() => {
+    if (!user) return;
+    return subscribeReadChanges(() => {
+      qc.invalidateQueries({ queryKey: ['nav-counts', 'messages-unread', user.id] });
+    });
+  }, [user?.id, qc]);
+
   return {
     messagesUnread,
     notificationsUnread,
