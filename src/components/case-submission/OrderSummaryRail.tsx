@@ -170,6 +170,8 @@ const OrderSummaryRail: React.FC<Props> = (props) => {
   const totalQty = props.services.reduce((s, r) => s + (r.qty || 0), 0);
   const total = props.services.reduce((s, r) => s + (r.qty || 0) * (r.fee || 0), 0)
     * (1 - props.discountPct / 100) * (1 + props.taxPct / 100);
+  // Register with the global FAB stack so this lifts above the QuickCapture FAB.
+  const { visible: fabVisible } = useRegisterFab('order-summary-rail', 25);
 
   return (
     <>
