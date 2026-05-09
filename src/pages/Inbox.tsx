@@ -24,6 +24,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import ActionCenterPanel from '@/components/ActionCenterPanel';
 import TodayCheckInsTile from '@/components/inbox/TodayCheckInsTile';
 import { formatProjectDateTime } from '@/lib/format';
+import { EmptyState } from '@/components/ui/empty-state';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useInbox } from '@/hooks/useInbox';
 
@@ -199,9 +200,11 @@ export default function Inbox() {
               <TabsContent value={tab} className="mt-3 space-y-2">
                 {isLoading && <Card className="p-6 text-center text-xs text-muted-foreground">Loading…</Card>}
                 {!isLoading && filtered.length === 0 && (
-                  <Card className="p-8 text-center text-xs text-muted-foreground">
-                    Nothing here. Use the <strong>+ Capture</strong> button (bottom-right) to dump notes, photos, or teeth charts.
-                  </Card>
+                  <EmptyState
+                    icon={InboxIcon}
+                    title="Nothing here yet"
+                    description="Use the + Capture button (bottom-right) to dump notes, photos, or teeth charts."
+                  />
                 )}
                 {groups.map((g) => {
                   const allSelected = g.rows.every((r) => selected.has(r.id));

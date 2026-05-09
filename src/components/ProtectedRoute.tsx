@@ -1,9 +1,10 @@
 import { ReactNode } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole, AppRole } from '@/hooks/useRole';
 import { ModuleAccessContext, ModuleAccess } from '@/hooks/useModuleAccess';
 import { usePermissions, PermModule, PermAction } from '@/hooks/usePermissions';
+import { RouteErrorBoundary } from '@/components/RouteErrorBoundary';
 
 interface Props {
   children: ReactNode;
@@ -25,6 +26,7 @@ export default function ProtectedRoute({
   const { user, loading: authLoading } = useAuth();
   const { isAdmin, role, loading: roleLoading } = useRole();
   const { can, loading: permLoading } = usePermissions();
+  const location = useLocation();
 
   // While auth/role/perms resolve, render nothing — the App-level <Suspense>
   // PageLoader (or the parent Layout shell) covers the screen so we don't
@@ -49,7 +51,9 @@ export default function ProtectedRoute({
 
   return (
     <ModuleAccessContext.Provider value={{ access }}>
-      {children}
+      <RouteErrorBoundary label={location.pathname}>
+        {children}
+      </RouteErrorBoundary>
     </ModuleAccessContext.Provider>
   );
 }
