@@ -15,28 +15,21 @@ The codebase is broad (75 pages, 33 edge functions, ~15 module folders). The pre
 - Mobile rule: only the highest-priority contextual FAB renders; others auto-hide via the `visible` flag.
 - Provider mounted in `App.tsx` between `RelationalNavProvider` and `TooltipProvider`.
 
-### A2. Cross-module project surface audit
-Verify every "project" entry point uses `patient_id` consistently and shares one fetcher:
-- `WorkOrderDetail`, `ProductionDashboard`, `DispatchDashboard`, `BillingList/Billing`, `JourneyView`, `CaseGraph`, `PatientLedger`, `ClinicalNotes`, `ProcedureExecution`, `AppointmentCalendar`.
-- For each, confirm: (a) reads via `useRealtimePatient` or shared hook, (b) writes go through the `services/*` layer, (c) `entity_links` rows are created/removed.
-- Deliverable: a small `src/lib/project-surface-registry.ts` mapping module → query keys + surface route, plus a one-shot lint script that grep-fails new direct supabase calls.
+### A2. Cross-module project surface audit ✅
+- `src/lib/project-surface-registry.ts` declares the 15 canonical project surfaces (id, module, route, queryKeyPrefix, realtime requirement, owning service file). Helpers `surfaceForRoute()` and `surfacesForModule()` exposed.
+- `scripts/lint-project-surfaces.mjs` greps any `supabase.from(...).insert|update|delete|upsert(` inside surface page files; exits non-zero with a per-file count. Surfaces the existing refactor debt (PatientDetail 20, PlanEditor 9, Billing 7, etc.) without blocking the build — run on demand: `node scripts/lint-project-surfaces.mjs`.
+- Migration of those direct mutations into `services/*` is tracked under Part B.
 
 ### A3. Role-by-role coverage matrix
-For each of the 12 roles, walk the primary journey and fix dead ends:
-- doctor → today's chairs, plan approval, exec
-- clinic → patient list scoped to circle, communications, invoices
-- lab → production board, lots, vendor orders
-- production → kanban, job entry, lots
-- designer → assigned designs, asset upload
-- dispatch → shipments tied to patient_id
-- coordinator → inbox, scheduling, kiosk
-- customer_agent → CRM hub, comms hub
-- accounts → finance, expenses, receipts
-- sales → CRM hub, conversion
-- admin → everything (smoke test)
-- user (default) → role discovery + RoleHome
+### A3. Role-by-role coverage matrix ✅
+- `docs/role-journeys.md` written: 12-row table (admin · doctor · clinic · lab · production · designer · dispatch · coordinator · customer_agent · accounts · sales · user) with landing page, primary journey, inbox tab, comms surface, and notes per role.
+- Includes a 7-step universal smoke flow (sign in → /home → FAB invariant → inbox counts → realtime attach → unified read store → audit log) and an explicit "known follow-ups" section linking back to Part B work and the surface lint.
 
-Output: `docs/role-journeys.md` checklist; fix any 404, blank screen, or "not authorized" hit.
+### Part B kickoff ✅ (legacy redirects)
+- `/dashboard`, `/doctor-dashboard`, `/client-dashboard`, `/user-dashboard` now `<Navigate to="/home" />` — RoleHome is the single switchboard. Files kept; RoleHome lazy-loads them per role.
+- `/command/classic` → `<Navigate to="/command" />`. `CommandHub` is the only surfaced command page.
+- `BillingList` already canonical at `/billing`; `Billing` retained for `/billing/new` and `/billing/:invoiceId` (form/detail), so no redirect needed.
+- Removed unused lazy imports from `App.tsx`.
 
 ### A4. Inbox / Next / All convergence ✅
 - Canonical `/inbox` shell with 4 tabs picked by `?view=`: Next (default) · Actions · Captures · All (admin).
