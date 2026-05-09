@@ -57,11 +57,10 @@ Output: `docs/role-journeys.md` checklist; fix any 404, blank screen, or "not au
 - Added optional FK `case_request_items.inventory_item_id → inventory_items(id)` so item presets can link to physical stock.
 - New e2e harness scenario 17 seeds an inventory item + case request items + production job, drives the job to `completed`, and asserts the draft invoice (amount=qty×rate, line count) and inventory consumption (transaction posted, stock decremented) both land.
 
-### A7. Share-link surfaces
-`/p`, `/journey`, `/phase`, `/report`, `/v`, `/snap`, `/book`, `/aligner-confirm` are public. Confirm:
-- All read through `get-shared-report` style edge functions or RLS-checked tokens.
-- None leak `clinical_notes`/`patient_notes` outside scope.
-- Add a lightweight `share-tokens` audit page in admin.
+### A7. Share-link surfaces ✅
+- Audited every public route: `/p`, `/book`, `/snap`, `/aligner-confirm`, `/v` already go through token-validating RPCs / edge fns; no anon SELECT exposure.
+- Removed dead direct-table fallback paths in `ReportView.tsx` and `JourneyView.tsx` (RLS would have blocked them anyway, but they read as a security loophole). Both pages now exclusively use `get-shared-report`, which validates `share_token_revoked_at`/`share_token_expires_at`, signs media URLs, and logs every view to `share_link_views`.
+- New admin page `/admin/share-audit` (admin-only, ProtectedRoute) lists the last 500 public views from `share_link_views` with type/project/IP-hash/UA/referrer + searchable filters. Linked from this plan; future task to add a sidebar entry.
 
 ---
 
@@ -135,7 +134,7 @@ Output: `docs/role-journeys.md` checklist; fix any 404, blank screen, or "not au
    1.3 A4 Inbox convergence
    1.4 A5 Comms unification ✅
    1.5 A6 billing/production/inventory loop + e2e harness ✅
-   1.6 A7 share-token audit
+   1.6 A7 share-token audit ✅
    1.7 A3 role-by-role smoke (uses fixes above)
 2. Part B redundancy cleanup (safe deletes + redirects)
 3. Part C mobile sweep across remaining pages

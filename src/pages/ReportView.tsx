@@ -38,37 +38,32 @@ export default function ReportView() {
   useEffect(() => { if (token) loadReport(token); }, [token]);
 
   const loadReport = async (shareToken: string) => {
+    // All public-share traffic goes through the edge fn — direct table reads
+    // are blocked by RLS for anon and would silently return empty. The fn
+    // performs token validation, expiry/revoke checks, and signs media URLs.
     try {
       const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
       const baseUrl = import.meta.env.VITE_SUPABASE_URL || `https://${projectId}.supabase.co`;
-      const res = await fetch(`${baseUrl}/functions/v1/get-shared-report?token=${encodeURIComponent(shareToken)}&type=report`);
-      
-      if (res.ok) {
-        const data = await res.json();
-        if (data.revoked) { setRevoked(true); setLoading(false); return; }
-        if (data.error) { setError(data.error); setLoading(false); return; }
-        setPatientInfo(data.patient || null);
-        setPlanData(data.plan);
-        setSections(data.sections || []);
-        setRemarks(data.remarks || []);
+      const res = await fetch(
+        `${baseUrl}/functions/v1/get-shared-report?token=${encodeURIComponent(shareToken)}&type=report`,
+      );
+      if (!res.ok) {
+        setError('Unable to load report. Please try again.');
         setLoading(false);
         return;
       }
+      const data = await res.json();
+      if (data.revoked) { setRevoked(true); setLoading(false); return; }
+      if (data.error) { setError(data.error); setLoading(false); return; }
+      setPatientInfo(data.patient || null);
+      setPlanData(data.plan);
+      setSections(data.sections || []);
+      setRemarks(data.remarks || []);
     } catch {
-      // Fallback
+      setError('Unable to load report. Please check your connection.');
+    } finally {
+      setLoading(false);
     }
-
-    // Fallback: direct Supabase query (authenticated users)
-    const { data: plan, error: planErr } = await supabase.from('treatment_plans').select('*').eq('share_token', shareToken).eq('status', 'published').single();
-    if (planErr || !plan) { setError('Report not found or not published.'); setLoading(false); return; }
-    setPlanData(plan);
-    const [{ data: sectionRows }, { data: remarkRows }] = await Promise.all([
-      supabase.from('plan_sections').select('*').eq('plan_id', plan.id).order('sort_order'),
-      supabase.from('plan_remarks').select('*').eq('plan_id', plan.id).order('created_at', { ascending: false }),
-    ]);
-    setSections(sectionRows || []);
-    setRemarks(remarkRows || []);
-    setLoading(false);
   };
 
   const feasibilitySections = sections.filter(s => s.section_type === 'feasibility');
