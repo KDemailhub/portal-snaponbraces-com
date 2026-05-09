@@ -48,6 +48,7 @@ export default function FloatingDock() {
   const [scanOpen, setScanOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const { data: count = 0 } = usePendingCaptureCount();
+  const { hasContextual } = useFabRegistryState();
 
   useEffect(() => {
     const openScan = () => setScanOpen(true);
