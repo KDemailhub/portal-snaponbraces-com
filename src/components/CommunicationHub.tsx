@@ -91,7 +91,17 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+    // Mark this conversation as read whenever new messages arrive while open.
+    if (user && messages.length > 0) {
+      const key = commKey({
+        isDirect: relatedType === 'direct',
+        caseId: caseId || null,
+        relatedType: relatedType || 'case',
+        relatedId: relatedId || caseId || null,
+      });
+      markRead(user.id, key);
+    }
+  }, [messages, user, caseId, relatedType, relatedId]);
 
   const fetchMessages = async () => {
     let query = supabase.from('communications').select('*').order('created_at', { ascending: true });
