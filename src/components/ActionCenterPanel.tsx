@@ -18,6 +18,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { logAction } from '@/lib/audit';
 import { toast } from 'sonner';
+import { formatProjectDateTime } from '@/lib/format';
 import { CheckCircle2, XCircle, MessageSquare, ExternalLink, Loader2, Inbox as InboxIcon, Flag, Users, AlertTriangle, FileEdit } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import RelationalChip from '@/components/RelationalChip';
@@ -200,7 +201,7 @@ export default function ActionCenterPanel() {
               />
             )}
             <span className="text-[10px] text-muted-foreground ml-auto">
-              {new Date(it.createdAt).toLocaleString('en-GB')}
+              {formatProjectDateTime(it.createdAt)}
             </span>
           </div>
         </div>

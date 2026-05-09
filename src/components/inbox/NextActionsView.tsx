@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useInbox, type InboxItem, type InboxSource } from '@/hooks/useInbox';
+import { formatProjectDateTime } from '@/lib/format';
 
 const SOURCE_META: Record<InboxSource, { label: string; icon: typeof InboxIcon; tint: string }> = {
   journey_step:    { label: 'Journey',  icon: CheckCircle2, tint: 'text-primary' },
@@ -34,7 +35,7 @@ function fmtDue(due_at: string | null) {
   return (
     <span className={overdue ? 'text-destructive font-medium' : 'text-muted-foreground'}>
       {overdue ? 'Overdue · ' : 'Due · '}
-      {d.toLocaleDateString('en-GB')} {d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}
+      {formatProjectDateTime(d)}
     </span>
   );
 }

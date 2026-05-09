@@ -100,11 +100,19 @@ The codebase is broad (75 pages, 33 edge functions, ~15 module folders). The pre
 
 ## Part F — Reliability & quality
 
-1. **Realtime audit**: every `supabase.channel(` call — confirm it is either consolidated (`useRealtimePatient`) or intentionally scoped (PatientNotesLedger nonce, careflow, quick captures, session guard, bootstrap, perms). Document in `mem://tech/supabase/realtime-subscriptions`.
+1. ✅ **Realtime audit** — 8 channel call sites enumerated in `mem://tech/supabase/realtime-subscriptions`. Project surfaces consolidated under `useRealtimePatient`; bootstrap/perms/session per-user; PatientNotesLedger / careflow / quick captures / agent nudge are intentional standalones with documented reasons.
 2. **Query-key conventions**: `['patient', id, key]`, `['module', filter]`. Codify in `src/lib/query-keys.ts` and migrate stragglers.
-3. **Error boundary per route segment** (`ErrorBoundary` exists at app level — add per-route fallback with "report this" link to inbox).
+3. ✅ **RouteErrorBoundary** added at `src/components/RouteErrorBoundary.tsx` — inline (not full-screen) fallback with Try-again + "Report" link to `/inbox?view=actions`. Adoption is opt-in; wrap heavy routes in App.tsx as needed.
 4. **Console-error sweep** on critical pages: PatientDetail, Production, Billing, CRMHub, JourneyView. Fix any react warnings (key props, controlled/uncontrolled, missing deps).
 5. **Test smoke**: extend `e2e-lifecycle-harness` to cover: create patient → plan → approve → produce → ship → invoice → pay → close. One green run = release gate.
+
+---
+
+## Part E — Security pass (this loop)
+
+1. ✅ Supabase linter run — 114 WARN, **0 ERROR**. All entries are: extension-in-public (pgcrypto/pg_trgm — by design) and SECURITY DEFINER helpers (`has_role`, `can_access_patient`, `get_my_inbox`, share-token RPCs) that MUST stay callable for RLS to work. Accepted baseline; no remediation.
+2. Pending: `<Can>` coverage sweep on action buttons.
+3. Pending: vendor/clinic report-only RBAC re-verification.
 
 ---
 
@@ -113,7 +121,7 @@ The codebase is broad (75 pages, 33 edge functions, ~15 module folders). The pre
 1. **Empty states** for every list (Inbox, CRM, Inventory, Production, Billing) with a primary CTA.
 2. **Loading skeletons** instead of spinners on PatientDetail, WorkOrderDetail, JourneyView.
 3. **Undo toasts** (`undo-toast.ts` exists) standardised on every destructive action.
-4. **DD/MM/YYYY HH:mm** format audit — grep `toLocaleDateString|toLocaleString|format(` for stragglers.
+4. ✅ **DD/MM/YYYY HH:mm** sweep (this loop) — `formatProjectDateTime` adopted in NextActionsView, Inbox capture-name fallback, Analytics refresh stamp, ActionCenterPanel, AICaptureReviewDialog appointment, QuickCaptureSheet event-name fallback. Number `.toLocaleString()` calls (currency formatting) intentionally retained.
 5. **Module accent strip** present on every page header (`useModuleAccent` exists) — audit usage.
 
 ---
