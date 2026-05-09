@@ -189,7 +189,7 @@ const OrderSummaryRail: React.FC<Props> = (props) => {
       </Card>
 
       {/* Mobile floating button + sheet */}
-      <div className="lg:hidden fixed bottom-20 right-4 z-30">
+      <div className={`lg:hidden fixed right-4 z-30 bottom-[calc(var(--tabbar-h,0px)+136px)] ${fabVisible ? '' : 'hidden'}`}>
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
             <Button size="lg" className="rounded-full shadow-lg gap-2">
