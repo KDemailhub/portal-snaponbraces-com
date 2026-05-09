@@ -1,78 +1,145 @@
+# Completion Plan — Make the Dental OS truly COMPLETE
 
-# Plan — Mobile-first overhaul + finish 3.9–3.x
+## Vision recap
+A relational dental ecosystem where **patient_id is the universal project id** spanning Clinical → Plan → Production → Dispatch → Billing → CRM → Inventory → Communications, served to 12 roles (admin, doctor, clinic, lab, production, designer, dispatch, coordinator, customer_agent, accounts, sales, user) on both desktop and mobile, with one realtime channel per project, one auth bootstrap, RBAC + RLS aligned, and a hub-first command UX.
 
-## Context
-
-You confirmed the clinical refactor is good but flagged one critical UX gap: on mobile the Findings / Plans / Execution drawer **covers the dental chart**, so users can't pick teeth while the drawer is open. You also want a wider mobile cleanup (icon-only chips, slide-over for non-critical info) and a review of remaining plan items.
-
----
-
-## Part 1 — Pin the dental chart on mobile (highest priority)
-
-**Problem.** `ClinicalWorkflowPanel` opens the workflow `Sheet` from `bottom` at `h-[88vh]` on mobile → chart is hidden → tooth selection (the whole point) breaks.
-
-**Fix.** Convert the mobile workflow surface from a covering Sheet into a **non-modal bottom sheet** that leaves the dental chart visible and tappable above it.
-
-- Replace `Sheet` (modal, full-cover) with a custom **resizable bottom panel**: 40 / 60 / 88 vh snap points, drag handle on top edge, never modal — chart above stays interactive and `selectedTeeth` continues to sync live into Findings/Plans/Execution.
-- Default snap: **40 vh** when opened (chart fully visible). User drags up for full editing.
-- Backdrop: none (chart must remain clickable). Only a thin shadow line at the top of the panel.
-- Desktop unchanged (right-side Sheet at 50% width is fine since chart sits to the left).
-- Add a "Chart" mini-toggle inside the panel header to snap back to 40 vh quickly.
-
-Files: `src/components/clinical/ClinicalWorkflowPanel.tsx` (replace Sheet on mobile with new `BottomDockPanel`), new `src/components/ui/bottom-dock-panel.tsx` (lightweight, no Radix dialog — just a fixed-positioned panel with drag handle).
+The codebase is broad (75 pages, 33 edge functions, ~15 module folders). The previous plan closed Parts 1-3.12 except FAB consolidation. Below is what's left to make the product genuinely complete.
 
 ---
 
-## Part 2 — Mobile-first design system pass
+## Part A — Gaps & incomplete wiring (functional)
 
-Apply consistently across modules:
+### A1. FAB & floating-action consolidation ✅
+- `src/hooks/useFabRegistry.tsx` — provider + `useRegisterFab(id, priority)` hook + `useFabRegistryState()` reader.
+- `ClinicalWorkflowPanel` opener and `OrderSummaryRail` mobile cart now register; both sit at `bottom=tabbar+136px`, stacking above QuickCapture FAB at `tabbar+72px`.
+- Mobile rule: only the highest-priority contextual FAB renders; others auto-hide via the `visible` flag.
+- Provider mounted in `App.tsx` between `RelationalNavProvider` and `TooltipProvider`.
 
-1. **Icon-only chip buttons under 768px**
-   - Header action buttons (New, Filter, Export, Search, Refresh) → render icon-only on `<md`, with `aria-label` + tooltip; full label returns on `≥md`.
-   - Components touched (highest traffic): `PatientDetail` toolbar, `ProductionDashboard`, `BillingList`, `CRMHub`, `Inventory`, `GlobalKanban`, `Inbox*`.
+### A2. Cross-module project surface audit
+Verify every "project" entry point uses `patient_id` consistently and shares one fetcher:
+- `WorkOrderDetail`, `ProductionDashboard`, `DispatchDashboard`, `BillingList/Billing`, `JourneyView`, `CaseGraph`, `PatientLedger`, `ClinicalNotes`, `ProcedureExecution`, `AppointmentCalendar`.
+- For each, confirm: (a) reads via `useRealtimePatient` or shared hook, (b) writes go through the `services/*` layer, (c) `entity_links` rows are created/removed.
+- Deliverable: a small `src/lib/project-surface-registry.ts` mapping module → query keys + surface route, plus a one-shot lint script that grep-fails new direct supabase calls.
 
-2. **Move non-critical panels to slide-over rails**
-   - Standardize on the existing `SideRailDrawer` for: filters, secondary metadata (audit/notes/related), bulk actions, vendor-side data.
-   - On mobile rails open from bottom (40 vh default snap, same component as Part 1); on desktop rails open from right.
+### A3. Role-by-role coverage matrix
+For each of the 12 roles, walk the primary journey and fix dead ends:
+- doctor → today's chairs, plan approval, exec
+- clinic → patient list scoped to circle, communications, invoices
+- lab → production board, lots, vendor orders
+- production → kanban, job entry, lots
+- designer → assigned designs, asset upload
+- dispatch → shipments tied to patient_id
+- coordinator → inbox, scheduling, kiosk
+- customer_agent → CRM hub, comms hub
+- accounts → finance, expenses, receipts
+- sales → CRM hub, conversion
+- admin → everything (smoke test)
+- user (default) → role discovery + RoleHome
 
-3. **Compact tab triggers**
-   - Replace text-only tabs with `icon + short label` (label hidden under 380px).
-   - Targets: `PatientDetail` (10 tabs already heavy), `ProductionDashboard`, `Settings`, `CRMHub`, `Analytics`.
+Output: `docs/role-journeys.md` checklist; fix any 404, blank screen, or "not authorized" hit.
 
-4. **Sticky context bars on scroll**
-   - On long pages (`PatientDetail`, `WorkOrderDetail`, `JourneyView`), pin patient/job header on scroll so identity + key actions remain reachable. Use `position: sticky; top: 0` with backdrop blur.
+### A4. Inbox / Next / All convergence
+Three inbox pages exist (`Inbox`, `InboxNext`, `InboxAll`). Audit:
+- Confirm `get_my_inbox` RPC drives all three with different filters.
+- Add tab-style switcher inside one canonical `/inbox` page; keep `/inbox/next` and `/inbox/all` as deep-links that pre-select the tab.
+- Wire counts to `useNavCounts`.
 
-5. **FAB consolidation**
-   - One module-level FAB on mobile (e.g. "+ New" or contextual primary action). Today multiple components add their own floating buttons; consolidate via `useFabRegistry()` hook so only the most relevant one shows.
+### A5. Communications duplication
+`CommunicationHub` global + plan-scoped chat + `Messages` page. Ensure:
+- Single message store, scope by `entity_links` (project | plan | phase | thread).
+- Unread counts feed both `NotificationBell` and inbox.
 
-6. **Touch targets ≥ 44px** swept across the app — quick audit using grep for `h-7`, `h-6`, `text-[8px]` in interactive elements; promote to `h-10` on mobile only.
+### A6. Billing ↔ Production ↔ Inventory loop
+- Job completion should auto-create draft invoice line items (from item_spec).
+- Lot consumption decrements inventory and posts to `lot_financials`.
+- Verify both with one end-to-end smoke test in `e2e-lifecycle-harness`.
+
+### A7. Share-link surfaces
+`/p`, `/journey`, `/phase`, `/report`, `/v`, `/snap`, `/book`, `/aligner-confirm` are public. Confirm:
+- All read through `get-shared-report` style edge functions or RLS-checked tokens.
+- None leak `clinical_notes`/`patient_notes` outside scope.
+- Add a lightweight `share-tokens` audit page in admin.
 
 ---
 
-## Part 3 — Review of remaining `.lovable/plan.md` items
+## Part B — Redundancy & dead code
 
-Current plan file ends at step 3.8 (Production cleanup + Patient tab consolidation, **done**). Step **3.9 (Bugs)** is the only queued item, and it was left unspecific.
-
-Proposed scope for 3.9 + new 3.10–3.12 derived from this conversation:
-
-- **3.9 — Bug sweep**: PatientDetail tab redirect edge cases, accordion realtime cleanup on unmount, lens (Find) icon wired to GlobalSearch, Pipeline-Stages dead-link removal verification, console error sweep.
-- **3.10 — Mobile-first pass** (this plan, parts 1 + 2).
-- **3.11 — Computer-mode polish**: 12-col grid for `PatientDetail` workbench (chart + ledger + workflow visible side-by-side at ≥xl), keyboard shortcuts panel, denser typography option.
-- **3.12 — Cross-module wiring audit**: ensure every "project" surface (Production / Billing / Clinical / Dispatch / CRM) shares the same chart-of-truth IDs, no duplicate fetchers, single realtime channel per `patient_id`.
+1. **Dashboards**: `Dashboard`, `DoctorDashboard`, `ClientDashboard`, `UserDashboard`, `FinancialDashboard`, `ProductionDashboard`, `DispatchDashboard`, `RoleHome`, `Index→CommandHub`. Decide canonical set (CommandHub + role-home + module dashboards) and redirect the rest.
+2. **Two billing pages** (`Billing`, `BillingList`) — keep List as canonical, redirect `Billing`.
+3. **Two command pages** (`CommandCenter`, `CommandHub`) — keep Hub, redirect classic.
+4. **Voice capture duplication** (`VoiceClinicalCapture`, `ProcedureExecutionVoice`, `extract-clinical-from-voice`, `extract-case-from-voice`) — extract shared transcript+intent pipeline into `services/voice.ts`.
+5. **Tooth chart components** (`ToothChartSelector`, `PalmerArchDiagram`, `PalmerToothGrid`, `PalmerToothPicker`, `IPRQuadrantDiagram`, `LinearIPRDiagram`) — keep all but document which is for what; export from a single `clinical/tooth/index.ts` barrel.
+6. **Unused/orphan check**: run `ts-prune` style sweep, delete pages/components with zero imports.
 
 ---
 
-## Status
+## Part C — Mobile experience completion (extends prior plan)
 
-- ✅ Part 1 (chart pin) — `BottomDockPanel` + `ClinicalWorkflowPanel` rewire shipped.
-- ✅ Compact tabs (PatientDetail, Analytics, CRMHub, Settings).
-- ✅ Sticky context bar — WorkOrderDetail header `sticky top-14`.
-- ✅ 3.9 sweep — Pipeline-Stages dead route, lens icon to Quick Nav.
-- ✅ Mobile icon-only chips — BillingList "New Invoice"; Inventory "Use/Restock/Add Item".
-- ✅ 3.11 desktop polish — `ClinicalWorkflowPanel` 12-col workbench at xl.
-- ✅ 3.12 cross-module wiring audit — single `patient-${id}` channel via `useRealtimePatient`; extended to cover `patient_notes` and `shipments`. Remaining channels (`PatientNotesLedger` per-mount nonce, `ClinicalExecutionDashboard` careflow, `useQuickCaptures`, `SessionGuard`) are intentionally scoped.
+1. **Apply icon-only chip pattern to remaining hot pages**: PatientDetail toolbar, ProductionDashboard, CRMHub, GlobalKanban (audit), Analytics, Settings, FinancialDashboard, DispatchDashboard, Inbox.
+2. **Unify side rails**: every "secondary info" pane (filters, audit, related, history, vendor data) opens through `SideRailDrawer` (right on desktop, bottom-sheet on mobile via shared `BottomDockPanel`).
+3. **Bottom nav refresh**: `BottomNav` should show 4 role-aware destinations + center "+" that opens the FAB stack from A1.
+4. **Sticky context bars** on long pages still missing them: `PatientDetail`, `JourneyView`, `ProductionJobEntry`.
+5. **Touch-target sweep**: grep `h-6|h-7|text-[8|9|10]px` inside `<button|role="button"|onClick`; promote to `h-10` mobile-only.
+6. **Keyboard avoidance** on bottom-sheet inputs (clinical notes, comms): add `visualViewport` listener so the sheet rises with keyboard.
 
-## Next up
+---
 
-- FAB consolidation via `useFabRegistry()` (deferred — no current overlap).
+## Part D — Desktop experience completion
 
+1. **12-col workbenches** beyond clinical: `WorkOrderDetail` (job + checklist + comms), `JourneyView` (timeline + detail + actions), `CRMHub` (list + detail + relations).
+2. **Keyboard shortcuts overlay** (`ShortcutsOverlay` exists) — register module-specific shortcuts; show via `?`.
+3. **Density toggle**: persist `compact|cozy` in profile; apply via `data-density` on `<html>`.
+4. **Multi-tab session**: `useOpenTabs` already exists — surface as a top tab strip on desktop, ⌘K-jumpable.
+
+---
+
+## Part E — Security, RLS, RBAC
+
+1. Run `supabase--linter`; fix all critical warnings.
+2. Confirm `can_access_patient` is referenced by every patient-scoped table policy; list any table policy that hard-codes user_id instead.
+3. `usePermissions` + `Can` component coverage: for every action button (create/edit/delete/approve/export) wrap in `<Can>` or guard with `can()`.
+4. Vendor/clinic report-only RBAC: confirm `device_lots`, `vendor_orders`, financial views are read-only for non-internal roles.
+5. Share-token expiry sweep + revoke audit log.
+
+---
+
+## Part F — Reliability & quality
+
+1. **Realtime audit**: every `supabase.channel(` call — confirm it is either consolidated (`useRealtimePatient`) or intentionally scoped (PatientNotesLedger nonce, careflow, quick captures, session guard, bootstrap, perms). Document in `mem://tech/supabase/realtime-subscriptions`.
+2. **Query-key conventions**: `['patient', id, key]`, `['module', filter]`. Codify in `src/lib/query-keys.ts` and migrate stragglers.
+3. **Error boundary per route segment** (`ErrorBoundary` exists at app level — add per-route fallback with "report this" link to inbox).
+4. **Console-error sweep** on critical pages: PatientDetail, Production, Billing, CRMHub, JourneyView. Fix any react warnings (key props, controlled/uncontrolled, missing deps).
+5. **Test smoke**: extend `e2e-lifecycle-harness` to cover: create patient → plan → approve → produce → ship → invoice → pay → close. One green run = release gate.
+
+---
+
+## Part G — UX delight & finish
+
+1. **Empty states** for every list (Inbox, CRM, Inventory, Production, Billing) with a primary CTA.
+2. **Loading skeletons** instead of spinners on PatientDetail, WorkOrderDetail, JourneyView.
+3. **Undo toasts** (`undo-toast.ts` exists) standardised on every destructive action.
+4. **DD/MM/YYYY HH:mm** format audit — grep `toLocaleDateString|toLocaleString|format(` for stragglers.
+5. **Module accent strip** present on every page header (`useModuleAccent` exists) — audit usage.
+
+---
+
+## Execution order (suggested)
+
+```text
+1. Part A (functional gaps, biggest user impact)
+   1.1 A1 FAB registry
+   1.2 A2 surface registry + lint
+   1.3 A4 Inbox convergence
+   1.4 A5 Comms unification
+   1.5 A6 billing/production/inventory loop + e2e harness
+   1.6 A7 share-token audit
+   1.7 A3 role-by-role smoke (uses fixes above)
+2. Part B redundancy cleanup (safe deletes + redirects)
+3. Part C mobile sweep across remaining pages
+4. Part D desktop workbenches
+5. Part E security pass (linter + Can coverage)
+6. Part F reliability (query keys, realtime doc, error boundaries, e2e)
+7. Part G polish (empty states, skeletons, date format)
+```
+
+Each part is self-contained and shippable. After your approval I'll execute Part A first and check back before moving on. Email/domain config you said you'll do separately — excluded from this plan.

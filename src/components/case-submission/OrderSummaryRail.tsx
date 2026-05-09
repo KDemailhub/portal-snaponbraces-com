@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { ShoppingCart, Trash2, Receipt } from 'lucide-react';
+import { useRegisterFab } from '@/hooks/useFabRegistry';
 
 export interface SelectedService {
   id: string;
@@ -169,6 +170,8 @@ const OrderSummaryRail: React.FC<Props> = (props) => {
   const totalQty = props.services.reduce((s, r) => s + (r.qty || 0), 0);
   const total = props.services.reduce((s, r) => s + (r.qty || 0) * (r.fee || 0), 0)
     * (1 - props.discountPct / 100) * (1 + props.taxPct / 100);
+  // Register with the global FAB stack so this lifts above the QuickCapture FAB.
+  const { visible: fabVisible } = useRegisterFab('order-summary-rail', 25);
 
   return (
     <>
@@ -186,7 +189,7 @@ const OrderSummaryRail: React.FC<Props> = (props) => {
       </Card>
 
       {/* Mobile floating button + sheet */}
-      <div className="lg:hidden fixed bottom-20 right-4 z-30">
+      <div className={`lg:hidden fixed right-4 z-30 bottom-[calc(var(--tabbar-h,0px)+136px)] ${fabVisible ? '' : 'hidden'}`}>
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
             <Button size="lg" className="rounded-full shadow-lg gap-2">

@@ -16,6 +16,7 @@ import SideRailDrawer from '../SideRailDrawer';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { BottomDockPanel } from '@/components/ui/bottom-dock-panel';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useRegisterFab } from '@/hooks/useFabRegistry';
 
 const UPPER_TEETH = ['18','17','16','15','14','13','12','11','21','22','23','24','25','26','27','28'];
 const LOWER_TEETH = ['48','47','46','45','44','43','42','41','31','32','33','34','35','36','37','38'];
@@ -509,17 +510,12 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
           </aside>
         </div>
 
-        {/* Mobile FAB — only when dock is closed */}
-        {isMobile && !workflowOpen && (
-          <button
-            type="button"
-            onClick={() => setWorkflowOpen(true)}
-            aria-label="Open clinical workflow"
-            className="fixed bottom-20 right-4 z-30 bg-primary text-primary-foreground rounded-full shadow-lg h-12 w-12 flex items-center justify-center hover:bg-primary/90 active:scale-95 transition"
-          >
-            <PanelRightOpen className="w-5 h-5" />
-          </button>
-        )}
+        {/* Mobile FAB — only when dock is closed; coordinated via FAB registry */}
+        <ClinicalWorkflowFab
+          visible={isMobile && !workflowOpen}
+          onOpen={() => setWorkflowOpen(true)}
+        />
+
 
         {/* Mobile non-modal dock — chart above stays interactive */}
         {isMobile && (
@@ -539,6 +535,23 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
       </div>
     </TooltipProvider>
 
+  );
+}
+
+/** Mobile clinical-workflow opener registered with the global FAB stack so
+ *  it visually stacks above the QuickCapture FAB instead of overlapping it. */
+function ClinicalWorkflowFab({ visible, onOpen }: { visible: boolean; onOpen: () => void }) {
+  const { visible: registryVisible } = useRegisterFab('clinical-workflow', 30);
+  if (!visible || !registryVisible) return null;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label="Open clinical workflow"
+      className="fixed right-4 z-30 bg-primary text-primary-foreground rounded-full shadow-lg h-12 w-12 flex items-center justify-center hover:bg-primary/90 active:scale-95 transition bottom-[calc(var(--tabbar-h,0px)+136px)]"
+    >
+      <PanelRightOpen className="w-5 h-5" />
+    </button>
   );
 }
 

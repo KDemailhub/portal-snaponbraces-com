@@ -21,6 +21,7 @@ import { usePendingCaptureCount } from '@/hooks/useQuickCaptures';
 import { cn } from '@/lib/utils';
 import { targetHintForPath } from '@/lib/route-target-hint';
 import { ROLE_DEFAULT_CAPTURE } from '@/lib/role-modules';
+import { useFabRegistryState } from '@/hooks/useFabRegistry';
 
 const MiniHubPill = lazy(() => import('@/components/MiniHubPill'));
 const QuickCaptureSheet = lazy(() => import('./quick-capture/QuickCaptureSheet'));
@@ -47,6 +48,8 @@ export default function FloatingDock() {
   const [scanOpen, setScanOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const { data: count = 0 } = usePendingCaptureCount();
+  // Touch registry so renders react when contextual FABs (mobile) appear/disappear.
+  useFabRegistryState();
 
   useEffect(() => {
     const openScan = () => setScanOpen(true);
