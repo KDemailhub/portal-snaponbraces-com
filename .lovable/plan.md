@@ -51,10 +51,11 @@ Output: `docs/role-journeys.md` checklist; fix any 404, blank screen, or "not au
 - `useNavCounts.messagesUnread` now counts BOTH direct messages addressed to me AND project/plan/phase comms I haven't read yet (one per conversation), and refreshes on read-state changes.
 - `Messages.tsx` and `CommunicationHub.tsx` consume the same store — opening a thread or page marks-read once and propagates to NotificationBell, Sidebar, and BottomNav.
 
-### A6. Billing ↔ Production ↔ Inventory loop
-- Job completion should auto-create draft invoice line items (from item_spec).
-- Lot consumption decrements inventory and posts to `lot_financials`.
-- Verify both with one end-to-end smoke test in `e2e-lifecycle-harness`.
+### A6. Billing ↔ Production ↔ Inventory loop ✅
+- DB trigger `auto_create_invoice_on_job_completion` rewritten to fire on `status='completed'` OR `current_stage IN ('completed','dispatched','delivered')`, builds line items from `case_request_items` (description, qty, unit_price, amount), and rolls up `amount_usd` + `balance_due`. Idempotent per job.
+- New trigger `auto_consume_inventory_on_job_completion` posts `inventory_transactions(type='use')` and decrements `inventory_items.current_stock` for any case-request line that has `inventory_item_id` set. Skips if a transaction already exists for the job.
+- Added optional FK `case_request_items.inventory_item_id → inventory_items(id)` so item presets can link to physical stock.
+- New e2e harness scenario 17 seeds an inventory item + case request items + production job, drives the job to `completed`, and asserts the draft invoice (amount=qty×rate, line count) and inventory consumption (transaction posted, stock decremented) both land.
 
 ### A7. Share-link surfaces
 `/p`, `/journey`, `/phase`, `/report`, `/v`, `/snap`, `/book`, `/aligner-confirm` are public. Confirm:
@@ -133,7 +134,7 @@ Output: `docs/role-journeys.md` checklist; fix any 404, blank screen, or "not au
    1.2 A2 surface registry + lint
    1.3 A4 Inbox convergence
    1.4 A5 Comms unification ✅
-   1.5 A6 billing/production/inventory loop + e2e harness
+   1.5 A6 billing/production/inventory loop + e2e harness ✅
    1.6 A7 share-token audit
    1.7 A3 role-by-role smoke (uses fixes above)
 2. Part B redundancy cleanup (safe deletes + redirects)

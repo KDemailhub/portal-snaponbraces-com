@@ -554,7 +554,95 @@ Deno.serve(async (req) => {
     }
   }
 
-  // ---------- Cleanup ----------
+  // -------- Scenario 17: billing × production × inventory loop --------
+  // Job completion should auto-create a draft invoice with line items
+  // pulled from case_request_items and decrement linked inventory.
+  if (runIf(17)) {
+    const s: Scenario = { name: "17 — Billing/Production/Inventory loop on job completion", steps: [] };
+    scenarios.push(s);
+
+    // Seed an inventory item with known stock.
+    const { data: inv } = await admin.from("inventory_items").insert({
+      name: `${PREFIX}_Resin`, category: "material", unit: "ml",
+      current_stock: 100, min_stock: 10, cost_per_unit: 1,
+    } as any).select("id, current_stock").single();
+    if (!inv) {
+      s.steps.push({ label: "seed inventory", status: "fail", detail: "insert failed" });
+    } else {
+      cleanup.push(async () => { await admin.from("inventory_items").delete().eq("id", (inv as any).id); });
+
+      // Case request + line items linked to inventory.
+      const { data: cr } = await admin.from("case_requests").insert({
+        patient_name: `${PREFIX}_Loop`, request_type: "aligner",
+        status: "in_review", user_id: providerId, is_submitted: true,
+      }).select("id").single();
+      if (!cr) {
+        s.steps.push({ label: "seed case_request", status: "fail", detail: "insert failed" });
+      } else {
+        cleanup.push(async () => { await admin.from("case_requests").delete().eq("id", (cr as any).id); });
+
+        await admin.from("case_request_items").insert([{
+          case_request_id: (cr as any).id, item_name: "Aligner stage", qty: 2, rate: 250,
+          inventory_item_id: (inv as any).id, sort_order: 0,
+        }] as any);
+
+        // Production job tied to the case request and patient.
+        const { data: j } = await admin.from("production_jobs").insert({
+          patient_id: patientId, case_request_id: (cr as any).id,
+          job_type: "aligner", arch: "upper", current_stage: "queued",
+          status: "active", created_by: providerId,
+        } as any).select("id").single();
+        if (!j) {
+          s.steps.push({ label: "seed production_job", status: "fail", detail: "insert failed" });
+        } else {
+          cleanup.push(async () => { await admin.from("production_jobs").delete().eq("id", (j as any).id); });
+
+          // Drive the job to completed.
+          await admin.from("production_jobs")
+            .update({ current_stage: "completed", status: "completed" })
+            .eq("id", (j as any).id);
+          await sleep(800);
+
+          // Assert: invoice was auto-created with non-zero amount.
+          const { data: inv2 } = await admin.from("invoices")
+            .select("id, status, amount_usd, items")
+            .eq("production_job_id", (j as any).id)
+            .maybeSingle();
+          if (!inv2) {
+            s.steps.push({ label: "auto-invoice created", status: "fail", detail: "no invoice row" });
+          } else {
+            cleanup.push(async () => { await admin.from("invoices").delete().eq("id", (inv2 as any).id); });
+            const amount = Number((inv2 as any).amount_usd || 0);
+            const items = Array.isArray((inv2 as any).items) ? (inv2 as any).items : [];
+            if ((inv2 as any).status === "draft" && amount === 500 && items.length === 1) {
+              s.steps.push({ label: "auto-invoice created", status: "pass", detail: `draft, amount=${amount}, lines=${items.length}` });
+            } else {
+              s.steps.push({ label: "auto-invoice created", status: "fail", detail: `status=${(inv2 as any).status}, amount=${amount}, lines=${items.length}` });
+            }
+          }
+
+          // Assert: inventory transaction posted + stock decremented.
+          const { data: tx } = await admin.from("inventory_transactions")
+            .select("id, qty, transaction_type")
+            .eq("job_id", (j as any).id);
+          if (!tx || tx.length === 0) {
+            s.steps.push({ label: "inventory consumption", status: "fail", detail: "no transactions" });
+          } else {
+            const totalUsed = tx.reduce((sum: number, t: any) => sum + Number(t.qty || 0), 0);
+            const { data: invAfter } = await admin.from("inventory_items")
+              .select("current_stock").eq("id", (inv as any).id).maybeSingle();
+            const remaining = Number((invAfter as any)?.current_stock || 0);
+            if (totalUsed === 2 && remaining === 98) {
+              s.steps.push({ label: "inventory consumption", status: "pass", detail: `used=${totalUsed}, remaining=${remaining}` });
+            } else {
+              s.steps.push({ label: "inventory consumption", status: "fail", detail: `used=${totalUsed}, remaining=${remaining}` });
+            }
+          }
+        }
+      }
+    }
+  }
+
   for (const fn of cleanup.reverse()) {
     try { await fn(); } catch { /* ignore */ }
   }
