@@ -18,6 +18,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useRelationalNav } from '@/hooks/useRelationalNav';
 import { formatDistanceToNow } from 'date-fns';
 import { MessageSquare, Search, Plus, X } from 'lucide-react';
+import { commKey, getAllReadMap, markRead } from '@/lib/comm-read-state';
 
 interface ConversationItem {
   case_id: string | null;
