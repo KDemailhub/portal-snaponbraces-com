@@ -24,6 +24,7 @@ export interface NavCounts {
   capturesPending: number;
   casesPending: number;
   inboxAllUnread: number;
+  nextActionsCount: number;
 }
 
 export function useNavCounts(): NavCounts {
