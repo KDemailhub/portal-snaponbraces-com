@@ -635,6 +635,7 @@ export type Database = {
           case_request_id: string
           created_at: string
           id: string
+          inventory_item_id: string | null
           item_code: string | null
           item_name: string
           linked_invoice_id: string | null
@@ -656,6 +657,7 @@ export type Database = {
           case_request_id: string
           created_at?: string
           id?: string
+          inventory_item_id?: string | null
           item_code?: string | null
           item_name: string
           linked_invoice_id?: string | null
@@ -677,6 +679,7 @@ export type Database = {
           case_request_id?: string
           created_at?: string
           id?: string
+          inventory_item_id?: string | null
           item_code?: string | null
           item_name?: string
           linked_invoice_id?: string | null
@@ -698,6 +701,13 @@ export type Database = {
             columns: ["case_request_id"]
             isOneToOne: false
             referencedRelation: "case_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "case_request_items_inventory_item_id_fkey"
+            columns: ["inventory_item_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_items"
             referencedColumns: ["id"]
           },
           {
