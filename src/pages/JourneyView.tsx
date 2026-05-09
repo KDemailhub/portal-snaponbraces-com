@@ -48,76 +48,36 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
   useEffect(() => { if (token) loadJourney(token); }, [token, shareType]);
 
   const loadJourney = async (shareToken: string) => {
+    // All public-share traffic goes through the edge fn — direct table reads
+    // are blocked by RLS for anon. The fn handles token validation,
+    // expiry/revoke checks, and signs media URLs for case-files.
     try {
       const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
       const baseUrl = import.meta.env.VITE_SUPABASE_URL || `https://${projectId}.supabase.co`;
       const resolvedType = shareType || 'journey';
-      const res = await fetch(`${baseUrl}/functions/v1/get-shared-report?token=${encodeURIComponent(shareToken)}&type=${resolvedType}`);
-      
-      if (res.ok) {
-        const data = await res.json();
-        if (data.revoked) { setRevoked(true); setLoading(false); return; }
-        if (data.error) { setError(data.error); setLoading(false); return; }
-        setPatient(data.patient);
-        setPhases(data.phases || []);
-        setOpenPhases(new Set((data.phases || []).map((p: any) => p.id)));
-        setPlans(data.plans || []);
-        setOpenPlans(new Set((data.plans || []).map((p: any) => p.id)));
-        setSections(data.sections || []);
-        setRemarks(data.remarks || []);
+      const res = await fetch(
+        `${baseUrl}/functions/v1/get-shared-report?token=${encodeURIComponent(shareToken)}&type=${resolvedType}`,
+      );
+      if (!res.ok) {
+        setError('Unable to load this share link. Please try again.');
         setLoading(false);
         return;
       }
+      const data = await res.json();
+      if (data.revoked) { setRevoked(true); setLoading(false); return; }
+      if (data.error) { setError(data.error); setLoading(false); return; }
+      setPatient(data.patient);
+      setPhases(data.phases || []);
+      setOpenPhases(new Set((data.phases || []).map((p: any) => p.id)));
+      setPlans(data.plans || []);
+      setOpenPlans(new Set((data.plans || []).map((p: any) => p.id)));
+      setSections(data.sections || []);
+      setRemarks(data.remarks || []);
     } catch {
-      // Fallback to direct query
-    }
-
-    // Fallback: direct Supabase query (authenticated users)
-    if (shareType === 'phase') {
-      const { data: phaseData, error: phErr } = await supabase.from('phases').select('*').eq('share_token', shareToken).single();
-      if (phErr || !phaseData) { setError('Phase not found.'); setLoading(false); return; }
-      const { data: patientData } = await supabase.from('patients').select('patient_name, patient_id_label').eq('id', phaseData.patient_id).single();
-      setPatient(patientData || { patient_name: 'Patient', patient_id_label: null });
-      setPhases([{ id: phaseData.id, phase_name: phaseData.phase_name, phase_order: phaseData.phase_order }]);
-      setOpenPhases(new Set([phaseData.id]));
-      const { data: planData } = await supabase.from('treatment_plans').select('*').eq('phase_id', phaseData.id).order('sort_order');
-      setPlans(planData || []);
-      setOpenPlans(new Set((planData || []).map(p => p.id)));
-      if (planData && planData.length > 0) {
-        const planIds = planData.map(p => p.id);
-        const [{ data: sectionData }, { data: remarkData }] = await Promise.all([
-          supabase.from('plan_sections').select('*').in('plan_id', planIds).order('sort_order'),
-          supabase.from('plan_remarks').select('*').in('plan_id', planIds).order('created_at'),
-        ]);
-        setSections(sectionData || []);
-        setRemarks(remarkData || []);
-      }
+      setError('Unable to load this share link. Please check your connection.');
+    } finally {
       setLoading(false);
-      return;
     }
-
-    const { data: patientData, error: pErr } = await supabase.from('patients').select('*').eq('share_token', shareToken).single();
-    if (pErr || !patientData) { setError('Patient journey not found.'); setLoading(false); return; }
-    setPatient(patientData);
-    const { data: phaseData } = await supabase.from('phases').select('*').eq('patient_id', patientData.id).order('phase_order');
-    setPhases(phaseData || []);
-    setOpenPhases(new Set((phaseData || []).map(p => p.id)));
-    if (phaseData && phaseData.length > 0) {
-      const phaseIds = phaseData.map(p => p.id);
-      const { data: planData } = await supabase.from('treatment_plans').select('*').in('phase_id', phaseIds).order('sort_order');
-      setPlans(planData || []);
-      setOpenPlans(new Set((planData || []).map(p => p.id)));
-      if (planData && planData.length > 0) {
-        const planIds = planData.map(p => p.id);
-        const [{ data: sectionData }, { data: remarkData }] = await Promise.all([
-          supabase.from('plan_sections').select('*').in('plan_id', planIds).order('sort_order'),
-          supabase.from('plan_remarks').select('*').in('plan_id', planIds).order('created_at'),
-        ]);
-        setSections(sectionData || []);
-        setRemarks(remarkData || []);
-      }
-    }
-    setLoading(false);
   };
 
   const togglePhase = (id: string) => {
