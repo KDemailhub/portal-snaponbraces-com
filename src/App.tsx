@@ -485,6 +485,7 @@ const App = () => (
                   </Suspense>
                 </BrowserRouter>
               </TooltipProvider>
+            </FabRegistryProvider>
             </RelationalNavProvider>
             </SessionGuard>
             </NotificationsProvider>
