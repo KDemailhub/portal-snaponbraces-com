@@ -45,10 +45,11 @@ Output: `docs/role-journeys.md` checklist; fix any 404, blank screen, or "not au
 - `useNavCounts` exposes `nextActionsCount` (refreshes on `tasks` + `journey_steps` changes).
 - Tab pills are icon-only on mobile, icon+label from `sm` upward.
 
-### A5. Communications duplication
-`CommunicationHub` global + plan-scoped chat + `Messages` page. Ensure:
-- Single message store, scope by `entity_links` (project | plan | phase | thread).
-- Unread counts feed both `NotificationBell` and inbox.
+### A5. Communications duplication ✅
+- `src/lib/comm-read-state.ts` is the single read-marker store (per-conversation key, ISO timestamps, cross-tab sync via `storage` + `comm-read-state-change` events).
+- `commKey({ isDirect, caseId, relatedType, relatedId })` produces stable keys: `direct:<id>`, `<related_type>:<id>` for plan/phase/thread, `project:<case_id>` for case-level.
+- `useNavCounts.messagesUnread` now counts BOTH direct messages addressed to me AND project/plan/phase comms I haven't read yet (one per conversation), and refreshes on read-state changes.
+- `Messages.tsx` and `CommunicationHub.tsx` consume the same store — opening a thread or page marks-read once and propagates to NotificationBell, Sidebar, and BottomNav.
 
 ### A6. Billing ↔ Production ↔ Inventory loop
 - Job completion should auto-create draft invoice line items (from item_spec).
