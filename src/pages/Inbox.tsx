@@ -1,10 +1,17 @@
 /**
- * Inbox — combined Action Center + per-user Quick Capture triage.
- * Default tab is the Action Center (approvals, mentions, escalations).
+ * Inbox — canonical /inbox shell.
+ *
+ * Four views, picked by `?view=`:
+ *  - next      → unified next-actions feed (default)
+ *  - actions   → Action Center (approvals, mentions, escalations) + today check-ins
+ *  - captures  → user's own Quick Captures triage
+ *  - all       → admin-only: all users' Quick Captures
+ *
+ * Deep links /inbox/next and /inbox/all redirect here with the right view.
  */
-import { useState } from 'react';
+import { useState, useMemo, lazy, Suspense } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Inbox as InboxIcon, Filter, Bell } from 'lucide-react';
+import { ArrowLeft, Inbox as InboxIcon, Filter, Bell, ListTodo, Users as UsersIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
@@ -16,22 +23,50 @@ import { useRole } from '@/hooks/useRole';
 import { usePermissions } from '@/hooks/usePermissions';
 import ActionCenterPanel from '@/components/ActionCenterPanel';
 import TodayCheckInsTile from '@/components/inbox/TodayCheckInsTile';
-import { useMemo } from 'react';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { useInbox } from '@/hooks/useInbox';
+
+const NextActionsView = lazy(() => import('@/components/inbox/NextActionsView'));
+const AllUsersCapturesView = lazy(() => import('@/components/inbox/AllUsersCapturesView'));
+
+type View = 'next' | 'actions' | 'captures' | 'all';
+
+const TITLES: Record<View, { label: string; icon: typeof InboxIcon }> = {
+  next:     { label: 'Next on your plate', icon: ListTodo },
+  actions:  { label: 'Action Center',       icon: Bell },
+  captures: { label: 'Quick Capture Inbox', icon: InboxIcon },
+  all:      { label: 'Inbox — All Users',   icon: UsersIcon },
+};
 
 export default function Inbox() {
   const navigate = useNavigate();
   const { isAdmin } = useRole();
   const { can } = usePermissions();
   const canAttach = can('clinical', 'edit') || can('clinical', 'create') || can('assets', 'edit') || isAdmin;
-  const [searchParams] = useSearchParams();
-  const initialView = searchParams.get('view') === 'captures' ? 'captures' : 'actions';
-  const [view, setView] = useState<'actions' | 'captures'>(initialView);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initial = (searchParams.get('view') as View) || 'next';
+  const [view, setViewState] = useState<View>(
+    (['next','actions','captures','all'] as View[]).includes(initial) ? initial : 'next',
+  );
+  const setView = (v: View) => {
+    setViewState(v);
+    const next = new URLSearchParams(searchParams);
+    if (v === 'next') next.delete('view'); else next.set('view', v);
+    setSearchParams(next, { replace: true });
+  };
+
+  useDocumentTitle(TITLES[view].label);
+
+  // Counts for tab badges
+  const { data: nextItems } = useInbox(100);
+  const nextCount = nextItems?.length ?? 0;
+
+  // Captures view state
   const [tab, setTab] = useState<'pending' | 'attached' | 'archived'>('pending');
   const [labelFilter, setLabelFilter] = useState('');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [attachOpen, setAttachOpen] = useState(false);
   const [attachTargets, setAttachTargets] = useState<QuickCapture[]>([]);
-
   const { captures, isLoading, archiveCapture, deleteCapture } = useQuickCaptures({ status: tab });
 
   const filtered = useMemo(() => captures.filter((c) => {
@@ -41,7 +76,6 @@ export default function Inbox() {
       (c.body_text ?? '').toLowerCase().includes(q);
   }), [captures, labelFilter]);
 
-  // Group by event_group_id (or capture id when missing) — descending by latest in group.
   const groups = useMemo(() => {
     const map = new Map<string, { key: string; name: string; createdAt: string; rows: typeof filtered }>();
     for (const c of filtered) {
@@ -70,7 +104,6 @@ export default function Inbox() {
       return next;
     });
   };
-
   const toggleSelect = (id: string) => {
     setSelected((prev) => {
       const next = new Set(prev);
@@ -78,13 +111,31 @@ export default function Inbox() {
       return next;
     });
   };
-
   const openAttachOne = (c: QuickCapture) => { setAttachTargets([c]); setAttachOpen(true); };
   const openAttachBulk = () => {
     const rows = captures.filter((c) => selected.has(c.id));
     if (!rows.length) return;
     setAttachTargets(rows); setAttachOpen(true);
   };
+
+  const HeaderIcon = TITLES[view].icon;
+
+  const tabBtn = (key: View, label: string, Icon: typeof InboxIcon, count?: number) => (
+    <button
+      onClick={() => setView(key)}
+      className={`px-2.5 h-7 text-[11px] rounded inline-flex items-center gap-1.5 ${
+        view === key ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground'
+      }`}
+      aria-pressed={view === key}
+      title={label}
+    >
+      <Icon className="h-3.5 w-3.5" />
+      <span className="hidden sm:inline">{label}</span>
+      {typeof count === 'number' && count > 0 && (
+        <span className="ml-1 inline-flex items-center justify-center min-w-4 h-4 px-1 rounded text-[9px] bg-primary/15 text-primary">{count}</span>
+      )}
+    </button>
+  );
 
   return (
     <div className="min-h-screen bg-background">
@@ -93,105 +144,101 @@ export default function Inbox() {
           <Button variant="ghost" size="icon" onClick={() => navigate('/')} aria-label="Back">
             <ArrowLeft className="h-4 w-4" />
           </Button>
-          {view === 'actions' ? <Bell className="h-4 w-4 text-primary" /> : <InboxIcon className="h-4 w-4 text-primary" />}
-          <span className="font-semibold text-sm">{view === 'actions' ? 'Action Center' : 'Quick Capture Inbox'}</span>
-          <div className="ml-auto flex items-center gap-2">
-            <Button
-              variant="default"
-              size="sm"
-              className="h-7 text-xs gap-1"
-              onClick={() => navigate('/inbox/next')}
-              title="Unified next-actions feed across journeys, tasks, alerts, billing"
-            >
-              Next on your plate
-            </Button>
-            <div className="inline-flex rounded-md border p-0.5 bg-muted/40">
-              <button
-                onClick={() => setView('actions')}
-                className={`px-2 h-6 text-[11px] rounded ${view === 'actions' ? 'bg-background shadow-sm' : 'text-muted-foreground'}`}
-              >Actions</button>
-              <button
-                onClick={() => setView('captures')}
-                className={`px-2 h-6 text-[11px] rounded ${view === 'captures' ? 'bg-background shadow-sm' : 'text-muted-foreground'}`}
-              >Quick Captures</button>
-            </div>
-            {isAdmin && view === 'captures' && (
-              <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => navigate('/inbox/all')}>
-                All users
-              </Button>
-            )}
+          <HeaderIcon className="h-4 w-4 text-primary" />
+          <span className="font-semibold text-sm truncate">{TITLES[view].label}</span>
+          <div className="ml-auto flex items-center gap-1 rounded-md border p-0.5 bg-muted/40">
+            {tabBtn('next', 'Next', ListTodo, nextCount)}
+            {tabBtn('actions', 'Actions', Bell)}
+            {tabBtn('captures', 'Captures', InboxIcon)}
+            {isAdmin && tabBtn('all', 'All', UsersIcon)}
           </div>
         </div>
       </header>
 
-      <main className="container mx-auto px-3 py-4 max-w-3xl space-y-3">
-        {view === 'actions' ? (
-          <>
+      <main className="container mx-auto px-3 py-4 max-w-4xl space-y-3">
+        {view === 'next' && (
+          <Suspense fallback={<Card className="p-6 text-center text-xs text-muted-foreground">Loading…</Card>}>
+            <NextActionsView />
+          </Suspense>
+        )}
+
+        {view === 'actions' && (
+          <div className="max-w-3xl mx-auto space-y-3">
             <TodayCheckInsTile />
             <ActionCenterPanel />
-          </>
-        ) : (<>
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1">
-            <Filter className="absolute left-2 top-2 h-3 w-3 text-muted-foreground" />
-            <Input value={labelFilter} onChange={(e) => setLabelFilter(e.target.value)} placeholder="Filter by label or text…" className="pl-7 h-8 text-xs" />
           </div>
-          {selected.size > 0 && canAttach && (
-            <Button size="sm" className="h-8 text-xs" onClick={openAttachBulk}>
-              Attach {selected.size} to…
-            </Button>
-          )}
-        </div>
+        )}
 
-        <Tabs value={tab} onValueChange={(v) => { setTab(v as typeof tab); setSelected(new Set()); }}>
-          <TabsList className="grid grid-cols-3 w-full max-w-md">
-            <TabsTrigger value="pending" className="text-xs">Pending</TabsTrigger>
-            <TabsTrigger value="attached" className="text-xs">Attached</TabsTrigger>
-            <TabsTrigger value="archived" className="text-xs">Archived</TabsTrigger>
-          </TabsList>
-          <TabsContent value={tab} className="mt-3 space-y-2">
-            {isLoading && <Card className="p-6 text-center text-xs text-muted-foreground">Loading…</Card>}
-            {!isLoading && filtered.length === 0 && (
-              <Card className="p-8 text-center text-xs text-muted-foreground">
-                Nothing here. Use the <strong>+ Capture</strong> button (bottom-left) to dump notes, photos, or teeth charts.
-              </Card>
-            )}
-            {groups.map((g) => {
-              const allSelected = g.rows.every((r) => selected.has(r.id));
-              return (
-                <div key={g.key} className="rounded-md border bg-card/40">
-                  <div className="flex items-center gap-2 px-3 py-1.5 border-b bg-muted/30">
-                    {tab === 'pending' && (
-                      <input
-                        type="checkbox"
-                        checked={allSelected}
-                        onChange={() => toggleSelectGroup(g.rows)}
-                        className="h-3.5 w-3.5 cursor-pointer"
-                        aria-label={`Select event ${g.name}`}
-                      />
-                    )}
-                    <span className="text-xs font-medium truncate flex-1">{g.name}</span>
-                    <span className="text-[10px] text-muted-foreground">{g.rows.length} item{g.rows.length === 1 ? '' : 's'}</span>
-                  </div>
-                  <div className="p-2 space-y-2">
-                    {g.rows.map((c) => (
-                      <CaptureCard
-                        key={c.id}
-                        capture={c}
-                        selected={selected.has(c.id)}
-                        onToggleSelect={tab === 'pending' ? () => toggleSelect(c.id) : undefined}
-                        onAttach={() => openAttachOne(c)}
-                        onArchive={() => archiveCapture.mutate(c.id)}
-                        onDelete={() => { if (confirm('Delete this capture?')) deleteCapture.mutate(c.id); }}
-                      />
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </TabsContent>
-        </Tabs>
-        </>)}
+        {view === 'all' && isAdmin && (
+          <Suspense fallback={<Card className="p-6 text-center text-xs text-muted-foreground">Loading…</Card>}>
+            <AllUsersCapturesView />
+          </Suspense>
+        )}
+
+        {view === 'captures' && (
+          <div className="max-w-3xl mx-auto space-y-3">
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Filter className="absolute left-2 top-2 h-3 w-3 text-muted-foreground" />
+                <Input value={labelFilter} onChange={(e) => setLabelFilter(e.target.value)} placeholder="Filter by label or text…" className="pl-7 h-8 text-xs" />
+              </div>
+              {selected.size > 0 && canAttach && (
+                <Button size="sm" className="h-8 text-xs" onClick={openAttachBulk}>
+                  Attach {selected.size} to…
+                </Button>
+              )}
+            </div>
+
+            <Tabs value={tab} onValueChange={(v) => { setTab(v as typeof tab); setSelected(new Set()); }}>
+              <TabsList className="grid grid-cols-3 w-full max-w-md">
+                <TabsTrigger value="pending" className="text-xs">Pending</TabsTrigger>
+                <TabsTrigger value="attached" className="text-xs">Attached</TabsTrigger>
+                <TabsTrigger value="archived" className="text-xs">Archived</TabsTrigger>
+              </TabsList>
+              <TabsContent value={tab} className="mt-3 space-y-2">
+                {isLoading && <Card className="p-6 text-center text-xs text-muted-foreground">Loading…</Card>}
+                {!isLoading && filtered.length === 0 && (
+                  <Card className="p-8 text-center text-xs text-muted-foreground">
+                    Nothing here. Use the <strong>+ Capture</strong> button (bottom-right) to dump notes, photos, or teeth charts.
+                  </Card>
+                )}
+                {groups.map((g) => {
+                  const allSelected = g.rows.every((r) => selected.has(r.id));
+                  return (
+                    <div key={g.key} className="rounded-md border bg-card/40">
+                      <div className="flex items-center gap-2 px-3 py-1.5 border-b bg-muted/30">
+                        {tab === 'pending' && (
+                          <input
+                            type="checkbox"
+                            checked={allSelected}
+                            onChange={() => toggleSelectGroup(g.rows)}
+                            className="h-3.5 w-3.5 cursor-pointer"
+                            aria-label={`Select event ${g.name}`}
+                          />
+                        )}
+                        <span className="text-xs font-medium truncate flex-1">{g.name}</span>
+                        <span className="text-[10px] text-muted-foreground">{g.rows.length} item{g.rows.length === 1 ? '' : 's'}</span>
+                      </div>
+                      <div className="p-2 space-y-2">
+                        {g.rows.map((c) => (
+                          <CaptureCard
+                            key={c.id}
+                            capture={c}
+                            selected={selected.has(c.id)}
+                            onToggleSelect={tab === 'pending' ? () => toggleSelect(c.id) : undefined}
+                            onAttach={() => openAttachOne(c)}
+                            onArchive={() => archiveCapture.mutate(c.id)}
+                            onDelete={() => { if (confirm('Delete this capture?')) deleteCapture.mutate(c.id); }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </TabsContent>
+            </Tabs>
+          </div>
+        )}
       </main>
 
       {attachOpen && (

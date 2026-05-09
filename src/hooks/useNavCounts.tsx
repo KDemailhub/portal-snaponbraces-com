@@ -24,6 +24,7 @@ export interface NavCounts {
   capturesPending: number;
   casesPending: number;
   inboxAllUnread: number;
+  nextActionsCount: number;
 }
 
 export function useNavCounts(): NavCounts {
@@ -82,6 +83,16 @@ export function useNavCounts(): NavCounts {
     },
   });
 
+  const { data: nextActionsCount = 0 } = useQuery({
+    queryKey: ['nav-counts', 'next-actions', user?.id],
+    enabled: !!user,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data } = await supabase.rpc('get_my_inbox', { _limit: 100 });
+      return Array.isArray(data) ? data.length : 0;
+    },
+  });
+
   // Single combined channel — invalidates the related queries on writes.
   // Channel name includes a random suffix so multiple consumers (Sidebar + BottomNav + Bell)
   // don't share the same channel instance, which would trigger
@@ -97,6 +108,12 @@ export function useNavCounts(): NavCounts {
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'communications' }, () => {
         qc.invalidateQueries({ queryKey: ['nav-counts', 'messages-unread', user.id] });
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, () => {
+        qc.invalidateQueries({ queryKey: ['nav-counts', 'next-actions', user.id] });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'journey_steps' }, () => {
+        qc.invalidateQueries({ queryKey: ['nav-counts', 'next-actions', user.id] });
+      })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -108,5 +125,6 @@ export function useNavCounts(): NavCounts {
     capturesPending,
     casesPending,
     inboxAllUnread,
+    nextActionsCount,
   };
 }
