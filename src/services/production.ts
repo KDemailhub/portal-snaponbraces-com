@@ -1,9 +1,23 @@
 /**
- * Production Service (Bimodal Agentic — M1)
- * Wrapper scaffold for production_jobs writes. Currently exposes
- * a read helper used by the (future) Command Center capacity heatmap.
+ * Production Service — wrappers for production_jobs / shipments / case_requests
+ * mutations so surface pages stay declarative and every write emits a
+ * domain_events row for audit + reactions.
  */
 import { supabase } from '@/integrations/supabase/client';
+
+async function emit(eventType: string, aggregateType: string, aggregateId: string, patientId?: string | null, payload?: Record<string, unknown>) {
+  try {
+    await supabase.rpc('emit_event' as never, {
+      _event_type: eventType,
+      _aggregate_type: aggregateType,
+      _aggregate_id: aggregateId,
+      _patient_id: patientId ?? null,
+      _payload: (payload ?? {}) as never,
+    } as never);
+  } catch (e) {
+    console.warn('[production.emit] failed', eventType, e);
+  }
+}
 
 export async function getActiveJobsByAssignee() {
   const { data } = await supabase
@@ -13,4 +27,62 @@ export async function getActiveJobsByAssignee() {
     .neq('status', 'completed')
     .neq('status', 'cancelled');
   return data ?? [];
+}
+
+export async function updateCaseStatus(
+  id: string,
+  newStatus: string,
+  history: Array<Record<string, unknown>>,
+  meta?: { patientId?: string | null; previousStatus?: string | null }
+) {
+  const { error } = await supabase
+    .from('case_requests')
+    .update({ status: newStatus, history } as never)
+    .eq('id', id);
+  if (error) return { saved: false as const, error: error.message };
+  await emit('case.status_changed', 'case_request', id, meta?.patientId ?? null, {
+    new_status: newStatus,
+    previous_status: meta?.previousStatus ?? null,
+  });
+  return { saved: true as const };
+}
+
+export async function createShipment(payload: Record<string, unknown>, opts?: { patientId?: string | null }) {
+  const { data, error } = await supabase
+    .from('shipments')
+    .insert(payload as never)
+    .select()
+    .single();
+  if (error) return { saved: false as const, error: error.message };
+  await emit('shipment.created', 'shipment', (data as { id: string }).id, opts?.patientId ?? null, {
+    courier_name: payload.courier_name,
+    tracking_number: payload.tracking_number,
+    job_count: Array.isArray(payload.job_ids) ? (payload.job_ids as unknown[]).length : 0,
+  });
+  return { saved: true as const, data };
+}
+
+export async function updateShipment(id: string, updates: Record<string, unknown>, meta?: { eventType?: string; patientId?: string | null }) {
+  const { error } = await supabase
+    .from('shipments')
+    .update(updates as never)
+    .eq('id', id);
+  if (error) return { saved: false as const, error: error.message };
+  await emit(meta?.eventType ?? 'shipment.updated', 'shipment', id, meta?.patientId ?? null, {
+    status: updates.status,
+  });
+  return { saved: true as const };
+}
+
+export async function updateProductionJob(id: string, updates: Record<string, unknown>, meta?: { patientId?: string | null; eventType?: string }) {
+  const { error } = await supabase
+    .from('production_jobs')
+    .update(updates as never)
+    .eq('id', id);
+  if (error) return { saved: false as const, error: error.message };
+  await emit(meta?.eventType ?? 'job.updated', 'production_job', id, meta?.patientId ?? null, {
+    current_stage: updates.current_stage,
+    status: updates.status,
+  });
+  return { saved: true as const };
 }
