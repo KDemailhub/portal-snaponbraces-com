@@ -928,9 +928,14 @@ export default function Billing() {
               </CardHeader>
               <CardContent className="space-y-2">
                 <div className="hidden sm:grid grid-cols-12 gap-2 text-[10px] font-medium text-muted-foreground uppercase tracking-wider px-1">
-                  <div className="col-span-4">Description</div>
-                  <div>HSN</div><div>Qty</div><div>Rate</div><div>Disc%</div><div>GST%</div>
-                  <div className="col-span-2 text-right">Amount</div><div></div>
+                  <div className="col-span-3">Description</div>
+                  <div className="col-span-1">HSN</div>
+                  <div className="col-span-1">Qty</div>
+                  <div className="col-span-2">Rate</div>
+                  <div className="col-span-1">Disc%</div>
+                  <div className="col-span-1">GST%</div>
+                  <div className="col-span-2 text-right">Amount</div>
+                  <div className="col-span-1"></div>
                 </div>
                 {items.map((item, i) => {
                   const lineAmt = item.qty * item.rate;
@@ -940,16 +945,16 @@ export default function Billing() {
                     <div key={i}>
                       {/* Desktop layout */}
                       <div className="hidden sm:grid grid-cols-12 gap-2 items-center">
-                        <div className="col-span-4">
-                          <Input className="h-8 text-xs" placeholder="Description" value={item.description} onChange={e => updateItem(i, 'description', e.target.value)} disabled={!isEditable} />
+                        <div className="col-span-3">
+                          <Input className="h-9 text-sm" placeholder="Description" value={item.description} onChange={e => updateItem(i, 'description', e.target.value)} disabled={!isEditable} />
                         </div>
-                        <Input className="h-8 text-xs" value={item.hsn} onChange={e => updateItem(i, 'hsn', e.target.value)} disabled={!isEditable} />
-                        <Input className="h-8 text-xs" type="number" value={item.qty} onChange={e => updateItem(i, 'qty', parseFloat(e.target.value) || 0)} disabled={!isEditable} />
-                        <Input className="h-8 text-xs" type="number" value={item.rate} onChange={e => updateItem(i, 'rate', parseFloat(e.target.value) || 0)} disabled={!isEditable} />
-                        <Input className="h-8 text-xs" type="number" value={item.disc_pct} onChange={e => updateItem(i, 'disc_pct', parseFloat(e.target.value) || 0)} disabled={!isEditable} />
-                        <Input className="h-8 text-xs" type="number" value={item.gst_pct} onChange={e => updateItem(i, 'gst_pct', parseFloat(e.target.value) || 0)} disabled={!isEditable} />
+                        <Input className="h-9 text-sm col-span-1" value={item.hsn} onChange={e => updateItem(i, 'hsn', e.target.value)} disabled={!isEditable} />
+                        <Input className="h-9 text-sm col-span-1" type="number" value={item.qty} onChange={e => updateItem(i, 'qty', parseFloat(e.target.value) || 0)} disabled={!isEditable} />
+                        <Input className="h-9 text-sm col-span-2" type="number" value={item.rate} onChange={e => updateItem(i, 'rate', parseFloat(e.target.value) || 0)} disabled={!isEditable} />
+                        <Input className="h-9 text-sm col-span-1" type="number" value={item.disc_pct} onChange={e => updateItem(i, 'disc_pct', parseFloat(e.target.value) || 0)} disabled={!isEditable} />
+                        <Input className="h-9 text-sm col-span-1" type="number" value={item.gst_pct} onChange={e => updateItem(i, 'gst_pct', parseFloat(e.target.value) || 0)} disabled={!isEditable} />
                         <div className="col-span-2 text-right text-sm font-medium">{currencySymbol}{amt.toFixed(2)}</div>
-                        {isEditable && <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => removeItem(i)}><Trash2 className="w-3 h-3 text-destructive" /></Button>}
+                        <div className="col-span-1 flex justify-end">{isEditable && <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => removeItem(i)}><Trash2 className="w-3 h-3 text-destructive" /></Button>}</div>
                       </div>
                       {/* Mobile card layout */}
                       <div className="sm:hidden border rounded-lg p-3 space-y-2">
