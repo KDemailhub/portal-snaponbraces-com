@@ -92,7 +92,8 @@ export default function DispatchDashboard() {
       toast.error('Select at least one job');
       return;
     }
-    const { error } = await supabase.from('shipments').insert({
+    const { createShipment: svcCreateShipment, updateProductionJob } = await import('@/services/production');
+    const res = await svcCreateShipment({
       job_ids: newShipment.selected_jobs,
       courier_name: newShipment.courier_name || null,
       tracking_number: newShipment.tracking_number || null,
@@ -105,19 +106,19 @@ export default function DispatchDashboard() {
       created_by: user?.id,
     });
 
-    if (error) {
+    if (!res.saved) {
       toast.error('Failed to create shipment');
       return;
     }
 
     // Mark jobs as dispatched
     for (const jobId of newShipment.selected_jobs) {
-      await supabase.from('production_jobs').update({
+      await updateProductionJob(jobId, {
         current_stage: 'dispatched',
         status: 'completed',
         actual_ship_date: new Date().toISOString().split('T')[0],
         updated_at: new Date().toISOString(),
-      }).eq('id', jobId);
+      }, { eventType: 'job.stage_changed' });
     }
     if (user) await logAction({ action: 'Shipment Created', target_type: 'shipment', target_id: '', target_name: newShipment.recipient_name || 'Shipment', user_id: user.id, user_name: user.email || '', details: `Created shipment for ${newShipment.selected_jobs.length} jobs to ${newShipment.recipient_name}` });
     toast.success('Shipment created');
@@ -133,11 +134,12 @@ export default function DispatchDashboard() {
       .eq('id', shipmentId)
       .maybeSingle();
 
-    await supabase.from('shipments').update({
+    const { updateShipment } = await import('@/services/production');
+    await updateShipment(shipmentId, {
       status: 'delivered',
       delivery_date: new Date().toISOString().split('T')[0],
       updated_at: new Date().toISOString(),
-    }).eq('id', shipmentId);
+    }, { eventType: 'shipment.delivered', patientId: (ship as any)?.patient_id ?? null });
 
     if (user) await logAction({ action: 'Shipment Delivered', target_type: 'shipment', target_id: shipmentId, target_name: 'Shipment', user_id: user.id, user_name: user.email || '', details: 'Marked shipment as delivered' });
 

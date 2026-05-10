@@ -72,7 +72,10 @@ export default function BillingList() {
 
   const deleteInvoice = async (id: string) => {
     if (!confirm('Delete this invoice? It will be moved to Archives.')) return;
-    await supabase.from('invoices').update({ is_deleted: true } as any).eq('id', id);
+    const inv = invoices.find(i => i.id === id);
+    const { softDeleteInvoice } = await import('@/services/billing');
+    const res = await softDeleteInvoice(id, { patientId: (inv as any)?.patient_id ?? null, invoiceNumber: (inv as any)?.invoice_number });
+    if (!res.saved) { toast.error(res.error || 'Failed to delete invoice'); return; }
     setInvoices(prev => prev.filter(i => i.id !== id));
     toast.success('Invoice deleted');
   };
