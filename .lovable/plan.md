@@ -29,10 +29,12 @@ Each batch is independently approvable + verifiable. Don't merge two batches in 
 - Deployed: `auth-email-hook`, `send-transactional-email`, `handle-email-unsubscribe`, `handle-email-suppression`, `process-email-queue`
 - 18+ transactional templates already exist in `_shared/transactional-email-templates/`
 
-## P1 — Security cleanup (todo)
-- Revoke EXECUTE on SECURITY DEFINER functions from `anon`
-- Move pg extensions out of `public`
-- Rate-limit `quick_captures` insert
+## P1 — Security cleanup (mostly DONE)
+- [x] Revoke EXECUTE from `anon` on all SECURITY DEFINER fns; explicit allow-list for public token flows (booking/portal/consent/capture).
+- [x] Revoke EXECUTE from `authenticated` on internal trigger/cron/email-queue helpers (`tg_*`, `auto_*`, `emit_*`, `handle_*`, `link_*`, `enforce_signup_gate`, email-queue RPCs, `claim_pending_events`).
+- [x] Rate-limit `quick_captures` inserts via `check_quick_capture_rate` (20/min/user) in RLS WITH CHECK.
+- [ ] Move `pg_net` + `pg_trgm` out of `public` schema — DEFERRED (pg_trgm GIN indexes embed schema-qualified opclass; needs index rebuild plan).
+- Linter: 114 → 69 warnings remaining; remainder are intentional (anon-callable public flows + authenticated-callable RPCs the agent classifies as informational).
 
 ## P2 — UX consolidation (todo)
 - Single `/inbox` route with tabbed state
