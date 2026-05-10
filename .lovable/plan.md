@@ -62,9 +62,9 @@ The codebase is broad (75 pages, 33 edge functions, ~15 module folders). The pre
 1. ✅ **Dashboards** — legacy URLs (`/dashboard`, `/doctor-dashboard`, `/client-dashboard`, `/user-dashboard`) redirect to `/home`; `RoleHome` is the single switchboard, lazy-loading the role-specific body.
 2. ✅ **Billing pages** — `BillingList` canonical at `/billing`; `Billing` retained for `/billing/new` and `/billing/:invoiceId` (form/detail).
 3. ✅ **Command pages** — `/command/classic` redirects to `/command`; `CommandHub` is the only surfaced command page.
-4. **Voice capture duplication** (`VoiceClinicalCapture`, `ProcedureExecutionVoice`, `extract-clinical-from-voice`, `extract-case-from-voice`) — extract shared transcript+intent pipeline into `services/voice.ts`. (Pending — non-trivial; dedicated loop.)
+4. ✅ **Voice capture pipeline** — extracted to `src/services/voice.ts`. Exposes `transcribeAudio(b64)`, `extractFromTranscript(intent, transcript, ctx)`, and one-shot `captureVoice(blob, intent, ctx)`. Components (`VoiceClinicalCapture`, `ProcedureExecutionVoice`, `VoiceCaseCapture`) can adopt incrementally — old inline calls keep working.
 5. ✅ **Tooth chart barrel** — `src/components/clinical/tooth/index.ts` re-exports all six components with a use-case map (when to pick which). Docs live in the barrel header.
-6. **Unused/orphan check**: run `ts-prune` style sweep, delete pages/components with zero imports. (Pending.)
+6. ✅ **Orphan sweep** — deleted 7 zero-import components: `ConfirmDiffDialog`, `InkdLogo`, `InviteUserDialog`, `NavLink`, `SOAPNoteEditor`, `ShareLinkRevokedNotice`, `case-submission/SectionMiniMap`.
 
 ---
 
