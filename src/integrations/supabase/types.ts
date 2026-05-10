@@ -4344,6 +4344,10 @@ export type Database = {
         Args: { _limit?: number; _user_id: string }
         Returns: Json
       }
+      check_quick_capture_rate: {
+        Args: { _limit?: number; _user_id: string }
+        Returns: boolean
+      }
       claim_pending_events: {
         Args: { _limit?: number }
         Returns: {
