@@ -122,7 +122,7 @@ The codebase is broad (75 pages, 33 edge functions, ~15 module folders). The pre
 2. ✅ **Loading skeletons** — PatientDetail (existing), WorkOrderDetail, JourneyView now render header + body skeletons instead of "Loading..." text.
 3. **Undo toasts** (`undo-toast.ts` exists) standardised on every destructive action.
 4. ✅ **DD/MM/YYYY HH:mm** sweep — `formatProjectDateTime` adopted in NextActionsView, Inbox capture-name fallback, Analytics refresh stamp, ActionCenterPanel, AICaptureReviewDialog appointment, QuickCaptureSheet event-name fallback.
-5. **Module accent strip** present on every page header (`useModuleAccent` exists) — audit usage.
+5. ✅ **Module accent strip** — rendered globally via `Layout.tsx` (`<ModuleAccentStrip />`), reading the active module from `useModuleAccent`. Every authenticated page that mounts inside `Layout` inherits the 2px tinted strip; no per-page wiring required.
 
 > RouteErrorBoundary now wraps every authenticated route automatically via `ProtectedRoute` (label = pathname). Per-screen failures stay inline; sidebar/header/bottom-nav remain mounted.
 
