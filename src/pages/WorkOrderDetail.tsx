@@ -51,10 +51,12 @@ export default function WorkOrderDetail() {
     if (!id || !caseData) return;
     const historyEntry = { id: crypto.randomUUID(), action: `Status changed to ${newStatus}`, user_name: user?.email || 'Admin', created_at: new Date().toISOString() };
     const currentHistory = (caseData.history || []) as any[];
-    const { error } = await supabase.from('case_requests').update({
-      status: newStatus, history: [...currentHistory, historyEntry] as any,
-    }).eq('id', id);
-    if (!error) {
+    const { updateCaseStatus } = await import('@/services/production');
+    const res = await updateCaseStatus(id, newStatus, [...currentHistory, historyEntry] as any[], {
+      patientId: (caseData as any).patient_id ?? null,
+      previousStatus: caseData.status,
+    });
+    if (res.saved) {
       setCaseData(prev => prev ? { ...prev, status: newStatus as any, history: [...currentHistory, historyEntry] } : prev);
       toast.success(`Status updated to ${newStatus.replace('_', ' ')}`);
     }
@@ -62,11 +64,12 @@ export default function WorkOrderDetail() {
 
   const generateInvoice = async () => {
     if (!caseData || !user) return;
-    const { data, error } = await supabase.from('invoices').insert({
+    const { createInvoice } = await import('@/services/billing');
+    const res = await createInvoice({
       user_id: user.id, patient_name: caseData.patient_name, patient_id: caseData.patient_id || null,
       case_request_id: id, status: 'draft', amount_usd: 0, currency_local: 'INR',
-    }).select('id').single();
-    if (!error && data) { navigate(`/billing/${data.id}`); }
+    }, { force: true });
+    if (res.saved && res.data) { navigate(`/billing/${(res.data as { id: string }).id}`); }
   };
 
   const getFileIcon = (type: string) => {
