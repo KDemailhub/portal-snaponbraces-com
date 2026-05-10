@@ -101,7 +101,7 @@ The codebase is broad (75 pages, 33 edge functions, ~15 module folders). The pre
 ## Part F — Reliability & quality
 
 1. ✅ **Realtime audit** — 8 channel call sites enumerated in `mem://tech/supabase/realtime-subscriptions`. Project surfaces consolidated under `useRealtimePatient`; bootstrap/perms/session per-user; PatientNotesLedger / careflow / quick captures / agent nudge are intentional standalones with documented reasons.
-2. **Query-key conventions**: `['patient', id, key]`, `['module', filter]`. Codify in `src/lib/query-keys.ts` and migrate stragglers.
+2. ✅ **Query-key conventions** codified in `src/lib/query-keys.ts` — `qk` factory exposes `patient.*` (project-scoped), module list/detail (`billing`, `production`, `inventory`, `crm`, `cases`, `appointments`, `expenses`, `notifications`), `me.*`, and `admin.*`. Existing string-array keys keep working; adopt incrementally on edits.
 3. ✅ **RouteErrorBoundary** added at `src/components/RouteErrorBoundary.tsx` — inline (not full-screen) fallback with Try-again + "Report" link to `/inbox?view=actions`. Adoption is opt-in; wrap heavy routes in App.tsx as needed.
 4. **Console-error sweep** on critical pages: PatientDetail, Production, Billing, CRMHub, JourneyView. Fix any react warnings (key props, controlled/uncontrolled, missing deps).
 5. **Test smoke**: extend `e2e-lifecycle-harness` to cover: create patient → plan → approve → produce → ship → invoice → pay → close. One green run = release gate.
