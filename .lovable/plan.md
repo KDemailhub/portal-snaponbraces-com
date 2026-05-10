@@ -101,7 +101,7 @@ The codebase is broad (75 pages, 33 edge functions, ~15 module folders). The pre
 ## Part F — Reliability & quality
 
 1. ✅ **Realtime audit** — 8 channel call sites enumerated in `mem://tech/supabase/realtime-subscriptions`. Project surfaces consolidated under `useRealtimePatient`; bootstrap/perms/session per-user; PatientNotesLedger / careflow / quick captures / agent nudge are intentional standalones with documented reasons.
-2. **Query-key conventions**: `['patient', id, key]`, `['module', filter]`. Codify in `src/lib/query-keys.ts` and migrate stragglers.
+2. ✅ **Query-key conventions** codified in `src/lib/query-keys.ts` — `qk` factory exposes `patient.*` (project-scoped), module list/detail (`billing`, `production`, `inventory`, `crm`, `cases`, `appointments`, `expenses`, `notifications`), `me.*`, and `admin.*`. Existing string-array keys keep working; adopt incrementally on edits.
 3. ✅ **RouteErrorBoundary** added at `src/components/RouteErrorBoundary.tsx` — inline (not full-screen) fallback with Try-again + "Report" link to `/inbox?view=actions`. Adoption is opt-in; wrap heavy routes in App.tsx as needed.
 4. **Console-error sweep** on critical pages: PatientDetail, Production, Billing, CRMHub, JourneyView. Fix any react warnings (key props, controlled/uncontrolled, missing deps).
 5. **Test smoke**: extend `e2e-lifecycle-harness` to cover: create patient → plan → approve → produce → ship → invoice → pay → close. One green run = release gate.
@@ -119,7 +119,7 @@ The codebase is broad (75 pages, 33 edge functions, ~15 module folders). The pre
 ## Part G — UX delight & finish
 
 1. ✅ **Empty states** — `EmptyState` adopted on Inventory (grid + list views), ProductionDashboard, CRMHub entity list, Inbox captures tab. BillingList/ReceiptsList/ExpensesList/SubmittedCases already converted in prior loop.
-2. **Loading skeletons** instead of spinners on PatientDetail, WorkOrderDetail, JourneyView.
+2. ✅ **Loading skeletons** — PatientDetail (existing), WorkOrderDetail, JourneyView now render header + body skeletons instead of "Loading..." text.
 3. **Undo toasts** (`undo-toast.ts` exists) standardised on every destructive action.
 4. ✅ **DD/MM/YYYY HH:mm** sweep — `formatProjectDateTime` adopted in NextActionsView, Inbox capture-name fallback, Analytics refresh stamp, ActionCenterPanel, AICaptureReviewDialog appointment, QuickCaptureSheet event-name fallback.
 5. **Module accent strip** present on every page header (`useModuleAccent` exists) — audit usage.

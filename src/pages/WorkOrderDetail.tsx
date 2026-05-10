@@ -94,7 +94,24 @@ export default function WorkOrderDetail() {
     return map[p] || map.normal;
   };
 
-  if (loading) return <div className="min-h-screen flex items-center justify-center"><p className="text-muted-foreground">Loading...</p></div>;
+  if (loading) return (
+    <div className="min-h-screen bg-background">
+      <header className="border-b border-border/50 bg-card sticky top-0 z-10">
+        <div className="container mx-auto flex items-center h-14 px-4 gap-3">
+          <div className="h-8 w-8 rounded bg-muted animate-pulse" />
+          <div className="h-4 w-40 rounded bg-muted animate-pulse" />
+        </div>
+      </header>
+      <main className="container mx-auto px-4 py-6 max-w-4xl space-y-4">
+        <div className="h-28 w-full rounded bg-muted animate-pulse" />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="h-48 rounded bg-muted animate-pulse" />
+          <div className="h-48 rounded bg-muted animate-pulse" />
+        </div>
+        <div className="h-64 w-full rounded bg-muted animate-pulse" />
+      </main>
+    </div>
+  );
   if (!caseData) return <div className="min-h-screen flex items-center justify-center"><p className="text-muted-foreground">Work order not found</p></div>;
 
   const dueDate = (caseData as any).expected_due_date;
