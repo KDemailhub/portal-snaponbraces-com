@@ -59,12 +59,12 @@ The codebase is broad (75 pages, 33 edge functions, ~15 module folders). The pre
 
 ## Part B — Redundancy & dead code
 
-1. **Dashboards**: `Dashboard`, `DoctorDashboard`, `ClientDashboard`, `UserDashboard`, `FinancialDashboard`, `ProductionDashboard`, `DispatchDashboard`, `RoleHome`, `Index→CommandHub`. Decide canonical set (CommandHub + role-home + module dashboards) and redirect the rest.
-2. **Two billing pages** (`Billing`, `BillingList`) — keep List as canonical, redirect `Billing`.
-3. **Two command pages** (`CommandCenter`, `CommandHub`) — keep Hub, redirect classic.
-4. **Voice capture duplication** (`VoiceClinicalCapture`, `ProcedureExecutionVoice`, `extract-clinical-from-voice`, `extract-case-from-voice`) — extract shared transcript+intent pipeline into `services/voice.ts`.
-5. **Tooth chart components** (`ToothChartSelector`, `PalmerArchDiagram`, `PalmerToothGrid`, `PalmerToothPicker`, `IPRQuadrantDiagram`, `LinearIPRDiagram`) — keep all but document which is for what; export from a single `clinical/tooth/index.ts` barrel.
-6. **Unused/orphan check**: run `ts-prune` style sweep, delete pages/components with zero imports.
+1. ✅ **Dashboards** — legacy URLs (`/dashboard`, `/doctor-dashboard`, `/client-dashboard`, `/user-dashboard`) redirect to `/home`; `RoleHome` is the single switchboard, lazy-loading the role-specific body.
+2. ✅ **Billing pages** — `BillingList` canonical at `/billing`; `Billing` retained for `/billing/new` and `/billing/:invoiceId` (form/detail).
+3. ✅ **Command pages** — `/command/classic` redirects to `/command`; `CommandHub` is the only surfaced command page.
+4. **Voice capture duplication** (`VoiceClinicalCapture`, `ProcedureExecutionVoice`, `extract-clinical-from-voice`, `extract-case-from-voice`) — extract shared transcript+intent pipeline into `services/voice.ts`. (Pending — non-trivial; dedicated loop.)
+5. ✅ **Tooth chart barrel** — `src/components/clinical/tooth/index.ts` re-exports all six components with a use-case map (when to pick which). Docs live in the barrel header.
+6. **Unused/orphan check**: run `ts-prune` style sweep, delete pages/components with zero imports. (Pending.)
 
 ---
 
