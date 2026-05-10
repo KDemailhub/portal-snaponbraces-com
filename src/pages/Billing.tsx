@@ -560,31 +560,33 @@ export default function Billing() {
       const linkedProcIds = searchParams.get('procedureIds')?.split(',').filter(Boolean) || [];
 
       if (isNew) {
-        const { data, error } = await supabase.from('invoices').insert(payload).select('id').single();
-        if (error) throw error;
+        const res = await svcCreateInvoice(payload as Record<string, unknown>, { force: true });
+        if (!res.saved) throw new Error(res.error || 'Failed to save');
+        const newId = (res.data as { id: string }).id;
 
         // Link procedures to the new invoice
         if (linkedProcIds.length > 0) {
-          await supabase.from('procedure_records')
-            .update({ invoice_id: data.id, billing_status: 'billed' } as any)
-            .in('id', linkedProcIds);
+          await svcLinkProcedures(newId, linkedProcIds);
         }
 
         toast.success(finalStatus === 'sent' ? 'Invoice saved & published' : 'Invoice created');
-        await logAction({ action: 'Invoice Created', target_type: 'invoice', target_id: data.id, target_name: invoiceNumber, user_id: user.id, user_name: user.email || '', details: `Created invoice for ${patientName}, amount ${currencySymbol}${totals.grandTotal.toFixed(2)}${linkedProcIds.length > 0 ? `, linked ${linkedProcIds.length} procedures` : ''}`, new_value: finalStatus });
+        await logAction({ action: 'Invoice Created', target_type: 'invoice', target_id: newId, target_name: invoiceNumber, user_id: user.id, user_name: user.email || '', details: `Created invoice for ${patientName}, amount ${currencySymbol}${totals.grandTotal.toFixed(2)}${linkedProcIds.length > 0 ? `, linked ${linkedProcIds.length} procedures` : ''}`, new_value: finalStatus });
         // Notify patient owner when invoice is sent
         if (finalStatus === 'sent' && primaryUserId && user && primaryUserId !== user.id) {
           sendNotification({
             userId: primaryUserId,
             eventType: 'invoice_sent',
             placeholders: { patient_name: patientName, invoice_number: invoiceNumber, invoice_amount: `${currencySymbol}${totals.grandTotal.toFixed(2)}` },
-            link: `/billing/${data.id}`,
+            link: `/billing/${newId}`,
           });
         }
-        navigate(`/billing/${data.id}`);
+        navigate(`/billing/${newId}`);
       } else {
-        const { error } = await supabase.from('invoices').update(payload).eq('id', invoiceId);
-        if (error) throw error;
+        const res = await svcUpdateInvoice(invoiceId!, payload as Record<string, unknown>, {
+          previousStatus: status,
+          patientId,
+        });
+        if (!res.saved) throw new Error(res.error || 'Failed to update');
         setStatus(finalStatus);
         await logAction({ action: 'Invoice Updated', target_type: 'invoice', target_id: invoiceId!, target_name: invoiceNumber, user_id: user.id, user_name: user.email || '', details: `Updated invoice status to ${finalStatus}`, old_value: status, new_value: finalStatus, severity: (finalStatus === 'draft' && status !== 'draft') ? 'critical' : 'normal' });
         // Notify on status change to 'sent'
