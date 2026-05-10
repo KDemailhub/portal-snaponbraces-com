@@ -609,68 +609,78 @@ export default function Billing() {
     if (!invoiceId || !receiptAmount) return;
     const amount = parseFloat(receiptAmount);
     if (amount <= 0) { toast.error('Amount must be greater than 0'); return; }
-    const { data, error } = await supabase.from('receipts').insert({
-      invoice_id: invoiceId, amount, payment_date: receiptDate,
-      payment_method: receiptMethod, reference_number: receiptRef || null, notes: receiptNotes || null,
-    }).select().single();
 
-    if (!error && data) {
-      setReceipts(prev => [...prev, data as unknown as Receipt]);
-      const newTotalPaid = totalPaid + amount;
-      const newBalance = totals.grandTotal - newTotalPaid;
+    const newTotalPaid = totalPaid + amount;
+    const newBalance = totals.grandTotal - newTotalPaid;
+    let newStatus = status;
+    if (newBalance <= 0) newStatus = 'paid';
+    else if (newTotalPaid > 0) newStatus = 'partially_paid';
+    const shouldLock = newBalance <= 0;
 
-      let newStatus = status;
-      if (newBalance <= 0) newStatus = 'paid';
-      else if (newTotalPaid > 0) newStatus = 'partially_paid';
-
-      // Lock invoice when fully paid
-      const shouldLock = newBalance <= 0;
-      setStatus(newStatus);
-      setIsLocked(shouldLock);
-      await supabase.from('invoices').update({
+    const res = await svcRecordReceipt({
+      invoiceId,
+      patientId,
+      amount,
+      paymentDate: receiptDate,
+      paymentMethod: receiptMethod,
+      referenceNumber: receiptRef || null,
+      notes: receiptNotes || null,
+      invoiceUpdate: {
         status: newStatus,
         balance_due: Math.max(newBalance, 0),
         is_locked: shouldLock,
-      } as any).eq('id', invoiceId);
+      },
+      previousStatus: status,
+      invoiceNumber,
+    });
 
-      // Notify patient owner about payment
-      if (primaryUserId && user && primaryUserId !== user.id) {
-        sendNotification({
-          userId: primaryUserId,
-          eventType: 'payment_received',
-          placeholders: { patient_name: patientName, invoice_number: invoiceNumber, payment_amount: `${currencySymbol}${amount.toFixed(2)}`, balance_due: `${currencySymbol}${Math.max(newBalance, 0).toFixed(2)}` },
-          link: `/billing/${invoiceId}`,
-        });
-      }
+    if (!res.saved) { toast.error(res.error || 'Failed to record payment'); return; }
 
-      setShowReceiptForm(false);
-      setReceiptAmount(''); setReceiptRef(''); setReceiptNotes('');
+    setReceipts(prev => [...prev, res.data as unknown as Receipt]);
+    setStatus(newStatus);
+    setIsLocked(shouldLock);
 
-      if (newBalance < 0) {
-        toast.success(`Payment recorded. Credit of ${currencySymbol}${Math.abs(newBalance).toFixed(2)}.`);
-      } else if (newBalance === 0) {
-        toast.success('Payment recorded. Invoice fully paid & locked!');
-      } else {
-        toast.success(`Payment recorded. Balance: ${currencySymbol}${newBalance.toFixed(2)}`);
-      }
+    // Notify patient owner about payment
+    if (primaryUserId && user && primaryUserId !== user.id) {
+      sendNotification({
+        userId: primaryUserId,
+        eventType: 'payment_received',
+        placeholders: { patient_name: patientName, invoice_number: invoiceNumber, payment_amount: `${currencySymbol}${amount.toFixed(2)}`, balance_due: `${currencySymbol}${Math.max(newBalance, 0).toFixed(2)}` },
+        link: `/billing/${invoiceId}`,
+      });
+    }
+
+    setShowReceiptForm(false);
+    setReceiptAmount(''); setReceiptRef(''); setReceiptNotes('');
+
+    if (newBalance < 0) {
+      toast.success(`Payment recorded. Credit of ${currencySymbol}${Math.abs(newBalance).toFixed(2)}.`);
+    } else if (newBalance === 0) {
+      toast.success('Payment recorded. Invoice fully paid & locked!');
+    } else {
+      toast.success(`Payment recorded. Balance: ${currencySymbol}${newBalance.toFixed(2)}`);
     }
   };
 
   const addExpense = async () => {
     if (!invoiceId || !expDesc) return;
-    const { data, error } = await supabase.from('expenses').insert({
-      invoice_id: invoiceId, patient_id: patientId,
-      vendor_name: expVendor, description: expDesc,
-      amount: parseFloat(expAmount) || 0, currency,
-      category: expCategory, is_billable: expBillable, notes: expNotes || null,
-      user_id: primaryUserId || user!.id,
-    } as any).select().single();
-    if (!error && data) {
-      setExpenses(prev => [...prev, data as unknown as Expense]);
-      setShowExpenseForm(false);
-      setExpVendor(''); setExpDesc(''); setExpAmount(''); setExpNotes('');
-      toast.success('Expense recorded');
-    }
+    const res = await svcAddExpense({
+      invoiceId,
+      patientId,
+      vendorName: expVendor,
+      description: expDesc,
+      amount: parseFloat(expAmount) || 0,
+      currency,
+      category: expCategory,
+      isBillable: expBillable,
+      notes: expNotes || null,
+      userId: primaryUserId || user!.id,
+    });
+    if (!res.saved) { toast.error(res.error || 'Failed to record expense'); return; }
+    setExpenses(prev => [...prev, res.data as unknown as Expense]);
+    setShowExpenseForm(false);
+    setExpVendor(''); setExpDesc(''); setExpAmount(''); setExpNotes('');
+    toast.success('Expense recorded');
   };
 
   if (loading) return <div className="min-h-screen flex items-center justify-center"><p className="text-muted-foreground">Loading...</p></div>;
