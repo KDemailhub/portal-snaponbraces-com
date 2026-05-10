@@ -235,7 +235,24 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
     'Secure clinical report shared by Snap-on Braces.',
   );
 
-  if (loading) return <div className="min-h-screen flex items-center justify-center bg-background"><div className="animate-pulse text-muted-foreground">Loading...</div></div>;
+  if (loading) return (
+    <div className="min-h-screen bg-background">
+      <header className="border-b border-border/50 bg-card sticky top-0 z-10">
+        <div className="container mx-auto flex items-center h-14 px-4 gap-3">
+          <div className="h-8 w-8 rounded bg-muted animate-pulse" />
+          <div className="h-4 w-44 rounded bg-muted animate-pulse" />
+        </div>
+      </header>
+      <main className="container mx-auto px-4 py-6 max-w-5xl space-y-4">
+        <div className="h-20 w-full rounded bg-muted animate-pulse" />
+        <div className="space-y-2">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} className="h-16 w-full rounded bg-muted animate-pulse" />
+          ))}
+        </div>
+      </main>
+    </div>
+  );
   if (revoked) return <UnpublishedNotice />;
   if (error || !patient) return (
     <UnpublishedNotice />
