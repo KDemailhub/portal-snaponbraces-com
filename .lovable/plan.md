@@ -119,7 +119,7 @@ The codebase is broad (75 pages, 33 edge functions, ~15 module folders). The pre
 ## Part G — UX delight & finish
 
 1. ✅ **Empty states** — `EmptyState` adopted on Inventory (grid + list views), ProductionDashboard, CRMHub entity list, Inbox captures tab. BillingList/ReceiptsList/ExpensesList/SubmittedCases already converted in prior loop.
-2. **Loading skeletons** instead of spinners on PatientDetail, WorkOrderDetail, JourneyView.
+2. ✅ **Loading skeletons** — PatientDetail (existing), WorkOrderDetail, JourneyView now render header + body skeletons instead of "Loading..." text.
 3. **Undo toasts** (`undo-toast.ts` exists) standardised on every destructive action.
 4. ✅ **DD/MM/YYYY HH:mm** sweep — `formatProjectDateTime` adopted in NextActionsView, Inbox capture-name fallback, Analytics refresh stamp, ActionCenterPanel, AICaptureReviewDialog appointment, QuickCaptureSheet event-name fallback.
 5. **Module accent strip** present on every page header (`useModuleAccent` exists) — audit usage.
