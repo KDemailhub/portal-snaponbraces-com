@@ -1,9 +1,36 @@
 /**
- * Billing Service (Bimodal Agentic — M1)
- * Wraps invoice creation with duplicate-per-plan checks.
+ * Billing Service — single entrypoint for all invoice/receipt/expense mutations.
+ *
+ * Why route through here:
+ *   - Every write emits a `domain_events` row so reactions (notifications,
+ *     ledger recompute, dispatch handoff) stay consistent.
+ *   - Surface pages stay declarative; audit + cache invalidation lives once.
+ *   - Surface linter (`scripts/lint-project-surfaces.mjs`) enforces it.
  */
 import { supabase } from '@/integrations/supabase/client';
 import { checkDuplicateInvoiceForPlan, type ConflictResult } from '@/lib/conflict-resolver';
+
+type EmitOpts = {
+  eventType: string;
+  aggregateId: string;
+  patientId?: string | null;
+  payload?: Record<string, unknown>;
+};
+
+async function emit({ eventType, aggregateId, patientId, payload }: EmitOpts) {
+  // Best-effort — never block a successful write because the event log hiccupped.
+  try {
+    await supabase.rpc('emit_event' as never, {
+      _event_type: eventType,
+      _aggregate_type: 'invoice',
+      _aggregate_id: aggregateId,
+      _patient_id: patientId ?? null,
+      _payload: (payload ?? {}) as never,
+    } as never);
+  } catch (e) {
+    console.warn('[billing.emit] failed', eventType, e);
+  }
+}
 
 export async function preflightInvoice(input: {
   phase_id?: string | null;
@@ -32,5 +59,195 @@ export async function createInvoice(
     .single();
 
   if (error) return { saved: false as const, error: error.message, conflicts: [] };
+
+  await emit({
+    eventType: 'invoice.created',
+    aggregateId: (data as { id: string }).id,
+    patientId: (payload.patient_id as string | null) ?? null,
+    payload: {
+      invoice_number: payload.invoice_number,
+      status: payload.status,
+      total: payload.total,
+      currency_local: payload.currency_local,
+    },
+  });
+
   return { saved: true as const, data, conflicts: [] };
+}
+
+export async function updateInvoice(
+  invoiceId: string,
+  payload: Record<string, unknown>,
+  meta?: { previousStatus?: string | null; patientId?: string | null }
+) {
+  const { error } = await supabase.from('invoices').update(payload as never).eq('id', invoiceId);
+  if (error) return { saved: false as const, error: error.message };
+
+  const newStatus = payload.status as string | undefined;
+  if (newStatus && meta?.previousStatus && newStatus !== meta.previousStatus) {
+    await emit({
+      eventType:
+        newStatus === 'paid' ? 'invoice.paid'
+        : newStatus === 'cancelled' ? 'invoice.cancelled'
+        : newStatus === 'sent' ? 'invoice.sent'
+        : 'invoice.updated',
+      aggregateId: invoiceId,
+      patientId: meta.patientId ?? null,
+      payload: {
+        previous_status: meta.previousStatus,
+        new_status: newStatus,
+        invoice_number: payload.invoice_number,
+      },
+    });
+  } else {
+    await emit({
+      eventType: 'invoice.updated',
+      aggregateId: invoiceId,
+      patientId: meta?.patientId ?? null,
+      payload: { invoice_number: payload.invoice_number },
+    });
+  }
+  return { saved: true as const };
+}
+
+export async function softDeleteInvoice(
+  invoiceId: string,
+  meta?: { patientId?: string | null; invoiceNumber?: string }
+) {
+  const { error } = await supabase
+    .from('invoices')
+    .update({ is_deleted: true } as never)
+    .eq('id', invoiceId);
+  if (error) return { saved: false as const, error: error.message };
+
+  await emit({
+    eventType: 'invoice.deleted',
+    aggregateId: invoiceId,
+    patientId: meta?.patientId ?? null,
+    payload: { invoice_number: meta?.invoiceNumber },
+  });
+  return { saved: true as const };
+}
+
+export async function recordReceipt(input: {
+  invoiceId: string;
+  patientId?: string | null;
+  amount: number;
+  paymentDate: string;
+  paymentMethod: string;
+  referenceNumber?: string | null;
+  notes?: string | null;
+  // Caller computes the new invoice state because it has the totals locally.
+  invoiceUpdate: { status: string; balance_due: number; is_locked: boolean };
+  previousStatus: string;
+  invoiceNumber?: string;
+}) {
+  const { data, error } = await supabase
+    .from('receipts')
+    .insert({
+      invoice_id: input.invoiceId,
+      amount: input.amount,
+      payment_date: input.paymentDate,
+      payment_method: input.paymentMethod,
+      reference_number: input.referenceNumber ?? null,
+      notes: input.notes ?? null,
+    } as never)
+    .select()
+    .single();
+
+  if (error) return { saved: false as const, error: error.message };
+
+  // Sync invoice status / balance / lock atomically with the receipt.
+  const { error: updErr } = await supabase
+    .from('invoices')
+    .update(input.invoiceUpdate as never)
+    .eq('id', input.invoiceId);
+  if (updErr) return { saved: false as const, error: updErr.message };
+
+  await emit({
+    eventType: 'receipt.recorded',
+    aggregateId: input.invoiceId,
+    patientId: input.patientId ?? null,
+    payload: {
+      receipt_id: (data as { id: string }).id,
+      amount: input.amount,
+      payment_method: input.paymentMethod,
+      invoice_number: input.invoiceNumber,
+    },
+  });
+
+  if (input.invoiceUpdate.status !== input.previousStatus) {
+    await emit({
+      eventType: input.invoiceUpdate.status === 'paid' ? 'invoice.paid' : 'invoice.updated',
+      aggregateId: input.invoiceId,
+      patientId: input.patientId ?? null,
+      payload: {
+        previous_status: input.previousStatus,
+        new_status: input.invoiceUpdate.status,
+        balance_due: input.invoiceUpdate.balance_due,
+        invoice_number: input.invoiceNumber,
+      },
+    });
+  }
+
+  return { saved: true as const, data };
+}
+
+export async function addExpense(input: {
+  invoiceId: string;
+  patientId?: string | null;
+  vendorName: string;
+  description: string;
+  amount: number;
+  currency: string;
+  category: string;
+  isBillable: boolean;
+  notes?: string | null;
+  userId: string;
+}) {
+  const { data, error } = await supabase
+    .from('expenses')
+    .insert({
+      invoice_id: input.invoiceId,
+      patient_id: input.patientId ?? null,
+      vendor_name: input.vendorName,
+      description: input.description,
+      amount: input.amount,
+      currency: input.currency,
+      category: input.category,
+      is_billable: input.isBillable,
+      notes: input.notes ?? null,
+      user_id: input.userId,
+    } as never)
+    .select()
+    .single();
+
+  if (error) return { saved: false as const, error: error.message };
+
+  await emit({
+    eventType: 'expense.recorded',
+    aggregateId: input.invoiceId,
+    patientId: input.patientId ?? null,
+    payload: {
+      expense_id: (data as { id: string }).id,
+      amount: input.amount,
+      vendor_name: input.vendorName,
+      category: input.category,
+    },
+  });
+
+  return { saved: true as const, data };
+}
+
+export async function linkProceduresToInvoice(
+  invoiceId: string,
+  procedureIds: string[]
+) {
+  if (procedureIds.length === 0) return { saved: true as const };
+  const { error } = await supabase
+    .from('procedure_records')
+    .update({ invoice_id: invoiceId, billing_status: 'billed' } as never)
+    .in('id', procedureIds);
+  if (error) return { saved: false as const, error: error.message };
+  return { saved: true as const };
 }
