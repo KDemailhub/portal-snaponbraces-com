@@ -62,7 +62,8 @@ export default function ProcedureExecution({ patientId }: ProcedureExecutionProp
   const createProcedure = async () => {
     if (!user || !formName || !formPatientId) return;
     setSaving(true);
-    const { error } = await supabase.from('procedure_records').insert({
+    const { createProcedureRecord } = await import('@/services/clinical');
+    const res = await createProcedureRecord({
       patient_id: formPatientId,
       procedure_name: formName,
       procedure_code: formCode || null,
@@ -74,7 +75,7 @@ export default function ProcedureExecution({ patientId }: ProcedureExecutionProp
       provider_id: user.id,
       status: 'planned',
     });
-    if (error) toast.error('Failed to create procedure');
+    if (!res.saved) toast.error('Failed to create procedure');
     else { toast.success('Procedure created'); setDialogOpen(false); loadData(); }
     setSaving(false);
   };
@@ -83,7 +84,9 @@ export default function ProcedureExecution({ patientId }: ProcedureExecutionProp
     const updates: any = { status };
     if (status === 'in_progress') updates.start_time = new Date().toISOString();
     if (status === 'completed') updates.end_time = new Date().toISOString();
-    await supabase.from('procedure_records').update(updates).eq('id', id);
+    const proc = procedures.find(p => p.id === id);
+    const { updateProcedureStatus } = await import('@/services/clinical');
+    await updateProcedureStatus(id, updates, { patientId: (proc as any)?.patient_id ?? null });
     loadData();
   };
 
