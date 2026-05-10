@@ -907,6 +907,11 @@ export default function Billing() {
                     <SelectContent>{CURRENCIES.map(c => <SelectItem key={c.code} value={c.code}>{c.code} ({c.symbol})</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
+                <div className="md:col-span-2">
+                  <Label className="text-xs">Place of Supply *</Label>
+                  <Input value={placeOfSupply} onChange={e => setPlaceOfSupply(e.target.value)} placeholder="e.g. Maharashtra, Dubai" disabled={!isEditable} />
+                </div>
+                <div><Label className="text-xs">GST Number</Label><Input value={gstNumber} onChange={e => setGstNumber(e.target.value)} placeholder="GSTIN" disabled={!isEditable} /></div>
               </CardContent>
             </Card>
 
