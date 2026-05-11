@@ -302,7 +302,7 @@ export function HubLiveSearch({ query, open, onPick, patientContext, className }
               <Row
                 key={h.entry.id}
                 active={active === flatIdx}
-                onMouseEnter={() => setActive(flatIdx)}
+                onMouseEnter={() => { /* no-op: see recents row */ }}
                 onClick={() => handleSelect(flat[flatIdx])}
                 icon={<CatalogueIcon entry={h.entry} />}
                 label={h.entry.label}
