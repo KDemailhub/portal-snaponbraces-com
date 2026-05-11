@@ -31,8 +31,7 @@ Triaging every issue you reported into one cohesive batch. Each item has root-ca
 
 ## D. Notifications
 
-11. **New user-role assignment fires no notification** to user or admin.
-    Add a trigger on `user_roles` insert/update → `emit_event('user.role_assigned', …)` → reaction enqueues two transactional emails (`welcome-user` to user; admin digest) + in-app notifications.
+11. ✅ **Role-assignment notifications shipped.** Added a SECURITY DEFINER trigger on `user_roles` (INSERT + role-change UPDATE) that emits `user.role_assigned`, plus two seeded reactions: `notify_user_from_payload` (welcomes the assigned user) and `notify_role` (alerts every admin). Fires regardless of whether the role change came through `manage-user`, `create-user`, or a direct DB write.
 
 ## E. Hygiene & verification
 
