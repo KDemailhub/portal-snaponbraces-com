@@ -282,7 +282,7 @@ export function HubLiveSearch({ query, open, onPick, patientContext, className }
               <Row
                 key={`recent-${idx}`}
                 active={active === flatIdx}
-                onMouseEnter={() => setActive(flatIdx)}
+                onMouseEnter={() => { /* no-op: hover-driven active swap reshuffled Next-steps and caused flicker */ }}
                 onClick={() => handleSelect(flat[flatIdx])}
                 icon={<History className="h-4 w-4 text-muted-foreground" />}
                 label={r.label}
