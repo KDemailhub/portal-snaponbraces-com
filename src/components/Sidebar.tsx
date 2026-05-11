@@ -384,6 +384,8 @@ export default function Sidebar({ onClose }: SidebarProps) {
               className="flex items-center gap-2 p-2 rounded-md text-sm font-medium transition-colors hover:bg-muted text-destructive w-full text-left mt-2">
               <LogOut className="h-4 w-4" /> Sign Out
             </button>
+              </>
+            )}
           </div>
         </ScrollArea>
       </div>
