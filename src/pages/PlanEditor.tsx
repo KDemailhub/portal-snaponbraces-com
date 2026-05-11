@@ -28,7 +28,6 @@ import { resolveMediaUrl, isTemporaryUrl, ensureMediaKey, getStableStoragePath, 
 import AssetPickerDialog from '@/components/AssetPickerDialog';
 import { SignedImage } from '@/components/SignedImage';
 import { SignedVideo } from '@/components/SignedVideo';
-import { useAssetUrl } from '@/hooks/useAssetUrl';
 import PlanAlignerCTA from '@/components/aligner/PlanAlignerCTA';
 import PlanTrackingChip from '@/components/aligner/PlanTrackingChip';
 import SuggestReferencesButton from '@/components/knowledge/SuggestReferencesButton';
