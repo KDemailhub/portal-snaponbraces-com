@@ -24,7 +24,7 @@ interface SidebarProps {
 }
 
 export default function Sidebar({ onClose }: SidebarProps) {
-  const { isAdmin, isProduction, isCoordinator, isDispatch, isDesigner, isAccounts, isCustomerAgent, isSales, isStaff, isReceptionist, isDentist, isPatient, role } = useRole();
+  const { isAdmin, isProduction, isCoordinator, isDispatch, isDesigner, isAccounts, isCustomerAgent, isSales, isStaff, isReceptionist, isDentist, isPatient, role, loading: roleLoading } = useRole();
   const { user, signOut } = useAuth();
   const { effectiveUserId, isImpersonating } = useEffectiveUser();
   const qc = useQueryClient();
