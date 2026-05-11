@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { formatDate } from '@/lib/utils';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
+import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useRole } from '@/hooks/useRole';
 import { useUserScope } from '@/hooks/useUserScope';
 import { supabase } from '@/integrations/supabase/client';
@@ -66,6 +67,7 @@ type SortOption = 'date_desc' | 'date_asc' | 'name_az' | 'name_za';
 
 export default function GlobalKanban() {
   const { user } = useAuth();
+  const { effectiveUserId } = useEffectiveUser();
   const { isAdmin } = useRole();
   const { can } = usePermissions();
   const { canAccessPatient, loading: scopeLoading } = useUserScope();
