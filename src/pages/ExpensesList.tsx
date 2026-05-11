@@ -122,7 +122,7 @@ export default function ExpensesList() {
       setLoading(false);
     };
     fetchData();
-  }, [user, isAdmin]);
+  }, [user, effectiveUserId, isAdmin]);
 
   // Client search
   useEffect(() => {
