@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
+import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useUserScope } from '@/hooks/useUserScope';
 import { useRole } from '@/hooks/useRole';
 import { supabase } from '@/integrations/supabase/client';
@@ -42,6 +43,7 @@ interface ProfileItem {
 
 export default function Messages() {
   const { user } = useAuth();
+  const { effectiveUserId } = useEffectiveUser();
   const { isAdmin } = useRole();
   const { canAccessPatient, isAdmin: scopeAdmin, loading: scopeLoading } = useUserScope();
   const navigate = useNavigate();
