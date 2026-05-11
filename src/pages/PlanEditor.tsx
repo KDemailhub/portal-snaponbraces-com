@@ -396,6 +396,7 @@ export default function PlanEditor() {
       // Consolidate the "/plan/new" tab into the real plan tab so subsequent
       // edits don't open a duplicate tab — see useOpenTabs.
       if (wasNewPlan && currentPlanId) {
+        try { closeTab('/plan/new'); } catch { /* ignore */ }
         navigate(`/plan/${currentPlanId}`, { replace: true });
       }
 
