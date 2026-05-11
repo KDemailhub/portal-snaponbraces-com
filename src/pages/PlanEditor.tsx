@@ -16,6 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { toast } from 'sonner';
+import { closeTab } from '@/hooks/useOpenTabs';
 import { ArrowLeft, Save, Upload, Eye, Trash2, FileText, Image, Pencil, ChevronDown, ChevronRight, Mic, Video, Plus, MousePointerClick, FlaskConical, Scan, Undo2, BookTemplate, Library, Sparkles, Loader2 } from 'lucide-react';
 import { logAction } from '@/lib/audit';
 import SnaponLogo from '@/components/SnaponLogo';
