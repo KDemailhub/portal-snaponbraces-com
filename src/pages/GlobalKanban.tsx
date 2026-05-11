@@ -120,8 +120,9 @@ export default function GlobalKanban() {
       setPlans(cleanPlans);
 
       // RBAC: filter case requests for non-admin using entity-based scoping
+      const scopeUid = (effectiveUserId || user?.id);
       const scopedCases = isAdmin ? (cases || []) : (cases || []).filter((c: any) => {
-        if (c.user_id === user?.id) return true;
+        if (c.user_id === scopeUid) return true;
         return canAccessPatient({
           id: c.id,
           clinic_name: c.clinic_name || null,
