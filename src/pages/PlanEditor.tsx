@@ -319,9 +319,16 @@ export default function PlanEditor() {
 
   const savePlan = async (): Promise<string | null> => {
     if (!user || !phaseId) return null;
+    // Edit-mode gate: a saved/published plan can only be re-saved while explicitly editing.
+    // This makes the "Edit" button meaningful — view mode is now truly read-only.
+    if (!isEditing && !isNew && planId) {
+      toast.error('Click "Edit" to make changes.');
+      return null;
+    }
     setSaving(true);
     try {
       let currentPlanId = planId;
+      const wasNewPlan = !currentPlanId;
       if (!currentPlanId) {
         const { data, error } = await supabase.from('treatment_plans').insert({ phase_id: phaseId, plan_name: planName, plan_date: planDate || null, notes: notes || null }).select().single();
         if (error) throw error;
@@ -384,6 +391,13 @@ export default function PlanEditor() {
       }
 
       toast.success('Plan saved!');
+
+      // Consolidate the "/plan/new" tab into the real plan tab so subsequent
+      // edits don't open a duplicate tab — see useOpenTabs.
+      if (wasNewPlan && currentPlanId) {
+        navigate(`/plan/${currentPlanId}`, { replace: true });
+      }
+
       return currentPlanId;
     } catch (err: any) {
       toast.error(err.message || 'Failed to save');
