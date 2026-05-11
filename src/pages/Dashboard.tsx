@@ -4,6 +4,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { formatDate } from '@/lib/utils';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
+import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useUserScope } from '@/hooks/useUserScope';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -176,8 +177,8 @@ export default function Dashboard() {
 
     // Fetch activity timeline from audit_logs + notifications (capped to 10)
     const auditQuery = supabase.from('audit_logs').select('id, action, target_name, user_name, created_at, details, user_id').order('created_at', { ascending: false }).limit(10);
-    if (!isAdmin && user) {
-      auditQuery.eq('user_id', user.id);
+    if (!isAdmin && (effectiveUserId || user)) {
+      auditQuery.eq('user_id', effectiveUserId || user!.id);
     }
     const [{ data: auditData }, { data: notifData }] = await Promise.all([
       auditQuery,
