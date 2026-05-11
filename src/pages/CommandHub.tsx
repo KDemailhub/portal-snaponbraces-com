@@ -100,10 +100,14 @@ export default function CommandHub() {
     }
   };
 
-  // Live-search row picked → pin entity (no nav), else fall back to navigate.
+  // Live-search row picked → navigate to the record (primary intent) AND
+  // pin the related patient for fast follow-up actions. Pinning happens as a
+  // side-effect with a toast so the user always sees a result from the click.
   const handlePickEntity = useCallback((p: HubSearchPick) => {
     if (p.type === 'patient') {
       setPinned({ type: 'patient', id: p.id, name: p.label, meta: null });
+      toast.success(`Opening ${p.label}`, { description: 'Pinned to the rail for quick actions.' });
+      navigate(`/patient/${p.id}`);
       return;
     }
     if (p.type === 'aligner' && p.patient_id) {
@@ -113,8 +117,8 @@ export default function CommandHub() {
     }
     if (p.type === 'invoice') { navigate(`/billing/${p.id}`); return; }
     if (p.type === 'case' && p.patient_name) { navigate('/cases'); return; }
-    if (p.patient_id) navigate(`/patients/${p.patient_id}`);
-  }, [navigate]);
+    if (p.patient_id) { navigate(`/patient/${p.patient_id}`); return; }
+  }, [navigate, pushCard]);
 
   const handleRailAction = (action: 'start_aligners' | 'aligner_manage' | 'log_finding' | 'create_invoice') => {
     if (!pinned) return;
