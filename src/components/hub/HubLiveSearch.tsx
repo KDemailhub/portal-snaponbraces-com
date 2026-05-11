@@ -282,7 +282,7 @@ export function HubLiveSearch({ query, open, onPick, patientContext, className }
               <Row
                 key={`recent-${idx}`}
                 active={active === flatIdx}
-                onMouseEnter={() => setActive(flatIdx)}
+                onMouseEnter={() => { /* no-op: hover-driven active swap reshuffled Next-steps and caused flicker */ }}
                 onClick={() => handleSelect(flat[flatIdx])}
                 icon={<History className="h-4 w-4 text-muted-foreground" />}
                 label={r.label}
@@ -302,7 +302,7 @@ export function HubLiveSearch({ query, open, onPick, patientContext, className }
               <Row
                 key={h.entry.id}
                 active={active === flatIdx}
-                onMouseEnter={() => setActive(flatIdx)}
+                onMouseEnter={() => { /* no-op: see recents row */ }}
                 onClick={() => handleSelect(flat[flatIdx])}
                 icon={<CatalogueIcon entry={h.entry} />}
                 label={h.entry.label}
@@ -324,7 +324,8 @@ export function HubLiveSearch({ query, open, onPick, patientContext, className }
                 key={`${p.type}-${p.id}`}
                 active={active === flatIdx}
                 onMouseEnter={() => {
-                  setActive(flatIdx);
+                  /* keep `active` stable on hover to prevent Next-steps reshuffle/flicker.
+                     Prefetch only — keyboard/click still updates `active`. */
                   if (p.type === 'patient' || p.patient_id) prefetchPatient(p.patient_id ?? p.id);
                   else if (p.type === 'invoice') prefetchInvoice(p.id);
                 }}

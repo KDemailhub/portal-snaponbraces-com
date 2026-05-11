@@ -24,7 +24,7 @@ interface SidebarProps {
 }
 
 export default function Sidebar({ onClose }: SidebarProps) {
-  const { isAdmin, isProduction, isCoordinator, isDispatch, isDesigner, isAccounts, isCustomerAgent, isSales, isStaff, isReceptionist, isDentist, isPatient, role } = useRole();
+  const { isAdmin, isProduction, isCoordinator, isDispatch, isDesigner, isAccounts, isCustomerAgent, isSales, isStaff, isReceptionist, isDentist, isPatient, role, loading: roleLoading } = useRole();
   const { user, signOut } = useAuth();
   const { effectiveUserId, isImpersonating } = useEffectiveUser();
   const qc = useQueryClient();
@@ -253,6 +253,16 @@ export default function Sidebar({ onClose }: SidebarProps) {
 
         <ScrollArea className="flex-1">
           <div className="p-3 space-y-1">
+            {/* Avoid flashing a half-populated nav while role / perms bootstrap.
+                Show stable skeleton rows; once role loads, links render in one paint. */}
+            {(roleLoading || permsLoading) && !role ? (
+              <div className="space-y-2 px-2 py-1.5" aria-label="Loading navigation">
+                {Array.from({ length: 8 }).map((_, i) => (
+                  <div key={i} className="h-7 rounded bg-muted/40 animate-pulse" />
+                ))}
+              </div>
+            ) : (
+              <>
             {/* Core Links */}
             {coreLinks.filter(l => l.show).map(renderNavLink)}
 
@@ -334,12 +344,24 @@ export default function Sidebar({ onClose }: SidebarProps) {
                     </button>
                   </div>
 
-                  {/* Projects - label navigates to dashboard grid, icon opens pane */}
+                  {/* Projects - clicking anywhere opens the slide-out pane; small grid icon jumps to dashboard */}
                   <div className="flex items-center justify-between w-full p-2 rounded-md text-sm hover:bg-muted">
-                    <Link to="/dashboard" onClick={onClose} className="flex items-center gap-2 flex-1 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => setProjectsPaneOpen(true)}
+                      className="flex items-center gap-2 flex-1 min-w-0 text-left"
+                    >
                       <FolderOpen className="h-4 w-4 text-muted-foreground" /> Projects
+                    </button>
+                    <Link
+                      to="/dashboard"
+                      onClick={onClose}
+                      title="Open dashboard grid"
+                      className="p-1 rounded hover:bg-muted/70"
+                    >
+                      <LayoutGrid className="h-3.5 w-3.5 text-muted-foreground" />
                     </Link>
-                    <button onClick={(e) => { e.stopPropagation(); setProjectsPaneOpen(true); }}>
+                    <button onClick={(e) => { e.stopPropagation(); setProjectsPaneOpen(true); }} className="ml-1">
                       <Badge variant="outline" className="text-[10px] h-5 cursor-pointer hover:bg-muted">{patients.length}</Badge>
                     </button>
                   </div>
@@ -362,6 +384,8 @@ export default function Sidebar({ onClose }: SidebarProps) {
               className="flex items-center gap-2 p-2 rounded-md text-sm font-medium transition-colors hover:bg-muted text-destructive w-full text-left mt-2">
               <LogOut className="h-4 w-4" /> Sign Out
             </button>
+              </>
+            )}
           </div>
         </ScrollArea>
       </div>

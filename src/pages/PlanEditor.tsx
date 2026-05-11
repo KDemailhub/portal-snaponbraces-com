@@ -16,6 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { toast } from 'sonner';
+import { closeTab } from '@/hooks/useOpenTabs';
 import { ArrowLeft, Save, Upload, Eye, Trash2, FileText, Image, Pencil, ChevronDown, ChevronRight, Mic, Video, Plus, MousePointerClick, FlaskConical, Scan, Undo2, BookTemplate, Library, Sparkles, Loader2 } from 'lucide-react';
 import { logAction } from '@/lib/audit';
 import SnaponLogo from '@/components/SnaponLogo';
@@ -319,9 +320,16 @@ export default function PlanEditor() {
 
   const savePlan = async (): Promise<string | null> => {
     if (!user || !phaseId) return null;
+    // Edit-mode gate: a saved/published plan can only be re-saved while explicitly editing.
+    // This makes the "Edit" button meaningful — view mode is now truly read-only.
+    if (!isEditing && !isNew && planId) {
+      toast.error('Click "Edit" to make changes.');
+      return null;
+    }
     setSaving(true);
     try {
       let currentPlanId = planId;
+      const wasNewPlan = !currentPlanId;
       if (!currentPlanId) {
         const { data, error } = await supabase.from('treatment_plans').insert({ phase_id: phaseId, plan_name: planName, plan_date: planDate || null, notes: notes || null }).select().single();
         if (error) throw error;
@@ -384,6 +392,14 @@ export default function PlanEditor() {
       }
 
       toast.success('Plan saved!');
+
+      // Consolidate the "/plan/new" tab into the real plan tab so subsequent
+      // edits don't open a duplicate tab — see useOpenTabs.
+      if (wasNewPlan && currentPlanId) {
+        try { closeTab('/plan/new'); } catch { /* ignore */ }
+        navigate(`/plan/${currentPlanId}`, { replace: true });
+      }
+
       return currentPlanId;
     } catch (err: any) {
       toast.error(err.message || 'Failed to save');
