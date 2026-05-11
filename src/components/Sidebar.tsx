@@ -253,6 +253,16 @@ export default function Sidebar({ onClose }: SidebarProps) {
 
         <ScrollArea className="flex-1">
           <div className="p-3 space-y-1">
+            {/* Avoid flashing a half-populated nav while role / perms bootstrap.
+                Show stable skeleton rows; once role loads, links render in one paint. */}
+            {(roleLoading || permsLoading) && !role ? (
+              <div className="space-y-2 px-2 py-1.5" aria-label="Loading navigation">
+                {Array.from({ length: 8 }).map((_, i) => (
+                  <div key={i} className="h-7 rounded bg-muted/40 animate-pulse" />
+                ))}
+              </div>
+            ) : (
+              <>
             {/* Core Links */}
             {coreLinks.filter(l => l.show).map(renderNavLink)}
 
