@@ -6,6 +6,8 @@ import { ListSkeleton } from '@/components/ui/list-skeleton';
 
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { useEffectiveUser } from '@/hooks/useEffectiveUser';
+import { useUserScope } from '@/hooks/useUserScope';
 import { useRole } from '@/hooks/useRole';
 import { useNavigate } from 'react-router-dom';
 import Header from '@/components/Header';
