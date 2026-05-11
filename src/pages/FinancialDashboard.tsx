@@ -36,6 +36,8 @@ interface ExpenseSummary {
 
 export default function FinancialDashboard() {
   const { user } = useAuth();
+  const { effectiveUserId } = useEffectiveUser();
+  const { canAccessPatient } = useUserScope();
   const { isAdmin, isAccounts } = useRole();
   const [invoices, setInvoices] = useState<InvoiceSummary[]>([]);
   const [expenses, setExpenses] = useState<ExpenseSummary[]>([]);
@@ -43,19 +45,46 @@ export default function FinancialDashboard() {
   const [tab, setTab] = useState('overview');
 
   useEffect(() => {
+    if (!user) return;
     const fetchData = async () => {
-      const [{ data: invData }, { data: expData }] = await Promise.all([
-        supabase.from('invoices').select('id, patient_name, amount_usd, balance_due, status, due_date, created_at, currency_local, client_details').eq('is_deleted', false).order('created_at', { ascending: false }),
-        supabase.from('expenses').select('id, description, amount, category, is_billable, created_at').eq('is_deleted', false).order('created_at', { ascending: false }),
+      const [{ data: invDataRaw }, { data: expDataRaw }] = await Promise.all([
+        supabase.from('invoices').select('id, patient_id, patient_name, amount_usd, balance_due, status, due_date, created_at, currency_local, client_details, user_id, secondary_user_ids').eq('is_deleted', false).order('created_at', { ascending: false }),
+        supabase.from('expenses').select('id, description, amount, category, is_billable, created_at, user_id, patient_id').eq('is_deleted', false).order('created_at', { ascending: false }),
       ]);
-      setInvoices((invData || []) as unknown as InvoiceSummary[]);
-      setExpenses((expData || []) as unknown as ExpenseSummary[]);
+
+      let invData: any[] = invDataRaw || [];
+      let expData: any[] = expDataRaw || [];
+
+      if (!isAdmin) {
+        const scopeUid = effectiveUserId || user.id;
+        const patientIds = [...new Set([
+          ...invData.map((d: any) => d.patient_id).filter(Boolean),
+          ...expData.map((d: any) => d.patient_id).filter(Boolean),
+        ])];
+        let accessiblePatientIds = new Set<string>();
+        if (patientIds.length > 0) {
+          const { data: patients } = await supabase.from('patients')
+            .select('id, clinic_name, doctor_name, lab_name, company_name, user_id, primary_user_id, secondary_user_id')
+            .in('id', patientIds);
+          accessiblePatientIds = new Set((patients || []).filter(p => canAccessPatient(p)).map(p => p.id));
+        }
+        const ownsRow = (d: any) => {
+          if (d.user_id === scopeUid) return true;
+          const sec = Array.isArray(d.secondary_user_ids) ? d.secondary_user_ids : [];
+          if (sec.includes(scopeUid)) return true;
+          if (d.patient_id && accessiblePatientIds.has(d.patient_id)) return true;
+          return false;
+        };
+        invData = invData.filter(ownsRow);
+        expData = expData.filter(ownsRow);
+      }
+
+      setInvoices(invData as unknown as InvoiceSummary[]);
+      setExpenses(expData as unknown as ExpenseSummary[]);
       setLoading(false);
     };
     fetchData();
-  }, []);
-
-  const now = new Date();
+  }, [user, effectiveUserId, isAdmin, canAccessPatient]);
 
   // Calculations
   const totalRevenue = useMemo(() => invoices.filter(i => i.status !== 'draft').reduce((s, i) => s + i.amount_usd, 0), [invoices]);
