@@ -19,10 +19,8 @@ Triaging every issue you reported into one cohesive batch. Each item has root-ca
    Dedupe tabs by stable key; reuse existing tab if already open for the same plan.
 6. **Edit button is meaningless** — users can attach media/save/publish even when not in edit mode.
    Enforce an explicit `editing` state on PlanEditor: view mode disables attachments toolbar, autosave, and Save/Publish actions; Edit toggles it on; Cancel discards drafts.
-7. **Media not visible in published plan inside the app** (works on public share link) — published view reads attachments via a path that hits RLS denial; share view uses a signed/public resolver.
-   Route in-app published plan media through the same signed-asset resolver (`get-signed-asset`) used by the share view, or grant a read policy keyed to plan visibility.
-8. **Share link sometimes says "sensitive medical content, may be removed, contact administrator"** — share-token policy/`media_visibility` flag is rejecting some assets despite the plan being shared.
-   Audit `share-tokens` + `assets.is_sensitive` interplay; either propagate plan-level share grant to its attachments, or surface a per-asset toggle the owner controls.
+7. **Media not visible in published plan inside the app** ✅ Shipped. PlanEditor + PatientDetail now render plan/asset images via `<SignedImage>` and videos via the new `<SignedVideo>` (both go through `useAssetUrl` → `getAssetUrl` → signed URL from the private `case-files` bucket). Share view continues to use the server-signed resolver.
+8. **Share link "sensitive medical content" banner** — confirmed intentional: `HipaaShareAdvisory` shows a one-time PHI confirmation + persistent footer strip on every shared link. Not a per-asset block. If you want this softened (e.g., dismissible footer, suppress for low-sensitivity plans), call it out as a separate UX change.
 
 ## C. RBAC / impersonation correctness
 

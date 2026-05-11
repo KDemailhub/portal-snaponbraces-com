@@ -12,6 +12,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { useUserScope } from '@/hooks/useUserScope';
 import { supabase } from '@/integrations/supabase/client';
+import { SignedImage } from '@/components/SignedImage';
+import { SignedVideo } from '@/components/SignedVideo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -1202,13 +1204,13 @@ export default function PatientDetail() {
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                       {imgSecs.map((sec) =>
                               <Card key={sec.id} className="p-3 space-y-2">
-                                          {sec.file_url && <img src={sec.file_url} alt={sec.caption || ''} className="w-full rounded-lg object-cover max-h-64" />}
+                                          {sec.file_url && <SignedImage src={sec.file_url} alt={sec.caption || ''} className="w-full rounded-lg object-cover max-h-64" />}
                                           {sec.caption && <p className="text-xs text-muted-foreground">{sec.caption}</p>}
                                         </Card>
                               )}
                                     </div>
                             }
-                                  {vidSecs.map((sec) => <Card key={sec.id} className="p-4 space-y-2"><h4 className="text-sm font-semibold">{sec.caption || 'Video'}</h4>{sec.file_url && <video src={sec.file_url} controls className="w-full rounded-lg" />}</Card>)}
+                                  {vidSecs.map((sec) => <Card key={sec.id} className="p-4 space-y-2"><h4 className="text-sm font-semibold">{sec.caption || 'Video'}</h4>{sec.file_url && <SignedVideo src={sec.file_url} controls className="w-full rounded-lg" />}</Card>)}
                                   {audSecs.map((sec) =>
                             <Card key={sec.id} className="p-4 space-y-2"><h4 className="text-sm font-semibold">{sec.caption || 'Audio'}</h4>{sec.file_url && <audio src={sec.file_url} controls className="w-full" />}
                                       {sec.data_json?.transcription && <div className="p-2 bg-muted/50 rounded text-sm">{sec.data_json.transcription}</div>}
@@ -1249,9 +1251,9 @@ export default function PatientDetail() {
                                       {planFiles.map((sec) =>
                               <Card key={sec.id} className="p-3 space-y-2">
                                           {sec.section_type === 'image' && sec.file_url ?
-                                <img src={sec.file_url} alt={sec.caption || ''} className="w-full rounded-lg object-cover h-40" /> :
-                                sec.section_type === 'video' && sec.file_url ?
-                                <video src={sec.file_url} controls className="w-full rounded-lg h-40 object-cover" /> :
+                                 <SignedImage src={sec.file_url} alt={sec.caption || ''} className="w-full rounded-lg object-cover h-40" /> :
+                                 sec.section_type === 'video' && sec.file_url ?
+                                 <SignedVideo src={sec.file_url} controls className="w-full rounded-lg h-40 object-cover" /> :
 
                                 <div className="h-40 rounded-lg bg-muted/50 flex items-center justify-center">
                                               <FileText className="w-8 h-8 text-muted-foreground" />
@@ -1364,10 +1366,10 @@ export default function PatientDetail() {
                 {assets.filter((a) => isAdmin || a.is_viewable).map((asset) =>
               <Card key={asset.id} className="p-3 space-y-2">
                     {asset.file_type.startsWith('image') ?
-                <img src={asset.file_url} alt={asset.original_name || ''} className="w-full rounded-lg object-cover h-40 cursor-pointer hover:opacity-80 transition-opacity"
+                <SignedImage src={asset.file_url} alt={asset.original_name || ''} className="w-full rounded-lg object-cover h-40 cursor-pointer hover:opacity-80 transition-opacity"
                 onClick={() => setAssetPreviewFile({ name: asset.original_name || asset.category, url: asset.file_url, type: asset.file_type, size: 0 })} /> :
                 asset.file_type.startsWith('video') ?
-                <video src={asset.file_url} controls className="w-full rounded-lg h-40 object-cover" /> :
+                <SignedVideo src={asset.file_url} controls className="w-full rounded-lg h-40 object-cover" /> :
                 asset.file_type === 'application/pdf' ?
                 <iframe src={asset.file_url} className="w-full rounded-lg h-40" title={asset.original_name || 'PDF'} /> :
 

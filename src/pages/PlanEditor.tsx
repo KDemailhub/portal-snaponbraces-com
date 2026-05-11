@@ -26,6 +26,8 @@ import ToothMovementChart from '@/components/ToothMovementChart';
 import AudioRecorder from '@/components/AudioRecorder';
 import { resolveMediaUrl, isTemporaryUrl, ensureMediaKey, getStableStoragePath, syncMediaToAssets, softDeleteRemovedMedia } from '@/lib/media-utils';
 import AssetPickerDialog from '@/components/AssetPickerDialog';
+import { SignedImage } from '@/components/SignedImage';
+import { SignedVideo } from '@/components/SignedVideo';
 import PlanAlignerCTA from '@/components/aligner/PlanAlignerCTA';
 import PlanTrackingChip from '@/components/aligner/PlanTrackingChip';
 import SuggestReferencesButton from '@/components/knowledge/SuggestReferencesButton';
@@ -1540,7 +1542,7 @@ export default function PlanEditor() {
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                     {imageSections.map((img, i) => (
                       <div key={i} className="relative group">
-                        {img.file_url && <img src={img.file_url} alt={img.caption} className="w-full rounded-lg border border-border object-cover aspect-square" />}
+                        {img.file_url && <SignedImage src={img.file_url} alt={img.caption || ''} className="w-full rounded-lg border border-border object-cover aspect-square" />}
                         <Button variant="destructive" size="icon" className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => removeSection('image', i)}><Trash2 className="w-3 h-3" /></Button>
                         <Input value={img.caption} onChange={e => updateSectionCaption('image', i, e.target.value)} placeholder="Caption" className="text-xs h-7 mt-1" />
                       </div>
@@ -1599,7 +1601,7 @@ export default function PlanEditor() {
                       )}
                       <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('video', i)}><Trash2 className="w-3 h-3" /></Button>
                     </div>
-                    {v.file_url && <video src={v.file_url} controls className="w-full rounded-lg border border-border" />}
+                    {v.file_url && <SignedVideo src={v.file_url} controls className="w-full rounded-lg border border-border" />}
                   </div>
                 ))}
                 {videoSections.length === 0 && (
