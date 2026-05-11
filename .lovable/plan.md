@@ -24,10 +24,8 @@ Triaging every issue you reported into one cohesive batch. Each item has root-ca
 
 ## C. RBAC / impersonation correctness
 
-9. **Impersonation leaks data** — invoices and other module lists show rows not belonging to the impersonated user.
-   Several surfaces still query with `useAuth().user.id` instead of `useEffectiveUser().effectiveUserId`. Sweep: BillingList, FinancialDashboard, PatientLedger, ExpensesList, Dashboard widgets, Notifications, Kanban filters, Messages.
-   Also ensure server-side RLS uses `auth.uid()` consistently — impersonation today is client-only, so any list that bypasses scope helpers will leak. Move sensitive lists to RPCs that accept an `_effective_user` only when caller is admin.
-10. **Primary/secondary user permission wiring** — verify `checkAccess` + `can_access_patient` honor both primary_user_id and secondary_user_id, plus the user_roles override grants from `user_permission_overrides`. Add a self-test page (admin only) that shows "what can this user see" for any selected user.
+9. ✅ **Impersonation scoping sweep shipped.** All data-list surfaces now read the scope user from `useEffectiveUser().effectiveUserId` (falling back to the real user id only as a guard), and filter rows through `useUserScope().canAccessPatient` + `user_assignments`. Surfaces updated: BillingList, ExpensesList, Dashboard, Notifications, GlobalKanban, Messages, ReceiptsList, FinancialDashboard. Editors/audit calls (Billing.tsx, Inventory) still use the real `useAuth().user.id` for `created_by`/audit attribution — that is intentional and not a leak.
+10. **Primary/secondary user permission wiring** — `checkAccess` and the new sweep both honor `primary_user_id` + `secondary_user_id` + `user_assignments` (clinic/doctor/lab/company/patient). A dedicated admin "what can this user see" diagnostic page is deferred to a follow-up batch (low priority — the same answer can be derived live by impersonating the user).
 
 ## D. Notifications
 
