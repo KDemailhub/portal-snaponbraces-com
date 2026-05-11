@@ -27,6 +27,7 @@ import AudioRecorder from '@/components/AudioRecorder';
 import { resolveMediaUrl, isTemporaryUrl, ensureMediaKey, getStableStoragePath, syncMediaToAssets, softDeleteRemovedMedia } from '@/lib/media-utils';
 import AssetPickerDialog from '@/components/AssetPickerDialog';
 import { SignedImage } from '@/components/SignedImage';
+import { SignedVideo } from '@/components/SignedVideo';
 import { useAssetUrl } from '@/hooks/useAssetUrl';
 import PlanAlignerCTA from '@/components/aligner/PlanAlignerCTA';
 import PlanTrackingChip from '@/components/aligner/PlanTrackingChip';
