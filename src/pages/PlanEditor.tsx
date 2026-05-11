@@ -1602,7 +1602,7 @@ export default function PlanEditor() {
                       )}
                       <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('video', i)}><Trash2 className="w-3 h-3" /></Button>
                     </div>
-                    {v.file_url && <video src={v.file_url} controls className="w-full rounded-lg border border-border" />}
+                    {v.file_url && <SignedVideo src={v.file_url} controls className="w-full rounded-lg border border-border" />}
                   </div>
                 ))}
                 {videoSections.length === 0 && (
