@@ -86,6 +86,8 @@ export default function FinancialDashboard() {
     fetchData();
   }, [user, effectiveUserId, isAdmin, canAccessPatient]);
 
+  const now = new Date();
+
   // Calculations
   const totalRevenue = useMemo(() => invoices.filter(i => i.status !== 'draft').reduce((s, i) => s + i.amount_usd, 0), [invoices]);
   const totalReceivables = useMemo(() => invoices.filter(i => (i.balance_due || 0) > 0 && i.status !== 'draft').reduce((s, i) => s + (i.balance_due || 0), 0), [invoices]);
