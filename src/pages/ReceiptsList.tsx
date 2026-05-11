@@ -6,6 +6,8 @@ import { ListSkeleton } from '@/components/ui/list-skeleton';
 
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { useEffectiveUser } from '@/hooks/useEffectiveUser';
+import { useUserScope } from '@/hooks/useUserScope';
 import { useRole } from '@/hooks/useRole';
 import { useNavigate } from 'react-router-dom';
 import Header from '@/components/Header';
@@ -34,6 +36,8 @@ interface ReceiptRow {
 
 export default function ReceiptsList() {
   const { user } = useAuth();
+  const { effectiveUserId } = useEffectiveUser();
+  const { canAccessPatient } = useUserScope();
   const { isAdmin } = useRole();
   const navigate = useNavigate();
   const { openPreview } = useRelationalNav();
@@ -63,14 +67,24 @@ export default function ReceiptsList() {
         } as ReceiptRow;
       });
 
-      // RBAC: non-admin only sees receipts from their invoices or secondary user invoices
+      // RBAC: non-admin only sees receipts tied to invoices/patients they can access
       if (!isAdmin) {
-        const myInvoiceIds = new Set((invoices || []).filter(i => {
-          if ((i as any).user_id === user.id) return true;
-          const secIds = Array.isArray((i as any).secondary_user_ids) ? (i as any).secondary_user_ids : [];
-          if (secIds.includes(user.id)) return true;
+        const scopeUid = effectiveUserId || user.id;
+        const patientIds = [...new Set((invoices || []).map((i: any) => i.patient_id).filter(Boolean))];
+        let accessiblePatientIds = new Set<string>();
+        if (patientIds.length > 0) {
+          const { data: patients } = await supabase.from('patients')
+            .select('id, clinic_name, doctor_name, lab_name, company_name, user_id, primary_user_id, secondary_user_id')
+            .in('id', patientIds);
+          accessiblePatientIds = new Set((patients || []).filter(p => canAccessPatient(p)).map(p => p.id));
+        }
+        const myInvoiceIds = new Set((invoices || []).filter((i: any) => {
+          if (i.user_id === scopeUid) return true;
+          const secIds = Array.isArray(i.secondary_user_ids) ? i.secondary_user_ids : [];
+          if (secIds.includes(scopeUid)) return true;
+          if (i.patient_id && accessiblePatientIds.has(i.patient_id)) return true;
           return false;
-        }).map(i => i.id));
+        }).map((i: any) => i.id));
         rows = rows.filter(r => myInvoiceIds.has(r.invoice_id));
       }
 
@@ -78,7 +92,7 @@ export default function ReceiptsList() {
       setLoading(false);
     };
     fetch();
-  }, [user, isAdmin]);
+  }, [user, effectiveUserId, isAdmin, canAccessPatient]);
 
   const filtered = receipts.filter(r => {
     if (search && !(r.patient_name || '').toLowerCase().includes(search.toLowerCase()) && !(r.invoice_number || '').toLowerCase().includes(search.toLowerCase()) && !(r.reference_number || '').toLowerCase().includes(search.toLowerCase())) return false;
