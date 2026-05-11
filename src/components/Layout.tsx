@@ -4,6 +4,7 @@ import Sidebar from '@/components/Sidebar';
 import BottomNav from '@/components/BottomNav';
 import ModuleAccentStrip from '@/components/ModuleAccentStrip';
 import TabBar from '@/components/TabBar';
+import RecentlyViewedStrip from '@/components/RecentlyViewedStrip';
 import { useAuth } from '@/hooks/useAuth';
 
 // Heavy chrome: lazy-mount on first interaction.
@@ -22,6 +23,9 @@ export default function Layout() {
 
       <main className="flex-1 overflow-auto w-full relative pb-[calc(7rem+var(--tabbar-h,0px))] md:pb-[calc(3rem+var(--tabbar-h,0px))]">
         <ModuleAccentStrip />
+        {/* Recents pill row scrolls inline with content (was previously a top-level
+            sibling that floated above all pages and overlapped CommandHub shortcuts). */}
+        <RecentlyViewedStrip />
         <Outlet />
       </main>
       <TabBar />
