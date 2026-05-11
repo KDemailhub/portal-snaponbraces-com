@@ -64,7 +64,7 @@ interface PlanRow {
 
 export default function Dashboard() {
   const { user, signOut } = useAuth();
-  const { effectiveUserId } = (require('@/hooks/useEffectiveUser') as typeof import('@/hooks/useEffectiveUser')).useEffectiveUser();
+  const { effectiveUserId } = useEffectiveUser();
   const { canAccessPatient, isAdmin, loading: scopeLoading } = useUserScope();
   const navigate = useNavigate();
   const [patients, setPatients] = useState<PatientRow[]>([]);
