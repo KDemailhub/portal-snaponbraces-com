@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
+import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { supabase } from '@/integrations/supabase/client';
 import Header from '@/components/Header';
 import BackButton from '@/components/BackButton';
@@ -50,24 +51,27 @@ const typeIcon = (title: string) => {
 
 export default function Notifications() {
   const { user } = useAuth();
+  const { effectiveUserId } = useEffectiveUser();
   const navigate = useNavigate();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('all');
 
   useEffect(() => {
-    if (!user) return;
-    supabase.from('notifications').select('*').eq('user_id', user.id)
+    const uid = effectiveUserId;
+    if (!uid) return;
+    supabase.from('notifications').select('*').eq('user_id', uid)
       .order('created_at', { ascending: false }).limit(100)
       .then(({ data }) => {
         setNotifications((data || []) as Notification[]);
         setLoading(false);
       });
-  }, [user]);
+  }, [effectiveUserId]);
 
   const markAllRead = async () => {
-    if (!user) return;
-    await supabase.from('notifications').update({ is_read: true }).eq('user_id', user.id).eq('is_read', false);
+    const uid = effectiveUserId;
+    if (!uid) return;
+    await supabase.from('notifications').update({ is_read: true }).eq('user_id', uid).eq('is_read', false);
     setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
     toast.success('All marked as read');
   };
