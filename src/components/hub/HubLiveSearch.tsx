@@ -324,7 +324,8 @@ export function HubLiveSearch({ query, open, onPick, patientContext, className }
                 key={`${p.type}-${p.id}`}
                 active={active === flatIdx}
                 onMouseEnter={() => {
-                  setActive(flatIdx);
+                  /* keep `active` stable on hover to prevent Next-steps reshuffle/flicker.
+                     Prefetch only — keyboard/click still updates `active`. */
                   if (p.type === 'patient' || p.patient_id) prefetchPatient(p.patient_id ?? p.id);
                   else if (p.type === 'invoice') prefetchInvoice(p.id);
                 }}
