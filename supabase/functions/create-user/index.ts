@@ -130,6 +130,38 @@ Deno.serve(async (req) => {
       await adminClient.from("user_assignments").insert(rows);
     }
 
+    // Notify the new user (welcome) + admins (role assigned)
+    try {
+      await adminClient.functions.invoke('send-transactional-email', {
+        body: {
+          templateName: 'welcome-user',
+          recipientEmail: email,
+          idempotencyKey: `welcome-${userId}`,
+          templateData: { display_name: display_name || email, email },
+        },
+      });
+      // In-app notification to new user
+      await adminClient.from('notifications').insert({
+        user_id: userId,
+        title: 'Welcome to Snapon Braces Portal',
+        body: `Your account was created with role: ${effectiveRole}. Sign in to get started.`,
+        link: '/',
+        is_read: false,
+      });
+      // In-app notification to all admins
+      const { data: admins } = await adminClient.from('user_roles').select('user_id').eq('role', 'admin');
+      for (const a of (admins || [])) {
+        if (a.user_id === userId) continue;
+        await adminClient.from('notifications').insert({
+          user_id: a.user_id,
+          title: 'New user created',
+          body: `${display_name || email} was added as ${effectiveRole}.`,
+          link: '/admin/team',
+          is_read: false,
+        });
+      }
+    } catch (_e) { /* notifications are best-effort */ }
+
     return new Response(
       JSON.stringify({ success: true, user_id: userId, role: effectiveRole }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }

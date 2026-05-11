@@ -6,6 +6,7 @@ import { ListSkeleton } from '@/components/ui/list-skeleton';
 
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useRole } from '@/hooks/useRole';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Header from '@/components/Header';
@@ -55,6 +56,7 @@ const CATEGORIES = ['general', 'material', 'shipping', 'outsource', 'equipment',
 
 export default function ExpensesList() {
   const { user } = useAuth();
+  const { effectiveUserId } = useEffectiveUser();
   const { isAdmin } = useRole();
   const navigate = useNavigate();
   const { openPreview } = useRelationalNav();
@@ -99,10 +101,11 @@ export default function ExpensesList() {
       let rows = (data || []) as unknown as ExpenseRow[];
 
       if (!isAdmin) {
+        const scopeUserId = effectiveUserId || user.id;
         // Non-admin: own expenses + visible-to-client expenses assigned to them
-        rows = rows.filter(r => 
-          r.user_id === user.id || 
-          (r.assigned_user_id === user.id && r.visible_to_client)
+        rows = rows.filter(r =>
+          r.user_id === scopeUserId ||
+          (r.assigned_user_id === scopeUserId && r.visible_to_client)
         );
       }
 
@@ -119,7 +122,7 @@ export default function ExpensesList() {
       setLoading(false);
     };
     fetchData();
-  }, [user, isAdmin]);
+  }, [user, effectiveUserId, isAdmin]);
 
   // Client search
   useEffect(() => {

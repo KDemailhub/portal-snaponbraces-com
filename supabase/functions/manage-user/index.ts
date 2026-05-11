@@ -135,6 +135,39 @@ Deno.serve(async (req) => {
             headers: { ...corsHeaders, "Content-Type": "application/json" },
           });
         }
+        // Notify user + admins of the role change (best-effort)
+        try {
+          const { data: target } = await adminClient.from('profiles').select('display_name, email').eq('user_id', user_id).maybeSingle();
+          await adminClient.from('notifications').insert({
+            user_id,
+            title: 'Your role was updated',
+            body: `Your role has been changed to ${new_role}.`,
+            link: '/',
+            is_read: false,
+          });
+          if (target?.email) {
+            await adminClient.functions.invoke('send-transactional-email', {
+              body: {
+                templateName: 'welcome-user',
+                recipientEmail: target.email,
+                idempotencyKey: `role-${user_id}-${new_role}-${Date.now()}`,
+                templateData: { display_name: target.display_name || target.email, email: target.email },
+              },
+            });
+          }
+          const { data: admins } = await adminClient.from('user_roles').select('user_id').eq('role', 'admin');
+          for (const a of (admins || [])) {
+            if (a.user_id === user_id) continue;
+            await adminClient.from('notifications').insert({
+              user_id: a.user_id,
+              title: 'User role changed',
+              body: `${target?.display_name || target?.email || user_id} is now ${new_role}.`,
+              link: '/admin/team',
+              is_read: false,
+            });
+          }
+        } catch (_e) { /* best-effort */ }
+
         return new Response(JSON.stringify({ success: true, role: new_role }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });

@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { useAuth } from './useAuth';
+import { useEffectiveUser } from './useEffectiveUser';
 import { useAuthBootstrap } from './useAuthBootstrap';
 import { checkAccess, UserAssignment } from '@/lib/access-control';
 
@@ -8,7 +8,7 @@ import { checkAccess, UserAssignment } from '@/lib/access-control';
  * Zero network requests — derived purely from the cached assignments list.
  */
 export function useUserScope() {
-  const { user } = useAuth();
+  const { effectiveUserId } = useEffectiveUser();
   const { role, assignments, loading } = useAuthBootstrap();
   const isAdmin = role === 'admin';
 
@@ -88,9 +88,9 @@ export function useUserScope() {
       user_id?: string;
     }): boolean => {
       if (isAdmin) return true;
-      return checkAccess(patient, activeAssignments, user?.id);
+      return checkAccess(patient, activeAssignments, effectiveUserId ?? undefined);
     },
-    [isAdmin, activeAssignments, user]
+    [isAdmin, activeAssignments, effectiveUserId]
   );
 
   return {

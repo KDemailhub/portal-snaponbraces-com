@@ -7,6 +7,7 @@ import { ListSkeleton } from '@/components/ui/list-skeleton';
 import { toast } from 'sonner';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
+import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useRole } from '@/hooks/useRole';
 import { useUserScope } from '@/hooks/useUserScope';
 import { supabase } from '@/integrations/supabase/client';
@@ -47,6 +48,7 @@ interface InvoiceRow {
 
 export default function BillingList() {
   const { user } = useAuth();
+  const { effectiveUserId } = useEffectiveUser();
   const { isAdmin } = useRole();
   const { canAccessPatient } = useUserScope();
   const navigate = useNavigate();
@@ -125,9 +127,10 @@ export default function BillingList() {
       });
 
       if (!isAdmin) {
+        const scopeUserId = effectiveUserId || user.id;
         const { data: myAssignments } = await supabase.from('user_assignments')
           .select('assignment_type, assignment_value')
-          .eq('user_id', user.id);
+          .eq('user_id', scopeUserId);
         const myEntityValues = new Set((myAssignments || []).map(a => a.assignment_value));
 
         const uniqueIds = [...new Set(rows.filter((r: any) => r.patient_id).map((r: any) => r.patient_id))];
@@ -140,10 +143,10 @@ export default function BillingList() {
         }
         rows = rows.filter((r: any) => {
           if (r.status === 'draft') return false;
-          if (r.user_id === user.id) return true;
+          if (r.user_id === scopeUserId) return true;
           if (r.patient_id && accessibleIds.has(r.patient_id)) return true;
           const secIds = Array.isArray(r.secondary_user_ids) ? r.secondary_user_ids : [];
-          if (secIds.includes(user.id)) return true;
+          if (secIds.includes(scopeUserId)) return true;
           if (r.client_entity_name && myEntityValues.has(r.client_entity_name)) return true;
           return false;
         });
@@ -153,7 +156,7 @@ export default function BillingList() {
       setLoading(false);
     };
     fetchData();
-  }, [user, isAdmin, canAccessPatient]);
+  }, [user, effectiveUserId, isAdmin, canAccessPatient]);
 
   const kpis = useMemo(() => {
     const now = new Date();
