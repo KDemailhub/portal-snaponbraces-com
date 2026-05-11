@@ -334,12 +334,24 @@ export default function Sidebar({ onClose }: SidebarProps) {
                     </button>
                   </div>
 
-                  {/* Projects - label navigates to dashboard grid, icon opens pane */}
+                  {/* Projects - clicking anywhere opens the slide-out pane; small grid icon jumps to dashboard */}
                   <div className="flex items-center justify-between w-full p-2 rounded-md text-sm hover:bg-muted">
-                    <Link to="/dashboard" onClick={onClose} className="flex items-center gap-2 flex-1 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => setProjectsPaneOpen(true)}
+                      className="flex items-center gap-2 flex-1 min-w-0 text-left"
+                    >
                       <FolderOpen className="h-4 w-4 text-muted-foreground" /> Projects
+                    </button>
+                    <Link
+                      to="/dashboard"
+                      onClick={onClose}
+                      title="Open dashboard grid"
+                      className="p-1 rounded hover:bg-muted/70"
+                    >
+                      <LayoutGrid className="h-3.5 w-3.5 text-muted-foreground" />
                     </Link>
-                    <button onClick={(e) => { e.stopPropagation(); setProjectsPaneOpen(true); }}>
+                    <button onClick={(e) => { e.stopPropagation(); setProjectsPaneOpen(true); }} className="ml-1">
                       <Badge variant="outline" className="text-[10px] h-5 cursor-pointer hover:bg-muted">{patients.length}</Badge>
                     </button>
                   </div>
