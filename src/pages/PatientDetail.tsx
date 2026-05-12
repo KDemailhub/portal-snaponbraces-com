@@ -38,7 +38,7 @@ import { sanitizeSvg } from '@/lib/sanitize';
 import {
   ArrowLeft, Plus,
   Edit, Trash2, Copy, Share2, Save, FileText, MessageSquare, Users,
-  CreditCard, History, ImageIcon, Download, ExternalLink, Clock,
+  CreditCard, DollarSign, History, ImageIcon, Download, ExternalLink, Clock,
   Briefcase, Receipt, Paperclip, CalendarDays, CheckCircle, XCircle, Factory,
   HeartPulse, Stethoscope, ClipboardList, Syringe, Activity, ChevronDown } from
 'lucide-react';
