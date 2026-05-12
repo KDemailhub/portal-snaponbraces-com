@@ -1,97 +1,45 @@
-## Goal
+# Tighten plan workbench: one Edit, one tab, confirm companion link
 
-Make USD the application-wide base currency. Allow invoices, expenses, payments, and presets to be entered in any currency (INR, EUR, GBP, AED, …) with a **manually entered exchange rate that is frozen on save**. Past records never mutate when FX changes later. KPIs and roll-ups always display in USD; per-row shows the local amount with its native symbol.
+## 1. Why two Edit buttons today
+`src/pages/PlanEditor.tsx` currently renders Edit twice in view mode:
+- **Header bar** (line 1038–1041) — small "Edit" pill on the right of the title.
+- **Status banner** (line 1076–1086) — "This plan is in *published* mode. Click **Edit** to make changes." with its own Edit button.
 
-## Problems today
+Both call the same `setIsEditing(true)`. Two buttons is leftover from when the banner was the only entry point. Image-46 shows them stacked.
 
-- `formatINR` is used everywhere → invoice grand total in USD but list views render `₹` for the same number.
-- Expenses default to INR; KPIs hard-code INR.
-- No `amount_base` snapshot — `amount_usd` column is misnamed but actually stores whatever currency was typed, then re-rendered as INR by the list.
-- No global "base currency" setting; no FX rate table; no per-record frozen rate on receipts/payments.
-- Service/preset prices have no currency context.
+**Fix:** keep the **header Edit** as the single action. Convert the banner into a passive read-only notice (no button), e.g.:
+> "Read-only — this plan is *published*. Use **Edit** above to make changes."
+Same treatment for `draft`/`approved` states.
 
-## Solution
+Result: one Edit button in view mode; in edit mode the header already shows Save / Discard / Publish (no banner).
 
-### 1. Single source of truth for money
+## 2. Why a new tab opens on Edit
+`useOpenTabs.routeId()` already collapses `/plan/:planId` onto `plan:<id>`, so re-opening the *same* plan never duplicates. The duplicate the user is seeing is **plan tab vs patient tab** — the workbench shows the plan inline under `/patient/:id`, but clicking Edit navigates to `/plan/:planId`, which is a *different* resource id and therefore a new tab (image-47 bottom strip: `MUGULUSI…`, `Anisa Omary · Orthodon…`, `Anisa Omary`).
 
-New helper `src/lib/money.ts`:
-- `BASE_CURRENCY` from app settings (default `'USD'`).
-- `CURRENCIES` registry: `{ code, symbol, locale, decimals }`.
-- `formatMoney(amount, currency?)` — uses `Intl.NumberFormat`. Replaces every `formatINR` call.
-- `formatBase(amount)` — convenience for KPIs.
-- `convertToBase(amount, fxRate)` and `convertFromBase(amount, fxRate)`.
+**Fix (no business-logic change, presentation only):**
+- In `PlanEditor.tsx`, when the route is reached from a patient context (we already know `patient_id` from the loaded plan), **skip `upsertTab` for `/plan/:id`** and instead update the existing `patient:<id>` tab's route to `/patient/<patient_id>?tab=workbench&plan=<planId>&edit=1`.
+- In `PatientDetail.tsx` workbench, read `?edit=1&plan=…` and mount the inline `PlanEditor` with `isEditing=true`. The "Edit" pill inside the inline plan card already routes via `navigate`, so swapping the target keeps everything within the patient tab.
+- Net effect: one tab per project (patient), Edit toggles the inline editor in place, no extra plan tab spawned. Direct visits to `/plan/:planId` (e.g. notification deep links) continue to open their own tab as today.
 
-Deprecate `formatINR` (keep as alias that warns in dev) and migrate all 5 consumers.
+Files touched:
+- `src/pages/PlanEditor.tsx` — remove banner Edit button; gate `upsertTab('/plan/:id')` when opened from patient workbench.
+- `src/pages/PatientDetail.tsx` — honour `?plan=&edit=1` in the workbench tab.
+- (Optional) `src/components/clinical/PlanCard.tsx` (or wherever the inline Edit lives) — flip to local edit toggle instead of `navigate('/plan/:id')`.
 
-### 2. Frozen FX snapshot per record
+## 3. Companion-link status
+The Patient Portal (companion link) restructure **is done**:
+- 4-pill mobile row: **Today · Aligners · Care · Billing** plus a **More** dropdown for Consents / Receipts / Notes (`src/pages/PatientPortal.tsx` lines 305–383).
+- "Today" landing now leads with the **aligner due mini-tracker** above the journey timeline.
+- New RBAC keys (`aligner.manage.self`, `appointments.create.self_book`, `assets.create.progress_photo`, `clinical.edit.sign_consent`, …) are seeded for the `patient` role and overridable per role/user from Admin → Permissions.
 
-Every monetary record stores three fields, written once at save and never recomputed:
+If the user is not seeing changes, they are likely on `/patient/:id` (staff workbench) instead of `/portal/:patientId` (companion link). The plan adds a one-liner verification step:
+- Open the share link from PatientDetail → "Copy Patient companion link" and confirm the new pill row + Aligners-on-Today render at mobile widths.
 
-```text
-amount_local   numeric   // what user typed
-currency_local text      // e.g. "INR"
-fx_rate        numeric   // 1 unit local = fx_rate × base   (USD)
-amount_base    numeric   // amount_local × fx_rate, snapshot
-```
+No further work pending on the companion link itself; the appointment-request → staff notification trigger from the previous plan is the only remaining item, and is **out of scope** for this turn (it's a backend/notification change, not the UI dedup the user asked about). I'll surface it separately if you want it bundled.
 
-When `currency_local === BASE_CURRENCY`, `fx_rate = 1` and `amount_base = amount_local`.
-
-Roll-ups, KPIs, ledgers, financial dashboard → sum `amount_base` only.
-Row displays → `formatMoney(amount_local, currency_local)`, with optional `≈ $X` muted suffix when not base.
-
-### 3. Schema migration
-
-- `invoices`: add `amount_local`, `currency_local`, `fx_rate`, `amount_base`. Backfill existing rows: `currency_local = 'INR'`, `fx_rate = 0.012`, `amount_base = amount_usd × 0.012` (or keep old `amount_usd` value as base — see Open question A). Keep old columns for compatibility; new code reads new columns.
-- `expenses`: same four columns. Backfill `currency_local = 'INR'`, `fx_rate = 0.012`.
-- `invoice_payments` (receipts): same four columns + `parent_invoice_currency` snapshot for display consistency.
-- `presets` / service prices: add `currency` (default `'USD'`) so the small "$150" badge in the dropdown shows the right symbol.
-- New table `app_settings (key text pk, value jsonb)` storing `{ base_currency: 'USD', default_fx: { INR: 0.012, EUR: 1.08, ... } }`. Single-row read on app boot, cached in a context.
-
-A trigger on insert/update enforces: if `currency_local = base_currency`, force `fx_rate = 1`; always recompute `amount_base = amount_local * fx_rate` server-side so client cannot drift.
-
-### 4. UI changes
-
-- **InvoiceEditor (`Billing.tsx`)**: currency selector defaults to USD. When user picks a non-base currency, show "Exchange rate (1 X = ? USD)" input with the saved default pre-filled but editable. Once saved, the editor opens read-only with that frozen rate; changing the rate creates an "Adjust FX" audit entry rather than silently mutating the base amount.
-- **InvoiceList / KPIs (`BillingList.tsx`, `FinancialDashboard.tsx`, `ReceiptsList.tsx`)**: KPI tiles use `formatMoney(sum(amount_base), 'USD')`. Per-row shows local amount + `≈ $X USD` muted when different.
-- **ExpensesList**: same pattern. Default entry currency = `'USD'` (configurable). Existing INR-default state moves to settings, not hard-coded.
-- **Service/preset dropdowns** (the "small number next to service name" issue): `${preset.currency_symbol}${unit_price}` instead of bare number.
-- **Settings → Billing**: new card "Currencies" — base currency (locked to USD by default), table of supported currencies with default FX rate users can edit. New rates apply to *future* records only.
-
-### 5. Receipts / payments
-
-- Receipt inherits `currency_local` and `fx_rate` from its invoice automatically — user cannot change FX on a receipt (prevents drift between invoice and receipt totals). Stored `amount_base = amount_local * invoice.fx_rate`.
-- Credit balance computed in invoice's local currency for display, in base for ledger.
-
-### 6. Migration of consumers
-
-Replace `formatINR(x)` → `formatMoney(x, row.currency_local || 'USD')` in:
-- `src/pages/BillingList.tsx` (lines 241, 252, 263, 388, 390, 391, 423, 425, 461, 468–470)
-- `src/pages/ReceiptsList.tsx`
-- `src/pages/FinancialDashboard.tsx`
-- `src/pages/ExpensesList.tsx` (totals tile + row)
-
-KPIs always pass `'USD'`. Row-level passes the row's own currency.
-
-### 7. Safety guarantees
-
-- `fx_rate` and `amount_base` set in a `BEFORE INSERT/UPDATE` trigger so client bugs cannot mutate historical totals.
-- Updating `app_settings.default_fx` does **not** touch any row — defaults are only read when creating new records.
-- An "FX changed" badge on edit shows old vs new rate so users see the impact before confirming.
-
-## Files touched
-
-- New: `src/lib/money.ts`, `src/contexts/CurrencyContext.tsx`, `src/components/settings/CurrencySettings.tsx`
-- Migration: 1 SQL file (columns, backfill, trigger, `app_settings` table + RLS)
-- Edited: `Billing.tsx`, `BillingList.tsx`, `ExpensesList.tsx`, `ReceiptsList.tsx`, `FinancialDashboard.tsx`, `Settings.tsx`, `lib/format.ts` (deprecation alias)
-
-## Open questions
-
-**A. Existing data interpretation.** The `amount_usd` column currently holds whatever the user typed (often INR labelled with `$`). For backfill, should we treat existing values as:
-  1. INR (multiply by ~0.012 to get USD base), or
-  2. Already-USD (just copy into `amount_base`, set `currency_local='USD'`, `fx_rate=1`)?
-
-  Option 2 is safest (no silent re-valuation of past invoices) and matches what the editor was actually saving. Recommend Option 2 unless you confirm otherwise.
-
-**B. FX precision.** Store `fx_rate` as `numeric(18,8)` (8 decimals). OK?
-
-**C. Per-line vs per-invoice FX.** Single FX per invoice (simpler, matches your "fixed conversion factor" wording). Confirm — this means line-item rates stay in the invoice's local currency.
+## Verification
+- Open a published plan from the patient workbench → expect **one** Edit button.
+- Click Edit → bottom tab strip count stays the same; URL updates within the patient tab.
+- Reload `/patient/:id?tab=workbench&plan=…&edit=1` → editor opens directly in edit mode.
+- Open `/plan/:planId` directly (deep link) → still spawns its own tab (unchanged).
+- Visit `/portal/:patientId` on a phone width → 4-pill row + Today shows aligner card.
