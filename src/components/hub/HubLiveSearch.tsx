@@ -96,8 +96,11 @@ export function HubLiveSearch({ query, open, onPick, patientContext, className }
     return matchCatalogue(query, 6);
   }, [query, pendingEntry]);
 
-  /* -------- Recents (when query empty) -------- */
-  const recents = useMemo(() => (query.trim().length === 0 && !pendingEntry ? getRecents().slice(0, 6) : []), [query, pendingEntry, open]);
+  /* -------- Recents intentionally disabled inline: the global RecentlyViewedStrip
+   *           already surfaces recents at the top of every page. Showing them
+   *           again inside the dropdown caused duplication and (for record-kind
+   *           entries with no stored route) a non-clickable row. -------- */
+  const recents = useMemo<RecentPick[]>(() => [], []);
 
   /* -------- Records → flat picks -------- */
   const recordPicks = useMemo<HubSearchPick[]>(() => {
