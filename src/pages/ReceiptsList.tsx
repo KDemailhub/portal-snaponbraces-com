@@ -103,7 +103,7 @@ export default function ReceiptsList() {
     return true;
   });
 
-  const totalAmount = filtered.reduce((s, r) => s + r.amount, 0);
+  const totalAmount = filtered.reduce((s, r) => s + (r.amount_base ?? r.amount), 0);
 
   return (
     <div className="min-h-screen bg-background">
@@ -113,7 +113,7 @@ export default function ReceiptsList() {
           <CardContent className="p-4 flex items-center justify-between">
             <div>
               <p className="text-xs text-muted-foreground uppercase tracking-wider">Total Collected</p>
-              <p className="text-2xl font-bold">{formatINR(totalAmount)}</p>
+              <p className="text-2xl font-bold">{formatBase(totalAmount)}</p>
             </div>
             <Badge variant="outline">{filtered.length} receipts</Badge>
           </CardContent>
