@@ -18,6 +18,7 @@ import { logAction } from '@/lib/audit';
 import JobStageStrip from '@/components/production/JobStageStrip';
 import ExecutionLifecycle from '@/components/lifecycle/ExecutionLifecycle';
 import CommunicationHub from '@/components/CommunicationHub';
+import CreateInvoiceFromJobButton from '@/components/billing/CreateInvoiceFromJobButton';
 
 const JOB_TYPES = [
   'aligner', 'retainer', 'splint', 'model',
