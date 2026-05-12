@@ -796,7 +796,7 @@ export default function PatientDetail() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onClick={() => copyShareLink(patient.share_token!, 'journey')}>
-                    <Share2 className="w-3 h-3 mr-2" /> Copy Journey link
+                    <Share2 className="w-3 h-3 mr-2" /> Copy Journey timeline link
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => navigate(getInAppShareUrl('journey', patient.share_token!))}>
                     <ExternalLink className="w-3 h-3 mr-2" /> View Journey
@@ -806,7 +806,7 @@ export default function PatientDetail() {
                     navigator.clipboard.writeText(url);
                     toast.success('Patient link copied');
                   }}>
-                    <Share2 className="w-3 h-3 mr-2" /> Copy Patient companion link
+                    <Share2 className="w-3 h-3 mr-2" /> Copy Companion link (aligners)
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => setShareSettingsOpen(true)}>
@@ -837,7 +837,7 @@ export default function PatientDetail() {
                   navigator.clipboard.writeText(url);
                   toast.success('Patient link copied');
                 }}>
-                  <Share2 className="w-3 h-3 mr-1" /> Patient Link
+                  <Share2 className="w-3 h-3 mr-1" /> Companion
                 </Button>
               </>}
               <Button variant="outline" size="sm" className="snap-start shrink-0 h-8" onClick={() => setQrOpen(true)}>
