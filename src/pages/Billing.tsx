@@ -904,11 +904,18 @@ export default function Billing() {
                 <div><Label className="text-xs">Due Date</Label><Input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} disabled={!isEditable} /></div>
                 <div>
                   <Label className="text-xs">Currency</Label>
-                  <Select value={currency} onValueChange={setCurrency} disabled={!isEditable}>
+                  <Select value={currency} onValueChange={(v) => { setCurrency(v); if (v === 'USD') setExchangeRate(1); }} disabled={!isEditable}>
                     <SelectTrigger className="h-10 text-sm"><SelectValue /></SelectTrigger>
                     <SelectContent>{CURRENCIES.map(c => <SelectItem key={c.code} value={c.code}>{c.code} ({c.symbol})</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
+                {currency !== 'USD' && (
+                  <div>
+                    <Label className="text-xs">Exchange Rate (1 {currency} = ? USD)</Label>
+                    <Input type="number" step="0.0001" min="0" value={exchangeRate} onChange={e => setExchangeRate(parseFloat(e.target.value) || 0)} disabled={!isEditable} />
+                    <p className="text-[10px] text-muted-foreground mt-0.5">Frozen at save. Past totals never change if rate is updated later.</p>
+                  </div>
+                )}
                 <div className="md:col-span-2">
                   <Label className="text-xs">Place of Supply *</Label>
                   <Input value={placeOfSupply} onChange={e => setPlaceOfSupply(e.target.value)} placeholder="e.g. Maharashtra, Dubai" disabled={!isEditable} />
