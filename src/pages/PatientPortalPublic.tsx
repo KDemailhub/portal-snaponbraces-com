@@ -130,17 +130,27 @@ export default function PatientPortalPublic() {
     setPin('');
   };
 
-  const submitAction = async (action_type: 'appointment_request' | 'message' | 'progress_photo', payload: Record<string, any>) => {
-    if (!token) return;
+  const submitAction = async (
+    action_type: 'appointment_request' | 'message' | 'progress_photo'
+      | 'aligner_change_confirmed' | 'aligner_backtrack' | 'aligner_concern',
+    payload: Record<string, any>,
+    successMsg = 'Sent to your clinic.',
+  ) => {
+    if (!token) return false;
     setSubmitting(true);
     const { data: res, error: e } = await supabase.rpc('submit_patient_portal_action', {
       _token: token, _action_type: action_type, _payload: payload,
     });
     setSubmitting(false);
     const obj = res as any;
-    if (e || obj?.error) { toast.error('Could not submit. Please try again.'); return; }
-    toast.success('Sent to your clinic.');
-    setMessage('');
+    if (e || obj?.error) {
+      toast.error(obj?.error === 'no_active_treatment'
+        ? 'No active aligner treatment on file.'
+        : 'Could not submit. Please try again.');
+      return false;
+    }
+    toast.success(successMsg);
+    return true;
   };
 
   const uploadPhoto = async () => {
