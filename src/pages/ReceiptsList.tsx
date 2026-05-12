@@ -168,7 +168,7 @@ export default function ReceiptsList() {
                       )}
                     </div>
                   </div>
-                  <span className="font-bold text-sm text-success shrink-0">{formatINR(rec.amount)}</span>
+                  <span className="font-bold text-sm text-success shrink-0">{formatMoney(rec.amount, rec.currency_local || 'USD')}</span>
                 </CardContent>
               </Card>
             ))}
