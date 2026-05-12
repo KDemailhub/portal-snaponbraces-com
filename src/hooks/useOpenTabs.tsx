@@ -63,7 +63,17 @@ function write(tabs: OpenTab[]) {
  * instead of stacking duplicates.
  */
 function routeId(route: string): string {
-  const path = (route.split('?')[0] || '').replace(/\/+$/, '') || '/';
+  const [pathRaw, queryRaw = ''] = route.split('?');
+  const path = (pathRaw || '').replace(/\/+$/, '') || '/';
+  // Honour explicit "stay in this project tab" hint, e.g. ?from=patient:<id>
+  // emitted when navigating to a sub-resource (plan, job, invoice) from a
+  // patient workbench. Collapses the destination onto the existing patient
+  // tab instead of spawning a new one.
+  const fromMatch = /(?:^|&)from=([^&]+)/.exec(queryRaw);
+  if (fromMatch) {
+    const decoded = decodeURIComponent(fromMatch[1]);
+    if (/^(patient|plan|invoice|case|job):[\w-]+$/.test(decoded)) return decoded;
+  }
   const idMatch = (prefix: string) => {
     if (!path.startsWith(prefix + '/')) return null;
     const rest = path.slice(prefix.length + 1).split('/')[0];
