@@ -51,7 +51,7 @@ export default function PatientPortal() {
   const [patients, setPatients] = useState<{ id: string; patient_name: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
-  const [activeTab, setActiveTab] = useState('journey');
+  const [activeTab, setActiveTab] = useState('today');
   const [alignerDue, setAlignerDue] = useState<{ treatment_id: string; aligner_number: number; due_date: string } | null>(null);
   const [rescheduleAppt, setRescheduleAppt] = useState<any | null>(null);
 
