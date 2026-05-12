@@ -1693,7 +1693,7 @@ export default function PatientDetail() {
                 />
               )}
             </div>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <Card>
                 <CardHeader>
                   <CardTitle className="text-base flex items-center gap-2"><CreditCard className="w-4 h-4" /> Invoices</CardTitle>
@@ -1704,11 +1704,12 @@ export default function PatientDetail() {
 
                   <div className="space-y-2">
                       {invoices.filter(inv => isAdmin || inv.status !== 'draft').map((inv) =>
-                    <div key={inv.id} className="flex items-center justify-between p-2 rounded-lg bg-muted/30 text-sm cursor-pointer hover:bg-muted/50" onClick={() => navigate(`/billing/${inv.id}`)}>
+                    <div key={inv.id} className="flex items-center justify-between p-2 rounded-lg bg-muted/30 text-sm cursor-pointer hover:bg-muted/50" onClick={() => navigate(`/billing/${inv.id}?view=true`)}>
                           <div>
-                            <span className="font-medium">${inv.amount_usd.toFixed(2)}</span>
-                            {inv.display_id && <span className="text-[10px] text-muted-foreground ml-1 font-mono">{inv.display_id}</span>}
+                            <span className="font-medium">{formatMoney(inv.amount_usd, inv.currency_local || 'USD')}</span>
+                            {(inv.invoice_number || inv.display_id) && <span className="text-[10px] text-muted-foreground ml-1 font-mono">{inv.invoice_number || inv.display_id}</span>}
                             <span className="text-xs text-muted-foreground ml-2">{formatDate(inv.created_at)}</span>
+                            {(inv.balance_due || 0) > 0 && <span className="text-[10px] text-destructive ml-2">Due {formatMoney(inv.balance_due, inv.currency_local || 'USD')}</span>}
                           </div>
                           <Badge variant={inv.status === 'paid' ? 'default' : 'outline'} className="text-xs">{inv.status}</Badge>
                         </div>
@@ -1718,8 +1719,60 @@ export default function PatientDetail() {
                 </CardContent>
               </Card>
 
-              {isAdmin &&
               <Card>
+                <CardHeader>
+                  <CardTitle className="text-base flex items-center gap-2"><Receipt className="w-4 h-4" /> Receipts</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {receipts.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-4">No receipts recorded for this case.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {receipts.map((rec) => (
+                        <div key={rec.id} className="flex items-center justify-between p-2 rounded-lg bg-muted/30 text-sm cursor-pointer hover:bg-muted/50" onClick={() => navigate(`/billing/${rec.invoice_id}?view=true`)}>
+                          <div>
+                            <span className="font-medium">{formatMoney(rec.amount, rec.currency_local || 'USD')}</span>
+                            <span className="text-[10px] text-muted-foreground ml-2 font-mono">{rec.invoice_number}</span>
+                            <p className="text-[10px] text-muted-foreground mt-0.5">{formatDate(rec.payment_date)} • {rec.payment_method.replace('_', ' ')}</p>
+                          </div>
+                          {rec.reference_number && <span className="text-[10px] text-muted-foreground font-mono">{rec.reference_number}</span>}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base flex items-center gap-2"><DollarSign className="w-4 h-4" /> Expenses</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {expenses.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-4">No expenses for this case.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {expenses.map((exp) => (
+                        <div key={exp.id} className="p-2 rounded-lg bg-muted/30 text-sm space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-medium truncate">{exp.description}</span>
+                            <span className="font-semibold shrink-0">{formatMoney(exp.amount, exp.currency || 'USD')}</span>
+                          </div>
+                          <div className="flex items-center gap-2 flex-wrap text-[10px] text-muted-foreground">
+                            {exp.vendor_name && <span>{exp.vendor_name}</span>}
+                            <Badge variant="outline" className="text-[9px] h-4">{exp.category}</Badge>
+                            {exp.is_billable && <Badge variant="secondary" className="text-[9px] h-4">Billable</Badge>}
+                            {exp.invoice_id && <Button variant="link" size="sm" className="h-auto p-0 text-[10px]" onClick={() => navigate(`/billing/${exp.invoice_id}?view=true`)}>Invoice</Button>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              {isAdmin &&
+              <Card className="lg:col-span-3">
                   <CardHeader>
                     <CardTitle className="text-base flex items-center gap-2"><History className="w-4 h-4" /> Activity Log</CardTitle>
                   </CardHeader>
