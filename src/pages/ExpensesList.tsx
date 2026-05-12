@@ -150,7 +150,8 @@ export default function ExpensesList() {
     return true;
   });
 
-  const totalAmount = filtered.reduce((s, e) => s + e.amount, 0);
+  // Total displayed in base currency (USD), summing the frozen base snapshots.
+  const totalAmount = filtered.reduce((s, e) => s + ((e as any).amount_base ?? e.amount), 0);
 
   const applyPreset = (preset: ExpensePreset) => {
     setDesc(preset.name);
