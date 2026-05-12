@@ -174,12 +174,23 @@ export default function PatientPortal() {
     if (error) { toast.error('Failed to request appointment'); console.error(error); }
     else {
       toast.success('Appointment requested! You will be notified once confirmed.');
-      sendNotification({
-        userId: selectedProvider,
+      // Notify the chosen provider AND broadcast to admin/coordinator/customer_agent
+      // so the request never gets stuck waiting on a single inbox.
+      const baseArgs = {
         eventType: 'appointment_requested',
         placeholders: { patient_name: patients[0].patient_name, date: selectedDate, time: selectedSlot, type: bookingType },
         link: '/appointments',
-      });
+        patientId: patients[0].id,
+      } as const;
+      sendNotification({ ...baseArgs, userId: selectedProvider });
+      try {
+        const { data: staff } = await supabase
+          .from('user_roles')
+          .select('user_id')
+          .in('role', ['admin', 'coordinator', 'customer_agent'] as never);
+        const recipients = Array.from(new Set((staff || []).map((r: any) => r.user_id).filter((id: string) => id && id !== selectedProvider)));
+        await Promise.all(recipients.map((uid) => sendNotification({ ...baseArgs, userId: uid })));
+      } catch (e) { console.warn('staff broadcast failed', e); }
       setSelectedSlot(null); loadSlots(); loadData();
     }
     setBookingSaving(false);
@@ -282,7 +293,34 @@ export default function PatientPortal() {
   };
 
   return (
-    <div className="space-y-4 p-1">
+    <div className="space-y-4 p-1 pb-24 md:pb-1">
+      {/* Mobile bottom nav — thumb-reach navigation across the 4 main sections.
+          Hidden ≥md where the top tab bar is comfortable. */}
+      <nav
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-background/95 backdrop-blur-sm border-t border-border pb-[env(safe-area-inset-bottom)]"
+        aria-label="Patient portal navigation"
+      >
+        <div className="grid grid-cols-4 gap-0">
+          {[
+            { id: 'today', label: 'Today', icon: Activity },
+            { id: 'aligners', label: 'Aligners', icon: Smile, dot: !!alignerDue },
+            { id: 'appointments', label: 'Care', icon: Calendar },
+            { id: 'invoices', label: 'Billing', icon: Receipt },
+          ].map(({ id, label, icon: Icon, dot }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => { setActiveTab(id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+              className={`relative flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium transition-colors
+                ${activeTab === id ? 'text-primary' : 'text-muted-foreground hover:text-foreground'}`}
+            >
+              <Icon className="w-5 h-5" />
+              {label}
+              {dot && <span className="absolute top-1.5 right-[28%] w-1.5 h-1.5 rounded-full bg-warning" aria-hidden />}
+            </button>
+          ))}
+        </div>
+      </nav>
       <div className="flex items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold">My Health Portal</h1>
