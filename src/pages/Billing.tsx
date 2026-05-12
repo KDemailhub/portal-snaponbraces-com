@@ -552,7 +552,7 @@ export default function Billing() {
       case_request_id: caseRequestId,
       balance_due: balanceDue,
       currency_local: currency,
-      exchange_rate: 1,
+      exchange_rate: currency === 'USD' ? 1 : (Number(exchangeRate) || 1),
       primary_user_id: primaryUserId,
       secondary_user_ids: secondaryUserIds.length > 0 ? secondaryUserIds : null,
     };
