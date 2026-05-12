@@ -2712,6 +2712,7 @@ export type Database = {
           primary_user_id: string | null
           secondary_user_id: string | null
           share_token: string | null
+          share_token_allow_self_booking: boolean
           share_token_expires_at: string | null
           share_token_pin_hash: string | null
           share_token_pin_set_at: string | null
@@ -2737,6 +2738,7 @@ export type Database = {
           primary_user_id?: string | null
           secondary_user_id?: string | null
           share_token?: string | null
+          share_token_allow_self_booking?: boolean
           share_token_expires_at?: string | null
           share_token_pin_hash?: string | null
           share_token_pin_set_at?: string | null
@@ -2762,6 +2764,7 @@ export type Database = {
           primary_user_id?: string | null
           secondary_user_id?: string | null
           share_token?: string | null
+          share_token_allow_self_booking?: boolean
           share_token_expires_at?: string | null
           share_token_pin_hash?: string | null
           share_token_pin_set_at?: string | null
