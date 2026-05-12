@@ -322,7 +322,7 @@ export default function PatientPortalPublic() {
               </div>
               {/* Full schedule timeline */}
               {al.schedule && al.schedule.length > 0 && (
-                <details className="rounded-md border bg-background/40">
+                <details open className="rounded-md border bg-background/40">
                   <summary className="cursor-pointer text-xs px-3 py-2 font-medium text-muted-foreground">
                     Full schedule ({al.schedule.length} stages)
                   </summary>
