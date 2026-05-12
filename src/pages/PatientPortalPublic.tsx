@@ -10,18 +10,31 @@ import { Calendar, Clock, MapPin, Camera, MessageSquare, Loader2, CheckCircle2, 
 import { differenceInCalendarDays, format } from 'date-fns';
 import { toast } from 'sonner';
 
+interface AlignerStage {
+  aligner_number: number;
+  due_date: string;
+  confirmed_at: string | null;
+  confirmed_via: string | null;
+  notes: string | null;
+}
+interface AlignerInfo {
+  id: string;
+  arch: string; status: string;
+  current_aligner_number: number; total_aligners: number;
+  days_per_aligner: number;
+  start_date?: string;
+  next_change_at: string | null;
+  next_pending_aligner_number?: number;
+  previous_aligner_number?: number;
+  last_change_at?: string | null;
+  schedule?: AlignerStage[];
+}
 interface PortalData {
   patient: { id: string; name: string };
   next_appointment: { start_at: string; kind: string; location: string | null } | null;
   current_phase: { name: string; status: string } | null;
-  aligner: {
-    arch: string; status: string;
-    current_aligner_number: number; total_aligners: number;
-    next_change_at: string; days_per_aligner: number;
-    next_pending_aligner_number?: number;
-    previous_aligner_number?: number;
-    last_change_at?: string | null;
-  } | null;
+  aligner: AlignerInfo | null;
+  aligners?: AlignerInfo[] | null;
   photos: Array<{ id: string; url: string; note: string | null; created_at: string }> | null;
   journey: Array<{ id: string; kind: string; current_stage: string | null; status: string; started_at: string }> | null;
 }
