@@ -78,6 +78,12 @@ export default function ExpensesList() {
   const [visibleToClient, setVisibleToClient] = useState(false);
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
+  // Multi-line items (JSONB) + currency / FX
+  type LineItem = { name: string; qty: number; unit_price: number; preset_id?: string | null };
+  const [lineItems, setLineItems] = useState<LineItem[]>([]);
+  const [currency, setCurrency] = useState('INR');
+  const [baseCurrency, setBaseCurrency] = useState('INR');
+  const [fxRate, setFxRate] = useState<string>('1');
 
   // Client search
   const [assignedUserId, setAssignedUserId] = useState<string | null>(null);
