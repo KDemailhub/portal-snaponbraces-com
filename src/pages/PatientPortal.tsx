@@ -312,26 +312,55 @@ export default function PatientPortal() {
       />
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="h-auto flex-wrap gap-1">
-          <TabsTrigger value="journey" className="text-xs gap-1 h-8"><Activity className="w-3 h-3" /> Journey</TabsTrigger>
-          <TabsTrigger value="appointments" className="text-xs gap-1 h-8"><Calendar className="w-3 h-3" /> Appointments</TabsTrigger>
-          <TabsTrigger value="book" className="text-xs gap-1 h-8"><CalendarPlus className="w-3 h-3" /> Book Slot</TabsTrigger>
-          <TabsTrigger value="aligners" className="text-xs gap-1 h-8"><Smile className="w-3 h-3" /> Aligners</TabsTrigger>
-          <TabsTrigger value="plans" className="text-xs gap-1 h-8"><ClipboardList className="w-3 h-3" /> Plans</TabsTrigger>
-          <TabsTrigger value="notes" className="text-xs gap-1 h-8"><FileText className="w-3 h-3" /> Notes</TabsTrigger>
-          <TabsTrigger value="procedures" className="text-xs gap-1 h-8"><Stethoscope className="w-3 h-3" /> Procedures</TabsTrigger>
-          <TabsTrigger value="consents" className="text-xs gap-1 h-8"><FileText className="w-3 h-3" /> Consents</TabsTrigger>
-          <TabsTrigger value="invoices" className="text-xs gap-1 h-8"><Receipt className="w-3 h-3" /> Invoices</TabsTrigger>
-          <TabsTrigger value="receipts" className="text-xs gap-1 h-8"><Receipt className="w-3 h-3" /> Receipts</TabsTrigger>
-          <TabsTrigger value="progress" className="text-xs gap-1 h-8"><Camera className="w-3 h-3" /> Progress</TabsTrigger>
-          <TabsTrigger value="notifications" className="text-xs gap-1 h-8 relative">
-            <Bell className="w-3 h-3" /> Alerts
-            {unreadCount > 0 && <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-destructive text-[8px] text-destructive-foreground flex items-center justify-center">{unreadCount}</span>}
+        {/* Primary nav — mobile-first 4 pills + a "More" dropdown for the long tail.
+            Aligners is promoted into the primary row so patients always see it. */}
+        <TabsList className="h-auto w-full flex-wrap gap-1 justify-start bg-muted/40 p-1">
+          <TabsTrigger value="today" className="text-xs gap-1 h-9 px-3"><Activity className="w-3.5 h-3.5" /> Today</TabsTrigger>
+          <TabsTrigger value="aligners" className="text-xs gap-1 h-9 px-3 relative">
+            <Smile className="w-3.5 h-3.5" /> Aligners
+            {alignerDue && <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-warning" aria-hidden />}
           </TabsTrigger>
+          <TabsTrigger value="appointments" className="text-xs gap-1 h-9 px-3"><Calendar className="w-3.5 h-3.5" /> Care</TabsTrigger>
+          <TabsTrigger value="invoices" className="text-xs gap-1 h-9 px-3"><Receipt className="w-3.5 h-3.5" /> Billing</TabsTrigger>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="sm" className="text-xs gap-1 h-9 px-3 ml-auto">
+                <MoreHorizontal className="w-3.5 h-3.5" /> More
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground">My Care</DropdownMenuLabel>
+              <DropdownMenuItem onClick={() => setActiveTab('book')}><CalendarPlus className="w-3.5 h-3.5 mr-2" /> Book a slot</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setActiveTab('plans')}><ClipboardList className="w-3.5 h-3.5 mr-2" /> Treatment plans</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setActiveTab('procedures')}><Stethoscope className="w-3.5 h-3.5 mr-2" /> Procedures</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setActiveTab('notes')}><FileText className="w-3.5 h-3.5 mr-2" /> Clinical notes</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setActiveTab('progress')}><Camera className="w-3.5 h-3.5 mr-2" /> Progress photos</DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground">Docs & Money</DropdownMenuLabel>
+              <DropdownMenuItem onClick={() => setActiveTab('consents')}><FileText className="w-3.5 h-3.5 mr-2" /> Consents</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setActiveTab('receipts')}><Receipt className="w-3.5 h-3.5 mr-2" /> Receipts</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </TabsList>
 
-        {/* Journey — patient-friendly lifecycle timeline */}
-        <TabsContent value="journey">
+        {/* Today — patient-friendly landing: journey timeline + active aligner card */}
+        <TabsContent value="today" className="space-y-3">
+          {/* Aligner mini-tracker (only when a treatment is active) */}
+          {alignerDue && patients[0] && (
+            <Card className="border-warning/50 bg-warning/5">
+              <CardContent className="p-4 flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-warning/20 flex items-center justify-center shrink-0">
+                  <Smile className="w-5 h-5 text-warning-foreground" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium">Aligner #{alignerDue.aligner_number} change</p>
+                  <p className="text-xs text-muted-foreground">Due {format(new Date(alignerDue.due_date), 'dd/MM/yyyy')}</p>
+                </div>
+                <Button size="sm" className="h-8" onClick={() => setActiveTab('aligners')}>Track</Button>
+              </CardContent>
+            </Card>
+          )}
           <PatientJourneyTimeline
             patientIds={patients.map(p => p.id)}
             onNavigateTab={(tab) => {
