@@ -26,11 +26,6 @@ export function formatProjectDate(input: Date | string | number | null | undefin
   return d ? format(d, DATE_ONLY) : '—';
 }
 
-const INR = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 2,
-});
 
 // Re-exported for convenience; canonical formatter lives in '@/lib/money'.
 export { formatMoney, formatBase, currencySymbol, BASE_CURRENCY } from './money';
