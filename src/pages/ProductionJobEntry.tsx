@@ -64,6 +64,9 @@ export default function ProductionJobEntry() {
     current_stage: 'scan_received',
     assigned_designer: '',
     assigned_technician: '',
+    upper_aligner_count: 0,
+    lower_aligner_count: 0,
+    treatment_plan_id: '' as string | null,
   });
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(isEdit);
@@ -98,6 +101,9 @@ export default function ProductionJobEntry() {
           current_stage: data.current_stage || 'scan_received',
           assigned_designer: data.assigned_designer || '',
           assigned_technician: data.assigned_technician || '',
+          upper_aligner_count: (data as any).upper_aligner_count ?? 0,
+          lower_aligner_count: (data as any).lower_aligner_count ?? 0,
+          treatment_plan_id: (data as any).treatment_plan_id ?? null,
         });
         setPatientName((data as any).patients?.patient_name || (data as any).case_requests?.patient_name || '');
         setPatientId(data.patient_id || '');
