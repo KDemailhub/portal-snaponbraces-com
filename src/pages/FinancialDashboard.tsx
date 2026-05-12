@@ -48,8 +48,8 @@ export default function FinancialDashboard() {
     if (!user) return;
     const fetchData = async () => {
       const [{ data: invDataRaw }, { data: expDataRaw }] = await Promise.all([
-        supabase.from('invoices').select('id, patient_id, patient_name, amount_usd, balance_due, status, due_date, created_at, currency_local, client_details, user_id, secondary_user_ids').eq('is_deleted', false).order('created_at', { ascending: false }),
-        supabase.from('expenses').select('id, description, amount, category, is_billable, created_at, user_id, patient_id').eq('is_deleted', false).order('created_at', { ascending: false }),
+        supabase.from('invoices').select('id, patient_id, patient_name, amount_usd, amount_base, balance_due, status, due_date, created_at, currency_local, exchange_rate, client_details, user_id, secondary_user_ids').eq('is_deleted', false).order('created_at', { ascending: false }),
+        supabase.from('expenses').select('id, description, amount, amount_base, currency, base_currency, fx_rate, category, is_billable, created_at, user_id, patient_id').eq('is_deleted', false).order('created_at', { ascending: false }),
       ]);
 
       let invData: any[] = invDataRaw || [];
