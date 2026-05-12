@@ -69,7 +69,7 @@ export default function PlanAlignerCTA({ planId, phaseId, planStatus, upperCount
           <Activity className="h-3.5 w-3.5 text-primary" />
           <span className="font-semibold">Aligner tracking</span>
           {upperActive && (
-            <Link to={`/patients/${patientId}?tab=aligners`}>
+            <Link to={`/patient/${patientId}?tab=aligners`}>
               <Badge variant="secondary" className="text-[10px] cursor-pointer hover:bg-secondary/80">
                 U · {upperActive.current_aligner_number}/{upperActive.total_aligners}
                 {upperActive.plan_id === planId && ' · this plan'}
@@ -77,7 +77,7 @@ export default function PlanAlignerCTA({ planId, phaseId, planStatus, upperCount
             </Link>
           )}
           {lowerActive && (
-            <Link to={`/patients/${patientId}?tab=aligners`}>
+            <Link to={`/patient/${patientId}?tab=aligners`}>
               <Badge variant="secondary" className="text-[10px] cursor-pointer hover:bg-secondary/80">
                 L · {lowerActive.current_aligner_number}/{lowerActive.total_aligners}
                 {lowerActive.plan_id === planId && ' · this plan'}
