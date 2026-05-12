@@ -44,6 +44,7 @@ import {
 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import ShareSettingsDialog from '@/components/ShareSettingsDialog';
+import ShareBookingLinkDialog from '@/components/booking/ShareBookingLinkDialog';
 import { ShieldCheck } from 'lucide-react';
 // Lazy-load heavy tab content — only load when user opens that tab
 const MedicalHistoryForm = lazy(() => import('@/components/clinical/MedicalHistoryForm'));
@@ -267,6 +268,7 @@ export default function PatientDetail() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
   const [shareSettingsOpen, setShareSettingsOpen] = useState(false);
+  const [shareBookingOpen, setShareBookingOpen] = useState(false);
   const [deleteType, setDeleteType] = useState<'phase' | 'plan'>('phase');
   const [deleteTargetId, setDeleteTargetId] = useState<string>('');
   const [deleteTargetName, setDeleteTargetName] = useState('');
@@ -809,6 +811,9 @@ export default function PatientDetail() {
                     <Share2 className="w-3 h-3 mr-2" /> Copy Companion link (aligners)
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => setShareBookingOpen(true)} disabled={!user?.id}>
+                    <Calendar className="w-3 h-3 mr-2" /> Share booking link (appointments)
+                  </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => setShareSettingsOpen(true)}>
                     <ShieldCheck className="w-3 h-3 mr-2" /> Companion link settings (PIN, expiry, revoke)
                   </DropdownMenuItem>
