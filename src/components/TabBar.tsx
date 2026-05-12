@@ -131,7 +131,7 @@ export default function TabBar() {
     // the user explicitly opens them in a tab (shift/ctrl-click, "open in tab").
     const meta = deriveTabMeta(route);
     const isEntity = meta.kind !== 'module' && meta.kind !== 'page';
-    const alreadyOpen = tabs.some((t) => t.route === route);
+    const alreadyOpen = tabs.some((t) => t.id === activeId);
     if (isEntity || alreadyOpen) {
       upsertTab(route);
     }
