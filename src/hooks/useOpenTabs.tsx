@@ -132,7 +132,10 @@ export function upsertTab(route: string, overrideTitle?: string) {
   const meta = deriveTabMeta(route, overrideTitle);
   if (existing) {
     existing.visitedAt = Date.now();
+    // Refresh the stored route so re-clicking the tab returns to the latest sub-view (?tab=…).
+    existing.route = route;
     if (overrideTitle) existing.title = overrideTitle;
+    else if (meta.title && existing.kind === 'module') existing.title = meta.title;
     write(tabs);
     return;
   }
