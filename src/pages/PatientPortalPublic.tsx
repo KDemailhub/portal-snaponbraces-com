@@ -266,85 +266,122 @@ export default function PatientPortalPublic() {
           </Card>
         )}
 
-        {data.aligner && (
-          <Card className="p-5 bg-accent/50 border-primary/10 space-y-4">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-xs uppercase tracking-wide text-muted-foreground">{t.aligner}</p>
-                <p className="text-xl font-bold mt-1">#{data.aligner.current_aligner_number} / {data.aligner.total_aligners}</p>
-                <p className="text-xs text-muted-foreground capitalize">{data.aligner.arch} · {data.aligner.days_per_aligner} days/stage</p>
-                {data.aligner.last_change_at && (
-                  <p className="text-[11px] text-muted-foreground mt-1">Last change: {format(new Date(data.aligner.last_change_at), 'dd MMM yyyy')}</p>
-                )}
-                {data.aligner.next_change_at && (
-                  <p className="text-[11px] text-muted-foreground">Next due: {format(new Date(data.aligner.next_change_at), 'dd MMM yyyy')}</p>
-                )}
-              </div>
-              <div className="text-right">
-                <TimerReset className="h-5 w-5 text-primary ml-auto mb-1" />
-                <p className="text-sm font-semibold">{alignerDays === 0 ? t.dueToday : alignerDays && alignerDays < 0 ? `${Math.abs(alignerDays)} ${t.overdue}` : `${alignerDays ?? '—'} ${t.daysLeft}`}</p>
-              </div>
-            </div>
-            {/* Previous · Current · Next chip strip */}
-            <div className="flex items-center justify-between gap-2 text-[11px]">
-              <div className="flex-1 text-center px-2 py-1.5 rounded-md bg-background/60 border">
-                <p className="text-muted-foreground">Previous</p>
-                <p className="font-semibold">#{data.aligner.previous_aligner_number ?? Math.max(data.aligner.current_aligner_number - 1, 1)}</p>
-              </div>
-              <div className="flex-1 text-center px-2 py-1.5 rounded-md bg-primary text-primary-foreground">
-                <p className="opacity-80">Current</p>
-                <p className="font-semibold">#{data.aligner.current_aligner_number}</p>
-              </div>
-              <div className="flex-1 text-center px-2 py-1.5 rounded-md bg-background/60 border">
-                <p className="text-muted-foreground">Next</p>
-                <p className="font-semibold">#{Math.min(data.aligner.next_pending_aligner_number ?? data.aligner.current_aligner_number + 1, data.aligner.total_aligners)}</p>
-              </div>
-            </div>
-            {data.aligner.status === 'active' && (
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" disabled={submitting || data.aligner.current_aligner_number >= data.aligner.total_aligners}
-                  onClick={async () => {
-                    const next_n = data.aligner!.next_pending_aligner_number ?? data.aligner!.current_aligner_number + 1;
-                    const ok = await submitAction('aligner_change_confirmed', { confirmed_at: new Date().toISOString() }, `Switched to #${next_n} — your clinic was notified.`);
-                    if (ok) await reloadPortal();
-                  }}>
-                  <CheckCircle2 className="h-4 w-4 mr-1" />
-                  I switched to #{data.aligner.next_pending_aligner_number ?? data.aligner.current_aligner_number + 1}
-                </Button>
-                {data.aligner.current_aligner_number > 1 && (
-                  <Button size="sm" variant="outline" disabled={submitting}
-                    onClick={() => setAlignerOpen(alignerOpen === 'back' ? null : 'back')}>
-                    Went back to #{data.aligner.previous_aligner_number ?? data.aligner.current_aligner_number - 1}
-                  </Button>
-                )}
-                <Button size="sm" variant="ghost" disabled={submitting}
-                  onClick={() => setAlignerOpen(alignerOpen === 'concern' ? null : 'concern')}>
-                  Report a problem
-                </Button>
-              </div>
-            )}
-            {alignerOpen && (
-              <div className="space-y-2">
-                <Textarea rows={2} placeholder={alignerOpen === 'back' ? 'Why did you go back? (optional)' : 'Describe the problem (pain, fit, etc.)'}
-                  value={alignerNote} onChange={e => setAlignerNote(e.target.value)} />
-                <div className="flex gap-2 justify-end">
-                  <Button size="sm" variant="ghost" onClick={() => { setAlignerOpen(null); setAlignerNote(''); }}>Cancel</Button>
-                  <Button size="sm" disabled={submitting || (alignerOpen === 'concern' && !alignerNote.trim())}
-                    onClick={async () => {
-                      const ok = await submitAction(
-                        alignerOpen === 'back' ? 'aligner_backtrack' : 'aligner_concern',
-                        { note: alignerNote.trim() },
-                        alignerOpen === 'back' ? 'Recorded — your clinic was notified.' : 'Sent to your clinic.',
-                      );
-                      if (ok) { setAlignerOpen(null); setAlignerNote(''); await reloadPortal(); }
-                    }}>
-                    {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Send'}
-                  </Button>
+        {aligners.length > 0 && aligners.map((al) => {
+          const alDays = al.next_change_at ? differenceInCalendarDays(new Date(al.next_change_at), new Date()) : null;
+          const isOpenBack = alignerOpen?.tid === al.id && alignerOpen?.mode === 'back';
+          const isOpenConcern = alignerOpen?.tid === al.id && alignerOpen?.mode === 'concern';
+          const isOpen = isOpenBack || isOpenConcern;
+          const nextN = Math.min(al.next_pending_aligner_number ?? al.current_aligner_number + 1, al.total_aligners);
+          const prevN = al.previous_aligner_number ?? Math.max(al.current_aligner_number - 1, 1);
+          return (
+            <Card key={al.id} className="p-5 bg-accent/50 border-primary/10 space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-muted-foreground capitalize">{al.arch} arch · {t.aligner}</p>
+                  <p className="text-xl font-bold mt-1">#{al.current_aligner_number} / {al.total_aligners}</p>
+                  <p className="text-xs text-muted-foreground">{al.days_per_aligner} days/stage</p>
+                  {al.last_change_at && (
+                    <p className="text-[11px] text-muted-foreground mt-1">Last change: {format(new Date(al.last_change_at), 'dd MMM yyyy')}</p>
+                  )}
+                  {al.next_change_at && (
+                    <p className="text-[11px] text-muted-foreground">Next due: {format(new Date(al.next_change_at), 'dd MMM yyyy')}</p>
+                  )}
+                </div>
+                <div className="text-right">
+                  <TimerReset className="h-5 w-5 text-primary ml-auto mb-1" />
+                  <p className="text-sm font-semibold">{alDays === 0 ? t.dueToday : alDays && alDays < 0 ? `${Math.abs(alDays)} ${t.overdue}` : `${alDays ?? '—'} ${t.daysLeft}`}</p>
                 </div>
               </div>
-            )}
-          </Card>
-        )}
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <div className="flex-1 text-center px-2 py-1.5 rounded-md bg-background/60 border">
+                  <p className="text-muted-foreground">Previous</p>
+                  <p className="font-semibold">#{prevN}</p>
+                </div>
+                <div className="flex-1 text-center px-2 py-1.5 rounded-md bg-primary text-primary-foreground">
+                  <p className="opacity-80">Current</p>
+                  <p className="font-semibold">#{al.current_aligner_number}</p>
+                </div>
+                <div className="flex-1 text-center px-2 py-1.5 rounded-md bg-background/60 border">
+                  <p className="text-muted-foreground">Next</p>
+                  <p className="font-semibold">#{nextN}</p>
+                </div>
+              </div>
+              {/* Full schedule timeline */}
+              {al.schedule && al.schedule.length > 0 && (
+                <details className="rounded-md border bg-background/40">
+                  <summary className="cursor-pointer text-xs px-3 py-2 font-medium text-muted-foreground">
+                    Full schedule ({al.schedule.length} stages)
+                  </summary>
+                  <ul className="px-3 pb-3 space-y-1 text-[11px] max-h-56 overflow-y-auto">
+                    {al.schedule.map((s) => {
+                      const isCurrent = s.aligner_number === al.current_aligner_number;
+                      const confirmed = !!s.confirmed_at;
+                      return (
+                        <li key={s.aligner_number} className={`flex items-center justify-between gap-2 py-1 px-2 rounded ${isCurrent ? 'bg-primary/10 font-semibold' : ''}`}>
+                          <span className="flex items-center gap-1.5">
+                            {confirmed
+                              ? <CheckCircle2 className="h-3 w-3 text-primary" />
+                              : <span className="h-2 w-2 rounded-full bg-muted-foreground/40 inline-block" />}
+                            <span>#{s.aligner_number}</span>
+                          </span>
+                          <span className="text-muted-foreground">
+                            {confirmed
+                              ? `Done ${format(new Date(s.confirmed_at!), 'dd MMM')}`
+                              : `Due ${format(new Date(s.due_date), 'dd MMM yyyy')}`}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </details>
+              )}
+              {al.status === 'active' && (
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" disabled={submitting || al.current_aligner_number >= al.total_aligners}
+                    onClick={async () => {
+                      const ok = await submitAction('aligner_change_confirmed',
+                        { treatment_id: al.id, arch: al.arch, confirmed_at: new Date().toISOString() },
+                        `Switched to ${al.arch} #${nextN} — your clinic was notified.`);
+                      if (ok) await reloadPortal();
+                    }}>
+                    <CheckCircle2 className="h-4 w-4 mr-1" />
+                    I switched to #{nextN}
+                  </Button>
+                  {al.current_aligner_number > 1 && (
+                    <Button size="sm" variant="outline" disabled={submitting}
+                      onClick={() => setAlignerOpen(isOpenBack ? null : { tid: al.id, mode: 'back' })}>
+                      Went back to #{prevN}
+                    </Button>
+                  )}
+                  <Button size="sm" variant="ghost" disabled={submitting}
+                    onClick={() => setAlignerOpen(isOpenConcern ? null : { tid: al.id, mode: 'concern' })}>
+                    Report a problem
+                  </Button>
+                </div>
+              )}
+              {isOpen && (
+                <div className="space-y-2">
+                  <Textarea rows={2} placeholder={isOpenBack ? 'Why did you go back? (optional)' : 'Describe the problem (pain, fit, etc.)'}
+                    value={alignerNote} onChange={e => setAlignerNote(e.target.value)} />
+                  <div className="flex gap-2 justify-end">
+                    <Button size="sm" variant="ghost" onClick={() => { setAlignerOpen(null); setAlignerNote(''); }}>Cancel</Button>
+                    <Button size="sm" disabled={submitting || (isOpenConcern && !alignerNote.trim())}
+                      onClick={async () => {
+                        const ok = await submitAction(
+                          isOpenBack ? 'aligner_backtrack' : 'aligner_concern',
+                          { treatment_id: al.id, arch: al.arch, note: alignerNote.trim() },
+                          isOpenBack ? 'Recorded — your clinic was notified.' : 'Sent to your clinic.',
+                        );
+                        if (ok) { setAlignerOpen(null); setAlignerNote(''); await reloadPortal(); }
+                      }}>
+                      {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Send'}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </Card>
+          );
+        })}
 
         <Card className="p-5 space-y-3">
           <div className="flex items-center gap-2"><Calendar className="h-5 w-5 text-primary" /><h2 className="font-semibold">{t.appointment}</h2></div>
