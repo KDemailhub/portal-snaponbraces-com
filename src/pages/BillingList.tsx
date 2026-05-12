@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { formatDate } from '@/lib/utils';
-import { formatINR } from '@/lib/format';
+import { formatMoney, formatBase } from '@/lib/money';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ListSkeleton } from '@/components/ui/list-skeleton';
 
