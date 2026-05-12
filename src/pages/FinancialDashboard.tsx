@@ -16,6 +16,8 @@ import { DollarSign, TrendingUp, TrendingDown, Clock, Users, AlertTriangle, Chev
 
 interface InvoiceSummary {
   id: string;
+  invoice_number: string | null;
+  patient_id: string | null;
   patient_name: string;
   amount_usd: number;          // local-currency total (legacy column name)
   amount_base: number | null;  // USD snapshot
