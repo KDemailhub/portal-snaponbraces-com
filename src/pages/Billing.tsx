@@ -122,7 +122,8 @@ export default function Billing() {
   const [dueDate, setDueDate] = useState('');
   const [placeOfSupply, setPlaceOfSupply] = useState('');
   const [gstNumber, setGstNumber] = useState('');
-  const [currency, setCurrency] = useState('INR');
+  const [currency, setCurrency] = useState('USD');
+  const [exchangeRate, setExchangeRate] = useState<number>(1);
   const [merchantDetails, setMerchantDetails] = useState({ name: '', email: '', address: '', bank_details: '' });
   const [clientDetails, setClientDetails] = useState({ name: '', email: '', address: '' });
   const [items, setItems] = useState<LineItem[]>([emptyItem()]);
