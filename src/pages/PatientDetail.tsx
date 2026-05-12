@@ -6,6 +6,7 @@ import { QrCode } from 'lucide-react';
 import { useRealtimePatient } from '@/hooks/useRealtimePatient';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatDate, formatDateTime } from '@/lib/utils';
+import { formatMoney } from '@/lib/money';
 import { SHARE_BASE_URL, getInAppShareUrl, getPublicUrl } from '@/lib/share-utils';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
@@ -139,7 +140,34 @@ interface InvoiceRow {
   created_at: string;
   patient_name: string;
   display_id?: string;
+  invoice_number?: string | null;
+  currency_local?: string | null;
+  balance_due?: number | null;
   type?: string;
+}
+
+interface ReceiptRow {
+  id: string;
+  invoice_id: string;
+  amount: number;
+  currency_local?: string | null;
+  payment_date: string;
+  payment_method: string;
+  reference_number: string | null;
+  invoice_number?: string | null;
+}
+
+interface ExpenseRow {
+  id: string;
+  invoice_id: string | null;
+  patient_id: string | null;
+  vendor_name: string | null;
+  description: string;
+  amount: number;
+  currency: string | null;
+  category: string;
+  is_billable: boolean | null;
+  created_at: string;
 }
 
 interface AssetRow {
@@ -211,6 +239,8 @@ export default function PatientDetail() {
 
   // Billing & Logs
   const [invoices, setInvoices] = useState<InvoiceRow[]>([]);
+  const [receipts, setReceipts] = useState<ReceiptRow[]>([]);
+  const [expenses, setExpenses] = useState<ExpenseRow[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditRow[]>([]);
 
   // Assets from assets table
