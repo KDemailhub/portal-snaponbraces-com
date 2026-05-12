@@ -762,13 +762,7 @@ export default function AppointmentCalendar() {
         }}
       />
 
-      <BookingLinkDialog
-        open={bookingDialogOpen}
-        onOpenChange={setBookingDialogOpen}
-        providerId={effectiveUserId || user?.id || ''}
-        providerName={user?.email || undefined}
-      />
-
+      {/* Legacy BookingLinkDialog removed in favour of ShareBookingLinkDialog (booking_links). */}
       <ShareBookingLinkDialog
         open={shareV2Open}
         onOpenChange={setShareV2Open}
