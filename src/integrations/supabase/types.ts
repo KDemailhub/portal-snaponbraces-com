@@ -464,6 +464,65 @@ export type Database = {
         }
         Relationships: []
       }
+      appointment_change_requests: {
+        Row: {
+          appointment_id: string
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+          id: string
+          proposed_end: string | null
+          proposed_start: string | null
+          reason: string
+          request_type: string
+          requested_by: string | null
+          requester_kind: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          appointment_id: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          id?: string
+          proposed_end?: string | null
+          proposed_start?: string | null
+          reason: string
+          request_type: string
+          requested_by?: string | null
+          requester_kind?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          appointment_id?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          id?: string
+          proposed_end?: string | null
+          proposed_start?: string | null
+          reason?: string
+          request_type?: string
+          requested_by?: string | null
+          requester_kind?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "appointment_change_requests_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       appointments: {
         Row: {
           appointment_date: string
@@ -645,6 +704,212 @@ export type Database = {
             columns: ["agent_run_id"]
             isOneToOne: false
             referencedRelation: "agent_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      availability_blocks: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          ends_at: string
+          id: string
+          provider_user_id: string
+          reason: string | null
+          starts_at: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          ends_at: string
+          id?: string
+          provider_user_id: string
+          reason?: string | null
+          starts_at: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          ends_at?: string
+          id?: string
+          provider_user_id?: string
+          reason?: string | null
+          starts_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      booking_link_settings: {
+        Row: {
+          day_end_minute: number
+          day_start_minute: number
+          default_ttl_minutes: number
+          horizon_days: number
+          id: boolean
+          lead_time_minutes: number
+          slot_minutes: number
+          updated_at: string
+          updated_by: string | null
+          weekdays: number[]
+        }
+        Insert: {
+          day_end_minute?: number
+          day_start_minute?: number
+          default_ttl_minutes?: number
+          horizon_days?: number
+          id?: boolean
+          lead_time_minutes?: number
+          slot_minutes?: number
+          updated_at?: string
+          updated_by?: string | null
+          weekdays?: number[]
+        }
+        Update: {
+          day_end_minute?: number
+          day_start_minute?: number
+          default_ttl_minutes?: number
+          horizon_days?: number
+          id?: boolean
+          lead_time_minutes?: number
+          slot_minutes?: number
+          updated_at?: string
+          updated_by?: string | null
+          weekdays?: number[]
+        }
+        Relationships: []
+      }
+      booking_links: {
+        Row: {
+          created_at: string
+          created_by: string
+          expires_at: string
+          id: string
+          max_uses: number
+          patient_id: string | null
+          pin_hash: string | null
+          provider_user_id: string
+          purpose: string | null
+          revoked_at: string | null
+          revoked_by: string | null
+          revoked_reason: string | null
+          scope: string
+          token_hash: string
+          token_prefix: string
+          used_count: number
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          expires_at: string
+          id?: string
+          max_uses?: number
+          patient_id?: string | null
+          pin_hash?: string | null
+          provider_user_id: string
+          purpose?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          revoked_reason?: string | null
+          scope?: string
+          token_hash: string
+          token_prefix: string
+          used_count?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          expires_at?: string
+          id?: string
+          max_uses?: number
+          patient_id?: string | null
+          pin_hash?: string | null
+          provider_user_id?: string
+          purpose?: string | null
+          revoked_at?: string | null
+          revoked_by?: string | null
+          revoked_reason?: string | null
+          scope?: string
+          token_hash?: string
+          token_prefix?: string
+          used_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_links_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      booking_requests: {
+        Row: {
+          appointment_id: string | null
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          decision_note: string | null
+          id: string
+          ip: string | null
+          link_id: string
+          notes: string | null
+          requested_end: string
+          requested_start: string
+          requester_email: string | null
+          requester_name: string
+          requester_phone: string | null
+          status: string
+        }
+        Insert: {
+          appointment_id?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          id?: string
+          ip?: string | null
+          link_id: string
+          notes?: string | null
+          requested_end: string
+          requested_start: string
+          requester_email?: string | null
+          requester_name: string
+          requester_phone?: string | null
+          status?: string
+        }
+        Update: {
+          appointment_id?: string | null
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_note?: string | null
+          id?: string
+          ip?: string | null
+          link_id?: string
+          notes?: string | null
+          requested_end?: string
+          requested_start?: string
+          requester_email?: string | null
+          requester_name?: string
+          requester_phone?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_requests_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_requests_link_id_fkey"
+            columns: ["link_id"]
+            isOneToOne: false
+            referencedRelation: "booking_links"
             referencedColumns: ["id"]
           },
         ]
@@ -2530,6 +2795,33 @@ export type Database = {
           id?: string
           module?: string
           resource?: string | null
+        }
+        Relationships: []
+      }
+      personal_blocks: {
+        Row: {
+          created_at: string
+          ends_at: string
+          id: string
+          owner_user_id: string
+          reason: string | null
+          starts_at: string
+        }
+        Insert: {
+          created_at?: string
+          ends_at: string
+          id?: string
+          owner_user_id?: string
+          reason?: string | null
+          starts_at: string
+        }
+        Update: {
+          created_at?: string
+          ends_at?: string
+          id?: string
+          owner_user_id?: string
+          reason?: string | null
+          starts_at?: string
         }
         Relationships: []
       }
