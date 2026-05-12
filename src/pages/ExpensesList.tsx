@@ -424,7 +424,7 @@ export default function ExpensesList() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="font-bold text-sm">{formatINR(exp.amount)}</span>
+                    <span className="font-bold text-sm">{formatMoney(exp.amount, exp.currency || 'USD')}</span>
                     {isAdmin && (
                       <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleDelete(exp.id)}>
                         <Trash2 className="w-3.5 h-3.5" />
