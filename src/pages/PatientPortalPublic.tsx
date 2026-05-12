@@ -29,9 +29,21 @@ interface AlignerInfo {
   last_change_at?: string | null;
   schedule?: AlignerStage[];
 }
+interface PortalAppt {
+  id: string;
+  appointment_date: string;
+  start_time: string | null;
+  duration_minutes: number | null;
+  start_at: string;
+  kind: string;
+  location: string | null;
+  status: string;
+  has_pending_change?: boolean;
+}
 interface PortalData {
   patient: { id: string; name: string };
-  next_appointment: { start_at: string; kind: string; location: string | null } | null;
+  next_appointment: PortalAppt | null;
+  upcoming_appointments?: PortalAppt[] | null;
   current_phase: { name: string; status: string } | null;
   aligner: AlignerInfo | null;
   aligners?: AlignerInfo[] | null;
