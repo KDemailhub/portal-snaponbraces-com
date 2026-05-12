@@ -84,8 +84,8 @@ export default function ExpensesList() {
   // Multi-line items (JSONB) + currency / FX
   type LineItem = { name: string; qty: number; unit_price: number; preset_id?: string | null };
   const [lineItems, setLineItems] = useState<LineItem[]>([]);
-  const [currency, setCurrency] = useState('INR');
-  const [baseCurrency, setBaseCurrency] = useState('INR');
+  const [currency, setCurrency] = useState('USD');
+  const [baseCurrency, setBaseCurrency] = useState('USD');
   const [fxRate, setFxRate] = useState<string>('1');
 
   // Client search
