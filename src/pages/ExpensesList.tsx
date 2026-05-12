@@ -221,7 +221,7 @@ export default function ExpensesList() {
           <CardContent className="p-4 flex items-center justify-between">
             <div>
               <p className="text-xs text-muted-foreground uppercase tracking-wider">Total Expenses</p>
-              <p className="text-2xl font-bold">{formatINR(totalAmount)}</p>
+              <p className="text-2xl font-bold">{formatBase(totalAmount)}</p>
             </div>
             <Badge variant="outline">{filtered.length} records</Badge>
           </CardContent>
