@@ -508,7 +508,7 @@ export default function CRMHub() {
                             <CardContent className="p-3 flex items-center justify-between">
                               <div>
                                 <p className="text-xs font-medium">{i.patient_name} {i.invoice_number && <span className="font-mono text-muted-foreground">#{i.invoice_number}</span>}</p>
-                                <p className="text-[10px] text-muted-foreground">₹{(i.amount_usd || 0).toLocaleString()} • {formatDate(i.created_at)}</p>
+                                <p className="text-[10px] text-muted-foreground">${(i.amount_usd || 0).toLocaleString()} • {formatDate(i.created_at)}</p>
                               </div>
                               <Badge variant="outline" className="text-[9px] capitalize">{i.status}</Badge>
                             </CardContent>
@@ -519,14 +519,14 @@ export default function CRMHub() {
                       <TabsContent value="ledger" className="mt-0">
                         <div className="max-w-sm space-y-3">
                           <div className="space-y-2 text-sm">
-                            <div className="flex justify-between p-2 bg-muted/30 rounded"><span className="text-muted-foreground">Total Billed</span><span className="font-bold">₹{ledger.totalBilled.toLocaleString()}</span></div>
-                            <div className="flex justify-between p-2 bg-muted/30 rounded"><span className="text-muted-foreground">Total Paid (Invoices)</span><span className="font-bold text-green-600">₹{ledger.totalPaid.toLocaleString()}</span></div>
-                            <div className="flex justify-between p-2 bg-muted/30 rounded"><span className="text-muted-foreground">Receipts Total</span><span className="font-bold text-green-600">₹{ledger.totalReceipts.toLocaleString()}</span></div>
+                            <div className="flex justify-between p-2 bg-muted/30 rounded"><span className="text-muted-foreground">Total Billed</span><span className="font-bold">${ledger.totalBilled.toLocaleString()}</span></div>
+                            <div className="flex justify-between p-2 bg-muted/30 rounded"><span className="text-muted-foreground">Total Paid (Invoices)</span><span className="font-bold text-green-600">${ledger.totalPaid.toLocaleString()}</span></div>
+                            <div className="flex justify-between p-2 bg-muted/30 rounded"><span className="text-muted-foreground">Receipts Total</span><span className="font-bold text-green-600">${ledger.totalReceipts.toLocaleString()}</span></div>
                             {selected.kind === 'user' && (
-                              <div className="flex justify-between p-2 bg-muted/30 rounded"><span className="text-muted-foreground">Expenses Total</span><span className="font-bold text-orange-600">₹{ledger.totalExpenses.toLocaleString()}</span></div>
+                              <div className="flex justify-between p-2 bg-muted/30 rounded"><span className="text-muted-foreground">Expenses Total</span><span className="font-bold text-orange-600">${ledger.totalExpenses.toLocaleString()}</span></div>
                             )}
                             <Separator />
-                            <div className="flex justify-between p-2 bg-destructive/5 rounded font-bold"><span>Outstanding</span><span className="text-destructive">₹{ledger.outstanding.toLocaleString()}</span></div>
+                            <div className="flex justify-between p-2 bg-destructive/5 rounded font-bold"><span>Outstanding</span><span className="text-destructive">${ledger.outstanding.toLocaleString()}</span></div>
                           </div>
                         </div>
                       </TabsContent>

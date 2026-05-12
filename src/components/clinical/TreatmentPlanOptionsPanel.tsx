@@ -326,7 +326,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
                       <SelectContent>
                         {presets.map(pr => (
                           <SelectItem key={pr.id} value={pr.id} className="text-xs">
-                            {pr.name} {pr.unit_price ? `(₹${pr.unit_price})` : ''}
+                            {pr.name} {pr.unit_price ? `($${pr.unit_price})` : ''}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -337,13 +337,13 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
                     <Input className="col-span-2 h-7 text-xs" placeholder="Code" value={p.code} onChange={e => updateProcedure(idx, 'code', e.target.value)} />
                     <Input className={`col-span-2 h-7 text-xs ${(!p.fee && p.procedure_name) ? 'border-orange-500' : ''}`} type="number" placeholder="Fee" value={p.fee || ''} onChange={e => updateProcedure(idx, 'fee', parseFloat(e.target.value) || 0)} />
                     <Input className="col-span-2 h-7 text-xs" type="number" placeholder="Units" value={p.units || ''} onChange={e => updateProcedure(idx, 'units', parseInt(e.target.value) || 1)} />
-                    <div className="col-span-1 text-right text-[10px] font-medium">₹{(p.fee * p.units).toLocaleString()}</div>
+                    <div className="col-span-1 text-right text-[10px] font-medium">${(p.fee * p.units).toLocaleString()}</div>
                     <Button variant="ghost" size="icon" className="col-span-1 h-6 w-6" onClick={() => removeProcedure(idx)}>
                       <Trash2 className="w-2.5 h-2.5" />
                     </Button>
                   </div>
                   {!p.fee && p.procedure_name && (
-                    <p className="text-[9px] text-orange-600">⚠ Fee is 0 — pick a preset or set a price, otherwise the invoice line will be ₹0.</p>
+                    <p className="text-[9px] text-orange-600">⚠ Fee is 0 — pick a preset or set a price, otherwise the invoice line will be $0.</p>
                   )}
                 </div>
               ))}
@@ -352,7 +352,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
               </Button>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold">Total: ₹{totalEstimate.toLocaleString()}</span>
+              <span className="text-sm font-semibold">Total: ${totalEstimate.toLocaleString()}</span>
               <div className="flex gap-2">
                 <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setShowForm(false)}>Cancel</Button>
                 <Button size="sm" className="h-7 text-xs" onClick={saveOption} disabled={saving}>{saving ? 'Saving...' : 'Save Option'}</Button>
@@ -412,12 +412,12 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
                         <span>{p.procedure_name}</span>
                         {p.code && <Badge variant="outline" className="text-[8px] h-3">{p.code}</Badge>}
                       </div>
-                      <span className="font-medium">₹{(p.fee * p.units).toLocaleString()} ({p.units}×₹{p.fee})</span>
+                      <span className="font-medium">${(p.fee * p.units).toLocaleString()} ({p.units}×${p.fee})</span>
                     </div>
                   ))}
                   <div className="flex justify-between pt-1 font-semibold text-xs">
                     <span>Total Estimate</span>
-                    <span>₹{opt.total_estimate.toLocaleString()}</span>
+                    <span>${opt.total_estimate.toLocaleString()}</span>
                   </div>
                 </div>
                 <p className="text-[10px] text-muted-foreground mt-1">

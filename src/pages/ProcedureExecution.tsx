@@ -140,7 +140,7 @@ export default function ProcedureExecution({ patientId }: ProcedureExecutionProp
                   <div className="flex items-center gap-2 mt-1 text-[10px] text-muted-foreground">
                     {proc.tooth_numbers?.length > 0 && <span>Teeth: {proc.tooth_numbers.join(', ')}</span>}
                     {proc.surface && <span>Surface: {proc.surface}</span>}
-                    {proc.fee > 0 && <span className="font-medium">₹{proc.fee}</span>}
+                    {proc.fee > 0 && <span className="font-medium">${proc.fee}</span>}
                   </div>
                 </div>
                 <div className="flex gap-1">
@@ -201,7 +201,7 @@ export default function ProcedureExecution({ patientId }: ProcedureExecutionProp
                 <Input className="h-8 text-xs" value={formAnesthesia} onChange={e => setFormAnesthesia(e.target.value)} placeholder="Local" />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">Fee (₹)</Label>
+                <Label className="text-xs">Fee</Label>
                 <Input type="number" className="h-8 text-xs" value={formFee} onChange={e => setFormFee(e.target.value)} />
               </div>
             </div>

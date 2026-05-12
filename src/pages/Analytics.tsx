@@ -123,7 +123,7 @@ export default function Analytics() {
   };
 
   const fmt = (n: number) => new Intl.NumberFormat().format(Math.round(n || 0));
-  const money = (n: number) => `₹${fmt(n)}`;
+  const money = (n: number) => `$${fmt(n)}`;
 
   return (
     <div className="min-h-screen bg-background">

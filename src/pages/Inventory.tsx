@@ -230,7 +230,7 @@ export default function Inventory() {
           <CardContent className="p-4 flex items-center gap-3">
             <div className="p-2 rounded-lg bg-primary/10"><Package className="h-5 w-5 text-primary" /></div>
             <div>
-              <p className="text-2xl font-bold">₹{stockValue.toLocaleString()}</p>
+              <p className="text-2xl font-bold">${stockValue.toLocaleString()}</p>
               <p className="text-xs text-muted-foreground">Total Stock Value</p>
             </div>
           </CardContent>
@@ -304,7 +304,7 @@ export default function Inventory() {
                     </div>
                     <div className="flex justify-between text-xs text-muted-foreground">
                       <span>Min: {item.min_stock}</span>
-                      <span>₹{item.cost_per_unit}/{item.unit}</span>
+                      <span>${item.cost_per_unit}/{item.unit}</span>
                     </div>
                     {item.supplier && <p className="text-xs text-muted-foreground truncate">Supplier: {item.supplier}</p>}
                   </CardContent>
@@ -337,7 +337,7 @@ export default function Inventory() {
                       </div>
                       <div className="text-right shrink-0">
                         <span className={`text-sm font-bold ${item.current_stock <= item.min_stock ? 'text-destructive' : ''}`}>{item.current_stock} {item.unit}</span>
-                        <p className="text-[10px] text-muted-foreground">₹{(item.current_stock * item.cost_per_unit).toLocaleString()}</p>
+                        <p className="text-[10px] text-muted-foreground">${(item.current_stock * item.cost_per_unit).toLocaleString()}</p>
                       </div>
                     </div>
                   ))}

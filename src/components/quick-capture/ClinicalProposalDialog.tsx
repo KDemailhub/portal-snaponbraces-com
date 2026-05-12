@@ -146,7 +146,7 @@ export default function ClinicalProposalDialog({
                 <ul className="ml-3 list-disc text-xs">
                   {proposal.procedures.map((p, i) => (
                     <li key={i}>
-                      {p.procedure_name}{p.tooth_numbers?.length ? ` (${p.tooth_numbers.join(',')})` : ''}{p.fee ? ` · ₹${p.fee}` : ''}{p.units && p.units > 1 ? ` × ${p.units}` : ''}
+                      {p.procedure_name}{p.tooth_numbers?.length ? ` (${p.tooth_numbers.join(',')})` : ''}{p.fee ? ` · $${p.fee}` : ''}{p.units && p.units > 1 ? ` × ${p.units}` : ''}
                     </li>
                   ))}
                 </ul>

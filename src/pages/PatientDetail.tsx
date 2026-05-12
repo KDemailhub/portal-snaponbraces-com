@@ -812,7 +812,7 @@ export default function PatientDetail() {
           <Badge variant="outline" className="cursor-pointer hover:bg-accent gap-1 shrink-0 py-1.5" onClick={() => setActiveTab('billing')}>
             <Receipt className="w-3 h-3" /> {invoices.length} Invoice{invoices.length !== 1 ? 's' : ''}
             {invoices.reduce((s, i) => s + (i.status !== 'paid' ? i.amount_usd : 0), 0) > 0 &&
-            <span className="text-destructive ml-1">₹{invoices.reduce((s, i) => s + (i.status !== 'paid' ? i.amount_usd : 0), 0).toLocaleString()}</span>
+            <span className="text-destructive ml-1">${invoices.reduce((s, i) => s + (i.status !== 'paid' ? i.amount_usd : 0), 0).toLocaleString()}</span>
             }
           </Badge>
           <Badge variant="outline" className="cursor-pointer hover:bg-accent gap-1 shrink-0 py-1.5" onClick={() => setActiveTab('assets')}>
@@ -1662,7 +1662,7 @@ export default function PatientDetail() {
                       {invoices.filter(inv => isAdmin || inv.status !== 'draft').map((inv) =>
                     <div key={inv.id} className="flex items-center justify-between p-2 rounded-lg bg-muted/30 text-sm cursor-pointer hover:bg-muted/50" onClick={() => navigate(`/billing/${inv.id}`)}>
                           <div>
-                            <span className="font-medium">₹{inv.amount_usd.toFixed(2)}</span>
+                            <span className="font-medium">${inv.amount_usd.toFixed(2)}</span>
                             {inv.display_id && <span className="text-[10px] text-muted-foreground ml-1 font-mono">{inv.display_id}</span>}
                             <span className="text-xs text-muted-foreground ml-2">{formatDate(inv.created_at)}</span>
                           </div>

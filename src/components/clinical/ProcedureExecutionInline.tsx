@@ -198,7 +198,7 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
 
   const generateInvoice = async () => {
     // Re-resolve missing fees from the preset catalog (by preset_id, then by procedure_code)
-    // before handing off to Billing — guards against ₹0 lines from earlier zero-fee plans.
+    // before handing off to Billing — guards against $0 lines from earlier zero-fee plans.
     const needLookup = unbilledProcedures.filter(p => (!p.fee || p.fee === 0));
     const presetIds = [...new Set(needLookup.map(p => p.preset_id).filter(Boolean))] as string[];
     const codes = [...new Set(needLookup.map(p => p.procedure_code).filter(Boolean))] as string[];
@@ -229,7 +229,7 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
         return `${p.procedure_name}:${fee}:${teeth}:${p.preset_id || ''}`;
       })
       .join(',');
-    if (resolvedAny) toast.success('Fees resolved from catalog for ₹0 procedures');
+    if (resolvedAny) toast.success('Fees resolved from catalog for $0 procedures');
     const optionId = unbilledProcedures.find(p => p.treatment_option_id)?.treatment_option_id;
     navigate(`/billing/new?patientId=${patientId}&patientName=${encodeURIComponent(patientName || '')}&prefill=${encodeURIComponent(items)}&procedureIds=${encodeURIComponent(procIds)}${optionId ? `&planOptionId=${optionId}` : ''}`);
   };
@@ -246,7 +246,7 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
             <div className="flex items-center gap-2">
               {unbilledTotal > 0 && (
                 <Badge className="bg-orange-500/10 text-orange-700 gap-1">
-                  <DollarSign className="w-3 h-3" /> ₹{unbilledTotal.toLocaleString()} unbilled
+                  <DollarSign className="w-3 h-3" /> ${unbilledTotal.toLocaleString()} unbilled
                 </Badge>
               )}
               {unbilledProcedures.length > 0 && canGenerateInvoice && (
@@ -265,7 +265,7 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
             <div className="flex items-center gap-1">
               {unbilledTotal > 0 && (
                 <Badge className="bg-orange-500/10 text-orange-700 gap-1 text-[9px]">
-                  ₹{unbilledTotal.toLocaleString()} unbilled
+                  ${unbilledTotal.toLocaleString()} unbilled
                 </Badge>
               )}
               {unbilledProcedures.length > 0 && canGenerateInvoice && (
@@ -304,7 +304,7 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
                         )}
                         <EditHistoryPopover entityType="procedure" entityId={proc.id} />
                       </div>
-                      <span className="text-xs font-medium">₹{(proc.fee || 0).toLocaleString()}</span>
+                      <span className="text-xs font-medium">${(proc.fee || 0).toLocaleString()}</span>
                     </div>
 
                     {proc.tooth_numbers?.length > 0 && (
