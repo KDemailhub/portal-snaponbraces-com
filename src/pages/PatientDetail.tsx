@@ -342,13 +342,15 @@ export default function PatientDetail() {
     const [
       { data: phaseData },
       { data: invData },
+      { data: expData },
       { data: assetData },
       { data: caseReqData },
       { data: taskData },
       { data: planJoinData },
     ] = await Promise.all([
       supabase.from('phases').select('id, phase_name, phase_order, status, share_token, patient_id, created_at').eq('patient_id', patientId).eq('is_deleted', false).order('phase_order'),
-      supabase.from('invoices').select('id, amount_usd, status, created_at, patient_name, display_id, type').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
+      supabase.from('invoices').select('id, amount_usd, status, created_at, patient_name, display_id, invoice_number, currency_local, balance_due, type').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
+      supabase.from('expenses').select('id, invoice_id, patient_id, vendor_name, description, amount, currency, category, is_billable, created_at').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
       supabase.from('assets').select('*').eq('case_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
       supabase.from('case_requests').select('attachments').eq('patient_id', patientId).eq('is_deleted', false),
       supabase.from('tasks').select('*').eq('patient_id', patientId).order('created_at', { ascending: false }),
@@ -365,6 +367,18 @@ export default function PatientDetail() {
       setActivePhaseId(phaseData[0].id);
     }
     setInvoices(invData || []);
+    setExpenses((expData || []) as unknown as ExpenseRow[]);
+    const invoiceIdsForReceipts = (invData || []).map(inv => inv.id);
+    if (invoiceIdsForReceipts.length > 0) {
+      const { data: receiptData } = await supabase.from('receipts')
+        .select('id, invoice_id, amount, currency_local, payment_date, payment_method, reference_number')
+        .in('invoice_id', invoiceIdsForReceipts)
+        .order('payment_date', { ascending: false });
+      const invoiceLabel = new Map((invData || []).map(inv => [inv.id, inv.invoice_number || inv.display_id || 'Invoice']));
+      setReceipts(((receiptData || []) as unknown as ReceiptRow[]).map(r => ({ ...r, invoice_number: invoiceLabel.get(r.invoice_id) })));
+    } else {
+      setReceipts([]);
+    }
     setTasks(taskData || []);
 
     // Merge case request attachments into assets
