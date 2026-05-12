@@ -97,6 +97,7 @@ export default function ExpensesList() {
 
   // Profile lookup for display
   const [profileMap, setProfileMap] = useState<Record<string, string>>({});
+  const [patientMap, setPatientMap] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (!user) return;
@@ -116,6 +117,16 @@ export default function ExpensesList() {
           r.user_id === scopeUserId ||
           (r.assigned_user_id === scopeUserId && r.visible_to_client)
         );
+      }
+
+      const patientIds = [...new Set(rows.map(r => r.patient_id).filter(Boolean))] as string[];
+      if (patientIds.length > 0) {
+        const { data: patients } = await supabase.from('patients').select('id, patient_name, patient_id_label').in('id', patientIds);
+        const map: Record<string, string> = {};
+        (patients || []).forEach((p: any) => { map[p.id] = `${p.patient_name}${p.patient_id_label ? ` • ${p.patient_id_label}` : ''}`; });
+        setPatientMap(map);
+      } else {
+        setPatientMap({});
       }
 
       // Build profile map for assigned users
@@ -417,7 +428,7 @@ export default function ExpensesList() {
                       )}
                       {exp.patient_id && (
                         <Badge variant="outline" className="text-[9px] cursor-pointer hover:bg-accent h-4 px-1" onClick={(e) => { e.stopPropagation(); openPreview('patient', exp.patient_id!); }}>
-                          <User className="w-2.5 h-2.5 mr-0.5" /> Project
+                          <User className="w-2.5 h-2.5 mr-0.5" /> {patientMap[exp.patient_id] || 'Project'}
                         </Badge>
                       )}
                       {exp.assigned_user_id && profileMap[exp.assigned_user_id] && (
