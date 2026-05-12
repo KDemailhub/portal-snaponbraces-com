@@ -36,10 +36,15 @@ interface Props {
   requesterKind?: 'staff' | 'patient_companion' | 'doctor';
   defaultType?: 'reschedule' | 'cancel';
   onSubmitted?: () => void;
+  /** Required when requesterKind='patient_companion' — companion share token */
+  companionToken?: string;
+  /** Optional PIN forwarded to the token-gated edge function */
+  companionPin?: string | null;
 }
 
 export default function RequestAppointmentChangeDialog({
   open, onOpenChange, appointment, requesterKind = 'staff', defaultType = 'reschedule', onSubmitted,
+  companionToken, companionPin,
 }: Props) {
   const [type, setType] = useState<'reschedule' | 'cancel'>(defaultType);
   const [date, setDate] = useState(format(addDays(new Date(), 1), 'yyyy-MM-dd'));
@@ -56,9 +61,6 @@ export default function RequestAppointmentChangeDialog({
     }
     setBusy(true);
     try {
-      const { data: u } = await supabase.auth.getUser();
-      const requested_by = u?.user?.id ?? null;
-
       let proposed_start: string | null = null;
       let proposed_end: string | null = null;
       if (type === 'reschedule') {
@@ -68,16 +70,35 @@ export default function RequestAppointmentChangeDialog({
         proposed_end = new Date(start.getTime() + dur * 60_000).toISOString();
       }
 
-      const { error } = await supabase.from('appointment_change_requests').insert({
-        appointment_id: appointment.id,
-        request_type: type,
-        proposed_start,
-        proposed_end,
-        reason: reason.trim(),
-        requester_kind: requesterKind,
-        requested_by,
-      });
-      if (error) throw error;
+      if (requesterKind === 'patient_companion') {
+        if (!companionToken) throw new Error('Missing companion token');
+        const { data, error } = await supabase.functions.invoke('appointment-companion-request', {
+          body: {
+            token: companionToken,
+            pin: companionPin || null,
+            appointment_id: appointment.id,
+            request_type: type,
+            proposed_start,
+            reason: reason.trim(),
+          },
+        });
+        if (error || (data as any)?.error) {
+          throw new Error((data as any)?.error || error?.message || 'Failed');
+        }
+      } else {
+        const { data: u } = await supabase.auth.getUser();
+        const requested_by = u?.user?.id ?? null;
+        const { error } = await supabase.from('appointment_change_requests').insert({
+          appointment_id: appointment.id,
+          request_type: type,
+          proposed_start,
+          proposed_end,
+          reason: reason.trim(),
+          requester_kind: requesterKind,
+          requested_by,
+        });
+        if (error) throw error;
+      }
 
       toast.success(
         type === 'cancel'
