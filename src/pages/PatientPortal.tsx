@@ -174,12 +174,23 @@ export default function PatientPortal() {
     if (error) { toast.error('Failed to request appointment'); console.error(error); }
     else {
       toast.success('Appointment requested! You will be notified once confirmed.');
-      sendNotification({
-        userId: selectedProvider,
+      // Notify the chosen provider AND broadcast to admin/coordinator/customer_agent
+      // so the request never gets stuck waiting on a single inbox.
+      const baseArgs = {
         eventType: 'appointment_requested',
         placeholders: { patient_name: patients[0].patient_name, date: selectedDate, time: selectedSlot, type: bookingType },
         link: '/appointments',
-      });
+        patientId: patients[0].id,
+      } as const;
+      sendNotification({ ...baseArgs, userId: selectedProvider });
+      try {
+        const { data: staff } = await supabase
+          .from('user_roles')
+          .select('user_id')
+          .in('role', ['admin', 'coordinator', 'customer_agent'] as never);
+        const recipients = Array.from(new Set((staff || []).map((r: any) => r.user_id).filter((id: string) => id && id !== selectedProvider)));
+        await Promise.all(recipients.map((uid) => sendNotification({ ...baseArgs, userId: uid })));
+      } catch (e) { console.warn('staff broadcast failed', e); }
       setSelectedSlot(null); loadSlots(); loadData();
     }
     setBookingSaving(false);
