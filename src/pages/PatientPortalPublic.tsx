@@ -6,9 +6,10 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Calendar, Clock, MapPin, Camera, MessageSquare, Loader2, CheckCircle2, AlertCircle, Download, Languages, TimerReset, ImagePlus } from 'lucide-react';
+import { Calendar, Clock, MapPin, Camera, MessageSquare, Loader2, CheckCircle2, AlertCircle, Download, Languages, TimerReset, ImagePlus, CalendarClock } from 'lucide-react';
 import { differenceInCalendarDays, format } from 'date-fns';
 import { toast } from 'sonner';
+import RequestAppointmentChangeDialog from '@/components/appointments/RequestAppointmentChangeDialog';
 
 interface AlignerStage {
   aligner_number: number;
