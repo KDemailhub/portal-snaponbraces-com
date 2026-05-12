@@ -93,10 +93,10 @@ export default function FinancialDashboard() {
   const now = new Date();
 
   // Calculations
-  const totalRevenue = useMemo(() => invoices.filter(i => i.status !== 'draft').reduce((s, i) => s + i.amount_usd, 0), [invoices]);
-  const totalReceivables = useMemo(() => invoices.filter(i => (i.balance_due || 0) > 0 && i.status !== 'draft').reduce((s, i) => s + (i.balance_due || 0), 0), [invoices]);
-  const totalExpenses = useMemo(() => expenses.reduce((s, e) => s + e.amount, 0), [expenses]);
-  const billableExpenses = useMemo(() => expenses.filter(e => e.is_billable).reduce((s, e) => s + e.amount, 0), [expenses]);
+  const totalRevenue = useMemo(() => invoices.filter(i => i.status !== 'draft').reduce((s, i) => s + (i.amount_base ?? i.amount_usd), 0), [invoices]);
+  const totalReceivables = useMemo(() => invoices.filter(i => (i.balance_due || 0) > 0 && i.status !== 'draft').reduce((s, i) => s + ((i.balance_due || 0) * (i.exchange_rate ?? 1)), 0), [invoices]);
+  const totalExpenses = useMemo(() => expenses.reduce((s, e) => s + (e.amount_base ?? e.amount), 0), [expenses]);
+  const billableExpenses = useMemo(() => expenses.filter(e => e.is_billable).reduce((s, e) => s + (e.amount_base ?? e.amount), 0), [expenses]);
   const netProfit = totalRevenue - totalExpenses;
 
   // Aging buckets
