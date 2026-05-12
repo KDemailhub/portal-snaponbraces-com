@@ -86,7 +86,7 @@ export default function NextStepsCard({
       key: 'invoice',
       icon: Receipt,
       title: 'Outstanding payment',
-      body: `${unpaid.invoice_number || unpaid.display_id || 'Invoice'} — balance ₹${(unpaid.balance_due || 0).toLocaleString()}`,
+      body: `${unpaid.invoice_number || unpaid.display_id || 'Invoice'} — balance $${(unpaid.balance_due || 0).toLocaleString()}`,
       cta: 'View invoice',
       onClick: () => onNavigateTab('invoices'),
       tone: 'border-destructive/40 bg-destructive/5',

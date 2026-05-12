@@ -156,7 +156,7 @@ export default function WorkflowKanban({ lane, search }: Props) {
           patient_id: i.patient_id,
           patient_name: i.patient_name || '—',
           display_id: i.invoice_number || null,
-          finding_description: `Total ₹${Number(i.amount_usd || 0).toFixed(0)} · Balance ₹${Number(i.balance_due || 0).toFixed(0)}`,
+          finding_description: `Total $${Number(i.amount_usd || 0).toFixed(0)} · Balance $${Number(i.balance_due || 0).toFixed(0)}`,
           due_date: i.due_date,
           raw: i,
         })));

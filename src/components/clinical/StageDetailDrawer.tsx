@@ -112,7 +112,7 @@ async function loadStageRows(stage: StageId, patientId: string): Promise<{ rows:
         openHref: `/billing?patient=${patientId}`,
         rows: (data || []).map((i) => ({
           title: `Invoice ${i.invoice_number || i.id.slice(0, 6)}`,
-          subtitle: `Total ₹${Number(i.amount_usd || 0).toFixed(0)} · Balance ₹${Number(i.balance_due || 0).toFixed(0)} · ${fmt(i.created_at)}`,
+          subtitle: `Total $${Number(i.amount_usd || 0).toFixed(0)} · Balance $${Number(i.balance_due || 0).toFixed(0)} · ${fmt(i.created_at)}`,
           status: i.status || undefined,
           href: `/billing?invoice=${i.id}`,
         })),
@@ -161,7 +161,7 @@ async function loadStageRows(stage: StageId, patientId: string): Promise<{ rows:
         openHref: `/patient/${patientId}?tab=execution`,
         rows: (data || []).map((p) => ({
           title: p.procedure_name || p.procedure_code || 'Procedure',
-          subtitle: `${p.status} · ₹${Number(p.fee || 0).toFixed(0)} · ${fmt(p.completed_at || p.created_at)}`,
+          subtitle: `${p.status} · $${Number(p.fee || 0).toFixed(0)} · ${fmt(p.completed_at || p.created_at)}`,
           status: p.status || undefined,
         })),
       };

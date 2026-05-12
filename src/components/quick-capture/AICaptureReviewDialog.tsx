@@ -199,7 +199,7 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
                       <ul className="ml-3 list-disc">
                         {p.procedures.map((pr, j) => (
                           <li key={j}>
-                            {pr.procedure_name}{pr.tooth_numbers?.length ? ` (${pr.tooth_numbers.join(',')})` : ''}{pr.fee ? ` · ₹${pr.fee}` : ''}{pr.units ? ` × ${pr.units}` : ''}
+                            {pr.procedure_name}{pr.tooth_numbers?.length ? ` (${pr.tooth_numbers.join(',')})` : ''}{pr.fee ? ` · $${pr.fee}` : ''}{pr.units ? ` × ${pr.units}` : ''}
                           </li>
                         ))}
                       </ul>
@@ -238,7 +238,7 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
                 <Block icon={Receipt} title="Invoice draft" picked={picks.invoice} onToggle={() => toggle('invoice')}>
                   <ul className="text-xs space-y-0.5">
                     {proposal.invoice_lines.map((l, i) => (
-                      <li key={i}>{l.name} · qty {l.qty ?? 1}{l.unit_price ? ` × ₹${l.unit_price}` : ''}</li>
+                      <li key={i}>{l.name} · qty {l.qty ?? 1}{l.unit_price ? ` × $${l.unit_price}` : ''}</li>
                     ))}
                   </ul>
                   <p className="text-[10px] text-muted-foreground mt-1">(Invoice writer ships in next pass.)</p>
