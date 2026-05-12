@@ -1139,7 +1139,7 @@ export default function PatientDetail() {
                                        label="Invoice"
                                      />
                                    )}
-                                   {isAdmin && <Button variant="outline" size="sm" onClick={() => navigate(`/plan/${plan.id}`)}><Edit className="w-3 h-3 mr-1" /> Edit</Button>}
+                                   {isAdmin && patient && <Button variant="outline" size="sm" onClick={() => navigate(`/plan/${plan.id}?from=patient:${patient.id}&edit=1`)}><Edit className="w-3 h-3 mr-1" /> Edit</Button>}
                                   {plan.share_token && plan.status === 'published' &&
                             <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => copyShareLink(plan.share_token!, 'plan')}><Copy className="w-3 h-3" /></Button>
                             }
