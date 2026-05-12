@@ -37,6 +37,7 @@ const EmailUnsubscribe = lazy(() => import("./pages/EmailUnsubscribe"));
 const Install = lazy(() => import("./pages/Install"));
 const PatientPortalPublic = lazy(() => import("./pages/PatientPortalPublic"));
 const PublicBooking = lazy(() => import("./pages/PublicBooking"));
+const PublicBookV2 = lazy(() => import("./pages/PublicBookV2"));
 const SnapCapture = lazy(() => import("./pages/SnapCapture"));
 const PatientDetail = lazy(() => import("./pages/PatientDetail"));
 const PlanEditor = lazy(() => import("./pages/PlanEditor"));
@@ -182,6 +183,7 @@ const App = () => (
                     <Route path="/install" element={<Install />} />
                     <Route path="/p/:token" element={<PatientPortalPublic />} />
                     <Route path="/book/:token" element={<PublicBooking />} />
+                    <Route path="/b/:token" element={<PublicBookV2 />} />
                     <Route path="/snap/:token" element={<SnapCapture />} />
                     <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
                       <Route index element={<Index />} />
