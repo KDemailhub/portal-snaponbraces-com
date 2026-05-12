@@ -344,26 +344,30 @@ export default function Sidebar({ onClose }: SidebarProps) {
                     </button>
                   </div>
 
-                  {/* Projects - label opens slide-out pane; grid icon jumps to dashboard route */}
+                  {/* Projects - label navigates to dashboard (grid/list view); side icon opens quick-jump pane */}
                   <div className="flex items-center justify-between w-full p-2 rounded-md text-sm hover:bg-muted">
-                    <button
-                      type="button"
-                      onClick={() => setProjectsPaneOpen(true)}
+                    <Link
+                      to="/dashboard"
+                      onClick={() => onClose?.()}
                       className="flex items-center gap-2 flex-1 min-w-0 text-left"
                     >
                       <FolderOpen className="h-4 w-4 text-muted-foreground" /> Projects
-                    </button>
-                    <Link
-                      to="/dashboard"
-                      onClick={(e) => { e.stopPropagation(); onClose?.(); }}
-                      title="Open all projects"
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); setProjectsPaneOpen(true); }}
+                      title="Quick jump"
                       className="p-1 rounded hover:bg-muted/70"
                     >
                       <LayoutGrid className="h-3.5 w-3.5 text-muted-foreground" />
-                    </Link>
-                    <button type="button" onClick={(e) => { e.stopPropagation(); setProjectsPaneOpen(true); }} className="ml-1">
-                      <Badge variant="outline" className="text-[10px] h-5 cursor-pointer hover:bg-muted">{patients.length}</Badge>
                     </button>
+                    <Link
+                      to="/dashboard"
+                      onClick={() => onClose?.()}
+                      className="ml-1"
+                    >
+                      <Badge variant="outline" className="text-[10px] h-5 cursor-pointer hover:bg-muted">{patients.length}</Badge>
+                    </Link>
                   </div>
                 </div>
               )}
