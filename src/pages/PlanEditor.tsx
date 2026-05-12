@@ -85,7 +85,7 @@ export default function PlanEditor() {
   const [planId, setPlanId] = useState<string | null>(isNew ? null : id || null);
   const [phaseId, setPhaseId] = useState<string | null>(phaseIdParam);
   const [uploadingPdf, setUploadingPdf] = useState(false);
-  const [isEditing, setIsEditing] = useState(isNew);
+  const [isEditing, setIsEditing] = useState(isNew || searchParams.get('edit') === '1');
   const [planStatus, setPlanStatus] = useState<string>('draft');
 
   // Plan info
