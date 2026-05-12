@@ -29,6 +29,7 @@ interface State {
   revoked_at: string | null;
   expires_at: string | null;
   pin_set_at: string | null;
+  allow_self_booking: boolean;
 }
 
 export default function ShareSettingsDialog({ open, onOpenChange, patientId, patientName }: Props) {
