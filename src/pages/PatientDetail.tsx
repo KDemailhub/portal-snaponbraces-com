@@ -1774,7 +1774,18 @@ export default function PatientDetail() {
         file={assetPreviewFile}
         isOpen={!!assetPreviewFile}
         onClose={() => setAssetPreviewFile(null)} />
-      
+      {sendToProductionPlan && patient && user && (
+        <SendToProductionDialog
+          open={!!sendToProductionPlan}
+          onOpenChange={(open) => { if (!open) setSendToProductionPlan(null); }}
+          planId={sendToProductionPlan.id}
+          phaseId={sendToProductionPlan.phaseId}
+          patientId={patient.id}
+          planName={sendToProductionPlan.name}
+          isAlignerPlan={sendToProductionPlan.isAligner}
+          createdBy={user.id}
+        />
+      )}
     </div>);
 
 }
