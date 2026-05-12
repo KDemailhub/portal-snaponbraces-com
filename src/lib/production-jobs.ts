@@ -21,6 +21,9 @@ export interface SendToProductionInput {
   dueDate?: string | null;
   inheritedFromEventId?: string | null;
   createdBy: string;
+  /** Aligner-specific: distinct upper/lower aligner counts. */
+  upperAlignerCount?: number | null;
+  lowerAlignerCount?: number | null;
 }
 
 export interface SendToProductionResult {
@@ -53,14 +56,20 @@ export async function sendPlanToProduction(
     : inferredType.includes('model') ? 'model'
     : inferredType || 'other';
 
+  const upper = Number.isFinite(input.upperAlignerCount as number) ? Number(input.upperAlignerCount) : null;
+  const lower = Number.isFinite(input.lowerAlignerCount as number) ? Number(input.lowerAlignerCount) : null;
+  const totalStages = (upper ?? 0) + (lower ?? 0) || 14;
+
   const payload: Record<string, unknown> = {
     treatment_plan_id: input.planId,
     phase_id: input.phaseId,
     patient_id: input.patientId,
     case_request_id: input.caseRequestId ?? null,
     job_type: jobType,
-    arch: input.archScope || 'both',
-    stage_count: 14,
+    arch: input.archScope || (upper && !lower ? 'upper' : !upper && lower ? 'lower' : 'both'),
+    upper_aligner_count: upper,
+    lower_aligner_count: lower,
+    stage_count: totalStages,
     status: 'in_progress',
     current_stage: 'queued',
     tooth_selection: input.toothSelection ?? null,
