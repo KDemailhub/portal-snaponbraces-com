@@ -31,7 +31,10 @@ interface InvoiceRow {
   id: string;
   patient_name: string;
   patient_id: string | null;
-  amount_usd: number;
+  amount_usd: number;        // local-currency total (legacy column name)
+  amount_base: number;       // USD snapshot, frozen at save
+  currency_local: string;    // e.g. "USD", "INR"
+  exchange_rate: number;     // local → USD, frozen at save
   balance_due: number;
   status: string;
   created_at: string;
