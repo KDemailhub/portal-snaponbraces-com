@@ -185,6 +185,19 @@ export default function ProductionJobEntry() {
         </Button>
         <h1 className="text-xl font-bold">{isEdit ? (isReadOnly ? 'View Production Job' : 'Edit Production Job') : 'New Production Job'}</h1>
         {isReadOnly && <Badge variant="secondary" className="text-xs">View Only</Badge>}
+        <div className="ml-auto flex items-center gap-2">
+          {isEdit && id && !isExternalView && patientId && (
+            <CreateInvoiceFromJobButton
+              jobId={id}
+              patientId={patientId}
+              patientName={patientName}
+              planId={form.treatment_plan_id || null}
+              jobType={form.job_type}
+              upperAlignerCount={form.upper_aligner_count}
+              lowerAlignerCount={form.lower_aligner_count}
+            />
+          )}
+        </div>
       </div>
 
       {/* Relational context badges */}
