@@ -192,7 +192,7 @@ export default function ExpensesList() {
     setSaving(true);
     const payload: any = {
       vendor_name: vendor, description: desc,
-      // Store the LOCAL-currency amount; DB trigger freezes amount_base = amount * fx_rate.
+      // Store the LOCAL-currency amount; DB trigger freezes amount_base = amount / fx_rate (1 base = N local).
       amount: computedAmount,
       currency: currency,
       base_currency: baseCurrency,
@@ -349,7 +349,7 @@ export default function ExpensesList() {
                       </Select>
                     </div>
                     <div>
-                      <Label className="text-[10px]">FX rate (1 {currency} = ? {baseCurrency})</Label>
+                      <Label className="text-[10px]">FX rate (1 {baseCurrency} = ? {currency})</Label>
                       <Input type="number" step="0.0001" className="h-8 text-xs" value={fxRate}
                         onChange={e => setFxRate(e.target.value)} />
                     </div>
