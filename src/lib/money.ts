@@ -83,7 +83,8 @@ let pending: Promise<GlobalSettings> | null = null;
 
 const FALLBACK: GlobalSettings = {
   base_currency: 'USD',
-  default_fx: { USD: 1, INR: 0.012, EUR: 1.08, GBP: 1.27, AED: 0.27 },
+  // Stored as: 1 USD = N local currency (natural data-entry direction).
+  default_fx: { USD: 1, INR: 83, EUR: 0.92, GBP: 0.79, AED: 3.67, SGD: 1.34, AUD: 1.52, CAD: 1.36, JPY: 150 },
 };
 
 export async function getCurrencySettings(): Promise<GlobalSettings> {

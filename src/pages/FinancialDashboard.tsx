@@ -92,9 +92,16 @@ export default function FinancialDashboard() {
 
   const now = new Date();
 
-  // Calculations
+  // All rollups use frozen amount_base (USD). For balances, convert local balance_due to USD
+  // using the new "1 USD = N local" rate convention: USD = local / rate.
+  const toBaseBalance = (bal: number, rate: number | null | undefined) => {
+    const r = rate ?? 1;
+    if (!r || r === 1) return bal;
+    return bal / r;
+  };
+
   const totalRevenue = useMemo(() => invoices.filter(i => i.status !== 'draft').reduce((s, i) => s + (i.amount_base ?? i.amount_usd), 0), [invoices]);
-  const totalReceivables = useMemo(() => invoices.filter(i => (i.balance_due || 0) > 0 && i.status !== 'draft').reduce((s, i) => s + ((i.balance_due || 0) * (i.exchange_rate ?? 1)), 0), [invoices]);
+  const totalReceivables = useMemo(() => invoices.filter(i => (i.balance_due || 0) > 0 && i.status !== 'draft').reduce((s, i) => s + toBaseBalance(i.balance_due || 0, i.exchange_rate), 0), [invoices]);
   const totalExpenses = useMemo(() => expenses.reduce((s, e) => s + (e.amount_base ?? e.amount), 0), [expenses]);
   const billableExpenses = useMemo(() => expenses.filter(e => e.is_billable).reduce((s, e) => s + (e.amount_base ?? e.amount), 0), [expenses]);
   const netProfit = totalRevenue - totalExpenses;
@@ -105,7 +112,7 @@ export default function FinancialDashboard() {
     invoices.filter(i => (i.balance_due || 0) > 0 && i.due_date && i.status !== 'draft').forEach(inv => {
       const due = new Date(inv.due_date!);
       const days = Math.floor((now.getTime() - due.getTime()) / (1000 * 60 * 60 * 24));
-      const bal = (inv.balance_due || 0) * (inv.exchange_rate ?? 1);
+      const bal = toBaseBalance(inv.balance_due || 0, inv.exchange_rate);
       if (days <= 0) buckets.current += bal;
       else if (days <= 30) buckets.days30 += bal;
       else if (days <= 60) buckets.days60 += bal;
@@ -146,7 +153,7 @@ export default function FinancialDashboard() {
       const name = (inv.client_details as any)?.name || inv.patient_name || 'Unknown';
       if (!map[name]) map[name] = { name, invoiced: 0, paid: 0, balance: 0, count: 0 };
       const baseAmt = inv.amount_base ?? inv.amount_usd;
-      const baseBal = (inv.balance_due || 0) * (inv.exchange_rate ?? 1);
+      const baseBal = toBaseBalance(inv.balance_due || 0, inv.exchange_rate);
       map[name].invoiced += baseAmt;
       map[name].balance += baseBal;
       map[name].paid += baseAmt - baseBal;
