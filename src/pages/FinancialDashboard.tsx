@@ -145,9 +145,11 @@ export default function FinancialDashboard() {
     invoices.filter(i => i.status !== 'draft').forEach(inv => {
       const name = (inv.client_details as any)?.name || inv.patient_name || 'Unknown';
       if (!map[name]) map[name] = { name, invoiced: 0, paid: 0, balance: 0, count: 0 };
-      map[name].invoiced += inv.amount_usd;
-      map[name].balance += inv.balance_due || 0;
-      map[name].paid += inv.amount_usd - (inv.balance_due || 0);
+      const baseAmt = inv.amount_base ?? inv.amount_usd;
+      const baseBal = (inv.balance_due || 0) * (inv.exchange_rate ?? 1);
+      map[name].invoiced += baseAmt;
+      map[name].balance += baseBal;
+      map[name].paid += baseAmt - baseBal;
       map[name].count++;
     });
     return Object.values(map).sort((a, b) => b.balance - a.balance);
