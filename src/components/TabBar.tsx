@@ -15,7 +15,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { X, Plus, FileText, User, Receipt, ClipboardList, Wrench, LayoutGrid, FileSpreadsheet, ChevronDown } from 'lucide-react';
 import {
-  useOpenTabs, upsertTab, setTabScroll, getTabScroll, setTabTitle, isTabbableRoute, deriveTabMeta, type OpenTab,
+  useOpenTabs, upsertTab, setTabScroll, getTabScroll, setTabTitle, isTabbableRoute, deriveTabMeta, routeId, type OpenTab,
 } from '@/hooks/useOpenTabs';
 import {
   ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger,
@@ -110,7 +110,7 @@ export default function TabBar() {
   const [, force] = useState(0);
 
   const route = fullRoute(location);
-  const activeId = route.replace(/\/+$/, '') || '/';
+  const activeId = routeId(route);
 
   // Save scroll position of previous route on every navigation,
   // then upsert the new tab.
@@ -131,7 +131,7 @@ export default function TabBar() {
     // the user explicitly opens them in a tab (shift/ctrl-click, "open in tab").
     const meta = deriveTabMeta(route);
     const isEntity = meta.kind !== 'module' && meta.kind !== 'page';
-    const alreadyOpen = tabs.some((t) => t.route === route);
+    const alreadyOpen = tabs.some((t) => t.id === activeId);
     if (isEntity || alreadyOpen) {
       upsertTab(route);
     }

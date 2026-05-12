@@ -62,7 +62,7 @@ function write(tabs: OpenTab[]) {
  * different sub-views of the same Project/patient updates the existing tab
  * instead of stacking duplicates.
  */
-function routeId(route: string): string {
+export function routeId(route: string): string {
   const [pathRaw, queryRaw = ''] = route.split('?');
   const path = (pathRaw || '').replace(/\/+$/, '') || '/';
   // Honour explicit "stay in this project tab" hint, e.g. ?from=patient:<id>

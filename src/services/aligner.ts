@@ -133,7 +133,7 @@ export async function createAlignerTreatment(input: CreateTreatmentInput) {
     recipients: [treatment.primary_doctor_id, treatment.assigned_designer_id, ...(treatment.secondary_user_ids ?? [])],
     title: 'Added to aligner treatment',
     body: `${name}: ${input.total_aligners} aligners every ${input.days_per_aligner} days (${input.arch}).`,
-    link: `/patients/${input.patient_id}`,
+    link: `/patient/${input.patient_id}`,
   });
 
   return treatment;
@@ -245,7 +245,7 @@ export async function updateTeam(treatment_id: string, team: {
     recipients: [t.primary_doctor_id, t.assigned_designer_id, ...(t.secondary_user_ids ?? [])],
     title: 'Aligner team updated',
     body: 'You were added or remain on this aligner treatment.',
-    link: `/patients/${t.patient_id}`,
+    link: `/patient/${t.patient_id}`,
   });
   return t;
 }
