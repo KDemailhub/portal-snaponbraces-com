@@ -64,6 +64,7 @@ import { AssigneeOption, formatAssigneeLabel, loadAssignableProfiles } from '@/l
 import { recordRecentView } from '@/hooks/useRecentlyViewed';
 import ProductionStatusStrip from '@/components/ProductionStatusStrip';
 import CreateInvoiceFromPlanButton from '@/components/billing/CreateInvoiceFromPlanButton';
+import SendToProductionDialog from '@/components/production/SendToProductionDialog';
 const LifecycleTimeline = lazy(() => import('@/components/LifecycleTimeline'));
 
 interface Phase {
@@ -171,6 +172,7 @@ export default function PatientDetail() {
   const navigate = useNavigate();
 
   const [patient, setPatient] = useState<PatientData | null>(null);
+  const [sendToProductionPlan, setSendToProductionPlan] = useState<{ id: string; name: string; phaseId: string | null; isAligner: boolean } | null>(null);
   const [patientName, setPatientName] = useState('');
   const [patientIdLabel, setPatientIdLabel] = useState('');
   const [doctorName, setDoctorName] = useState('');
@@ -1117,32 +1119,14 @@ export default function PatientDetail() {
                                   {!isAdmin && plan.status === 'rejected' && (
                                     <Badge className="bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400 text-xs">✗ Rejected</Badge>
                                   )}
-                                  {/* Admin: Send to production */}
                                   {isAdmin && ['approved', 'published', 'ongoing'].includes(plan.status) && patient && user && (
-                                    <Button variant="outline" size="sm" className="text-blue-600 border-blue-200 hover:bg-blue-50 dark:hover:bg-blue-900/20" onClick={async () => {
-                                      try {
-                                        const { sendPlanToProduction, emitDomainEvent } = await import('@/lib/production-jobs');
-                                        const res = await sendPlanToProduction({
-                                          planId: plan.id,
-                                          phaseId: activePhase?.id ?? null,
-                                          patientId: patient.id,
-                                          jobType: plan.plan_name,
-                                          createdBy: user.id,
-                                        });
-                                        if (res.created) {
-                                          toast.success('Production job created');
-                                          await emitDomainEvent('production_job.created', 'production_job', res.jobId, patient.id, {
-                                            plan_id: plan.id, phase_id: activePhase?.id ?? null,
-                                          });
-                                        } else {
-                                          toast.info('Production job already exists for this plan');
-                                        }
-                                        navigate(`/production/job/${res.jobId}`);
-                                      } catch (e: unknown) {
-                                        const msg = e instanceof Error ? e.message : 'Failed to send to production';
-                                        toast.error(msg);
-                                      }
-                                    }}>
+                                    <Button variant="outline" size="sm" className="text-blue-600 border-blue-200 hover:bg-blue-50 dark:hover:bg-blue-900/20"
+                                      onClick={() => setSendToProductionPlan({
+                                        id: plan.id,
+                                        name: plan.plan_name,
+                                        phaseId: activePhase?.id ?? null,
+                                        isAligner: /aligner/i.test(plan.plan_name || ''),
+                                      })}>
                                       <Factory className="w-3 h-3 mr-1" /> Send to production
                                     </Button>
                                   )}
@@ -1790,7 +1774,18 @@ export default function PatientDetail() {
         file={assetPreviewFile}
         isOpen={!!assetPreviewFile}
         onClose={() => setAssetPreviewFile(null)} />
-      
+      {sendToProductionPlan && patient && user && (
+        <SendToProductionDialog
+          open={!!sendToProductionPlan}
+          onOpenChange={(open) => { if (!open) setSendToProductionPlan(null); }}
+          planId={sendToProductionPlan.id}
+          phaseId={sendToProductionPlan.phaseId}
+          patientId={patient.id}
+          planName={sendToProductionPlan.name}
+          isAlignerPlan={sendToProductionPlan.isAligner}
+          createdBy={user.id}
+        />
+      )}
     </div>);
 
 }

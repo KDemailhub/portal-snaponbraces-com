@@ -18,6 +18,7 @@ import { logAction } from '@/lib/audit';
 import JobStageStrip from '@/components/production/JobStageStrip';
 import ExecutionLifecycle from '@/components/lifecycle/ExecutionLifecycle';
 import CommunicationHub from '@/components/CommunicationHub';
+import CreateInvoiceFromJobButton from '@/components/billing/CreateInvoiceFromJobButton';
 
 const JOB_TYPES = [
   'aligner', 'retainer', 'splint', 'model',
@@ -63,6 +64,9 @@ export default function ProductionJobEntry() {
     current_stage: 'scan_received',
     assigned_designer: '',
     assigned_technician: '',
+    upper_aligner_count: 0,
+    lower_aligner_count: 0,
+    treatment_plan_id: '' as string | null,
   });
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(isEdit);
@@ -97,6 +101,9 @@ export default function ProductionJobEntry() {
           current_stage: data.current_stage || 'scan_received',
           assigned_designer: data.assigned_designer || '',
           assigned_technician: data.assigned_technician || '',
+          upper_aligner_count: (data as any).upper_aligner_count ?? 0,
+          lower_aligner_count: (data as any).lower_aligner_count ?? 0,
+          treatment_plan_id: (data as any).treatment_plan_id ?? null,
         });
         setPatientName((data as any).patients?.patient_name || (data as any).case_requests?.patient_name || '');
         setPatientId(data.patient_id || '');
@@ -119,6 +126,8 @@ export default function ProductionJobEntry() {
       notes: form.notes || null,
       display_id: form.display_id || null,
       case_request_id: form.case_request_id || null,
+      upper_aligner_count: form.job_type === 'aligner' ? (form.upper_aligner_count || null) : null,
+      lower_aligner_count: form.job_type === 'aligner' ? (form.lower_aligner_count || null) : null,
       status: 'in_progress' as const,
       updated_at: new Date().toISOString(),
     };
@@ -178,6 +187,19 @@ export default function ProductionJobEntry() {
         </Button>
         <h1 className="text-xl font-bold">{isEdit ? (isReadOnly ? 'View Production Job' : 'Edit Production Job') : 'New Production Job'}</h1>
         {isReadOnly && <Badge variant="secondary" className="text-xs">View Only</Badge>}
+        <div className="ml-auto flex items-center gap-2">
+          {isEdit && id && !isExternalView && patientId && (
+            <CreateInvoiceFromJobButton
+              jobId={id}
+              patientId={patientId}
+              patientName={patientName}
+              planId={form.treatment_plan_id || null}
+              jobType={form.job_type}
+              upperAlignerCount={form.upper_aligner_count}
+              lowerAlignerCount={form.lower_aligner_count}
+            />
+          )}
+        </div>
       </div>
 
       {/* Relational context badges */}
@@ -310,6 +332,24 @@ export default function ProductionJobEntry() {
                   <Label>Expected Ship Date</Label>
                   <Input type="date" className="mt-1" value={form.expected_ship_date}
                     onChange={e => setForm(p => ({ ...p, expected_ship_date: e.target.value }))} disabled={isReadOnly} />
+                </div>
+              </div>
+            )}
+
+            {/* Aligner-specific upper/lower counts */}
+            {form.job_type === 'aligner' && (
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label>Upper Aligners</Label>
+                  <Input type="number" min={0} max={99} className="mt-1" value={form.upper_aligner_count}
+                    onChange={e => setForm(p => ({ ...p, upper_aligner_count: parseInt(e.target.value) || 0 }))}
+                    disabled={isReadOnly} />
+                </div>
+                <div>
+                  <Label>Lower Aligners</Label>
+                  <Input type="number" min={0} max={99} className="mt-1" value={form.lower_aligner_count}
+                    onChange={e => setForm(p => ({ ...p, lower_aligner_count: parseInt(e.target.value) || 0 }))}
+                    disabled={isReadOnly} />
                 </div>
               </div>
             )}
