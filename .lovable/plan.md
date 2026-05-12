@@ -1,233 +1,97 @@
-## Revised production-readiness plan
+## Goal
 
-This supersedes the current `.lovable/plan.md` because it only covers the earlier sidebar/portal/RBAC work and misses several end-to-end wiring issues now reported.
+Make USD the application-wide base currency. Allow invoices, expenses, payments, and presets to be entered in any currency (INR, EUR, GBP, AED, …) with a **manually entered exchange rate that is frozen on save**. Past records never mutate when FX changes later. KPIs and roll-ups always display in USD; per-row shows the local amount with its native symbol.
 
-### 1. Stop users seeing other users’ case requests
-**Goal:** case requests must be scoped server-side and client-side.
+## Problems today
 
-**Changes**
-- Audit current `case_requests` RLS and replace any broad/legacy policies with strict access:
-  - admin/coordinator/customer_agent/sales with required permission can view operational queues.
-  - requester can view their own request.
-  - assigned/linked clinic, doctor, lab, company, or patient-scope users can view matching cases.
-  - users with no assignment must not see unrelated unconverted requests.
-- Update `SubmittedCases.tsx` and sidebar counts to use the same scoped rules and avoid “fetch all then weak filter” behaviour.
-- Add a safe empty state: “No case requests assigned to you” instead of leaking other rows.
+- `formatINR` is used everywhere → invoice grand total in USD but list views render `₹` for the same number.
+- Expenses default to INR; KPIs hard-code INR.
+- No `amount_base` snapshot — `amount_usd` column is misnamed but actually stores whatever currency was typed, then re-rendered as INR by the list.
+- No global "base currency" setting; no FX rate table; no per-record frozen rate on receipts/payments.
+- Service/preset prices have no currency context.
 
-### 2. Restore Projects navigation: grid/list should open actual projects, not case requests
-**Goal:** clicking Projects in the navigation pane must show all accessible Projects in grid/list view, while Case Requests remains separate.
+## Solution
 
-**Changes**
-- Change the Projects grid icon from `/submitted-cases` to the proper Projects surface, likely `/dashboard` or `/patients/projects` depending on existing route availability.
-- If no dedicated projects list route exists, convert the existing Dashboard project cards into a clear Projects view with list/grid toggle and filters.
-- Keep “Case Requests” → `/submitted-cases`; keep “Projects” → project/patient list only.
-- Ensure badge count uses accessible `patients/projects`, not case request count.
+### 1. Single source of truth for money
 
-### 3. One tab per Project/patient, not many duplicate tabs
-**Goal:** opening different plan/workbench subviews for the same Project should update one tab instead of creating many lower tabs.
+New helper `src/lib/money.ts`:
+- `BASE_CURRENCY` from app settings (default `'USD'`).
+- `CURRENCIES` registry: `{ code, symbol, locale, decimals }`.
+- `formatMoney(amount, currency?)` — uses `Intl.NumberFormat`. Replaces every `formatINR` call.
+- `formatBase(amount)` — convenience for KPIs.
+- `convertToBase(amount, fxRate)` and `convertFromBase(amount, fxRate)`.
 
-**Changes**
-- Update `useOpenTabs.tsx` tab identity normalization:
-  - `/patient/:id?...` → one `patient:<id>` tab.
-  - `/plan/:id?...` → one `plan:<id>` tab.
-  - `/production/:id` / `/production/job/:id` → one `job:<id>` tab.
-  - invoice routes → one `invoice:<id>` tab.
-- When a normalized tab already exists, update its latest route/query so reopening returns to the latest sub-view.
-- Do not dedupe unrelated module pages or different patients.
+Deprecate `formatINR` (keep as alias that warns in dev) and migrate all 5 consumers.
 
-### 4. Plan approval → Send to Production with real aligner quantities
-**Goal:** approved plans should have a clear handoff into production, including different upper/lower aligner counts.
+### 2. Frozen FX snapshot per record
 
-**Changes**
-- Add a single “Send to Production” action on approved/published plans.
-- Extend the production creation helper to accept:
-  - `upper_aligner_count`
-  - `lower_aligner_count`
-  - `arch_scope`
-  - `treatment_plan_id`
-  - `patient_id`
-  - `case_request_id` when applicable
-- Make creation idempotent: if a job already exists for the plan, navigate to it instead of creating duplicates.
-- For aligner plans, link or create corresponding aligner tracking records so upper/lower counts are visible in the tracker.
-- Add relational chips: Plan ↔ Production Job ↔ Project ↔ Aligner Tracking.
+Every monetary record stores three fields, written once at save and never recomputed:
 
-### 5. Production pipeline stages must correspond to real workflow steps
-**Goal:** moving/bypassing production status should not silently do nothing; pipeline stages must represent actionable production steps.
+```text
+amount_local   numeric   // what user typed
+currency_local text      // e.g. "INR"
+fx_rate        numeric   // 1 unit local = fx_rate × base   (USD)
+amount_base    numeric   // amount_local × fx_rate, snapshot
+```
 
-**Current issue found**
-- `PipelineKanban` only supports Next/Back one step.
-- `ProductionJobEntry` route is reused for `/production/:id`, but direct status/stage changes may not write `production_stages` consistently.
-- There are two concepts: `production_jobs.current_stage` and rows in `production_stages`; they can drift.
+When `currency_local === BASE_CURRENCY`, `fx_rate = 1` and `amount_base = amount_local`.
 
-**Changes**
-- Create one canonical stage model in `src/lib/production-stages.ts`:
-  - Intake/Scan received
-  - Design
-  - Design approval
-  - Printing
-  - Thermoforming
-  - Trimming
-  - QC
-  - Packing
-  - Ready for Dispatch
-  - Dispatched
-  - Delivered/Completed
-- Replace free status bypasses with a transition dialog that supports:
-  - normal next step
-  - send back with reason
-  - authorized skip/bypass with mandatory reason
-- Every transition must update both:
-  - `production_jobs.current_stage/status`
-  - `production_stages` lifecycle row/history
-- If skipping stages, auto-mark skipped intermediate stages as `skipped` with reason so the audit trail explains what happened.
-- Add visible feedback for invalid transitions instead of doing nothing.
+Roll-ups, KPIs, ledgers, financial dashboard → sum `amount_base` only.
+Row displays → `formatMoney(amount_local, currency_local)`, with optional `≈ $X` muted suffix when not base.
 
-### 6. Production Job → Invoice
-**Goal:** users must know exactly how to invoice from production.
+### 3. Schema migration
 
-**Changes**
-- Add “Create Invoice” / “Open Invoice” on production job detail, not just work-order case detail.
-- Create invoice lines from job contents:
-  - design-only line when job type is design
-  - production line when manufacturing exists
-  - upper aligner quantity line
-  - lower aligner quantity line
-  - extras/materials if selected
-- Link invoice back to job and project through relational links.
-- Prevent duplicate invoices unless user explicitly creates another invoice/partial invoice.
+- `invoices`: add `amount_local`, `currency_local`, `fx_rate`, `amount_base`. Backfill existing rows: `currency_local = 'INR'`, `fx_rate = 0.012`, `amount_base = amount_usd × 0.012` (or keep old `amount_usd` value as base — see Open question A). Keep old columns for compatibility; new code reads new columns.
+- `expenses`: same four columns. Backfill `currency_local = 'INR'`, `fx_rate = 0.012`.
+- `invoice_payments` (receipts): same four columns + `parent_invoice_currency` snapshot for display consistency.
+- `presets` / service prices: add `currency` (default `'USD'`) so the small "$150" badge in the dropdown shows the right symbol.
+- New table `app_settings (key text pk, value jsonb)` storing `{ base_currency: 'USD', default_fx: { INR: 0.012, EUR: 1.08, ... } }`. Single-row read on app boot, cached in a context.
 
-### 7. Expenses: item picker, unit price, quantity, currency, project linkage
-**Goal:** expenses should model real project cost, not only a single amount.
+A trigger on insert/update enforces: if `currency_local = base_currency`, force `fx_rate = 1`; always recompute `amount_base = amount_local * fx_rate` server-side so client cannot drift.
 
-**Changes**
-- Add expense line items using existing expense presets:
-  - item
-  - qty
-  - unit
-  - unit price
-  - currency
-  - converted/base amount
-- Allow invoice currency and expense currency to differ.
-- Add manual exchange-rate field for non-base currency.
-- Link expense to Project/patient and optionally to production job, invoice, vendor, or case request.
-- Show project profitability: invoices, receipts, expenses, balance, margin.
-- Keep current simple expense entry as a fast path but backed by one line item internally.
+### 4. UI changes
 
-### 8. Case submission service dropdown counts and pricing wiring
-**Goal:** selecting a service should update service name, pricing, and the small count/badge consistently.
+- **InvoiceEditor (`Billing.tsx`)**: currency selector defaults to USD. When user picks a non-base currency, show "Exchange rate (1 X = ? USD)" input with the saved default pre-filled but editable. Once saved, the editor opens read-only with that frozen rate; changing the rate creates an "Adjust FX" audit entry rather than silently mutating the base amount.
+- **InvoiceList / KPIs (`BillingList.tsx`, `FinancialDashboard.tsx`, `ReceiptsList.tsx`)**: KPI tiles use `formatMoney(sum(amount_base), 'USD')`. Per-row shows local amount + `≈ $X USD` muted when different.
+- **ExpensesList**: same pattern. Default entry currency = `'USD'` (configurable). Existing INR-default state moves to settings, not hard-coded.
+- **Service/preset dropdowns** (the "small number next to service name" issue): `${preset.currency_symbol}${unit_price}` instead of bare number.
+- **Settings → Billing**: new card "Currencies" — base currency (locked to USD by default), table of supported currencies with default FX rate users can edit. New rates apply to *future* records only.
 
-**Changes**
-- Recompute service counts from current visible/scoped case request data, not stale initial preset data.
-- If counts represent number of selected service items in the current request, wire badge to `items` state.
-- If counts represent past requests by service, wire badge to live `case_requests` counts and scope them by user access.
-- Ensure pricing comes from the selected preset and updates qty/rate/order summary immediately.
+### 5. Receipts / payments
 
-### 9. PlanEditor/workbench: remove duplicated edit/save/publish controls
-**Goal:** one obvious edit model, no hidden footer behind mobile bottom bar.
+- Receipt inherits `currency_local` and `fx_rate` from its invoice automatically — user cannot change FX on a receipt (prevents drift between invoice and receipt totals). Stored `amount_base = amount_local * invoice.fx_rate`.
+- Credit balance computed in invoice's local currency for display, in base for ledger.
 
-**Changes**
-- Keep a single sticky top action bar for Edit, Save, Discard, Publish, Send to Production.
-- Remove duplicated lower fixed Save/Publish footer or make it mobile-only with safe-area/bottom-nav offset.
-- Remove repeated section-level edit controls where they duplicate global edit mode.
-- For read-only users, show only View/Share/History actions.
-- Keep unsaved-change protection and prevent accidental publish.
+### 6. Migration of consumers
 
-### 10. Clinical findings/plans/execution manual entry
-**Goal:** voice mode is optional, not required.
+Replace `formatINR(x)` → `formatMoney(x, row.currency_local || 'USD')` in:
+- `src/pages/BillingList.tsx` (lines 241, 252, 263, 388, 390, 391, 423, 425, 461, 468–470)
+- `src/pages/ReceiptsList.tsx`
+- `src/pages/FinancialDashboard.tsx`
+- `src/pages/ExpensesList.tsx` (totals tile + row)
 
-**Changes**
-- Add visible “Add manually” action to Findings, Plans, and Execution surfaces.
-- Use existing forms/dialogs where present; create lightweight dialogs where missing.
-- Voice capture remains secondary.
-- Manual entries must emit the same domain events and realtime updates as voice-created entries.
+KPIs always pass `'USD'`. Row-level passes the row's own currency.
 
-### 11. Patient Companion: mobile-first, aligner-forward, actually changed
-**Goal:** patient link should feel like a companion, not an internal tab-heavy dashboard.
+### 7. Safety guarantees
 
-**Changes**
-- Replace the current many-tab interface with three mobile sections:
-  - Today: next action, aligner tracker summary, next appointment, unpaid/unsigned items.
-  - My Care: appointments, plans, procedures, notes, progress photos.
-  - Docs & Money: consents, invoices, receipts.
-- Add a prominent aligner card:
-  - current upper/lower aligner
-  - total upper/lower aligners
-  - due date
-  - Confirm change CTA
-  - missed/overdue indicator
-  - link to full tracker
-- Add mobile bottom navigation for Today / My Care / Docs.
-- Desktop can retain compact tabs, but aligner tracking must be first-viewport visible.
-- Use patient-facing language; hide admin/lab wording.
+- `fx_rate` and `amount_base` set in a `BEFORE INSERT/UPDATE` trigger so client bugs cannot mutate historical totals.
+- Updating `app_settings.default_fx` does **not** touch any row — defaults are only read when creating new records.
+- An "FX changed" badge on edit shows old vs new rate so users see the impact before confirming.
 
-### 12. Patient Companion updates → staff notifications and realtime
-**Goal:** appointment requests and other patient actions should notify the right staff.
+## Files touched
 
-**Changes**
-- For patient appointment request/reschedule/cancel:
-  - create/update appointment
-  - emit domain event
-  - create in-app notification for assigned doctor, clinic coordinator, and admin/coordinator fallback
-  - optionally enqueue email when notification settings allow
-- Audit and fix the same path for:
-  - progress photo upload
-  - aligner confirmation
-  - consent signed
-  - patient message/comment
-  - invoice/receipt acknowledgement if present
-- Ensure staff screens subscribe to affected tables/events so updates appear without refresh.
+- New: `src/lib/money.ts`, `src/contexts/CurrencyContext.tsx`, `src/components/settings/CurrencySettings.tsx`
+- Migration: 1 SQL file (columns, backfill, trigger, `app_settings` table + RLS)
+- Edited: `Billing.tsx`, `BillingList.tsx`, `ExpensesList.tsx`, `ReceiptsList.tsx`, `FinancialDashboard.tsx`, `Settings.tsx`, `lib/format.ts` (deprecation alias)
 
-### 13. RBAC and settings integration
-**Goal:** new functionality must be controllable without hardcoded role checks.
+## Open questions
 
-**Changes**
-- Add missing permission resources for:
-  - case_requests.view.assigned / view.all
-  - projects.view.assigned / view.all
-  - production.transition.next / transition.skip / transition.rollback / invoice
-  - aligner.confirm.self / manage
-  - appointments.request.self / manage
-  - expenses.create.project / view.project / manage.currency
-  - clinical.create.manual
-- Seed sensible defaults for admin, coordinator, doctor, clinic, lab, production, dispatch, accounts, patient.
-- Wire UI checks through `usePermissions` / `<Can>` instead of scattered `isAdmin` checks.
-- Add settings toggles/default presets where the workflow needs configurable values: base currency, default production stages, default expense items, notification recipients.
+**A. Existing data interpretation.** The `amount_usd` column currently holds whatever the user typed (often INR labelled with `$`). For backfill, should we treat existing values as:
+  1. INR (multiply by ~0.012 to get USD base), or
+  2. Already-USD (just copy into `amount_base`, set `currency_local='USD'`, `fx_rate=1`)?
 
-### 14. Verification checklist
-- Lab/clinic impersonation: only assigned case requests and projects visible.
-- Projects nav: Projects opens project list/grid; Case Requests opens requests; no cross-over.
-- Approved aligner plan: Send to Production creates one job with separate upper/lower counts and aligner tracking link.
-- Production transitions: Next, Back, Skip all show feedback and write lifecycle history.
-- Production job: Create Invoice produces linked draft invoice lines.
-- Expense: add preset item with qty/unit price/currency and link to project.
-- Plan editor: one edit/save/publish surface; no bottom overlap on mobile.
-- Clinical: manual finding/plan/execution entry works without voice.
-- Patient companion mobile: Today view shows aligner tracker prominently.
-- Patient appointment request: staff notification appears and appointment list updates.
-- No duplicate tabs for same Project/patient.
+  Option 2 is safest (no silent re-valuation of past invoices) and matches what the editor was actually saving. Recommend Option 2 unless you confirm otherwise.
 
-### Technical files likely touched
-- `src/components/Sidebar.tsx`
-- `src/hooks/useOpenTabs.tsx`
-- `src/pages/SubmittedCases.tsx`
-- `src/pages/CaseSubmission.tsx`
-- `src/pages/PlanEditor.tsx`
-- `src/pages/ProductionDashboard.tsx`
-- `src/pages/ProductionJobEntry.tsx`
-- `src/pages/WorkOrderDetail.tsx`
-- `src/pages/ExpensesList.tsx`
-- `src/pages/PatientPortal.tsx`
-- clinical components under `src/components/clinical/`
-- aligner components under `src/components/aligner/`
-- `src/lib/production-jobs.ts`
-- new shared production stage helper
-- billing/notification helpers
-- database migrations for RLS, production counts/stages, expense line items/currency, permission resources, and notification events
+**B. FX precision.** Store `fx_rate` as `numeric(18,8)` (8 decimals). OK?
 
-### Rollout order
-1. Security first: case request/project visibility and RLS.
-2. Navigation and duplicate tab fixes.
-3. Production stage lifecycle and plan-to-production handoff.
-4. Production-to-invoice and expenses/currency enhancements.
-5. Patient companion and notification wiring.
-6. RBAC/settings cleanup and final regression checks.
+**C. Per-line vs per-invoice FX.** Single FX per invoice (simpler, matches your "fixed conversion factor" wording). Confirm — this means line-item rates stay in the invoice's local currency.
