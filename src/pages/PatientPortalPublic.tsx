@@ -76,6 +76,7 @@ export default function PatientPortalPublic() {
   const [apptSent, setApptSent] = useState(false);
   const [alignerNote, setAlignerNote] = useState('');
   const [alignerOpen, setAlignerOpen] = useState<null | { tid: string; mode: 'back' | 'concern' }>(null);
+  const [changeRequest, setChangeRequest] = useState<{ appt: PortalAppt; type: 'reschedule' | 'cancel' } | null>(null);
   const [lang, setLang] = useState<keyof typeof copy>(() => {
     if (typeof window === 'undefined') return 'en';
     const saved = window.localStorage.getItem('snapon_portal_lang');
