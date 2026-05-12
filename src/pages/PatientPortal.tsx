@@ -542,7 +542,7 @@ export default function PatientPortal() {
                   <div>
                     <p className="text-sm font-medium">{p.option_name}</p>
                     {p.description && <p className="text-xs text-muted-foreground">{p.description}</p>}
-                    {p.total_estimate && <p className="text-xs font-medium mt-1">Estimate: ₹{p.total_estimate?.toLocaleString()}</p>}
+                    {p.total_estimate && <p className="text-xs font-medium mt-1">Estimate: ${p.total_estimate?.toLocaleString()}</p>}
                   </div>
                   <Badge variant={p.status === 'approved' ? 'default' : 'outline'} className="text-xs capitalize">{p.status}</Badge>
                 </div>
@@ -598,7 +598,7 @@ export default function PatientPortal() {
                   </div>
                   <div className="flex items-center gap-2">
                     <Badge variant="outline" className="text-xs capitalize">{proc.status}</Badge>
-                    {proc.fee > 0 && <span className="text-xs font-medium">₹{proc.fee.toLocaleString()}</span>}
+                    {proc.fee > 0 && <span className="text-xs font-medium">${proc.fee.toLocaleString()}</span>}
                   </div>
                 </div>
               </CardContent>
@@ -646,9 +646,9 @@ export default function PatientPortal() {
                     <p className="text-xs text-muted-foreground">{format(new Date(inv.created_at), 'dd/MM/yyyy')}</p>
                   </div>
                   <div className="text-right">
-                    <p className="text-sm font-bold">₹{(inv.amount_usd || 0).toLocaleString()}</p>
+                    <p className="text-sm font-bold">${(inv.amount_usd || 0).toLocaleString()}</p>
                     <Badge variant={inv.status === 'paid' ? 'default' : 'outline'} className="text-[9px] capitalize">{inv.status}</Badge>
-                    {inv.balance_due > 0 && <p className="text-[10px] text-destructive">Balance: ₹{inv.balance_due.toLocaleString()}</p>}
+                    {inv.balance_due > 0 && <p className="text-[10px] text-destructive">Balance: ${inv.balance_due.toLocaleString()}</p>}
                   </div>
                 </div>
               </CardContent>
@@ -670,7 +670,7 @@ export default function PatientPortal() {
                       {r.payment_method && ` • ${r.payment_method}`}
                     </p>
                   </div>
-                  <p className="text-sm font-bold">₹{(r.amount || 0).toLocaleString()}</p>
+                  <p className="text-sm font-bold">${(r.amount || 0).toLocaleString()}</p>
                 </div>
               </CardContent>
             </Card>

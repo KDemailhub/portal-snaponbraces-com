@@ -162,9 +162,9 @@ export default function RelationalPreviewDrawer() {
               </div>
 
               <div className="grid grid-cols-2 gap-3 text-sm">
-                <div><span className="text-muted-foreground">Amount</span><p className="font-medium">₹{data.amount_usd}</p></div>
+                <div><span className="text-muted-foreground">Amount</span><p className="font-medium">${data.amount_usd}</p></div>
                 <div><span className="text-muted-foreground">Due</span><p className="font-medium">{data.due_date || '—'}</p></div>
-                <div><span className="text-muted-foreground">Balance</span><p className="font-medium">₹{data.balance_due || 0}</p></div>
+                <div><span className="text-muted-foreground">Balance</span><p className="font-medium">${data.balance_due || 0}</p></div>
               </div>
 
               <Button className="w-full" onClick={() => { closePreview(); navigate(`/billing/${data.id}`); }}>

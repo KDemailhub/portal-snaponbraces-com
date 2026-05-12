@@ -156,7 +156,7 @@ export default function ClinicalNotes() {
                         <li key={pl.id}>
                           <span className="font-medium">{pl.option_name}</span>
                           <Badge variant="outline" className="ml-1 text-[9px]">{pl.status}</Badge>
-                          {pl.total_estimate ? <span className="ml-1 text-muted-foreground">₹{Number(pl.total_estimate).toLocaleString()}</span> : null}
+                          {pl.total_estimate ? <span className="ml-1 text-muted-foreground">${Number(pl.total_estimate).toLocaleString()}</span> : null}
                         </li>
                       ))}
                     </ul>
@@ -172,7 +172,7 @@ export default function ClinicalNotes() {
                           <span className="font-medium">{p.procedure_name}</span>
                           <Badge variant="secondary" className="text-[9px]">{p.status}</Badge>
                           {(p.tooth_numbers || []).map(t => <Badge key={t} variant="outline" className="text-[9px]">{t}</Badge>)}
-                          {p.fee ? <span className="text-muted-foreground">₹{Number(p.fee).toLocaleString()}</span> : null}
+                          {p.fee ? <span className="text-muted-foreground">${Number(p.fee).toLocaleString()}</span> : null}
                           {p.notes && <span className="text-muted-foreground">— {p.notes}</span>}
                         </li>
                       ))}
