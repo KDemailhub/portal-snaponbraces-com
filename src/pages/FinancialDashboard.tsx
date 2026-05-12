@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { formatDate } from '@/lib/utils';
-import { formatINR } from '@/lib/format';
+import { formatBase as formatINR } from '@/lib/money';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
