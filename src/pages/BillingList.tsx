@@ -167,9 +167,11 @@ export default function BillingList() {
     const now = new Date();
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
     const thisMonth = invoices.filter(i => new Date(i.created_at) >= monthStart);
-    const totalBilled = thisMonth.reduce((s, i) => s + i.amount_usd, 0);
-    const collected = thisMonth.filter(i => i.status === 'paid').reduce((s, i) => s + i.amount_usd, 0);
-    const outstanding = invoices.filter(i => ['sent', 'partially_paid'].includes(i.status)).reduce((s, i) => s + (i.balance_due || 0), 0);
+    const totalBilled = thisMonth.reduce((s, i) => s + (i.amount_base || 0), 0);
+    const collected = thisMonth.filter(i => i.status === 'paid').reduce((s, i) => s + (i.amount_base || 0), 0);
+    // outstanding balance is in invoice's local currency; convert to base via fx
+    const outstanding = invoices.filter(i => ['sent', 'partially_paid'].includes(i.status))
+      .reduce((s, i) => s + ((i.balance_due || 0) * (i.exchange_rate || 1)), 0);
     const overdue = invoices.filter(i => i.status === 'overdue' || (i.status === 'sent' && i.due_date && new Date(i.due_date) < now)).length;
     return { totalBilled, collected, outstanding, overdue };
   }, [invoices]);
