@@ -73,12 +73,18 @@ Deno.serve(async (req) => {
       .gte('ends_at', startTs.toISOString())
       .lte('starts_at', endTs.toISOString());
 
+    const { data: personal } = await admin.from('personal_blocks')
+      .select('starts_at, ends_at')
+      .eq('owner_user_id', link.provider_user_id)
+      .gte('ends_at', startTs.toISOString())
+      .lte('starts_at', endTs.toISOString());
+
     const busy: Array<[number, number]> = [];
     for (const a of appts || []) {
       const t = new Date(`${(a as any).appointment_date}T${(a as any).start_time}`).getTime();
       busy.push([t, t + ((a as any).duration_minutes || slot_minutes) * 60_000]);
     }
-    for (const b of blocks || []) {
+    for (const b of [...(blocks || []), ...(personal || [])]) {
       busy.push([new Date((b as any).starts_at).getTime(), new Date((b as any).ends_at).getTime()]);
     }
 

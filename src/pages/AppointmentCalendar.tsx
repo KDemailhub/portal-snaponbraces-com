@@ -22,7 +22,6 @@ import { logAction } from '@/lib/audit';
 import ReasonDialog from '@/components/ReasonDialog';
 import { logStateChange } from '@/lib/state-change';
 import { ExportMenu } from '@/components/ExportMenu';
-import BookingLinkDialog from '@/components/BookingLinkDialog';
 import ShareBookingLinkDialog from '@/components/booking/ShareBookingLinkDialog';
 import { Link2 } from 'lucide-react';
 
@@ -76,7 +75,7 @@ export default function AppointmentCalendar() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [search, setSearch] = useState(searchParams.get('q') || '');
   useEffect(() => { setSearch(searchParams.get('q') || ''); }, [searchParams]);
-  const [bookingDialogOpen, setBookingDialogOpen] = useState(false);
+  
   const [shareV2Open, setShareV2Open] = useState(false);
 
   // Doctors list for check-in assignment
@@ -355,13 +354,14 @@ export default function AppointmentCalendar() {
             ]}
           />
           {canCreateAppt && (
-            <Button size="sm" variant="outline" onClick={() => setBookingDialogOpen(true)} className="gap-1">
-              <Link2 className="w-3 h-3" /> Booking link
-            </Button>
-          )}
-          {canCreateAppt && (
-            <Button size="sm" variant="outline" onClick={() => setShareV2Open(true)} className="gap-1">
-              <Link2 className="w-3 h-3" /> Share calendar
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setShareV2Open(true)}
+              className="gap-1"
+              title="Generate a public link patients/leads use to request a slot. Requests land in your Inbox as pending."
+            >
+              <Link2 className="w-3 h-3" /> Share booking link
             </Button>
           )}
           {canCreateAppt && (
@@ -761,13 +761,7 @@ export default function AppointmentCalendar() {
         }}
       />
 
-      <BookingLinkDialog
-        open={bookingDialogOpen}
-        onOpenChange={setBookingDialogOpen}
-        providerId={effectiveUserId || user?.id || ''}
-        providerName={user?.email || undefined}
-      />
-
+      {/* Legacy BookingLinkDialog removed in favour of ShareBookingLinkDialog (booking_links). */}
       <ShareBookingLinkDialog
         open={shareV2Open}
         onOpenChange={setShareV2Open}

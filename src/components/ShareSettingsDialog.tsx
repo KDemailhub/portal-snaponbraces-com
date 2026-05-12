@@ -12,7 +12,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, ShieldAlert, ShieldCheck, KeyRound, Trash2, Save } from 'lucide-react';
+import { Loader2, ShieldAlert, ShieldCheck, KeyRound, Trash2, Save, CalendarClock } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
 import { supabase } from '@/integrations/supabase/client';
 import { revokeShareToken, setShareTokenExpiry } from '@/lib/share-tokens';
 import { toast } from 'sonner';
@@ -28,12 +29,13 @@ interface State {
   revoked_at: string | null;
   expires_at: string | null;
   pin_set_at: string | null;
+  allow_self_booking: boolean;
 }
 
 export default function ShareSettingsDialog({ open, onOpenChange, patientId, patientName }: Props) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [state, setState] = useState<State>({ revoked_at: null, expires_at: null, pin_set_at: null });
+  const [state, setState] = useState<State>({ revoked_at: null, expires_at: null, pin_set_at: null, allow_self_booking: false });
   const [days, setDays] = useState<string>('');
   const [pin, setPin] = useState('');
 
@@ -41,7 +43,7 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, pat
     if (!open) return;
     setLoading(true);
     supabase.from('patients')
-      .select('share_token_revoked_at, share_token_expires_at, share_token_pin_set_at')
+      .select('share_token_revoked_at, share_token_expires_at, share_token_pin_set_at, share_token_allow_self_booking')
       .eq('id', patientId)
       .maybeSingle()
       .then(({ data }) => {
@@ -49,6 +51,7 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, pat
           revoked_at: (data as any)?.share_token_revoked_at ?? null,
           expires_at: (data as any)?.share_token_expires_at ?? null,
           pin_set_at: (data as any)?.share_token_pin_set_at ?? null,
+          allow_self_booking: !!(data as any)?.share_token_allow_self_booking,
         });
         setLoading(false);
       });
@@ -56,13 +59,27 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, pat
 
   const refresh = async () => {
     const { data } = await supabase.from('patients')
-      .select('share_token_revoked_at, share_token_expires_at, share_token_pin_set_at')
+      .select('share_token_revoked_at, share_token_expires_at, share_token_pin_set_at, share_token_allow_self_booking')
       .eq('id', patientId).maybeSingle();
     setState({
       revoked_at: (data as any)?.share_token_revoked_at ?? null,
       expires_at: (data as any)?.share_token_expires_at ?? null,
       pin_set_at: (data as any)?.share_token_pin_set_at ?? null,
+      allow_self_booking: !!(data as any)?.share_token_allow_self_booking,
     });
+  };
+
+  const toggleSelfBooking = async (next: boolean) => {
+    setBusy(true);
+    try {
+      const { error } = await supabase.from('patients')
+        .update({ share_token_allow_self_booking: next } as any)
+        .eq('id', patientId);
+      if (error) throw error;
+      toast.success(next ? 'Self-booking enabled' : 'Self-booking disabled');
+      await refresh();
+    } catch (e: any) { toast.error(e?.message || 'Failed'); }
+    setBusy(false);
   };
 
   const handleRevoke = async () => {
@@ -209,6 +226,25 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, pat
               <p className="text-[10px] text-muted-foreground">
                 When set, the companion mini-app prompts for this PIN before showing any data. Share it with the patient through a separate channel (SMS, in person).
               </p>
+            </div>
+
+            {/* Self-booking toggle */}
+            <div className="space-y-2 border rounded-md p-3">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <Label className="text-xs flex items-center gap-1">
+                    <CalendarClock className="w-3 h-3" /> Allow patient to self-book
+                  </Label>
+                  <p className="text-[10px] text-muted-foreground mt-1 leading-snug">
+                    When on, the companion link shows a "Book a slot" button that opens the doctor's available calendar. When off, it only shows "Request appointment" (staff approve).
+                  </p>
+                </div>
+                <Switch
+                  checked={state.allow_self_booking}
+                  disabled={busy}
+                  onCheckedChange={toggleSelfBooking}
+                />
+              </div>
             </div>
           </div>
         )}

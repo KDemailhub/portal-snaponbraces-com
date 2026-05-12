@@ -49,10 +49,11 @@ Deno.serve(async (req) => {
     // Resolve patient via share_token.
     const { data: pat } = await admin
       .from('patients')
-      .select('id, primary_user_id, share_token_expires_at, share_token_revoked_at, share_token_pin_hash')
+      .select('id, primary_user_id, share_token_expires_at, share_token_revoked_at, share_token_pin_hash, share_token_allow_self_booking')
       .eq('share_token', body.token)
       .maybeSingle();
     if (!pat) return json({ error: 'not_found' }, 404);
+    if (!pat.share_token_allow_self_booking) return json({ error: 'self_booking_disabled' }, 403);
     if (pat.share_token_revoked_at) return json({ error: 'revoked' }, 403);
     if (pat.share_token_expires_at && new Date(pat.share_token_expires_at) < new Date()) {
       return json({ error: 'expired' }, 403);

@@ -455,39 +455,67 @@ export default function PatientPortalPublic() {
           ) : (
             <div className="space-y-2 pt-1 border-t pt-3">
               <p className="text-xs font-medium text-muted-foreground">{t.request}</p>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={submitting}
-                className="gap-1"
-                onClick={async () => {
-                  if (!token) return;
-                  setSubmitting(true);
-                  try {
-                    const { data: res, error: e } = await supabase.functions.invoke(
-                      'appointment-companion-mint-booking-link',
-                      { body: { token, pin: cachedPin() || null } },
-                    );
-                    const obj = res as any;
-                    if (e || !obj?.token) {
-                      // Fallback: legacy soft request so the patient is never dead-ended.
-                      const ok = await submitAction(
-                        'appointment_request',
-                        { requested_at: new Date().toISOString(), preferred_date: null, note: null },
-                        'Request sent — your clinic will confirm shortly.',
-                      );
-                      if (ok) setApptSent(true);
-                    } else {
-                      window.location.href = `/b/${obj.token}`;
-                    }
-                  } finally {
-                    setSubmitting(false);
-                  }
-                }}
-              >
-                <CalendarClock className="h-4 w-4" /> {t.request}
-              </Button>
-              <p className="text-[11px] text-muted-foreground">Pick a slot from your clinic's calendar.</p>
+              {(data as any)?.allow_self_booking ? (
+                <>
+                  <Button
+                    variant="default"
+                    size="sm"
+                    disabled={submitting}
+                    className="gap-1"
+                    onClick={async () => {
+                      if (!token) return;
+                      setSubmitting(true);
+                      try {
+                        const { data: res, error: e } = await supabase.functions.invoke(
+                          'appointment-companion-mint-booking-link',
+                          { body: { token, pin: cachedPin() || null } },
+                        );
+                        const obj = res as any;
+                        if (e || !obj?.token) {
+                          const ok = await submitAction(
+                            'appointment_request',
+                            { requested_at: new Date().toISOString(), preferred_date: null, note: null },
+                            'Request sent — your clinic will confirm shortly.',
+                          );
+                          if (ok) setApptSent(true);
+                        } else {
+                          window.location.href = `/b/${obj.token}`;
+                        }
+                      } finally {
+                        setSubmitting(false);
+                      }
+                    }}
+                  >
+                    <CalendarClock className="h-4 w-4" /> Book a slot
+                  </Button>
+                  <p className="text-[11px] text-muted-foreground">Pick from your clinic's available slots — instant.</p>
+                </>
+              ) : (
+                <>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={submitting}
+                    className="gap-1"
+                    onClick={async () => {
+                      setSubmitting(true);
+                      try {
+                        const ok = await submitAction(
+                          'appointment_request',
+                          { requested_at: new Date().toISOString(), preferred_date: null, note: null },
+                          'Request sent — your clinic will confirm shortly.',
+                        );
+                        if (ok) setApptSent(true);
+                      } finally {
+                        setSubmitting(false);
+                      }
+                    }}
+                  >
+                    <CalendarClock className="h-4 w-4" /> {t.request}
+                  </Button>
+                  <p className="text-[11px] text-muted-foreground">Your clinic will confirm a time and message you back.</p>
+                </>
+              )}
             </div>
           )}
         </Card>

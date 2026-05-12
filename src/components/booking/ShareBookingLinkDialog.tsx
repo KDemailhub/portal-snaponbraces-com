@@ -106,6 +106,11 @@ export default function ShareBookingLinkDialog({
                 <option value="patient_companion">Patient companion</option>
                 <option value="lead_capture">Lead capture</option>
               </select>
+              <p className="text-[10px] text-muted-foreground leading-snug">
+                {scope === 'clinic_share' && 'Public link for any patient/lead. Requester fills name & phone; lands in your Inbox as pending.'}
+                {scope === 'patient_companion' && 'Pre-bound to one patient. Use when emailing/texting the link directly to them.'}
+                {scope === 'lead_capture' && 'For marketing & referrals. Tagged so resulting requests route into the CRM Hub lead pipeline.'}
+              </p>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
