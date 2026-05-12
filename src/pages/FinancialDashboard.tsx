@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { formatDate } from '@/lib/utils';
 import { formatBase as formatINR } from '@/lib/money';
 import { supabase } from '@/integrations/supabase/client';
@@ -11,10 +12,12 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import { DollarSign, TrendingUp, TrendingDown, Clock, Users, AlertTriangle } from 'lucide-react';
+import { DollarSign, TrendingUp, TrendingDown, Clock, Users, AlertTriangle, ChevronRight, ChevronDown, ExternalLink } from 'lucide-react';
 
 interface InvoiceSummary {
   id: string;
+  invoice_number: string | null;
+  patient_id: string | null;
   patient_name: string;
   amount_usd: number;          // local-currency total (legacy column name)
   amount_base: number | null;  // USD snapshot
@@ -40,6 +43,7 @@ interface ExpenseSummary {
 
 export default function FinancialDashboard() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const { effectiveUserId } = useEffectiveUser();
   const { canAccessPatient } = useUserScope();
   const { isAdmin, isAccounts } = useRole();
@@ -47,12 +51,13 @@ export default function FinancialDashboard() {
   const [expenses, setExpenses] = useState<ExpenseSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('overview');
+  const [expandedClient, setExpandedClient] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) return;
     const fetchData = async () => {
       const [{ data: invDataRaw }, { data: expDataRaw }] = await Promise.all([
-        supabase.from('invoices').select('id, patient_id, patient_name, amount_usd, amount_base, balance_due, status, due_date, created_at, currency_local, exchange_rate, client_details, user_id, secondary_user_ids').eq('is_deleted', false).order('created_at', { ascending: false }),
+        supabase.from('invoices').select('id, invoice_number, patient_id, patient_name, amount_usd, amount_base, balance_due, status, due_date, created_at, currency_local, exchange_rate, client_details, user_id, secondary_user_ids').eq('is_deleted', false).order('created_at', { ascending: false }),
         supabase.from('expenses').select('id, description, amount, amount_base, currency, base_currency, fx_rate, category, is_billable, created_at, user_id, patient_id').eq('is_deleted', false).order('created_at', { ascending: false }),
       ]);
 
@@ -146,18 +151,20 @@ export default function FinancialDashboard() {
     return Object.entries(months);
   }, [invoices]);
 
-  // Client ledger
+  // Client ledger — keep underlying invoices for drill-down
   const clientLedger = useMemo(() => {
-    const map: Record<string, { name: string; invoiced: number; paid: number; balance: number; count: number }> = {};
+    const map: Record<string, { name: string; invoiced: number; paid: number; balance: number; count: number; patientId: string | null; invoices: InvoiceSummary[] }> = {};
     invoices.filter(i => i.status !== 'draft').forEach(inv => {
       const name = (inv.client_details as any)?.name || inv.patient_name || 'Unknown';
-      if (!map[name]) map[name] = { name, invoiced: 0, paid: 0, balance: 0, count: 0 };
+      if (!map[name]) map[name] = { name, invoiced: 0, paid: 0, balance: 0, count: 0, patientId: inv.patient_id, invoices: [] };
       const baseAmt = inv.amount_base ?? inv.amount_usd;
       const baseBal = toBaseBalance(inv.balance_due || 0, inv.exchange_rate);
       map[name].invoiced += baseAmt;
       map[name].balance += baseBal;
       map[name].paid += baseAmt - baseBal;
       map[name].count++;
+      map[name].invoices.push(inv);
+      if (!map[name].patientId && inv.patient_id) map[name].patientId = inv.patient_id;
     });
     return Object.values(map).sort((a, b) => b.balance - a.balance);
   }, [invoices]);
@@ -267,15 +274,63 @@ export default function FinancialDashboard() {
                     <div className="grid grid-cols-5 text-xs font-medium text-muted-foreground pb-2 border-b">
                       <span>Client</span><span className="text-right">Invoiced</span><span className="text-right">Paid</span><span className="text-right">Balance</span><span className="text-right">Invoices</span>
                     </div>
-                    {clientLedger.slice(0, 20).map(cl => (
-                      <div key={cl.name} className="grid grid-cols-5 text-sm items-center py-1.5 border-b border-border/30">
-                        <span className="font-medium truncate pr-2">{cl.name}</span>
-                        <span className="text-right text-xs">{formatINR(cl.invoiced)}</span>
-                        <span className="text-right text-xs text-green-600">{formatINR(cl.paid)}</span>
-                        <span className={`text-right text-xs font-medium ${cl.balance > 0 ? 'text-amber-600' : 'text-green-600'}`}>{formatINR(cl.balance)}</span>
-                        <span className="text-right text-xs">{cl.count}</span>
-                      </div>
-                    ))}
+                    {clientLedger.slice(0, 30).map(cl => {
+                      const isOpen = expandedClient === cl.name;
+                      return (
+                        <div key={cl.name} className="border-b border-border/30">
+                          <button
+                            type="button"
+                            onClick={() => setExpandedClient(isOpen ? null : cl.name)}
+                            className="w-full grid grid-cols-[16px_1fr_auto_auto_auto_auto] gap-2 text-sm items-center py-1.5 text-left hover:bg-accent/40 rounded px-1"
+                          >
+                            {isOpen ? <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" /> : <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />}
+                            <span className="font-medium truncate pr-2">{cl.name}</span>
+                            <span className="text-right text-xs w-20">{formatINR(cl.invoiced)}</span>
+                            <span className="text-right text-xs text-green-600 w-20">{formatINR(cl.paid)}</span>
+                            <span className={`text-right text-xs font-medium w-20 ${cl.balance > 0 ? 'text-amber-600' : 'text-green-600'}`}>{formatINR(cl.balance)}</span>
+                            <span className="text-right text-xs w-12">{cl.count}</span>
+                          </button>
+                          {isOpen && (
+                            <div className="ml-6 mb-2 border-l pl-3 space-y-1">
+                              {cl.invoices.map(inv => {
+                                const baseAmt = inv.amount_base ?? inv.amount_usd;
+                                const baseBal = toBaseBalance(inv.balance_due || 0, inv.exchange_rate);
+                                return (
+                                  <div key={inv.id} className="flex items-center justify-between gap-2 text-xs py-1 hover:bg-accent/30 rounded px-1.5 group">
+                                    <button
+                                      type="button"
+                                      onClick={(e) => { e.stopPropagation(); navigate(`/billing/${inv.id}`); }}
+                                      className="flex items-center gap-2 flex-1 min-w-0 text-left"
+                                      title="Open invoice"
+                                    >
+                                      <ExternalLink className="w-3 h-3 text-muted-foreground shrink-0" />
+                                      <span className="font-mono">{inv.invoice_number || inv.id.slice(0, 8)}</span>
+                                      <Badge variant="outline" className="text-[9px] px-1 py-0 capitalize shrink-0">{inv.status}</Badge>
+                                      {inv.currency_local && inv.currency_local !== 'USD' && (
+                                        <span className="text-muted-foreground shrink-0">{inv.currency_local}</span>
+                                      )}
+                                      <span className="text-muted-foreground truncate">{inv.due_date ? `Due ${formatDate(inv.due_date)}` : ''}</span>
+                                    </button>
+                                    <span className="text-right tabular-nums w-20">{formatINR(baseAmt)}</span>
+                                    <span className={`text-right tabular-nums w-20 ${baseBal > 0 ? 'text-amber-600' : 'text-green-600'}`}>{formatINR(baseBal)}</span>
+                                    {inv.patient_id && (
+                                      <button
+                                        type="button"
+                                        onClick={(e) => { e.stopPropagation(); navigate(`/patient/${inv.patient_id}`); }}
+                                        className="text-[10px] text-primary hover:underline shrink-0"
+                                        title="Open project"
+                                      >
+                                        Project
+                                      </button>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </CardContent>
