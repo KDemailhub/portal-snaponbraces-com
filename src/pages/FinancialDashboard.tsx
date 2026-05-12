@@ -119,7 +119,7 @@ export default function FinancialDashboard() {
   const expenseByCategory = useMemo(() => {
     const map: Record<string, number> = {};
     expenses.forEach(e => {
-      map[e.category] = (map[e.category] || 0) + e.amount;
+      map[e.category] = (map[e.category] || 0) + (e.amount_base ?? e.amount);
     });
     return Object.entries(map).sort((a, b) => b[1] - a[1]);
   }, [expenses]);
