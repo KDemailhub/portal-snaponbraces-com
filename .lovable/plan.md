@@ -1,52 +1,69 @@
-# Production Bug Sweep & Hardening — Batch P-Now
+## What I'll fix
 
-Triaging every issue you reported into one cohesive batch. Each item has root-cause hypothesis + fix scope. After your approval I'll implement in build mode and verify per-item.
+### 1. Dashboard grid icon doesn't navigate
+In `src/components/Sidebar.tsx` (line ~348), the `LayoutGrid` `<Link to="/dashboard">` is **nested inside a `<button>` parent** whose click opens the Projects slide-out. The button's click handler fires (in addition to the link), the pane opens, and the user perceives "nothing happened" or gets redirected back.
 
-## A. Navigation & shell
+**Fix:** Stop propagation on the grid `<Link>` (and on the badge button). Convert the outer container from a clickable `<button>` to a plain `<div>` with the Projects-name span being the only thing that opens the pane. Verify the dashboard route actually loads by adding a 200ms toast/log on first render of `/dashboard` while testing.
 
-1. **Sidebar "Projects" no longer lists projects on the right** — Recents/pin pane only opens via the number badge.
-   Restore single-click on the nav entry to open the side list (same pane the badge opens). Treat badge + label as one hit target.
-2. **Recents tab overlays Command Center shortcuts** (your screenshot) — fixed-position recents strip blocks Knowledge / Kanban / CaseGraph / Messages tiles.
-   Make the recents row inline (not `fixed`), or add bottom-padding so the shortcut grid clears it. Same fix for PlanEditor save/publish bar hidden behind the bottom dock.
-3. **Quick-find popup "fluctuates" as cursor moves** — items re-rank/re-render on every mousemove, killing selection.
-   Stop re-ordering while a hover/focus index is active; freeze list on `mouseenter`, only re-rank on input change.
-4. **Some nav items disappear intermittently** — likely `useModuleAccess` racing with `useAuthBootstrap` and returning empty before assignments resolve.
-   Gate nav render on `bootstrap.loading === false`; show skeleton until ready.
+### 2. Recents duplicated + not clickable inside Command Hub search
+Two surfaces show "recent" today:
+- Global top strip: `RecentlyViewedStrip` (chips with X)
+- Inline dropdown: `HubLiveSearch` Recents section
 
-## B. Plan editor lifecycle
+In `HubLiveSearch.handleSelect`, when a `recent` of kind `record` (a patient) is clicked, it falls through `if (r.route) navigate(r.route)` — patient recents have **no route stored**, so the click is a no-op.
 
-5. **Saving/editing opens a duplicate tab; previous edit session stays open** — `useOpenTabs` doesn't dedupe by `patient_id + plan_id`; new save navigates to a new path.
-   Dedupe tabs by stable key; reuse existing tab if already open for the same plan.
-6. **Edit button is meaningless** — users can attach media/save/publish even when not in edit mode.
-   Enforce an explicit `editing` state on PlanEditor: view mode disables attachments toolbar, autosave, and Save/Publish actions; Edit toggles it on; Cancel discards drafts.
-7. **Media not visible in published plan inside the app** ✅ Shipped. PlanEditor + PatientDetail now render plan/asset images via `<SignedImage>` and videos via the new `<SignedVideo>` (both go through `useAssetUrl` → `getAssetUrl` → signed URL from the private `case-files` bucket). Share view continues to use the server-signed resolver.
-8. **Share link "sensitive medical content" banner** — confirmed intentional: `HipaaShareAdvisory` shows a one-time PHI confirmation + persistent footer strip on every shared link. Not a per-asset block. If you want this softened (e.g., dismissible footer, suppress for low-sensitivity plans), call it out as a separate UX change.
+**Fixes:**
+- Remove the duplicate inline "Recents" section from `HubLiveSearch` whenever the global `RecentlyViewedStrip` is visible on the same page (Command Hub mounts inside the Layout that already renders it). Keep the catalogue/Next-step suggestions; only the Recents list is dropped.
+- As a safety net, repair `handleSelect` for `recent` of kind `record`: derive a route (`/patient/:id` for patient, `/billing/:id` for invoice, etc.) so all historical entries remain clickable.
 
-## C. RBAC / impersonation correctness
+### 3. Patient Portal – mobile-friendly + aligner-forward
+Today the portal renders an 11-tab `TabsList` that wraps awkwardly on phones. Aligner tracking is buried as one tab among many.
 
-9. ✅ **Impersonation scoping sweep shipped.** All data-list surfaces now read the scope user from `useEffectiveUser().effectiveUserId` (falling back to the real user id only as a guard), and filter rows through `useUserScope().canAccessPatient` + `user_assignments`. Surfaces updated: BillingList, ExpensesList, Dashboard, Notifications, GlobalKanban, Messages, ReceiptsList, FinancialDashboard. Editors/audit calls (Billing.tsx, Inventory) still use the real `useAuth().user.id` for `created_by`/audit attribution — that is intentional and not a leak.
-10. **Primary/secondary user permission wiring** — `checkAccess` and the new sweep both honor `primary_user_id` + `secondary_user_id` + `user_assignments` (clinic/doctor/lab/company/patient). A dedicated admin "what can this user see" diagnostic page is deferred to a follow-up batch (low priority — the same answer can be derived live by impersonating the user).
+**Restructure (frontend only, no schema changes):**
+- Replace the flat tab list with a **3-section hub**:
+  1. **Today** (default landing) — NextStepsCard + the active **Aligner Tracker** card (current aligner #, days to next change, big "Confirm change" CTA, mini progress bar).
+  2. **My Care** — accordion containing Appointments, Plans, Procedures, Notes, Progress photos.
+  3. **Docs & Money** — accordion containing Consents, Invoices, Receipts.
+- A bottom sticky bar on mobile (`<sm`) with three icons: Today · My Care · Docs. Desktop keeps a compact horizontal sub-nav.
+- Notifications/Alerts moves into the header flyout (already present via `PortalNotificationsFlyout`) — drop the separate "Alerts" tab.
+- Aligner Tracker reuses `PatientAlignersTab` but in a condensed "summary card" mode (props: `variant="summary"`); the full management view opens on tap.
 
-## D. Notifications
+### 4. Patient updates wired across the app
+Audit each write the patient can perform from the portal and confirm it broadcasts a realtime event the staff side already listens to:
+- Aligner confirm → `aligner_changes` update (already triggers `useRealtimePatient`)
+- Appointment reschedule/cancel → `appointments` update (verify subscription on `GlobalKanban` / `AppointmentCalendar`)
+- Progress photo upload → `patient_files` insert (verify on `PatientDetail` Assets tab)
+- Consent signature → `consent_signatures` insert (verify Inbox card)
 
-11. ✅ **Role-assignment notifications shipped.** Added a SECURITY DEFINER trigger on `user_roles` (INSERT + role-change UPDATE) that emits `user.role_assigned`, plus two seeded reactions: `notify_user_from_payload` (welcomes the assigned user) and `notify_role` (alerts every admin). Fires regardless of whether the role change came through `manage-user`, `create-user`, or a direct DB write.
+Add any missing `ALTER PUBLICATION supabase_realtime ADD TABLE …` for tables not yet in the realtime publication, and add the matching `.channel().on('postgres_changes', …)` on the staff page that needs it. Tables already in the publication will be reused.
 
-## E. Hygiene & verification
+### 5. Fine-grained RBAC overrides for patient / clinic / staff roles
+Today `AdminRolePermissions` already supports grant/deny/inherit at the `module.action[.resource]` level. The gap is **coverage**: the `permissions` catalogue table doesn't yet expose feature-level keys for the patient-facing surfaces (e.g. `appointments.create.self_book`, `clinical.view.notes`, `aligner.confirm.self`, `assets.upload.progress_photo`, `consents.sign.own`).
 
-12. Re-run `supabase--linter` after RLS additions.
-13. Add a Playwright smoke covering: impersonate non-admin → open BillingList → assert only owned invoices visible.
-14. Update `mem://features/auth/security-hardening` and `mem://features/access-control/company-first-scoping` with the impersonation rule: "Every list query must use useEffectiveUser, not useAuth.user.id."
+**Migration:** Insert the missing permission rows; seed sensible defaults per role:
+- `patient`: grant `appointments.create.self_book`, `aligner.confirm.self`, `assets.upload.progress_photo`, `consents.sign.own`, `invoicing.view.own`, `clinical.view.notes`(scoped own)
+- `clinic`: inherit doctor defaults minus `critical_transitions.administer` etc.; can be overridden in the matrix
+- `doctor` / `coordinator` / etc.: unchanged; remain editable
 
-## Out of scope (called out but deferred)
+The existing `PermissionMatrixDialog` (per-user) and `AdminRolePermissions` (per-role) editors automatically pick up the new permission rows — no UI rewrite needed. Add a small "Patient" tab to `AdminRolePermissions` so the patient role is treated as a first-class editable role.
 
-- Continue P0 Step 1 high-risk migrations (PlanEditor, PatientDetail service-layer) — separate batch after this stabilization pass.
-- pg_net/pg_trgm schema move — still deferred (index rebuild plan needed).
+Wire client checks at the call sites that currently hard-code role checks: e.g. in `PatientPortal` aligner confirm button use `permissions.can('aligner', 'manage', 'self')` instead of `isPatient`, so an admin override (deny) takes effect.
 
-## Verification per item
+### 6. Full sweep verification (no code, just checks I'll run)
+- `scripts/lint-project-surfaces.mjs` — already passing baseline; rerun.
+- Click test in preview: sidebar grid → /dashboard loads; Command Hub recent → patient detail loads; mobile viewport → Patient Portal renders without overflow.
+- Realtime test: open staff Kanban + patient portal, reschedule from portal, watch Kanban card move within 1s.
 
-A1–A4: visual + click test in preview at 1458×853 and mobile 390×844.
-B5–B8: open same plan twice; attach media; publish; reopen in fresh tab; load share link in incognito.
-C9–C10: impersonate a `clinic` demo user, walk Billing/Finance/Patients/Kanban/Messages, confirm scope.
-D11: assign role to a test user, confirm both inboxes + emails.
+## Files touched (estimate)
+- `src/components/Sidebar.tsx` (event-propagation fix)
+- `src/components/hub/HubLiveSearch.tsx` (drop duplicate Recents + route fallback)
+- `src/pages/PatientPortal.tsx` (restructure to 3-section hub)
+- `src/components/aligner/PatientAlignersTab.tsx` (add `variant="summary"` path)
+- `src/components/PatientPortalBottomNav.tsx` (new, sm-only)
+- `src/hooks/usePermissions.tsx` (no logic change; just new keys flow through)
+- 1 SQL migration adding permission rows + default `role_permissions` for `patient`/`clinic`
+- A handful of call sites that swap `isPatient` for `permissions.can(...)`
 
-Reply "go" to implement, or call out anything to drop/add.
+## Risks
+- Restructuring the Patient Portal will move tabs the user is used to; the bottom-nav mapping plus the "My Care" / "Docs" accordions are designed to preserve discoverability.
+- Adding permission rows means existing patient/clinic users may suddenly need explicit grants. The migration seeds defaults so behaviour stays the same on day 1.
