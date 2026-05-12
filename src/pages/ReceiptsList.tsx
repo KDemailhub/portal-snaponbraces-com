@@ -24,6 +24,9 @@ interface ReceiptRow {
   id: string;
   invoice_id: string;
   amount: number;
+  amount_base?: number;
+  currency_local?: string;
+  fx_rate?: number;
   payment_date: string;
   payment_method: string;
   reference_number: string | null;
