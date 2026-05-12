@@ -1836,6 +1836,17 @@ export default function PatientDetail() {
         patientName={patientName || patient?.patient_name}
       />
 
+      {user?.id && (
+        <ShareBookingLinkDialog
+          open={shareBookingOpen}
+          onOpenChange={setShareBookingOpen}
+          providerId={user.id}
+          providerName={user.email || 'You'}
+          patientId={id || null}
+          defaultScope="patient_companion"
+        />
+      )}
+
       {/* Patient QR Sticker (printable) */}
       <QRDialog open={qrOpen} onOpenChange={setQrOpen}>
         <QRDialogContent className="max-w-xs">
