@@ -354,9 +354,9 @@ export default function Sidebar({ onClose }: SidebarProps) {
                       <FolderOpen className="h-4 w-4 text-muted-foreground" /> Projects
                     </button>
                     <Link
-                      to="/dashboard"
+                      to="/submitted-cases"
                       onClick={(e) => { e.stopPropagation(); onClose?.(); }}
-                      title="Open dashboard grid"
+                      title="Open projects grid"
                       className="p-1 rounded hover:bg-muted/70"
                     >
                       <LayoutGrid className="h-3.5 w-3.5 text-muted-foreground" />
