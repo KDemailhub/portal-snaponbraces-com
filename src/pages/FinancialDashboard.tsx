@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { formatDate } from '@/lib/utils';
-import { formatINR } from '@/lib/format';
+import { formatBase as formatINR } from '@/lib/money';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
@@ -16,7 +16,9 @@ import { DollarSign, TrendingUp, TrendingDown, Clock, Users, AlertTriangle } fro
 interface InvoiceSummary {
   id: string;
   patient_name: string;
-  amount_usd: number;
+  amount_usd: number;          // local-currency total (legacy column name)
+  amount_base: number | null;  // USD snapshot
+  exchange_rate: number | null;
   balance_due: number | null;
   status: string;
   due_date: string | null;
@@ -28,7 +30,9 @@ interface InvoiceSummary {
 interface ExpenseSummary {
   id: string;
   description: string;
-  amount: number;
+  amount: number;              // local-currency amount
+  amount_base: number | null;  // USD snapshot
+  currency: string | null;
   category: string;
   is_billable: boolean;
   created_at: string;
@@ -48,8 +52,8 @@ export default function FinancialDashboard() {
     if (!user) return;
     const fetchData = async () => {
       const [{ data: invDataRaw }, { data: expDataRaw }] = await Promise.all([
-        supabase.from('invoices').select('id, patient_id, patient_name, amount_usd, balance_due, status, due_date, created_at, currency_local, client_details, user_id, secondary_user_ids').eq('is_deleted', false).order('created_at', { ascending: false }),
-        supabase.from('expenses').select('id, description, amount, category, is_billable, created_at, user_id, patient_id').eq('is_deleted', false).order('created_at', { ascending: false }),
+        supabase.from('invoices').select('id, patient_id, patient_name, amount_usd, amount_base, balance_due, status, due_date, created_at, currency_local, exchange_rate, client_details, user_id, secondary_user_ids').eq('is_deleted', false).order('created_at', { ascending: false }),
+        supabase.from('expenses').select('id, description, amount, amount_base, currency, base_currency, fx_rate, category, is_billable, created_at, user_id, patient_id').eq('is_deleted', false).order('created_at', { ascending: false }),
       ]);
 
       let invData: any[] = invDataRaw || [];
@@ -89,10 +93,10 @@ export default function FinancialDashboard() {
   const now = new Date();
 
   // Calculations
-  const totalRevenue = useMemo(() => invoices.filter(i => i.status !== 'draft').reduce((s, i) => s + i.amount_usd, 0), [invoices]);
-  const totalReceivables = useMemo(() => invoices.filter(i => (i.balance_due || 0) > 0 && i.status !== 'draft').reduce((s, i) => s + (i.balance_due || 0), 0), [invoices]);
-  const totalExpenses = useMemo(() => expenses.reduce((s, e) => s + e.amount, 0), [expenses]);
-  const billableExpenses = useMemo(() => expenses.filter(e => e.is_billable).reduce((s, e) => s + e.amount, 0), [expenses]);
+  const totalRevenue = useMemo(() => invoices.filter(i => i.status !== 'draft').reduce((s, i) => s + (i.amount_base ?? i.amount_usd), 0), [invoices]);
+  const totalReceivables = useMemo(() => invoices.filter(i => (i.balance_due || 0) > 0 && i.status !== 'draft').reduce((s, i) => s + ((i.balance_due || 0) * (i.exchange_rate ?? 1)), 0), [invoices]);
+  const totalExpenses = useMemo(() => expenses.reduce((s, e) => s + (e.amount_base ?? e.amount), 0), [expenses]);
+  const billableExpenses = useMemo(() => expenses.filter(e => e.is_billable).reduce((s, e) => s + (e.amount_base ?? e.amount), 0), [expenses]);
   const netProfit = totalRevenue - totalExpenses;
 
   // Aging buckets
@@ -101,7 +105,7 @@ export default function FinancialDashboard() {
     invoices.filter(i => (i.balance_due || 0) > 0 && i.due_date && i.status !== 'draft').forEach(inv => {
       const due = new Date(inv.due_date!);
       const days = Math.floor((now.getTime() - due.getTime()) / (1000 * 60 * 60 * 24));
-      const bal = inv.balance_due || 0;
+      const bal = (inv.balance_due || 0) * (inv.exchange_rate ?? 1);
       if (days <= 0) buckets.current += bal;
       else if (days <= 30) buckets.days30 += bal;
       else if (days <= 60) buckets.days60 += bal;
@@ -115,7 +119,7 @@ export default function FinancialDashboard() {
   const expenseByCategory = useMemo(() => {
     const map: Record<string, number> = {};
     expenses.forEach(e => {
-      map[e.category] = (map[e.category] || 0) + e.amount;
+      map[e.category] = (map[e.category] || 0) + (e.amount_base ?? e.amount);
     });
     return Object.entries(map).sort((a, b) => b[1] - a[1]);
   }, [expenses]);
@@ -130,7 +134,7 @@ export default function FinancialDashboard() {
     invoices.filter(i => i.status !== 'draft').forEach(inv => {
       const d = new Date(inv.created_at);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      if (months[key] !== undefined) months[key] += inv.amount_usd;
+      if (months[key] !== undefined) months[key] += (inv.amount_base ?? inv.amount_usd);
     });
     return Object.entries(months);
   }, [invoices]);
@@ -141,9 +145,11 @@ export default function FinancialDashboard() {
     invoices.filter(i => i.status !== 'draft').forEach(inv => {
       const name = (inv.client_details as any)?.name || inv.patient_name || 'Unknown';
       if (!map[name]) map[name] = { name, invoiced: 0, paid: 0, balance: 0, count: 0 };
-      map[name].invoiced += inv.amount_usd;
-      map[name].balance += inv.balance_due || 0;
-      map[name].paid += inv.amount_usd - (inv.balance_due || 0);
+      const baseAmt = inv.amount_base ?? inv.amount_usd;
+      const baseBal = (inv.balance_due || 0) * (inv.exchange_rate ?? 1);
+      map[name].invoiced += baseAmt;
+      map[name].balance += baseBal;
+      map[name].paid += baseAmt - baseBal;
       map[name].count++;
     });
     return Object.values(map).sort((a, b) => b.balance - a.balance);

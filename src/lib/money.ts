@@ -1,0 +1,116 @@
+/**
+ * Money / currency helpers — single source of truth.
+ *
+ * The application's BASE currency is USD. Every monetary record stores its
+ * local-currency amount, the currency code, and a frozen FX rate captured at
+ * save time. Roll-ups always use the `amount_base` snapshot so historical
+ * totals never drift when rates change later.
+ */
+import { supabase } from '@/integrations/supabase/client';
+
+export const BASE_CURRENCY = 'USD';
+
+export interface CurrencyMeta {
+  code: string;
+  symbol: string;
+  locale: string;
+  decimals: number;
+  name: string;
+}
+
+export const CURRENCIES: Record<string, CurrencyMeta> = {
+  USD: { code: 'USD', symbol: '$',   locale: 'en-US', decimals: 2, name: 'US Dollar' },
+  INR: { code: 'INR', symbol: '₹',   locale: 'en-IN', decimals: 2, name: 'Indian Rupee' },
+  EUR: { code: 'EUR', symbol: '€',   locale: 'en-IE', decimals: 2, name: 'Euro' },
+  GBP: { code: 'GBP', symbol: '£',   locale: 'en-GB', decimals: 2, name: 'British Pound' },
+  AED: { code: 'AED', symbol: 'د.إ', locale: 'en-AE', decimals: 2, name: 'UAE Dirham' },
+  SGD: { code: 'SGD', symbol: 'S$',  locale: 'en-SG', decimals: 2, name: 'Singapore Dollar' },
+  AUD: { code: 'AUD', symbol: 'A$',  locale: 'en-AU', decimals: 2, name: 'Australian Dollar' },
+  CAD: { code: 'CAD', symbol: 'C$',  locale: 'en-CA', decimals: 2, name: 'Canadian Dollar' },
+  JPY: { code: 'JPY', symbol: '¥',   locale: 'ja-JP', decimals: 0, name: 'Japanese Yen' },
+};
+
+export const CURRENCY_LIST = Object.values(CURRENCIES);
+
+export function currencySymbol(code?: string | null): string {
+  if (!code) return '$';
+  return CURRENCIES[code]?.symbol || code;
+}
+
+/** Format an amount for display in its native currency. */
+export function formatMoney(
+  amount: number | string | null | undefined,
+  currency: string = BASE_CURRENCY,
+): string {
+  if (amount == null || amount === '') return '—';
+  const n = typeof amount === 'string' ? Number(amount) : amount;
+  if (!Number.isFinite(n)) return '—';
+  const meta = CURRENCIES[currency] || CURRENCIES[BASE_CURRENCY];
+  try {
+    return new Intl.NumberFormat(meta.locale, {
+      style: 'currency',
+      currency: meta.code,
+      maximumFractionDigits: meta.decimals,
+    }).format(n);
+  } catch {
+    return `${meta.symbol}${n.toFixed(meta.decimals)}`;
+  }
+}
+
+/** Format a USD/base-currency amount (KPI tiles, ledger totals). */
+export function formatBase(amount: number | string | null | undefined): string {
+  return formatMoney(amount, BASE_CURRENCY);
+}
+
+export function convertToBase(amount: number, fxRate: number): number {
+  return amount * (fxRate || 1);
+}
+
+export function convertFromBase(amountBase: number, fxRate: number): number {
+  if (!fxRate) return amountBase;
+  return amountBase / fxRate;
+}
+
+// ---- App-level currency settings (cached) ---------------------------------
+
+interface GlobalSettings {
+  base_currency: string;
+  default_fx: Record<string, number>;
+}
+
+let cached: GlobalSettings | null = null;
+let pending: Promise<GlobalSettings> | null = null;
+
+const FALLBACK: GlobalSettings = {
+  base_currency: 'USD',
+  default_fx: { USD: 1, INR: 0.012, EUR: 1.08, GBP: 1.27, AED: 0.27 },
+};
+
+export async function getCurrencySettings(): Promise<GlobalSettings> {
+  if (cached) return cached;
+  if (pending) return pending;
+  pending = (async () => {
+    const { data } = await supabase
+      .from('app_settings')
+      .select('value')
+      .eq('key', 'global')
+      .maybeSingle();
+    const value = (data?.value || {}) as Partial<GlobalSettings>;
+    cached = {
+      base_currency: value.base_currency || FALLBACK.base_currency,
+      default_fx: { ...FALLBACK.default_fx, ...(value.default_fx || {}) },
+    };
+    return cached;
+  })();
+  return pending;
+}
+
+export function getDefaultFx(currency: string, settings?: GlobalSettings | null): number {
+  const fx = settings?.default_fx || cached?.default_fx || FALLBACK.default_fx;
+  return fx[currency] ?? 1;
+}
+
+export function invalidateCurrencySettings() {
+  cached = null;
+  pending = null;
+}

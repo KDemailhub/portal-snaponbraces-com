@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { formatDate } from '@/lib/utils';
-import { formatINR } from '@/lib/format';
+import { formatMoney, formatBase } from '@/lib/money';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ListSkeleton } from '@/components/ui/list-skeleton';
 
@@ -24,6 +24,9 @@ interface ReceiptRow {
   id: string;
   invoice_id: string;
   amount: number;
+  amount_base?: number;
+  currency_local?: string;
+  fx_rate?: number;
   payment_date: string;
   payment_method: string;
   reference_number: string | null;
@@ -100,7 +103,7 @@ export default function ReceiptsList() {
     return true;
   });
 
-  const totalAmount = filtered.reduce((s, r) => s + r.amount, 0);
+  const totalAmount = filtered.reduce((s, r) => s + (r.amount_base ?? r.amount), 0);
 
   return (
     <div className="min-h-screen bg-background">
@@ -110,7 +113,7 @@ export default function ReceiptsList() {
           <CardContent className="p-4 flex items-center justify-between">
             <div>
               <p className="text-xs text-muted-foreground uppercase tracking-wider">Total Collected</p>
-              <p className="text-2xl font-bold">{formatINR(totalAmount)}</p>
+              <p className="text-2xl font-bold">{formatBase(totalAmount)}</p>
             </div>
             <Badge variant="outline">{filtered.length} receipts</Badge>
           </CardContent>
@@ -165,7 +168,7 @@ export default function ReceiptsList() {
                       )}
                     </div>
                   </div>
-                  <span className="font-bold text-sm text-success shrink-0">{formatINR(rec.amount)}</span>
+                  <span className="font-bold text-sm text-success shrink-0">{formatMoney(rec.amount, rec.currency_local || 'USD')}</span>
                 </CardContent>
               </Card>
             ))}

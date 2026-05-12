@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { formatDate } from '@/lib/utils';
-import { formatINR } from '@/lib/format';
+import { formatMoney, formatBase } from '@/lib/money';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ListSkeleton } from '@/components/ui/list-skeleton';
 
@@ -31,7 +31,10 @@ interface InvoiceRow {
   id: string;
   patient_name: string;
   patient_id: string | null;
-  amount_usd: number;
+  amount_usd: number;        // local-currency total (legacy column name)
+  amount_base: number;       // USD snapshot, frozen at save
+  currency_local: string;    // e.g. "USD", "INR"
+  exchange_rate: number;     // local → USD, frozen at save
   balance_due: number;
   status: string;
   created_at: string;
@@ -94,7 +97,7 @@ export default function BillingList() {
       }
 
       // Fetch invoices
-      const { data } = await supabase.from('invoices').select('id, patient_name, patient_id, amount_usd, balance_due, status, created_at, type, display_id, invoice_number, due_date, case_request_id, is_deleted, user_id, secondary_user_ids, client_details')
+      const { data } = await supabase.from('invoices').select('id, patient_name, patient_id, amount_usd, amount_base, currency_local, exchange_rate, balance_due, status, created_at, type, display_id, invoice_number, due_date, case_request_id, is_deleted, user_id, secondary_user_ids, client_details')
         .eq('is_deleted', false).order('created_at', { ascending: false });
 
       // Build patient lookup for entity fields
@@ -113,7 +116,9 @@ export default function BillingList() {
         const pe = d.patient_id ? patientEntityMap[d.patient_id] : {};
         return {
           id: d.id, patient_name: d.patient_name, patient_id: d.patient_id,
-          amount_usd: d.amount_usd, balance_due: d.balance_due || 0, status: d.status,
+          amount_usd: d.amount_usd, amount_base: d.amount_base ?? d.amount_usd,
+          currency_local: d.currency_local || 'USD', exchange_rate: d.exchange_rate ?? 1,
+          balance_due: d.balance_due || 0, status: d.status,
           created_at: d.created_at, type: d.type || 'invoice',
           display_id: d.display_id, invoice_number: d.invoice_number, due_date: d.due_date,
           case_request_id: d.case_request_id,
@@ -162,9 +167,11 @@ export default function BillingList() {
     const now = new Date();
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
     const thisMonth = invoices.filter(i => new Date(i.created_at) >= monthStart);
-    const totalBilled = thisMonth.reduce((s, i) => s + i.amount_usd, 0);
-    const collected = thisMonth.filter(i => i.status === 'paid').reduce((s, i) => s + i.amount_usd, 0);
-    const outstanding = invoices.filter(i => ['sent', 'partially_paid'].includes(i.status)).reduce((s, i) => s + (i.balance_due || 0), 0);
+    const totalBilled = thisMonth.reduce((s, i) => s + (i.amount_base || 0), 0);
+    const collected = thisMonth.filter(i => i.status === 'paid').reduce((s, i) => s + (i.amount_base || 0), 0);
+    // outstanding balance is in invoice's local currency; convert to base via fx
+    const outstanding = invoices.filter(i => ['sent', 'partially_paid'].includes(i.status))
+      .reduce((s, i) => s + ((i.balance_due || 0) * (i.exchange_rate || 1)), 0);
     const overdue = invoices.filter(i => i.status === 'overdue' || (i.status === 'sent' && i.due_date && new Date(i.due_date) < now)).length;
     return { totalBilled, collected, outstanding, overdue };
   }, [invoices]);
@@ -238,7 +245,7 @@ export default function BillingList() {
               </div>
               <div>
                 <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Total Billed</p>
-                <p className="text-lg font-bold">{formatINR(kpis.totalBilled)}</p>
+                <p className="text-lg font-bold">{formatBase(kpis.totalBilled)}</p>
               </div>
             </CardContent>
           </Card>
@@ -249,7 +256,7 @@ export default function BillingList() {
               </div>
               <div>
                 <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Collected</p>
-                <p className="text-lg font-bold">{formatINR(kpis.collected)}</p>
+                <p className="text-lg font-bold">{formatBase(kpis.collected)}</p>
               </div>
             </CardContent>
           </Card>
@@ -260,7 +267,7 @@ export default function BillingList() {
               </div>
               <div>
                 <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Outstanding</p>
-                <p className="text-lg font-bold">{formatINR(kpis.outstanding)}</p>
+                <p className="text-lg font-bold">{formatBase(kpis.outstanding)}</p>
               </div>
             </CardContent>
           </Card>
@@ -385,10 +392,10 @@ export default function BillingList() {
                       )}
                     </div>
                     <div className="text-xs text-muted-foreground mt-0.5">
-                      {formatINR(inv.amount_usd)} • {formatDate(inv.created_at)}
+                      {formatMoney(inv.amount_usd, (inv as any).currency_local || "USD")} • {formatDate(inv.created_at)}
                       {inv.due_date && ` • Due: ${formatDate(inv.due_date)}`}
-                      {inv.balance_due > 0 && <span className="text-destructive"> • Balance: {formatINR(inv.balance_due)}</span>}
-                      {(inv.balance_due || 0) < 0 && <span className="text-blue-600"> • Credit: {formatINR(Math.abs(inv.balance_due))}</span>}
+                      {inv.balance_due > 0 && <span className="text-destructive"> • Balance: {formatMoney(inv.balance_due, (inv as any).currency_local || "USD")}</span>}
+                      {(inv.balance_due || 0) < 0 && <span className="text-blue-600"> • Credit: {formatMoney(Math.abs(inv.balance_due), (inv as any).currency_local || "USD")}</span>}
                     </div>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
@@ -420,9 +427,9 @@ export default function BillingList() {
                     <Badge className={`text-[10px] ${statusColor(inv.status)}`}>{inv.status.replace('_', ' ')}</Badge>
                   </div>
                   {inv.invoice_number && <p className="text-[10px] font-mono text-muted-foreground">{inv.invoice_number}</p>}
-                  <p className="text-lg font-bold">{formatINR(inv.amount_usd)}</p>
+                  <p className="text-lg font-bold">{formatMoney(inv.amount_usd, (inv as any).currency_local || "USD")}</p>
                   <p className="text-[10px] text-muted-foreground">{formatDate(inv.created_at)}</p>
-                  {inv.balance_due > 0 && <p className="text-xs text-destructive">Balance: {formatINR(inv.balance_due)}</p>}
+                  {inv.balance_due > 0 && <p className="text-xs text-destructive">Balance: {formatMoney(inv.balance_due, (inv as any).currency_local || "USD")}</p>}
                   <div className="flex items-center gap-1 pt-1" onClick={e => e.stopPropagation()}>
                     <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setLedgerPatient({ name: inv.patient_name, id: inv.patient_id || '' })} title="Ledger">
                       <BookOpen className="w-3 h-3" />
@@ -458,16 +465,16 @@ export default function BillingList() {
                       <p className="text-[10px] text-muted-foreground">{formatDate(i.created_at)}</p>
                     </div>
                     <div className="text-right">
-                      <p className="font-medium text-xs">{formatINR(i.amount_usd)}</p>
+                      <p className="font-medium text-xs">{formatMoney(i.amount_usd, (i as any).currency_local || "USD")}</p>
                       <Badge className={`text-[9px] ${statusColor(i.status)}`}>{i.status}</Badge>
                     </div>
                   </div>
                 ))}
                 <Separator />
                 <div className="space-y-1 text-sm">
-                  <div className="flex justify-between"><span className="text-muted-foreground">Total Billed</span><span className="font-medium">{formatINR(ledgerInvoices.reduce((s, i) => s + i.amount_usd, 0))}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">Total Paid</span><span className="font-medium text-green-600">{formatINR(ledgerInvoices.filter(i => i.status === 'paid').reduce((s, i) => s + i.amount_usd, 0))}</span></div>
-                  <div className="flex justify-between font-bold"><span>Outstanding</span><span className="text-destructive">{formatINR(ledgerInvoices.reduce((s, i) => s + (i.balance_due || 0), 0))}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Total Billed</span><span className="font-medium">{formatBase(ledgerInvoices.reduce((s, i) => s + ((i as any).amount_base ?? i.amount_usd), 0))}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Total Paid</span><span className="font-medium text-green-600">{formatBase(ledgerInvoices.filter(i => i.status === 'paid').reduce((s, i) => s + ((i as any).amount_base ?? i.amount_usd), 0))}</span></div>
+                  <div className="flex justify-between font-bold"><span>Outstanding</span><span className="text-destructive">{formatBase(ledgerInvoices.reduce((s, i) => s + (i.balance_due || 0), 0))}</span></div>
                 </div>
               </>
             )}

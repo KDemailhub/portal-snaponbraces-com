@@ -122,7 +122,8 @@ export default function Billing() {
   const [dueDate, setDueDate] = useState('');
   const [placeOfSupply, setPlaceOfSupply] = useState('');
   const [gstNumber, setGstNumber] = useState('');
-  const [currency, setCurrency] = useState('INR');
+  const [currency, setCurrency] = useState('USD');
+  const [exchangeRate, setExchangeRate] = useState<number>(1);
   const [merchantDetails, setMerchantDetails] = useState({ name: '', email: '', address: '', bank_details: '' });
   const [clientDetails, setClientDetails] = useState({ name: '', email: '', address: '' });
   const [items, setItems] = useState<LineItem[]>([emptyItem()]);
@@ -308,7 +309,8 @@ export default function Billing() {
           setDueDate(inv.due_date || '');
           setPlaceOfSupply(inv.place_of_supply || '');
           setGstNumber(inv.gst_number || '');
-          setCurrency((inv as any).currency || inv.currency_local || 'INR');
+          setCurrency((inv as any).currency || inv.currency_local || 'USD');
+          setExchangeRate(Number((inv as any).exchange_rate ?? 1) || 1);
           setMerchantDetails((inv.merchant_details as any) || { name: '', email: '', address: '', bank_details: '' });
           setClientDetails((inv.client_details as any) || { name: '', email: '', address: '' });
           setItems((inv.items as any as LineItem[]) || [emptyItem()]);
@@ -550,7 +552,7 @@ export default function Billing() {
       case_request_id: caseRequestId,
       balance_due: balanceDue,
       currency_local: currency,
-      exchange_rate: 1,
+      exchange_rate: currency === 'USD' ? 1 : (Number(exchangeRate) || 1),
       primary_user_id: primaryUserId,
       secondary_user_ids: secondaryUserIds.length > 0 ? secondaryUserIds : null,
     };
@@ -902,11 +904,18 @@ export default function Billing() {
                 <div><Label className="text-xs">Due Date</Label><Input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} disabled={!isEditable} /></div>
                 <div>
                   <Label className="text-xs">Currency</Label>
-                  <Select value={currency} onValueChange={setCurrency} disabled={!isEditable}>
+                  <Select value={currency} onValueChange={(v) => { setCurrency(v); if (v === 'USD') setExchangeRate(1); }} disabled={!isEditable}>
                     <SelectTrigger className="h-10 text-sm"><SelectValue /></SelectTrigger>
                     <SelectContent>{CURRENCIES.map(c => <SelectItem key={c.code} value={c.code}>{c.code} ({c.symbol})</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
+                {currency !== 'USD' && (
+                  <div>
+                    <Label className="text-xs">Exchange Rate (1 {currency} = ? USD)</Label>
+                    <Input type="number" step="0.0001" min="0" value={exchangeRate} onChange={e => setExchangeRate(parseFloat(e.target.value) || 0)} disabled={!isEditable} />
+                    <p className="text-[10px] text-muted-foreground mt-0.5">Frozen at save. Past totals never change if rate is updated later.</p>
+                  </div>
+                )}
                 <div className="md:col-span-2">
                   <Label className="text-xs">Place of Supply *</Label>
                   <Input value={placeOfSupply} onChange={e => setPlaceOfSupply(e.target.value)} placeholder="e.g. Maharashtra, Dubai" disabled={!isEditable} />

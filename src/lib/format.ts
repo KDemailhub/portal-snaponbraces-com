@@ -26,16 +26,16 @@ export function formatProjectDate(input: Date | string | number | null | undefin
   return d ? format(d, DATE_ONLY) : '—';
 }
 
-const INR = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  maximumFractionDigits: 2,
-});
 
-/** ₹ formatted INR amount. Accepts paise-as-number or rupees; assumes rupees. */
+// Re-exported for convenience; canonical formatter lives in '@/lib/money'.
+export { formatMoney, formatBase, currencySymbol, BASE_CURRENCY } from './money';
+import { formatBase as _formatBase } from './money';
+
+/**
+ * @deprecated Use `formatMoney(amount, currency)` from '@/lib/money'.
+ * Kept as a USD alias so legacy call-sites keep compiling. Despite the name
+ * this now formats in the application's base currency (USD), not INR.
+ */
 export function formatINR(amount: number | string | null | undefined): string {
-  if (amount == null || amount === '') return '—';
-  const n = typeof amount === 'string' ? Number(amount) : amount;
-  if (!Number.isFinite(n)) return '—';
-  return INR.format(n);
+  return _formatBase(amount);
 }

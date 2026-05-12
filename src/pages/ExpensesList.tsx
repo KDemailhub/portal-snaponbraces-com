@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { formatDate } from '@/lib/utils';
-import { formatINR } from '@/lib/format';
+import { formatMoney, formatBase } from '@/lib/money';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ListSkeleton } from '@/components/ui/list-skeleton';
 
@@ -30,8 +30,11 @@ interface ExpenseRow {
   id: string;
   vendor_name: string;
   description: string;
-  amount: number;
-  currency: string;
+  amount: number;          // local-currency amount
+  amount_base: number;     // USD snapshot
+  currency: string;        // local currency code
+  base_currency: string;
+  fx_rate: number;
   category: string;
   is_billable: boolean;
   notes: string | null;
@@ -81,8 +84,8 @@ export default function ExpensesList() {
   // Multi-line items (JSONB) + currency / FX
   type LineItem = { name: string; qty: number; unit_price: number; preset_id?: string | null };
   const [lineItems, setLineItems] = useState<LineItem[]>([]);
-  const [currency, setCurrency] = useState('INR');
-  const [baseCurrency, setBaseCurrency] = useState('INR');
+  const [currency, setCurrency] = useState('USD');
+  const [baseCurrency, setBaseCurrency] = useState('USD');
   const [fxRate, setFxRate] = useState<string>('1');
 
   // Client search
@@ -147,7 +150,8 @@ export default function ExpensesList() {
     return true;
   });
 
-  const totalAmount = filtered.reduce((s, e) => s + e.amount, 0);
+  // Total displayed in base currency (USD), summing the frozen base snapshots.
+  const totalAmount = filtered.reduce((s, e) => s + ((e as any).amount_base ?? e.amount), 0);
 
   const applyPreset = (preset: ExpensePreset) => {
     setDesc(preset.name);
@@ -176,14 +180,16 @@ export default function ExpensesList() {
     setSaving(true);
     const payload: any = {
       vendor_name: vendor, description: desc,
-      amount: baseAmount, currency: baseCurrency,
+      // Store the LOCAL-currency amount; DB trigger freezes amount_base = amount * fx_rate.
+      amount: computedAmount,
+      currency: currency,
+      base_currency: baseCurrency,
+      fx_rate: currency !== baseCurrency ? fx : 1,
       category, is_billable: billable, notes: notes || null,
       user_id: user!.id,
       assigned_user_id: assignedUserId,
       visible_to_client: visibleToClient,
       items: lineItems.length > 0 ? lineItems : null,
-      base_currency: baseCurrency,
-      fx_rate: currency !== baseCurrency ? fx : 1,
     };
     const { data, error } = await supabase.from('expenses').insert(payload).select().single();
     if (error) { toast.error(error.message); setSaving(false); return; }
@@ -193,10 +199,10 @@ export default function ExpensesList() {
     }
     setDialogOpen(false);
     setVendor(''); setDesc(''); setAmount(''); setNotes(''); setAssignedUserId(null); setSelectedClientName('');
-    setVisibleToClient(false); setBillable(false); setLineItems([]); setCurrency('INR'); setFxRate('1');
+    setVisibleToClient(false); setBillable(false); setLineItems([]); setCurrency('USD'); setFxRate('1');
     setSaving(false);
     toast.success('Expense added');
-    if (user) await logAction({ action: 'Expense Created', target_type: 'expense', target_id: (data as any).id, target_name: desc, user_id: user.id, user_name: user.email || '', details: `Added expense: ${desc}, ${baseCurrency} ${baseAmount.toFixed(2)}` });
+    if (user) await logAction({ action: 'Expense Created', target_type: 'expense', target_id: (data as any).id, target_name: desc, user_id: user.id, user_name: user.email || '', details: `Added expense: ${desc}, ${currency} ${computedAmount.toFixed(2)} (≈ ${baseCurrency} ${baseAmount.toFixed(2)})` });
   };
 
   const handleDelete = async (id: string) => {
@@ -217,7 +223,7 @@ export default function ExpensesList() {
           <CardContent className="p-4 flex items-center justify-between">
             <div>
               <p className="text-xs text-muted-foreground uppercase tracking-wider">Total Expenses</p>
-              <p className="text-2xl font-bold">{formatINR(totalAmount)}</p>
+              <p className="text-2xl font-bold">{formatBase(totalAmount)}</p>
             </div>
             <Badge variant="outline">{filtered.length} records</Badge>
           </CardContent>
@@ -420,7 +426,7 @@ export default function ExpensesList() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="font-bold text-sm">{formatINR(exp.amount)}</span>
+                    <span className="font-bold text-sm">{formatMoney(exp.amount, exp.currency || 'USD')}</span>
                     {isAdmin && (
                       <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleDelete(exp.id)}>
                         <Trash2 className="w-3.5 h-3.5" />
