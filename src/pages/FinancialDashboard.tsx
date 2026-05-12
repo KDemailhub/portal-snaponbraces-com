@@ -151,18 +151,20 @@ export default function FinancialDashboard() {
     return Object.entries(months);
   }, [invoices]);
 
-  // Client ledger
+  // Client ledger — keep underlying invoices for drill-down
   const clientLedger = useMemo(() => {
-    const map: Record<string, { name: string; invoiced: number; paid: number; balance: number; count: number }> = {};
+    const map: Record<string, { name: string; invoiced: number; paid: number; balance: number; count: number; patientId: string | null; invoices: InvoiceSummary[] }> = {};
     invoices.filter(i => i.status !== 'draft').forEach(inv => {
       const name = (inv.client_details as any)?.name || inv.patient_name || 'Unknown';
-      if (!map[name]) map[name] = { name, invoiced: 0, paid: 0, balance: 0, count: 0 };
+      if (!map[name]) map[name] = { name, invoiced: 0, paid: 0, balance: 0, count: 0, patientId: inv.patient_id, invoices: [] };
       const baseAmt = inv.amount_base ?? inv.amount_usd;
       const baseBal = toBaseBalance(inv.balance_due || 0, inv.exchange_rate);
       map[name].invoiced += baseAmt;
       map[name].balance += baseBal;
       map[name].paid += baseAmt - baseBal;
       map[name].count++;
+      map[name].invoices.push(inv);
+      if (!map[name].patientId && inv.patient_id) map[name].patientId = inv.patient_id;
     });
     return Object.values(map).sort((a, b) => b.balance - a.balance);
   }, [invoices]);
