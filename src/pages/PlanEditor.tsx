@@ -1074,14 +1074,11 @@ export default function PlanEditor() {
       <main className="container mx-auto px-4 py-6 max-w-4xl space-y-4">
         {/* Read-only banner */}
         {!isEditing && !isNew && (
-          <Card className="bg-muted/50 border-border/50">
-            <CardContent className="p-3 flex items-center justify-between">
-              <p className="text-sm text-muted-foreground">
-                This plan is in <Badge variant="outline" className="mx-1">{planStatus}</Badge> mode. Click <strong>Edit</strong> to make changes.
+          <Card className="bg-muted/40 border-border/40">
+            <CardContent className="p-2.5">
+              <p className="text-xs text-muted-foreground">
+                Read-only — this plan is <Badge variant="outline" className="mx-1 text-[10px]">{planStatus}</Badge>. Use <strong>Edit</strong> above to make changes.
               </p>
-              <Button size="sm" variant="outline" onClick={() => setIsEditing(true)}>
-                <Pencil className="w-3 h-3 mr-1" /> Edit
-              </Button>
             </CardContent>
           </Card>
         )}
