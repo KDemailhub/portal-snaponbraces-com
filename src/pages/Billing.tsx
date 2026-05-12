@@ -309,7 +309,8 @@ export default function Billing() {
           setDueDate(inv.due_date || '');
           setPlaceOfSupply(inv.place_of_supply || '');
           setGstNumber(inv.gst_number || '');
-          setCurrency((inv as any).currency || inv.currency_local || 'INR');
+          setCurrency((inv as any).currency || inv.currency_local || 'USD');
+          setExchangeRate(Number((inv as any).exchange_rate ?? 1) || 1);
           setMerchantDetails((inv.merchant_details as any) || { name: '', email: '', address: '', bank_details: '' });
           setClientDetails((inv.client_details as any) || { name: '', email: '', address: '' });
           setItems((inv.items as any as LineItem[]) || [emptyItem()]);
