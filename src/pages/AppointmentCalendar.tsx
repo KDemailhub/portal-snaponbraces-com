@@ -355,13 +355,14 @@ export default function AppointmentCalendar() {
             ]}
           />
           {canCreateAppt && (
-            <Button size="sm" variant="outline" onClick={() => setBookingDialogOpen(true)} className="gap-1">
-              <Link2 className="w-3 h-3" /> Booking link
-            </Button>
-          )}
-          {canCreateAppt && (
-            <Button size="sm" variant="outline" onClick={() => setShareV2Open(true)} className="gap-1">
-              <Link2 className="w-3 h-3" /> Share calendar
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setShareV2Open(true)}
+              className="gap-1"
+              title="Generate a public link patients/leads use to request a slot. Requests land in your Inbox as pending."
+            >
+              <Link2 className="w-3 h-3" /> Share booking link
             </Button>
           )}
           {canCreateAppt && (
