@@ -134,7 +134,7 @@ export default function FinancialDashboard() {
     invoices.filter(i => i.status !== 'draft').forEach(inv => {
       const d = new Date(inv.created_at);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      if (months[key] !== undefined) months[key] += inv.amount_usd;
+      if (months[key] !== undefined) months[key] += (inv.amount_base ?? inv.amount_usd);
     });
     return Object.entries(months);
   }, [invoices]);
