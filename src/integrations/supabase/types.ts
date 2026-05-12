@@ -4322,6 +4322,7 @@ export type Database = {
       }
     }
     Functions: {
+      _portal_care_team: { Args: { _patient_id: string }; Returns: string[] }
       acknowledge_lot_receipt: {
         Args: { _lot_id: string; _notes?: string }
         Returns: undefined
