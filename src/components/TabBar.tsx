@@ -187,6 +187,10 @@ export default function TabBar() {
 
   const handleClose = (e: React.MouseEvent, tabId: string) => {
     e.stopPropagation();
+    closeTabById(tabId);
+  };
+
+  const closeTabById = (tabId: string) => {
     const wasActive = tabId === activeId;
     const remaining = tabs.filter((t) => t.id !== tabId);
     close(tabId);
@@ -258,7 +262,7 @@ export default function TabBar() {
                   </ContextMenuTrigger>
                   <ContextMenuContent>
                     <ContextMenuItem onClick={() => navigate(tab.route)}>Activate</ContextMenuItem>
-                    <ContextMenuItem onClick={(e) => handleClose(e as unknown as React.MouseEvent, tab.id)}>Close</ContextMenuItem>
+                    <ContextMenuItem onClick={() => closeTabById(tab.id)}>Close</ContextMenuItem>
                     <ContextMenuItem onClick={() => { closeOthers(tab.id); if (tab.id !== activeId) navigate(tab.route); }}>Close others</ContextMenuItem>
                     <ContextMenuItem onClick={() => { closeAll(); navigate('/'); }} className="text-destructive">
                       Close all tabs
