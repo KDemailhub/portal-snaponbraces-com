@@ -245,24 +245,72 @@ export default function ExpensesList() {
             <DialogTrigger asChild>
               <Button size="sm" className="h-8 text-xs"><Plus className="w-3 h-3 mr-1" /> Add Expense</Button>
             </DialogTrigger>
-            <DialogContent className="max-w-md">
+            <DialogContent className="max-w-lg">
               <DialogHeader><DialogTitle>New Expense</DialogTitle></DialogHeader>
-              <div className="space-y-3 max-h-[70vh] overflow-y-auto">
-                {/* Preset apply */}
-                {expensePresets.length > 0 && (
-                  <div>
-                    <Label className="text-xs">Apply Preset</Label>
-                    <Select onValueChange={v => { const p = expensePresets.find(x => x.id === v); if (p) applyPreset(p); }}>
-                      <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select preset..." /></SelectTrigger>
-                      <SelectContent>{expensePresets.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent>
-                    </Select>
-                  </div>
-                )}
+              <div className="space-y-3 max-h-[75vh] overflow-y-auto">
                 <div><Label className="text-xs">Vendor</Label><Input value={vendor} onChange={e => setVendor(e.target.value)} placeholder="Vendor name" /></div>
                 <div><Label className="text-xs">Description *</Label><Input value={desc} onChange={e => setDesc(e.target.value)} placeholder="What was this expense for?" /></div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div><Label className="text-xs">Amount *</Label><Input type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0" /></div>
-                  <div>
+
+                {/* Line items */}
+                <div className="border rounded-md p-2 space-y-2 bg-muted/30">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs font-semibold">Line items {lineItems.length > 0 && <span className="text-muted-foreground font-normal">({lineItems.length})</span>}</Label>
+                    <div className="flex items-center gap-1">
+                      {expensePresets.length > 0 && (
+                        <Select onValueChange={v => { const p = expensePresets.find(x => x.id === v); if (p) addPresetAsLine(p); }}>
+                          <SelectTrigger className="h-7 text-[10px] w-32"><SelectValue placeholder="+ Preset" /></SelectTrigger>
+                          <SelectContent>{expensePresets.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent>
+                        </Select>
+                      )}
+                      <Button type="button" size="sm" variant="outline" className="h-7 text-[10px]" onClick={addLineItem}>
+                        <Plus className="w-3 h-3 mr-0.5" /> Add row
+                      </Button>
+                    </div>
+                  </div>
+                  {lineItems.length === 0 ? (
+                    <p className="text-[10px] text-muted-foreground italic">No line items — using single Amount below. Add line items for itemised tracking.</p>
+                  ) : (
+                    <div className="space-y-1">
+                      {lineItems.map((li, i) => (
+                        <div key={i} className="grid grid-cols-12 gap-1 items-center">
+                          <Input className="col-span-6 h-7 text-xs" placeholder="Item" value={li.name}
+                            onChange={e => updateLineItem(i, { name: e.target.value })} />
+                          <Input className="col-span-2 h-7 text-xs" type="number" min={0} placeholder="Qty" value={li.qty}
+                            onChange={e => updateLineItem(i, { qty: parseFloat(e.target.value) || 0 })} />
+                          <Input className="col-span-3 h-7 text-xs" type="number" min={0} placeholder="Unit price" value={li.unit_price}
+                            onChange={e => updateLineItem(i, { unit_price: parseFloat(e.target.value) || 0 })} />
+                          <Button type="button" variant="ghost" size="icon" className="col-span-1 h-7 w-7 text-destructive"
+                            onClick={() => removeLineItem(i)}>
+                            <Trash2 className="w-3 h-3" />
+                          </Button>
+                        </div>
+                      ))}
+                      <div className="text-[10px] text-right text-muted-foreground pt-1 border-t">
+                        Subtotal: <span className="font-mono font-semibold text-foreground">{currency} {itemsSubtotal.toFixed(2)}</span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="col-span-1">
+                    <Label className="text-xs">Amount {lineItems.length === 0 ? '*' : ''}</Label>
+                    <Input type="number" value={lineItems.length > 0 ? itemsSubtotal.toFixed(2) : amount}
+                      disabled={lineItems.length > 0}
+                      onChange={e => setAmount(e.target.value)} placeholder="0" />
+                  </div>
+                  <div className="col-span-1">
+                    <Label className="text-xs">Currency</Label>
+                    <Select value={currency} onValueChange={setCurrency}>
+                      <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD', 'AUD', 'CAD', 'JPY'].map(c =>
+                          <SelectItem key={c} value={c}>{c}</SelectItem>
+                        )}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="col-span-1">
                     <Label className="text-xs">Category</Label>
                     <Select value={category} onValueChange={setCategory}>
                       <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
@@ -270,6 +318,29 @@ export default function ExpensesList() {
                     </Select>
                   </div>
                 </div>
+
+                {currency !== baseCurrency && (
+                  <div className="grid grid-cols-2 gap-2 p-2 rounded border border-amber-200 bg-amber-50/50 dark:bg-amber-900/10">
+                    <div>
+                      <Label className="text-[10px]">Base currency</Label>
+                      <Select value={baseCurrency} onValueChange={setBaseCurrency}>
+                        <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {['INR', 'USD', 'EUR', 'GBP'].map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label className="text-[10px]">FX rate (1 {currency} = ? {baseCurrency})</Label>
+                      <Input type="number" step="0.0001" className="h-8 text-xs" value={fxRate}
+                        onChange={e => setFxRate(e.target.value)} />
+                    </div>
+                    <div className="col-span-2 text-[10px] text-muted-foreground">
+                      Stored as <span className="font-mono font-semibold">{baseCurrency} {baseAmount.toFixed(2)}</span>
+                    </div>
+                  </div>
+                )}
+
                 <div className="flex items-center gap-2">
                   <Switch checked={billable} onCheckedChange={setBillable} />
                   <Label className="text-xs">Billable to client</Label>
