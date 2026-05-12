@@ -23,6 +23,11 @@ import { template as alignerBacktracked } from './aligner-change-backtracked.tsx
 import { template as alignerFasttracked } from './aligner-change-fasttracked.tsx'
 import { template as appointmentConfirmed } from './appointment-confirmed.tsx'
 import { template as appointmentRejected } from './appointment-rejected.tsx'
+import { template as appointmentRequested } from './appointment-requested.tsx'
+import { template as appointmentRescheduled } from './appointment-rescheduled.tsx'
+import { template as appointmentCancelled } from './appointment-cancelled.tsx'
+import { template as bookingRequestReceived } from './booking-request-received.tsx'
+import { template as bookingRequestDecided } from './booking-request-decided.tsx'
 import { template as progressPhotoUploaded } from './progress-photo-uploaded.tsx'
 import { template as planApproved } from './plan-approved.tsx'
 import { template as planRejected } from './plan-rejected.tsx'
@@ -46,6 +51,11 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   'aligner-change-fasttracked': alignerFasttracked,
   'appointment-confirmed': appointmentConfirmed,
   'appointment-rejected': appointmentRejected,
+  'appointment-requested': appointmentRequested,
+  'appointment-rescheduled': appointmentRescheduled,
+  'appointment-cancelled': appointmentCancelled,
+  'booking-request-received': bookingRequestReceived,
+  'booking-request-decided': bookingRequestDecided,
   'progress-photo-uploaded': progressPhotoUploaded,
   'plan-approved': planApproved,
   'plan-rejected': planRejected,
