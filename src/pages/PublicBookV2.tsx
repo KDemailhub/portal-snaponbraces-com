@@ -90,7 +90,16 @@ export default function PublicBookV2() {
       if (!m.has(k)) m.set(k, []);
       m.get(k)!.push(s);
     });
-    return Array.from(m.entries());
+    // Pad next 14 days so the patient can see fully-booked days too.
+    const out: Array<[string, Slot[]]> = [];
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    for (let i = 0; i < 14; i++) {
+      const d = new Date(today.getTime() + i * 86_400_000);
+      const k = format(d, 'yyyy-MM-dd');
+      out.push([k, m.get(k) || []]);
+    }
+    return out;
   }, [data]);
 
   const submit = async () => {
