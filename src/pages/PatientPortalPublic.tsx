@@ -238,7 +238,9 @@ export default function PatientPortalPublic() {
 
   const next = data.next_appointment;
   const phase = data.current_phase;
-  const alignerDays = data.aligner?.next_change_at ? differenceInCalendarDays(new Date(data.aligner.next_change_at), new Date()) : null;
+  const aligners: AlignerInfo[] = (data.aligners && data.aligners.length > 0)
+    ? data.aligners
+    : (data.aligner ? [data.aligner] : []);
 
   return (
     <main className="min-h-screen bg-background pt-safe pb-safe">
