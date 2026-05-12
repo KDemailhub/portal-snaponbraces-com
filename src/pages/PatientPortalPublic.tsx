@@ -413,19 +413,48 @@ export default function PatientPortalPublic() {
 
         <Card className="p-5 space-y-3">
           <div className="flex items-center gap-2"><Calendar className="h-5 w-5 text-primary" /><h2 className="font-semibold">{t.appointment}</h2></div>
-          {next ? (
-            <div className="space-y-1">
-              <p className="text-lg font-medium">{format(new Date(next.start_at), 'EEEE, dd MMM yyyy')}</p>
-              <p className="text-sm text-muted-foreground flex items-center gap-2"><Clock className="h-4 w-4" />{format(new Date(next.start_at), 'HH:mm')} · {next.kind}</p>
-              {next.location && <p className="text-sm text-muted-foreground flex items-center gap-2"><MapPin className="h-4 w-4" />{next.location}</p>}
-            </div>
+          {(data.upcoming_appointments && data.upcoming_appointments.length > 0) ? (
+            <ul className="space-y-3">
+              {data.upcoming_appointments.map((a) => (
+                <li key={a.id} className="rounded-md border bg-background/60 p-3 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-medium">{format(new Date(a.start_at), 'EEEE, dd MMM yyyy')}</p>
+                      <p className="text-xs text-muted-foreground flex items-center gap-2 mt-0.5">
+                        <Clock className="h-3 w-3" />{format(new Date(a.start_at), 'HH:mm')} · {a.kind}
+                      </p>
+                      {a.location && <p className="text-xs text-muted-foreground flex items-center gap-2 mt-0.5"><MapPin className="h-3 w-3" />{a.location}</p>}
+                    </div>
+                    {a.has_pending_change && (
+                      <span className="text-[10px] uppercase tracking-wide rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 self-start">
+                        Change pending
+                      </span>
+                    )}
+                  </div>
+                  {!a.has_pending_change && (
+                    <div className="flex gap-2">
+                      <Button size="sm" variant="outline" className="h-7 text-xs gap-1"
+                        onClick={() => setChangeRequest({ appt: a, type: 'reschedule' })}>
+                        <CalendarClock className="h-3 w-3" /> Reschedule
+                      </Button>
+                      <Button size="sm" variant="ghost" className="h-7 text-xs"
+                        onClick={() => setChangeRequest({ appt: a, type: 'cancel' })}>
+                        Cancel
+                      </Button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
           ) : (
             <p className="text-sm text-muted-foreground">No upcoming appointment scheduled.</p>
           )}
+
           {apptSent ? (
             <p className="text-xs text-primary flex items-center gap-1"><CheckCircle2 className="h-3 w-3" /> Request sent — your clinic will confirm shortly.</p>
           ) : (
-            <div className="space-y-2 pt-1">
+            <div className="space-y-2 pt-1 border-t pt-3">
+              <p className="text-xs font-medium text-muted-foreground">{t.request}</p>
               <div className="grid grid-cols-2 gap-2">
                 <Input type="date" value={apptDate} min={new Date().toISOString().slice(0,10)} onChange={e => setApptDate(e.target.value)} />
                 <Input placeholder="Note (optional)" value={apptNote} onChange={e => setApptNote(e.target.value)} />
@@ -444,6 +473,22 @@ export default function PatientPortalPublic() {
             </div>
           )}
         </Card>
+
+        <RequestAppointmentChangeDialog
+          open={!!changeRequest}
+          onOpenChange={(v) => { if (!v) setChangeRequest(null); }}
+          appointment={changeRequest ? {
+            id: changeRequest.appt.id,
+            appointment_date: changeRequest.appt.appointment_date,
+            start_time: changeRequest.appt.start_time || '00:00',
+            duration_minutes: changeRequest.appt.duration_minutes ?? undefined,
+          } : null}
+          requesterKind="patient_companion"
+          companionToken={token}
+          companionPin={cachedPin() || null}
+          defaultType={changeRequest?.type || 'reschedule'}
+          onSubmitted={() => { reloadPortal(); }}
+        />
 
         {data.journey && data.journey.length > 0 && (
           <Card className="p-5">
