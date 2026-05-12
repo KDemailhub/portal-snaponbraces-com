@@ -157,27 +157,46 @@ export default function ExpensesList() {
     if (preset.description) setNotes(preset.description);
   };
 
+  const itemsSubtotal = lineItems.reduce((s, li) => s + (Number(li.qty) || 0) * (Number(li.unit_price) || 0), 0);
+  const fx = parseFloat(fxRate) || 1;
+  const computedAmount = lineItems.length > 0 ? itemsSubtotal : (parseFloat(amount) || 0);
+  const baseAmount = currency === baseCurrency ? computedAmount : computedAmount * fx;
+
+  const addLineItem = () => setLineItems(prev => [...prev, { name: '', qty: 1, unit_price: 0 }]);
+  const updateLineItem = (i: number, patch: Partial<LineItem>) =>
+    setLineItems(prev => prev.map((li, idx) => idx === i ? { ...li, ...patch } : li));
+  const removeLineItem = (i: number) => setLineItems(prev => prev.filter((_, idx) => idx !== i));
+  const addPresetAsLine = (preset: ExpensePreset) => {
+    setLineItems(prev => [...prev, { name: preset.name, qty: 1, unit_price: preset.unit_price || 0, preset_id: preset.id }]);
+  };
+
   const handleAdd = async () => {
-    if (!desc || !amount) { toast.error('Description and amount required'); return; }
+    const finalAmount = computedAmount;
+    if (!desc || (!finalAmount && lineItems.length === 0)) { toast.error('Description and amount (or line items) required'); return; }
     setSaving(true);
-    const { data, error } = await supabase.from('expenses').insert({
+    const payload: any = {
       vendor_name: vendor, description: desc,
-      amount: parseFloat(amount) || 0, currency: 'INR',
+      amount: baseAmount, currency: baseCurrency,
       category, is_billable: billable, notes: notes || null,
       user_id: user!.id,
       assigned_user_id: assignedUserId,
       visible_to_client: visibleToClient,
-    } as any).select().single();
+      items: lineItems.length > 0 ? lineItems : null,
+      base_currency: baseCurrency,
+      fx_rate: currency !== baseCurrency ? fx : 1,
+    };
+    const { data, error } = await supabase.from('expenses').insert(payload).select().single();
     if (error) { toast.error(error.message); setSaving(false); return; }
     setExpenses(prev => [data as unknown as ExpenseRow, ...prev]);
     if (assignedUserId && selectedClientName) {
       setProfileMap(prev => ({ ...prev, [assignedUserId]: selectedClientName }));
     }
     setDialogOpen(false);
-    setVendor(''); setDesc(''); setAmount(''); setNotes(''); setAssignedUserId(null); setSelectedClientName(''); setVisibleToClient(false); setBillable(false);
+    setVendor(''); setDesc(''); setAmount(''); setNotes(''); setAssignedUserId(null); setSelectedClientName('');
+    setVisibleToClient(false); setBillable(false); setLineItems([]); setCurrency('INR'); setFxRate('1');
     setSaving(false);
     toast.success('Expense added');
-    if (user) await logAction({ action: 'Expense Created', target_type: 'expense', target_id: (data as any).id, target_name: desc, user_id: user.id, user_name: user.email || '', details: `Added expense: ${desc}, ₹${amount}` });
+    if (user) await logAction({ action: 'Expense Created', target_type: 'expense', target_id: (data as any).id, target_name: desc, user_id: user.id, user_name: user.email || '', details: `Added expense: ${desc}, ${baseCurrency} ${baseAmount.toFixed(2)}` });
   };
 
   const handleDelete = async (id: string) => {
