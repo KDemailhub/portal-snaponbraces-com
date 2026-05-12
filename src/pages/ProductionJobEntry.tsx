@@ -334,6 +334,24 @@ export default function ProductionJobEntry() {
               </div>
             )}
 
+            {/* Aligner-specific upper/lower counts */}
+            {form.job_type === 'aligner' && (
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label>Upper Aligners</Label>
+                  <Input type="number" min={0} max={99} className="mt-1" value={form.upper_aligner_count}
+                    onChange={e => setForm(p => ({ ...p, upper_aligner_count: parseInt(e.target.value) || 0 }))}
+                    disabled={isReadOnly} />
+                </div>
+                <div>
+                  <Label>Lower Aligners</Label>
+                  <Input type="number" min={0} max={99} className="mt-1" value={form.lower_aligner_count}
+                    onChange={e => setForm(p => ({ ...p, lower_aligner_count: parseInt(e.target.value) || 0 }))}
+                    disabled={isReadOnly} />
+                </div>
+              </div>
+            )}
+
             {/* Current stage display for edit */}
             {isEdit && (
               <div>
