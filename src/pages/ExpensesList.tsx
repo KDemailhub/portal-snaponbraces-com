@@ -30,8 +30,11 @@ interface ExpenseRow {
   id: string;
   vendor_name: string;
   description: string;
-  amount: number;
-  currency: string;
+  amount: number;          // local-currency amount
+  amount_base: number;     // USD snapshot
+  currency: string;        // local currency code
+  base_currency: string;
+  fx_rate: number;
   category: string;
   is_billable: boolean;
   notes: string | null;
