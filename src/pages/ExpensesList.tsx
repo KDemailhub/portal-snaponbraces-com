@@ -180,14 +180,16 @@ export default function ExpensesList() {
     setSaving(true);
     const payload: any = {
       vendor_name: vendor, description: desc,
-      amount: baseAmount, currency: baseCurrency,
+      // Store the LOCAL-currency amount; DB trigger freezes amount_base = amount * fx_rate.
+      amount: computedAmount,
+      currency: currency,
+      base_currency: baseCurrency,
+      fx_rate: currency !== baseCurrency ? fx : 1,
       category, is_billable: billable, notes: notes || null,
       user_id: user!.id,
       assigned_user_id: assignedUserId,
       visible_to_client: visibleToClient,
       items: lineItems.length > 0 ? lineItems : null,
-      base_currency: baseCurrency,
-      fx_rate: currency !== baseCurrency ? fx : 1,
     };
     const { data, error } = await supabase.from('expenses').insert(payload).select().single();
     if (error) { toast.error(error.message); setSaving(false); return; }
@@ -197,10 +199,10 @@ export default function ExpensesList() {
     }
     setDialogOpen(false);
     setVendor(''); setDesc(''); setAmount(''); setNotes(''); setAssignedUserId(null); setSelectedClientName('');
-    setVisibleToClient(false); setBillable(false); setLineItems([]); setCurrency('INR'); setFxRate('1');
+    setVisibleToClient(false); setBillable(false); setLineItems([]); setCurrency('USD'); setFxRate('1');
     setSaving(false);
     toast.success('Expense added');
-    if (user) await logAction({ action: 'Expense Created', target_type: 'expense', target_id: (data as any).id, target_name: desc, user_id: user.id, user_name: user.email || '', details: `Added expense: ${desc}, ${baseCurrency} ${baseAmount.toFixed(2)}` });
+    if (user) await logAction({ action: 'Expense Created', target_type: 'expense', target_id: (data as any).id, target_name: desc, user_id: user.id, user_name: user.email || '', details: `Added expense: ${desc}, ${currency} ${computedAmount.toFixed(2)} (≈ ${baseCurrency} ${baseAmount.toFixed(2)})` });
   };
 
   const handleDelete = async (id: string) => {
