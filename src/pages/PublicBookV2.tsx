@@ -193,17 +193,26 @@ export default function PublicBookV2() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {groupedByDay.length === 0 ? (
+            {groupedByDay.every(([, s]) => s.length === 0) ? (
               <p className="text-sm text-muted-foreground py-6 text-center">No open slots in the coming days.</p>
             ) : (
-              <div className="space-y-4 max-h-[50vh] overflow-y-auto pr-1">
+              <div className="space-y-4 max-h-[55vh] overflow-y-auto pr-1">
                 {groupedByDay.map(([day, slots]) => (
                   <div key={day}>
-                    <p className="text-xs font-medium text-muted-foreground mb-1">
-                      {format(new Date(day), 'EEEE, d MMM')}
-                    </p>
+                    <div className="flex items-center justify-between mb-1">
+                      <p className="text-xs font-medium text-muted-foreground">
+                        {format(new Date(day), 'EEEE, d MMM')}
+                      </p>
+                      {slots.length === 0 && (
+                        <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Fully booked</span>
+                      )}
+                    </div>
                     <div className="flex flex-wrap gap-1.5">
-                      {slots.map(s => {
+                      {slots.length === 0 ? (
+                        <Button size="sm" variant="outline" disabled className="h-7 text-xs opacity-50">
+                          Unavailable
+                        </Button>
+                      ) : slots.map(s => {
                         const isPicked = picked?.start === s.start;
                         return (
                           <Button key={s.start} size="sm"
