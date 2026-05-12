@@ -78,10 +78,11 @@ const ProcedureExecution = lazy(() => import("./pages/ProcedureExecution"));
 const KioskCheckIn = lazy(() => import("./pages/KioskCheckIn"));
 const CaseGraph = lazy(() => import("./pages/CaseGraph"));
 const GraphIndex = lazy(() => import("./pages/GraphIndex"));
-// CommandCenter, Dashboard, DoctorDashboard, ClientDashboard, UserDashboard
+// CommandCenter, DoctorDashboard, ClientDashboard, UserDashboard
 // are no longer routed from App.tsx — RoleHome (/home) lazy-loads the right
-// one per role and legacy URLs (/dashboard, /command/classic, etc.) redirect
-// to /home / /command. Files are kept in src/pages for RoleHome's imports.
+// one per role. Dashboard stays routed at /dashboard because it is the canonical
+// Projects grid/list workspace.
+const Dashboard = lazy(() => import("./pages/Dashboard"));
 const CommandHub = lazy(() => import("./pages/CommandHub"));
 const AgentIngest = lazy(() => import("./pages/AgentIngest"));
 const AlignerConfirm = lazy(() => import("./pages/AlignerConfirm"));
@@ -432,8 +433,13 @@ const App = () => (
                       {/* Relational graph — hub destination */}
                       <Route path="graph" element={<ProtectedRoute><GraphIndex /></ProtectedRoute>} />
                       <Route path="graph/:patientId" element={<ProtectedRoute><CaseGraph /></ProtectedRoute>} />
-                      {/* Legacy dashboard URLs — funnel through RoleHome (/home) which picks the right one per role */}
-                      <Route path="dashboard" element={<Navigate to="/home" replace />} />
+                      {/* Projects grid/list workspace */}
+                      <Route path="dashboard" element={
+                        <ProtectedRoute allowedRoles={['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'receptionist', 'accounts', 'lab', 'clinic', 'user']}>
+                          <Dashboard />
+                        </ProtectedRoute>
+                      } />
+                      {/* Legacy role dashboard URLs — funnel through RoleHome (/home) which picks the right one per role */}
                       <Route path="doctor-dashboard" element={<Navigate to="/home" replace />} />
                       <Route path="client-dashboard" element={<Navigate to="/home" replace />} />
                       <Route path="user-dashboard" element={<Navigate to="/home" replace />} />
