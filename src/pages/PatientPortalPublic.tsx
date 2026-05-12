@@ -252,7 +252,7 @@ export default function PatientPortalPublic() {
         )}
 
         {data.aligner && (
-          <Card className="p-5 bg-accent/50 border-primary/10">
+          <Card className="p-5 bg-accent/50 border-primary/10 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs uppercase tracking-wide text-muted-foreground">{t.aligner}</p>
@@ -264,6 +264,49 @@ export default function PatientPortalPublic() {
                 <p className="text-sm font-semibold">{alignerDays === 0 ? t.dueToday : alignerDays && alignerDays < 0 ? `${Math.abs(alignerDays)} ${t.overdue}` : `${alignerDays ?? '—'} ${t.daysLeft}`}</p>
               </div>
             </div>
+            {data.aligner.status === 'active' && (
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" disabled={submitting || data.aligner.current_aligner_number >= data.aligner.total_aligners}
+                  onClick={async () => {
+                    const next_n = data.aligner!.next_pending_aligner_number ?? data.aligner!.current_aligner_number + 1;
+                    const ok = await submitAction('aligner_change_confirmed', { confirmed_at: new Date().toISOString() }, `Switched to #${next_n} — your clinic was notified.`);
+                    if (ok) await reloadPortal();
+                  }}>
+                  <CheckCircle2 className="h-4 w-4 mr-1" />
+                  I switched to #{data.aligner.next_pending_aligner_number ?? data.aligner.current_aligner_number + 1}
+                </Button>
+                {data.aligner.current_aligner_number > 1 && (
+                  <Button size="sm" variant="outline" disabled={submitting}
+                    onClick={() => setAlignerOpen(alignerOpen === 'back' ? null : 'back')}>
+                    Went back to #{data.aligner.previous_aligner_number ?? data.aligner.current_aligner_number - 1}
+                  </Button>
+                )}
+                <Button size="sm" variant="ghost" disabled={submitting}
+                  onClick={() => setAlignerOpen(alignerOpen === 'concern' ? null : 'concern')}>
+                  Report a problem
+                </Button>
+              </div>
+            )}
+            {alignerOpen && (
+              <div className="space-y-2">
+                <Textarea rows={2} placeholder={alignerOpen === 'back' ? 'Why did you go back? (optional)' : 'Describe the problem (pain, fit, etc.)'}
+                  value={alignerNote} onChange={e => setAlignerNote(e.target.value)} />
+                <div className="flex gap-2 justify-end">
+                  <Button size="sm" variant="ghost" onClick={() => { setAlignerOpen(null); setAlignerNote(''); }}>Cancel</Button>
+                  <Button size="sm" disabled={submitting || (alignerOpen === 'concern' && !alignerNote.trim())}
+                    onClick={async () => {
+                      const ok = await submitAction(
+                        alignerOpen === 'back' ? 'aligner_backtrack' : 'aligner_concern',
+                        { note: alignerNote.trim() },
+                        alignerOpen === 'back' ? 'Recorded — your clinic was notified.' : 'Sent to your clinic.',
+                      );
+                      if (ok) { setAlignerOpen(null); setAlignerNote(''); await reloadPortal(); }
+                    }}>
+                    {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Send'}
+                  </Button>
+                </div>
+              </div>
+            )}
           </Card>
         )}
 
@@ -278,10 +321,27 @@ export default function PatientPortalPublic() {
           ) : (
             <p className="text-sm text-muted-foreground">No upcoming appointment scheduled.</p>
           )}
-          <Button variant="outline" size="sm" disabled={submitting}
-            onClick={() => submitAction('appointment_request', { requested_at: new Date().toISOString() })}>
-            {t.request}
-          </Button>
+          {apptSent ? (
+            <p className="text-xs text-primary flex items-center gap-1"><CheckCircle2 className="h-3 w-3" /> Request sent — your clinic will confirm shortly.</p>
+          ) : (
+            <div className="space-y-2 pt-1">
+              <div className="grid grid-cols-2 gap-2">
+                <Input type="date" value={apptDate} min={new Date().toISOString().slice(0,10)} onChange={e => setApptDate(e.target.value)} />
+                <Input placeholder="Note (optional)" value={apptNote} onChange={e => setApptNote(e.target.value)} />
+              </div>
+              <Button variant="outline" size="sm" disabled={submitting}
+                onClick={async () => {
+                  const ok = await submitAction('appointment_request', {
+                    requested_at: new Date().toISOString(),
+                    preferred_date: apptDate || null,
+                    note: apptNote.trim() || null,
+                  }, 'Request sent — your clinic will confirm shortly.');
+                  if (ok) { setApptSent(true); setApptDate(''); setApptNote(''); }
+                }}>
+                {t.request}
+              </Button>
+            </div>
+          )}
         </Card>
 
         {data.journey && data.journey.length > 0 && (
