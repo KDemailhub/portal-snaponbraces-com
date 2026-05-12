@@ -175,7 +175,8 @@ export default function ExpensesList() {
   const itemsSubtotal = lineItems.reduce((s, li) => s + (Number(li.qty) || 0) * (Number(li.unit_price) || 0), 0);
   const fx = parseFloat(fxRate) || 1;
   const computedAmount = lineItems.length > 0 ? itemsSubtotal : (parseFloat(amount) || 0);
-  const baseAmount = currency === baseCurrency ? computedAmount : computedAmount * fx;
+  // FX convention: 1 base = N local, so base = local / fx.
+  const baseAmount = currency === baseCurrency || fx === 1 ? computedAmount : computedAmount / fx;
 
   const addLineItem = () => setLineItems(prev => [...prev, { name: '', qty: 1, unit_price: 0 }]);
   const updateLineItem = (i: number, patch: Partial<LineItem>) =>
