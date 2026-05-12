@@ -116,7 +116,9 @@ export default function BillingList() {
         const pe = d.patient_id ? patientEntityMap[d.patient_id] : {};
         return {
           id: d.id, patient_name: d.patient_name, patient_id: d.patient_id,
-          amount_usd: d.amount_usd, balance_due: d.balance_due || 0, status: d.status,
+          amount_usd: d.amount_usd, amount_base: d.amount_base ?? d.amount_usd,
+          currency_local: d.currency_local || 'USD', exchange_rate: d.exchange_rate ?? 1,
+          balance_due: d.balance_due || 0, status: d.status,
           created_at: d.created_at, type: d.type || 'invoice',
           display_id: d.display_id, invoice_number: d.invoice_number, due_date: d.due_date,
           case_request_id: d.case_request_id,
