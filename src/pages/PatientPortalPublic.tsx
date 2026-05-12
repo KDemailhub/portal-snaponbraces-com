@@ -381,7 +381,7 @@ export default function PatientPortalPublic() {
           <div className="flex items-center gap-2"><MessageSquare className="h-5 w-5 text-primary" /><h2 className="font-semibold">{t.message}</h2></div>
           <Textarea placeholder="Type your message..." value={message} onChange={e => setMessage(e.target.value)} rows={3} />
           <Button className="w-full" disabled={!message.trim() || submitting}
-            onClick={() => submitAction('message', { text: message.trim() })}>
+            onClick={async () => { const ok = await submitAction('message', { text: message.trim() }); if (ok) setMessage(''); }}>
             {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : t.send}
           </Button>
         </Card>
