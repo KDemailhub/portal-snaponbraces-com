@@ -105,7 +105,7 @@ export default function FinancialDashboard() {
     invoices.filter(i => (i.balance_due || 0) > 0 && i.due_date && i.status !== 'draft').forEach(inv => {
       const due = new Date(inv.due_date!);
       const days = Math.floor((now.getTime() - due.getTime()) / (1000 * 60 * 60 * 24));
-      const bal = inv.balance_due || 0;
+      const bal = (inv.balance_due || 0) * (inv.exchange_rate ?? 1);
       if (days <= 0) buckets.current += bal;
       else if (days <= 30) buckets.days30 += bal;
       else if (days <= 60) buckets.days60 += bal;
