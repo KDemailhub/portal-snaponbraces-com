@@ -282,7 +282,34 @@ export default function PatientPortal() {
   };
 
   return (
-    <div className="space-y-4 p-1">
+    <div className="space-y-4 p-1 pb-24 md:pb-1">
+      {/* Mobile bottom nav — thumb-reach navigation across the 4 main sections.
+          Hidden ≥md where the top tab bar is comfortable. */}
+      <nav
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-background/95 backdrop-blur-sm border-t border-border pb-[env(safe-area-inset-bottom)]"
+        aria-label="Patient portal navigation"
+      >
+        <div className="grid grid-cols-4 gap-0">
+          {[
+            { id: 'today', label: 'Today', icon: Activity },
+            { id: 'aligners', label: 'Aligners', icon: Smile, dot: !!alignerDue },
+            { id: 'appointments', label: 'Care', icon: Calendar },
+            { id: 'invoices', label: 'Billing', icon: Receipt },
+          ].map(({ id, label, icon: Icon, dot }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => { setActiveTab(id); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+              className={`relative flex flex-col items-center justify-center gap-0.5 py-2 text-[10px] font-medium transition-colors
+                ${activeTab === id ? 'text-primary' : 'text-muted-foreground hover:text-foreground'}`}
+            >
+              <Icon className="w-5 h-5" />
+              {label}
+              {dot && <span className="absolute top-1.5 right-[28%] w-1.5 h-1.5 rounded-full bg-warning" aria-hidden />}
+            </button>
+          ))}
+        </div>
+      </nav>
       <div className="flex items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold">My Health Portal</h1>
