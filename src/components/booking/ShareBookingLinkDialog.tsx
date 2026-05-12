@@ -70,7 +70,7 @@ export default function ShareBookingLinkDialog({
     }
   };
 
-  const url = issued ? getPublicUrl(`/book/${issued.token}`) : '';
+  const url = issued ? getPublicUrl(`/b/${issued.token}`) : '';
 
   const copy = () => {
     navigator.clipboard.writeText(url).then(() => toast.success('Link copied'));
