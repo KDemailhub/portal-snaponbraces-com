@@ -35,7 +35,7 @@ interface State {
 export default function ShareSettingsDialog({ open, onOpenChange, patientId, patientName }: Props) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [state, setState] = useState<State>({ revoked_at: null, expires_at: null, pin_set_at: null });
+  const [state, setState] = useState<State>({ revoked_at: null, expires_at: null, pin_set_at: null, allow_self_booking: false });
   const [days, setDays] = useState<string>('');
   const [pin, setPin] = useState('');
 
@@ -43,7 +43,7 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, pat
     if (!open) return;
     setLoading(true);
     supabase.from('patients')
-      .select('share_token_revoked_at, share_token_expires_at, share_token_pin_set_at')
+      .select('share_token_revoked_at, share_token_expires_at, share_token_pin_set_at, share_token_allow_self_booking')
       .eq('id', patientId)
       .maybeSingle()
       .then(({ data }) => {
@@ -51,6 +51,7 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, pat
           revoked_at: (data as any)?.share_token_revoked_at ?? null,
           expires_at: (data as any)?.share_token_expires_at ?? null,
           pin_set_at: (data as any)?.share_token_pin_set_at ?? null,
+          allow_self_booking: !!(data as any)?.share_token_allow_self_booking,
         });
         setLoading(false);
       });
@@ -58,13 +59,27 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, pat
 
   const refresh = async () => {
     const { data } = await supabase.from('patients')
-      .select('share_token_revoked_at, share_token_expires_at, share_token_pin_set_at')
+      .select('share_token_revoked_at, share_token_expires_at, share_token_pin_set_at, share_token_allow_self_booking')
       .eq('id', patientId).maybeSingle();
     setState({
       revoked_at: (data as any)?.share_token_revoked_at ?? null,
       expires_at: (data as any)?.share_token_expires_at ?? null,
       pin_set_at: (data as any)?.share_token_pin_set_at ?? null,
+      allow_self_booking: !!(data as any)?.share_token_allow_self_booking,
     });
+  };
+
+  const toggleSelfBooking = async (next: boolean) => {
+    setBusy(true);
+    try {
+      const { error } = await supabase.from('patients')
+        .update({ share_token_allow_self_booking: next } as any)
+        .eq('id', patientId);
+      if (error) throw error;
+      toast.success(next ? 'Self-booking enabled' : 'Self-booking disabled');
+      await refresh();
+    } catch (e: any) { toast.error(e?.message || 'Failed'); }
+    setBusy(false);
   };
 
   const handleRevoke = async () => {
