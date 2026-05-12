@@ -96,8 +96,11 @@ export function HubLiveSearch({ query, open, onPick, patientContext, className }
     return matchCatalogue(query, 6);
   }, [query, pendingEntry]);
 
-  /* -------- Recents (when query empty) -------- */
-  const recents = useMemo(() => (query.trim().length === 0 && !pendingEntry ? getRecents().slice(0, 6) : []), [query, pendingEntry, open]);
+  /* -------- Recents intentionally disabled inline: the global RecentlyViewedStrip
+   *           already surfaces recents at the top of every page. Showing them
+   *           again inside the dropdown caused duplication and (for record-kind
+   *           entries with no stored route) a non-clickable row. -------- */
+  const recents = useMemo<RecentPick[]>(() => [], []);
 
   /* -------- Records → flat picks -------- */
   const recordPicks = useMemo<HubSearchPick[]>(() => {
@@ -214,7 +217,13 @@ export function HubLiveSearch({ query, open, onPick, patientContext, className }
     }
     if (item.kind === 'recent') {
       const r = item.recent;
-      if (r.route) navigate(r.route);
+      if (r.route) { navigate(r.route); return; }
+      // Record-kind recents have no stored route — derive one so the click is never a no-op.
+      if (r.kind === 'record') {
+        if (r.recordType === 'patient') navigate(`/patient/${r.id}`);
+        else if (r.recordType === 'invoice') navigate(`/billing/${r.id}`);
+        else if (r.patientId) navigate(`/patient/${r.patientId}`);
+      }
       return;
     }
     if (item.kind === 'record') {
