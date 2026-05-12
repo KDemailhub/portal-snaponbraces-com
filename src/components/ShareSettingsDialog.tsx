@@ -227,6 +227,25 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, pat
                 When set, the companion mini-app prompts for this PIN before showing any data. Share it with the patient through a separate channel (SMS, in person).
               </p>
             </div>
+
+            {/* Self-booking toggle */}
+            <div className="space-y-2 border rounded-md p-3">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <Label className="text-xs flex items-center gap-1">
+                    <CalendarClock className="w-3 h-3" /> Allow patient to self-book
+                  </Label>
+                  <p className="text-[10px] text-muted-foreground mt-1 leading-snug">
+                    When on, the companion link shows a "Book a slot" button that opens the doctor's available calendar. When off, it only shows "Request appointment" (staff approve).
+                  </p>
+                </div>
+                <Switch
+                  checked={state.allow_self_booking}
+                  disabled={busy}
+                  onCheckedChange={toggleSelfBooking}
+                />
+              </div>
+            </div>
           </div>
         )}
       </DialogContent>
