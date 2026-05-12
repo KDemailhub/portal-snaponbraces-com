@@ -51,7 +51,7 @@ export function HubContextRail({ entity, onUnpin, onAction, className }: Props) 
         <RailButton icon={FileText} label="Open journey" onClick={() => navigate(`/journey/${entity.id}`)} />
         <RailButton icon={MessageSquare} label="Messages" onClick={() => navigate(`/messages?patient=${entity.id}`)} />
         <RailButton icon={ImageIcon} label="Assets" onClick={() => navigate(`/assets?patient=${entity.id}`)} />
-        <RailButton icon={Map} label="Workbench" onClick={() => navigate(`/patient/${entity.id}`)} />
+        <RailButton icon={Map} label="Workbench" onClick={() => navigate(`/patients/${entity.id}`)} />
       </div>
     </Card>
   );

@@ -315,7 +315,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
             title: `${patientName || 'Patient'}: aligner #${n} ${verb.toLowerCase()}`,
             body: chatBody,
           },
-          link: `/patient/${treatment.patient_id}?tab=aligners`,
+          link: `/patients/${treatment.patient_id}?tab=aligners`,
           to: { userIds: recipients },
         });
       }
@@ -414,7 +414,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
             title: `${patientName || 'Patient'}: ${ARCH_LABEL[treatment.arch] ?? treatment.arch} refinement started`,
             body: `${refineReason} — new series of ${refineTotal} stages every ${refineDays}d`,
           },
-          link: `/patient/${treatment.patient_id}?tab=aligners`,
+          link: `/patients/${treatment.patient_id}?tab=aligners`,
           to: { userIds: recipients },
         });
       }
@@ -516,7 +516,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
               <Badge variant="secondary">Every {treatment.days_per_aligner}d</Badge>
               {planName ? (
                 <Badge variant="outline" className="cursor-pointer gap-1 hover:bg-accent"
-                  onClick={() => treatment.plan_id && navigate(`/patient/${treatment.patient_id}?tab=workbench&plan=${treatment.plan_id}`)}
+                  onClick={() => treatment.plan_id && navigate(`/patients/${treatment.patient_id}?tab=workbench&plan=${treatment.plan_id}`)}
                   title="Open source plan">
                   <FileText className="h-3 w-3" /> Plan: {planName}
                 </Badge>
@@ -883,7 +883,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
             <div className="flex items-center justify-between">
               <p className="text-xs text-muted-foreground">
                 Photos, scans and notes attached to aligner change events for this series.
-                Files also appear in the patient's <button onClick={() => navigate(`/patient/${treatment.patient_id}?tab=assets`)} className="underline">Files tab</button> and
+                Files also appear in the patient's <button onClick={() => navigate(`/patients/${treatment.patient_id}?tab=assets`)} className="underline">Files tab</button> and
                 {' '}<button onClick={() => navigate(`/assets`)} className="underline">Global Assets</button>.
               </p>
             </div>
