@@ -126,6 +126,8 @@ export default function ProductionJobEntry() {
       notes: form.notes || null,
       display_id: form.display_id || null,
       case_request_id: form.case_request_id || null,
+      upper_aligner_count: form.job_type === 'aligner' ? (form.upper_aligner_count || null) : null,
+      lower_aligner_count: form.job_type === 'aligner' ? (form.lower_aligner_count || null) : null,
       status: 'in_progress' as const,
       updated_at: new Date().toISOString(),
     };
