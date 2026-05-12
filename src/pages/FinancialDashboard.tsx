@@ -16,7 +16,9 @@ import { DollarSign, TrendingUp, TrendingDown, Clock, Users, AlertTriangle } fro
 interface InvoiceSummary {
   id: string;
   patient_name: string;
-  amount_usd: number;
+  amount_usd: number;          // local-currency total (legacy column name)
+  amount_base: number | null;  // USD snapshot
+  exchange_rate: number | null;
   balance_due: number | null;
   status: string;
   due_date: string | null;
@@ -28,7 +30,9 @@ interface InvoiceSummary {
 interface ExpenseSummary {
   id: string;
   description: string;
-  amount: number;
+  amount: number;              // local-currency amount
+  amount_base: number | null;  // USD snapshot
+  currency: string | null;
   category: string;
   is_billable: boolean;
   created_at: string;
