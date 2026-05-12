@@ -23,6 +23,7 @@ import ReasonDialog from '@/components/ReasonDialog';
 import { logStateChange } from '@/lib/state-change';
 import { ExportMenu } from '@/components/ExportMenu';
 import BookingLinkDialog from '@/components/BookingLinkDialog';
+import ShareBookingLinkDialog from '@/components/booking/ShareBookingLinkDialog';
 import { Link2 } from 'lucide-react';
 
 interface Appointment {
@@ -76,6 +77,7 @@ export default function AppointmentCalendar() {
   const [search, setSearch] = useState(searchParams.get('q') || '');
   useEffect(() => { setSearch(searchParams.get('q') || ''); }, [searchParams]);
   const [bookingDialogOpen, setBookingDialogOpen] = useState(false);
+  const [shareV2Open, setShareV2Open] = useState(false);
 
   // Doctors list for check-in assignment
   const [doctors, setDoctors] = useState<{ user_id: string; display_name: string }[]>([]);
@@ -355,6 +357,11 @@ export default function AppointmentCalendar() {
           {canCreateAppt && (
             <Button size="sm" variant="outline" onClick={() => setBookingDialogOpen(true)} className="gap-1">
               <Link2 className="w-3 h-3" /> Booking link
+            </Button>
+          )}
+          {canCreateAppt && (
+            <Button size="sm" variant="outline" onClick={() => setShareV2Open(true)} className="gap-1">
+              <Link2 className="w-3 h-3" /> Share calendar
             </Button>
           )}
           {canCreateAppt && (
@@ -759,6 +766,14 @@ export default function AppointmentCalendar() {
         onOpenChange={setBookingDialogOpen}
         providerId={effectiveUserId || user?.id || ''}
         providerName={user?.email || undefined}
+      />
+
+      <ShareBookingLinkDialog
+        open={shareV2Open}
+        onOpenChange={setShareV2Open}
+        providerId={effectiveUserId || user?.id || ''}
+        providerName={user?.email || undefined}
+        defaultScope="clinic_share"
       />
     </div>
   );
