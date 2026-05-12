@@ -94,7 +94,7 @@ export default function BillingList() {
       }
 
       // Fetch invoices
-      const { data } = await supabase.from('invoices').select('id, patient_name, patient_id, amount_usd, balance_due, status, created_at, type, display_id, invoice_number, due_date, case_request_id, is_deleted, user_id, secondary_user_ids, client_details')
+      const { data } = await supabase.from('invoices').select('id, patient_name, patient_id, amount_usd, amount_base, currency_local, exchange_rate, balance_due, status, created_at, type, display_id, invoice_number, due_date, case_request_id, is_deleted, user_id, secondary_user_ids, client_details')
         .eq('is_deleted', false).order('created_at', { ascending: false });
 
       // Build patient lookup for entity fields
