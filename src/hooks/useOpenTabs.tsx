@@ -56,8 +56,36 @@ function write(tabs: OpenTab[]) {
   window.dispatchEvent(new CustomEvent(EVT));
 }
 
+/**
+ * Resource-aware tab id. For known kinds (patient, plan, invoice, case, job)
+ * we collapse query/sub-tab variants onto ONE tab per resource so opening
+ * different sub-views of the same Project/patient updates the existing tab
+ * instead of stacking duplicates.
+ */
 function routeId(route: string): string {
-  // Strip trailing slashes; keep query because ?tab= matters for patient pages.
+  const path = (route.split('?')[0] || '').replace(/\/+$/, '') || '/';
+  const idMatch = (prefix: string) => {
+    if (!path.startsWith(prefix + '/')) return null;
+    const rest = path.slice(prefix.length + 1).split('/')[0];
+    return rest || null;
+  };
+  const patientId = idMatch('/patient');
+  if (patientId) return `patient:${patientId}`;
+  const planId = idMatch('/plan');
+  if (planId) return `plan:${planId}`;
+  const caseId = idMatch('/case-submission');
+  if (caseId) return `case:${caseId}`;
+  const woId = idMatch('/work-order');
+  if (woId) return `job:${woId}`;
+  const prodId = idMatch('/production');
+  if (prodId && prodId !== 'new' && prodId !== 'pipeline' && prodId !== 'job') return `job:${prodId}`;
+  const prodJobId = idMatch('/production/job');
+  if (prodJobId) return `job:${prodJobId}`;
+  // billing/:invoiceId — but skip subroutes like expenses/receipts/new
+  if (path.startsWith('/billing/')) {
+    const seg = path.slice('/billing/'.length).split('/')[0];
+    if (seg && !['expenses','receipts','new'].includes(seg)) return `invoice:${seg}`;
+  }
   return route.replace(/\/+$/, '') || '/';
 }
 
