@@ -40,15 +40,15 @@ export type ProjectSurface = {
 };
 
 export const PROJECT_SURFACES: readonly ProjectSurface[] = [
-  { id: 'patient-detail',     module: 'clinical',   route: '/patients/:patientId',                 queryKeyPrefix: ['patient'],            realtime: true,  service: 'services/clinical.ts' },
-  { id: 'clinical-notes',     module: 'clinical',   route: '/patients/:patientId/notes',           queryKeyPrefix: ['patient', 'notes'],   realtime: true,  service: 'services/clinical.ts' },
-  { id: 'procedure-exec',     module: 'clinical',   route: '/patients/:patientId/exec/:phaseId',   queryKeyPrefix: ['patient', 'exec'],    realtime: true,  service: 'services/clinical.ts' },
+  { id: 'patient-detail',     module: 'clinical',   route: '/patient/:patientId',                  queryKeyPrefix: ['patient'],            realtime: true,  service: 'services/clinical.ts' },
+  { id: 'clinical-notes',     module: 'clinical',   route: '/patient/:patientId/notes',            queryKeyPrefix: ['patient', 'notes'],   realtime: true,  service: 'services/clinical.ts' },
+  { id: 'procedure-exec',     module: 'clinical',   route: '/patient/:patientId/exec/:phaseId',    queryKeyPrefix: ['patient', 'exec'],    realtime: true,  service: 'services/clinical.ts' },
   { id: 'plan-editor',        module: 'plan',       route: '/plans/:planId',                       queryKeyPrefix: ['patient', 'plan'],    realtime: true,  service: 'services/clinical.ts' },
   { id: 'work-order',         module: 'production', route: '/production/jobs/:jobId',              queryKeyPrefix: ['patient', 'job'],     realtime: true,  service: 'services/production.ts' },
   { id: 'production-board',   module: 'production', route: '/production',                          queryKeyPrefix: ['production'],         realtime: false, service: 'services/production.ts' },
   { id: 'dispatch',           module: 'dispatch',   route: '/dispatch',                            queryKeyPrefix: ['dispatch'],           realtime: false, service: 'services/production.ts' },
   { id: 'billing-list',       module: 'billing',    route: '/billing',                             queryKeyPrefix: ['billing'],            realtime: false, service: 'services/billing.ts' },
-  { id: 'patient-ledger',     module: 'ledger',     route: '/patients/:patientId/ledger',          queryKeyPrefix: ['patient', 'ledger'],  realtime: true,  service: 'services/billing.ts' },
+  { id: 'patient-ledger',     module: 'ledger',     route: '/patient/:patientId/ledger',           queryKeyPrefix: ['patient', 'ledger'],  realtime: true,  service: 'services/billing.ts' },
   { id: 'journey',            module: 'journey',    route: '/journey/:patientId',                  queryKeyPrefix: ['patient', 'journey'], realtime: true,  service: null },
   { id: 'case-graph',         module: 'graph',      route: '/graph/:patientId',                    queryKeyPrefix: ['patient', 'graph'],   realtime: true,  service: null },
   { id: 'crm-hub',            module: 'crm',        route: '/crm',                                 queryKeyPrefix: ['crm'],                realtime: false, service: null },
