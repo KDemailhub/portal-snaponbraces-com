@@ -43,6 +43,7 @@ interface ExpenseSummary {
 
 export default function FinancialDashboard() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const { effectiveUserId } = useEffectiveUser();
   const { canAccessPatient } = useUserScope();
   const { isAdmin, isAccounts } = useRole();
@@ -50,6 +51,7 @@ export default function FinancialDashboard() {
   const [expenses, setExpenses] = useState<ExpenseSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('overview');
+  const [expandedClient, setExpandedClient] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) return;
