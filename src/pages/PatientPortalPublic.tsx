@@ -266,6 +266,20 @@ export default function PatientPortalPublic() {
           </Card>
         )}
 
+        {aligners.length === 0 && (
+          <Card className="p-5 border-dashed bg-muted/20">
+            <div className="flex items-start gap-3">
+              <TimerReset className="h-5 w-5 text-muted-foreground mt-0.5" />
+              <div>
+                <h2 className="font-semibold">Aligner tracking</h2>
+                <p className="text-sm text-muted-foreground mt-1">
+                  No active aligner schedule has been started for this project yet. Once the clinic starts Upper or Lower aligner tracking, changes and the full schedule will appear here automatically.
+                </p>
+              </div>
+            </div>
+          </Card>
+        )}
+
         {aligners.length > 0 && aligners.map((al) => {
           const alDays = al.next_change_at ? differenceInCalendarDays(new Date(al.next_change_at), new Date()) : null;
           const isOpenBack = alignerOpen?.tid === al.id && alignerOpen?.mode === 'back';
