@@ -62,7 +62,7 @@ function write(tabs: OpenTab[]) {
  * different sub-views of the same Project/patient updates the existing tab
  * instead of stacking duplicates.
  */
-function routeId(route: string): string {
+export function getRouteTabId(route: string): string {
   const [pathRaw, queryRaw = ''] = route.split('?');
   const path = (pathRaw || '').replace(/\/+$/, '') || '/';
   // Honour explicit "stay in this project tab" hint, e.g. ?from=patient:<id>
@@ -136,7 +136,7 @@ export function deriveTabMeta(route: string, overrideTitle?: string): { kind: Op
 
 export function upsertTab(route: string, overrideTitle?: string) {
   if (!isTabbableRoute(route)) return;
-  const id = routeId(route);
+  const id = getRouteTabId(route);
   const tabs = read();
   const existing = tabs.find((t) => t.id === id);
   const meta = deriveTabMeta(route, overrideTitle);
@@ -174,7 +174,7 @@ export function closeAllTabs() {
 }
 
 export function setTabTitle(route: string, title: string) {
-  const id = routeId(route);
+  const id = getRouteTabId(route);
   const tabs = read();
   const t = tabs.find((x) => x.id === id);
   if (t && t.title !== title) {
@@ -184,7 +184,7 @@ export function setTabTitle(route: string, title: string) {
 }
 
 export function setTabScroll(route: string, scrollY: number) {
-  const id = routeId(route);
+  const id = getRouteTabId(route);
   const tabs = read();
   const t = tabs.find((x) => x.id === id);
   if (t) {
@@ -195,7 +195,7 @@ export function setTabScroll(route: string, scrollY: number) {
 }
 
 export function getTabScroll(route: string): number {
-  const id = routeId(route);
+  const id = getRouteTabId(route);
   return read().find((t) => t.id === id)?.scrollY ?? 0;
 }
 
