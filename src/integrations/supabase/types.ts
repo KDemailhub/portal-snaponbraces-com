@@ -443,6 +443,27 @@ export type Database = {
         }
         Relationships: []
       }
+      app_settings: {
+        Row: {
+          key: string
+          updated_at: string
+          updated_by: string | null
+          value: Json
+        }
+        Insert: {
+          key: string
+          updated_at?: string
+          updated_by?: string | null
+          value?: Json
+        }
+        Update: {
+          key?: string
+          updated_at?: string
+          updated_by?: string | null
+          value?: Json
+        }
+        Relationships: []
+      }
       appointments: {
         Row: {
           appointment_date: string
@@ -1618,6 +1639,7 @@ export type Database = {
       expenses: {
         Row: {
           amount: number
+          amount_base: number | null
           assigned_user_id: string | null
           base_currency: string
           category: string | null
@@ -1639,6 +1661,7 @@ export type Database = {
         }
         Insert: {
           amount?: number
+          amount_base?: number | null
           assigned_user_id?: string | null
           base_currency?: string
           category?: string | null
@@ -1660,6 +1683,7 @@ export type Database = {
         }
         Update: {
           amount?: number
+          amount_base?: number | null
           assigned_user_id?: string | null
           base_currency?: string
           category?: string | null
@@ -1781,6 +1805,7 @@ export type Database = {
       }
       invoices: {
         Row: {
+          amount_base: number | null
           amount_usd: number
           balance_due: number | null
           case_request_id: string | null
@@ -1816,6 +1841,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          amount_base?: number | null
           amount_usd?: number
           balance_due?: number | null
           case_request_id?: string | null
@@ -1851,6 +1877,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          amount_base?: number | null
           amount_usd?: number
           balance_due?: number | null
           case_request_id?: string | null
@@ -2647,6 +2674,7 @@ export type Database = {
           code: string | null
           company_id: string | null
           created_at: string
+          currency: string
           description: string | null
           discount_type: string | null
           discount_value: number | null
@@ -2671,6 +2699,7 @@ export type Database = {
           code?: string | null
           company_id?: string | null
           created_at?: string
+          currency?: string
           description?: string | null
           discount_type?: string | null
           discount_value?: number | null
@@ -2695,6 +2724,7 @@ export type Database = {
           code?: string | null
           company_id?: string | null
           created_at?: string
+          currency?: string
           description?: string | null
           discount_type?: string | null
           discount_value?: number | null
@@ -3243,7 +3273,10 @@ export type Database = {
       receipts: {
         Row: {
           amount: number
+          amount_base: number | null
           created_at: string
+          currency_local: string | null
+          fx_rate: number | null
           id: string
           invoice_id: string
           notes: string | null
@@ -3254,7 +3287,10 @@ export type Database = {
         }
         Insert: {
           amount: number
+          amount_base?: number | null
           created_at?: string
+          currency_local?: string | null
+          fx_rate?: number | null
           id?: string
           invoice_id: string
           notes?: string | null
@@ -3265,7 +3301,10 @@ export type Database = {
         }
         Update: {
           amount?: number
+          amount_base?: number | null
           created_at?: string
+          currency_local?: string | null
+          fx_rate?: number | null
           id?: string
           invoice_id?: string
           notes?: string | null
