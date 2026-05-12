@@ -110,7 +110,7 @@ export default function TabBar() {
   const [, force] = useState(0);
 
   const route = fullRoute(location);
-  const activeId = route.replace(/\/+$/, '') || '/';
+  const activeId = routeId(route);
 
   // Save scroll position of previous route on every navigation,
   // then upsert the new tab.
