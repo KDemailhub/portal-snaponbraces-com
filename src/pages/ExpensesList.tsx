@@ -175,7 +175,8 @@ export default function ExpensesList() {
   const itemsSubtotal = lineItems.reduce((s, li) => s + (Number(li.qty) || 0) * (Number(li.unit_price) || 0), 0);
   const fx = parseFloat(fxRate) || 1;
   const computedAmount = lineItems.length > 0 ? itemsSubtotal : (parseFloat(amount) || 0);
-  const baseAmount = currency === baseCurrency ? computedAmount : computedAmount * fx;
+  // FX convention: 1 base = N local, so base = local / fx.
+  const baseAmount = currency === baseCurrency || fx === 1 ? computedAmount : computedAmount / fx;
 
   const addLineItem = () => setLineItems(prev => [...prev, { name: '', qty: 1, unit_price: 0 }]);
   const updateLineItem = (i: number, patch: Partial<LineItem>) =>
@@ -191,7 +192,7 @@ export default function ExpensesList() {
     setSaving(true);
     const payload: any = {
       vendor_name: vendor, description: desc,
-      // Store the LOCAL-currency amount; DB trigger freezes amount_base = amount * fx_rate.
+      // Store the LOCAL-currency amount; DB trigger freezes amount_base = amount / fx_rate (1 base = N local).
       amount: computedAmount,
       currency: currency,
       base_currency: baseCurrency,
@@ -348,7 +349,7 @@ export default function ExpensesList() {
                       </Select>
                     </div>
                     <div>
-                      <Label className="text-[10px]">FX rate (1 {currency} = ? {baseCurrency})</Label>
+                      <Label className="text-[10px]">FX rate (1 {baseCurrency} = ? {currency})</Label>
                       <Input type="number" step="0.0001" className="h-8 text-xs" value={fxRate}
                         onChange={e => setFxRate(e.target.value)} />
                     </div>

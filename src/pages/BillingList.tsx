@@ -169,9 +169,14 @@ export default function BillingList() {
     const thisMonth = invoices.filter(i => new Date(i.created_at) >= monthStart);
     const totalBilled = thisMonth.reduce((s, i) => s + (i.amount_base || 0), 0);
     const collected = thisMonth.filter(i => i.status === 'paid').reduce((s, i) => s + (i.amount_base || 0), 0);
-    // outstanding balance is in invoice's local currency; convert to base via fx
+    // outstanding balance is in invoice's local currency; convert to base.
+    // exchange_rate convention: 1 USD = N local, so USD = local / rate.
     const outstanding = invoices.filter(i => ['sent', 'partially_paid'].includes(i.status))
-      .reduce((s, i) => s + ((i.balance_due || 0) * (i.exchange_rate || 1)), 0);
+      .reduce((s, i) => {
+        const r = i.exchange_rate || 1;
+        const bal = i.balance_due || 0;
+        return s + (r === 1 ? bal : bal / r);
+      }, 0);
     const overdue = invoices.filter(i => i.status === 'overdue' || (i.status === 'sent' && i.due_date && new Date(i.due_date) < now)).length;
     return { totalBilled, collected, outstanding, overdue };
   }, [invoices]);
@@ -474,7 +479,11 @@ export default function BillingList() {
                 <div className="space-y-1 text-sm">
                   <div className="flex justify-between"><span className="text-muted-foreground">Total Billed</span><span className="font-medium">{formatBase(ledgerInvoices.reduce((s, i) => s + ((i as any).amount_base ?? i.amount_usd), 0))}</span></div>
                   <div className="flex justify-between"><span className="text-muted-foreground">Total Paid</span><span className="font-medium text-green-600">{formatBase(ledgerInvoices.filter(i => i.status === 'paid').reduce((s, i) => s + ((i as any).amount_base ?? i.amount_usd), 0))}</span></div>
-                  <div className="flex justify-between font-bold"><span>Outstanding</span><span className="text-destructive">{formatBase(ledgerInvoices.reduce((s, i) => s + (i.balance_due || 0), 0))}</span></div>
+                  <div className="flex justify-between font-bold"><span>Outstanding</span><span className="text-destructive">{formatBase(ledgerInvoices.reduce((s, i) => {
+                    const r = (i as any).exchange_rate || 1;
+                    const bal = i.balance_due || 0;
+                    return s + (r === 1 ? bal : bal / r);
+                  }, 0))}</span></div>
                 </div>
               </>
             )}

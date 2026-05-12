@@ -258,10 +258,31 @@ export default function PatientPortalPublic() {
                 <p className="text-xs uppercase tracking-wide text-muted-foreground">{t.aligner}</p>
                 <p className="text-xl font-bold mt-1">#{data.aligner.current_aligner_number} / {data.aligner.total_aligners}</p>
                 <p className="text-xs text-muted-foreground capitalize">{data.aligner.arch} · {data.aligner.days_per_aligner} days/stage</p>
+                {data.aligner.last_change_at && (
+                  <p className="text-[11px] text-muted-foreground mt-1">Last change: {format(new Date(data.aligner.last_change_at), 'dd MMM yyyy')}</p>
+                )}
+                {data.aligner.next_change_at && (
+                  <p className="text-[11px] text-muted-foreground">Next due: {format(new Date(data.aligner.next_change_at), 'dd MMM yyyy')}</p>
+                )}
               </div>
               <div className="text-right">
                 <TimerReset className="h-5 w-5 text-primary ml-auto mb-1" />
                 <p className="text-sm font-semibold">{alignerDays === 0 ? t.dueToday : alignerDays && alignerDays < 0 ? `${Math.abs(alignerDays)} ${t.overdue}` : `${alignerDays ?? '—'} ${t.daysLeft}`}</p>
+              </div>
+            </div>
+            {/* Previous · Current · Next chip strip */}
+            <div className="flex items-center justify-between gap-2 text-[11px]">
+              <div className="flex-1 text-center px-2 py-1.5 rounded-md bg-background/60 border">
+                <p className="text-muted-foreground">Previous</p>
+                <p className="font-semibold">#{data.aligner.previous_aligner_number ?? Math.max(data.aligner.current_aligner_number - 1, 1)}</p>
+              </div>
+              <div className="flex-1 text-center px-2 py-1.5 rounded-md bg-primary text-primary-foreground">
+                <p className="opacity-80">Current</p>
+                <p className="font-semibold">#{data.aligner.current_aligner_number}</p>
+              </div>
+              <div className="flex-1 text-center px-2 py-1.5 rounded-md bg-background/60 border">
+                <p className="text-muted-foreground">Next</p>
+                <p className="font-semibold">#{Math.min(data.aligner.next_pending_aligner_number ?? data.aligner.current_aligner_number + 1, data.aligner.total_aligners)}</p>
               </div>
             </div>
             {data.aligner.status === 'active' && (

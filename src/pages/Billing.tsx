@@ -911,9 +911,13 @@ export default function Billing() {
                 </div>
                 {currency !== 'USD' && (
                   <div>
-                    <Label className="text-xs">Exchange Rate (1 {currency} = ? USD)</Label>
+                    <Label className="text-xs">Exchange Rate (1 USD = ? {currency})</Label>
                     <Input type="number" step="0.0001" min="0" value={exchangeRate} onChange={e => setExchangeRate(parseFloat(e.target.value) || 0)} disabled={!isEditable} />
-                    <p className="text-[10px] text-muted-foreground mt-0.5">Frozen at save. Past totals never change if rate is updated later.</p>
+                    <p className="text-[10px] text-muted-foreground mt-0.5">
+                      {totals.grandTotal > 0 && exchangeRate > 0
+                        ? `${currencySymbol}${totals.grandTotal.toFixed(2)} ≈ $${(totals.grandTotal / exchangeRate).toFixed(2)} USD`
+                        : 'Frozen at save. Past totals never change if rate is updated later.'}
+                    </p>
                   </div>
                 )}
                 <div className="md:col-span-2">
@@ -1176,11 +1180,11 @@ export default function Billing() {
               )}
             </Tabs>
 
-            {/* Merchant Details */}
+            {/* Seller / Lab / Company Details (the business issuing this invoice) */}
             <Card>
-              <CardHeader className="pb-3"><CardTitle className="text-sm">Merchant Details</CardTitle></CardHeader>
+              <CardHeader className="pb-3"><CardTitle className="text-sm">Seller / Lab / Company Details</CardTitle></CardHeader>
               <CardContent className="space-y-2">
-                <div><Label className="text-xs">Business Name</Label><Input value={merchantDetails.name} onChange={e => setMerchantDetails(p => ({ ...p, name: e.target.value }))} disabled={!isEditable} /></div>
+                <div><Label className="text-xs">Seller / Lab / Company Name</Label><Input value={merchantDetails.name} onChange={e => setMerchantDetails(p => ({ ...p, name: e.target.value }))} disabled={!isEditable} /></div>
                 <div><Label className="text-xs">Address</Label><Input value={merchantDetails.address || ''} onChange={e => setMerchantDetails(p => ({ ...p, address: e.target.value }))} disabled={!isEditable} /></div>
                 <div><Label className="text-xs">Bank / UPI</Label><Textarea rows={2} value={merchantDetails.bank_details || ''} onChange={e => setMerchantDetails(p => ({ ...p, bank_details: e.target.value }))} placeholder="A/C: XXXX IFSC: XXXX / UPI: xxx@upi" disabled={!isEditable} /></div>
               </CardContent>
