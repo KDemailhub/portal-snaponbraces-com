@@ -217,7 +217,13 @@ export function HubLiveSearch({ query, open, onPick, patientContext, className }
     }
     if (item.kind === 'recent') {
       const r = item.recent;
-      if (r.route) navigate(r.route);
+      if (r.route) { navigate(r.route); return; }
+      // Record-kind recents have no stored route — derive one so the click is never a no-op.
+      if (r.kind === 'record') {
+        if (r.recordType === 'patient') navigate(`/patient/${r.id}`);
+        else if (r.recordType === 'invoice') navigate(`/billing/${r.id}`);
+        else if (r.patientId) navigate(`/patient/${r.patientId}`);
+      }
       return;
     }
     if (item.kind === 'record') {
