@@ -40,9 +40,9 @@ export default function CreateInvoiceFromJobButton({
         const { data } = await supabase
           .from('entity_links')
           .select('to_id')
-          .eq('from_type', 'production_job')
+          .eq('from_kind', 'production_job')
           .eq('from_id', jobId)
-          .eq('to_type', 'invoice')
+          .eq('to_kind', 'invoice')
           .limit(1)
           .maybeSingle();
         if (!cancelled && (data as any)?.to_id) setExistingInvoiceId((data as any).to_id);
