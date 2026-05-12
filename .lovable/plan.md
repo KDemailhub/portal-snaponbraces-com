@@ -1,175 +1,112 @@
 ## Goal
 
-Adopt INEO Connect's appointment + booking-link system into the dental platform without disturbing what already works (Project = patient identity, circle-based RBAC, billing engine, production module, companion link, inbox, notifications). Every patient-touching surface — coordinator calendar, kanban, patient detail, companion link, inbox, lifecycle timeline, emails, PWA — speaks one shared appointment vocabulary.
+Resolve the live errors in the appointment + booking flow, clarify "Booking link" vs "Share calendar", and let the patient companion link offer the right action (Request, Reschedule, or Self-book) based on what staff enabled — while keeping every existing surface working.
 
 ---
 
-## What we adopt
+## 1. Fix the visible bugs first
 
-1. **Shareable booking links** — token + QR + TTL + max-uses + revoke + audit, optionally PIN-gated (matches the existing companion-link PIN pattern).
-2. **Public booking page** at `/book/:token` — patients/leads pick a slot, get a `pending_confirmation` appointment.
-3. **Hard availability blocks** (`availability_blocks`) — provider marks themselves unavailable; coordinators cannot book over.
-4. **Soft personal notes** (`personal_blocks`) — *every authenticated role* can mark "busy" on their own calendar (warning, not block).
-5. **Formal change-request workflow** (`appointment_change_requests`) — patient or staff proposes reschedule/cancel → coordinator (or owning doctor) approves. Replaces the ad-hoc `AppointmentRescheduleDialog`.
-6. **Multi-provider FullCalendar lanes** — day/week/list, color-by-status / color-by-provider, drag-to-reschedule with reason capture, conflict + block aware.
-7. **Global Appointment Dialog** mounted once, triggered by a zustand store from anywhere (kanban card, patient detail, command palette, journey timeline, inbox).
-8. **Reschedule history** strip on every appointment.
-9. **Conflict + block-aware booking guards** on every insert/update path (one helper, called server-side and client-side).
+**a) `function digest(bytea, unknown) does not exist`** (legacy "Booking link" button on /appointments)
+- Root cause: legacy migration `20260504223125_*` and `20260512170108_*` call unqualified `digest(...)` inside `provider_booking_tokens` RPCs. `pgcrypto` isn't on the function's `search_path`, so creating/validating a legacy token throws.
+- Fix in one tiny migration: recreate the three RPCs (`create_provider_booking_token`, `validate_booking_token`, `consume_booking_token`) with `extensions.digest(...)` (consistent with the newer companion-PIN function) and `SET search_path = public, extensions`.
+- No data loss; existing tokens keep working because the hash algorithm is unchanged.
 
-Skip (already covered by this app):
-- INEO's specialist/clinic/dentist directory tables — we use `patients` + `doctors` + circle-based scoping.
-- INEO's `inquiries` — we have CRM Hub + case submission.
-- INEO's finance/credit subledger — billing engine already shipped.
+**b) Two buttons doing similar things** ("Booking link" vs "Share calendar")
+- They are two generations of the same feature. Decision: keep the new system (`booking_links` + `/b/:token` + Inbox approval) and retire the legacy one cleanly.
+  - Rename the new one's button to **"Share booking link"** (single source of truth) on `AppointmentCalendar`.
+  - Remove the old "Booking link" button from the calendar header. The legacy `BookingLinkDialog` and `/book/:token` page stay deployed for a release so already-printed QR codes keep resolving, but no new entry points create them.
+  - Add a one-line tooltip on the new button: "Generate a public link patients/leads use to request a slot. Requests land in your Inbox as pending."
 
----
-
-## Companion-link "Request an appointment" (per your ask)
-
-The patient companion link (`/p/:token`) gets a new **Appointments** card:
-
-- Lists upcoming + past appointments for this patient.
-- Each upcoming row has **Reschedule** and **Cancel** buttons → opens `RequestAppointmentChangeDialog` inline (no PIN re-entry, since the token already gates the page). Submits `appointment_change_requests` (status `pending`); coordinator/doctor sees it in their inbox and approves.
-- Below that, a **"Request a new appointment"** button.
-   - If the patient is already linked to a doctor (their case's primary doctor), this button **navigates to the shared booking link** for that doctor (the same `/book/:token` URL the clinic shared with them — we look up the latest active link for `provider_id = doctor.user_id`, scope = "patient_companion"). One click → they land on the calendar with available slots.
-   - If no active shared booking link exists, the dialog falls back to the change-request flow ("Ask the team for a new appointment", with reason + preferred window) so the patient is never dead-ended.
-- All submissions emit `appointment.requested.via_companion` and fan out to the patient's care circle (doctor, coordinator, customer_agent) via in-app + email.
-
-Result: the patient companion link, the booking link, and the staff calendar are three views of the same workflow.
+**c) PatientDetail dynamic-import failure** (runtime error in current snapshot)
+- Verify the recently added `ShareBookingLinkDialog` import path / lazy chunk and fix any stray import so the page loads. Quiet fix.
 
 ---
 
-## Roles, circles, and permission wiring
+## 2. Clarify booking-link scopes (in UI copy + docs)
 
-The dental platform's RBAC is *circle-based* (lab/clinic/doctor/company), so every new permission is mapped onto existing roles — no new roles introduced.
+The three scopes already exist in DB; we surface what each means inside `ShareBookingLinkDialog`:
 
-| Capability | Roles allowed | Notes |
+| Scope | When to use | Behaviour |
 |---|---|---|
-| `appointments.view` | admin, doctor, coordinator, customer_agent, accounts, sales, dispatch, designer, production, receptionist, lab, clinic | scoped by `can_access_patient` |
-| `appointments.create` | admin, doctor, coordinator, customer_agent, receptionist | only these can mint a real `pending`/`confirmed` row |
-| `appointments.edit` | admin, doctor (own), coordinator, customer_agent, receptionist | doctors restricted to appointments where they're `provider_id` |
-| `appointments.cancel` | admin, coordinator, customer_agent, doctor (own) | patients keep their existing self-cancel of `pending_confirmation` |
-| `appointments.block_hard` | admin, doctor (own) | writes `availability_blocks` |
-| `appointments.note_self` | **every authenticated role** (admin, user, doctor, coordinator, customer_agent, accounts, sales, production, dispatch, designer, receptionist, lab, clinic) | writes `personal_blocks` for `owner_user_id = auth.uid()` only — RLS enforces self-only |
-| `booking_link.create` | admin, coordinator, customer_agent, doctor (own calendar) | clinic users can mint links for *their circle's* doctors |
-| `booking_link.view` | admin, coordinator, customer_agent, doctor, clinic, lab (read-only audit) | |
-| `booking_link.revoke` | admin, coordinator, customer_agent, link creator, owning doctor | |
-| `booking_link.decide` (request approval) | admin, coordinator, customer_agent, owning doctor | |
-| `appointments.companion_request` | implicit — gated by companion-link PIN/token, not by user role | |
+| **Clinic share (general)** | Public link for new or existing patients to self-request a slot | No patient pre-bound. Requester fills name/phone/email. Lands in Inbox. |
+| **Patient companion** | One specific patient (e.g. emailed to them) | Patient is pre-bound; their name auto-fills. Used by the companion-link "Book a slot" action below. |
+| **Lead capture** | Marketing / referral | Same as clinic share, but tagged as `lead_capture` so CRM Hub can route the resulting request into a lead pipeline instead of an existing patient. |
 
-Circle scoping rules (re-uses existing helpers):
-- A clinic user can only mint a booking link for a doctor in **their clinic's circle**.
-- A lab user can only view appointments for patients/projects in **their lab's circle** (read-only).
-- A doctor only ever sees their own calendar lane unless they also hold coordinator/admin.
-- `availability_blocks` and booking-link inserts are guarded by `can_access_patient` / `is_in_circle_of` (existing helper) on the provider.
-
-All these keys go into `permissions` + `role_permissions` via one migration so the existing **AdminPermissionsMatrix** picks them up automatically — admins can fine-tune per role without code changes.
+Add a small helper line under the Scope dropdown explaining the selected option. No DB change.
 
 ---
 
-## Database changes (one migration)
+## 3. Slot picker: only show truly available slots
 
-New tables (all with RLS, audit triggers, and realtime publication):
+Today `booking-link-resolve` already returns slots derived from `appointments` + `availability_blocks` + `booking_link_settings`. Improvements:
 
-- `availability_blocks` (provider_user_id, starts_at, ends_at, reason, created_by)
-- `personal_blocks` (owner_user_id, starts_at, ends_at, reason) — owner-only RLS
-- `appointment_change_requests` (appointment_id, request_type, proposed_start, proposed_end, reason, status, requested_by, decided_by, decision_note, decided_at)
-- `booking_links` (provider_user_id, scope: `clinic_share`/`patient_companion`/`lead_capture`, token_hash, token_prefix, pin_hash NULL, expires_at, max_uses, used_count, revoked_at, revoked_by, created_by, purpose)
-- `booking_requests` (link_id, requester_name/phone/email, requested_start, requested_end, notes, status, decision_*, appointment_id NULL)
-- `booking_link_settings` (singleton: default_ttl_minutes, slot_minutes, day_start/end, lead_time, horizon_days, weekdays)
+- Also subtract `personal_blocks` for that provider so soft self-blocks hide too.
+- Group slots by day and render past/booked times as **disabled chips** (greyed out with tooltip "Unavailable") in `PublicBookV2`, so patients see a real calendar grid, not a flat list. Today/tomorrow appear first; weekday filter from settings is respected.
+- Add a 5-minute server-side cache key on `(link_id, day)` to keep responses fast.
 
-**Schema bridge (non-destructive):** keep `appointments.appointment_date + start_time + duration_minutes` exactly as-is. Add **generated stored columns** `scheduled_start timestamptz` and `scheduled_end timestamptz` so all new conflict/block logic (and FullCalendar) reasons in timestamptz. Existing pages, kanban, kiosk, and analytics keep reading the old columns. Indexes on `(provider_id, scheduled_start)`.
-
-New seed: permission rows + role_permission rows for every key above + companion notification templates.
-
-Realtime publication: add `appointments`, `appointment_change_requests`, `availability_blocks`, `personal_blocks`, `booking_requests` to `supabase_realtime`.
-
-Audit + lifecycle: triggers on the four new tables write into `audit_logs` and emit patient `events` (`appointment.created`, `.rescheduled`, `.cancelled`, `.change_requested`, `.confirmed`, `booking_link.minted`, `booking_link.revoked`, `booking_request.received`, `booking_request.decided`) so the **Lifecycle Timeline** and **Inbox** pick them up with zero extra wiring.
+No new tables; just edge-function logic and a React grid component.
 
 ---
 
-## Edge functions (4 new + reuse existing email)
+## 4. Companion link gets three context-aware actions
 
-- `booking-link-generate` (auth, JWT verified) — checks `booking_link.create` perm + circle, mints raw token, stores hash, returns raw token *exactly once*.
-- `booking-link-resolve` (public, no JWT) — token-gated; returns provider name + open slots derived from `availability_blocks` + existing `appointments` + `booking_link_settings`. Per-IP rate-limited.
-- `booking-request-submit` (public, no JWT) — token-gated insert into `booking_requests`; idempotent on `(link_id, requester_phone, requested_start)`.
-- `booking-request-decide` (auth) — `booking_link.decide` perm; on approve/reschedule, inserts the real `appointments` row (status `pending`) so all downstream wiring (kanban, journeys, billing prompts) fires naturally.
-- `send-transactional-email` — reuse; add 7 templates (`appointment-requested`, `-confirmed`, `-rejected`, `-rescheduled`, `-cancelled`, `booking-request-received`, `booking-request-decided`).
+Inside `PatientPortalPublic.tsx` the **Appointments** card chooses what to show, in this order:
 
-All four new functions live in `supabase/functions/<name>/index.ts`, return CORS, validate input with Zod, and write `audit_logs`.
+1. **Reschedule / Cancel** — shown per upcoming appointment (already wired to `RequestAppointmentChangeDialog`). Keep as-is.
+2. **Book a slot** — shown only when the staff-side companion-link settings have `allow_self_booking = true` *and* a usable provider exists. Click → calls `appointment-companion-mint-booking-link` → redirects to `/b/:token` (already wired). If the call fails or the toggle is off, this button is hidden.
+3. **Request appointment** — fallback when self-booking is disabled or no provider mapping exists. Opens the existing change-request dialog in "new request" mode, no PIN re-entry.
 
----
-
-## UI surfaces
-
-New under `src/components/appointments/`:
-- `useAppointmentDialog.ts` — zustand store.
-- `GlobalAppointmentDialog.tsx` — single mount in `App.tsx`.
-- `QuickAppointmentDialog.tsx` — replaces ad-hoc forms; calls the shared conflict+block guard.
-- `RequestAppointmentChangeDialog.tsx` — used by patients (companion), doctors, coordinators, sales.
-- `BlockTimeDialog.tsx` (hard) + `PersonalBlockDialog.tsx` (soft, all roles).
-- `RescheduleHistory.tsx` — shown in patient detail, peek panel, companion link.
-- `AppointmentPeek.tsx` — the right-rail card used by calendar + kanban + inbox so the same UX appears everywhere.
-
-New under `src/components/booking/`:
-- `ShareBookingLinkDialog.tsx` — QR + copy + TTL + max-uses + optional PIN + revoke list.
-- `BookingLinkAuditTab.tsx` — admin/coordinator view of historic links.
-
-Pages:
-- `src/pages/AppointmentCalendar.tsx` — upgraded to FullCalendar lanes (lazy-loaded). Provider picker reuses existing `EntityCombobox` for doctors. Doctors only see their own lane unless staff.
-- `src/pages/PublicBooking.tsx` — refactor to call `booking-link-resolve` + `booking-request-submit` (replacing the current RPC pair). Adds an `InstallPWAButton` chip on success.
-- `src/pages/PatientPortalPublic.tsx` (companion link) — new **Appointments** card with reschedule/cancel/request-new (per the section above).
-- `src/pages/DoctorDashboard.tsx` — new "My availability" tab using `BlockTimeDialog`.
-- `src/pages/Inbox.tsx` + `InboxNext.tsx` — render the two new request types.
-- `src/pages/AdminPermissionsMatrix.tsx` — no code change; new keys appear automatically.
-
-Wiring touchpoints (so nothing dangles — every place the old appointment dialog or reschedule path was used):
-- `Sidebar`, `BottomNav`, `MoreDrawer`, `CommandPalette` — single "New appointment" trigger calling `openAppointmentDialog()`.
-- `WorkflowKanban` card menu → `Schedule appointment` action.
-- `PatientDetail` header → `Book follow-up` + `Share booking link` buttons.
-- `LifecycleTimeline` → render new event types.
-- `KioskCheckIn` → unchanged (still reads same `appointments` row).
-- `useRelationalNav` → cross-link appointment ↔ patient ↔ plan ↔ phase tabs.
-- `useNavCounts` → add pending change-requests + booking-requests count chips.
-- `NotificationSettings` → expose toggles for the 7 new templates per role default.
-- `AdminShareAudit` → list booking links alongside existing share tokens (one shared audit surface).
+The toggle is added in the patient's existing **Share settings** dialog as one new checkbox: **"Allow patient to self-book from companion link"** (default off). Stored on `patients.share_token_allow_self_booking boolean default false`. RLS unchanged.
 
 ---
 
-## Risks & mitigations
+## 5. Calendar: simpler, richer
 
-- **Schema drift** between `appointment_date+start_time` and INEO's timestamptz pattern — solved by **generated columns** (read-only, no migration to existing rows). Old code untouched.
-- **Patient companion abuse** — change-request submissions from the public companion page are still PIN/token-gated; rate-limited; cannot directly mutate `appointments` (only `appointment_change_requests`).
-- **Booking-link token leakage** — hashed at rest, prefix-only preview, TTL + max-uses + revoke + audit + per-IP rate limit + optional PIN.
-- **Circle-scoping mistakes** — every insert path uses the existing `is_in_circle_of` / `can_access_patient` helpers; one shared `assert_can_book(provider_user_id, patient_id)` guard called from both UI and edge function.
-- **RBAC explosion** — only 8 new permission keys; admin matrix UI handles tuning; no new roles.
-- **Calendar perf** — FullCalendar lazy-loaded; queries scoped to `range.start/end`; realtime patches cache instead of refetch.
-- **Notification noise** — defaults: in-app ON for everyone, email ON only for the recipient persona that owns the action (e.g., patient gets `appointment-confirmed`; coordinator gets `booking-request-received`). All toggleable.
-- **Existing `AppointmentRescheduleDialog` removal** — replaced in-place; deletion only after every call site is migrated (compile-time enforced).
-- **Existing `get_public_booking_slots` / `create_public_booking` RPCs** — keep them for one release; rewrite `PublicBooking` to call the new edge functions; mark old RPCs deprecated, drop in a follow-up.
+Small, additive polish on `AppointmentCalendar`:
 
----
+- Header buttons reduced to: **Today · ‹ › · View (Day/Week/Month) · Search · Export · Share booking link · + New**.
+- Each appointment chip shows: time · patient · status dot · provider initials. Hover = quick peek (uses the existing `AppointmentPeek`).
+- Drag-to-reschedule already opens reason capture; add a confirm toast with Undo (5 s).
+- Empty-day cells show a faint "+ slot" affordance that opens the New dialog with that day prefilled.
+- Lane-by-provider stays available via the provider picker; default view is "all my circle".
 
-## Benefits
-
-- One unified appointment workflow across kanban, patient detail, calendar, companion link, inbox, and emails.
-- Patients can self-reschedule and self-request new visits via the companion link with no phone calls.
-- Doctors finally have a self-serve way to block their own time.
-- Every role gets a "personal note" calendar overlay — useful for lab/clinic/sales/dispatch too.
-- Every change is auditable and surfaces on the Lifecycle Timeline.
-- Coordinators get a true multi-doctor day view with drag-to-reschedule.
-- Booking links share one audit surface with existing share tokens.
+No new pages, no new libs.
 
 ---
 
-## What I will NOT do in this plan (called out for your decision)
+## 6. Pending items from the previous plan (closed in this pass)
 
-If you want any of these folded into the same implementation pass, say so before I start; otherwise they go to a follow-up plan:
+- ✅ Companion link "Book a slot" (built in last pass; we just gate it on the new toggle).
+- ✅ `ShareBookingLinkDialog` on calendar header (already mounted; we rename + clarify).
+- 🔧 Inbox surfacing of `appointment_change_request` and `booking_request` (verify the RPC migration applied; spot-fix if not).
+- 🔧 Realtime: ensure `booking_requests` and `appointment_change_requests` are in `supabase_realtime` publication so Inbox badges update live.
+- ⏭ FullCalendar multi-provider lane upgrade and `GlobalAppointmentDialog` Zustand store remain on the roadmap but are out of scope for this fix-and-clarify pass — they're additive and don't block the user-visible issues above.
 
-- **Coachmark tours** for the new flows.
-- **MFA step-up** before high-impact actions (delete appointment, revoke active link, mass-cancel).
-- **WhatsApp deep-link CTA** baked into booking-link share + companion appointment cards (we already have the WhatsApp helper, just not wired here).
-- **Recurring appointments** (INEO doesn't have them either; needs its own design).
-- **Calendar ICS export / .ics email attach** — note: email infra has no attachments; would be a "download .ics" link in the email instead.
-- **Two-way Google Calendar sync** — large scope; would need per-user OAuth.
+---
 
-If this plan looks right, approve and I'll execute it as one cohesive change set: migration → edge functions → shared components → page wiring → companion-link integration → notification templates → realtime + audit triggers → cleanup of the deprecated dialog/RPCs.
+## Database changes (one small migration)
+
+1. Recreate the 3 legacy `provider_booking_tokens` RPCs with `extensions.digest(...)` + safe `search_path` (fixes the toast error).
+2. `ALTER TABLE patients ADD COLUMN IF NOT EXISTS share_token_allow_self_booking boolean NOT NULL DEFAULT false;` (no RLS change needed).
+3. Ensure `booking_requests` and `appointment_change_requests` are in `supabase_realtime` (idempotent `ALTER PUBLICATION ... ADD TABLE` guarded by `IF NOT EXISTS`-style DO block).
+
+No destructive changes. No breaking RLS edits.
+
+---
+
+## Files touched (summary)
+
+- **Migration** (new): legacy-RPC fix + `share_token_allow_self_booking` column + realtime publication.
+- `supabase/functions/booking-link-resolve/index.ts` — subtract `personal_blocks`, group by day.
+- `src/pages/PublicBookV2.tsx` — day-grid slot picker with disabled chips.
+- `src/components/booking/ShareBookingLinkDialog.tsx` — scope helper text.
+- `src/pages/AppointmentCalendar.tsx` — remove legacy "Booking link" button; rename + tooltip on new one; minor header polish.
+- `src/components/ShareSettingsDialog.tsx` — new "Allow self-booking" checkbox.
+- `src/pages/PatientPortalPublic.tsx` — show "Book a slot" only when toggle is on; otherwise show "Request appointment".
+- `src/pages/PatientDetail.tsx` — fix the dynamic-import error (quiet).
+
+---
+
+## Open question before I start
+
+Should the legacy `/book/:token` page and `BookingLinkDialog` be **removed entirely now** (cleaner, but any printed QR codes break), or **kept resolving for one release** with the staff entry point removed (recommended)?
