@@ -6,6 +6,7 @@ import { QrCode } from 'lucide-react';
 import { useRealtimePatient } from '@/hooks/useRealtimePatient';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatDate, formatDateTime } from '@/lib/utils';
+import { formatMoney } from '@/lib/money';
 import { SHARE_BASE_URL, getInAppShareUrl, getPublicUrl } from '@/lib/share-utils';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
@@ -37,7 +38,7 @@ import { sanitizeSvg } from '@/lib/sanitize';
 import {
   ArrowLeft, Plus,
   Edit, Trash2, Copy, Share2, Save, FileText, MessageSquare, Users,
-  CreditCard, History, ImageIcon, Download, ExternalLink, Clock,
+  CreditCard, DollarSign, History, ImageIcon, Download, ExternalLink, Clock,
   Briefcase, Receipt, Paperclip, CalendarDays, CheckCircle, XCircle, Factory,
   HeartPulse, Stethoscope, ClipboardList, Syringe, Activity, ChevronDown } from
 'lucide-react';
@@ -139,7 +140,34 @@ interface InvoiceRow {
   created_at: string;
   patient_name: string;
   display_id?: string;
+  invoice_number?: string | null;
+  currency_local?: string | null;
+  balance_due?: number | null;
   type?: string;
+}
+
+interface ReceiptRow {
+  id: string;
+  invoice_id: string;
+  amount: number;
+  currency_local?: string | null;
+  payment_date: string;
+  payment_method: string;
+  reference_number: string | null;
+  invoice_number?: string | null;
+}
+
+interface ExpenseRow {
+  id: string;
+  invoice_id: string | null;
+  patient_id: string | null;
+  vendor_name: string | null;
+  description: string;
+  amount: number;
+  currency: string | null;
+  category: string;
+  is_billable: boolean | null;
+  created_at: string;
 }
 
 interface AssetRow {
@@ -211,6 +239,8 @@ export default function PatientDetail() {
 
   // Billing & Logs
   const [invoices, setInvoices] = useState<InvoiceRow[]>([]);
+  const [receipts, setReceipts] = useState<ReceiptRow[]>([]);
+  const [expenses, setExpenses] = useState<ExpenseRow[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditRow[]>([]);
 
   // Assets from assets table
@@ -312,13 +342,15 @@ export default function PatientDetail() {
     const [
       { data: phaseData },
       { data: invData },
+      { data: expData },
       { data: assetData },
       { data: caseReqData },
       { data: taskData },
       { data: planJoinData },
     ] = await Promise.all([
       supabase.from('phases').select('id, phase_name, phase_order, status, share_token, patient_id, created_at').eq('patient_id', patientId).eq('is_deleted', false).order('phase_order'),
-      supabase.from('invoices').select('id, amount_usd, status, created_at, patient_name, display_id, type').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
+      supabase.from('invoices').select('id, amount_usd, status, created_at, patient_name, display_id, invoice_number, currency_local, balance_due, type').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
+      supabase.from('expenses').select('id, invoice_id, patient_id, vendor_name, description, amount, currency, category, is_billable, created_at').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
       supabase.from('assets').select('*').eq('case_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
       supabase.from('case_requests').select('attachments').eq('patient_id', patientId).eq('is_deleted', false),
       supabase.from('tasks').select('*').eq('patient_id', patientId).order('created_at', { ascending: false }),
@@ -335,6 +367,18 @@ export default function PatientDetail() {
       setActivePhaseId(phaseData[0].id);
     }
     setInvoices(invData || []);
+    setExpenses((expData || []) as unknown as ExpenseRow[]);
+    const invoiceIdsForReceipts = (invData || []).map(inv => inv.id);
+    if (invoiceIdsForReceipts.length > 0) {
+      const { data: receiptData } = await supabase.from('receipts')
+        .select('id, invoice_id, amount, currency_local, payment_date, payment_method, reference_number')
+        .in('invoice_id', invoiceIdsForReceipts)
+        .order('payment_date', { ascending: false });
+      const invoiceLabel = new Map((invData || []).map(inv => [inv.id, inv.invoice_number || inv.display_id || 'Invoice']));
+      setReceipts(((receiptData || []) as unknown as ReceiptRow[]).map(r => ({ ...r, invoice_number: invoiceLabel.get(r.invoice_id) })));
+    } else {
+      setReceipts([]);
+    }
     setTasks(taskData || []);
 
     // Merge case request attachments into assets
@@ -1649,7 +1693,7 @@ export default function PatientDetail() {
                 />
               )}
             </div>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <Card>
                 <CardHeader>
                   <CardTitle className="text-base flex items-center gap-2"><CreditCard className="w-4 h-4" /> Invoices</CardTitle>
@@ -1660,11 +1704,12 @@ export default function PatientDetail() {
 
                   <div className="space-y-2">
                       {invoices.filter(inv => isAdmin || inv.status !== 'draft').map((inv) =>
-                    <div key={inv.id} className="flex items-center justify-between p-2 rounded-lg bg-muted/30 text-sm cursor-pointer hover:bg-muted/50" onClick={() => navigate(`/billing/${inv.id}`)}>
+                    <div key={inv.id} className="flex items-center justify-between p-2 rounded-lg bg-muted/30 text-sm cursor-pointer hover:bg-muted/50" onClick={() => navigate(`/billing/${inv.id}?view=true`)}>
                           <div>
-                            <span className="font-medium">${inv.amount_usd.toFixed(2)}</span>
-                            {inv.display_id && <span className="text-[10px] text-muted-foreground ml-1 font-mono">{inv.display_id}</span>}
+                            <span className="font-medium">{formatMoney(inv.amount_usd, inv.currency_local || 'USD')}</span>
+                            {(inv.invoice_number || inv.display_id) && <span className="text-[10px] text-muted-foreground ml-1 font-mono">{inv.invoice_number || inv.display_id}</span>}
                             <span className="text-xs text-muted-foreground ml-2">{formatDate(inv.created_at)}</span>
+                            {(inv.balance_due || 0) > 0 && <span className="text-[10px] text-destructive ml-2">Due {formatMoney(inv.balance_due, inv.currency_local || 'USD')}</span>}
                           </div>
                           <Badge variant={inv.status === 'paid' ? 'default' : 'outline'} className="text-xs">{inv.status}</Badge>
                         </div>
@@ -1674,8 +1719,60 @@ export default function PatientDetail() {
                 </CardContent>
               </Card>
 
-              {isAdmin &&
               <Card>
+                <CardHeader>
+                  <CardTitle className="text-base flex items-center gap-2"><Receipt className="w-4 h-4" /> Receipts</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {receipts.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-4">No receipts recorded for this case.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {receipts.map((rec) => (
+                        <div key={rec.id} className="flex items-center justify-between p-2 rounded-lg bg-muted/30 text-sm cursor-pointer hover:bg-muted/50" onClick={() => navigate(`/billing/${rec.invoice_id}?view=true`)}>
+                          <div>
+                            <span className="font-medium">{formatMoney(rec.amount, rec.currency_local || 'USD')}</span>
+                            <span className="text-[10px] text-muted-foreground ml-2 font-mono">{rec.invoice_number}</span>
+                            <p className="text-[10px] text-muted-foreground mt-0.5">{formatDate(rec.payment_date)} • {rec.payment_method.replace('_', ' ')}</p>
+                          </div>
+                          {rec.reference_number && <span className="text-[10px] text-muted-foreground font-mono">{rec.reference_number}</span>}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base flex items-center gap-2"><DollarSign className="w-4 h-4" /> Expenses</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {expenses.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-4">No expenses for this case.</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {expenses.map((exp) => (
+                        <div key={exp.id} className="p-2 rounded-lg bg-muted/30 text-sm space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-medium truncate">{exp.description}</span>
+                            <span className="font-semibold shrink-0">{formatMoney(exp.amount, exp.currency || 'USD')}</span>
+                          </div>
+                          <div className="flex items-center gap-2 flex-wrap text-[10px] text-muted-foreground">
+                            {exp.vendor_name && <span>{exp.vendor_name}</span>}
+                            <Badge variant="outline" className="text-[9px] h-4">{exp.category}</Badge>
+                            {exp.is_billable && <Badge variant="secondary" className="text-[9px] h-4">Billable</Badge>}
+                            {exp.invoice_id && <Button variant="link" size="sm" className="h-auto p-0 text-[10px]" onClick={() => navigate(`/billing/${exp.invoice_id}?view=true`)}>Invoice</Button>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              {isAdmin &&
+              <Card className="lg:col-span-3">
                   <CardHeader>
                     <CardTitle className="text-base flex items-center gap-2"><History className="w-4 h-4" /> Activity Log</CardTitle>
                   </CardHeader>

@@ -109,7 +109,7 @@ export default function Billing() {
   const [showExpenseForm, setShowExpenseForm] = useState(false);
   const [isLocked, setIsLocked] = useState(false);
   const [rightTab, setRightTab] = useState('payments');
-  const viewOnly = searchParams.get('view') === 'true';
+  const viewOnly = !isNew && searchParams.get('edit') !== 'true';
   const [forceView, setForceView] = useState(viewOnly);
 
   // Invoice state
