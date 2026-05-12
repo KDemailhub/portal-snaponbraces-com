@@ -297,7 +297,6 @@ export default function TabBar() {
                         variant="ghost"
                         size="sm"
                         className="h-7 text-[11px] text-destructive hover:text-destructive"
-                        onClick={() => closeAll()}
                         onClick={() => { closeAll(); navigate('/'); }}
                       >
                         Close all
