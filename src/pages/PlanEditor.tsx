@@ -1684,24 +1684,19 @@ export default function PlanEditor() {
         )}
       </main>
 
-      {/* Sticky footer */}
-      <div className="fixed bottom-0 left-0 right-0 bg-card border-t border-border p-3 flex items-center justify-between z-20">
+      {/* Mobile-only sticky footer: only shows section count; primary actions live in the top header. */}
+      <div className="md:hidden fixed bottom-16 left-0 right-0 bg-card/95 backdrop-blur border-t border-border px-3 py-2 flex items-center justify-between z-10 pb-[env(safe-area-inset-bottom)]">
         <span className="text-xs text-muted-foreground">{totalSections} section{totalSections !== 1 ? 's' : ''}</span>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={savePlan} disabled={saving}>
-            <Save className="w-3 h-3 mr-1" /> {saving ? 'Saving...' : 'Save'}
-          </Button>
-          <Button size="sm" onClick={publishPlan} className="dental-gradient" disabled={saving || !planName || !canPublishPlan} title={!canPublishPlan ? 'You do not have permission to publish' : undefined}>
-            <Eye className="w-3 h-3 mr-1" /> Publish
-          </Button>
-          {canApprovePlan && planStatus === 'published' && (
-            <Button variant="outline" size="sm" className="text-orange-600 border-orange-300" onClick={() => {
-              if (confirm('Unpublish this plan? The public share link will stop working.')) unpublishPlan();
-            }}>
-              <Undo2 className="w-3 h-3 mr-1" /> Unpublish
+        {isEditing && (
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={savePlan} disabled={saving}>
+              <Save className="w-3 h-3 mr-1" /> {saving ? 'Saving…' : 'Save'}
             </Button>
-          )}
-        </div>
+            <Button size="sm" onClick={publishPlan} className="dental-gradient" disabled={saving || !planName || !canPublishPlan}>
+              <Eye className="w-3 h-3 mr-1" /> Publish
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* Asset Picker Dialog */}

@@ -1619,16 +1619,20 @@ export type Database = {
         Row: {
           amount: number
           assigned_user_id: string | null
+          base_currency: string
           category: string | null
           created_at: string
           currency: string | null
           description: string | null
+          fx_rate: number | null
           id: string
           invoice_id: string | null
           is_billable: boolean | null
           is_deleted: boolean | null
+          items: Json
           notes: string | null
           patient_id: string | null
+          production_job_id: string | null
           user_id: string | null
           vendor_name: string | null
           visible_to_client: boolean | null
@@ -1636,16 +1640,20 @@ export type Database = {
         Insert: {
           amount?: number
           assigned_user_id?: string | null
+          base_currency?: string
           category?: string | null
           created_at?: string
           currency?: string | null
           description?: string | null
+          fx_rate?: number | null
           id?: string
           invoice_id?: string | null
           is_billable?: boolean | null
           is_deleted?: boolean | null
+          items?: Json
           notes?: string | null
           patient_id?: string | null
+          production_job_id?: string | null
           user_id?: string | null
           vendor_name?: string | null
           visible_to_client?: boolean | null
@@ -1653,16 +1661,20 @@ export type Database = {
         Update: {
           amount?: number
           assigned_user_id?: string | null
+          base_currency?: string
           category?: string | null
           created_at?: string
           currency?: string | null
           description?: string | null
+          fx_rate?: number | null
           id?: string
           invoice_id?: string | null
           is_billable?: boolean | null
           is_deleted?: boolean | null
+          items?: Json
           notes?: string | null
           patient_id?: string | null
+          production_job_id?: string | null
           user_id?: string | null
           vendor_name?: string | null
           visible_to_client?: boolean | null
@@ -2895,6 +2907,7 @@ export type Database = {
           inherited_from_event_id: string | null
           is_deleted: boolean | null
           job_type: string
+          lower_aligner_count: number | null
           material: string | null
           notes: string | null
           patient_id: string | null
@@ -2906,6 +2919,7 @@ export type Database = {
           tooth_selection: Json | null
           treatment_plan_id: string | null
           updated_at: string
+          upper_aligner_count: number | null
         }
         Insert: {
           actual_ship_date?: string | null
@@ -2925,6 +2939,7 @@ export type Database = {
           inherited_from_event_id?: string | null
           is_deleted?: boolean | null
           job_type?: string
+          lower_aligner_count?: number | null
           material?: string | null
           notes?: string | null
           patient_id?: string | null
@@ -2936,6 +2951,7 @@ export type Database = {
           tooth_selection?: Json | null
           treatment_plan_id?: string | null
           updated_at?: string
+          upper_aligner_count?: number | null
         }
         Update: {
           actual_ship_date?: string | null
@@ -2955,6 +2971,7 @@ export type Database = {
           inherited_from_event_id?: string | null
           is_deleted?: boolean | null
           job_type?: string
+          lower_aligner_count?: number | null
           material?: string | null
           notes?: string | null
           patient_id?: string | null
@@ -2966,6 +2983,7 @@ export type Database = {
           tooth_selection?: Json | null
           treatment_plan_id?: string | null
           updated_at?: string
+          upper_aligner_count?: number | null
         }
         Relationships: [
           {
