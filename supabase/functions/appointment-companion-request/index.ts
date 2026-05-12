@@ -53,8 +53,8 @@ Deno.serve(async (req) => {
     }
     if (pat.share_token_pin_hash) {
       if (!body.pin) return json({ error: 'pin_required' }, 401);
-      const { data: ok } = await admin.rpc('verify_portal_pin', { _patient_id: pat.id, _pin: body.pin });
-      if (!ok) return json({ error: 'bad_pin' }, 401);
+      const { data: hashed } = await admin.rpc('hash_portal_pin', { _patient_id: pat.id, _pin: body.pin });
+      if (hashed !== pat.share_token_pin_hash) return json({ error: 'bad_pin' }, 401);
     }
 
     // Verify the appointment belongs to this patient.
