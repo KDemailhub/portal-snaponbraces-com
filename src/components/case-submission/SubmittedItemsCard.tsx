@@ -11,6 +11,7 @@
  * Pure presentational; Admin actions live in the parent page.
  */
 import React from 'react';
+import { safeNum } from '@/lib/money';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -88,7 +89,7 @@ const SubmittedItemsCard: React.FC<Props> = ({ items, patientId, currency = 'USD
                   {it.qty} {it.unit || 'unit'}
                 </Badge>
                 <Badge variant="outline" className="text-[10px] h-5 shrink-0">
-                  {currency} {lineTotal.toFixed(2)}
+                  {currency} {safeNum(lineTotal).toFixed(2)}
                 </Badge>
                 {it.linked_phase_id && patientId && (
                   <Button

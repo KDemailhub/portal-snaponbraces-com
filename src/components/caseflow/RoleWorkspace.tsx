@@ -1,5 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { safeNum } from '@/lib/money';
 import { Badge } from '@/components/ui/badge';
 import { CalendarDays, Stethoscope, Factory, DollarSign, BarChart3, User, Activity, ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -49,7 +50,7 @@ export default function RoleWorkspace({ lens, patientId, patientName, stages, cu
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <Stat label="Open tasks" value={kpis.openTasks} accent={kpis.openTasks > 0 ? 'warn' : 'good'} />
             <Stat label="Days in stage" value={`${kpis.daysInCurrentStage}d`} accent={kpis.daysInCurrentStage > 3 ? 'bad' : undefined} />
-            <Stat label="Balance" value={kpis.balanceDue > 0 ? `$${kpis.balanceDue.toFixed(0)}` : 'Clear'} accent={kpis.balanceDue > 0 ? 'warn' : 'good'} />
+            <Stat label="Balance" value={kpis.balanceDue > 0 ? `$${safeNum(kpis.balanceDue).toFixed(0)}` : 'Clear'} accent={kpis.balanceDue > 0 ? 'warn' : 'good'} />
             <Stat label="Stage" value={`${kpis.completedStages}/${kpis.totalStages}`} />
           </div>
         );
@@ -85,7 +86,7 @@ export default function RoleWorkspace({ lens, patientId, patientName, stages, cu
           <div className="space-y-3">
             <div className="grid grid-cols-3 gap-3">
               <Stat label="Estimate" value={stages.find((s) => s.id === 'estimate')?.meta || '—'} />
-              <Stat label="Balance due" value={kpis.balanceDue > 0 ? `$${kpis.balanceDue.toFixed(0)}` : 'Paid'} accent={kpis.balanceDue > 0 ? 'bad' : 'good'} />
+              <Stat label="Balance due" value={kpis.balanceDue > 0 ? `$${safeNum(kpis.balanceDue).toFixed(0)}` : 'Paid'} accent={kpis.balanceDue > 0 ? 'bad' : 'good'} />
               <Stat label="Stage" value={currentStage?.label || '—'} />
             </div>
             <div className="flex gap-2">
@@ -99,7 +100,7 @@ export default function RoleWorkspace({ lens, patientId, patientName, stages, cu
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <Stat label="Progress" value={`${Math.round((kpis.completedStages / kpis.totalStages) * 100)}%`} />
             <Stat label="Days in stage" value={`${kpis.daysInCurrentStage}d`} accent={kpis.daysInCurrentStage > 5 ? 'bad' : undefined} />
-            <Stat label="Balance" value={kpis.balanceDue > 0 ? `$${kpis.balanceDue.toFixed(0)}` : 'Paid'} accent={kpis.balanceDue > 0 ? 'warn' : 'good'} />
+            <Stat label="Balance" value={kpis.balanceDue > 0 ? `$${safeNum(kpis.balanceDue).toFixed(0)}` : 'Paid'} accent={kpis.balanceDue > 0 ? 'warn' : 'good'} />
             <Stat label="Open tasks" value={kpis.openTasks} accent={kpis.openTasks > 2 ? 'bad' : undefined} />
           </div>
         );
@@ -107,7 +108,7 @@ export default function RoleWorkspace({ lens, patientId, patientName, stages, cu
         return (
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">Your treatment is currently in <span className="font-semibold text-foreground">{currentStage?.label}</span>.</p>
-            {kpis.balanceDue > 0 && <p className="text-sm">Outstanding balance: <span className="font-semibold">${kpis.balanceDue.toFixed(0)}</span></p>}
+            {kpis.balanceDue > 0 && <p className="text-sm">Outstanding balance: <span className="font-semibold">${safeNum(kpis.balanceDue).toFixed(0)}</span></p>}
           </div>
         );
     }

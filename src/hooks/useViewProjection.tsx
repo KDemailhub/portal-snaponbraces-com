@@ -13,9 +13,15 @@ export interface Projection {
   pending_consents?: number;
   active_jobs?: number;
   overdue_jobs?: number;
+  my_active_jobs?: number;
+  my_design_queue?: number;
+  ready_to_ship?: number;
   open_alerts?: number;
   overdue_invoices?: number;
   drafts?: number;
+  monthly_revenue?: number;
+  open_booking_requests?: number;
+  inbox_items?: number;
 }
 
 async function fetchProjection(role: AppRole | null): Promise<Projection> {
@@ -29,6 +35,7 @@ async function fetchProjection(role: AppRole | null): Promise<Projection> {
   const out: Projection = {
     role,
     open_alerts: d.open_alerts ?? 0,
+    inbox_items: d.inbox_items ?? 0,
   };
 
   if (role === 'doctor' || role === 'admin' || role === 'coordinator') {
@@ -39,10 +46,22 @@ async function fetchProjection(role: AppRole | null): Promise<Projection> {
   if (role === 'production' || role === 'designer' || role === 'admin' || role === 'coordinator' || role === 'dispatch') {
     out.active_jobs = d.active_jobs ?? 0;
     out.overdue_jobs = d.overdue_jobs ?? 0;
+    out.my_active_jobs = d.my_active_jobs ?? 0;
+  }
+  if (role === 'designer' || role === 'admin') {
+    out.my_design_queue = d.my_design_queue ?? 0;
+  }
+  if (role === 'dispatch' || role === 'admin' || role === 'production') {
+    out.ready_to_ship = d.ready_to_ship ?? 0;
   }
   if (role === 'accounts' || role === 'admin') {
     out.overdue_invoices = d.overdue_invoices ?? 0;
     out.drafts = d.draft_invoices ?? 0;
+    out.monthly_revenue = d.monthly_revenue ?? 0;
+  }
+  if (role === 'coordinator' || role === 'customer_agent' || role === 'admin' || role === 'receptionist') {
+    out.open_booking_requests = d.open_booking_requests ?? 0;
+    out.upcoming_appointments_24h = d.upcoming_appointments_24h ?? out.upcoming_appointments_24h;
   }
   return out;
 }

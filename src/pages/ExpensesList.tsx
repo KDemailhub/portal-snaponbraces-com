@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { formatDate } from '@/lib/utils';
-import { formatMoney, formatBase } from '@/lib/money';
+import { formatMoney, formatBase, safeNum } from '@/lib/money';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ListSkeleton } from '@/components/ui/list-skeleton';
 
@@ -214,7 +214,7 @@ export default function ExpensesList() {
     setVisibleToClient(false); setBillable(false); setLineItems([]); setCurrency('USD'); setFxRate('1');
     setSaving(false);
     toast.success('Expense added');
-    if (user) await logAction({ action: 'Expense Created', target_type: 'expense', target_id: (data as any).id, target_name: desc, user_id: user.id, user_name: user.email || '', details: `Added expense: ${desc}, ${currency} ${computedAmount.toFixed(2)} (≈ ${baseCurrency} ${baseAmount.toFixed(2)})` });
+    if (user) await logAction({ action: 'Expense Created', target_type: 'expense', target_id: (data as any).id, target_name: desc, user_id: user.id, user_name: user.email || '', details: `Added expense: ${desc}, ${currency} ${safeNum(computedAmount).toFixed(2)} (≈ ${baseCurrency} ${safeNum(baseAmount).toFixed(2)})` });
   };
 
   const handleDelete = async (id: string) => {
@@ -304,7 +304,7 @@ export default function ExpensesList() {
                         </div>
                       ))}
                       <div className="text-[10px] text-right text-muted-foreground pt-1 border-t">
-                        Subtotal: <span className="font-mono font-semibold text-foreground">{currency} {itemsSubtotal.toFixed(2)}</span>
+                        Subtotal: <span className="font-mono font-semibold text-foreground">{currency} {safeNum(itemsSubtotal).toFixed(2)}</span>
                       </div>
                     </div>
                   )}
@@ -313,7 +313,7 @@ export default function ExpensesList() {
                 <div className="grid grid-cols-3 gap-2">
                   <div className="col-span-1">
                     <Label className="text-xs">Amount {lineItems.length === 0 ? '*' : ''}</Label>
-                    <Input type="number" value={lineItems.length > 0 ? itemsSubtotal.toFixed(2) : amount}
+                    <Input type="number" value={lineItems.length > 0 ? safeNum(itemsSubtotal).toFixed(2) : amount}
                       disabled={lineItems.length > 0}
                       onChange={e => setAmount(e.target.value)} placeholder="0" />
                   </div>
@@ -354,7 +354,7 @@ export default function ExpensesList() {
                         onChange={e => setFxRate(e.target.value)} />
                     </div>
                     <div className="col-span-2 text-[10px] text-muted-foreground">
-                      Stored as <span className="font-mono font-semibold">{baseCurrency} {baseAmount.toFixed(2)}</span>
+                      Stored as <span className="font-mono font-semibold">{baseCurrency} {safeNum(baseAmount).toFixed(2)}</span>
                     </div>
                   </div>
                 )}

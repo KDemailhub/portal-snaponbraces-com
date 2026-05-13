@@ -10,6 +10,18 @@ import { supabase } from '@/integrations/supabase/client';
 
 export const BASE_CURRENCY = 'USD';
 
+/**
+ * safeNum — coerce any value to a finite number. Use this anywhere we are
+ * about to call `.toFixed()`, do arithmetic, or compare against thresholds
+ * on data that originated from the database (where columns can be NULL or
+ * missing entirely on partially-filled rows).
+ */
+export function safeNum(value: unknown, fallback = 0): number {
+  if (value == null || value === '') return fallback;
+  const n = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
+
 export interface CurrencyMeta {
   code: string;
   symbol: string;

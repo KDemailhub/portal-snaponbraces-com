@@ -13,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { DollarSign, TrendingUp, TrendingDown, Clock, Users, AlertTriangle, ChevronRight, ChevronDown, ExternalLink } from 'lucide-react';
+import RoleDashboardOverview from '@/components/dashboard/RoleDashboardOverview';
 
 interface InvoiceSummary {
   id: string;
@@ -177,6 +178,7 @@ export default function FinancialDashboard() {
     <div className="min-h-screen bg-background">
       <Header title="Financial Dashboard" />
       <main className="container mx-auto px-4 py-6 space-y-6">
+        <RoleDashboardOverview />
         {/* Summary Cards */}
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
           <Card>

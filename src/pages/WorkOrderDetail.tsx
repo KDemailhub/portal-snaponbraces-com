@@ -340,8 +340,8 @@ export default function WorkOrderDetail() {
                 <CardContent className="p-6 space-y-3">
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                     <div><Label className="text-xs text-muted-foreground">Invoice #</Label><p className="font-medium">{linkedInvoice.invoice_number || '—'}</p></div>
-                    <div><Label className="text-xs text-muted-foreground">Amount</Label><p className="font-medium">${linkedInvoice.amount_usd?.toFixed(2)}</p></div>
-                    <div><Label className="text-xs text-muted-foreground">Balance</Label><p className="font-medium text-destructive">${(linkedInvoice.balance_due || 0).toFixed(2)}</p></div>
+                    <div><Label className="text-xs text-muted-foreground">Amount</Label><p className="font-medium">${Number(linkedInvoice.amount_usd ?? 0).toFixed(2)}</p></div>
+                    <div><Label className="text-xs text-muted-foreground">Balance</Label><p className="font-medium text-destructive">${Number(linkedInvoice.balance_due ?? 0).toFixed(2)}</p></div>
                     <div><Label className="text-xs text-muted-foreground">Status</Label><Badge variant="outline">{linkedInvoice.status}</Badge></div>
                   </div>
                   <Button variant="outline" size="sm" onClick={() => navigate(`/billing/${linkedInvoice.id}`)}>Open Full Invoice →</Button>

@@ -1,112 +1,91 @@
-## Goal
+# Fix billing crashes + RBAC role dashboard
 
-Resolve the live errors in the appointment + booking flow, clarify "Booking link" vs "Share calendar", and let the patient companion link offer the right action (Request, Reschedule, or Self-book) based on what staff enabled — while keeping every existing surface working.
+## 1. Fix the runtime error on /billing/expenses (and siblings)
 
----
+**Root cause:** Several billing surfaces call `.toFixed(2)` directly on values that can be `null`/`undefined` from the database (receipts created via legacy paths, partially-filled drafts, expenses imported from line items). When any row has a missing amount, the whole route blows up and `RouteErrorBoundary` shows the "This screen hit an error" card.
 
-## 1. Fix the visible bugs first
+Hot spots already identified:
+- `src/pages/Billing.tsx` — `r.amount.toFixed(2)`, `e.amount.toFixed(2)`, `item.rate.toFixed(2)`, `taxableAmt.toFixed(2)`, `totals.*.toFixed(2)` on the receipt/expense panels and PDF view.
+- `src/pages/WorkOrderDetail.tsx` — `linkedInvoice.amount_usd?.toFixed(2)` (chained, but `balance_due` not guarded).
+- `src/pages/ExpensesList.tsx` — line-item subtotal/baseAmount inside the dialog.
 
-**a) `function digest(bytea, unknown) does not exist`** (legacy "Booking link" button on /appointments)
-- Root cause: legacy migration `20260504223125_*` and `20260512170108_*` call unqualified `digest(...)` inside `provider_booking_tokens` RPCs. `pgcrypto` isn't on the function's `search_path`, so creating/validating a legacy token throws.
-- Fix in one tiny migration: recreate the three RPCs (`create_provider_booking_token`, `validate_booking_token`, `consume_booking_token`) with `extensions.digest(...)` (consistent with the newer companion-PIN function) and `SET search_path = public, extensions`.
-- No data loss; existing tokens keep working because the hash algorithm is unchanged.
+**Fix approach (single sweep):**
+1. Route every currency render through the existing `formatMoney(value, currency)` helper in `src/lib/money.ts` (already null-safe — returns `—`).
+2. For non-currency `.toFixed()` (file sizes, IPR mm, tooth movement) wrap with `Number(x ?? 0)` or guard with a null check.
+3. Add a tiny `safeNum(x, fallback=0)` helper in `src/lib/money.ts` for the few places that need an inline number, so we never call `.toFixed` on a possibly-undefined value again.
+4. Add a lightweight ESLint rule (or the existing `scripts/lint-project-surfaces.mjs`) check that flags `.toFixed(` calls outside `src/lib/money.ts`/`src/components/FilePreviewModal.tsx` to keep this from regressing.
 
-**b) Two buttons doing similar things** ("Booking link" vs "Share calendar")
-- They are two generations of the same feature. Decision: keep the new system (`booking_links` + `/b/:token` + Inbox approval) and retire the legacy one cleanly.
-  - Rename the new one's button to **"Share booking link"** (single source of truth) on `AppointmentCalendar`.
-  - Remove the old "Booking link" button from the calendar header. The legacy `BookingLinkDialog` and `/book/:token` page stay deployed for a release so already-printed QR codes keep resolving, but no new entry points create them.
-  - Add a one-line tooltip on the new button: "Generate a public link patients/leads use to request a slot. Requests land in your Inbox as pending."
+## 2. Confirm relational navigation & wiring is intact
 
-**c) PatientDetail dynamic-import failure** (runtime error in current snapshot)
-- Verify the recently added `ShareBookingLinkDialog` import path / lazy chunk and fix any stray import so the page loads. Quiet fix.
+Spot-check across the app (no behavior changes unless something is broken):
+- `RelationalChip` targets resolve for: patient ↔ invoice ↔ receipt ↔ expense ↔ phase ↔ plan ↔ case ↔ production_job ↔ shipment.
+- `RelationalPreviewDrawer` renders all entity types referenced by `useRelationalNav` (`patient | invoice | case | plan | workorder | remark | production_job | finding | treatment_option`). Add any missing entity handlers that surfaces already navigate to (notably `expense`, `receipt`, `appointment`).
+- `CreateInvoiceFromPlanButton` / `CreateInvoiceFromJobButton` propagate `patientId, phaseId, planId, planOptionId, procedureIds`.
+- Booking flow (just shipped): companion → BookingCalendarPanel → request submit → appointment record. Smoke-test on the preview.
+- `useNavCounts`, `useInbox`, `useViewProjection` all reachable for the current role without 401/RLS errors.
 
----
+Deliverable: a short audit note in `.lovable/plan.md` listing any broken chips found and the one-line fix per chip. No structural refactor unless a chip is dead.
 
-## 2. Clarify booking-link scopes (in UI copy + docs)
+## 3. RBAC-aware Role Dashboard
 
-The three scopes already exist in DB; we surface what each means inside `ShareBookingLinkDialog`:
+Goal: each role lands on a dashboard that surfaces *their* situation across modules, driven by `useRole` + `useViewProjection` + `useInbox`, with cards gated by `Can` / `usePermissions`.
 
-| Scope | When to use | Behaviour |
-|---|---|---|
-| **Clinic share (general)** | Public link for new or existing patients to self-request a slot | No patient pre-bound. Requester fills name/phone/email. Lands in Inbox. |
-| **Patient companion** | One specific patient (e.g. emailed to them) | Patient is pre-bound; their name auto-fills. Used by the companion-link "Book a slot" action below. |
-| **Lead capture** | Marketing / referral | Same as clinic share, but tagged as `lead_capture` so CRM Hub can route the resulting request into a lead pipeline instead of an existing patient. |
+### Routing
+- Keep `/` → `RoleHome` (already routes by role) as the entry, but rebuild its body as a single `RoleDashboard` component with role-specific section composition instead of separate full pages where appropriate.
+- Keep existing role pages (`DoctorDashboard`, `DispatchDashboard`, `ClientDashboard`, `ProductionDashboard`, `FinancialDashboard`, `UserDashboard`) but refactor them to consume the new shared section components — no duplicated KPI fetching.
 
-Add a small helper line under the Scope dropdown explaining the selected option. No DB change.
+### Shared building blocks (new, in `src/components/dashboard/`)
+- `KpiTile` — count + delta + deep-link.
+- `InboxPreview` — top 5 from `useInbox`, "View all" → `/inbox`.
+- `MyQueue` — role-scoped task list (e.g. doctor: pending findings/consents; production: active jobs; accounts: overdue invoices).
+- `RecentActivity` — domain_events stream filtered by role scope.
+- `QuickActions` — role-specific CTAs (new case, new invoice, new appointment, scan QR…). Each gated by `usePermissions`.
+- `ModuleHealthStrip` — small status pills (Production, Billing, Appointments, Inbox) using `useViewProjection` counts.
 
----
+### Per-role compositions
 
-## 3. Slot picker: only show truly available slots
+| Role | KPIs | Queues / Sections |
+|------|------|-------------------|
+| admin | open_alerts, overdue_invoices, active_jobs, upcoming_24h, pending_consents | All sections + agent pulse + audit feed |
+| doctor | pending_findings, upcoming_24h, pending_consents | My patients today · Plans awaiting approval · Consents pending · Inbox |
+| coordinator | upcoming_24h, pending_consents, active_jobs | Today's appointments · New cases · Booking requests · Inbox |
+| production | active_jobs, overdue_jobs | My jobs by stage · Lot status · Vendor orders · Dispatch handoff |
+| designer | active_jobs (design lane) | My design queue · Stage strip · Pending QC |
+| dispatch | overdue_jobs (ready for shipment), shipments today | Ready-to-ship · In-transit · Returns |
+| accounts | overdue_invoices, drafts, this-month revenue | Overdue invoices · Pending receipts · Expense approvals · Ledger snapshot |
+| sales | open leads, conversions, MTD revenue (their pipeline) | My leads · Recent quotes · Won/lost |
+| customer_agent | open conversations, booking requests | Booking requests · Inbox · Patient comm threads |
+| lab | active_jobs from lab's clinics, overdue | Job board (their company scope) · New incoming cases |
+| clinic | their patients in flight, upcoming appts | Roster · Today · Plans pending · Invoices outstanding (read-only) |
+| doctor (external) | their plans, pending consents from their patients | Plans · Patients · Consents |
+| user (default) | their inbox count | Inbox · Recently viewed · My open tabs |
 
-Today `booking-link-resolve` already returns slots derived from `appointments` + `availability_blocks` + `booking_link_settings`. Improvements:
+### Data sources (no new tables)
+- `dashboard_counts` RPC (extend with: `monthly_revenue`, `open_booking_requests`, `ready_to_ship`, `my_design_queue`, `my_active_jobs`).
+- `get_my_inbox` (already RLS-scoped).
+- `domain_events` for activity stream.
+- All existing list endpoints for "View all" deep links.
 
-- Also subtract `personal_blocks` for that provider so soft self-blocks hide too.
-- Group slots by day and render past/booked times as **disabled chips** (greyed out with tooltip "Unavailable") in `PublicBookV2`, so patients see a real calendar grid, not a flat list. Today/tomorrow appear first; weekday filter from settings is respected.
-- Add a 5-minute server-side cache key on `(link_id, day)` to keep responses fast.
+If new aggregates are needed in `dashboard_counts`, extend the existing SECURITY INVOKER function so RLS still scopes per role — no new RLS surface.
 
-No new tables; just edge-function logic and a React grid component.
+### Permissions
+- All cards wrapped in `<Can resource=… action=view>`; no role hard-coding in JSX.
+- `useModuleAccess` decides which Quick Actions render (e.g. accounts can't open production board).
 
----
+### Mobile
+- Dashboard is a vertical stack of cards on `<md`; 2-col grid on `md`; 3-col on `lg`.
+- KPI tiles collapse into a horizontal scroller on small screens.
 
-## 4. Companion link gets three context-aware actions
+## Technical sequencing
 
-Inside `PatientPortalPublic.tsx` the **Appointments** card chooses what to show, in this order:
+1. **Hotfix toFixed** (small, safe, ship first). Verify on preview.
+2. **Relational nav audit** (read-only, list issues, fix any dead chips).
+3. **Extend `dashboard_counts` RPC** with the few new aggregates needed.
+4. **Build shared dashboard primitives** in `src/components/dashboard/`.
+5. **Refactor `RoleHome` + per-role pages** to compose those primitives.
+6. **Smoke test each role** via the role switcher (`RoleSwitcher`).
 
-1. **Reschedule / Cancel** — shown per upcoming appointment (already wired to `RequestAppointmentChangeDialog`). Keep as-is.
-2. **Book a slot** — shown only when the staff-side companion-link settings have `allow_self_booking = true` *and* a usable provider exists. Click → calls `appointment-companion-mint-booking-link` → redirects to `/b/:token` (already wired). If the call fails or the toggle is off, this button is hidden.
-3. **Request appointment** — fallback when self-booking is disabled or no provider mapping exists. Opens the existing change-request dialog in "new request" mode, no PIN re-entry.
-
-The toggle is added in the patient's existing **Share settings** dialog as one new checkbox: **"Allow patient to self-book from companion link"** (default off). Stored on `patients.share_token_allow_self_booking boolean default false`. RLS unchanged.
-
----
-
-## 5. Calendar: simpler, richer
-
-Small, additive polish on `AppointmentCalendar`:
-
-- Header buttons reduced to: **Today · ‹ › · View (Day/Week/Month) · Search · Export · Share booking link · + New**.
-- Each appointment chip shows: time · patient · status dot · provider initials. Hover = quick peek (uses the existing `AppointmentPeek`).
-- Drag-to-reschedule already opens reason capture; add a confirm toast with Undo (5 s).
-- Empty-day cells show a faint "+ slot" affordance that opens the New dialog with that day prefilled.
-- Lane-by-provider stays available via the provider picker; default view is "all my circle".
-
-No new pages, no new libs.
-
----
-
-## 6. Pending items from the previous plan (closed in this pass)
-
-- ✅ Companion link "Book a slot" (built in last pass; we just gate it on the new toggle).
-- ✅ `ShareBookingLinkDialog` on calendar header (already mounted; we rename + clarify).
-- 🔧 Inbox surfacing of `appointment_change_request` and `booking_request` (verify the RPC migration applied; spot-fix if not).
-- 🔧 Realtime: ensure `booking_requests` and `appointment_change_requests` are in `supabase_realtime` publication so Inbox badges update live.
-- ⏭ FullCalendar multi-provider lane upgrade and `GlobalAppointmentDialog` Zustand store remain on the roadmap but are out of scope for this fix-and-clarify pass — they're additive and don't block the user-visible issues above.
-
----
-
-## Database changes (one small migration)
-
-1. Recreate the 3 legacy `provider_booking_tokens` RPCs with `extensions.digest(...)` + safe `search_path` (fixes the toast error).
-2. `ALTER TABLE patients ADD COLUMN IF NOT EXISTS share_token_allow_self_booking boolean NOT NULL DEFAULT false;` (no RLS change needed).
-3. Ensure `booking_requests` and `appointment_change_requests` are in `supabase_realtime` (idempotent `ALTER PUBLICATION ... ADD TABLE` guarded by `IF NOT EXISTS`-style DO block).
-
-No destructive changes. No breaking RLS edits.
-
----
-
-## Files touched (summary)
-
-- **Migration** (new): legacy-RPC fix + `share_token_allow_self_booking` column + realtime publication.
-- `supabase/functions/booking-link-resolve/index.ts` — subtract `personal_blocks`, group by day.
-- `src/pages/PublicBookV2.tsx` — day-grid slot picker with disabled chips.
-- `src/components/booking/ShareBookingLinkDialog.tsx` — scope helper text.
-- `src/pages/AppointmentCalendar.tsx` — remove legacy "Booking link" button; rename + tooltip on new one; minor header polish.
-- `src/components/ShareSettingsDialog.tsx` — new "Allow self-booking" checkbox.
-- `src/pages/PatientPortalPublic.tsx` — show "Book a slot" only when toggle is on; otherwise show "Request appointment".
-- `src/pages/PatientDetail.tsx` — fix the dynamic-import error (quiet).
-
----
-
-## Open question before I start
-
-Should the legacy `/book/:token` page and `BookingLinkDialog` be **removed entirely now** (cleaner, but any printed QR codes break), or **kept resolving for one release** with the staff entry point removed (recommended)?
+## Out of scope
+- No DB schema changes beyond extending one RPC.
+- No changes to auth/RBAC model (uses existing `user_roles` + `has_role`).
+- No new modules; only surfacing existing data better.

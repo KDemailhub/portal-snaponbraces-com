@@ -12,6 +12,7 @@ import { format } from 'date-fns';
 import { formatDateTime } from '@/lib/utils';
 import { sendNotification } from '@/lib/notifications';
 import { Clock, UserCheck, PlayCircle, Calendar, Syringe, ClipboardList, AlertCircle, Search } from 'lucide-react';
+import RoleDashboardOverview from '@/components/dashboard/RoleDashboardOverview';
 
 interface Appointment {
   id: string;
@@ -124,6 +125,7 @@ export default function DoctorDashboard() {
 
   return (
     <div className="space-y-6">
+      <RoleDashboardOverview />
       <div className="flex items-center justify-between flex-wrap gap-2">
         <h1 className="text-2xl font-bold">Doctor Dashboard</h1>
         <div className="flex items-center gap-2">
