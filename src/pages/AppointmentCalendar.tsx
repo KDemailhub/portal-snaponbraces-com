@@ -24,6 +24,8 @@ import { logStateChange } from '@/lib/state-change';
 import { ExportMenu } from '@/components/ExportMenu';
 import ShareBookingLinkDialog from '@/components/booking/ShareBookingLinkDialog';
 import { Link2 } from 'lucide-react';
+import BookingRequestsPanel from '@/components/booking/BookingRequestsPanel';
+import BlackoutsManager from '@/components/booking/BlackoutsManager';
 
 interface Appointment {
   id: string;
