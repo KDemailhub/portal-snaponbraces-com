@@ -10,6 +10,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { toast } from 'sonner';
 import { Save, User, ShieldCheck, Loader2, KeyRound, Mail } from 'lucide-react';
+import MyBookingPreferences from '@/components/booking/MyBookingPreferences';
+import BlackoutsManager from '@/components/booking/BlackoutsManager';
 
 export default function Profile() {
   const { user } = useAuth();
