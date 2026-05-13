@@ -136,7 +136,10 @@ export async function syncMediaToAssets(params: {
 }
 
 /**
- * Soft-delete asset rows for media keys that are no longer in the plan.
+ * Soft-delete asset rows for media keys that are no longer in ANY of the
+ * patient's plans. Previously this scoped only by the current plan's keys,
+ * which meant saving plan B nuked plan A's media. We now collect media keys
+ * across every plan_section for the patient before deciding what to drop.
  */
 export async function softDeleteRemovedMedia(
   currentMediaKeys: string[],
@@ -150,15 +153,34 @@ export async function softDeleteRemovedMedia(
     .eq('is_deleted', false)
     .like('related_id', 'media:%');
 
-  if (!existingAssets) return;
+  if (!existingAssets || existingAssets.length === 0) return;
 
-  const currentKeySet = new Set(currentMediaKeys.map(k => `media:${k}`));
-  const toDelete = existingAssets.filter(a => a.related_id && !currentKeySet.has(a.related_id));
+  // Pull every media_key currently referenced by any plan section for this patient.
+  const { data: plans } = await supabase
+    .from('treatment_plans')
+    .select('id')
+    .eq('patient_id', patientId);
+  const planIds = (plans ?? []).map((p) => p.id);
+
+  const liveKeys = new Set(currentMediaKeys);
+  if (planIds.length > 0) {
+    const { data: sections } = await supabase
+      .from('plan_sections')
+      .select('data_json')
+      .in('plan_id', planIds);
+    for (const s of sections ?? []) {
+      const k = (s as any)?.data_json?.media_key;
+      if (k && typeof k === 'string') liveKeys.add(k);
+    }
+  }
+
+  const liveRefs = new Set(Array.from(liveKeys).map((k) => `media:${k}`));
+  const toDelete = existingAssets.filter((a) => a.related_id && !liveRefs.has(a.related_id));
 
   if (toDelete.length > 0) {
     await supabase
       .from('assets')
       .update({ is_deleted: true })
-      .in('id', toDelete.map(a => a.id));
+      .in('id', toDelete.map((a) => a.id));
   }
 }
