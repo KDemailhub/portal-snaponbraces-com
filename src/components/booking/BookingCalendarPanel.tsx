@@ -94,23 +94,37 @@ export default function BookingCalendarPanel({ token, pin, prefill, onClose, hid
     if (!error) try { window.sessionStorage.setItem(pinKey, pinValue.trim()); } catch { /* noop */ }
   };
 
-  const groupedByDay = useMemo(() => {
+  const slotsByDay = useMemo(() => {
     const m = new Map<string, Slot[]>();
     (data?.slots || []).forEach(s => {
       const k = format(new Date(s.start), 'yyyy-MM-dd');
       if (!m.has(k)) m.set(k, []);
       m.get(k)!.push(s);
     });
-    const out: Array<[string, Slot[]]> = [];
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    for (let i = 0; i < 14; i++) {
-      const d = new Date(today.getTime() + i * 86_400_000);
-      const k = format(d, 'yyyy-MM-dd');
-      out.push([k, m.get(k) || []]);
-    }
-    return out;
+    return m;
   }, [data]);
+
+  const [selectedDay, setSelectedDay] = useState<Date | undefined>(undefined);
+
+  // Auto-pick first day with slots once loaded
+  useEffect(() => {
+    if (!selectedDay && data) {
+      const first = (data.slots || [])[0];
+      if (first) setSelectedDay(startOfDay(new Date(first.start)));
+    }
+  }, [data, selectedDay]);
+
+  const horizon = data?.settings.horizon_days ?? 21;
+  const minDate = startOfDay(new Date());
+  const maxDate = new Date(Date.now() + horizon * 86_400_000);
+
+  const isDayDisabled = (d: Date) => {
+    if (d < minDate || d > maxDate) return true;
+    const k = format(d, 'yyyy-MM-dd');
+    return !(slotsByDay.get(k)?.length);
+  };
+
+  const daySlots = selectedDay ? (slotsByDay.get(format(selectedDay, 'yyyy-MM-dd')) || []) : [];
 
   const submit = async () => {
     if (!picked) return;
