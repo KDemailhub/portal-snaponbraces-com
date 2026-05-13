@@ -26,6 +26,7 @@ import ShareBookingLinkDialog from '@/components/booking/ShareBookingLinkDialog'
 import { Link2 } from 'lucide-react';
 import BookingRequestsPanel from '@/components/booking/BookingRequestsPanel';
 import BlackoutsManager from '@/components/booking/BlackoutsManager';
+import AppointmentChangeRequestsPanel from '@/components/appointments/AppointmentChangeRequestsPanel';
 
 interface Appointment {
   id: string;
