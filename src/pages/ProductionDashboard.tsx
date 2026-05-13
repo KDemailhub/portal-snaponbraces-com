@@ -153,6 +153,16 @@ export default function ProductionDashboard() {
   return (
     <div className="p-4 md:p-6 space-y-6 max-w-7xl mx-auto">
       <RoleDashboardOverview />
+      <Tabs value={tab} onValueChange={(v) => setTab(v as 'pipeline' | 'shipments')}>
+        <TabsList>
+          <TabsTrigger value="pipeline">Pipeline</TabsTrigger>
+          <TabsTrigger value="shipments">Shipments</TabsTrigger>
+        </TabsList>
+        <TabsContent value="shipments" className="mt-4">
+          <ShipmentsPanel />
+        </TabsContent>
+        <TabsContent value="pipeline" className="mt-4 space-y-6">
+
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold">Production Dashboard</h1>
