@@ -98,7 +98,7 @@ Deno.serve(async (req) => {
     cursor.setSeconds(0,0);
     cursor.setMinutes(Math.ceil(cursor.getMinutes() / slot_minutes) * slot_minutes);
 
-    while (cursor < endTs && slots.length < 200) {
+    while (cursor < endTs && slots.length < 500) {
       const dow = ((cursor.getDay() + 6) % 7) + 1; // Mon=1..Sun=7
       const minOfDay = cursor.getHours() * 60 + cursor.getMinutes();
       if (weekdays.includes(dow) && minOfDay >= day_start && (minOfDay + slot_minutes) <= day_end) {
