@@ -87,6 +87,7 @@ export default function PatientPortalPublic() {
   });
   const [installPrompt, setInstallPrompt] = useState<any>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [bookingSheet, setBookingSheet] = useState<{ token: string } | null>(null);
   const isIOS = typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent);
   const isStandalone = typeof window !== 'undefined' &&
     (window.matchMedia('(display-mode: standalone)').matches || (window.navigator as any).standalone === true);
