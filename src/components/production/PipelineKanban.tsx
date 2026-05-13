@@ -19,7 +19,7 @@ import { logAction } from '@/lib/audit';
 import { sendNotification } from '@/lib/notifications';
 import StageTransitionDialog from '@/components/StageTransitionDialog';
 import ReAuthDialog, { requiresReAuth } from '@/components/ReAuthDialog';
-import ProductionJobCard, { getJobDisplayName as getCardName, type ProductionJobCardData } from '@/components/production/ProductionJobCard';
+import ProductionJobCard, { type ProductionJobCardData } from '@/components/production/ProductionJobCard';
 
 interface ProductionJob {
   id: string;
