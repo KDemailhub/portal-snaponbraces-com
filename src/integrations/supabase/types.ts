@@ -716,6 +716,7 @@ export type Database = {
           id: string
           provider_user_id: string
           reason: string | null
+          recurrence: Json | null
           starts_at: string
           updated_at: string
         }
@@ -726,6 +727,7 @@ export type Database = {
           id?: string
           provider_user_id: string
           reason?: string | null
+          recurrence?: Json | null
           starts_at: string
           updated_at?: string
         }
@@ -736,6 +738,7 @@ export type Database = {
           id?: string
           provider_user_id?: string
           reason?: string | null
+          recurrence?: Json | null
           starts_at?: string
           updated_at?: string
         }
@@ -3422,6 +3425,48 @@ export type Database = {
           email?: string | null
           password_hint?: string | null
           user_id?: string
+        }
+        Relationships: []
+      }
+      provider_booking_settings: {
+        Row: {
+          day_end_minute: number
+          day_start_minute: number
+          default_appt_duration: number
+          default_appt_type: string
+          horizon_days: number
+          lead_time_minutes: number
+          slot_minutes: number
+          updated_at: string
+          updated_by: string | null
+          user_id: string
+          weekdays: number[]
+        }
+        Insert: {
+          day_end_minute?: number
+          day_start_minute?: number
+          default_appt_duration?: number
+          default_appt_type?: string
+          horizon_days?: number
+          lead_time_minutes?: number
+          slot_minutes?: number
+          updated_at?: string
+          updated_by?: string | null
+          user_id: string
+          weekdays?: number[]
+        }
+        Update: {
+          day_end_minute?: number
+          day_start_minute?: number
+          default_appt_duration?: number
+          default_appt_type?: string
+          horizon_days?: number
+          lead_time_minutes?: number
+          slot_minutes?: number
+          updated_at?: string
+          updated_by?: string | null
+          user_id?: string
+          weekdays?: number[]
         }
         Relationships: []
       }
