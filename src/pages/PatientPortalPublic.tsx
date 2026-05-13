@@ -488,7 +488,7 @@ export default function PatientPortalPublic() {
                           );
                           return;
                         }
-                        window.location.assign(`/b/${obj.token}`);
+                        setBookingSheet({ token: obj.token });
                       } finally {
                         setSubmitting(false);
                       }
