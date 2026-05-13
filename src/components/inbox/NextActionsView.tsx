@@ -26,11 +26,12 @@ const SOURCE_META: Record<InboxSource, { label: string; icon: typeof InboxIcon; 
 
 const FALLBACK_META = { label: 'Item', icon: InboxIcon, tint: 'text-muted-foreground' } as const;
 
-const SEVERITY_TINT: Record<InboxItem['severity'], string> = {
+const SEVERITY_TINT: Record<string, string> = {
   critical: 'border-l-destructive bg-destructive/5',
   warning:  'border-l-warning bg-warning/5',
   info:     'border-l-muted-foreground/40',
 };
+const DEFAULT_SEVERITY = 'border-l-muted-foreground/40';
 
 function fmtDue(due_at: string | null) {
   if (!due_at) return null;
@@ -109,12 +110,12 @@ export default function NextActionsView() {
       ) : (
         <div className="space-y-2">
           {items.map((item) => {
-            const meta = SOURCE_META[item.source];
+            const meta = SOURCE_META[item.source] ?? FALLBACK_META;
             const Icon = meta.icon;
             return (
               <Card
                 key={`${item.source}-${item.ref_id}`}
-                className={`border-l-4 ${SEVERITY_TINT[item.severity]} hover:shadow-sm transition cursor-pointer`}
+                className={`border-l-4 ${SEVERITY_TINT[item.severity] ?? DEFAULT_SEVERITY} hover:shadow-sm transition cursor-pointer`}
                 onClick={() => navigate(item.link)}
                 role="button"
                 tabIndex={0}
