@@ -455,7 +455,7 @@ export default function PatientPortalPublic() {
           ) : (
             <div className="space-y-2 pt-1 border-t pt-3">
               <p className="text-xs font-medium text-muted-foreground">{t.request}</p>
-              {(data as any)?.allow_self_booking ? (
+              {(data as any)?.allow_self_booking && (
                 <>
                   <Button
                     variant="default"
@@ -471,16 +471,15 @@ export default function PatientPortalPublic() {
                           { body: { token, pin: cachedPin() || null } },
                         );
                         const obj = res as any;
-                        if (e || !obj?.token) {
-                          const ok = await submitAction(
-                            'appointment_request',
-                            { requested_at: new Date().toISOString(), preferred_date: null, note: null },
-                            'Request sent — your clinic will confirm shortly.',
+                        if (e || obj?.error || !obj?.token) {
+                          toast.error(
+                            obj?.error === 'self_booking_disabled'
+                              ? 'Self-booking is not enabled for this link.'
+                              : 'Could not open available slots. Please try again.',
                           );
-                          if (ok) setApptSent(true);
-                        } else {
-                          window.location.href = `/b/${obj.token}`;
+                          return;
                         }
+                        window.location.assign(`/b/${obj.token}`);
                       } finally {
                         setSubmitting(false);
                       }
@@ -490,32 +489,29 @@ export default function PatientPortalPublic() {
                   </Button>
                   <p className="text-[11px] text-muted-foreground">Pick from your clinic's available slots — instant.</p>
                 </>
-              ) : (
-                <>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={submitting}
-                    className="gap-1"
-                    onClick={async () => {
-                      setSubmitting(true);
-                      try {
-                        const ok = await submitAction(
-                          'appointment_request',
-                          { requested_at: new Date().toISOString(), preferred_date: null, note: null },
-                          'Request sent — your clinic will confirm shortly.',
-                        );
-                        if (ok) setApptSent(true);
-                      } finally {
-                        setSubmitting(false);
-                      }
-                    }}
-                  >
-                    <CalendarClock className="h-4 w-4" /> {t.request}
-                  </Button>
-                  <p className="text-[11px] text-muted-foreground">Your clinic will confirm a time and message you back.</p>
-                </>
               )}
+              <Button
+                variant={(data as any)?.allow_self_booking ? 'outline' : 'default'}
+                size="sm"
+                disabled={submitting}
+                className="gap-1"
+                onClick={async () => {
+                  setSubmitting(true);
+                  try {
+                    const ok = await submitAction(
+                      'appointment_request',
+                      { requested_at: new Date().toISOString(), preferred_date: null, note: null },
+                      'Request sent — your clinic will confirm shortly.',
+                    );
+                    if (ok) setApptSent(true);
+                  } finally {
+                    setSubmitting(false);
+                  }
+                }}
+              >
+                <CalendarClock className="h-4 w-4" /> {t.request}
+              </Button>
+              <p className="text-[11px] text-muted-foreground">Your clinic will confirm a time and message you back.</p>
             </div>
           )}
         </Card>
