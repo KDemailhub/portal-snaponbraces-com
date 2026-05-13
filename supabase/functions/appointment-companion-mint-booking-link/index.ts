@@ -98,7 +98,7 @@ Deno.serve(async (req) => {
         token_prefix,
         expires_at,
         max_uses,
-        created_by: null,
+        created_by: provider_user_id,
       })
       .select('id, expires_at, max_uses, scope')
       .single();
