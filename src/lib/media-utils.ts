@@ -156,10 +156,14 @@ export async function softDeleteRemovedMedia(
   if (!existingAssets || existingAssets.length === 0) return;
 
   // Pull every media_key currently referenced by any plan section for this patient.
-  const { data: plans } = await supabase
-    .from('treatment_plans')
+  const { data: phases } = await supabase
+    .from('phases')
     .select('id')
     .eq('patient_id', patientId);
+  const phaseIds = (phases ?? []).map((p) => p.id);
+  const { data: plans } = phaseIds.length
+    ? await supabase.from('treatment_plans').select('id').in('phase_id', phaseIds)
+    : { data: [] as { id: string }[] };
   const planIds = (plans ?? []).map((p) => p.id);
 
   const liveKeys = new Set(currentMediaKeys);
