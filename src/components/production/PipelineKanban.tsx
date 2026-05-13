@@ -52,11 +52,6 @@ const ALL_PIPELINE_STAGES = [
   { key: 'ready_dispatch', label: 'Ready', color: 'bg-green-50 dark:bg-green-900/20', group: 'post' },
 ];
 
-const PRIORITY_COLORS: Record<string, string> = {
-  normal: 'border-l-muted',
-  rush: 'border-l-orange-500',
-  urgent: 'border-l-destructive',
-};
 
 interface Props {
   filterPriority?: string;
