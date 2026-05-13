@@ -20,8 +20,8 @@ export default function ModuleHealthStrip() {
   const { data: p } = useViewProjection(role);
   if (!p) return null;
 
-  const pills: Pill[] = [
-    { label: 'Inbox', count: p.inbox_items ?? 0, to: '/inbox', visible: true, tone: (p.inbox_items ?? 0) > 0 ? 'warn' : 'default' },
+  const pills: Pill[] = ([
+    { label: 'Inbox', count: p.inbox_items ?? 0, to: '/inbox', visible: true, tone: ((p.inbox_items ?? 0) > 0 ? 'warn' : 'default') as Pill['tone'] },
     { label: 'Today', count: p.upcoming_appointments_24h ?? 0, to: '/appointments', visible: p.upcoming_appointments_24h != null },
     { label: 'Findings', count: p.pending_findings ?? 0, to: '/clinical-notes', visible: p.pending_findings != null, tone: (p.pending_findings ?? 0) > 0 ? 'warn' : 'default' },
     { label: 'Consents', count: p.pending_consents ?? 0, to: '/consent-forms', visible: p.pending_consents != null },
@@ -32,7 +32,7 @@ export default function ModuleHealthStrip() {
     { label: 'Overdue inv.', count: p.overdue_invoices ?? 0, to: '/billing?filter=overdue', visible: p.overdue_invoices != null, tone: (p.overdue_invoices ?? 0) > 0 ? 'bad' : 'default' },
     { label: 'Drafts', count: p.drafts ?? 0, to: '/billing?filter=draft', visible: p.drafts != null },
     { label: 'Alerts', count: p.open_alerts ?? 0, to: '/inbox?view=actions', visible: (p.open_alerts ?? 0) > 0, tone: 'warn' },
-  ].filter((x) => x.visible);
+  ] as Pill[]).filter((x) => x.visible);
 
   if (pills.length === 0) return null;
 
