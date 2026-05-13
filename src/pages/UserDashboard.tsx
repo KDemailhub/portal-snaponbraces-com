@@ -18,6 +18,7 @@ import SnaponLogo from '@/components/SnaponLogo';
 import ThemeToggle from '@/components/ThemeToggle';
 import StatusMarker from '@/components/StatusMarker';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import RoleDashboardOverview from '@/components/dashboard/RoleDashboardOverview';
 
 interface PatientRow {
   id: string;
