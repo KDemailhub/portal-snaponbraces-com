@@ -263,17 +263,22 @@ export default function PatientPortalPublic() {
   return (
     <main className="min-h-screen bg-background pt-safe pb-safe">
       <div className="max-w-lg mx-auto px-4 py-6 space-y-5">
-        <header className="text-center space-y-3">
+        <header className="space-y-3">
           <div className="flex justify-between items-center gap-2">
-            {!isStandalone && installPrompt ? (
-              <Button size="sm" variant="outline" className="gap-1" onClick={() => installPrompt.prompt()}><Download className="h-4 w-4" />{t.install}</Button>
-            ) : !isStandalone && isIOS ? (
-              <Button asChild size="sm" variant="outline" className="gap-1"><a href="/install"><Download className="h-4 w-4" />{t.install}</a></Button>
-            ) : <span />}
-            <Button size="sm" variant="ghost" className="gap-1" onClick={() => setLang(lang === 'en' ? 'hi' : lang === 'hi' ? 'gu' : 'en')}><Languages className="h-4 w-4" />{lang.toUpperCase()}</Button>
+            <SnaponLogo size={28} />
+            <div className="flex items-center gap-1">
+              {!isStandalone && installPrompt ? (
+                <Button size="sm" variant="outline" className="gap-1" onClick={() => installPrompt.prompt()}><Download className="h-4 w-4" />{t.install}</Button>
+              ) : !isStandalone && isIOS ? (
+                <Button asChild size="sm" variant="outline" className="gap-1"><a href="/install"><Download className="h-4 w-4" />{t.install}</a></Button>
+              ) : null}
+              <Button size="sm" variant="ghost" className="gap-1" onClick={() => setLang(lang === 'en' ? 'hi' : lang === 'hi' ? 'gu' : 'en')}><Languages className="h-4 w-4" />{lang.toUpperCase()}</Button>
+            </div>
           </div>
-          <p className="text-sm text-muted-foreground">{t.welcome}</p>
-          <h1 className="text-2xl font-bold">{data.patient.name}</h1>
+          <div className="text-center">
+            <p className="text-sm text-muted-foreground">{t.welcome}</p>
+            <h1 className="text-2xl font-bold">{data.patient.name}</h1>
+          </div>
         </header>
 
         {phase && (
