@@ -19,7 +19,9 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Loader2, KeyRound, CheckCircle2, AlertCircle, Calendar as CalIcon } from 'lucide-react';
-import { format } from 'date-fns';
+import { format, isSameDay, startOfDay } from 'date-fns';
+import { Calendar } from '@/components/ui/calendar';
+import { cn } from '@/lib/utils';
 
 interface Slot { start: string; end: string }
 interface Loaded {
@@ -27,7 +29,7 @@ interface Loaded {
   scope: string;
   patient_id: string | null;
   purpose: string | null;
-  settings: { slot_minutes: number; day_start: number; day_end: number };
+  settings: { slot_minutes: number; day_start: number; day_end: number; weekdays?: number[]; horizon_days?: number };
   slots: Slot[];
 }
 
