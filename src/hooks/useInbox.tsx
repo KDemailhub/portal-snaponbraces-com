@@ -13,7 +13,9 @@ export type InboxSource =
   | 'task'
   | 'agent_alert'
   | 'overdue_invoice'
-  | 'overdue_aligner';
+  | 'overdue_aligner'
+  | 'appointment_change_request'
+  | 'booking_request';
 
 export interface InboxItem {
   source: InboxSource;

@@ -5,7 +5,7 @@
  */
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, Clock, Inbox as InboxIcon, Bot, Receipt, CheckCircle2, Smile, Filter } from 'lucide-react';
+import { AlertTriangle, Clock, Inbox as InboxIcon, Bot, Receipt, CheckCircle2, Smile, Filter, CalendarClock, CalendarPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -15,12 +15,16 @@ import { useInbox, type InboxItem, type InboxSource } from '@/hooks/useInbox';
 import { formatProjectDateTime } from '@/lib/format';
 
 const SOURCE_META: Record<InboxSource, { label: string; icon: typeof InboxIcon; tint: string }> = {
-  journey_step:    { label: 'Journey',  icon: CheckCircle2, tint: 'text-primary' },
-  task:            { label: 'Task',     icon: InboxIcon,    tint: 'text-foreground' },
-  agent_alert:     { label: 'Agent',    icon: Bot,          tint: 'text-accent-foreground' },
-  overdue_invoice: { label: 'Invoice',  icon: Receipt,      tint: 'text-destructive' },
-  overdue_aligner: { label: 'Aligner',  icon: Clock,        tint: 'text-warning' },
+  journey_step:               { label: 'Journey',     icon: CheckCircle2,  tint: 'text-primary' },
+  task:                       { label: 'Task',        icon: InboxIcon,     tint: 'text-foreground' },
+  agent_alert:                { label: 'Agent',       icon: Bot,           tint: 'text-accent-foreground' },
+  overdue_invoice:            { label: 'Invoice',     icon: Receipt,       tint: 'text-destructive' },
+  overdue_aligner:            { label: 'Aligner',     icon: Clock,         tint: 'text-warning' },
+  appointment_change_request: { label: 'Appt change', icon: CalendarClock, tint: 'text-warning' },
+  booking_request:            { label: 'Booking',     icon: CalendarPlus,  tint: 'text-primary' },
 };
+
+const FALLBACK_META = { label: 'Item', icon: InboxIcon, tint: 'text-muted-foreground' } as const;
 
 const SEVERITY_TINT: Record<InboxItem['severity'], string> = {
   critical: 'border-l-destructive bg-destructive/5',
