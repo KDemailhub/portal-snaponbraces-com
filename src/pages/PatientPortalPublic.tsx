@@ -10,6 +10,9 @@ import { Calendar, Clock, MapPin, Camera, MessageSquare, Loader2, CheckCircle2, 
 import { differenceInCalendarDays, format } from 'date-fns';
 import { toast } from 'sonner';
 import RequestAppointmentChangeDialog from '@/components/appointments/RequestAppointmentChangeDialog';
+import SnaponLogo from '@/components/SnaponLogo';
+import BookingCalendarPanel from '@/components/booking/BookingCalendarPanel';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 
 interface AlignerStage {
   aligner_number: number;
