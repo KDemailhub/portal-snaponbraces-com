@@ -438,15 +438,15 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
     return (
       <>
         <Drawer open={open} onOpenChange={onOpenChange}>
-          <DrawerContent className="max-h-[92vh]">
-            <DrawerHeader className="text-left">
+          <DrawerContent className="max-h-[95dvh] flex flex-col">
+            <DrawerHeader className="text-left shrink-0">
               <DrawerTitle>{isSnap ? 'Snap Capture' : 'Quick Capture'}</DrawerTitle>
               <DrawerDescription className="text-[11px]">
                 {isSnap ? 'Voice, photos, X-rays, referrals — saved to inbox for AI review.' : 'Jot a quick note, photo or chart — attach later.'}
               </DrawerDescription>
             </DrawerHeader>
-            <ScrollArea className="px-3 pb-3 max-h-[68vh]">{Body}</ScrollArea>
-            <div className="px-3 pb-4">{Footer}</div>
+            <div className="flex-1 min-h-0 overflow-y-auto px-3 pb-3 overscroll-contain">{Body}</div>
+            <div className="px-3 pt-2 pb-[max(env(safe-area-inset-bottom),1rem)] border-t bg-background shrink-0">{Footer}</div>
           </DrawerContent>
         </Drawer>
         {adHocPayload && (
