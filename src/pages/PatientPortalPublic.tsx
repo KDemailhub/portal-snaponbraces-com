@@ -43,6 +43,14 @@ interface PortalAppt {
   location: string | null;
   status: string;
   has_pending_change?: boolean;
+  pending_change?: {
+    id: string;
+    request_type: 'reschedule' | 'cancel';
+    status: 'pending' | 'counter_proposed';
+    proposed_start: string | null;
+    counter_start: string | null;
+    decision_note: string | null;
+  } | null;
 }
 interface PortalData {
   patient: { id: string; name: string };
