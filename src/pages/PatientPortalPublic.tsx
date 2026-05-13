@@ -157,7 +157,6 @@ export default function PatientPortalPublic() {
     const ch = supabase
       .channel(`portal:${patientId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'appointments', filter: `patient_id=eq.${patientId}` }, () => { reloadPortal(); })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'booking_requests', filter: `patient_id=eq.${patientId}` }, () => { reloadPortal(); })
       .subscribe();
     return () => { supabase.removeChannel(ch); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
