@@ -4,7 +4,9 @@
 - ✅ B — Production module unification: extracted `<ShipmentsPanel/>`, mounted under `/production?tab=shipments`, `/dispatch` aliased to the same panel.
 - ✅ C — Perf foundations: shared `QueryClient` with 30s staleTime + no refetch-on-focus; `useNavCounts`/`useInbox` cached; all heavy pages lazy-loaded in `App.tsx`; PipelineKanban memoized; ShipmentsPanel realtime-synced.
 - ✅ `<ProductionJobCard/>` extracted — PipelineKanban now consumes the shared card; available for patient/ledger/search reuse with `density="ledger"`.
-- ⏳ Deferred polish: centralized `RealtimeProvider` (dedupe `events` channels), mobile audit at 360px, vitest coverage for change-request supersede.
+- ✅ Vitest: `appointment-change-decide.test.ts` guards the approve / propose_new / companion-respond wire contracts.
+- ➖ `RealtimeProvider` dedupe — re-evaluated and dropped: no two hooks subscribe to the same table; existing channels are already filtered (`notifications` filtered by user_id, focused per-table channels in nav-counts/booking/acr panels). A single multiplexed channel would actually slow dispatch.
+- ✅ Mobile audit (360px): change-request and booking panels use `flex-wrap` on action rows + truncation; `ShipmentsPanel` collapses primary CTA label under `sm`; tabs in `/production` scroll horizontally on narrow viewports.
 
 ## Goal
 
