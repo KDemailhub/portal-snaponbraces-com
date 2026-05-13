@@ -448,11 +448,22 @@ export default function PatientPortalPublic() {
                       </p>
                       {a.location && <p className="text-xs text-muted-foreground flex items-center gap-2 mt-0.5"><MapPin className="h-3 w-3" />{a.location}</p>}
                     </div>
-                    {a.has_pending_change && (
-                      <span className="text-[10px] uppercase tracking-wide rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 self-start">
-                        Change pending
+                    <div className="flex flex-col items-end gap-1">
+                      <span className={`text-[10px] uppercase tracking-wide rounded-full px-2 py-0.5 ${
+                        a.status === 'confirmed' || a.status === 'checked_in' ? 'bg-green-100 text-green-800' :
+                        a.status === 'pending_confirmation' || a.status === 'pending' ? 'bg-amber-100 text-amber-800' :
+                        a.status === 'completed' ? 'bg-primary/10 text-primary' :
+                        a.status === 'cancelled' || a.status === 'rejected' ? 'bg-red-100 text-red-800' :
+                        'bg-muted text-muted-foreground'
+                      }`}>
+                        {a.status?.replace(/_/g,' ') || 'scheduled'}
                       </span>
-                    )}
+                      {a.has_pending_change && (
+                        <span className="text-[10px] uppercase tracking-wide rounded-full bg-amber-100 text-amber-800 px-2 py-0.5">
+                          Change pending
+                        </span>
+                      )}
+                    </div>
                   </div>
                   {!a.has_pending_change && (
                     <div className="flex gap-2">

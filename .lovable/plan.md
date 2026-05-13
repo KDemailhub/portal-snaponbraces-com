@@ -1,75 +1,107 @@
-# Cross-cutting fixes + audit pass
+## Goal
 
-## 1. Quick Capture Inbox crash (root cause confirmed)
+Close the loop on the patient companion booking flow: provider sees pending requests + notification → confirms → patient companion view updates instantly. Add provider-facing controls for working hours, slot defaults, and blackouts. Wire RBAC end-to-end.
 
-`/inbox` crashes with `Cannot read properties of undefined (reading 'icon')`. The `get_my_inbox` RPC returns sources `appointment_change_request`, `booking_request` (added in the latest migration) but `NextActionsView.tsx` only knows the original 5 (`journey_step`, `task`, `agent_alert`, `overdue_invoice`, `overdue_aligner`). When `SOURCE_META[item.source]` is `undefined`, `.icon` throws and the route boundary swallows the page.
+## What's already in place (keep)
 
-**Fix**
-- Extend `InboxSource` union in `src/hooks/useInbox.tsx` to include `appointment_change_request`, `booking_request` (and any other sources the RPC currently emits — verified via `pg_get_functiondef`).
-- Add matching entries to `SOURCE_META` in `NextActionsView.tsx` (icons: `CalendarClock`, `CalendarPlus`).
-- Defensive fallback: if `meta` is undefined, use a generic `{ label: source, icon: InboxIcon, tint: 'text-muted-foreground' }` so future RPC additions can't blank the page again.
+- `booking_requests`, `booking_links`, `availability_blocks`, `booking_link_settings` tables with RLS.
+- `emit_booking_request_event` trigger fires `booking_request.received` / `.approved` / `.rejected`.
+- `get_my_inbox` already returns `booking_request` rows for admin/coordinator/customer_agent and the link's provider.
+- `BookingCalendarPanel` slot picker + recently added realtime `appointments` subscription on the patient companion view.
+- Permission seeds: `booking_link.create/view/revoke/decide/administer`, `appointments.block_hard`, `appointments.note_self`.
 
-## 2. Anisa Omary aligner-plan attachments not visible
+## Gaps to fix
 
-Investigate why assets attached during plan creation don't render on the project. Likely candidates:
-- Assets stored under the wrong `patient_id` / scope (plan vs patient)
-- RLS read filter on `assets` requiring a row that the viewer's role can't see
-- `plan_attachments` join missing or filtering by deleted/archived
+### 1. Notification when a patient books from companion link
+Today `booking_request.received` is emitted to `events`, but no notification row is created for the provider/coordinator queue. The bell stays empty.
 
-**Fix path**
-- Read DB rows for that patient (assets, plan_attachments, treatment_plans) to confirm where the upload landed.
-- Patch the surface (`PlanEditor` / `PatientDetail` Assets tab) or the RLS, whichever is wrong. No schema redesign.
+**Fix:** add a small notifier (DB trigger calling `notify_users(...)` or a row in `notifications`) that, on `booking_requests` INSERT:
+- Notifies `link.provider_user_id` + everyone with role `coordinator` / `customer_agent` of the company.
+- Title: "New booking request · {requester_name}", deep link `/appointments?tab=requests&request_id=...`.
+- Severity `info`, channel `in_app`.
 
-## 3. Sidebar "Messages" should only contain conversations
+### 2. Provider/coordinator UI to confirm or reject
+Add a **"Booking Requests" tab + side panel** on `AppointmentCalendar` (and a small KPI tile already wired in `RoleDashboardOverview`).
 
-Today the Messages view mixes event-trigger notifications into the conversation list. Notifications already have their own bell + `/notifications` page.
+- Table of pending `booking_requests` for: links the user provides for, links they created, or any if admin/coordinator/customer_agent (matches existing RLS).
+- Each row: requester, requested slot, notes, link patient (if patient_companion), conflict warning if slot collides with existing appointment / blackout.
+- Actions: **Approve** → calls existing `booking-request-decide` edge function (already inserts the appointment with `status='pending_confirmation'`). **Reject** with reason. **Reschedule**: opens the existing appointment editor pre-filled.
+- Realtime subscription on `booking_requests` so the tab badge and list refresh live.
+- Patient-link rows that have no `patient_id` open an inline "Pick / create patient" picker before approve (the edge function already requires `patient_id`).
 
-**Fix**
-- In `src/pages/Messages.tsx`, restrict the feed to: Communication Hub threads, plan/case remarks, and direct messages (the existing `comms` source already supports this — drop any rows synthesised from `notifications` / `domain_events`).
-- Sidebar: keep `/messages` and `/notifications` as the two distinct entries (already split). Verify badge counts: `messagesUnread` must exclude notification rows; `notificationsUnread` is bell-only.
-- Add an empty-state hint linking to Notifications when the user has zero conversations but unread alerts.
+### 3. Companion view updates after staff confirm
+Already wired (realtime on `appointments` filtered by `patient_id`). We will additionally:
+- Show the **status pill** (Pending / Confirmed / Checked-in / Completed) on the next-appointment card.
+- Show a small toast "Your appointment was confirmed" when realtime delivers a status change to `confirmed`.
+- Add a "Reschedule / Cancel" link that opens `RequestAppointmentChangeDialog` (already exists) so the patient can act after confirmation.
 
-## 4. Companion link ↔ confirmed appointment sync
+### 4. Companion calendar — let patient pick any month / any day
+`BookingCalendarPanel` currently shows a fixed 14-day strip.
 
-Today: patient self-books from companion → request lands in queue → user confirms inside app → appointment row created, **but** the companion view still shows "request pending" or stale data.
+- Replace the strip with a **month grid** using `Calendar` (`react-day-picker`) at the top, plus a slot list for the selected day.
+- "← / →" arrows to walk months up to `horizon_days` (from `booking_link_settings`).
+- Days outside provider weekdays / fully booked / blocked are disabled.
+- Mobile: bottom-sheet layout already in place; calendar collapses into a date pill + horizontal time-slot scroller.
+- Resolver edge function (`booking-link-resolve`) already returns `slots[]` for the provider; extend it to accept a `from`/`to` window so we can fetch one month at a time on demand instead of the default 21 days.
 
-**Fix**
-- `appointment-companion-request` decide flow: on confirm, ensure the new `appointments` row carries `patient_id` + `source='companion_request'` and the originating `booking_request` is marked `decided`.
-- `PatientPortalPublic.tsx` "Next appointment" tile should query `appointments` (not just open requests) for the patient's upcoming confirmed slot, ordered by date asc. Realtime: subscribe to `appointments` filtered by `patient_id` so the portal updates instantly when staff confirm.
-- Same realtime hook for the companion's "My requests" list so a confirmed/declined request flips state without refresh.
+### 5. Working hours + defaults — provider-level overrides
+Today `booking_link_settings` is one global row. Make it per-provider:
 
-## 5. Quick Capture mobile UX
+- New table `provider_booking_settings(user_id pk, slot_minutes, day_start_minute, day_end_minute, lead_time_minutes, horizon_days, weekdays int[], default_appt_type, updated_at, updated_by)`.
+- `booking-link-resolve` reads provider override, falling back to the global singleton.
+- New page section under **Settings → My booking preferences** (any user with `appointments.note_self`).
+- Admin-only **Settings → Booking defaults** edits the global `booking_link_settings` (`booking_link.administer`).
+- Fields: weekdays (multi-toggle Mon–Sun), day start / end (time pickers), slot duration (15/20/30/45/60), lead time, booking horizon, default appointment type + duration when creating from a request.
 
-`QuickCaptureSheet` on a phone clips intent chips and the patient picker because of fixed widths and the bottom-sheet height.
+### 6. Block non-available slots (one-off and recurring)
+Use existing `availability_blocks` (provider-scoped, RLS already self-write).
 
-**Fix**
-- Make the intent grid wrap (`grid grid-cols-2 sm:grid-cols-4 gap-2`) and let the sheet body scroll (`max-h-[85vh] overflow-y-auto`).
-- Patient picker, label chips, attachments row: `flex-wrap`, `min-w-0`, truncation classes.
-- Save bar pinned to the bottom of the sheet on mobile so it stays reachable.
+- New "Blackouts" panel inside **My booking preferences** and on `AppointmentCalendar` ("Block time" button visible only with `appointments.block_hard` — admin/doctor seeded).
+- Form: start / end datetime, optional reason ("Lunch", "Surgery", "Leave"), optional weekly recurrence (`rrule` text field, parser later — store first occurrence + a `recurrence` json now).
+- Calendar grid renders blocks as striped overlays; resolver already excludes them.
+- Bulk delete + edit; audit via existing `logAction`.
 
-## 6. Full-app wiring QA pass
+### 7. RBAC wiring summary
 
-Lightweight, read-only sweep across modules — fix only what's clearly broken, do not refactor.
+| Capability | Role(s) | Source |
+|---|---|---|
+| Create booking link | admin, coordinator, customer_agent, doctor | `booking_link.create` (seeded) |
+| Decide request (approve/reject) | admin, coordinator, customer_agent, provider self | `booking_link.decide` + edge fn check |
+| Edit own working hours / blackouts | doctor, admin, any user with `appointments.block_hard` | `provider_booking_settings.user_id = auth.uid()` |
+| Edit global booking defaults | admin only | `booking_link.administer` |
+| See pending requests in inbox | admin, coordinator, customer_agent, link provider/creator | already in `get_my_inbox` |
+| Patient companion view | token-gated, no auth | unchanged |
 
-Targets:
-- **Routes & lazy bundles**: smoke-load every top-level route, watch console + RouteErrorBoundary.
-- **RelationalChip / PreviewDrawer**: verify each entity kind resolves (patient, plan, job, invoice, receipt, expense, appointment, asset, journey).
-- **`useNavCounts` / `useInbox` / `dashboard_counts`**: confirm none reference renamed columns; reconcile with the new RPC sources.
-- **Realtime channels**: ensure no double-subscribe warnings after dashboards mount (saw recent fix in `useQuickCaptures`).
-- **`safeNum` adoption**: re-grep `\.toFixed\(` outside `lib/money.ts` and patch any survivors.
-- **Edge functions** touched recently (`appointment-companion-*`, `booking-link-*`, `booking-request-*`): curl-test happy path + auth/PIN failure path.
+### 8. Wiring + safety pass
 
-Deliverable: a short post-fix note listing each surface checked + result (pass / patched / deferred). No schema changes beyond extending `get_my_inbox`'s consumers.
+- Add `booking_request` notifications to `useNotifications` so the bell renders them.
+- Confirm `Messages` page still excludes booking events (it uses event-type filter — verify after notifier change).
+- Add a tab badge on `AppointmentCalendar` showing pending request count (subscribed realtime).
+- Add a `RoleDashboardOverview` quick-action "Review booking requests" gated on `booking_link.decide`.
+- Performance: paginate request list (50/page); index already covers `(status, created_at desc)`.
+- Ensure `appointment-companion-mint-booking-link` continues to set `scope='patient_companion'` and `patient_id` so the companion realtime + auto-link works.
 
-## Out of scope
-- New modules, new RBAC roles, dashboard re-design.
-- Migrating Messages onto a different backend table.
-- Reworking the booking-request data model.
+## Technical changes
 
-## Technical sequencing
-1. Hotfix Inbox (NextActionsView + useInbox) — unblocks the route the user is staring at.
-2. Companion realtime + appointment query swap.
-3. Messages filter cleanup.
-4. Mobile QuickCaptureSheet polish.
-5. Anisa Omary asset investigation → targeted fix.
-6. QA sweep + report.
+### Migrations
+1. `provider_booking_settings` table + RLS (self read/write, admin all).
+2. Trigger `notify_booking_request_received` → inserts notification rows for provider + coordinators + customer agents.
+3. Optional: add `recurrence jsonb` to `availability_blocks`.
+
+### Edge functions
+- Update `booking-link-resolve`: accept `from`/`to`; merge `provider_booking_settings` over global.
+- Update `booking-request-decide`: emit notification to requester email/SMS hook (reuse existing transactional email path) on approve.
+
+### Frontend
+- `src/pages/AppointmentCalendar.tsx`: add "Requests" tab + "Block time" button + blackout overlay.
+- `src/components/booking/BookingRequestsPanel.tsx` (new): list, approve/reject/reschedule with patient picker.
+- `src/components/booking/BookingCalendarPanel.tsx`: month-grid picker, mobile time-slot scroller, status toast.
+- `src/pages/Settings.tsx`: new "Booking" section with `MyBookingPreferences` (provider) and `GlobalBookingDefaults` (admin).
+- `src/components/booking/BlackoutsManager.tsx` (new): list/create/delete `availability_blocks`.
+- `src/hooks/useNotifications.tsx`: render `booking_request` notifications with `/appointments?tab=requests` deep link.
+- `src/pages/PatientPortalPublic.tsx`: status pill + confirm toast + reschedule entrypoint.
+
+## Out of scope (call out, do later)
+- SMS confirmations to patients (needs Twilio/SES wiring).
+- Full RRULE parser for recurring blackouts (we store JSON now, parse in a follow-up).
+- Per-room / per-chair booking (only per-provider for now).

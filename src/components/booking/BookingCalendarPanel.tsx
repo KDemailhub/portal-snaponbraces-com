@@ -19,7 +19,9 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Loader2, KeyRound, CheckCircle2, AlertCircle, Calendar as CalIcon } from 'lucide-react';
-import { format } from 'date-fns';
+import { format, isSameDay, startOfDay } from 'date-fns';
+import { Calendar } from '@/components/ui/calendar';
+import { cn } from '@/lib/utils';
 
 interface Slot { start: string; end: string }
 interface Loaded {
@@ -27,7 +29,7 @@ interface Loaded {
   scope: string;
   patient_id: string | null;
   purpose: string | null;
-  settings: { slot_minutes: number; day_start: number; day_end: number };
+  settings: { slot_minutes: number; day_start: number; day_end: number; weekdays?: number[]; horizon_days?: number };
   slots: Slot[];
 }
 
@@ -92,23 +94,37 @@ export default function BookingCalendarPanel({ token, pin, prefill, onClose, hid
     if (!error) try { window.sessionStorage.setItem(pinKey, pinValue.trim()); } catch { /* noop */ }
   };
 
-  const groupedByDay = useMemo(() => {
+  const slotsByDay = useMemo(() => {
     const m = new Map<string, Slot[]>();
     (data?.slots || []).forEach(s => {
       const k = format(new Date(s.start), 'yyyy-MM-dd');
       if (!m.has(k)) m.set(k, []);
       m.get(k)!.push(s);
     });
-    const out: Array<[string, Slot[]]> = [];
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    for (let i = 0; i < 14; i++) {
-      const d = new Date(today.getTime() + i * 86_400_000);
-      const k = format(d, 'yyyy-MM-dd');
-      out.push([k, m.get(k) || []]);
-    }
-    return out;
+    return m;
   }, [data]);
+
+  const [selectedDay, setSelectedDay] = useState<Date | undefined>(undefined);
+
+  // Auto-pick first day with slots once loaded
+  useEffect(() => {
+    if (!selectedDay && data) {
+      const first = (data.slots || [])[0];
+      if (first) setSelectedDay(startOfDay(new Date(first.start)));
+    }
+  }, [data, selectedDay]);
+
+  const horizon = data?.settings.horizon_days ?? 21;
+  const minDate = startOfDay(new Date());
+  const maxDate = new Date(Date.now() + horizon * 86_400_000);
+
+  const isDayDisabled = (d: Date) => {
+    if (d < minDate || d > maxDate) return true;
+    const k = format(d, 'yyyy-MM-dd');
+    return !(slotsByDay.get(k)?.length);
+  };
+
+  const daySlots = selectedDay ? (slotsByDay.get(format(selectedDay, 'yyyy-MM-dd')) || []) : [];
 
   const submit = async () => {
     if (!picked) return;
@@ -195,37 +211,43 @@ export default function BookingCalendarPanel({ token, pin, prefill, onClose, hid
         </div>
       )}
 
-      {groupedByDay.every(([, s]) => s.length === 0) ? (
+      {(data?.slots || []).length === 0 ? (
         <p className="text-sm text-muted-foreground py-6 text-center">No open slots in the coming days.</p>
       ) : (
-        <div className="space-y-4 max-h-[50vh] overflow-y-auto pr-1">
-          {groupedByDay.map(([day, slots]) => (
-            <div key={day}>
-              <div className="flex items-center justify-between mb-1">
-                <p className="text-xs font-medium text-muted-foreground">
-                  {format(new Date(day), 'EEEE, d MMM')}
-                </p>
-                {slots.length === 0 && (
-                  <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Fully booked</span>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {slots.length === 0 ? (
-                  <Button size="sm" variant="outline" disabled className="h-7 text-xs opacity-50">Unavailable</Button>
-                ) : slots.map(s => {
+        <div className="grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-4">
+          <div className="flex justify-center sm:block">
+            <Calendar
+              mode="single"
+              selected={selectedDay}
+              onSelect={(d) => d && setSelectedDay(startOfDay(d))}
+              disabled={isDayDisabled}
+              fromDate={minDate}
+              toDate={maxDate}
+              className={cn('p-2 pointer-events-auto rounded-md border')}
+            />
+          </div>
+          <div className="space-y-2 min-w-0">
+            <p className="text-xs font-medium text-muted-foreground">
+              {selectedDay ? format(selectedDay, 'EEEE, d MMM yyyy') : 'Pick a date'}
+            </p>
+            {selectedDay && daySlots.length === 0 ? (
+              <p className="text-xs text-muted-foreground">No slots available this day.</p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5 max-h-[40vh] overflow-y-auto pr-1">
+                {daySlots.map(s => {
                   const isPicked = picked?.start === s.start;
                   return (
                     <Button key={s.start} size="sm"
                       variant={isPicked ? 'default' : 'outline'}
-                      className="h-7 text-xs"
+                      className="h-8 text-xs"
                       onClick={() => setPicked(s)}>
                       {format(new Date(s.start), 'HH:mm')}
                     </Button>
                   );
                 })}
               </div>
-            </div>
-          ))}
+            )}
+          </div>
         </div>
       )}
 

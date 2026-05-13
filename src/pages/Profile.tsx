@@ -10,6 +10,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { toast } from 'sonner';
 import { Save, User, ShieldCheck, Loader2, KeyRound, Mail } from 'lucide-react';
+import MyBookingPreferences from '@/components/booking/MyBookingPreferences';
+import BlackoutsManager from '@/components/booking/BlackoutsManager';
 
 export default function Profile() {
   const { user } = useAuth();
@@ -168,6 +170,10 @@ export default function Profile() {
             <Button onClick={save} disabled={saving} className="w-full gap-2"><Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save'}</Button>
           </CardContent>
         </Card>
+
+        {/* Booking preferences */}
+        <MyBookingPreferences />
+        <BlackoutsManager />
 
         {/* Password Management - All Users */}
         <Card>
