@@ -171,6 +171,10 @@ export default function Profile() {
           </CardContent>
         </Card>
 
+        {/* Booking preferences */}
+        <MyBookingPreferences />
+        <BlackoutsManager />
+
         {/* Password Management - All Users */}
         <Card>
           <CardHeader>
