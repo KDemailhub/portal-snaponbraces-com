@@ -3,7 +3,8 @@
 - ✅ A — Appointment change-request loop (staff decide panel, companion accept/decline, supersede triggers)
 - ✅ B — Production module unification: extracted `<ShipmentsPanel/>`, mounted under `/production?tab=shipments`, `/dispatch` aliased to the same panel.
 - ✅ C — Perf foundations: shared `QueryClient` with 30s staleTime + no refetch-on-focus; `useNavCounts`/`useInbox` cached; all heavy pages lazy-loaded in `App.tsx`; PipelineKanban memoized; ShipmentsPanel realtime-synced.
-- ⏳ Deferred polish: extract `<ProductionJobCard/>`, centralized `RealtimeProvider`, mobile audit at 360px, vitest coverage for change-request supersede.
+- ✅ `<ProductionJobCard/>` extracted — PipelineKanban now consumes the shared card; available for patient/ledger/search reuse with `density="ledger"`.
+- ⏳ Deferred polish: centralized `RealtimeProvider` (dedupe `events` channels), mobile audit at 360px, vitest coverage for change-request supersede.
 
 ## Goal
 
