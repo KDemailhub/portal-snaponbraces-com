@@ -47,8 +47,11 @@ Deno.serve(async (req) => {
     const { data: provider } = await admin.from('profiles')
       .select('user_id, full_name, email').eq('user_id', link.provider_user_id).maybeSingle();
 
-    // Settings
-    const { data: settings } = await admin.from('booking_link_settings').select('*').eq('id', true).maybeSingle();
+    // Settings — provider override merged on top of global singleton
+    const { data: globalSettings } = await admin.from('booking_link_settings').select('*').eq('id', true).maybeSingle();
+    const { data: providerSettings } = await admin.from('provider_booking_settings')
+      .select('*').eq('user_id', link.provider_user_id).maybeSingle();
+    const settings: any = { ...(globalSettings || {}), ...(providerSettings || {}) };
     const slot_minutes = settings?.slot_minutes ?? 30;
     const day_start = settings?.day_start_minute ?? 540;
     const day_end = settings?.day_end_minute ?? 1080;
