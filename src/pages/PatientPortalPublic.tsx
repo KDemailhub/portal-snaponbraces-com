@@ -586,6 +586,33 @@ export default function PatientPortalPublic() {
         <p className="text-xs text-center text-muted-foreground flex items-center justify-center gap-1">
           <CheckCircle2 className="h-3 w-3" /> {t.secure}
         </p>
+        <div className="pt-4 border-t flex flex-col items-center gap-1">
+          <SnaponLogo size={20} />
+          <p className="text-[10px] text-muted-foreground">© Snap-on Braces · portal.snaponbraces.in</p>
+        </div>
+
+        <Sheet open={!!bookingSheet} onOpenChange={(v) => { if (!v) setBookingSheet(null); }}>
+          <SheetContent side="bottom" className="h-[92vh] sm:max-w-2xl sm:mx-auto sm:rounded-t-xl overflow-y-auto">
+            <SheetHeader className="text-left">
+              <SheetTitle className="flex items-center gap-2 text-base">
+                <CalendarClock className="w-4 h-4" /> Book your slot
+              </SheetTitle>
+              <SheetDescription className="text-xs">
+                Pick from available times. You can close this to return to your dashboard.
+              </SheetDescription>
+            </SheetHeader>
+            {bookingSheet && (
+              <div className="mt-4 pb-8">
+                <BookingCalendarPanel
+                  token={bookingSheet.token}
+                  prefill={{ name: data.patient.name }}
+                  hideHeader
+                  onClose={() => setBookingSheet(null)}
+                />
+              </div>
+            )}
+          </SheetContent>
+        </Sheet>
       </div>
     </main>
   );
