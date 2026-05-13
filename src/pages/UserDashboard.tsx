@@ -240,6 +240,7 @@ export default function UserDashboard() {
           </Card>
         ) : (
         <>
+        <RoleDashboardOverview />
         {expiresAt && (
           <Alert className="border-yellow-500/50 bg-yellow-500/10">
             <AlertDescription className="text-sm">
