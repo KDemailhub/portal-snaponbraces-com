@@ -10,6 +10,9 @@ import { Calendar, Clock, MapPin, Camera, MessageSquare, Loader2, CheckCircle2, 
 import { differenceInCalendarDays, format } from 'date-fns';
 import { toast } from 'sonner';
 import RequestAppointmentChangeDialog from '@/components/appointments/RequestAppointmentChangeDialog';
+import SnaponLogo from '@/components/SnaponLogo';
+import BookingCalendarPanel from '@/components/booking/BookingCalendarPanel';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 
 interface AlignerStage {
   aligner_number: number;
@@ -84,6 +87,7 @@ export default function PatientPortalPublic() {
   });
   const [installPrompt, setInstallPrompt] = useState<any>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [bookingSheet, setBookingSheet] = useState<{ token: string } | null>(null);
   const isIOS = typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent);
   const isStandalone = typeof window !== 'undefined' &&
     (window.matchMedia('(display-mode: standalone)').matches || (window.navigator as any).standalone === true);
@@ -259,17 +263,22 @@ export default function PatientPortalPublic() {
   return (
     <main className="min-h-screen bg-background pt-safe pb-safe">
       <div className="max-w-lg mx-auto px-4 py-6 space-y-5">
-        <header className="text-center space-y-3">
+        <header className="space-y-3">
           <div className="flex justify-between items-center gap-2">
-            {!isStandalone && installPrompt ? (
-              <Button size="sm" variant="outline" className="gap-1" onClick={() => installPrompt.prompt()}><Download className="h-4 w-4" />{t.install}</Button>
-            ) : !isStandalone && isIOS ? (
-              <Button asChild size="sm" variant="outline" className="gap-1"><a href="/install"><Download className="h-4 w-4" />{t.install}</a></Button>
-            ) : <span />}
-            <Button size="sm" variant="ghost" className="gap-1" onClick={() => setLang(lang === 'en' ? 'hi' : lang === 'hi' ? 'gu' : 'en')}><Languages className="h-4 w-4" />{lang.toUpperCase()}</Button>
+            <SnaponLogo size={28} />
+            <div className="flex items-center gap-1">
+              {!isStandalone && installPrompt ? (
+                <Button size="sm" variant="outline" className="gap-1" onClick={() => installPrompt.prompt()}><Download className="h-4 w-4" />{t.install}</Button>
+              ) : !isStandalone && isIOS ? (
+                <Button asChild size="sm" variant="outline" className="gap-1"><a href="/install"><Download className="h-4 w-4" />{t.install}</a></Button>
+              ) : null}
+              <Button size="sm" variant="ghost" className="gap-1" onClick={() => setLang(lang === 'en' ? 'hi' : lang === 'hi' ? 'gu' : 'en')}><Languages className="h-4 w-4" />{lang.toUpperCase()}</Button>
+            </div>
           </div>
-          <p className="text-sm text-muted-foreground">{t.welcome}</p>
-          <h1 className="text-2xl font-bold">{data.patient.name}</h1>
+          <div className="text-center">
+            <p className="text-sm text-muted-foreground">{t.welcome}</p>
+            <h1 className="text-2xl font-bold">{data.patient.name}</h1>
+          </div>
         </header>
 
         {phase && (
@@ -479,7 +488,7 @@ export default function PatientPortalPublic() {
                           );
                           return;
                         }
-                        window.location.assign(`/b/${obj.token}`);
+                        setBookingSheet({ token: obj.token });
                       } finally {
                         setSubmitting(false);
                       }
@@ -577,6 +586,33 @@ export default function PatientPortalPublic() {
         <p className="text-xs text-center text-muted-foreground flex items-center justify-center gap-1">
           <CheckCircle2 className="h-3 w-3" /> {t.secure}
         </p>
+        <div className="pt-4 border-t flex flex-col items-center gap-1">
+          <SnaponLogo size={20} />
+          <p className="text-[10px] text-muted-foreground">© Snap-on Braces · portal.snaponbraces.in</p>
+        </div>
+
+        <Sheet open={!!bookingSheet} onOpenChange={(v) => { if (!v) setBookingSheet(null); }}>
+          <SheetContent side="bottom" className="h-[92vh] sm:max-w-2xl sm:mx-auto sm:rounded-t-xl overflow-y-auto">
+            <SheetHeader className="text-left">
+              <SheetTitle className="flex items-center gap-2 text-base">
+                <CalendarClock className="w-4 h-4" /> Book your slot
+              </SheetTitle>
+              <SheetDescription className="text-xs">
+                Pick from available times. You can close this to return to your dashboard.
+              </SheetDescription>
+            </SheetHeader>
+            {bookingSheet && (
+              <div className="mt-4 pb-8">
+                <BookingCalendarPanel
+                  token={bookingSheet.token}
+                  prefill={{ name: data.patient.name }}
+                  hideHeader
+                  onClose={() => setBookingSheet(null)}
+                />
+              </div>
+            )}
+          </SheetContent>
+        </Sheet>
       </div>
     </main>
   );
