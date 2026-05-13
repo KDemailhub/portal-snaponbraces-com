@@ -115,7 +115,7 @@ Deno.serve(async (req) => {
       scope: link.scope,
       patient_id: link.patient_id,
       purpose: link.purpose,
-      settings: { slot_minutes, day_start, day_end },
+      settings: { slot_minutes, day_start, day_end, weekdays, horizon_days: horizon, lead_time_minutes: lead },
       slots,
     });
   } catch (e) {
