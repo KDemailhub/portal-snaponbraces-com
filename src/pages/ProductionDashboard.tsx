@@ -13,8 +13,10 @@ import { format } from 'date-fns';
 import { Factory, Clock, AlertTriangle, CheckCircle, Package, Plus, Search, List, Columns3 } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import PipelineKanban from '@/components/production/PipelineKanban';
+import ShipmentsPanel from '@/components/production/ShipmentsPanel';
 import { EmptyState } from '@/components/ui/empty-state';
 import RoleDashboardOverview from '@/components/dashboard/RoleDashboardOverview';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 
 interface ProductionJob {
   id: string;
