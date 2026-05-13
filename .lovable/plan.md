@@ -1,107 +1,115 @@
 ## Goal
 
-Close the loop on the patient companion booking flow: provider sees pending requests + notification → confirms → patient companion view updates instantly. Add provider-facing controls for working hours, slot defaults, and blackouts. Wire RBAC end-to-end.
+Close gaps surfaced from real use: the "request change" loop on a confirmed appointment, aligner tracking integration with Production, and inconsistent Production module wiring across the project surfaces. Then a production-readiness sweep (mobile, speed, reliability).
 
-## What's already in place (keep)
+---
 
-- `booking_requests`, `booking_links`, `availability_blocks`, `booking_link_settings` tables with RLS.
-- `emit_booking_request_event` trigger fires `booking_request.received` / `.approved` / `.rejected`.
-- `get_my_inbox` already returns `booking_request` rows for admin/coordinator/customer_agent and the link's provider.
-- `BookingCalendarPanel` slot picker + recently added realtime `appointments` subscription on the patient companion view.
-- Permission seeds: `booking_link.create/view/revoke/decide/administer`, `appointments.block_hard`, `appointments.note_self`.
+## 1. Close the Appointment Change-Request Loop
 
-## Gaps to fix
+Today: a patient/doctor can submit a change request → a row lands in `appointment_change_requests` and shows in the inbox, but there is **no staff decision UI and no edge function** to act on it. The original confirmed appointment is left untouched and the requester gets no feedback.
 
-### 1. Notification when a patient books from companion link
-Today `booking_request.received` is emitted to `events`, but no notification row is created for the provider/coordinator queue. The bell stays empty.
+Build:
 
-**Fix:** add a small notifier (DB trigger calling `notify_users(...)` or a row in `notifications`) that, on `booking_requests` INSERT:
-- Notifies `link.provider_user_id` + everyone with role `coordinator` / `customer_agent` of the company.
-- Title: "New booking request · {requester_name}", deep link `/appointments?tab=requests&request_id=...`.
-- Severity `info`, channel `in_app`.
+- **Edge function `appointment-change-decide`** (service role, JWT-verified):
+  - Inputs: `request_id`, `decision` ∈ `approved | rejected | propose_new | leave_as_is`, optional `proposed_start/end`, `decision_note`.
+  - `approved` → update the source `appointments` row (date/time/end), set `status='confirmed'` (or `cancelled` for cancel-type), close the request as `approved`, mark any *other* pending requests on the same appointment as `superseded` (prevents duplication).
+  - `rejected` / `leave_as_is` → close request with reason, no appointment mutation.
+  - `propose_new` → keep request open but flip to `counter_proposed`, store counter time; companion view shows "Accept / Decline counter".
+  - All branches: `emit_event('appointment.change_decided', …)` and trigger transactional email (reuse `appointment-rescheduled` / `appointment-rejected` templates).
+- **DB migration**:
+  - Add `appointment_change_requests.status` values `superseded`, `counter_proposed`, `accepted_by_requester`.
+  - Trigger on INSERT `appointment_change_requests` → notify appointment.provider + coordinator/customer_agent (mirrors `notify_booking_request_received`).
+  - Trigger to auto-`superseded` other pending requests when one is approved.
+- **Staff UI**: new `AppointmentChangeRequestsPanel` (sibling of `BookingRequestsPanel`), mounted at top of `/appointments`. Per row: Approve, Reject (reason), Propose new (date/time picker), Leave as is. Realtime on the table. Conflict-warning when slot collides with another appointment.
+- **Inbox**: `appointment_change_request` rows already render; switch their link to `/appointments?request_id=<id>` and auto-open the panel scrolled to that row.
+- **Companion view (`PatientPortalPublic`)**: show pending request status badge under the appointment; if `counter_proposed`, render Accept / Decline buttons (calls token-gated edge fn `appointment-companion-counter-respond`). Realtime on `appointment_change_requests` for that appointment.
+- **Click on appointment**: in `AppointmentCalendar`, opening an appointment shows a "Pending change request" pill linking to the panel; staff can also kick off "Request change" from the same dialog (uses existing `RequestAppointmentChangeDialog` with `requesterKind='staff'`).
 
-### 2. Provider/coordinator UI to confirm or reject
-Add a **"Booking Requests" tab + side panel** on `AppointmentCalendar` (and a small KPI tile already wired in `RoleDashboardOverview`).
+Outcome: every confirmed appointment has exactly one canonical state; no duplicate appointments are created, the requester always gets an outcome, and the inbox/notifications reflect it.
 
-- Table of pending `booking_requests` for: links the user provides for, links they created, or any if admin/coordinator/customer_agent (matches existing RLS).
-- Each row: requester, requested slot, notes, link patient (if patient_companion), conflict warning if slot collides with existing appointment / blackout.
-- Actions: **Approve** → calls existing `booking-request-decide` edge function (already inserts the appointment with `status='pending_confirmation'`). **Reject** with reason. **Reschedule**: opens the existing appointment editor pre-filled.
-- Realtime subscription on `booking_requests` so the tab badge and list refresh live.
-- Patient-link rows that have no `patient_id` open an inline "Pick / create patient" picker before approve (the edge function already requires `patient_id`).
+---
 
-### 3. Companion view updates after staff confirm
-Already wired (realtime on `appointments` filtered by `patient_id`). We will additionally:
-- Show the **status pill** (Pending / Confirmed / Checked-in / Completed) on the next-appointment card.
-- Show a small toast "Your appointment was confirmed" when realtime delivers a status change to `confirmed`.
-- Add a "Reschedule / Cancel" link that opens `RequestAppointmentChangeDialog` (already exists) so the patient can act after confirmation.
+## 2. Aligner Tracking ↔ Production ↔ Patient
 
-### 4. Companion calendar — let patient pick any month / any day
-`BookingCalendarPanel` currently shows a fixed 14-day strip.
+Today: `AlignerLotsTracker`, `PatientAlignersTab`, `PlanTrackingChip` live on the patient/plan side. Production-side `production_jobs` (job_type `aligner`) and `device_lots` exist, but:
+- `ProductionJobEntry` for an aligner job doesn't surface the patient's aligner stages or current wear-week.
+- `PipelineKanban` doesn't show the aligner stage badge.
+- The patient Aligners tab doesn't link back to the production job that produced the trays.
 
-- Replace the strip with a **month grid** using `Calendar` (`react-day-picker`) at the top, plus a slot list for the selected day.
-- "← / →" arrows to walk months up to `horizon_days` (from `booking_link_settings`).
-- Days outside provider weekdays / fully booked / blocked are disabled.
-- Mobile: bottom-sheet layout already in place; calendar collapses into a date pill + horizontal time-slot scroller.
-- Resolver edge function (`booking-link-resolve`) already returns `slots[]` for the provider; extend it to accept a `from`/`to` window so we can fetch one month at a time on demand instead of the default 21 days.
+Make it bidirectional and explicit:
 
-### 5. Working hours + defaults — provider-level overrides
-Today `booking_link_settings` is one global row. Make it per-provider:
+- **Patient module**: `PatientAlignersTab` already owns the clinical view (per-stage progress, change confirmations). Add a "Production" sub-section listing the `production_jobs` that fulfilled each lot (link → `/production/job/:id`).
+- **Production module**: 
+  - `ProductionJobEntry` for `job_type='aligner'`: embed `AlignerLotsTracker` (read-only when not assigned, editable for designer/production roles) and a "Plan stages" mini-strip showing which stages this job ships.
+  - `PipelineKanban`: aligner cards show `Stage X–Y of N` chip and overdue state from `aligner_stages.expected_change_at`.
+- **Inbox**: `overdue_aligner` already exists — confirm its link goes to the patient Aligners tab, not a 404.
+- **Source of truth**: aligner tracking *modules* (lots, stages, change events) live under both contexts but read from the same tables (`device_lots`, `aligner_stages`, `aligner_change_events`) — no duplication.
 
-- New table `provider_booking_settings(user_id pk, slot_minutes, day_start_minute, day_end_minute, lead_time_minutes, horizon_days, weekdays int[], default_appt_type, updated_at, updated_by)`.
-- `booking-link-resolve` reads provider override, falling back to the global singleton.
-- New page section under **Settings → My booking preferences** (any user with `appointments.note_self`).
-- Admin-only **Settings → Booking defaults** edits the global `booking_link_settings` (`booking_link.administer`).
-- Fields: weekdays (multi-toggle Mon–Sun), day start / end (time pickers), slot duration (15/20/30/45/60), lead time, booking horizon, default appointment type + duration when creating from a request.
+Outcome: aligner tracking is valid in **both** modules with one data spine. Patient view = clinical timeline; Production view = manufacturing/lot lifecycle; cross-links in both directions.
 
-### 6. Block non-available slots (one-off and recurring)
-Use existing `availability_blocks` (provider-scoped, RLS already self-write).
+---
 
-- New "Blackouts" panel inside **My booking preferences** and on `AppointmentCalendar` ("Block time" button visible only with `appointments.block_hard` — admin/doctor seeded).
-- Form: start / end datetime, optional reason ("Lunch", "Surgery", "Leave"), optional weekly recurrence (`rrule` text field, parser later — store first occurrence + a `recurrence` json now).
-- Calendar grid renders blocks as striped overlays; resolver already excludes them.
-- Bulk delete + edit; audit via existing `logAction`.
+## 3. Production Module Navigation Consistency
 
-### 7. RBAC wiring summary
+Symptom: clicking "Production Board" in the nav doesn't feel synced with the project (patient) view, Kanban board, or ledger.
 
-| Capability | Role(s) | Source |
-|---|---|---|
-| Create booking link | admin, coordinator, customer_agent, doctor | `booking_link.create` (seeded) |
-| Decide request (approve/reject) | admin, coordinator, customer_agent, provider self | `booking_link.decide` + edge fn check |
-| Edit own working hours / blackouts | doctor, admin, any user with `appointments.block_hard` | `provider_booking_settings.user_id = auth.uid()` |
-| Edit global booking defaults | admin only | `booking_link.administer` |
-| See pending requests in inbox | admin, coordinator, customer_agent, link provider/creator | already in `get_my_inbox` |
-| Patient companion view | token-gated, no auth | unchanged |
+- **Single canonical Production page** (`/production`) with tabs: Overview · List · Kanban · Shipments · Lots. Currently `ProductionDashboard` and `DispatchDashboard` overlap; collapse Dispatch into a `/production?tab=shipments` deep link (keep route alias for backwards compat).
+- **Project (patient) Production tab** uses the same `JobStageStrip` and same Kanban card component as the global view — extract `<ProductionJobCard>` so styling/actions cannot drift.
+- **Global Kanban** (`/kanban`): when the Production lane filter is active, clicking a card opens the same drawer used in `/production?view=kanban` (currently two different drawers).
+- **Patient Ledger**: every `production_jobs` row already shows; add the same status pill + stage strip used elsewhere, and a "Open in Production" link.
+- **Cross-module breadcrumbs**: when navigating from a patient → job → shipment → invoice, the back-stack uses `useRelationalNav`. Audit each entry point so the breadcrumb reads `Patient › Job › Shipment › Invoice`, not bare page titles.
 
-### 8. Wiring + safety pass
+---
 
-- Add `booking_request` notifications to `useNotifications` so the bell renders them.
-- Confirm `Messages` page still excludes booking events (it uses event-type filter — verify after notifier change).
-- Add a tab badge on `AppointmentCalendar` showing pending request count (subscribed realtime).
-- Add a `RoleDashboardOverview` quick-action "Review booking requests" gated on `booking_link.decide`.
-- Performance: paginate request list (50/page); index already covers `(status, created_at desc)`.
-- Ensure `appointment-companion-mint-booking-link` continues to set `scope='patient_companion'` and `patient_id` so the companion realtime + auto-link works.
+## 4. Production-Readiness Sweep
 
-## Technical changes
+### Wiring + correctness
+- Audit every `supabase.from('production_jobs')` / `case_requests` / `shipments` mutation: must go through `src/services/production.ts` so `emit_event` fires consistently. Replace ad-hoc updates found in `WorkOrderDetail`, `ProductionJobEntry`, `DispatchDashboard`.
+- Verify `can_access_patient` is invoked in every new RLS policy added in steps 1–3.
+- Add a vitest covering: change-request approval supersedes siblings; aligner overdue inbox link resolves; production job emits event on stage change.
 
-### Migrations
-1. `provider_booking_settings` table + RLS (self read/write, admin all).
-2. Trigger `notify_booking_request_received` → inserts notification rows for provider + coordinators + customer agents.
-3. Optional: add `recurrence jsonb` to `availability_blocks`.
+### Mobile
+- `AppointmentCalendar`, `ProductionDashboard`, `Billing`, `PatientDetail` workbench tabs: verify horizontal scroll at 360px, sticky header, FAB doesn't overlap primary CTA.
+- `BookingRequestsPanel` + new `AppointmentChangeRequestsPanel`: collapse action row to icon-only buttons under `sm`.
+- `RequestAppointmentChangeDialog`: already responsive; double-check sticky footer.
+- Audit any `min-w-[…]px` that forces horizontal overflow.
 
-### Edge functions
-- Update `booking-link-resolve`: accept `from`/`to`; merge `provider_booking_settings` over global.
-- Update `booking-request-decide`: emit notification to requester email/SMS hook (reuse existing transactional email path) on approve.
+### Speed + reliability
+- Add `staleTime` (60s) and `refetchOnWindowFocus: false` to high-frequency queries: `useInbox`, `useNavCounts`, production list, kanban.
+- Replace per-row `supabase.from('patients').select` lookups in `BookingRequestsPanel` with a single batched `in('id', […])` (already partially done; finish for change-requests panel).
+- Memoize `PipelineKanban` columns (`useMemo` keyed on jobs length + filter signature).
+- Realtime channels: dedupe — currently `Messages`, `useNavCounts`, `useNotifications` each open separate channels for `events`. Centralize through a single `RealtimeProvider`.
+- Bundle: verify `react-day-picker`, `framer-motion`, heavy admin pages are lazy-loaded via `React.lazy` in `App.tsx`.
 
-### Frontend
-- `src/pages/AppointmentCalendar.tsx`: add "Requests" tab + "Block time" button + blackout overlay.
-- `src/components/booking/BookingRequestsPanel.tsx` (new): list, approve/reject/reschedule with patient picker.
-- `src/components/booking/BookingCalendarPanel.tsx`: month-grid picker, mobile time-slot scroller, status toast.
-- `src/pages/Settings.tsx`: new "Booking" section with `MyBookingPreferences` (provider) and `GlobalBookingDefaults` (admin).
-- `src/components/booking/BlackoutsManager.tsx` (new): list/create/delete `availability_blocks`.
-- `src/hooks/useNotifications.tsx`: render `booking_request` notifications with `/appointments?tab=requests` deep link.
-- `src/pages/PatientPortalPublic.tsx`: status pill + confirm toast + reschedule entrypoint.
+### Final QA matrix
+| Surface | Mobile | Realtime | Empty | Error |
+|---|---|---|---|---|
+| /appointments | ✓ | ✓ | ✓ | toast |
+| /production (all tabs) | ✓ | ✓ | ✓ | toast |
+| Patient › Production | ✓ | ✓ | ✓ | inline |
+| Patient › Aligners | ✓ | ✓ | ✓ | inline |
+| Companion link | ✓ | ✓ | ✓ | inline |
+| /inbox/next | ✓ | ✓ | ✓ | toast |
 
-## Out of scope (call out, do later)
-- SMS confirmations to patients (needs Twilio/SES wiring).
-- Full RRULE parser for recurring blackouts (we store JSON now, parse in a follow-up).
-- Per-room / per-chair booking (only per-provider for now).
+---
+
+## Files (high-level)
+
+**New**
+- `supabase/functions/appointment-change-decide/index.ts`
+- `supabase/functions/appointment-companion-counter-respond/index.ts`
+- `src/components/appointments/AppointmentChangeRequestsPanel.tsx`
+- `src/components/production/ProductionJobCard.tsx` (extracted)
+- `src/providers/RealtimeProvider.tsx`
+- migration: change-request decision states + triggers + notify
+
+**Modified**
+- `src/pages/AppointmentCalendar.tsx`, `src/pages/PatientPortalPublic.tsx`
+- `src/pages/ProductionDashboard.tsx`, `src/pages/DispatchDashboard.tsx`, `src/pages/PatientLedger.tsx`, `src/pages/PatientDetail.tsx`, `src/pages/ProductionJobEntry.tsx`, `src/pages/GlobalKanban.tsx`, `src/pages/WorkOrderDetail.tsx`
+- `src/components/aligner/PatientAlignersTab.tsx`, `src/components/production/PipelineKanban.tsx`, `src/components/production/JobStageStrip.tsx`
+- `src/hooks/useInbox.tsx`, `src/hooks/useNavCounts.tsx`, `src/hooks/useNotifications.tsx`
+- `src/services/production.ts`, `src/components/inbox/NextActionsView.tsx`
+- `src/App.tsx` (lazy routes + RealtimeProvider)
+
+## Out of scope
+- SMS notifications, full RRULE recurrence parser, per-chair scheduling, redesign of Aligners visual language.
