@@ -1,3 +1,10 @@
+## Status (May 13, 2026)
+
+- ✅ A — Appointment change-request loop (staff decide panel, companion accept/decline, supersede triggers)
+- ✅ B — Production module unification: extracted `<ShipmentsPanel/>`, mounted under `/production?tab=shipments`, `/dispatch` aliased to the same panel.
+- ✅ C — Perf foundations: shared `QueryClient` with 30s staleTime + no refetch-on-focus; `useNavCounts`/`useInbox` cached; all heavy pages lazy-loaded in `App.tsx`; PipelineKanban memoized; ShipmentsPanel realtime-synced.
+- ⏳ Deferred polish: extract `<ProductionJobCard/>`, centralized `RealtimeProvider`, mobile audit at 360px, vitest coverage for change-request supersede.
+
 ## Goal
 
 Close gaps surfaced from real use: the "request change" loop on a confirmed appointment, aligner tracking integration with Production, and inconsistent Production module wiring across the project surfaces. Then a production-readiness sweep (mobile, speed, reliability).

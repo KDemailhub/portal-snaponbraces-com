@@ -13,8 +13,10 @@ import { format } from 'date-fns';
 import { Factory, Clock, AlertTriangle, CheckCircle, Package, Plus, Search, List, Columns3 } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import PipelineKanban from '@/components/production/PipelineKanban';
+import ShipmentsPanel from '@/components/production/ShipmentsPanel';
 import { EmptyState } from '@/components/ui/empty-state';
 import RoleDashboardOverview from '@/components/dashboard/RoleDashboardOverview';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 
 interface ProductionJob {
   id: string;
@@ -70,9 +72,15 @@ export default function ProductionDashboard() {
   const [filterPriority, setFilterPriority] = useState<string>(searchParams.get('priority') || 'all');
   const [filterStage, setFilterStage] = useState<string>(searchParams.get('stage') || 'all');
   const view = (searchParams.get('view') as 'list' | 'kanban') || (isMobile ? 'list' : 'kanban');
+  const tab = (searchParams.get('tab') as 'pipeline' | 'shipments') || 'pipeline';
   const setView = (v: 'list' | 'kanban') => {
     const next = new URLSearchParams(searchParams);
     if (v === 'list') next.delete('view'); else next.set('view', v);
+    setSearchParams(next, { replace: true });
+  };
+  const setTab = (t: 'pipeline' | 'shipments') => {
+    const next = new URLSearchParams(searchParams);
+    if (t === 'pipeline') next.delete('tab'); else next.set('tab', t);
     setSearchParams(next, { replace: true });
   };
   useEffect(() => {
@@ -145,6 +153,16 @@ export default function ProductionDashboard() {
   return (
     <div className="p-4 md:p-6 space-y-6 max-w-7xl mx-auto">
       <RoleDashboardOverview />
+      <Tabs value={tab} onValueChange={(v) => setTab(v as 'pipeline' | 'shipments')}>
+        <TabsList>
+          <TabsTrigger value="pipeline">Pipeline</TabsTrigger>
+          <TabsTrigger value="shipments">Shipments</TabsTrigger>
+        </TabsList>
+        <TabsContent value="shipments" className="mt-4">
+          <ShipmentsPanel />
+        </TabsContent>
+        <TabsContent value="pipeline" className="mt-4 space-y-6">
+
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold">Production Dashboard</h1>
@@ -337,6 +355,8 @@ export default function ProductionDashboard() {
         </CardContent>
       </Card>
       )}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
