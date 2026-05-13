@@ -467,6 +467,8 @@ export type Database = {
       appointment_change_requests: {
         Row: {
           appointment_id: string
+          counter_end: string | null
+          counter_start: string | null
           created_at: string
           decided_at: string | null
           decided_by: string | null
@@ -483,6 +485,8 @@ export type Database = {
         }
         Insert: {
           appointment_id: string
+          counter_end?: string | null
+          counter_start?: string | null
           created_at?: string
           decided_at?: string | null
           decided_by?: string | null
@@ -499,6 +503,8 @@ export type Database = {
         }
         Update: {
           appointment_id?: string
+          counter_end?: string | null
+          counter_start?: string | null
           created_at?: string
           decided_at?: string | null
           decided_by?: string | null

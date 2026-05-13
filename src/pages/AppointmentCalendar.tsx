@@ -26,6 +26,7 @@ import ShareBookingLinkDialog from '@/components/booking/ShareBookingLinkDialog'
 import { Link2 } from 'lucide-react';
 import BookingRequestsPanel from '@/components/booking/BookingRequestsPanel';
 import BlackoutsManager from '@/components/booking/BlackoutsManager';
+import AppointmentChangeRequestsPanel from '@/components/appointments/AppointmentChangeRequestsPanel';
 
 interface Appointment {
   id: string;
@@ -376,6 +377,9 @@ export default function AppointmentCalendar() {
 
       {/* Pending booking requests (RLS auto-filters to provider/coordinator/admin) */}
       <BookingRequestsPanel onChange={loadData} />
+
+      {/* Pending change requests on confirmed appointments */}
+      <AppointmentChangeRequestsPanel onChange={loadData} />
 
       {/* Blackouts (only providers and admins) */}
       {(isAdmin || isDoctor) && <BlackoutsManager />}
