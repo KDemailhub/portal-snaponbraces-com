@@ -18,6 +18,7 @@ import { format, formatDistanceToNow } from 'date-fns';
 import StatusMarker from '@/components/StatusMarker';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import Header from '@/components/Header';
+import RoleDashboardOverview from '@/components/dashboard/RoleDashboardOverview';
 
 interface PatientRow {
   id: string;
@@ -261,6 +262,7 @@ export default function ClientDashboard() {
       <Header title={`${role === 'lab' ? 'Lab' : role === 'clinic' ? 'Clinic' : role === 'doctor' ? 'Doctor' : 'My'} Dashboard`} />
 
       <main className="p-4 md:p-8 space-y-5">
+        <RoleDashboardOverview />
         {expiresAt && (
           <Alert className="border-yellow-500/50 bg-yellow-500/10">
             <AlertDescription className="text-sm">
