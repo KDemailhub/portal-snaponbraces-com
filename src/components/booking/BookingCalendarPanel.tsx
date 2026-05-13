@@ -211,37 +211,43 @@ export default function BookingCalendarPanel({ token, pin, prefill, onClose, hid
         </div>
       )}
 
-      {groupedByDay.every(([, s]) => s.length === 0) ? (
+      {(data?.slots || []).length === 0 ? (
         <p className="text-sm text-muted-foreground py-6 text-center">No open slots in the coming days.</p>
       ) : (
-        <div className="space-y-4 max-h-[50vh] overflow-y-auto pr-1">
-          {groupedByDay.map(([day, slots]) => (
-            <div key={day}>
-              <div className="flex items-center justify-between mb-1">
-                <p className="text-xs font-medium text-muted-foreground">
-                  {format(new Date(day), 'EEEE, d MMM')}
-                </p>
-                {slots.length === 0 && (
-                  <span className="text-[10px] uppercase tracking-wide text-muted-foreground">Fully booked</span>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {slots.length === 0 ? (
-                  <Button size="sm" variant="outline" disabled className="h-7 text-xs opacity-50">Unavailable</Button>
-                ) : slots.map(s => {
+        <div className="grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-4">
+          <div className="flex justify-center sm:block">
+            <Calendar
+              mode="single"
+              selected={selectedDay}
+              onSelect={(d) => d && setSelectedDay(startOfDay(d))}
+              disabled={isDayDisabled}
+              fromDate={minDate}
+              toDate={maxDate}
+              className={cn('p-2 pointer-events-auto rounded-md border')}
+            />
+          </div>
+          <div className="space-y-2 min-w-0">
+            <p className="text-xs font-medium text-muted-foreground">
+              {selectedDay ? format(selectedDay, 'EEEE, d MMM yyyy') : 'Pick a date'}
+            </p>
+            {selectedDay && daySlots.length === 0 ? (
+              <p className="text-xs text-muted-foreground">No slots available this day.</p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5 max-h-[40vh] overflow-y-auto pr-1">
+                {daySlots.map(s => {
                   const isPicked = picked?.start === s.start;
                   return (
                     <Button key={s.start} size="sm"
                       variant={isPicked ? 'default' : 'outline'}
-                      className="h-7 text-xs"
+                      className="h-8 text-xs"
                       onClick={() => setPicked(s)}>
                       {format(new Date(s.start), 'HH:mm')}
                     </Button>
                   );
                 })}
               </div>
-            </div>
-          ))}
+            )}
+          </div>
         </div>
       )}
 
