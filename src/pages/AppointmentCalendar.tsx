@@ -378,6 +378,9 @@ export default function AppointmentCalendar() {
       {/* Pending booking requests (RLS auto-filters to provider/coordinator/admin) */}
       <BookingRequestsPanel onChange={loadData} />
 
+      {/* Pending change requests on confirmed appointments */}
+      <AppointmentChangeRequestsPanel onChange={loadData} />
+
       {/* Blackouts (only providers and admins) */}
       {(isAdmin || isDoctor) && <BlackoutsManager />}
 
