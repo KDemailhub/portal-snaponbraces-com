@@ -72,9 +72,15 @@ export default function ProductionDashboard() {
   const [filterPriority, setFilterPriority] = useState<string>(searchParams.get('priority') || 'all');
   const [filterStage, setFilterStage] = useState<string>(searchParams.get('stage') || 'all');
   const view = (searchParams.get('view') as 'list' | 'kanban') || (isMobile ? 'list' : 'kanban');
+  const tab = (searchParams.get('tab') as 'pipeline' | 'shipments') || 'pipeline';
   const setView = (v: 'list' | 'kanban') => {
     const next = new URLSearchParams(searchParams);
     if (v === 'list') next.delete('view'); else next.set('view', v);
+    setSearchParams(next, { replace: true });
+  };
+  const setTab = (t: 'pipeline' | 'shipments') => {
+    const next = new URLSearchParams(searchParams);
+    if (t === 'pipeline') next.delete('tab'); else next.set('tab', t);
     setSearchParams(next, { replace: true });
   };
   useEffect(() => {
