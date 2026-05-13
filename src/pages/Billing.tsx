@@ -1,5 +1,6 @@
 import BackButton from '@/components/BackButton';
 import { useState, useEffect, useMemo } from 'react';
+import { safeNum } from '@/lib/money';
 import { formatDate } from '@/lib/utils';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -572,13 +573,13 @@ export default function Billing() {
         }
 
         toast.success(finalStatus === 'sent' ? 'Invoice saved & published' : 'Invoice created');
-        await logAction({ action: 'Invoice Created', target_type: 'invoice', target_id: newId, target_name: invoiceNumber, user_id: user.id, user_name: user.email || '', details: `Created invoice for ${patientName}, amount ${currencySymbol}${totals.grandTotal.toFixed(2)}${linkedProcIds.length > 0 ? `, linked ${linkedProcIds.length} procedures` : ''}`, new_value: finalStatus });
+        await logAction({ action: 'Invoice Created', target_type: 'invoice', target_id: newId, target_name: invoiceNumber, user_id: user.id, user_name: user.email || '', details: `Created invoice for ${patientName}, amount ${currencySymbol}${safeNum(totals.grandTotal).toFixed(2)}${linkedProcIds.length > 0 ? `, linked ${linkedProcIds.length} procedures` : ''}`, new_value: finalStatus });
         // Notify patient owner when invoice is sent
         if (finalStatus === 'sent' && primaryUserId && user && primaryUserId !== user.id) {
           sendNotification({
             userId: primaryUserId,
             eventType: 'invoice_sent',
-            placeholders: { patient_name: patientName, invoice_number: invoiceNumber, invoice_amount: `${currencySymbol}${totals.grandTotal.toFixed(2)}` },
+            placeholders: { patient_name: patientName, invoice_number: invoiceNumber, invoice_amount: `${currencySymbol}${safeNum(totals.grandTotal).toFixed(2)}` },
             link: `/billing/${newId}`,
           });
         }
@@ -596,7 +597,7 @@ export default function Billing() {
           sendNotification({
             userId: primaryUserId,
             eventType: 'invoice_sent',
-            placeholders: { patient_name: patientName, invoice_number: invoiceNumber, invoice_amount: `${currencySymbol}${totals.grandTotal.toFixed(2)}` },
+            placeholders: { patient_name: patientName, invoice_number: invoiceNumber, invoice_amount: `${currencySymbol}${safeNum(totals.grandTotal).toFixed(2)}` },
             link: `/billing/${invoiceId}`,
           });
         }
@@ -647,7 +648,7 @@ export default function Billing() {
       sendNotification({
         userId: primaryUserId,
         eventType: 'payment_received',
-        placeholders: { patient_name: patientName, invoice_number: invoiceNumber, payment_amount: `${currencySymbol}${amount.toFixed(2)}`, balance_due: `${currencySymbol}${Math.max(newBalance, 0).toFixed(2)}` },
+        placeholders: { patient_name: patientName, invoice_number: invoiceNumber, payment_amount: `${currencySymbol}${safeNum(amount).toFixed(2)}`, balance_due: `${currencySymbol}${Math.max(newBalance, 0).toFixed(2)}` },
         link: `/billing/${invoiceId}`,
       });
     }
@@ -660,7 +661,7 @@ export default function Billing() {
     } else if (newBalance === 0) {
       toast.success('Payment recorded. Invoice fully paid & locked!');
     } else {
-      toast.success(`Payment recorded. Balance: ${currencySymbol}${newBalance.toFixed(2)}`);
+      toast.success(`Payment recorded. Balance: ${currencySymbol}${safeNum(newBalance).toFixed(2)}`);
     }
   };
 
@@ -915,7 +916,7 @@ export default function Billing() {
                     <Input type="number" step="0.0001" min="0" value={exchangeRate} onChange={e => setExchangeRate(parseFloat(e.target.value) || 0)} disabled={!isEditable} />
                     <p className="text-[10px] text-muted-foreground mt-0.5">
                       {totals.grandTotal > 0 && exchangeRate > 0
-                        ? `${currencySymbol}${totals.grandTotal.toFixed(2)} ≈ $${(totals.grandTotal / exchangeRate).toFixed(2)} USD`
+                        ? `${currencySymbol}${safeNum(totals.grandTotal).toFixed(2)} ≈ $${(totals.grandTotal / exchangeRate).toFixed(2)} USD`
                         : 'Frozen at save. Past totals never change if rate is updated later.'}
                     </p>
                   </div>
@@ -966,7 +967,7 @@ export default function Billing() {
                         <Input className="h-9 text-sm col-span-2" type="number" value={item.rate} onChange={e => updateItem(i, 'rate', parseFloat(e.target.value) || 0)} disabled={!isEditable} />
                         <Input className="h-9 text-sm col-span-1" type="number" value={item.disc_pct} onChange={e => updateItem(i, 'disc_pct', parseFloat(e.target.value) || 0)} disabled={!isEditable} />
                         <Input className="h-9 text-sm col-span-1" type="number" value={item.gst_pct} onChange={e => updateItem(i, 'gst_pct', parseFloat(e.target.value) || 0)} disabled={!isEditable} />
-                        <div className="col-span-2 text-right text-sm font-medium">{currencySymbol}{amt.toFixed(2)}</div>
+                        <div className="col-span-2 text-right text-sm font-medium">{currencySymbol}{safeNum(amt).toFixed(2)}</div>
                         <div className="col-span-1 flex justify-end">{isEditable && <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => removeItem(i)}><Trash2 className="w-3 h-3 text-destructive" /></Button>}</div>
                       </div>
                       {/* Mobile card layout */}
@@ -975,7 +976,7 @@ export default function Billing() {
                         <div className="grid grid-cols-3 gap-2">
                           <div><Label className="text-[10px] text-muted-foreground">Qty</Label><Input className="h-8 text-xs" type="number" value={item.qty} onChange={e => updateItem(i, 'qty', parseFloat(e.target.value) || 0)} disabled={!isEditable} /></div>
                           <div><Label className="text-[10px] text-muted-foreground">Rate</Label><Input className="h-8 text-xs" type="number" value={item.rate} onChange={e => updateItem(i, 'rate', parseFloat(e.target.value) || 0)} disabled={!isEditable} /></div>
-                          <div><Label className="text-[10px] text-muted-foreground">Amount</Label><div className="h-8 flex items-center text-sm font-medium">{currencySymbol}{amt.toFixed(2)}</div></div>
+                          <div><Label className="text-[10px] text-muted-foreground">Amount</Label><div className="h-8 flex items-center text-sm font-medium">{currencySymbol}{safeNum(amt).toFixed(2)}</div></div>
                         </div>
                         <details className="text-xs">
                           <summary className="cursor-pointer text-muted-foreground">HSN, Disc%, GST%</summary>
@@ -1022,14 +1023,14 @@ export default function Billing() {
             {/* Totals */}
             <Card>
               <CardContent className="p-4 space-y-2">
-                <div className="flex justify-between text-sm"><span className="text-muted-foreground">Subtotal</span><span>{currencySymbol}{totals.subtotal.toFixed(2)}</span></div>
+                <div className="flex justify-between text-sm"><span className="text-muted-foreground">Subtotal</span><span>{currencySymbol}{safeNum(totals.subtotal).toFixed(2)}</span></div>
                 {totals.totalDiscount > 0 && (
-                  <div className="flex justify-between text-sm"><span className="text-muted-foreground">Discount</span><span className="text-destructive">-{currencySymbol}{totals.totalDiscount.toFixed(2)}</span></div>
+                  <div className="flex justify-between text-sm"><span className="text-muted-foreground">Discount</span><span className="text-destructive">-{currencySymbol}{safeNum(totals.totalDiscount).toFixed(2)}</span></div>
                 )}
-                <div className="flex justify-between text-sm"><span className="text-muted-foreground">Taxable Amount</span><span>{currencySymbol}{totals.taxableAmount.toFixed(2)}</span></div>
-                <div className="flex justify-between text-sm"><span className="text-muted-foreground">GST</span><span>{currencySymbol}{totals.totalTax.toFixed(2)}</span></div>
+                <div className="flex justify-between text-sm"><span className="text-muted-foreground">Taxable Amount</span><span>{currencySymbol}{safeNum(totals.taxableAmount).toFixed(2)}</span></div>
+                <div className="flex justify-between text-sm"><span className="text-muted-foreground">GST</span><span>{currencySymbol}{safeNum(totals.totalTax).toFixed(2)}</span></div>
                 <Separator />
-                <div className="flex justify-between text-lg font-bold"><span>Grand Total</span><span>{currencySymbol}{totals.grandTotal.toFixed(2)}</span></div>
+                <div className="flex justify-between text-lg font-bold"><span>Grand Total</span><span>{currencySymbol}{safeNum(totals.grandTotal).toFixed(2)}</span></div>
                 {currency === 'INR' && <p className="text-[10px] text-muted-foreground italic">{numberToWords(totals.grandTotal)}</p>}
               </CardContent>
             </Card>
@@ -1049,14 +1050,14 @@ export default function Billing() {
                     <div className={`text-center p-3 rounded-lg ${balanceDue > 0 ? 'bg-destructive/10' : balanceDue < 0 ? 'bg-blue-100 dark:bg-blue-900/20' : 'bg-green-100 dark:bg-green-900/20'}`}>
                       <p className="text-xs text-muted-foreground">{balanceDue < 0 ? 'Credit Balance' : 'Balance Due'}</p>
                       <p className={`text-xl font-bold ${balanceDue > 0 ? 'text-destructive' : balanceDue < 0 ? 'text-blue-600' : 'text-green-600'}`}>
-                        {balanceDue < 0 ? `${currencySymbol}${Math.abs(balanceDue).toFixed(2)} credit` : `${currencySymbol}${balanceDue.toFixed(2)}`}
+                        {balanceDue < 0 ? `${currencySymbol}${Math.abs(balanceDue).toFixed(2)} credit` : `${currencySymbol}${safeNum(balanceDue).toFixed(2)}`}
                       </p>
                     </div>
 
                     {receipts.map(r => (
                       <div key={r.id} className="flex items-center justify-between text-sm border rounded-md p-2">
                         <div>
-                          <p className="font-medium">{currencySymbol}{r.amount.toFixed(2)}</p>
+                          <p className="font-medium">{currencySymbol}{safeNum(r.amount).toFixed(2)}</p>
                           <p className="text-[10px] text-muted-foreground">{formatDate(r.payment_date)} • {r.payment_method}</p>
                         </div>
                         {r.reference_number && <span className="text-[10px] text-muted-foreground font-mono">{r.reference_number}</span>}
@@ -1064,7 +1065,7 @@ export default function Billing() {
                     ))}
 
                     {!isNew && !showReceiptForm && isAdmin && (
-                      <Button variant="outline" size="sm" className="w-full text-xs" onClick={() => { setShowReceiptForm(true); setReceiptAmount(String(balanceDue > 0 ? balanceDue.toFixed(2) : '')); }}>
+                      <Button variant="outline" size="sm" className="w-full text-xs" onClick={() => { setShowReceiptForm(true); setReceiptAmount(String(balanceDue > 0 ? safeNum(balanceDue).toFixed(2) : '')); }}>
                         <Plus className="w-3 h-3 mr-1" /> Record Payment
                       </Button>
                     )}
@@ -1105,14 +1106,14 @@ export default function Billing() {
                     <CardContent className="p-4 space-y-3">
                       <div className="text-center p-3 rounded-lg bg-muted/50">
                         <p className="text-xs text-muted-foreground">Total Expenses</p>
-                        <p className="text-xl font-bold">{currencySymbol}{totalExpenses.toFixed(2)}</p>
+                        <p className="text-xl font-bold">{currencySymbol}{safeNum(totalExpenses).toFixed(2)}</p>
                       </div>
 
                       {expenses.map(e => (
                         <div key={e.id} className="border rounded-md p-2 text-sm space-y-0.5">
                           <div className="flex items-center justify-between">
                             <span className="font-medium">{e.description}</span>
-                            <span className="font-bold">{currencySymbol}{e.amount.toFixed(2)}</span>
+                            <span className="font-bold">{currencySymbol}{safeNum(e.amount).toFixed(2)}</span>
                           </div>
                           <div className="text-[10px] text-muted-foreground flex items-center gap-2">
                             {e.vendor_name && <span>{e.vendor_name}</span>}
@@ -1244,10 +1245,10 @@ export default function Billing() {
                   <td className="py-1.5 px-1">{item.description}</td>
                   <td className="py-1.5 px-1 text-center">{item.hsn}</td>
                   <td className="py-1.5 px-1 text-center">{item.qty}</td>
-                  <td className="py-1.5 px-1 text-right">{currencySymbol}{item.rate.toFixed(2)}</td>
+                  <td className="py-1.5 px-1 text-right">{currencySymbol}{safeNum(item.rate).toFixed(2)}</td>
                   <td className="py-1.5 px-1 text-center">{item.disc_pct > 0 ? `${item.disc_pct}%` : '—'}</td>
                   <td className="py-1.5 px-1 text-center">{item.gst_pct}%</td>
-                  <td className="py-1.5 px-1 text-right">{currencySymbol}{taxableAmt.toFixed(2)}</td>
+                  <td className="py-1.5 px-1 text-right">{currencySymbol}{safeNum(taxableAmt).toFixed(2)}</td>
                 </tr>
               );
             })}
@@ -1257,11 +1258,11 @@ export default function Billing() {
         {/* Totals */}
         <div className="flex justify-end mb-4">
           <div className="w-64 space-y-1" style={{ fontSize: '10pt' }}>
-            <div className="flex justify-between"><span>Subtotal</span><span>{currencySymbol}{totals.subtotal.toFixed(2)}</span></div>
-            {totals.totalDiscount > 0 && <div className="flex justify-between"><span>Discount</span><span>-{currencySymbol}{totals.totalDiscount.toFixed(2)}</span></div>}
-            <div className="flex justify-between"><span>Taxable Amount</span><span>{currencySymbol}{totals.taxableAmount.toFixed(2)}</span></div>
-            <div className="flex justify-between"><span>GST</span><span>{currencySymbol}{totals.totalTax.toFixed(2)}</span></div>
-            <div className="flex justify-between border-t-2 border-foreground pt-1 font-bold text-base"><span>Grand Total</span><span>{currencySymbol}{totals.grandTotal.toFixed(2)}</span></div>
+            <div className="flex justify-between"><span>Subtotal</span><span>{currencySymbol}{safeNum(totals.subtotal).toFixed(2)}</span></div>
+            {totals.totalDiscount > 0 && <div className="flex justify-between"><span>Discount</span><span>-{currencySymbol}{safeNum(totals.totalDiscount).toFixed(2)}</span></div>}
+            <div className="flex justify-between"><span>Taxable Amount</span><span>{currencySymbol}{safeNum(totals.taxableAmount).toFixed(2)}</span></div>
+            <div className="flex justify-between"><span>GST</span><span>{currencySymbol}{safeNum(totals.totalTax).toFixed(2)}</span></div>
+            <div className="flex justify-between border-t-2 border-foreground pt-1 font-bold text-base"><span>Grand Total</span><span>{currencySymbol}{safeNum(totals.grandTotal).toFixed(2)}</span></div>
           </div>
         </div>
 
@@ -1289,7 +1290,7 @@ export default function Billing() {
                     <td className="py-1">{formatDate(r.payment_date)}</td>
                     <td className="py-1">{r.payment_method}</td>
                     <td className="py-1">{r.reference_number || '—'}</td>
-                    <td className="py-1 text-right">{currencySymbol}{r.amount.toFixed(2)}</td>
+                    <td className="py-1 text-right">{currencySymbol}{safeNum(r.amount).toFixed(2)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1301,7 +1302,7 @@ export default function Billing() {
         <div className="border-t-2 border-foreground pt-2 flex justify-end">
           <div className="text-right">
             <p className="text-sm"><strong>{balanceDue < 0 ? 'Credit Balance' : 'Balance Due'}:</strong></p>
-            <p className="text-lg font-bold">{balanceDue < 0 ? `${currencySymbol}${Math.abs(balanceDue).toFixed(2)} (Credit)` : `${currencySymbol}${balanceDue.toFixed(2)}`}</p>
+            <p className="text-lg font-bold">{balanceDue < 0 ? `${currencySymbol}${Math.abs(balanceDue).toFixed(2)} (Credit)` : `${currencySymbol}${safeNum(balanceDue).toFixed(2)}`}</p>
           </div>
         </div>
 

@@ -10,6 +10,7 @@
  * can coexist; this component is pure presentation + qty derivation.
  */
 import React, { useEffect, useMemo, useState } from 'react';
+import { safeNum } from '@/lib/money';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -188,7 +189,7 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
               </button>
             )}
           </Badge>
-          <Badge variant="outline" className="text-[10px] h-5 shrink-0">{currency} {lineTotal.toFixed(2)}</Badge>
+          <Badge variant="outline" className="text-[10px] h-5 shrink-0">{currency} {safeNum(lineTotal).toFixed(2)}</Badge>
           {!readOnly && (
             <>
               <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => onDuplicate(item.id)} title="Duplicate">

@@ -8,6 +8,7 @@
  * dominate the form.
  */
 import React, { useMemo, useState } from 'react';
+import { safeNum } from '@/lib/money';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -142,23 +143,23 @@ const Body: React.FC<Props> = ({
       <div className="rounded-lg border border-border/50 bg-muted/30 p-2.5 space-y-1 text-xs">
         <div className="flex justify-between">
           <span className="text-muted-foreground">Subtotal</span>
-          <span className="tabular-nums">{currency} {subtotal.toFixed(2)}</span>
+          <span className="tabular-nums">{currency} {safeNum(subtotal).toFixed(2)}</span>
         </div>
         {discountPct > 0 && (
           <div className="flex justify-between text-destructive">
             <span>Discount ({discountPct}%)</span>
-            <span className="tabular-nums">−{currency} {discountAmt.toFixed(2)}</span>
+            <span className="tabular-nums">−{currency} {safeNum(discountAmt).toFixed(2)}</span>
           </div>
         )}
         {taxPct > 0 && (
           <div className="flex justify-between text-muted-foreground">
             <span>Tax ({taxPct}%)</span>
-            <span className="tabular-nums">+{currency} {taxAmt.toFixed(2)}</span>
+            <span className="tabular-nums">+{currency} {safeNum(taxAmt).toFixed(2)}</span>
           </div>
         )}
         <div className="flex justify-between pt-1 border-t border-border/50 font-semibold text-sm">
           <span>Total</span>
-          <span className="tabular-nums text-primary">{currency} {total.toFixed(2)}</span>
+          <span className="tabular-nums text-primary">{currency} {safeNum(total).toFixed(2)}</span>
         </div>
       </div>
     </div>
@@ -194,7 +195,7 @@ const OrderSummaryRail: React.FC<Props> = (props) => {
           <SheetTrigger asChild>
             <Button size="lg" className="rounded-full shadow-lg gap-2">
               <Receipt className="w-4 h-4" />
-              <span className="tabular-nums">{props.currency || 'USD'} {total.toFixed(0)}</span>
+              <span className="tabular-nums">{props.currency || 'USD'} {safeNum(total).toFixed(0)}</span>
               {totalQty > 0 && <Badge variant="secondary" className="ml-1">{totalQty}</Badge>}
             </Button>
           </SheetTrigger>

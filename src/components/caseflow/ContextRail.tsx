@@ -1,5 +1,6 @@
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { safeNum } from '@/lib/money';
 import { Button } from '@/components/ui/button';
 import { ClipboardList, FileText, DollarSign, Factory, FolderOpen, MessageSquare, CheckSquare } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -35,7 +36,7 @@ export default function ContextRail({ data }: { data: RailData }) {
         <p className="text-[10px] uppercase tracking-wider text-muted-foreground px-2 pb-1">Case context</p>
         <Row icon={ClipboardList} label="Findings" value={data.findingsCount} onClick={() => nav(`/clinical-notes/${patientId}`)} />
         <Row icon={FileText} label="Plans" value={data.plansCount} onClick={() => nav(`/patient/${patientId}`)} />
-        <Row icon={DollarSign} label="Balance" value={data.invoiceBalance > 0 ? `$${data.invoiceBalance.toFixed(0)}` : 'Paid'} accent={data.invoiceBalance > 0} onClick={() => nav('/billing')} />
+        <Row icon={DollarSign} label="Balance" value={data.invoiceBalance > 0 ? `$${safeNum(data.invoiceBalance).toFixed(0)}` : 'Paid'} accent={data.invoiceBalance > 0} onClick={() => nav('/billing')} />
         <Row icon={Factory} label="Lab stage" value={data.productionStage || '—'} onClick={() => nav('/production')} />
         <Row icon={FolderOpen} label="Files" value={data.filesCount} onClick={() => nav('/assets')} />
         <Row icon={CheckSquare} label="Open tasks" value={data.tasksOpen} accent={data.tasksOpen > 0} onClick={() => nav(`/patient/${patientId}`)} />
