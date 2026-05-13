@@ -374,6 +374,12 @@ export default function AppointmentCalendar() {
         </div>
       </div>
 
+      {/* Pending booking requests (RLS auto-filters to provider/coordinator/admin) */}
+      <BookingRequestsPanel onChange={loadData} />
+
+      {/* Blackouts (only providers and admins) */}
+      {(isAdmin || isDoctor) && <BlackoutsManager />}
+
       {/* Navigation */}
       <div className="flex items-center justify-between">
         <Button variant="outline" size="sm" onClick={() => setCurrentDate(addDays(currentDate, viewMode === 'month' ? -30 : viewMode === 'week' ? -7 : -1))}>
