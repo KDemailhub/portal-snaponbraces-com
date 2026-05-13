@@ -14,13 +14,12 @@ import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { useModuleAccess } from '@/hooks/useModuleAccess';
 import { usePermissions } from '@/hooks/usePermissions';
-import { format } from 'date-fns';
-import { Clock, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { logAction } from '@/lib/audit';
 import { sendNotification } from '@/lib/notifications';
 import StageTransitionDialog from '@/components/StageTransitionDialog';
 import ReAuthDialog, { requiresReAuth } from '@/components/ReAuthDialog';
+import ProductionJobCard, { getJobDisplayName as getCardName, type ProductionJobCardData } from '@/components/production/ProductionJobCard';
 
 interface ProductionJob {
   id: string;
