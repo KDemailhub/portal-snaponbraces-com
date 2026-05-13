@@ -211,43 +211,18 @@ export default function PipelineKanban({ filterPriority = 'all', filterType = 'a
                 </div>
                 <div className="p-2 space-y-2 min-h-[200px] max-h-[70vh] overflow-y-auto">
                   {stageJobs.map(job => {
-                    const isOverdue = job.expected_ship_date && new Date(job.expected_ship_date) < new Date();
                     const isFirstStage = stageIdx === 0;
                     const isLastStage = stageIdx === allStageKeys.length - 1;
                     return (
-                      <Card key={job.id} className={`border-l-4 ${PRIORITY_COLORS[job.priority]} cursor-pointer hover:shadow-md transition-shadow ${isOverdue ? 'ring-2 ring-destructive/50' : ''}`}
-                        onClick={() => navigate(`/production/${job.id}`)}>
-                        <CardContent className="p-3 space-y-2">
-                          <div className="flex items-start justify-between">
-                            <span className="text-xs font-medium truncate flex-1">{getJobDisplayName(job)}</span>
-                            {isOverdue && <AlertTriangle className="h-3 w-3 text-destructive shrink-0" />}
-                          </div>
-                          <div className="flex flex-wrap gap-1">
-                            <Badge variant="outline" className="text-[9px]">{job.job_type}</Badge>
-                            <Badge variant="outline" className="text-[9px]">{job.arch}</Badge>
-                            {job.material && <Badge variant="outline" className="text-[9px]">{job.material}</Badge>}
-                          </div>
-                          <div className="flex items-center justify-between">
-                            {job.expected_ship_date && (
-                              <span className={`text-[10px] flex items-center gap-1 ${isOverdue ? 'text-destructive font-medium' : 'text-muted-foreground'}`}>
-                                <Clock className="h-3 w-3" />{format(new Date(job.expected_ship_date), 'dd MMM')}
-                              </span>
-                            )}
-                            {canMoveJobs && (
-                              <div className="flex gap-1 ml-auto">
-                                {!isFirstStage && (
-                                  <Button variant="ghost" size="sm" className="h-6 text-[10px] px-2 text-destructive hover:text-destructive"
-                                    onClick={(e) => { e.stopPropagation(); openTransition(job, 'backward'); }}>← Back</Button>
-                                )}
-                                {!isLastStage && (
-                                  <Button variant="ghost" size="sm" className="h-6 text-[10px] px-2"
-                                    onClick={(e) => { e.stopPropagation(); openTransition(job, 'forward'); }}>Next →</Button>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        </CardContent>
-                      </Card>
+                      <ProductionJobCard
+                        key={job.id}
+                        job={job as ProductionJobCardData}
+                        onOpen={(j) => navigate(`/production/${j.id}`)}
+                        onMove={(j, dir) => openTransition(j as ProductionJob, dir)}
+                        canMove={canMoveJobs}
+                        isFirstStage={isFirstStage}
+                        isLastStage={isLastStage}
+                      />
                     );
                   })}
                   {stageJobs.length === 0 && (<p className="text-[10px] text-muted-foreground text-center py-4">No jobs</p>)}
