@@ -355,6 +355,8 @@ export default function ProductionDashboard() {
         </CardContent>
       </Card>
       )}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
