@@ -43,6 +43,14 @@ interface PortalAppt {
   location: string | null;
   status: string;
   has_pending_change?: boolean;
+  pending_change?: {
+    id: string;
+    request_type: 'reschedule' | 'cancel';
+    status: 'pending' | 'counter_proposed';
+    proposed_start: string | null;
+    counter_start: string | null;
+    decision_note: string | null;
+  } | null;
 }
 interface PortalData {
   patient: { id: string; name: string };
@@ -157,6 +165,7 @@ export default function PatientPortalPublic() {
     const ch = supabase
       .channel(`portal:${patientId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'appointments', filter: `patient_id=eq.${patientId}` }, () => { reloadPortal(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'appointment_change_requests' }, () => { reloadPortal(); })
       .subscribe();
     return () => { supabase.removeChannel(ch); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -465,6 +474,54 @@ export default function PatientPortalPublic() {
                       )}
                     </div>
                   </div>
+                  {a.pending_change?.status === 'counter_proposed' && a.pending_change.counter_start && (
+                    <div className="rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-900/20 p-2 space-y-2 text-xs">
+                      <p>
+                        Your clinic proposed a new time:{' '}
+                        <strong>{format(new Date(a.pending_change.counter_start), 'EEE dd MMM, HH:mm')}</strong>
+                      </p>
+                      {a.pending_change.decision_note && (
+                        <p className="italic text-muted-foreground">"{a.pending_change.decision_note}"</p>
+                      )}
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          className="h-7 text-xs"
+                          disabled={submitting}
+                          onClick={async () => {
+                            if (!token || !a.pending_change) return;
+                            setSubmitting(true);
+                            const { data: r, error: e } = await supabase.functions.invoke(
+                              'appointment-companion-counter-respond',
+                              { body: { token, pin: cachedPin() || null, request_id: a.pending_change.id, action: 'accept' } },
+                            );
+                            setSubmitting(false);
+                            const obj = r as any;
+                            if (e || obj?.error) toast.error(obj?.error || 'Could not accept');
+                            else { toast.success('New time confirmed'); reloadPortal(); }
+                          }}
+                        >Accept new time</Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-xs"
+                          disabled={submitting}
+                          onClick={async () => {
+                            if (!token || !a.pending_change) return;
+                            setSubmitting(true);
+                            const { data: r, error: e } = await supabase.functions.invoke(
+                              'appointment-companion-counter-respond',
+                              { body: { token, pin: cachedPin() || null, request_id: a.pending_change.id, action: 'decline' } },
+                            );
+                            setSubmitting(false);
+                            const obj = r as any;
+                            if (e || obj?.error) toast.error(obj?.error || 'Could not decline');
+                            else { toast.success('Declined — your clinic has been notified'); reloadPortal(); }
+                          }}
+                        >Decline</Button>
+                      </div>
+                    </div>
+                  )}
                   {!a.has_pending_change && (
                     <div className="flex gap-2">
                       <Button size="sm" variant="outline" className="h-7 text-xs gap-1"
