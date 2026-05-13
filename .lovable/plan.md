@@ -1,91 +1,75 @@
-# Fix billing crashes + RBAC role dashboard
+# Cross-cutting fixes + audit pass
 
-## 1. Fix the runtime error on /billing/expenses (and siblings)
+## 1. Quick Capture Inbox crash (root cause confirmed)
 
-**Root cause:** Several billing surfaces call `.toFixed(2)` directly on values that can be `null`/`undefined` from the database (receipts created via legacy paths, partially-filled drafts, expenses imported from line items). When any row has a missing amount, the whole route blows up and `RouteErrorBoundary` shows the "This screen hit an error" card.
+`/inbox` crashes with `Cannot read properties of undefined (reading 'icon')`. The `get_my_inbox` RPC returns sources `appointment_change_request`, `booking_request` (added in the latest migration) but `NextActionsView.tsx` only knows the original 5 (`journey_step`, `task`, `agent_alert`, `overdue_invoice`, `overdue_aligner`). When `SOURCE_META[item.source]` is `undefined`, `.icon` throws and the route boundary swallows the page.
 
-Hot spots already identified:
-- `src/pages/Billing.tsx` — `r.amount.toFixed(2)`, `e.amount.toFixed(2)`, `item.rate.toFixed(2)`, `taxableAmt.toFixed(2)`, `totals.*.toFixed(2)` on the receipt/expense panels and PDF view.
-- `src/pages/WorkOrderDetail.tsx` — `linkedInvoice.amount_usd?.toFixed(2)` (chained, but `balance_due` not guarded).
-- `src/pages/ExpensesList.tsx` — line-item subtotal/baseAmount inside the dialog.
+**Fix**
+- Extend `InboxSource` union in `src/hooks/useInbox.tsx` to include `appointment_change_request`, `booking_request` (and any other sources the RPC currently emits — verified via `pg_get_functiondef`).
+- Add matching entries to `SOURCE_META` in `NextActionsView.tsx` (icons: `CalendarClock`, `CalendarPlus`).
+- Defensive fallback: if `meta` is undefined, use a generic `{ label: source, icon: InboxIcon, tint: 'text-muted-foreground' }` so future RPC additions can't blank the page again.
 
-**Fix approach (single sweep):**
-1. Route every currency render through the existing `formatMoney(value, currency)` helper in `src/lib/money.ts` (already null-safe — returns `—`).
-2. For non-currency `.toFixed()` (file sizes, IPR mm, tooth movement) wrap with `Number(x ?? 0)` or guard with a null check.
-3. Add a tiny `safeNum(x, fallback=0)` helper in `src/lib/money.ts` for the few places that need an inline number, so we never call `.toFixed` on a possibly-undefined value again.
-4. Add a lightweight ESLint rule (or the existing `scripts/lint-project-surfaces.mjs`) check that flags `.toFixed(` calls outside `src/lib/money.ts`/`src/components/FilePreviewModal.tsx` to keep this from regressing.
+## 2. Anisa Omary aligner-plan attachments not visible
 
-## 2. Confirm relational navigation & wiring is intact
+Investigate why assets attached during plan creation don't render on the project. Likely candidates:
+- Assets stored under the wrong `patient_id` / scope (plan vs patient)
+- RLS read filter on `assets` requiring a row that the viewer's role can't see
+- `plan_attachments` join missing or filtering by deleted/archived
 
-Spot-check across the app (no behavior changes unless something is broken):
-- `RelationalChip` targets resolve for: patient ↔ invoice ↔ receipt ↔ expense ↔ phase ↔ plan ↔ case ↔ production_job ↔ shipment.
-- `RelationalPreviewDrawer` renders all entity types referenced by `useRelationalNav` (`patient | invoice | case | plan | workorder | remark | production_job | finding | treatment_option`). Add any missing entity handlers that surfaces already navigate to (notably `expense`, `receipt`, `appointment`).
-- `CreateInvoiceFromPlanButton` / `CreateInvoiceFromJobButton` propagate `patientId, phaseId, planId, planOptionId, procedureIds`.
-- Booking flow (just shipped): companion → BookingCalendarPanel → request submit → appointment record. Smoke-test on the preview.
-- `useNavCounts`, `useInbox`, `useViewProjection` all reachable for the current role without 401/RLS errors.
+**Fix path**
+- Read DB rows for that patient (assets, plan_attachments, treatment_plans) to confirm where the upload landed.
+- Patch the surface (`PlanEditor` / `PatientDetail` Assets tab) or the RLS, whichever is wrong. No schema redesign.
 
-Deliverable: a short audit note in `.lovable/plan.md` listing any broken chips found and the one-line fix per chip. No structural refactor unless a chip is dead.
+## 3. Sidebar "Messages" should only contain conversations
 
-## 3. RBAC-aware Role Dashboard
+Today the Messages view mixes event-trigger notifications into the conversation list. Notifications already have their own bell + `/notifications` page.
 
-Goal: each role lands on a dashboard that surfaces *their* situation across modules, driven by `useRole` + `useViewProjection` + `useInbox`, with cards gated by `Can` / `usePermissions`.
+**Fix**
+- In `src/pages/Messages.tsx`, restrict the feed to: Communication Hub threads, plan/case remarks, and direct messages (the existing `comms` source already supports this — drop any rows synthesised from `notifications` / `domain_events`).
+- Sidebar: keep `/messages` and `/notifications` as the two distinct entries (already split). Verify badge counts: `messagesUnread` must exclude notification rows; `notificationsUnread` is bell-only.
+- Add an empty-state hint linking to Notifications when the user has zero conversations but unread alerts.
 
-### Routing
-- Keep `/` → `RoleHome` (already routes by role) as the entry, but rebuild its body as a single `RoleDashboard` component with role-specific section composition instead of separate full pages where appropriate.
-- Keep existing role pages (`DoctorDashboard`, `DispatchDashboard`, `ClientDashboard`, `ProductionDashboard`, `FinancialDashboard`, `UserDashboard`) but refactor them to consume the new shared section components — no duplicated KPI fetching.
+## 4. Companion link ↔ confirmed appointment sync
 
-### Shared building blocks (new, in `src/components/dashboard/`)
-- `KpiTile` — count + delta + deep-link.
-- `InboxPreview` — top 5 from `useInbox`, "View all" → `/inbox`.
-- `MyQueue` — role-scoped task list (e.g. doctor: pending findings/consents; production: active jobs; accounts: overdue invoices).
-- `RecentActivity` — domain_events stream filtered by role scope.
-- `QuickActions` — role-specific CTAs (new case, new invoice, new appointment, scan QR…). Each gated by `usePermissions`.
-- `ModuleHealthStrip` — small status pills (Production, Billing, Appointments, Inbox) using `useViewProjection` counts.
+Today: patient self-books from companion → request lands in queue → user confirms inside app → appointment row created, **but** the companion view still shows "request pending" or stale data.
 
-### Per-role compositions
+**Fix**
+- `appointment-companion-request` decide flow: on confirm, ensure the new `appointments` row carries `patient_id` + `source='companion_request'` and the originating `booking_request` is marked `decided`.
+- `PatientPortalPublic.tsx` "Next appointment" tile should query `appointments` (not just open requests) for the patient's upcoming confirmed slot, ordered by date asc. Realtime: subscribe to `appointments` filtered by `patient_id` so the portal updates instantly when staff confirm.
+- Same realtime hook for the companion's "My requests" list so a confirmed/declined request flips state without refresh.
 
-| Role | KPIs | Queues / Sections |
-|------|------|-------------------|
-| admin | open_alerts, overdue_invoices, active_jobs, upcoming_24h, pending_consents | All sections + agent pulse + audit feed |
-| doctor | pending_findings, upcoming_24h, pending_consents | My patients today · Plans awaiting approval · Consents pending · Inbox |
-| coordinator | upcoming_24h, pending_consents, active_jobs | Today's appointments · New cases · Booking requests · Inbox |
-| production | active_jobs, overdue_jobs | My jobs by stage · Lot status · Vendor orders · Dispatch handoff |
-| designer | active_jobs (design lane) | My design queue · Stage strip · Pending QC |
-| dispatch | overdue_jobs (ready for shipment), shipments today | Ready-to-ship · In-transit · Returns |
-| accounts | overdue_invoices, drafts, this-month revenue | Overdue invoices · Pending receipts · Expense approvals · Ledger snapshot |
-| sales | open leads, conversions, MTD revenue (their pipeline) | My leads · Recent quotes · Won/lost |
-| customer_agent | open conversations, booking requests | Booking requests · Inbox · Patient comm threads |
-| lab | active_jobs from lab's clinics, overdue | Job board (their company scope) · New incoming cases |
-| clinic | their patients in flight, upcoming appts | Roster · Today · Plans pending · Invoices outstanding (read-only) |
-| doctor (external) | their plans, pending consents from their patients | Plans · Patients · Consents |
-| user (default) | their inbox count | Inbox · Recently viewed · My open tabs |
+## 5. Quick Capture mobile UX
 
-### Data sources (no new tables)
-- `dashboard_counts` RPC (extend with: `monthly_revenue`, `open_booking_requests`, `ready_to_ship`, `my_design_queue`, `my_active_jobs`).
-- `get_my_inbox` (already RLS-scoped).
-- `domain_events` for activity stream.
-- All existing list endpoints for "View all" deep links.
+`QuickCaptureSheet` on a phone clips intent chips and the patient picker because of fixed widths and the bottom-sheet height.
 
-If new aggregates are needed in `dashboard_counts`, extend the existing SECURITY INVOKER function so RLS still scopes per role — no new RLS surface.
+**Fix**
+- Make the intent grid wrap (`grid grid-cols-2 sm:grid-cols-4 gap-2`) and let the sheet body scroll (`max-h-[85vh] overflow-y-auto`).
+- Patient picker, label chips, attachments row: `flex-wrap`, `min-w-0`, truncation classes.
+- Save bar pinned to the bottom of the sheet on mobile so it stays reachable.
 
-### Permissions
-- All cards wrapped in `<Can resource=… action=view>`; no role hard-coding in JSX.
-- `useModuleAccess` decides which Quick Actions render (e.g. accounts can't open production board).
+## 6. Full-app wiring QA pass
 
-### Mobile
-- Dashboard is a vertical stack of cards on `<md`; 2-col grid on `md`; 3-col on `lg`.
-- KPI tiles collapse into a horizontal scroller on small screens.
+Lightweight, read-only sweep across modules — fix only what's clearly broken, do not refactor.
 
-## Technical sequencing
+Targets:
+- **Routes & lazy bundles**: smoke-load every top-level route, watch console + RouteErrorBoundary.
+- **RelationalChip / PreviewDrawer**: verify each entity kind resolves (patient, plan, job, invoice, receipt, expense, appointment, asset, journey).
+- **`useNavCounts` / `useInbox` / `dashboard_counts`**: confirm none reference renamed columns; reconcile with the new RPC sources.
+- **Realtime channels**: ensure no double-subscribe warnings after dashboards mount (saw recent fix in `useQuickCaptures`).
+- **`safeNum` adoption**: re-grep `\.toFixed\(` outside `lib/money.ts` and patch any survivors.
+- **Edge functions** touched recently (`appointment-companion-*`, `booking-link-*`, `booking-request-*`): curl-test happy path + auth/PIN failure path.
 
-1. **Hotfix toFixed** (small, safe, ship first). Verify on preview.
-2. **Relational nav audit** (read-only, list issues, fix any dead chips).
-3. **Extend `dashboard_counts` RPC** with the few new aggregates needed.
-4. **Build shared dashboard primitives** in `src/components/dashboard/`.
-5. **Refactor `RoleHome` + per-role pages** to compose those primitives.
-6. **Smoke test each role** via the role switcher (`RoleSwitcher`).
+Deliverable: a short post-fix note listing each surface checked + result (pass / patched / deferred). No schema changes beyond extending `get_my_inbox`'s consumers.
 
 ## Out of scope
-- No DB schema changes beyond extending one RPC.
-- No changes to auth/RBAC model (uses existing `user_roles` + `has_role`).
-- No new modules; only surfacing existing data better.
+- New modules, new RBAC roles, dashboard re-design.
+- Migrating Messages onto a different backend table.
+- Reworking the booking-request data model.
+
+## Technical sequencing
+1. Hotfix Inbox (NextActionsView + useInbox) — unblocks the route the user is staring at.
+2. Companion realtime + appointment query swap.
+3. Messages filter cleanup.
+4. Mobile QuickCaptureSheet polish.
+5. Anisa Omary asset investigation → targeted fix.
+6. QA sweep + report.

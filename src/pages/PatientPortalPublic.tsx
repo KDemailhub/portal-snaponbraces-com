@@ -148,6 +148,20 @@ export default function PatientPortalPublic() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
+  // Live-sync: when staff confirm/decline a booking request or update an
+  // appointment for this patient, re-fetch so the "Next appointment" tile
+  // reflects reality without the patient pulling-to-refresh.
+  useEffect(() => {
+    const patientId = data?.patient?.id;
+    if (!patientId) return;
+    const ch = supabase
+      .channel(`portal:${patientId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'appointments', filter: `patient_id=eq.${patientId}` }, () => { reloadPortal(); })
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data?.patient?.id]);
+
   const submitPin = async () => {
     if (!pin.trim()) return;
     setPinSubmitting(true); setPinError(null);

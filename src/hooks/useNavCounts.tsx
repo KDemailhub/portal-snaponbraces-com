@@ -59,8 +59,9 @@ export function useNavCounts(): NavCounts {
       // the unified read store.
       const { data } = await supabase
         .from('communications')
-        .select('id, case_id, recipient_ids, sender_id, related_type, related_id, created_at')
+        .select('id, case_id, recipient_ids, sender_id, related_type, related_id, created_at, type')
         .neq('sender_id', user.id)
+        .not('type', 'in', '(state_change,event,system,audit)')
         .order('created_at', { ascending: false })
         .limit(500);
       if (!data) return 0;

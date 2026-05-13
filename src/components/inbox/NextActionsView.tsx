@@ -5,7 +5,7 @@
  */
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, Clock, Inbox as InboxIcon, Bot, Receipt, CheckCircle2, Smile, Filter } from 'lucide-react';
+import { AlertTriangle, Clock, Inbox as InboxIcon, Bot, Receipt, CheckCircle2, Smile, Filter, CalendarClock, CalendarPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -15,18 +15,23 @@ import { useInbox, type InboxItem, type InboxSource } from '@/hooks/useInbox';
 import { formatProjectDateTime } from '@/lib/format';
 
 const SOURCE_META: Record<InboxSource, { label: string; icon: typeof InboxIcon; tint: string }> = {
-  journey_step:    { label: 'Journey',  icon: CheckCircle2, tint: 'text-primary' },
-  task:            { label: 'Task',     icon: InboxIcon,    tint: 'text-foreground' },
-  agent_alert:     { label: 'Agent',    icon: Bot,          tint: 'text-accent-foreground' },
-  overdue_invoice: { label: 'Invoice',  icon: Receipt,      tint: 'text-destructive' },
-  overdue_aligner: { label: 'Aligner',  icon: Clock,        tint: 'text-warning' },
+  journey_step:               { label: 'Journey',     icon: CheckCircle2,  tint: 'text-primary' },
+  task:                       { label: 'Task',        icon: InboxIcon,     tint: 'text-foreground' },
+  agent_alert:                { label: 'Agent',       icon: Bot,           tint: 'text-accent-foreground' },
+  overdue_invoice:            { label: 'Invoice',     icon: Receipt,       tint: 'text-destructive' },
+  overdue_aligner:            { label: 'Aligner',     icon: Clock,         tint: 'text-warning' },
+  appointment_change_request: { label: 'Appt change', icon: CalendarClock, tint: 'text-warning' },
+  booking_request:            { label: 'Booking',     icon: CalendarPlus,  tint: 'text-primary' },
 };
 
-const SEVERITY_TINT: Record<InboxItem['severity'], string> = {
+const FALLBACK_META = { label: 'Item', icon: InboxIcon, tint: 'text-muted-foreground' } as const;
+
+const SEVERITY_TINT: Record<string, string> = {
   critical: 'border-l-destructive bg-destructive/5',
   warning:  'border-l-warning bg-warning/5',
   info:     'border-l-muted-foreground/40',
 };
+const DEFAULT_SEVERITY = 'border-l-muted-foreground/40';
 
 function fmtDue(due_at: string | null) {
   if (!due_at) return null;
@@ -105,12 +110,12 @@ export default function NextActionsView() {
       ) : (
         <div className="space-y-2">
           {items.map((item) => {
-            const meta = SOURCE_META[item.source];
+            const meta = SOURCE_META[item.source] ?? FALLBACK_META;
             const Icon = meta.icon;
             return (
               <Card
                 key={`${item.source}-${item.ref_id}`}
-                className={`border-l-4 ${SEVERITY_TINT[item.severity]} hover:shadow-sm transition cursor-pointer`}
+                className={`border-l-4 ${SEVERITY_TINT[item.severity] ?? DEFAULT_SEVERITY} hover:shadow-sm transition cursor-pointer`}
                 onClick={() => navigate(item.link)}
                 role="button"
                 tabIndex={0}
