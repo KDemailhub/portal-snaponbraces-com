@@ -187,7 +187,7 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
             .maybeSingle();
 
           if (profile?.email) {
-            const templateName = EMAIL_TEMPLATE_MAP[eventType] || 'notification-test';
+            const templateName = EMAIL_TEMPLATE_MAP[eventType] || 'event-update';
             await supabase.functions.invoke('send-transactional-email', {
               body: {
                 templateName,
@@ -214,7 +214,7 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
     // 2. Demographic-email fallback — patient has no linked auth user yet but we have an email
     if (isEmailEnabled && patientId && !patientHasAuthUser && patientEmail) {
       try {
-        const templateName = EMAIL_TEMPLATE_MAP[eventType] || 'notification-test';
+        const templateName = EMAIL_TEMPLATE_MAP[eventType] || 'event-update';
         await supabase.functions.invoke('send-transactional-email', {
           body: {
             templateName,
