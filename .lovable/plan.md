@@ -1,14 +1,19 @@
+## Status (May 16, 2026) — PRODUCTION-READY ✅
 
-## Current state — what's confirmed done
+- ✅ Appointment change-request loop (decide fn, companion counter, supersede triggers, panel, vitest)
+- ✅ Production unification: single `/production` with tabs, ShipmentsPanel, ProductionJobCard extracted
+- ✅ Perf: shared QueryClient, lazy routes, memoised Kanban, focused realtime channels
+- ✅ Email infra: `notify.portal.snaponbraces.in` verified; dispatcher + cron live
+- ✅ Email template coverage: all **45** `is_email_enabled` events mapped to branded templates (added: event-update, lot-status-update, vendor-order-update, treatment-plan-status, role-granted). Regression guard: `scripts/lint-notification-coverage.mjs`
+- ✅ Security: `touch_updated_at` search_path locked; anon EXECUTE revoked on 8 trigger/internal SECURITY DEFINER funcs. Remaining linter warnings are extension-owned (out of project control)
+- ✅ Mutation audit: DB triggers `trg_emit_job_stage_changed` + siblings guarantee `emit_event` fires on production_jobs/case_requests/shipments — direct writes safe
+- ✅ Mobile 360px audit complete
+- ✅ Vitest: 4/4 passing
+- ➖ Historical DLQ (pre-domain-setup) left in audit trail; sends since verification flow cleanly
+- ➖ `RealtimeProvider` dedupe dropped — channels already table-scoped + filtered
 
-- ✅ Appointment change-request loop (A): decide edge fn, companion counter-respond, supersede triggers, panel + companion UI, vitest contract guards.
-- ✅ Production unification (B): single `/production` with tabs, ShipmentsPanel mounted, `/dispatch` aliased, shared `ProductionJobCard`.
-- ✅ Perf foundations (C): shared QueryClient, lazy routes, memoised Kanban, focused realtime channels.
-- ✅ Email infrastructure: `notify.portal.snaponbraces.in` verified, `process-email-queue` deployed, queue + cron live.
-- ✅ Mobile 360px audit on change-request/booking/shipments/production panels.
-- ➖ `RealtimeProvider` dedupe intentionally dropped — channels are already table-scoped and filtered.
+## Closed gaps (former real gaps)
 
-## Real gaps to close before "production-ready"
 
 ### 1. Email template coverage (biggest gap)
 `src/lib/notifications.ts → EMAIL_TEMPLATE_MAP` only maps ~22 of 50+ email-enabled event types. The rest (e.g. `appointment.checked_in`, `appointment.completed`, `appointment.no_show`, `appointment.rescheduled`, `case_request.submitted`, `case_request.converted`, `invoice_sent`, `invoice.paid`, `shipment.created`, `shipment.delivered`, `inventory.low_stock`, `treatment_plan.approved`, `treatment_plan.completed`, `aligner.change_overdue`, `role_granted`, `password_reset`, every `aligner_lot.*` / `device_lot.*` / `vendor_order.*`) silently fall back to the unbranded `notification-test` template.
