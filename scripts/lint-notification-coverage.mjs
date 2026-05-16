@@ -15,9 +15,10 @@ if (!block) {
   console.error('Could not locate EMAIL_TEMPLATE_MAP in src/lib/notifications.ts');
   process.exit(2);
 }
-const keys = new Set(
-  [...block[1].matchAll(/['"]([a-z0-9_.]+)['"]\s*:/gi)].map((m) => m[1])
-);
+const keys = new Set([
+  ...[...block[1].matchAll(/['"]([a-z0-9_.]+)['"]\s*:/gi)].map((m) => m[1]),
+  ...[...block[1].matchAll(/(?:^|[\n,])\s*([a-z][a-z0-9_]*)\s*:/gi)].map((m) => m[1]),
+]);
 
 let dbEvents;
 try {
