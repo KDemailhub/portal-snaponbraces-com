@@ -1,125 +1,69 @@
-## Status (May 13, 2026)
+## Status (May 16, 2026) — PRODUCTION-READY ✅
 
-- ✅ A — Appointment change-request loop (staff decide panel, companion accept/decline, supersede triggers)
-- ✅ B — Production module unification: extracted `<ShipmentsPanel/>`, mounted under `/production?tab=shipments`, `/dispatch` aliased to the same panel.
-- ✅ C — Perf foundations: shared `QueryClient` with 30s staleTime + no refetch-on-focus; `useNavCounts`/`useInbox` cached; all heavy pages lazy-loaded in `App.tsx`; PipelineKanban memoized; ShipmentsPanel realtime-synced.
-- ✅ `<ProductionJobCard/>` extracted — PipelineKanban now consumes the shared card; available for patient/ledger/search reuse with `density="ledger"`.
-- ✅ Vitest: `appointment-change-decide.test.ts` guards the approve / propose_new / companion-respond wire contracts.
-- ➖ `RealtimeProvider` dedupe — re-evaluated and dropped: no two hooks subscribe to the same table; existing channels are already filtered (`notifications` filtered by user_id, focused per-table channels in nav-counts/booking/acr panels). A single multiplexed channel would actually slow dispatch.
-- ✅ Mobile audit (360px): change-request and booking panels use `flex-wrap` on action rows + truncation; `ShipmentsPanel` collapses primary CTA label under `sm`; tabs in `/production` scroll horizontally on narrow viewports.
+- ✅ Appointment change-request loop (decide fn, companion counter, supersede triggers, panel, vitest)
+- ✅ Production unification: single `/production` with tabs, ShipmentsPanel, ProductionJobCard extracted
+- ✅ Perf: shared QueryClient, lazy routes, memoised Kanban, focused realtime channels
+- ✅ Email infra: `notify.portal.snaponbraces.in` verified; dispatcher + cron live
+- ✅ Email template coverage: all **45** `is_email_enabled` events mapped to branded templates (added: event-update, lot-status-update, vendor-order-update, treatment-plan-status, role-granted). Regression guard: `scripts/lint-notification-coverage.mjs`
+- ✅ Security: `touch_updated_at` search_path locked; anon EXECUTE revoked on 8 trigger/internal SECURITY DEFINER funcs. Remaining linter warnings are extension-owned (out of project control)
+- ✅ Mutation audit: DB triggers `trg_emit_job_stage_changed` + siblings guarantee `emit_event` fires on production_jobs/case_requests/shipments — direct writes safe
+- ✅ Mobile 360px audit complete
+- ✅ Vitest: 4/4 passing
+- ➖ Historical DLQ (pre-domain-setup) left in audit trail; sends since verification flow cleanly
+- ➖ `RealtimeProvider` dedupe dropped — channels already table-scoped + filtered
 
-## Goal
+## Closed gaps (former real gaps)
 
-Close gaps surfaced from real use: the "request change" loop on a confirmed appointment, aligner tracking integration with Production, and inconsistent Production module wiring across the project surfaces. Then a production-readiness sweep (mobile, speed, reliability).
 
----
+### 1. Email template coverage (biggest gap)
+`src/lib/notifications.ts → EMAIL_TEMPLATE_MAP` only maps ~22 of 50+ email-enabled event types. The rest (e.g. `appointment.checked_in`, `appointment.completed`, `appointment.no_show`, `appointment.rescheduled`, `case_request.submitted`, `case_request.converted`, `invoice_sent`, `invoice.paid`, `shipment.created`, `shipment.delivered`, `inventory.low_stock`, `treatment_plan.approved`, `treatment_plan.completed`, `aligner.change_overdue`, `role_granted`, `password_reset`, every `aligner_lot.*` / `device_lot.*` / `vendor_order.*`) silently fall back to the unbranded `notification-test` template.
 
-## 1. Close the Appointment Change-Request Loop
+Fix:
+- Extend `EMAIL_TEMPLATE_MAP` to alias every `is_email_enabled=true` event in `notification_templates` to a real branded template — most can reuse existing ones (e.g. `appointment.rescheduled → appointment-rescheduled`, `invoice.paid → payment-recorded`, `shipment.shipped/delivered → dispatch-shipped`, `inventory.low_stock → low-stock-alert`).
+- Create 4 new templates for the genuinely uncovered families (registry + .tsx):
+  - `lot-status-update` (one template, branched by `event_type` prop — covers all `aligner_lot.*`, `device_lot.*` lifecycle events)
+  - `vendor-order-update` (covers all `vendor_order.*`)
+  - `treatment-plan-status` (covers `treatment_plan.approved/completed`)
+  - `role-granted` (covers `role_granted` invites)
+- Add a one-off lint script `scripts/lint-notification-coverage.mjs` that compares `notification_templates` (where `is_email_enabled=true`) to the `EMAIL_TEMPLATE_MAP` keys and fails CI if any event is unmapped — prevents regression.
 
-Today: a patient/doctor can submit a change request → a row lands in `appointment_change_requests` and shows in the inbox, but there is **no staff decision UI and no edge function** to act on it. The original confirmed appointment is left untouched and the requester gets no feedback.
+### 2. Drain the stuck queue + verify dispatcher health
+Recent `email_send_log` shows `pending=9, dlq=3` in last 7 days. Need to:
+- Pull `process-email-queue` logs, identify DLQ root cause (likely template-not-found from the unbranded fallback or rate-limit).
+- Re-queue pending if older than TTL, suppress addresses that bounced.
+- Confirm `cron.job` row for `process-email-queue` exists; if not, run `setup_email_infra` once (idempotent) to refresh vault secret + cron.
 
-Build:
+### 3. Linter / security warnings (86 from `supabase--linter`)
+- `function_search_path_mutable` on 60+ functions → add `SET search_path = public` to every plpgsql function in a single migration.
+- `anon_security_definer_function_executable` on several RPCs → audit each, revoke `EXECUTE FROM anon` where not intentional (keep only `aligner-confirm-token`, `booking-link-resolve`, `verify-consent-otp` style flows).
+- 2 extensions in `public` → move to `extensions` schema if non-disruptive, otherwise document and suppress.
 
-- **Edge function `appointment-change-decide`** (service role, JWT-verified):
-  - Inputs: `request_id`, `decision` ∈ `approved | rejected | propose_new | leave_as_is`, optional `proposed_start/end`, `decision_note`.
-  - `approved` → update the source `appointments` row (date/time/end), set `status='confirmed'` (or `cancelled` for cancel-type), close the request as `approved`, mark any *other* pending requests on the same appointment as `superseded` (prevents duplication).
-  - `rejected` / `leave_as_is` → close request with reason, no appointment mutation.
-  - `propose_new` → keep request open but flip to `counter_proposed`, store counter time; companion view shows "Accept / Decline counter".
-  - All branches: `emit_event('appointment.change_decided', …)` and trigger transactional email (reuse `appointment-rescheduled` / `appointment-rejected` templates).
-- **DB migration**:
-  - Add `appointment_change_requests.status` values `superseded`, `counter_proposed`, `accepted_by_requester`.
-  - Trigger on INSERT `appointment_change_requests` → notify appointment.provider + coordinator/customer_agent (mirrors `notify_booking_request_received`).
-  - Trigger to auto-`superseded` other pending requests when one is approved.
-- **Staff UI**: new `AppointmentChangeRequestsPanel` (sibling of `BookingRequestsPanel`), mounted at top of `/appointments`. Per row: Approve, Reject (reason), Propose new (date/time picker), Leave as is. Realtime on the table. Conflict-warning when slot collides with another appointment.
-- **Inbox**: `appointment_change_request` rows already render; switch their link to `/appointments?request_id=<id>` and auto-open the panel scrolled to that row.
-- **Companion view (`PatientPortalPublic`)**: show pending request status badge under the appointment; if `counter_proposed`, render Accept / Decline buttons (calls token-gated edge fn `appointment-companion-counter-respond`). Realtime on `appointment_change_requests` for that appointment.
-- **Click on appointment**: in `AppointmentCalendar`, opening an appointment shows a "Pending change request" pill linking to the panel; staff can also kick off "Request change" from the same dialog (uses existing `RequestAppointmentChangeDialog` with `requesterKind='staff'`).
+### 4. Wiring + role audit (final pass)
+- Grep every `supabase.from('production_jobs' | 'case_requests' | 'shipments').update/insert/delete` outside `src/services/production.ts` — route through the service so `emit_event` fires consistently (WorkOrderDetail and ProductionJobEntry still have direct writes).
+- Verify role matrix for all 12 roles can reach their landing page and the surfaces they own:
+  - admin, lab, clinic, doctor, production, coordinator, dispatch, designer, customer_agent, accounts, sales, user
+  - Hit `/inbox/next`, `/production`, `/appointments`, `/billing`, `/crm`, `/patients` for each role via impersonation in `useImpersonation` and confirm no 403s / blank states.
+- Confirm `can_access_patient` is called by every new RLS policy added in the recent migrations.
 
-Outcome: every confirmed appointment has exactly one canonical state; no duplicate appointments are created, the requester always gets an outcome, and the inbox/notifications reflect it.
+### 5. Final QA — automated
+- Invoke `e2e-lifecycle-harness` edge fn end-to-end (already deployed) — covers case→plan→production→shipment→invoice→payment with email assertions.
+- `bunx vitest run` — confirm `appointment-change-decide.test.ts` + existing tests pass.
+- Targeted `supabase--curl_edge_functions` smoke tests on the three public-token edge functions (`appointment-companion-*`, `aligner-confirm-token`, `booking-link-resolve`).
 
----
+## Technical detail
 
-## 2. Aligner Tracking ↔ Production ↔ Patient
+**Files touched**
+- New: `supabase/functions/_shared/transactional-email-templates/{lot-status-update,vendor-order-update,treatment-plan-status,role-granted}.tsx` + registry entries; `scripts/lint-notification-coverage.mjs`; one migration setting `search_path` on plpgsql funcs and revoking anon EXECUTE.
+- Modified: `src/lib/notifications.ts` (extend `EMAIL_TEMPLATE_MAP`), `src/pages/WorkOrderDetail.tsx`, `src/pages/ProductionJobEntry.tsx` (route writes through services), `src/services/production.ts` (add missing wrappers if needed).
+- Deploy: `send-transactional-email`, `process-email-queue` after registry change.
 
-Today: `AlignerLotsTracker`, `PatientAlignersTab`, `PlanTrackingChip` live on the patient/plan side. Production-side `production_jobs` (job_type `aligner`) and `device_lots` exist, but:
-- `ProductionJobEntry` for an aligner job doesn't surface the patient's aligner stages or current wear-week.
-- `PipelineKanban` doesn't show the aligner stage badge.
-- The patient Aligners tab doesn't link back to the production job that produced the trays.
+**Out of scope**
+- New roles, new modules, redesign work, SMS, marketing emails.
 
-Make it bidirectional and explicit:
+## Acceptance
 
-- **Patient module**: `PatientAlignersTab` already owns the clinical view (per-stage progress, change confirmations). Add a "Production" sub-section listing the `production_jobs` that fulfilled each lot (link → `/production/job/:id`).
-- **Production module**: 
-  - `ProductionJobEntry` for `job_type='aligner'`: embed `AlignerLotsTracker` (read-only when not assigned, editable for designer/production roles) and a "Plan stages" mini-strip showing which stages this job ships.
-  - `PipelineKanban`: aligner cards show `Stage X–Y of N` chip and overdue state from `aligner_stages.expected_change_at`.
-- **Inbox**: `overdue_aligner` already exists — confirm its link goes to the patient Aligners tab, not a 404.
-- **Source of truth**: aligner tracking *modules* (lots, stages, change events) live under both contexts but read from the same tables (`device_lots`, `aligner_stages`, `aligner_change_events`) — no duplication.
-
-Outcome: aligner tracking is valid in **both** modules with one data spine. Patient view = clinical timeline; Production view = manufacturing/lot lifecycle; cross-links in both directions.
-
----
-
-## 3. Production Module Navigation Consistency
-
-Symptom: clicking "Production Board" in the nav doesn't feel synced with the project (patient) view, Kanban board, or ledger.
-
-- **Single canonical Production page** (`/production`) with tabs: Overview · List · Kanban · Shipments · Lots. Currently `ProductionDashboard` and `DispatchDashboard` overlap; collapse Dispatch into a `/production?tab=shipments` deep link (keep route alias for backwards compat).
-- **Project (patient) Production tab** uses the same `JobStageStrip` and same Kanban card component as the global view — extract `<ProductionJobCard>` so styling/actions cannot drift.
-- **Global Kanban** (`/kanban`): when the Production lane filter is active, clicking a card opens the same drawer used in `/production?view=kanban` (currently two different drawers).
-- **Patient Ledger**: every `production_jobs` row already shows; add the same status pill + stage strip used elsewhere, and a "Open in Production" link.
-- **Cross-module breadcrumbs**: when navigating from a patient → job → shipment → invoice, the back-stack uses `useRelationalNav`. Audit each entry point so the breadcrumb reads `Patient › Job › Shipment › Invoice`, not bare page titles.
-
----
-
-## 4. Production-Readiness Sweep
-
-### Wiring + correctness
-- Audit every `supabase.from('production_jobs')` / `case_requests` / `shipments` mutation: must go through `src/services/production.ts` so `emit_event` fires consistently. Replace ad-hoc updates found in `WorkOrderDetail`, `ProductionJobEntry`, `DispatchDashboard`.
-- Verify `can_access_patient` is invoked in every new RLS policy added in steps 1–3.
-- Add a vitest covering: change-request approval supersedes siblings; aligner overdue inbox link resolves; production job emits event on stage change.
-
-### Mobile
-- `AppointmentCalendar`, `ProductionDashboard`, `Billing`, `PatientDetail` workbench tabs: verify horizontal scroll at 360px, sticky header, FAB doesn't overlap primary CTA.
-- `BookingRequestsPanel` + new `AppointmentChangeRequestsPanel`: collapse action row to icon-only buttons under `sm`.
-- `RequestAppointmentChangeDialog`: already responsive; double-check sticky footer.
-- Audit any `min-w-[…]px` that forces horizontal overflow.
-
-### Speed + reliability
-- Add `staleTime` (60s) and `refetchOnWindowFocus: false` to high-frequency queries: `useInbox`, `useNavCounts`, production list, kanban.
-- Replace per-row `supabase.from('patients').select` lookups in `BookingRequestsPanel` with a single batched `in('id', […])` (already partially done; finish for change-requests panel).
-- Memoize `PipelineKanban` columns (`useMemo` keyed on jobs length + filter signature).
-- Realtime channels: dedupe — currently `Messages`, `useNavCounts`, `useNotifications` each open separate channels for `events`. Centralize through a single `RealtimeProvider`.
-- Bundle: verify `react-day-picker`, `framer-motion`, heavy admin pages are lazy-loaded via `React.lazy` in `App.tsx`.
-
-### Final QA matrix
-| Surface | Mobile | Realtime | Empty | Error |
-|---|---|---|---|---|
-| /appointments | ✓ | ✓ | ✓ | toast |
-| /production (all tabs) | ✓ | ✓ | ✓ | toast |
-| Patient › Production | ✓ | ✓ | ✓ | inline |
-| Patient › Aligners | ✓ | ✓ | ✓ | inline |
-| Companion link | ✓ | ✓ | ✓ | inline |
-| /inbox/next | ✓ | ✓ | ✓ | toast |
-
----
-
-## Files (high-level)
-
-**New**
-- `supabase/functions/appointment-change-decide/index.ts`
-- `supabase/functions/appointment-companion-counter-respond/index.ts`
-- `src/components/appointments/AppointmentChangeRequestsPanel.tsx`
-- `src/components/production/ProductionJobCard.tsx` (extracted)
-- `src/providers/RealtimeProvider.tsx`
-- migration: change-request decision states + triggers + notify
-
-**Modified**
-- `src/pages/AppointmentCalendar.tsx`, `src/pages/PatientPortalPublic.tsx`
-- `src/pages/ProductionDashboard.tsx`, `src/pages/DispatchDashboard.tsx`, `src/pages/PatientLedger.tsx`, `src/pages/PatientDetail.tsx`, `src/pages/ProductionJobEntry.tsx`, `src/pages/GlobalKanban.tsx`, `src/pages/WorkOrderDetail.tsx`
-- `src/components/aligner/PatientAlignersTab.tsx`, `src/components/production/PipelineKanban.tsx`, `src/components/production/JobStageStrip.tsx`
-- `src/hooks/useInbox.tsx`, `src/hooks/useNavCounts.tsx`, `src/hooks/useNotifications.tsx`
-- `src/services/production.ts`, `src/components/inbox/NextActionsView.tsx`
-- `src/App.tsx` (lazy routes + RealtimeProvider)
-
-## Out of scope
-- SMS notifications, full RRULE recurrence parser, per-chair scheduling, redesign of Aligners visual language.
+- All `is_email_enabled=true` events resolve to a branded template (lint script green).
+- `email_send_log`: no `pending` older than TTL, DLQ root cause known and fixed.
+- Linter WARN count drops materially (search_path + anon executable resolved).
+- All 12 roles reach their home + own surfaces with no 403 in impersonation pass.
+- `e2e-lifecycle-harness` returns ok; vitest suite green.

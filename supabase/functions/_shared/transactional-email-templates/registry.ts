@@ -35,6 +35,11 @@ import { template as consentSigned } from './consent-signed.tsx'
 import { template as consentOtp } from './consent-otp.tsx'
 import { template as dispatchShipped } from './dispatch-shipped.tsx'
 import { template as lowStockAlert } from './low-stock-alert.tsx'
+import { template as eventUpdate } from './event-update.tsx'
+import { template as lotStatusUpdate } from './lot-status-update.tsx'
+import { template as vendorOrderUpdate } from './vendor-order-update.tsx'
+import { template as treatmentPlanStatus } from './treatment-plan-status.tsx'
+import { template as roleGranted } from './role-granted.tsx'
 
 export const TEMPLATES: Record<string, TemplateEntry> = {
   'case-submitted': caseSubmitted,
@@ -63,4 +68,9 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   'consent-otp': consentOtp,
   'dispatch-shipped': dispatchShipped,
   'low-stock-alert': lowStockAlert,
+  'event-update': eventUpdate,
+  'lot-status-update': lotStatusUpdate,
+  'vendor-order-update': vendorOrderUpdate,
+  'treatment-plan-status': treatmentPlanStatus,
+  'role-granted': roleGranted,
 }
