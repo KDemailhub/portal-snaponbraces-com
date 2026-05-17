@@ -9,6 +9,7 @@ import { supabase } from '@/integrations/supabase/client';
 
 export function useAppointmentChangeRequests(appointmentId: string | null | undefined) {
   const [count, setCount] = useState(0);
+  const channelIdRef = useRef<string>(Math.random().toString(36).slice(2));
 
   useEffect(() => {
     if (!appointmentId) { setCount(0); return; }
