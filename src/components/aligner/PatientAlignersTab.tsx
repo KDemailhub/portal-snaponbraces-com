@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import AlignerManageWidget from '@/components/hub/AlignerManageWidget';
 import AlignerStartWidget from '@/components/hub/AlignerStartWidget';
 import AlignerLotsTracker from '@/components/aligner/AlignerLotsTracker';
+import AlignerOverdueBadge from '@/components/aligner/AlignerOverdueBadge';
 import PatientContextStrip from '@/components/PatientContextStrip';
 import { useEffect } from 'react';
 import { listActiveTreatments, type AlignerTreatment } from '@/services/aligner';
