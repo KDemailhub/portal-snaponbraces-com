@@ -54,7 +54,7 @@ export default function AlignerOverdueBadge({ patientId, className }: Props) {
     load();
 
     const ch = supabase
-      .channel(`aligner-overdue-${patientId}`)
+      .channel(`aligner-overdue-${patientId}-${channelIdRef.current}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'aligner_changes' }, () => {
         cache.delete(patientId);
         load();
