@@ -22,6 +22,7 @@ const TTL = 60_000;
 
 export default function AlignerOverdueBadge({ patientId, className }: Props) {
   const [count, setCount] = useState<number>(() => cache.get(patientId)?.count ?? 0);
+  const channelIdRef = useRef<string>(Math.random().toString(36).slice(2));
 
   useEffect(() => {
     let alive = true;
