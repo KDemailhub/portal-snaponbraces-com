@@ -26,7 +26,7 @@ export function useAppointmentChangeRequests(appointmentId: string | null | unde
     load();
 
     const ch = supabase
-      .channel(`acr-badge-${appointmentId}`)
+      .channel(`acr-badge-${appointmentId}-${channelIdRef.current}`)
       .on('postgres_changes',
         { event: '*', schema: 'public', table: 'appointment_change_requests', filter: `appointment_id=eq.${appointmentId}` },
         () => load())
