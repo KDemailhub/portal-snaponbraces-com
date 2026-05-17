@@ -27,6 +27,8 @@ import { Link2 } from 'lucide-react';
 import BookingRequestsPanel from '@/components/booking/BookingRequestsPanel';
 import BlackoutsManager from '@/components/booking/BlackoutsManager';
 import AppointmentChangeRequestsPanel from '@/components/appointments/AppointmentChangeRequestsPanel';
+import SlaChip from '@/components/appointments/SlaChip';
+import ChangeRequestBadge from '@/components/appointments/ChangeRequestBadge';
 
 interface Appointment {
   id: string;
@@ -479,9 +481,13 @@ export default function AppointmentCalendar() {
                 .map(appt => (
                   <Card key={appt.id} className="p-2 cursor-pointer hover:shadow-md transition-shadow">
                     <div className="text-xs space-y-1">
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-1">
                         <span className="font-mono text-[10px]">{appt.start_time?.substring(0, 5)}</span>
-                        <Badge className={`text-[9px] ${STATUS_COLORS[appt.status] || ''}`}>{appt.status}</Badge>
+                        <div className="flex items-center gap-1">
+                          <ChangeRequestBadge appointmentId={appt.id} />
+                          <SlaChip appointmentDate={appt.appointment_date} startTime={appt.start_time} status={appt.status} />
+                          <Badge className={`text-[9px] ${STATUS_COLORS[appt.status] || ''}`}>{appt.status}</Badge>
+                        </div>
                       </div>
                       <p className="font-medium truncate cursor-pointer hover:text-primary hover:underline" onClick={(e) => { e.stopPropagation(); navigate(`/patient/${appt.patient_id}`); }}>{getPatientName(appt.patient_id)}</p>
                       <div className="flex items-center gap-1 flex-wrap">

@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import AlignerManageWidget from '@/components/hub/AlignerManageWidget';
 import AlignerStartWidget from '@/components/hub/AlignerStartWidget';
 import AlignerLotsTracker from '@/components/aligner/AlignerLotsTracker';
+import AlignerOverdueBadge from '@/components/aligner/AlignerOverdueBadge';
 import PatientContextStrip from '@/components/PatientContextStrip';
 import { useEffect } from 'react';
 import { listActiveTreatments, type AlignerTreatment } from '@/services/aligner';
@@ -46,7 +47,10 @@ export default function PatientAlignersTab({ patientId, patientName, canManage, 
       />
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
-          <h2 className="text-lg font-semibold">Aligner tracking</h2>
+          <h2 className="text-lg font-semibold flex items-center gap-2">
+            Aligner tracking
+            <AlignerOverdueBadge patientId={patientId} />
+          </h2>
           <p className="text-xs text-muted-foreground">
             Upper and lower arches are tracked independently. Confirm, backtrack, or fast-track each stage with notes and attachments.
           </p>
