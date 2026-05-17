@@ -18,10 +18,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, KeyRound, CheckCircle2, AlertCircle, Calendar as CalIcon } from 'lucide-react';
+import { Loader2, KeyRound, CheckCircle2, AlertCircle, Calendar as CalIcon, Zap } from 'lucide-react';
 import { format, isSameDay, startOfDay } from 'date-fns';
 import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
+import { findNextSlot } from '@/lib/find-next-slot';
 
 interface Slot { start: string; end: string }
 interface Loaded {
@@ -214,6 +215,19 @@ export default function BookingCalendarPanel({ token, pin, prefill, onClose, hid
       {(data?.slots || []).length === 0 ? (
         <p className="text-sm text-muted-foreground py-6 text-center">No open slots in the coming days.</p>
       ) : (
+        <>
+        <div className="flex justify-end">
+          <Button size="sm" variant="secondary" className="h-8 text-xs gap-1"
+            onClick={() => {
+              const s = findNextSlot(data?.slots || []);
+              if (s) {
+                setSelectedDay(startOfDay(new Date(s.start)));
+                setPicked(s);
+              }
+            }}>
+            <Zap className="h-3 w-3" /> Next available
+          </Button>
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-4">
           <div className="flex justify-center sm:block">
             <Calendar
@@ -249,6 +263,7 @@ export default function BookingCalendarPanel({ token, pin, prefill, onClose, hid
             )}
           </div>
         </div>
+        </>
       )}
 
       {picked && (

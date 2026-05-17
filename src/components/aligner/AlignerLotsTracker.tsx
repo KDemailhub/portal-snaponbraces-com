@@ -16,7 +16,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from '@/hooks/use-toast';
-import { CheckCircle2, Factory, PackageCheck, Send, Truck, Hand, AlertCircle } from 'lucide-react';
+import { CheckCircle2, Factory, PackageCheck, Send, Truck, Hand, AlertCircle, ChevronDown, ChevronRight } from 'lucide-react';
 import { format } from 'date-fns';
 import { supabase } from '@/integrations/supabase/client';
 import {
@@ -47,6 +47,7 @@ interface Props {
 export default function AlignerLotsTracker({ treatmentId, arch, canManage = true }: Props) {
   const [lots, setLots] = useState<AlignerLot[]>([]);
   const [loading, setLoading] = useState(true);
+  const [open, setOpen] = useState(false);
   const [approveLot, setApproveLot] = useState<AlignerLot | null>(null);
   const [ackLot, setAckLot] = useState<AlignerLot | null>(null);
   const [handLot, setHandLot] = useState<AlignerLot | null>(null);
@@ -75,14 +76,36 @@ export default function AlignerLotsTracker({ treatmentId, arch, canManage = true
     return <div className="text-xs text-muted-foreground p-3">No lots planned yet.</div>;
   }
 
+  const pendingAction = lots.filter(l =>
+    (canManage && l.status === 'awaiting_approval') ||
+    (canManage && (l.status === 'shipped' || l.status === 'delivered') && !l.acknowledged_at) ||
+    (canManage && (l.status === 'acknowledged' || l.status === 'delivered'))
+  ).length;
+  const nextDue = lots.find(l => l.eta_ship_date)?.eta_ship_date;
+
   return (
     <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-sm flex items-center gap-2">
-          <Factory className="h-4 w-4 text-primary" />
-          Aligner lots — {arch}
+      <CardHeader className="pb-3 cursor-pointer select-none" onClick={() => setOpen(o => !o)}>
+        <CardTitle className="text-sm flex items-center justify-between gap-2">
+          <span className="flex items-center gap-2">
+            {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+            <Factory className="h-4 w-4 text-primary" />
+            Aligner lots — {arch}
+            <Badge variant="secondary" className="text-[10px]">{lots.length}</Badge>
+            {pendingAction > 0 && (
+              <Badge className="text-[10px] bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30" variant="outline">
+                {pendingAction} action{pendingAction === 1 ? '' : 's'}
+              </Badge>
+            )}
+          </span>
+          {nextDue && !open && (
+            <span className="text-[10px] text-muted-foreground font-normal">
+              next ETA {format(new Date(nextDue), 'dd/MM/yyyy')}
+            </span>
+          )}
         </CardTitle>
       </CardHeader>
+      {open && (
       <CardContent className="space-y-2">
         {lots.map((lot) => (
           <div key={lot.id} className="rounded-md border p-3 space-y-2">
@@ -138,6 +161,7 @@ export default function AlignerLotsTracker({ treatmentId, arch, canManage = true
           </div>
         ))}
       </CardContent>
+      )}
 
       {approveLot && (
         <ApproveDialog lot={approveLot} onClose={() => setApproveLot(null)} onDone={refresh} />

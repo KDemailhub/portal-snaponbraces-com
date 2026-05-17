@@ -20,7 +20,7 @@ const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   try {
-    const { action, token, date } = await req.json();
+    const { action, token, date, photo_base64, photo_mime } = await req.json();
     if (!token || typeof token !== 'string') {
       return json({ error: 'Missing token' }, 400);
     }
@@ -61,12 +61,39 @@ Deno.serve(async (req) => {
         return json({ error: 'Out of range — please contact your doctor.' }, 409);
       }
       const onDate = (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)) ? date : new Date().toISOString().slice(0, 10);
+
+      // Optional selfie/proof photo upload
+      let photoUrl: string | null = null;
+      if (typeof photo_base64 === 'string' && photo_base64.length > 100) {
+        try {
+          const mime = (typeof photo_mime === 'string' && photo_mime.startsWith('image/')) ? photo_mime : 'image/jpeg';
+          const ext = mime === 'image/png' ? 'png' : 'jpg';
+          const cleaned = photo_base64.replace(/^data:[^;]+;base64,/, '');
+          const bytes = Uint8Array.from(atob(cleaned), c => c.charCodeAt(0));
+          const path = `${t.patient_id}/aligner-${t.id}-${tok.aligner_number}-${Date.now()}.${ext}`;
+          const { error: upErr } = await admin.storage.from('patient-portal-photos').upload(path, bytes, { contentType: mime, upsert: false });
+          if (!upErr) {
+            const { data: pub } = admin.storage.from('patient-portal-photos').getPublicUrl(path);
+            photoUrl = pub.publicUrl;
+          }
+        } catch (e) { console.warn('photo upload failed', e); }
+      }
+
       const { error: rpcErr } = await admin.rpc('reschedule_aligner_series', {
         _treatment_id: t.id, _confirmed_aligner: tok.aligner_number, _confirmed_on: onDate,
       });
       if (rpcErr) return json({ error: rpcErr.message }, 500);
+
+      if (photoUrl) {
+        try {
+          await admin.from('aligner_changes')
+            .update({ notes: `Confirmed by patient with photo: ${photoUrl}` })
+            .eq('treatment_id', t.id).eq('aligner_number', tok.aligner_number);
+        } catch (e) { console.warn('photo annotate failed', e); }
+      }
+
       await admin.from('aligner_confirm_tokens').update({ used_at: new Date().toISOString() }).eq('token', token);
-      return json({ ok: true });
+      return json({ ok: true, photo_url: photoUrl });
     }
 
     return json({ error: 'Unknown action' }, 400);

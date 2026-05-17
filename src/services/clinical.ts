@@ -70,6 +70,46 @@ export async function saveFinding(
     .single();
 
   if (error) return { saved: false as const, error: error.message, conflicts: [] };
+
+  // C7 — auto-link finding to plan sections that mention the same teeth.
+  // Best-effort, never blocks the save.
+  try {
+    const teeth = (payload.tooth_numbers as string[] | undefined) ?? [];
+    const patientId = payload.patient_id as string | undefined;
+    const findingId = (data as { id: string } | null)?.id;
+    if (findingId && patientId && teeth.length > 0) {
+      const { data: planRows } = await supabase
+        .from('treatment_plans')
+        .select('id, phases!inner(patient_id)')
+        .eq('phases.patient_id', patientId)
+        .eq('is_deleted', false);
+      const planIds = (planRows ?? []).map((p: { id: string }) => p.id);
+      if (planIds.length > 0) {
+        const { data: sections } = await supabase
+          .from('plan_sections')
+          .select('id, data_json, caption')
+          .in('plan_id', planIds);
+        const matches = (sections ?? []).filter((s: { data_json: unknown; caption: string | null }) => {
+          const blob = JSON.stringify(s.data_json ?? '') + ' ' + (s.caption ?? '');
+          return teeth.some(t => blob.includes(t));
+        });
+        if (matches.length > 0) {
+          await supabase.from('entity_links').insert(
+            matches.map((s: { id: string }) => ({
+              from_kind: 'clinical_finding',
+              from_id: findingId,
+              to_kind: 'plan_section',
+              to_id: s.id,
+              rel_type: 'relates_to',
+            })) as never,
+          );
+        }
+      }
+    }
+  } catch (e) {
+    console.warn('[clinical.saveFinding] auto-link failed', e);
+  }
+
   return { saved: true as const, data, conflicts: [] };
 }
 

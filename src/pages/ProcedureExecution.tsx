@@ -15,6 +15,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import ICD10Picker from '@/components/ICD10Picker';
+import ProcedureStopwatch from '@/components/clinical/ProcedureStopwatch';
 
 const PROCEDURE_STATUSES = ['planned', 'in_progress', 'completed'];
 const STATUS_COLORS: Record<string, string> = {
@@ -135,6 +136,7 @@ export default function ProcedureExecution({ patientId }: ProcedureExecutionProp
                     <span className="text-sm font-medium">{proc.procedure_name}</span>
                     {proc.procedure_code && <Badge variant="outline" className="text-[9px] font-mono">{proc.procedure_code}</Badge>}
                     <Badge className={`text-[9px] ${STATUS_COLORS[proc.status] || ''}`}>{proc.status}</Badge>
+                    {proc.status === 'in_progress' && <ProcedureStopwatch startTime={proc.start_time} />}
                   </div>
                   {!patientId && <p className="text-xs text-muted-foreground">{getPatientName(proc.patient_id)}</p>}
                   <div className="flex items-center gap-2 mt-1 text-[10px] text-muted-foreground">
