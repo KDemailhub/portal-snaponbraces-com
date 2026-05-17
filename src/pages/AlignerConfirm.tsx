@@ -4,7 +4,7 @@
  */
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Loader2, CheckCircle2, AlertCircle, Camera, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -22,6 +22,7 @@ export default function AlignerConfirm() {
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(false);
   const [date, setDate] = useState<string>(new Date().toISOString().slice(0, 10));
+  const [photo, setPhoto] = useState<{ b64: string; mime: string; preview: string } | null>(null);
 
   useEffect(() => {
     if (!token) { setError('Missing token'); setLoading(false); return; }
@@ -33,9 +34,22 @@ export default function AlignerConfirm() {
     })();
   }, [token]);
 
+  const onPickPhoto = (file: File | null) => {
+    if (!file) { setPhoto(null); return; }
+    if (file.size > 6 * 1024 * 1024) { setError('Photo too large (max 6MB)'); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result as string;
+      setPhoto({ b64: result.split(',')[1] || '', mime: file.type || 'image/jpeg', preview: result });
+    };
+    reader.readAsDataURL(file);
+  };
+
   const confirm = async () => {
     setSaving(true);
-    const { data, error } = await supabase.functions.invoke('aligner-confirm-token', { body: { action: 'confirm', token, date } });
+    const { data, error } = await supabase.functions.invoke('aligner-confirm-token', {
+      body: { action: 'confirm', token, date, photo_base64: photo?.b64, photo_mime: photo?.mime },
+    });
     setSaving(false);
     if (error || data?.error) setError(data?.error || error?.message || 'Could not confirm');
     else setDone(true);
@@ -61,6 +75,23 @@ export default function AlignerConfirm() {
               <div>
                 <label className="text-xs text-muted-foreground">Date you changed (defaults to today)</label>
                 <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              </div>
+              <div>
+                <label className="text-xs text-muted-foreground">Optional: add a selfie wearing the new aligner</label>
+                {photo ? (
+                  <div className="relative mt-1">
+                    <img src={photo.preview} alt="Aligner proof" className="w-full rounded-md border max-h-56 object-contain bg-muted" />
+                    <Button size="icon" variant="secondary" className="absolute top-1 right-1 h-7 w-7" onClick={() => setPhoto(null)}>
+                      <X className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                ) : (
+                  <label className="mt-1 flex items-center justify-center gap-2 border border-dashed rounded-md py-3 cursor-pointer hover:bg-muted/40 text-xs text-muted-foreground">
+                    <Camera className="h-4 w-4" />
+                    Take or upload a photo
+                    <input type="file" accept="image/*" capture="user" className="hidden" onChange={(e) => onPickPhoto(e.target.files?.[0] || null)} />
+                  </label>
+                )}
               </div>
               <Button className="w-full" onClick={confirm} disabled={saving}>
                 {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
