@@ -314,6 +314,8 @@ export default function AppointmentCalendar() {
     loadData();
   };
 
+  const getPatientName = (id: string) => patients.find(p => p.id === id)?.patient_name || 'Unknown';
+
   // Drag-to-reschedule: drag an appointment card onto another day column
   // (week view) to move it to that date while preserving its time.
   const [draggingApptId, setDraggingApptId] = useState<string | null>(null);
