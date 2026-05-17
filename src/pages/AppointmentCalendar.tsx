@@ -314,7 +314,71 @@ export default function AppointmentCalendar() {
     loadData();
   };
 
-  const getPatientName = (id: string) => patients.find(p => p.id === id)?.patient_name || 'Unknown';
+  // Drag-to-reschedule: drag an appointment card onto another day column
+  // (week view) to move it to that date while preserving its time.
+  const [draggingApptId, setDraggingApptId] = useState<string | null>(null);
+  const [dropTargetDate, setDropTargetDate] = useState<string | null>(null);
+
+  const rescheduleAppointment = async (id: string, newDateIso: string) => {
+    const appt = appointments.find(a => a.id === id);
+    if (!appt || appt.appointment_date === newDateIso) return;
+    if (!canEditAppt) { toast.error('You do not have permission to reschedule'); return; }
+    const oldDate = appt.appointment_date;
+
+    // Optimistic update
+    setAppointments(prev => prev.map(a => a.id === id ? { ...a, appointment_date: newDateIso } : a));
+
+    const { error } = await supabase.from('appointments')
+      .update({ appointment_date: newDateIso, updated_at: new Date().toISOString() })
+      .eq('id', id);
+
+    if (error) {
+      setAppointments(prev => prev.map(a => a.id === id ? { ...a, appointment_date: oldDate } : a));
+      toast.error('Failed to reschedule');
+      return;
+    }
+
+    try {
+      await logStateChange({
+        entity_type: 'appointment',
+        entity_id: id,
+        patient_id: appt.patient_id,
+        action: 'rescheduled',
+        reason: `Rescheduled via drag from ${oldDate} to ${newDateIso}`,
+        old_value: oldDate,
+        new_value: newDateIso,
+        recipients: [appt.provider_id].filter(Boolean) as string[],
+        link: '/appointments',
+      });
+    } catch { /* non-blocking */ }
+
+    // Notify patient of reschedule
+    try {
+      sendNotification({
+        eventType: 'appointment_rescheduled',
+        placeholders: {
+          patient_name: getPatientName(appt.patient_id),
+          old_date: oldDate,
+          new_date: newDateIso,
+          time: appt.start_time,
+        },
+        link: '/patient-portal',
+        patientId: appt.patient_id,
+      });
+    } catch { /* non-blocking */ }
+
+    toast.success(`Moved to ${format(parseISO(newDateIso), 'dd/MM/yyyy')}`, {
+      action: {
+        label: 'Undo',
+        onClick: async () => {
+          setAppointments(prev => prev.map(a => a.id === id ? { ...a, appointment_date: oldDate } : a));
+          await supabase.from('appointments')
+            .update({ appointment_date: oldDate, updated_at: new Date().toISOString() })
+            .eq('id', id);
+        },
+      },
+    });
+  };
 
   const filteredAppointments = search
     ? appointments.filter(a => getPatientName(a.patient_id).toLowerCase().includes(search.toLowerCase()))
