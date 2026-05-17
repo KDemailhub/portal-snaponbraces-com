@@ -4,7 +4,7 @@
  * the inline badge auto-clears the moment staff acts on it (via the existing
  * appointment-change-decide loop + supersede_sibling_change_requests trigger).
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 
 export function useAppointmentChangeRequests(appointmentId: string | null | undefined) {
