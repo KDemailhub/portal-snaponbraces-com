@@ -6,7 +6,7 @@
  * Use inline next to a patient name in kanban cards, inbox rows, or the
  * patient workbench header.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { AlertTriangle } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
