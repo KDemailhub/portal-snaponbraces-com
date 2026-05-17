@@ -12,7 +12,7 @@ export default function ProcedureStopwatch({ startTime }: { startTime: string | 
   if (!startTime) return null;
   const startMs = new Date(startTime).getTime();
   if (Number.isNaN(startMs)) return null;
-  const elapsed = Math.max(0, Math.floor((now - startMs) / 1000));
+  const elapsed = Math.max(0, Math.floor((now.getTime() - startMs) / 1000));
   const mm = String(Math.floor(elapsed / 60)).padStart(2, '0');
   const ss = String(elapsed % 60).padStart(2, '0');
   const hh = Math.floor(elapsed / 3600);
