@@ -35,6 +35,7 @@ import { useRole } from '@/hooks/useRole';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import type { WidgetProps } from '@/lib/intent-registry';
+import AlignerOverdueBadge from '@/components/aligner/AlignerOverdueBadge';
 
 type ActionKind = 'confirm' | 'back' | 'forward' | 'adjust';
 const ARCH_LABEL: Record<string, string> = { upper: 'Upper arch', lower: 'Lower arch', both: 'Both arches' };
@@ -483,7 +484,10 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div>
             <p className="text-xs uppercase tracking-wider text-muted-foreground">Patient</p>
-            <h3 className="text-base sm:text-lg font-semibold">{patientName || 'Unknown patient'}</h3>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="text-base sm:text-lg font-semibold">{patientName || 'Unknown patient'}</h3>
+              {treatment?.patient_id && <AlignerOverdueBadge patientId={treatment.patient_id} />}
+            </div>
           </div>
           {treatments.length > 1 && (
             <div className="flex items-center gap-1 rounded-md border p-1 bg-muted/40">
