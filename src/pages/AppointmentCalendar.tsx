@@ -541,11 +541,43 @@ export default function AppointmentCalendar() {
               <div>{format(day, 'EEE')}</div>
               <div className="text-lg font-bold">{format(day, 'd')}</div>
             </div>
-            <div className="space-y-1 min-h-[200px]">
+            <div
+              className={`space-y-1 min-h-[200px] rounded-md transition-colors ${
+                dropTargetDate === format(day, 'yyyy-MM-dd') && draggingApptId
+                  ? 'bg-primary/10 ring-2 ring-primary/40'
+                  : ''
+              }`}
+              onDragOver={(e) => {
+                if (!draggingApptId || !canEditAppt) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                const iso = format(day, 'yyyy-MM-dd');
+                if (dropTargetDate !== iso) setDropTargetDate(iso);
+              }}
+              onDragLeave={() => setDropTargetDate(null)}
+              onDrop={(e) => {
+                e.preventDefault();
+                const id = e.dataTransfer.getData('text/plain') || draggingApptId;
+                setDropTargetDate(null);
+                setDraggingApptId(null);
+                if (id) rescheduleAppointment(id, format(day, 'yyyy-MM-dd'));
+              }}
+            >
               {filteredAppointments
                 .filter(a => isSameDay(parseISO(a.appointment_date), day))
                 .map(appt => (
-                  <Card key={appt.id} className="p-2 cursor-pointer hover:shadow-md transition-shadow">
+                  <Card
+                    key={appt.id}
+                    draggable={canEditAppt}
+                    onDragStart={(e) => {
+                      if (!canEditAppt) return;
+                      setDraggingApptId(appt.id);
+                      e.dataTransfer.setData('text/plain', appt.id);
+                      e.dataTransfer.effectAllowed = 'move';
+                    }}
+                    onDragEnd={() => { setDraggingApptId(null); setDropTargetDate(null); }}
+                    className={`p-2 hover:shadow-md transition-shadow ${canEditAppt ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} ${draggingApptId === appt.id ? 'opacity-50' : ''}`}
+                  >
                     <div className="text-xs space-y-1">
                       <div className="flex items-center justify-between gap-1">
                         <span className="font-mono text-[10px]">{appt.start_time?.substring(0, 5)}</span>
