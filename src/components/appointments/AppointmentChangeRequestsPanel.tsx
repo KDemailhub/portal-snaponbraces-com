@@ -57,6 +57,7 @@ const REQUESTER_LABEL: Record<string, string> = {
 export default function AppointmentChangeRequestsPanel({ onChange }: { onChange?: () => void }) {
   const [searchParams] = useSearchParams();
   const focusId = searchParams.get('request_id');
+  const focusAppointmentId = searchParams.get('appointment_id');
   const [rows, setRows] = useState<CRRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -99,9 +100,15 @@ export default function AppointmentChangeRequestsPanel({ onChange }: { onChange?
   }, []);
 
   useEffect(() => {
-    if (!focusId) return;
+    if (!focusId && !focusAppointmentId) return;
     const t = setTimeout(() => {
-      const el = document.getElementById(`acr-${focusId}`);
+      let targetId: string | null = focusId;
+      if (!targetId && focusAppointmentId) {
+        const match = rows.find((r) => r.appointment_id === focusAppointmentId);
+        targetId = match?.id ?? null;
+      }
+      if (!targetId) return;
+      const el = document.getElementById(`acr-${targetId}`);
       if (el) {
         el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         el.classList.add('ring-2', 'ring-primary');
@@ -109,7 +116,7 @@ export default function AppointmentChangeRequestsPanel({ onChange }: { onChange?
       }
     }, 400);
     return () => clearTimeout(t);
-  }, [focusId, rows.length]);
+  }, [focusId, focusAppointmentId, rows.length]);
 
   const decide = async (
     r: CRRow,

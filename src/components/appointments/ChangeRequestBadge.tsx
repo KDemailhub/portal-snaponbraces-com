@@ -27,7 +27,7 @@ export default function ChangeRequestBadge({ appointmentId, className }: Props) 
         e.stopPropagation();
         // The panel is rendered at the top of /appointments; deep-link scrolls it
         // into view + highlights the row.
-        navigate(`/appointments?request_id=${appointmentId}`, { replace: false });
+        navigate(`/appointments?appointment_id=${appointmentId}`, { replace: false });
         // Best-effort scroll for users already on /appointments.
         setTimeout(() => {
           const el = document.querySelector('[id^="acr-"]');

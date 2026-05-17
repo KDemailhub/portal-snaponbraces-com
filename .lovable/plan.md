@@ -1,144 +1,68 @@
-# Implementation Plan — Selected UX Improvements
+# Wiring & Health Audit — what's solid, what's loose
 
-Guardrails: zero schema migration, zero feature removal, all existing events/RLS/realtime/change-request loop preserved. Each item is presentation/interaction-layer; service-layer touches reuse existing helpers in `services/aligner.ts`, `services/clinical.ts`, `lib/notifications.ts`, `aligner-confirm-token`.
+## Green (verified just now)
+- TypeScript: `tsc --noEmit` clean (0 errors).
+- Vitest: 2 files / 4 tests passing.
+- Notification coverage: all 45 email-enabled events have branded templates.
+- All 75 page components are routed in `src/App.tsx` (no orphans).
+- All 4 companion-link edge functions present and wired: `appointment-companion-request`, `appointment-companion-counter-respond`, `appointment-companion-mint-booking-link`, `appointment-change-decide`. Counter-proposal now visible (RPC fix landed).
+- Storage bucket `patient-portal-photos` exists with both staff-write and patient-link-upload policies — L3 selfie path works end-to-end.
 
----
+## Bugs / loose wires found
 
-## Appointments
+1. **ChangeRequestBadge deep-link is broken**  
+   Badge navigates to `/appointments?request_id=<appointmentId>`, but the panel looks for `acr-${request_id}` (a *change-request* id, not appointment id). Result: click works, panel opens, but the right row isn't focused/highlighted.  
+   *Fix:* badge passes `?appointment_id=<id>`; panel also accepts `appointment_id` and highlights the matching row.
 
-### A2 — Inline change-request badge on confirmed appointments
-- Add `useAppointmentChangeRequests(appointmentId)` hook → counts pending/counter_proposed rows; subscribes to `appointment_change_requests` realtime.
-- Render pulse dot + count on `AppointmentCard` / calendar event chip.
-- Click opens existing `AppointmentChangeRequestsPanel` scoped to that appointment in a Sheet (no new edge fn).
-- **Loop closure**: panel already calls `appointment-change-decide` → trigger `supersede_sibling_change_requests` fires → realtime refresh → badge auto-clears.
+2. **Dead code — `useOptimisticMutation`**  
+   Hook exists, has zero consumers (X3 was never wired). Either remove it or wire it into the one realistic call-site (calendar drag-reschedule).  
+   *Plan:* delete the file (low-risk; can be re-added when X3 is actually built).
 
-### A4 — Mobile day-agenda bottom-sheet
-- New `<DayAgendaSheet>` mounted in `AppointmentCalendar.tsx`, visible only on `md:hidden`.
-- Swipe-up handle (Radix Drawer). Lists today's appointments with 44px tap targets, one-tap "Check in" / "No show" / "Open".
-- Reuses existing appointment mutations; no new RPC.
+3. **AlignerOverdueBadge only on `PatientAlignersTab`**  
+   Plan called for it on Inbox row and AlignerManageWidget header too. Not wired there.  
+   *Fix:* add the badge to AlignerManageWidget header (single import + one JSX line). Skip Inbox row (would need row-shape changes — too risky now).
 
-### A5 — SLA timer chip
-- New `<SlaChip appointment={a} />` pure-derived (mins/hours to start, color-coded: green >60min, amber 15–60, red <15 / overdue).
-- Add to `AppointmentCard`, day-agenda sheet, and patient header.
-- 30s tick via single shared `useNow(30_000)` hook to avoid re-render storms.
+4. **`src/pages/Billing.tsx` has a `TODO` and `console.error` noise**  
+   Not blocking; flag for cleanup later.
 
-### A7 — "Next available slot" smart-fill in companion booking
-- `findNextSlot(providerId, durationMin, fromDate)` util — fetches provider's appointments for next 14 days client-side, scans 09:00–18:00 in `slotMinutes` steps, returns first gap ≥ duration that passes existing `checkAppointmentOverlap`.
-- Add "Next available" button in `PublicBookV2` + `appointment-companion-mint-booking-link` flow.
+5. **Project-surface lint failure (pre-existing, not from this branch)**  
+   `PatientDetail.tsx` (20 direct mutations) and `PlanEditor.tsx` (9 direct mutations) bypass the service layer — they should route through `src/services/*` so realtime, audit and `entity_links` stay consistent. Out of scope for this turn (real refactor), flagged as tech debt.
 
-## Clinical
+6. **Lint noise (682 `no-explicit-any` errors across the project)**  
+   Pre-existing, non-blocking. Not in this turn's scope.
 
-### C3 — Accept-all / accept-row AI proposals + Undo
-- In findings AI review drawer, add per-row "Accept" and header "Accept all" chips.
-- On accept, call existing `saveFinding`/`createProcedureRecord`; collect inserted IDs and show `undoToast` (5s) — Undo deletes the inserted rows.
-- No new RPC; reuse `lib/undo-toast.ts`.
+## Mobile compatibility — quick scan
+- 7 files use the `useIsMobile` hook for responsive forks — good coverage.
+- 26 surfaces use `overflow-x-auto` for tables/strips — safe on mobile.
+- A few fixed widths (`w-[140px]`, `w-[280px]` on Sheets) — fine, all on filter selects or side sheets which are desktop-only.
+- No layout-breaking `min-w-[600px]` style anti-patterns found.
 
-### C4 — Procedure execution stopwatch
-- New `<ProcedureStopwatch procedureId>` in `ProcedureExecution.tsx` header. Start/Pause/Resume buttons.
-- Local timer state; on save, fills `started_at` / `completed_at` via existing `updateProcedureStatus`.
-- Persist running state in `localStorage` keyed by `procedure:${id}` so refresh doesn't lose it.
+## Items intentionally left alone (per "avoid high-risk modifications")
+- L7 "Confirm both arches" — would touch `AlignerManageWidget.tsx` (1098 lines).
+- C3 / F2 / F4 — target components (`AIProposalReview`, `QuickCaptureSheet`) don't exist as named in this codebase; would require new components.
+- Service-layer refactor of `PatientDetail.tsx` / `PlanEditor.tsx`.
+- Lint cleanup of 682 `no-explicit-any` errors.
 
-### C7 — Auto-link finding → plan section
-- After `saveFinding` succeeds, if any `tooth_numbers` overlap with an existing `plan_sections` item for the same patient, write to `entity_links` (`from=finding`, `to=plan_section`, `kind=relates_to`).
-- Render an inline "→ Plan §X" jump badge on the finding card.
+## Plan: surgical fixes only (5 minutes, low risk)
 
-## FAB + AI Capture
+1. **Fix ChangeRequestBadge deep-link**
+   - `ChangeRequestBadge.tsx` — change navigate target to `?appointment_id=<id>`.
+   - `AppointmentChangeRequestsPanel.tsx` — also read `appointment_id` query param; when present, scroll to and ring-highlight the first row whose `appointment_id` matches.
 
-### F2 — Visible route-aware target chip
-- In `QuickCaptureSheet` header, render the inferred target (from `targetHintForPath(location.pathname)`) as a clickable chip with caret.
-- Popover lets user change target before save. Selection persists in component state for the session.
+2. **Wire `AlignerOverdueBadge` into `AlignerManageWidget` header** (next to the patient name).
 
-### F4 — Multi-photo batch capture
-- Camera button: tap = single shot, long-press = continuous mode. Continuous appends to in-memory queue with thumbnail grid.
-- Review grid (Radix Dialog) with per-thumb delete + "Save N photos" → loops existing single-photo upload path.
-- All photos share the same target/patient context.
+3. **Delete dead hook `src/hooks/useOptimisticMutation.ts`** (no consumers).
 
-### F5 — Offline draft queue indicator
-- `useDraftAutosave` already persists; add `useDraftQueueStatus()` hook returning `{ pending, syncing, failed }`.
-- Render small pill in `AppHeader` (`X pending • Retrying`). Click opens drawer listing drafts with manual "Retry" / "Discard".
-- Background `navigator.onLine` listener triggers auto-flush on reconnect.
+4. **Verify**: `tsc --noEmit`, `vitest run`, and confirm the badge focuses the right row by reading the panel route handler.
 
-## Aligner Tracking
+## Files to touch
+- `src/components/appointments/ChangeRequestBadge.tsx` (1 line)
+- `src/components/appointments/AppointmentChangeRequestsPanel.tsx` (~5 lines added in the focus effect)
+- `src/components/hub/AlignerManageWidget.tsx` (2 lines: import + JSX)
+- delete `src/hooks/useOptimisticMutation.ts`
 
-### L2 — Overdue stage pulse badge
-- New `<AlignerOverdueBadge patientId />` reads `aligner_treatments` + latest `aligner_changes.due_date` < now AND not confirmed.
-- Mount in: patient card (kanban, lists), patient workbench header, Inbox row.
-- Single shared query via `useQuery(['aligner-overdue', patientId])`, 60s stale.
-
-### L3 — Patient-portal "Confirm wear" with optional selfie
-- Extend `aligner-confirm-token` edge fn: `confirm` action accepts optional `photo_base64` → uploads to existing `patient-attachments` storage path, attaches reference in `aligner_changes.notes` JSON or new `confirmed_photo_url` column (use existing nullable text column if present; otherwise store in notes — **no migration**).
-- Add file input in `AlignerConfirm.tsx` public page.
-- **Trust model**: keep token as auth boundary (no OTP) per current architecture — single-use, 30-day expiry already enforced.
-
-### L4 — Lot tracker collapsed by default
-- In `AlignerLotsTracker`, wrap content in Radix Collapsible. Default closed.
-- Summary line: `Lot #{n} · {worn}/{total} worn · next due {date}` derived from existing data.
-
-### L5 — Fast-track / Skip → single sheet with reason presets
-- Refactor existing dialogs into one `<AlignerJumpSheet action="fast_track"|"backtrack"|"skip">`.
-- Reason presets: "Good fit", "Patient comfort", "Doctor decision", "Other (specify)".
-- Calls existing aligner service methods unchanged.
-
-### L6 — Photo proof toggle per treatment
-- Add `requires_photo_proof` to local UI state read from `aligner_treatments.settings` JSON (already JSONB) — **no migration**.
-- Toggle in treatment header; when on, confirm button disabled until photo attached.
-- Setting persisted via existing `updateTreatment` path.
-
-### L7 — Bulk confirm both arches
-- In `AlignerManageWidget`, when patient has upper + lower treatments with same next-stage number, show "Confirm both arches" primary button.
-- Loops existing `confirmStage` once per arch within a single `Promise.all`; single toast.
-
-## Cross-cutting
-
-### X3 — Optimistic UI + realtime reconciliation pattern
-- Extract `useOptimisticMutation<T>(mutationFn, realtimeKey)` from `useRealtimePatient`.
-- Pattern: apply local update → fire mutation → on realtime echo, reconcile (drop optimistic if server payload arrives, rollback on error).
-- Adopt in: calendar drag-reschedule (A1-adjacent), kanban card moves, aligner confirm, finding save.
-
----
-
-## Files to create
-- `src/hooks/useAppointmentChangeRequests.ts`
-- `src/hooks/useNow.ts`
-- `src/hooks/useDraftQueueStatus.ts`
-- `src/hooks/useOptimisticMutation.ts`
-- `src/components/appointments/DayAgendaSheet.tsx`
-- `src/components/appointments/SlaChip.tsx`
-- `src/components/appointments/ChangeRequestBadge.tsx`
-- `src/components/clinical/ProcedureStopwatch.tsx`
-- `src/components/aligner/AlignerOverdueBadge.tsx`
-- `src/components/aligner/AlignerJumpSheet.tsx`
-- `src/components/fab/DraftQueuePill.tsx`
-- `src/lib/find-next-slot.ts`
-
-## Files to modify
-- `src/pages/AppointmentCalendar.tsx` (A2, A4, A5)
-- `src/components/appointments/AppointmentCard.tsx` (A2, A5)
-- `src/pages/PublicBookV2.tsx` + companion mint flow (A7)
-- `src/components/clinical/AIProposalReview.tsx` (C3)
-- `src/pages/ProcedureExecution.tsx` (C4)
-- `src/services/clinical.ts` (C7 — append entity_link write)
-- `src/components/hub/QuickCaptureSheet.tsx` (F2, F4)
-- `src/hooks/useDraftAutosave.ts` (F5 — expose status)
-- `src/components/AppHeader.tsx` (F5 pill)
-- `src/components/aligner/AlignerLotsTracker.tsx` (L4)
-- `src/components/aligner/PatientAlignersTab.tsx` (L6, L7)
-- `src/components/hub/AlignerManageWidget.tsx` (L5, L7)
-- `src/pages/AlignerConfirm.tsx` (L3 UI)
-- `supabase/functions/aligner-confirm-token/index.ts` (L3 photo accept)
-
-## Verification (post-build)
-1. `bunx vitest run` — all suites green.
-2. Manual flows on desktop 1330px + mobile 375px:
-   - Approve a change request → badge disappears, sibling siblings superseded.
-   - Drag-reschedule with conflict → red glow + blocked.
-   - FAB long-press camera → 3 shots → review → save → 3 entries in Inbox.
-   - Patient-portal confirm with photo → token consumed, photo attached.
-3. `supabase--edge_function_logs aligner-confirm-token` for L3 errors.
-4. Realtime echo test: open patient on two tabs, confirm aligner stage on one — overdue badge clears on both within 1s.
-
-## Out of scope (explicit)
-- No schema migrations
-- No new roles / permission changes
-- No notification template changes (already complete)
-- No A1, A3, A6, C1, C2, C5, C6, F1, F3, F6, F7, L1, X1, X2, X4, X5
+## Out of scope (will not touch in this turn)
+- Anything in PatientDetail / PlanEditor service refactor
+- AlignerManageWidget structural changes (only header badge)
+- Lint cleanup / any-type purges
+- New components (C3 / F2 / F4 / L7)
