@@ -4,11 +4,12 @@
  * the inline badge auto-clears the moment staff acts on it (via the existing
  * appointment-change-decide loop + supersede_sibling_change_requests trigger).
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 
 export function useAppointmentChangeRequests(appointmentId: string | null | undefined) {
   const [count, setCount] = useState(0);
+  const channelIdRef = useRef<string>(Math.random().toString(36).slice(2));
 
   useEffect(() => {
     if (!appointmentId) { setCount(0); return; }
@@ -25,7 +26,7 @@ export function useAppointmentChangeRequests(appointmentId: string | null | unde
     load();
 
     const ch = supabase
-      .channel(`acr-badge-${appointmentId}`)
+      .channel(`acr-badge-${appointmentId}-${channelIdRef.current}`)
       .on('postgres_changes',
         { event: '*', schema: 'public', table: 'appointment_change_requests', filter: `appointment_id=eq.${appointmentId}` },
         () => load())

@@ -6,7 +6,7 @@
  * Use inline next to a patient name in kanban cards, inbox rows, or the
  * patient workbench header.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { AlertTriangle } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
@@ -22,6 +22,7 @@ const TTL = 60_000;
 
 export default function AlignerOverdueBadge({ patientId, className }: Props) {
   const [count, setCount] = useState<number>(() => cache.get(patientId)?.count ?? 0);
+  const channelIdRef = useRef<string>(Math.random().toString(36).slice(2));
 
   useEffect(() => {
     let alive = true;
@@ -53,7 +54,7 @@ export default function AlignerOverdueBadge({ patientId, className }: Props) {
     load();
 
     const ch = supabase
-      .channel(`aligner-overdue-${patientId}`)
+      .channel(`aligner-overdue-${patientId}-${channelIdRef.current}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'aligner_changes' }, () => {
         cache.delete(patientId);
         load();

@@ -316,6 +316,72 @@ export default function AppointmentCalendar() {
 
   const getPatientName = (id: string) => patients.find(p => p.id === id)?.patient_name || 'Unknown';
 
+  // Drag-to-reschedule: drag an appointment card onto another day column
+  // (week view) to move it to that date while preserving its time.
+  const [draggingApptId, setDraggingApptId] = useState<string | null>(null);
+  const [dropTargetDate, setDropTargetDate] = useState<string | null>(null);
+
+  const rescheduleAppointment = async (id: string, newDateIso: string) => {
+    const appt = appointments.find(a => a.id === id);
+    if (!appt || appt.appointment_date === newDateIso) return;
+    if (!canEditAppt) { toast.error('You do not have permission to reschedule'); return; }
+    const oldDate = appt.appointment_date;
+
+    // Optimistic update
+    setAppointments(prev => prev.map(a => a.id === id ? { ...a, appointment_date: newDateIso } : a));
+
+    const { error } = await supabase.from('appointments')
+      .update({ appointment_date: newDateIso, updated_at: new Date().toISOString() })
+      .eq('id', id);
+
+    if (error) {
+      setAppointments(prev => prev.map(a => a.id === id ? { ...a, appointment_date: oldDate } : a));
+      toast.error('Failed to reschedule');
+      return;
+    }
+
+    try {
+      await logStateChange({
+        entity_type: 'appointment',
+        entity_id: id,
+        patient_id: appt.patient_id,
+        action: 'rescheduled',
+        reason: `Rescheduled via drag from ${oldDate} to ${newDateIso}`,
+        old_value: oldDate,
+        new_value: newDateIso,
+        recipients: [appt.provider_id].filter(Boolean) as string[],
+        link: '/appointments',
+      });
+    } catch { /* non-blocking */ }
+
+    // Notify patient of reschedule
+    try {
+      sendNotification({
+        eventType: 'appointment_rescheduled',
+        placeholders: {
+          patient_name: getPatientName(appt.patient_id),
+          old_date: oldDate,
+          new_date: newDateIso,
+          time: appt.start_time,
+        },
+        link: '/patient-portal',
+        patientId: appt.patient_id,
+      });
+    } catch { /* non-blocking */ }
+
+    toast.success(`Moved to ${format(parseISO(newDateIso), 'dd/MM/yyyy')}`, {
+      action: {
+        label: 'Undo',
+        onClick: async () => {
+          setAppointments(prev => prev.map(a => a.id === id ? { ...a, appointment_date: oldDate } : a));
+          await supabase.from('appointments')
+            .update({ appointment_date: oldDate, updated_at: new Date().toISOString() })
+            .eq('id', id);
+        },
+      },
+    });
+  };
+
   const filteredAppointments = search
     ? appointments.filter(a => getPatientName(a.patient_id).toLowerCase().includes(search.toLowerCase()))
     : appointments;
@@ -475,11 +541,43 @@ export default function AppointmentCalendar() {
               <div>{format(day, 'EEE')}</div>
               <div className="text-lg font-bold">{format(day, 'd')}</div>
             </div>
-            <div className="space-y-1 min-h-[200px]">
+            <div
+              className={`space-y-1 min-h-[200px] rounded-md transition-colors ${
+                dropTargetDate === format(day, 'yyyy-MM-dd') && draggingApptId
+                  ? 'bg-primary/10 ring-2 ring-primary/40'
+                  : ''
+              }`}
+              onDragOver={(e) => {
+                if (!draggingApptId || !canEditAppt) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                const iso = format(day, 'yyyy-MM-dd');
+                if (dropTargetDate !== iso) setDropTargetDate(iso);
+              }}
+              onDragLeave={() => setDropTargetDate(null)}
+              onDrop={(e) => {
+                e.preventDefault();
+                const id = e.dataTransfer.getData('text/plain') || draggingApptId;
+                setDropTargetDate(null);
+                setDraggingApptId(null);
+                if (id) rescheduleAppointment(id, format(day, 'yyyy-MM-dd'));
+              }}
+            >
               {filteredAppointments
                 .filter(a => isSameDay(parseISO(a.appointment_date), day))
                 .map(appt => (
-                  <Card key={appt.id} className="p-2 cursor-pointer hover:shadow-md transition-shadow">
+                  <Card
+                    key={appt.id}
+                    draggable={canEditAppt}
+                    onDragStart={(e) => {
+                      if (!canEditAppt) return;
+                      setDraggingApptId(appt.id);
+                      e.dataTransfer.setData('text/plain', appt.id);
+                      e.dataTransfer.effectAllowed = 'move';
+                    }}
+                    onDragEnd={() => { setDraggingApptId(null); setDropTargetDate(null); }}
+                    className={`p-2 hover:shadow-md transition-shadow ${canEditAppt ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} ${draggingApptId === appt.id ? 'opacity-50' : ''}`}
+                  >
                     <div className="text-xs space-y-1">
                       <div className="flex items-center justify-between gap-1">
                         <span className="font-mono text-[10px]">{appt.start_time?.substring(0, 5)}</span>
