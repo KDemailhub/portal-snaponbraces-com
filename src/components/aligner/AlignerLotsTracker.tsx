@@ -161,6 +161,7 @@ export default function AlignerLotsTracker({ treatmentId, arch, canManage = true
           </div>
         ))}
       </CardContent>
+      )}
 
       {approveLot && (
         <ApproveDialog lot={approveLot} onClose={() => setApproveLot(null)} onDone={refresh} />
