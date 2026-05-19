@@ -821,14 +821,19 @@ export default function PresetForms() {
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1"><Label className="text-xs">Plan Preset Name *</Label><Input value={newName} onChange={e => setNewName(e.target.value)} placeholder="e.g. Orthodontic Plan" /></div>
                   <div className="space-y-1">
-                    <Label className="text-xs">Linked Work Order Type</Label>
+                    <Label className="text-xs">Linked Service / Work Item</Label>
                     <Select value={newUnit || ''} onValueChange={setNewUnit}>
-                      <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select work order..." /></SelectTrigger>
+                      <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select service / work item..." /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="__none__">None</SelectItem>
-                        {presets.filter(p => p.category === 'work_order').map(p => (
-                          <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                        {presets.filter(p => p.category === 'work_order' || p.type === 'work_order' || p.type === 'service' || p.type === 'item' || p.type === 'treatment').map(p => (
+                          <SelectItem key={p.id} value={p.id}>{p.name}{p.category && p.category !== 'work_order' ? ` · ${p.category}` : ''}</SelectItem>
                         ))}
+                        {presets.filter(p => p.category === 'work_order' || p.type === 'work_order' || p.type === 'service' || p.type === 'item' || p.type === 'treatment').length === 0 && (
+                          <div className="px-2 py-2 text-xs text-muted-foreground">
+                            No services found. Use <strong>Seed Defaults</strong> at the top to add starter work-order types, or create services under the Services tab.
+                          </div>
+                        )}
                       </SelectContent>
                     </Select>
                   </div>
@@ -913,7 +918,7 @@ export default function PresetForms() {
                     <Select value={newUnit || ''} onValueChange={setNewUnit}>
                       <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select work order..." /></SelectTrigger>
                       <SelectContent>
-                        {presets.filter(p => p.category === 'work_order').map(p => (
+                        {presets.filter(p => p.category === 'work_order' || p.type === 'work_order' || p.type === 'service' || p.type === 'item' || p.type === 'treatment').map(p => (
                           <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
                         ))}
                       </SelectContent>
