@@ -56,6 +56,7 @@ async function signPath(supabase: any, path: string): Promise<string | null> {
 async function resolveMediaUrlFromSection(
   supabase: any,
   section: { section_type: string; file_url?: string | null; data_json?: any; sort_order: number },
+  assetByMediaKey?: Map<string, string>,
 ): Promise<string | null> {
   // Prefer storage_path → fresh signed URL
   const storagePath = section.data_json?.storage_path;
@@ -72,6 +73,19 @@ async function resolveMediaUrlFromSection(
     }
     // Already signed (has token)? pass through
     if (/[?&]token=/.test(section.file_url)) return section.file_url;
+  }
+  // Last-resort: look up via assets table by media_key
+  const mediaKey = section.data_json?.media_key;
+  if (mediaKey && typeof mediaKey === "string" && assetByMediaKey) {
+    const assetUrl = assetByMediaKey.get(mediaKey);
+    if (assetUrl) {
+      const path = pathFromUrl(assetUrl);
+      if (path) {
+        const signed = await signPath(supabase, path);
+        if (signed) return signed;
+      }
+      if (/[?&]token=/.test(assetUrl)) return assetUrl;
+    }
   }
   return null;
 }
