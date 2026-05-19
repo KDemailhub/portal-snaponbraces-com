@@ -157,13 +157,13 @@ const App = () => (
             <PermissionsProvider>
             <NotificationsProvider>
             <RootAdminBoot />
-            <SessionGuard>
             <RelationalNavProvider>
             <FabRegistryProvider>
               <TooltipProvider>
                 <Toaster />
                 <Sonner />
                 <BrowserRouter>
+                <SessionGuard>
                   <ScrollToTop />
                   <ImpersonationBanner />
                   <RelationalPreviewDrawer />
@@ -490,11 +490,11 @@ const App = () => (
                     <Route path="*" element={<NotFound />} />
                   </Routes>
                   </Suspense>
+                </SessionGuard>
                 </BrowserRouter>
               </TooltipProvider>
             </FabRegistryProvider>
             </RelationalNavProvider>
-            </SessionGuard>
             </NotificationsProvider>
             </PermissionsProvider>
             </AuthBootstrapProvider>
