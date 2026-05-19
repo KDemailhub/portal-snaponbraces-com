@@ -918,7 +918,7 @@ export default function PresetForms() {
                     <Select value={newUnit || ''} onValueChange={setNewUnit}>
                       <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select work order..." /></SelectTrigger>
                       <SelectContent>
-                        {presets.filter(p => p.category === 'work_order').map(p => (
+                        {presets.filter(p => p.category === 'work_order' || p.type === 'work_order' || p.type === 'service' || p.type === 'item' || p.type === 'treatment').map(p => (
                           <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
                         ))}
                       </SelectContent>
