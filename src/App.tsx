@@ -490,11 +490,11 @@ const App = () => (
                     <Route path="*" element={<NotFound />} />
                   </Routes>
                   </Suspense>
+                </SessionGuard>
                 </BrowserRouter>
               </TooltipProvider>
             </FabRegistryProvider>
             </RelationalNavProvider>
-            </SessionGuard>
             </NotificationsProvider>
             </PermissionsProvider>
             </AuthBootstrapProvider>
