@@ -56,6 +56,7 @@ async function signPath(supabase: any, path: string): Promise<string | null> {
 async function resolveMediaUrlFromSection(
   supabase: any,
   section: { section_type: string; file_url?: string | null; data_json?: any; sort_order: number },
+  assetByMediaKey?: Map<string, string>,
 ): Promise<string | null> {
   // Prefer storage_path → fresh signed URL
   const storagePath = section.data_json?.storage_path;
@@ -72,6 +73,19 @@ async function resolveMediaUrlFromSection(
     }
     // Already signed (has token)? pass through
     if (/[?&]token=/.test(section.file_url)) return section.file_url;
+  }
+  // Last-resort: look up via assets table by media_key
+  const mediaKey = section.data_json?.media_key;
+  if (mediaKey && typeof mediaKey === "string" && assetByMediaKey) {
+    const assetUrl = assetByMediaKey.get(mediaKey);
+    if (assetUrl) {
+      const path = pathFromUrl(assetUrl);
+      if (path) {
+        const signed = await signPath(supabase, path);
+        if (signed) return signed;
+      }
+      if (/[?&]token=/.test(assetUrl)) return assetUrl;
+    }
   }
   return null;
 }
@@ -133,9 +147,31 @@ async function resolveSectionMediaUrls(
   sections: any[],
   getPlanId: (section: any) => string | undefined,
 ) {
+  // Batch-fetch assets for any media_key referenced by sections lacking a
+  // direct file_url/storage_path. Lets us fix legacy plans where the only
+  // pointer is data_json.media_key → assets.related_id.
+  const mediaKeys = Array.from(new Set(
+    sections
+      .filter((s) => MEDIA_SECTION_TYPES.has(s.section_type))
+      .map((s) => s?.data_json?.media_key)
+      .filter((k: any) => typeof k === "string" && k.length > 0),
+  ));
+  const assetByMediaKey = new Map<string, string>();
+  if (mediaKeys.length > 0) {
+    const relIds = mediaKeys.map((k) => `media:${k}`);
+    const { data: assetRows } = await supabase
+      .from("assets")
+      .select("related_id, file_url")
+      .in("related_id", relIds);
+    for (const a of assetRows || []) {
+      const key = String(a.related_id).slice("media:".length);
+      if (a.file_url) assetByMediaKey.set(key, a.file_url);
+    }
+  }
+
   const resolved = await Promise.all(sections.map(async (section) => {
     if (!MEDIA_SECTION_TYPES.has(section.section_type)) return section;
-    const url = await resolveMediaUrlFromSection(supabase, section);
+    const url = await resolveMediaUrlFromSection(supabase, section, assetByMediaKey);
     if (url) return { ...section, file_url: url, _resolved: true };
     return section;
   }));
