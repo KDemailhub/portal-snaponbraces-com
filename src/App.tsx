@@ -157,13 +157,13 @@ const App = () => (
             <PermissionsProvider>
             <NotificationsProvider>
             <RootAdminBoot />
-            <SessionGuard>
             <RelationalNavProvider>
             <FabRegistryProvider>
               <TooltipProvider>
                 <Toaster />
                 <Sonner />
                 <BrowserRouter>
+                <SessionGuard>
                   <ScrollToTop />
                   <ImpersonationBanner />
                   <RelationalPreviewDrawer />
