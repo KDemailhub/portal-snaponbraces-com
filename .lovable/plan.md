@@ -61,6 +61,17 @@ Ship the remaining Wave 2 items from the running plan as a single, carefully seq
 
 ---
 
+## Status (this delivery)
+
+- ✅ Step 1: storage-path backfill migration + resolver fallbacks shipped.
+- ✅ Step 3: branding table + `WatermarkedImage` + Settings → Branding card; companion viewer now uses it.
+- ✅ Step 4: companion mini-portal — `companion_sections` + `aligner_progress_photos` + `patient_companion_records` tables, RLS, realtime; `ShareSettingsDialog` toggles; **`get_patient_portal` extended** to return sections, branding, records, aligner photos; `PatientPortalPublic` gates each section by the toggle, swaps `<img>` for `<WatermarkedImage>`, and renders a Records card; **GlobalAssets** has a "Share to companion" button that inserts `patient_companion_records`.
+- ✅ Step 6: `linked_work_order_id` → `linked_service_preset_id` rename (TS-only — column does not exist in DB; back-compat alias preserved).
+- ⏳ Step 2: per-service attachments in Case Submission — schema + UI deferred (large, isolated).
+- ⏳ Step 5: tooth-chart-only plan section — deferred (PlanEditor refactor is invasive; needs its own pass).
+- ⏳ Companion-side upload tagged as `source='companion'` into `aligner_progress_photos` — deferred.
+- ⏳ "Share to companion" in `PatientAlignersTab` — deferred (GlobalAssets covers the global path).
+
 ## Out of scope
 
 - Tooth-chart drawing on existing image sections (separate feature).

@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Search, Download, FileText, ImageIcon, Film, Eye, EyeOff, LayoutGrid, List, Trash2, CheckSquare } from 'lucide-react';
+import { Search, Download, FileText, ImageIcon, Film, Eye, EyeOff, LayoutGrid, List, Trash2, CheckSquare, Share2 } from 'lucide-react';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -32,6 +32,7 @@ interface AssetRow {
   created_at: string;
   file_size?: number;
   patient_name?: string;
+  patient_id?: string | null;
   source: string;
   source_detail?: string;
   tags?: string[];
@@ -101,6 +102,20 @@ export default function GlobalAssets() {
     toast.success(`${count} asset${count !== 1 ? 's' : ''} permanently deleted.`);
   };
 
+  const shareToCompanion = async (asset: AssetRow) => {
+    if (!asset.patient_id) { toast.error('No project linked to this asset.'); return; }
+    const { error } = await supabase.from('patient_companion_records').insert({
+      patient_id: asset.patient_id,
+      title: asset.original_name || asset.category,
+      description: `${asset.source}${asset.source_detail ? ` · ${asset.source_detail}` : ''}`,
+      file_url: asset.file_url,
+      shared_by: user?.id || null,
+      shared_at: new Date().toISOString(),
+    } as any);
+    if (error) toast.error(`Could not share: ${error.message}`);
+    else toast.success('Shared to companion portal.');
+  };
+
   const toggleSelect = (id: string) => {
     setSelectedIds(prev => {
       const n = new Set(prev);
@@ -146,6 +161,7 @@ export default function GlobalAssets() {
           created_at: a.created_at,
           file_size: a.file_size || undefined,
           patient_name: patientMap[a.case_id!] || 'Unknown',
+          patient_id: a.case_id || null,
           source: 'Asset',
           tags: assetTags,
         });
@@ -215,6 +231,7 @@ export default function GlobalAssets() {
           is_downloadable: true,
           created_at: s.created_at,
           patient_name: patName,
+          patient_id: phase?.patient_id || null,
           source: 'Plan',
           source_detail: `${phase?.phase_name || ''} → ${plan?.plan_name || ''}`,
         });
@@ -513,11 +530,18 @@ export default function GlobalAssets() {
                   )}
                   <div className="flex items-center justify-between">
                     <p className="text-[10px] text-muted-foreground">{formatDate(asset.created_at)}</p>
-                    {isAdmin && isDeletable(asset.id) && (
-                      <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={(e) => { e.stopPropagation(); setDeleteTarget(asset); }}>
-                        <Trash2 className="w-3 h-3" />
-                      </Button>
-                    )}
+                    <div className="flex items-center gap-1">
+                      {asset.patient_id && (
+                        <Button variant="ghost" size="icon" className="h-6 w-6 text-primary" title="Share to companion" onClick={(e) => { e.stopPropagation(); shareToCompanion(asset); }}>
+                          <Share2 className="w-3 h-3" />
+                        </Button>
+                      )}
+                      {isAdmin && isDeletable(asset.id) && (
+                        <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={(e) => { e.stopPropagation(); setDeleteTarget(asset); }}>
+                          <Trash2 className="w-3 h-3" />
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </CardContent>
               </Card>
@@ -561,6 +585,11 @@ export default function GlobalAssets() {
                     </div>
                   </div>
                   <Badge variant="outline" className="text-[9px] shrink-0">{asset.category}</Badge>
+                  {asset.patient_id && (
+                    <Button variant="ghost" size="icon" className="h-6 w-6 text-primary shrink-0" title="Share to companion" onClick={(e) => { e.stopPropagation(); shareToCompanion(asset); }}>
+                      <Share2 className="w-3 h-3" />
+                    </Button>
+                  )}
                   {isAdmin && isDeletable(asset.id) && (
                     <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive shrink-0" onClick={(e) => { e.stopPropagation(); setDeleteTarget(asset); }}>
                       <Trash2 className="w-3 h-3" />
