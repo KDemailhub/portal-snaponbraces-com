@@ -103,6 +103,7 @@ export default function PlanEditor() {
   const [feasibilitySections, setFeasibilitySections] = useState<SectionItem[]>([]);
   const [modelSections, setModelSections] = useState<SectionItem[]>([]);
   const [cephSections, setCephSections] = useState<SectionItem[]>([]);
+  const [toothChartSections, setToothChartSections] = useState<SectionItem[]>([]);
 
   // Active indices
   const [activeIprIndex, setActiveIprIndex] = useState(0);
@@ -111,7 +112,7 @@ export default function PlanEditor() {
   // Collapsible state
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     info: true, feasibility: true, ipr: true, movement: true,
-    images: false, videos: false, audio: false, model: false, ceph: false,
+    images: false, videos: false, audio: false, model: false, ceph: false, tooth_chart: false,
   });
 
   // Editing section name
