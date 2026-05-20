@@ -32,6 +32,7 @@ import PlanAlignerCTA from '@/components/aligner/PlanAlignerCTA';
 import PlanTrackingChip from '@/components/aligner/PlanTrackingChip';
 import SuggestReferencesButton from '@/components/knowledge/SuggestReferencesButton';
 import { sanitizeSvg } from '@/lib/sanitize';
+import PalmerToothPicker from '@/components/clinical/PalmerToothPicker';
 
 interface SectionItem {
   id?: string;
@@ -102,6 +103,7 @@ export default function PlanEditor() {
   const [feasibilitySections, setFeasibilitySections] = useState<SectionItem[]>([]);
   const [modelSections, setModelSections] = useState<SectionItem[]>([]);
   const [cephSections, setCephSections] = useState<SectionItem[]>([]);
+  const [toothChartSections, setToothChartSections] = useState<SectionItem[]>([]);
 
   // Active indices
   const [activeIprIndex, setActiveIprIndex] = useState(0);
@@ -110,7 +112,7 @@ export default function PlanEditor() {
   // Collapsible state
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     info: true, feasibility: true, ipr: true, movement: true,
-    images: false, videos: false, audio: false, model: false, ceph: false,
+    images: false, videos: false, audio: false, model: false, ceph: false, tooth_chart: false,
   });
 
   // Editing section name
@@ -284,7 +286,7 @@ export default function PlanEditor() {
     if (sections) {
       const ipr: SectionItem[] = [], mov: SectionItem[] = [], img: SectionItem[] = [],
         vid: SectionItem[] = [], aud: SectionItem[] = [], feas: SectionItem[] = [],
-        model: SectionItem[] = [], ceph: SectionItem[] = [];
+        model: SectionItem[] = [], ceph: SectionItem[] = [], tooth: SectionItem[] = [];
 
       sections.forEach(s => {
         // Resolve media URL from storage_path if file_url is missing/blob
@@ -299,12 +301,13 @@ export default function PlanEditor() {
           case 'feasibility': feas.push(item); break;
           case 'model_analysis': model.push(item); break;
           case 'cephalometric': ceph.push(item); break;
+          case 'tooth_chart': tooth.push(item); break;
         }
       });
 
       setIprSections(ipr); setMovementSections(mov); setImageSections(img);
       setVideoSections(vid); setAudioSections(aud); setFeasibilitySections(feas);
-      setModelSections(model); setCephSections(ceph);
+      setModelSections(model); setCephSections(ceph); setToothChartSections(tooth);
 
       setOpenSections(prev => ({
         ...prev,
@@ -316,6 +319,7 @@ export default function PlanEditor() {
         audio: aud.length > 0,
         model: model.length > 0,
         ceph: ceph.length > 0,
+        tooth_chart: tooth.length > 0,
       }));
     }
   };
@@ -350,6 +354,7 @@ export default function PlanEditor() {
         ...audioSections.map((s, i) => ({ ...s, sort_order: 300 + i })),
         ...modelSections.map((s, i) => ({ ...s, sort_order: 350 + i })),
         ...cephSections.map((s, i) => ({ ...s, sort_order: 400 + i })),
+        ...toothChartSections.map((s, i) => ({ ...s, sort_order: 450 + i })),
       ];
 
       if (!currentPlanId) throw new Error('Failed to save plan.');
@@ -769,6 +774,7 @@ export default function PlanEditor() {
       case 'feasibility': setFeasibilitySections(prev => prev.filter((_, i) => i !== index)); break;
       case 'model_analysis': setModelSections(prev => prev.filter((_, i) => i !== index)); break;
       case 'cephalometric': setCephSections(prev => prev.filter((_, i) => i !== index)); break;
+      case 'tooth_chart': setToothChartSections(prev => prev.filter((_, i) => i !== index)); break;
     }
     toast.success('Section removed');
   }, []);
@@ -784,6 +790,7 @@ export default function PlanEditor() {
       case 'feasibility': setFeasibilitySections(updater); break;
       case 'model_analysis': setModelSections(updater); break;
       case 'cephalometric': setCephSections(updater); break;
+      case 'tooth_chart': setToothChartSections(updater); break;
     }
   };
 
@@ -1021,7 +1028,15 @@ export default function PlanEditor() {
     </CollapsibleTrigger>
   );
 
-  const totalSections = feasibilitySections.length + iprSections.length + movementSections.length + imageSections.length + videoSections.length + audioSections.length + modelSections.length + cephSections.length;
+  const totalSections = feasibilitySections.length + iprSections.length + movementSections.length + imageSections.length + videoSections.length + audioSections.length + modelSections.length + cephSections.length + toothChartSections.length;
+
+  const addToothChart = () => {
+    setToothChartSections(prev => [...prev, { section_type: 'tooth_chart', data_json: { teeth: [], notes: '' }, file_url: null, caption: `Tooth Chart ${prev.length + 1}`, sort_order: prev.length }]);
+    setOpenSections(p => ({ ...p, tooth_chart: true }));
+  };
+  const updateToothChart = (idx: number, patch: Partial<{ teeth: string[]; notes: string }>) => {
+    setToothChartSections(prev => prev.map((s, i) => i === idx ? { ...s, data_json: { ...(s.data_json || {}), ...patch } } : s));
+  };
 
   return (
     <div className="min-h-screen bg-background pb-24">
@@ -1666,6 +1681,66 @@ export default function PlanEditor() {
           </Card>
         </Collapsible>
 
+        {/* Tooth Chart */}
+        <Collapsible open={openSections.tooth_chart}>
+          <Card>
+            <SectionHeader sectionKey="tooth_chart" icon={<MousePointerClick className="w-4 h-4 text-primary" />} title="Tooth Chart" count={toothChartSections.length}>
+              {isEditing && (
+                <Button variant="outline" size="sm" className="h-7 text-[10px]" onClick={e => { e.stopPropagation(); addToothChart(); }}>
+                  <Plus className="w-3 h-3 mr-1" /> Add
+                </Button>
+              )}
+            </SectionHeader>
+            <CollapsibleContent>
+              <CardContent className="pt-0 space-y-4">
+                {toothChartSections.map((tc, idx) => {
+                  const teeth: string[] = tc.data_json?.teeth || [];
+                  const teethSet = new Set(teeth);
+                  return (
+                    <div key={idx} className="p-4 rounded-lg border border-border/50 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <Input
+                          value={tc.caption}
+                          onChange={e => updateSectionCaption('tooth_chart', idx, e.target.value)}
+                          className="h-7 text-xs max-w-xs"
+                          disabled={!isEditing}
+                        />
+                        {isEditing && (
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('tooth_chart', idx)}>
+                            <Trash2 className="w-3 h-3" />
+                          </Button>
+                        )}
+                      </div>
+                      <PalmerToothPicker
+                        selected={teethSet}
+                        onChange={(next) => updateToothChart(idx, { teeth: Array.from(next).sort() })}
+                        readOnly={!isEditing}
+                      />
+                      <Textarea
+                        value={tc.data_json?.notes || ''}
+                        onChange={e => updateToothChart(idx, { notes: e.target.value })}
+                        placeholder="Notes about these teeth..."
+                        rows={2}
+                        className="text-xs"
+                        disabled={!isEditing}
+                      />
+                      {teeth.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {teeth.map(t => <Badge key={t} variant="outline" className="text-[10px]">{t}</Badge>)}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                {toothChartSections.length === 0 && (
+                  <p className="text-xs text-muted-foreground text-center py-4">No tooth charts. Click "Add" to mark teeth on a Palmer diagram.</p>
+                )}
+              </CardContent>
+            </CollapsibleContent>
+          </Card>
+        </Collapsible>
+
+
         {/* Summary footer */}
         {totalSections > 0 && (
           <div className="flex flex-wrap gap-2 text-xs">
@@ -1674,6 +1749,7 @@ export default function PlanEditor() {
             {movementSections.length > 0 && <Badge variant="secondary">✓ {movementSections.length} Movement</Badge>}
             {modelSections.length > 0 && <Badge variant="secondary">✓ Model Analysis</Badge>}
             {cephSections.length > 0 && <Badge variant="secondary">✓ Cephalometric</Badge>}
+            {toothChartSections.length > 0 && <Badge variant="secondary">✓ {toothChartSections.length} Tooth Chart</Badge>}
             {imageSections.length > 0 && <Badge variant="secondary">✓ {imageSections.length} Images</Badge>}
             {videoSections.length > 0 && <Badge variant="secondary">✓ {videoSections.length} Videos</Badge>}
             {audioSections.length > 0 && <Badge variant="secondary">✓ {audioSections.length} Audio</Badge>}

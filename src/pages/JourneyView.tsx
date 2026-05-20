@@ -9,6 +9,7 @@ import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Printer, Sea
 import { formatDate, formatDateTime } from '@/lib/utils';
 import { format } from 'date-fns';
 import IPRQuadrantDiagram from '@/components/clinical/IPRQuadrantDiagram';
+import PalmerToothPicker from '@/components/clinical/PalmerToothPicker';
 import ToothMovementChart from '@/components/ToothMovementChart';
 import { IPRData, ToothMovementData } from '@/lib/csv-parser';
 import SnaponLogo from '@/components/SnaponLogo';
@@ -26,7 +27,7 @@ interface RemarkInfo { plan_id: string; remark_text: string; created_at: string;
 
 const TAB_LABELS: Record<string, string> = {
   feasibility: 'Feasibility', ipr: 'IPR', movement: 'Movement',
-  images: 'Images', video: 'Video', audio: 'Audio', remarks: 'Remarks',
+  images: 'Images', video: 'Video', audio: 'Audio', tooth_chart: 'Tooth Chart', remarks: 'Remarks',
 };
 
 export default function JourneyView({ shareType }: { shareType?: 'journey' | 'phase' } = {}) {
@@ -108,6 +109,7 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
     if (planSections.some(s => s.section_type === 'image')) tabs.push('images');
     if (planSections.some(s => s.section_type === 'video')) tabs.push('video');
     if (planSections.some(s => s.section_type === 'audio')) tabs.push('audio');
+    if (planSections.some(s => s.section_type === 'tooth_chart')) tabs.push('tooth_chart');
     if (planRemarks.length > 0) tabs.push('remarks');
     return tabs;
   };
@@ -212,6 +214,17 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
             {sec.data_json?.transcription && <div className="p-3 bg-muted/50 rounded-lg text-sm">{sec.data_json.transcription}</div>}
           </div>
         ))}
+
+        {activeTab === 'tooth_chart' && planSections.filter(s => s.section_type === 'tooth_chart').map((sec, idx) => {
+          const teeth: string[] = sec.data_json?.teeth || [];
+          return (
+            <div key={idx} className="space-y-2">
+              {sec.caption && <p className="text-sm font-medium">{sec.caption}</p>}
+              <PalmerToothPicker selected={new Set(teeth)} onChange={() => {}} readOnly />
+              {sec.data_json?.notes && <p className="text-xs text-muted-foreground p-2 bg-muted/40 rounded">{sec.data_json.notes}</p>}
+            </div>
+          );
+        })}
 
         {activeTab === 'remarks' && planRemarks.length > 0 && (
           <div className="space-y-2">
