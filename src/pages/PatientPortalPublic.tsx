@@ -304,6 +304,10 @@ export default function PatientPortalPublic() {
   const showPhotos = sections.photos !== false;
   const showMessaging = sections.messaging !== false;
   const showRecords = sections.records === true;
+
+  return (
+    <main className="min-h-screen bg-background pt-safe pb-safe">
+      <div className="max-w-lg mx-auto px-4 py-6 space-y-5">
         <header className="space-y-3">
           <div className="flex justify-between items-center gap-2">
             <SnaponLogo size={28} />
