@@ -354,6 +354,7 @@ export default function PlanEditor() {
         ...audioSections.map((s, i) => ({ ...s, sort_order: 300 + i })),
         ...modelSections.map((s, i) => ({ ...s, sort_order: 350 + i })),
         ...cephSections.map((s, i) => ({ ...s, sort_order: 400 + i })),
+        ...toothChartSections.map((s, i) => ({ ...s, sort_order: 450 + i })),
       ];
 
       if (!currentPlanId) throw new Error('Failed to save plan.');
