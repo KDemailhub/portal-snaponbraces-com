@@ -32,6 +32,7 @@ interface AssetRow {
   created_at: string;
   file_size?: number;
   patient_name?: string;
+  patient_id?: string | null;
   source: string;
   source_detail?: string;
   tags?: string[];
@@ -146,6 +147,7 @@ export default function GlobalAssets() {
           created_at: a.created_at,
           file_size: a.file_size || undefined,
           patient_name: patientMap[a.case_id!] || 'Unknown',
+          patient_id: a.case_id || null,
           source: 'Asset',
           tags: assetTags,
         });
