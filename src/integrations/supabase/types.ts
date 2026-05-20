@@ -325,6 +325,56 @@ export type Database = {
           },
         ]
       }
+      aligner_progress_photos: {
+        Row: {
+          arch: string | null
+          caption: string | null
+          created_at: string
+          file_url: string | null
+          id: string
+          patient_id: string
+          source: string
+          stage_no: number | null
+          storage_path: string | null
+          treatment_id: string | null
+          uploaded_by: string | null
+        }
+        Insert: {
+          arch?: string | null
+          caption?: string | null
+          created_at?: string
+          file_url?: string | null
+          id?: string
+          patient_id: string
+          source?: string
+          stage_no?: number | null
+          storage_path?: string | null
+          treatment_id?: string | null
+          uploaded_by?: string | null
+        }
+        Update: {
+          arch?: string | null
+          caption?: string | null
+          created_at?: string
+          file_url?: string | null
+          id?: string
+          patient_id?: string
+          source?: string
+          stage_no?: number | null
+          storage_path?: string | null
+          treatment_id?: string | null
+          uploaded_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "aligner_progress_photos_treatment_id_fkey"
+            columns: ["treatment_id"]
+            isOneToOne: false
+            referencedRelation: "aligner_treatments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       aligner_treatments: {
         Row: {
           arch: string
@@ -922,6 +972,42 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      branding_settings: {
+        Row: {
+          allow_companion_download: boolean
+          id: string
+          logo_url: string | null
+          scope: string
+          updated_at: string
+          updated_by: string | null
+          watermark_opacity: number
+          watermark_position: string
+          watermark_text: string | null
+        }
+        Insert: {
+          allow_companion_download?: boolean
+          id?: string
+          logo_url?: string | null
+          scope?: string
+          updated_at?: string
+          updated_by?: string | null
+          watermark_opacity?: number
+          watermark_position?: string
+          watermark_text?: string | null
+        }
+        Update: {
+          allow_companion_download?: boolean
+          id?: string
+          logo_url?: string | null
+          scope?: string
+          updated_at?: string
+          updated_by?: string | null
+          watermark_opacity?: number
+          watermark_position?: string
+          watermark_text?: string | null
+        }
+        Relationships: []
       }
       case_request_items: {
         Row: {
@@ -2571,6 +2657,45 @@ export type Database = {
           },
         ]
       }
+      patient_companion_records: {
+        Row: {
+          asset_id: string | null
+          description: string | null
+          file_url: string | null
+          id: string
+          patient_id: string
+          revoked_at: string | null
+          shared_at: string
+          shared_by: string | null
+          storage_path: string | null
+          title: string
+        }
+        Insert: {
+          asset_id?: string | null
+          description?: string | null
+          file_url?: string | null
+          id?: string
+          patient_id: string
+          revoked_at?: string | null
+          shared_at?: string
+          shared_by?: string | null
+          storage_path?: string | null
+          title: string
+        }
+        Update: {
+          asset_id?: string | null
+          description?: string | null
+          file_url?: string | null
+          id?: string
+          patient_id?: string
+          revoked_at?: string | null
+          shared_at?: string
+          shared_by?: string | null
+          storage_path?: string | null
+          title?: string
+        }
+        Relationships: []
+      }
       patient_consents: {
         Row: {
           created_at: string | null
@@ -2706,6 +2831,7 @@ export type Database = {
         Row: {
           archived_at: string | null
           clinic_name: string | null
+          companion_sections: Json
           company_name: string | null
           contact_email: string | null
           contact_phone: string | null
@@ -2732,6 +2858,7 @@ export type Database = {
         Insert: {
           archived_at?: string | null
           clinic_name?: string | null
+          companion_sections?: Json
           company_name?: string | null
           contact_email?: string | null
           contact_phone?: string | null
@@ -2758,6 +2885,7 @@ export type Database = {
         Update: {
           archived_at?: string | null
           clinic_name?: string | null
+          companion_sections?: Json
           company_name?: string | null
           contact_email?: string | null
           contact_phone?: string | null

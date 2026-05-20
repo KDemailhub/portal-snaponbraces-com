@@ -16,6 +16,7 @@ import { logAction } from '@/lib/audit';
 import SnaponLogo from '@/components/SnaponLogo';
 import ThemeToggle from '@/components/ThemeToggle';
 import FeatureFlagsCard from '@/components/FeatureFlagsCard';
+import BrandingCard from '@/components/admin/BrandingCard';
 
 interface Entity {
   id: string;
@@ -446,6 +447,8 @@ export default function Settings() {
         )}
 
         {isAdmin && <FeatureFlagsCard />}
+
+        {isAdmin && <BrandingCard />}
 
         {isAdmin && (
           <Card>

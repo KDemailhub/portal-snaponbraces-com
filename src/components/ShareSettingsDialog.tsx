@@ -30,12 +30,27 @@ interface State {
   expires_at: string | null;
   pin_set_at: string | null;
   allow_self_booking: boolean;
+  companion_sections: Record<string, boolean>;
 }
+
+const DEFAULT_SECTIONS: Record<string, boolean> = {
+  messaging: true, photos: true, aligner: true, appointments: true, records: false, plans: true,
+};
+
+const SECTION_LABELS: Array<{ key: string; label: string; desc: string }> = [
+  { key: 'plans', label: 'Treatment plans', desc: 'Plan timeline, phases, attached media' },
+  { key: 'messaging', label: 'Messaging', desc: 'Two-way chat with the clinic' },
+  { key: 'photos', label: 'Photos & journey', desc: 'Progress photos and milestones' },
+  { key: 'aligner', label: 'Aligner tracking', desc: 'Stage status, upcoming changes' },
+  { key: 'appointments', label: 'Appointments', desc: 'Upcoming and past visits' },
+  { key: 'records', label: 'Shared records', desc: 'Documents staff explicitly share' },
+];
+
 
 export default function ShareSettingsDialog({ open, onOpenChange, patientId, patientName }: Props) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [state, setState] = useState<State>({ revoked_at: null, expires_at: null, pin_set_at: null, allow_self_booking: false });
+  const [state, setState] = useState<State>({ revoked_at: null, expires_at: null, pin_set_at: null, allow_self_booking: false, companion_sections: DEFAULT_SECTIONS });
   const [days, setDays] = useState<string>('');
   const [pin, setPin] = useState('');
 
@@ -43,7 +58,7 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, pat
     if (!open) return;
     setLoading(true);
     supabase.from('patients')
-      .select('share_token_revoked_at, share_token_expires_at, share_token_pin_set_at, share_token_allow_self_booking')
+      .select('share_token_revoked_at, share_token_expires_at, share_token_pin_set_at, share_token_allow_self_booking, companion_sections')
       .eq('id', patientId)
       .maybeSingle()
       .then(({ data }) => {
@@ -52,6 +67,7 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, pat
           expires_at: (data as any)?.share_token_expires_at ?? null,
           pin_set_at: (data as any)?.share_token_pin_set_at ?? null,
           allow_self_booking: !!(data as any)?.share_token_allow_self_booking,
+          companion_sections: { ...DEFAULT_SECTIONS, ...((data as any)?.companion_sections || {}) },
         });
         setLoading(false);
       });
@@ -59,14 +75,23 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, pat
 
   const refresh = async () => {
     const { data } = await supabase.from('patients')
-      .select('share_token_revoked_at, share_token_expires_at, share_token_pin_set_at, share_token_allow_self_booking')
+      .select('share_token_revoked_at, share_token_expires_at, share_token_pin_set_at, share_token_allow_self_booking, companion_sections')
       .eq('id', patientId).maybeSingle();
     setState({
       revoked_at: (data as any)?.share_token_revoked_at ?? null,
       expires_at: (data as any)?.share_token_expires_at ?? null,
       pin_set_at: (data as any)?.share_token_pin_set_at ?? null,
       allow_self_booking: !!(data as any)?.share_token_allow_self_booking,
+      companion_sections: { ...DEFAULT_SECTIONS, ...((data as any)?.companion_sections || {}) },
     });
+  };
+
+  const toggleSection = async (key: string, next: boolean) => {
+    const updated = { ...state.companion_sections, [key]: next };
+    setState((s) => ({ ...s, companion_sections: updated }));
+    const { error } = await supabase.from('patients')
+      .update({ companion_sections: updated } as any).eq('id', patientId);
+    if (error) toast.error(error.message);
   };
 
   const toggleSelfBooking = async (next: boolean) => {
@@ -244,6 +269,28 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, pat
                   disabled={busy}
                   onCheckedChange={toggleSelfBooking}
                 />
+              </div>
+            </div>
+
+            {/* Companion mini-portal section toggles */}
+            <div className="space-y-2 border rounded-md p-3">
+              <Label className="text-xs">Companion sections</Label>
+              <p className="text-[10px] text-muted-foreground leading-snug">
+                Control which tabs appear in the companion mini-app for this project.
+              </p>
+              <div className="space-y-2 pt-1">
+                {SECTION_LABELS.map((s) => (
+                  <div key={s.key} className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-xs font-medium">{s.label}</div>
+                      <div className="text-[10px] text-muted-foreground leading-snug">{s.desc}</div>
+                    </div>
+                    <Switch
+                      checked={state.companion_sections[s.key] ?? false}
+                      onCheckedChange={(v) => toggleSection(s.key, v)}
+                    />
+                  </div>
+                ))}
               </div>
             </div>
           </div>
