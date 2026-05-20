@@ -50,7 +50,7 @@ const SECTION_LABELS: Array<{ key: string; label: string; desc: string }> = [
 export default function ShareSettingsDialog({ open, onOpenChange, patientId, patientName }: Props) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [state, setState] = useState<State>({ revoked_at: null, expires_at: null, pin_set_at: null, allow_self_booking: false });
+  const [state, setState] = useState<State>({ revoked_at: null, expires_at: null, pin_set_at: null, allow_self_booking: false, companion_sections: DEFAULT_SECTIONS });
   const [days, setDays] = useState<string>('');
   const [pin, setPin] = useState('');
 
@@ -58,7 +58,7 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, pat
     if (!open) return;
     setLoading(true);
     supabase.from('patients')
-      .select('share_token_revoked_at, share_token_expires_at, share_token_pin_set_at, share_token_allow_self_booking')
+      .select('share_token_revoked_at, share_token_expires_at, share_token_pin_set_at, share_token_allow_self_booking, companion_sections')
       .eq('id', patientId)
       .maybeSingle()
       .then(({ data }) => {
@@ -67,6 +67,7 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, pat
           expires_at: (data as any)?.share_token_expires_at ?? null,
           pin_set_at: (data as any)?.share_token_pin_set_at ?? null,
           allow_self_booking: !!(data as any)?.share_token_allow_self_booking,
+          companion_sections: { ...DEFAULT_SECTIONS, ...((data as any)?.companion_sections || {}) },
         });
         setLoading(false);
       });
@@ -74,14 +75,23 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, pat
 
   const refresh = async () => {
     const { data } = await supabase.from('patients')
-      .select('share_token_revoked_at, share_token_expires_at, share_token_pin_set_at, share_token_allow_self_booking')
+      .select('share_token_revoked_at, share_token_expires_at, share_token_pin_set_at, share_token_allow_self_booking, companion_sections')
       .eq('id', patientId).maybeSingle();
     setState({
       revoked_at: (data as any)?.share_token_revoked_at ?? null,
       expires_at: (data as any)?.share_token_expires_at ?? null,
       pin_set_at: (data as any)?.share_token_pin_set_at ?? null,
       allow_self_booking: !!(data as any)?.share_token_allow_self_booking,
+      companion_sections: { ...DEFAULT_SECTIONS, ...((data as any)?.companion_sections || {}) },
     });
+  };
+
+  const toggleSection = async (key: string, next: boolean) => {
+    const updated = { ...state.companion_sections, [key]: next };
+    setState((s) => ({ ...s, companion_sections: updated }));
+    const { error } = await supabase.from('patients')
+      .update({ companion_sections: updated } as any).eq('id', patientId);
+    if (error) toast.error(error.message);
   };
 
   const toggleSelfBooking = async (next: boolean) => {
