@@ -109,6 +109,7 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
     if (planSections.some(s => s.section_type === 'image')) tabs.push('images');
     if (planSections.some(s => s.section_type === 'video')) tabs.push('video');
     if (planSections.some(s => s.section_type === 'audio')) tabs.push('audio');
+    if (planSections.some(s => s.section_type === 'tooth_chart')) tabs.push('tooth_chart');
     if (planRemarks.length > 0) tabs.push('remarks');
     return tabs;
   };
