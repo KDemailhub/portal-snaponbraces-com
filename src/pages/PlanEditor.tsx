@@ -32,6 +32,7 @@ import PlanAlignerCTA from '@/components/aligner/PlanAlignerCTA';
 import PlanTrackingChip from '@/components/aligner/PlanTrackingChip';
 import SuggestReferencesButton from '@/components/knowledge/SuggestReferencesButton';
 import { sanitizeSvg } from '@/lib/sanitize';
+import PalmerToothPicker from '@/components/clinical/PalmerToothPicker';
 
 interface SectionItem {
   id?: string;
