@@ -334,7 +334,7 @@ export default function PatientPortalPublic() {
           </Card>
         )}
 
-        {aligners.length === 0 && (
+        {showAligner && aligners.length === 0 && (
           <Card className="p-5 border-dashed bg-muted/20">
             <div className="flex items-start gap-3">
               <TimerReset className="h-5 w-5 text-muted-foreground mt-0.5" />
@@ -348,7 +348,7 @@ export default function PatientPortalPublic() {
           </Card>
         )}
 
-        {aligners.length > 0 && aligners.map((al) => {
+        {showAligner && aligners.length > 0 && aligners.map((al) => {
           const alDays = al.next_change_at ? differenceInCalendarDays(new Date(al.next_change_at), new Date()) : null;
           const isOpenBack = alignerOpen?.tid === al.id && alignerOpen?.mode === 'back';
           const isOpenConcern = alignerOpen?.tid === al.id && alignerOpen?.mode === 'concern';
