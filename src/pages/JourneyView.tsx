@@ -27,7 +27,7 @@ interface RemarkInfo { plan_id: string; remark_text: string; created_at: string;
 
 const TAB_LABELS: Record<string, string> = {
   feasibility: 'Feasibility', ipr: 'IPR', movement: 'Movement',
-  images: 'Images', video: 'Video', audio: 'Audio', remarks: 'Remarks',
+  images: 'Images', video: 'Video', audio: 'Audio', tooth_chart: 'Tooth Chart', remarks: 'Remarks',
 };
 
 export default function JourneyView({ shareType }: { shareType?: 'journey' | 'phase' } = {}) {
