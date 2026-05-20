@@ -26,6 +26,9 @@ interface PresetField {
   type: 'text' | 'textarea' | 'radio' | 'checkbox' | 'dropdown' | 'tooth_chart' | 'ipr_data' | 'tooth_movement' | 'feasibility' | 'images' | 'video' | 'audio' | 'model_analysis' | 'cephalometric' | 'notes';
   options?: string[];
   required: boolean;
+  /** Canonical name — links a plan-preset field to a Service/Item preset. */
+  linked_service_preset_id?: string;
+  /** @deprecated back-compat alias for linked_service_preset_id. */
   linked_work_order_id?: string;
   linked_plan_preset_id?: string;
   fee?: number;
