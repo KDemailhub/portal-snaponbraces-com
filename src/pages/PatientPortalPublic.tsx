@@ -465,6 +465,7 @@ export default function PatientPortalPublic() {
           );
         })}
 
+        {showAppointments && (
         <Card className="p-5 space-y-3">
           <div className="flex items-center gap-2"><Calendar className="h-5 w-5 text-primary" /><h2 className="font-semibold">{t.appointment}</h2></div>
           {(data.upcoming_appointments && data.upcoming_appointments.length > 0) ? (
@@ -628,6 +629,7 @@ export default function PatientPortalPublic() {
             </div>
           )}
         </Card>
+        )}
 
         <RequestAppointmentChangeDialog
           open={!!changeRequest}
@@ -663,6 +665,7 @@ export default function PatientPortalPublic() {
           </Card>
         )}
 
+        {showPhotos && (
         <Card className="p-5 space-y-3">
           <div className="flex items-center gap-2"><ImagePlus className="h-5 w-5 text-primary" /><h2 className="font-semibold">{t.photo}</h2></div>
           {photoPreview && <img src={photoPreview} alt="Progress preview" className="h-36 w-full rounded-md object-cover border" />}
@@ -671,12 +674,38 @@ export default function PatientPortalPublic() {
           </Label>
           <Textarea placeholder={t.note} value={photoNote} onChange={e => setPhotoNote(e.target.value)} rows={2} />
           <Button className="w-full gap-2" disabled={!photoFile || submitting} onClick={uploadPhoto}>{submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}{t.upload}</Button>
-          {(data.photos || []).length > 0 && (
+          {((data.aligner_photos?.length || 0) + (data.photos?.length || 0)) > 0 && (
             <div className="grid grid-cols-3 gap-2 pt-1">
-              {(data.photos || []).slice(0, 6).map((p) => <img key={p.id} src={p.url} alt={p.note || 'Progress photo'} className="aspect-square rounded-md object-cover border" loading="lazy" />)}
+              {(data.aligner_photos || []).slice(0, 6).map((p) => (
+                <WatermarkedImage key={`ap-${p.id}`} src={p.url} alt={`Aligner #${p.stage_no ?? '?'} ${p.arch ?? ''}`} allowDownload={allowDownload} className="aspect-square rounded-md object-cover border w-full" />
+              ))}
+              {(data.photos || []).slice(0, 6).map((p) => (
+                <WatermarkedImage key={`p-${p.id}`} src={p.url} alt={p.note || 'Progress photo'} allowDownload={allowDownload} className="aspect-square rounded-md object-cover border w-full" />
+              ))}
             </div>
           )}
         </Card>
+        )}
+
+        {showRecords && (data.records?.length || 0) > 0 && (
+          <Card className="p-5 space-y-3">
+            <div className="flex items-center gap-2"><FileText className="h-5 w-5 text-primary" /><h2 className="font-semibold">Shared records</h2></div>
+            <ul className="space-y-2">
+              {(data.records || []).map((r) => (
+                <li key={r.id} className="flex items-start justify-between gap-3 rounded-md border bg-background/60 p-3 text-sm">
+                  <div className="min-w-0">
+                    <p className="font-medium truncate">{r.title}</p>
+                    {r.description && <p className="text-xs text-muted-foreground line-clamp-2">{r.description}</p>}
+                    {r.shared_at && <p className="text-[10px] text-muted-foreground mt-1">Shared {format(new Date(r.shared_at), 'dd MMM yyyy')}</p>}
+                  </div>
+                  {r.url && allowDownload && (
+                    <a href={r.url} target="_blank" rel="noreferrer" className="text-primary text-xs underline shrink-0">Open</a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
 
         <Card className="p-5 space-y-3">
           <div className="flex items-center gap-2"><MessageSquare className="h-5 w-5 text-primary" /><h2 className="font-semibold">{t.message}</h2></div>
