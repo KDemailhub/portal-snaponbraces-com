@@ -585,6 +585,11 @@ export default function GlobalAssets() {
                     </div>
                   </div>
                   <Badge variant="outline" className="text-[9px] shrink-0">{asset.category}</Badge>
+                  {asset.patient_id && (
+                    <Button variant="ghost" size="icon" className="h-6 w-6 text-primary shrink-0" title="Share to companion" onClick={(e) => { e.stopPropagation(); shareToCompanion(asset); }}>
+                      <Share2 className="w-3 h-3" />
+                    </Button>
+                  )}
                   {isAdmin && isDeletable(asset.id) && (
                     <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive shrink-0" onClick={(e) => { e.stopPropagation(); setDeleteTarget(asset); }}>
                       <Trash2 className="w-3 h-3" />
