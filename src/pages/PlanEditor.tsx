@@ -1027,7 +1027,15 @@ export default function PlanEditor() {
     </CollapsibleTrigger>
   );
 
-  const totalSections = feasibilitySections.length + iprSections.length + movementSections.length + imageSections.length + videoSections.length + audioSections.length + modelSections.length + cephSections.length;
+  const totalSections = feasibilitySections.length + iprSections.length + movementSections.length + imageSections.length + videoSections.length + audioSections.length + modelSections.length + cephSections.length + toothChartSections.length;
+
+  const addToothChart = () => {
+    setToothChartSections(prev => [...prev, { section_type: 'tooth_chart', data_json: { teeth: [], notes: '' }, file_url: null, caption: `Tooth Chart ${prev.length + 1}`, sort_order: prev.length }]);
+    setOpenSections(p => ({ ...p, tooth_chart: true }));
+  };
+  const updateToothChart = (idx: number, patch: Partial<{ teeth: string[]; notes: string }>) => {
+    setToothChartSections(prev => prev.map((s, i) => i === idx ? { ...s, data_json: { ...(s.data_json || {}), ...patch } } : s));
+  };
 
   return (
     <div className="min-h-screen bg-background pb-24">
