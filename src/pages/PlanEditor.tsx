@@ -286,7 +286,7 @@ export default function PlanEditor() {
     if (sections) {
       const ipr: SectionItem[] = [], mov: SectionItem[] = [], img: SectionItem[] = [],
         vid: SectionItem[] = [], aud: SectionItem[] = [], feas: SectionItem[] = [],
-        model: SectionItem[] = [], ceph: SectionItem[] = [];
+        model: SectionItem[] = [], ceph: SectionItem[] = [], tooth: SectionItem[] = [];
 
       sections.forEach(s => {
         // Resolve media URL from storage_path if file_url is missing/blob
@@ -301,12 +301,13 @@ export default function PlanEditor() {
           case 'feasibility': feas.push(item); break;
           case 'model_analysis': model.push(item); break;
           case 'cephalometric': ceph.push(item); break;
+          case 'tooth_chart': tooth.push(item); break;
         }
       });
 
       setIprSections(ipr); setMovementSections(mov); setImageSections(img);
       setVideoSections(vid); setAudioSections(aud); setFeasibilitySections(feas);
-      setModelSections(model); setCephSections(ceph);
+      setModelSections(model); setCephSections(ceph); setToothChartSections(tooth);
 
       setOpenSections(prev => ({
         ...prev,
@@ -318,6 +319,7 @@ export default function PlanEditor() {
         audio: aud.length > 0,
         model: model.length > 0,
         ceph: ceph.length > 0,
+        tooth_chart: tooth.length > 0,
       }));
     }
   };
