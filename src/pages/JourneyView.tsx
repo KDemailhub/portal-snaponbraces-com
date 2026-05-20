@@ -9,6 +9,7 @@ import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Printer, Sea
 import { formatDate, formatDateTime } from '@/lib/utils';
 import { format } from 'date-fns';
 import IPRQuadrantDiagram from '@/components/clinical/IPRQuadrantDiagram';
+import PalmerToothPicker from '@/components/clinical/PalmerToothPicker';
 import ToothMovementChart from '@/components/ToothMovementChart';
 import { IPRData, ToothMovementData } from '@/lib/csv-parser';
 import SnaponLogo from '@/components/SnaponLogo';
