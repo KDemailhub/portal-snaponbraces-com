@@ -774,6 +774,7 @@ export default function PlanEditor() {
       case 'feasibility': setFeasibilitySections(prev => prev.filter((_, i) => i !== index)); break;
       case 'model_analysis': setModelSections(prev => prev.filter((_, i) => i !== index)); break;
       case 'cephalometric': setCephSections(prev => prev.filter((_, i) => i !== index)); break;
+      case 'tooth_chart': setToothChartSections(prev => prev.filter((_, i) => i !== index)); break;
     }
     toast.success('Section removed');
   }, []);
