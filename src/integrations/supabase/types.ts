@@ -1184,6 +1184,50 @@ export type Database = {
         }
         Relationships: []
       }
+      case_service_attachments: {
+        Row: {
+          case_request_id: string
+          created_at: string
+          file_name: string | null
+          file_type: string | null
+          file_url: string | null
+          id: string
+          service_index: number
+          storage_path: string
+          uploaded_by: string | null
+        }
+        Insert: {
+          case_request_id: string
+          created_at?: string
+          file_name?: string | null
+          file_type?: string | null
+          file_url?: string | null
+          id?: string
+          service_index?: number
+          storage_path: string
+          uploaded_by?: string | null
+        }
+        Update: {
+          case_request_id?: string
+          created_at?: string
+          file_name?: string | null
+          file_type?: string | null
+          file_url?: string | null
+          id?: string
+          service_index?: number
+          storage_path?: string
+          uploaded_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "case_service_attachments_case_request_id_fkey"
+            columns: ["case_request_id"]
+            isOneToOne: false
+            referencedRelation: "case_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       clinical_codes: {
         Row: {
           category: string
