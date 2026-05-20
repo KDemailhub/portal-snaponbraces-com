@@ -217,6 +217,7 @@ export default function GlobalAssets() {
           is_downloadable: true,
           created_at: s.created_at,
           patient_name: patName,
+          patient_id: phase?.patient_id || null,
           source: 'Plan',
           source_detail: `${phase?.phase_name || ''} → ${plan?.plan_name || ''}`,
         });
