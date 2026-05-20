@@ -1688,6 +1688,7 @@ export default function PlanEditor() {
             {movementSections.length > 0 && <Badge variant="secondary">✓ {movementSections.length} Movement</Badge>}
             {modelSections.length > 0 && <Badge variant="secondary">✓ Model Analysis</Badge>}
             {cephSections.length > 0 && <Badge variant="secondary">✓ Cephalometric</Badge>}
+            {toothChartSections.length > 0 && <Badge variant="secondary">✓ {toothChartSections.length} Tooth Chart</Badge>}
             {imageSections.length > 0 && <Badge variant="secondary">✓ {imageSections.length} Images</Badge>}
             {videoSections.length > 0 && <Badge variant="secondary">✓ {videoSections.length} Videos</Badge>}
             {audioSections.length > 0 && <Badge variant="secondary">✓ {audioSections.length} Audio</Badge>}
