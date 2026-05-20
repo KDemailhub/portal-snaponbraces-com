@@ -1,167 +1,68 @@
-# Plan — Plans, Presets, Shared Links, Companion Portal, Session Guard
+## Scope
 
-Grouped by area. Each item ends with "Skip" or "Do" — risky/oversized items are deferred per your earlier guidance.
+Ship the remaining Wave 2 items from the running plan as a single, carefully sequenced delivery. Every step lands with DB → server → client wiring so nothing is half-wired.
 
-## 1. False "Session Expired" on /auth (SessionGuard)
+---
 
-**Root cause**: `SessionGuard` subscribes for *every* logged-in user and treats any other presence `join` on `session:<user.id>` as a kick. Re-mounts (HMR, tab refocus, route changes that unmount/remount the provider) generate a new `sessionId` and the *old* presence record briefly coexists → the new mount sees a "join" with a different key and kicks itself. It can also fire on /auth if a stale session is still cached.
+## Sequence
 
-**Do**:
-- Debounce/grace-window: ignore presence joins for the first 1.5 s after `SUBSCRIBED`.
-- Track only after we've reconciled current presence state; if our own key is already present (stale), `untrack` then re-`track`.
-- Don't mount SessionGuard on public routes (`/auth`, `/journey/*`, `/phase/*`, `/plan/*`, `/book/*`, `/companion/*`, `/consent/*`, `/unsubscribe`).
-- BroadcastChannel: ignore self-origin messages by also stamping `tabId` separate from `sessionId` and skipping when `document.visibilityState === 'hidden'` on the receiver.
+### 1. Storage-path backfill + resolver hardening (finishes journey-link fix)
 
-## 2. Plan Preset → "Work Order" dropdown is blank
+- Migration: for every `plan_sections` row where `section_type IN ('image','video','audio')` and `data_json->>'storage_path'` is null, derive it from `file_url` via `extractCaseFilesPath` logic in SQL (regex on `/object/(public|sign)/case-files/(.+)`) and from `assets.related_id = 'media:'||media_key` as a second pass.
+- `get-shared-report`: already extended in Wave 1 — add the same `assetByMediaKey` fallback to the authenticated `JourneyView`/`PlanEditor` read paths via `resolveMediaUrl` (client-side `media-utils.ts`) so internal viewers benefit too.
 
-`PresetForms.tsx` seeds 11 `category: 'work_order'` rows (Standard Aligner, Retainer, …) but the picker filters `p.category === 'work_order'`. In production the catalogue is filtered by `applicable_modules` and most installs have these rows but with `category` blank or stored as `type='service'`. Result: empty dropdown.
+### 2. Per-service attachments in Case Submission + thumbnails
 
-**Decision (you asked: redundant or move to services/items?)**: Work-orders are *redundant* as a separate concept — they're already represented by `presets.type ∈ ('service','item')` with `applicable_modules` containing `production`/`design`. Consolidate.
+- Migration: `case_service_attachments (id, case_id, service_id, file_url, storage_path, file_name, mime, uploaded_by, created_at)` with RLS mirroring `cases`.
+- `CaseSubmission.tsx`: per-row upload control + thumbnail grid; persist on save.
+- Case-request list + Plan upload list + Plan asset list: show 64×64 thumbs (signed via `getAssetUrl`) and inline tag-editing popover on the asset list (writes `assets.tags`).
 
-**Do**:
-- Treat "Work order" as a *view* over presets where `type IN ('service','item','treatment')` AND `applicable_modules @> ['production']`.
-- Migration: backfill the 11 seeded rows to `type='service'`, `applicable_modules=['production','clinical']`, keep `category='work_order'` as a tag only.
-- Update the two pickers (Plan-preset link & Request-type link) to query `listPresets({ module:'production' })`.
-- Rename label to "Linked service / work item" in UI.
+### 3. Watermarking + Branding settings
 
-## 3. Plan Preset — Dental-chart-only section (no CSV)
+- Migration: `branding_settings (id, scope='global', logo_url, watermark_text, watermark_opacity, watermark_position, allow_companion_download)` single-row, admin-only RW.
+- Component `WatermarkedImage`: canvas-composites the watermark on top of the signed URL; exposes `bakedBlobUrl` for download.
+- `oncontextmenu` + `user-select:none` + drag-disable for no-download mode.
+- `Settings → Branding` page (admin only): edit watermark text/logo/opacity/position + companion download toggle; uploads logo to a new public `branding` bucket.
+- Companion share viewers (`PatientPortalPublic`, `JourneyView` public mode, `ReportView`) swap `<img>` for `<WatermarkedImage>` whenever `share_token` context is set.
 
-You want a section type that renders the same tooth picker used in clinical/case-request (select teeth + per-tooth note).
+### 4. Companion mini-portal (per-section toggles + new tables)
 
-**Do**:
-- Add new `section_type: 'tooth_chart'` (data_json: `{ notation:'fdi'|'palmer', selections: [{tooth, notes}] }`).
-- Render with existing `PalmerToothPicker` (already in codebase) in PlanEditor + PresetForms field builder + public share view.
-- CSV "dental_chart" stays as advanced/table variant.
+- Migration:
+  - `patients.companion_sections jsonb default '{"messaging":true,"photos":true,"aligner":true,"appointments":true,"records":false}'`
+  - `aligner_progress_photos (id, treatment_id, patient_id, stage_no, arch, file_url, storage_path, uploaded_by, source enum('staff','companion'), created_at)` + RLS (`can_access_patient` + companion via share token).
+  - `patient_companion_records (id, patient_id, title, description, file_url, storage_path, shared_by, shared_at)` + RLS.
+  - Realtime: add both tables to `supabase_realtime` publication.
+- `ShareSettingsDialog`: section-toggle grid bound to `companion_sections`.
+- `PatientPortalPublic`: tabbed UI gated by toggles; aligner tab shows stage timeline with companion-uploaded photos tagged.
+- Staff "Share to companion" button in `PatientAlignersTab` photo grid and `GlobalAssets` row → inserts into `patient_companion_records`.
+- Companion uploads land in `case-files` under `companion/<patient_id>/...` and into `aligner_progress_photos` tagged `source='companion'`.
 
-## 4. Media thumbnails everywhere they're missing
+### 5. Tooth-chart-only plan section
 
-- **Case Request → attach media step**: render a grid of thumbnails (image/pdf 1st-page) with per-item tag input. Currently shows filenames only.
-- **PlanEditor → upload media**: show a preview thumbnail next to label/tag inputs before save (library tab already does this — extract the same `<MediaThumb>` component).
-- **Project Assets section of a plan**: allow inline tag editing (chip input with autocomplete from existing tag presets).
+- Extend `plan_sections.section_type` allowlist to include `'tooth_chart'`.
+- `PlanEditor`: new section type option; renders `PalmerToothPicker` with read/write toggle; persists selection in `data_json.teeth` (array of FDI numbers).
+- Share view (`get-shared-report` + `JourneyView` viewer): read-only render of the picker.
 
-## 5. Service-level attachments in Case Request
+### 6. Rename `linked_work_order_id` → `linked_service_preset_id`
 
-Currently the per-service "attach" button is dead; only the bottom one works. **Do**: wire per-service attachments to `case_service_attachments` (or `data_json.services[i].attachments[]`) so files are tagged with `service_id`. Public/staff views show them grouped under each service.
+- Migration: `ALTER TABLE … RENAME COLUMN`, plus a view/trigger alias for back-compat so old payloads still write (`linked_work_order_id` becomes a generated alias or BEFORE INSERT trigger that copies to the new column).
+- Update every reference in `src/**` and `supabase/functions/**` to the new name.
+- Regenerate types (auto).
 
-## 6. Shared links: watermark + non-downloadable
+---
 
-Applies to `/journey/:id`, `/phase/:id`, `/plan/:id` when unauthenticated.
+## Technical details
 
-**Do**:
-- New `src/lib/watermark.ts`: canvas overlay with diagonal repeating text "snaponbraces | inKD" (configurable). Returns a Blob for downloads and a wrapped `<WatermarkedImage>` component for display (SVG overlay, `pointer-events:none`, `user-select:none`, right-click disabled).
-- `<WatermarkedImage>` replaces `<img>` in all public plan/phase/journey renderers.
-- Block download: remove all `download` attrs, intercept right-click / drag-start, serve via short-TTL signed URLs (already in place); for "Download" CTAs on public view, route through a server-side endpoint that bakes the watermark into the file (canvas → blob) then triggers download — so downloaded copies also carry watermark.
-- PDFs: stamp via pdf-lib in `get-shared-report`/plan export edge.
-- Videos: CSS overlay only (no transcoding) — disable `controlsList="nodownload"` + `disablePictureInPicture`.
+- **Watermark compositing**: load image into `<canvas>`, draw image, then draw text/logo at requested corner with `globalAlpha = opacity`. Cache resulting `blob:` URL per session; revoke on unmount.
+- **No-download**: `pointer-events:none` on a transparent overlay div + `contextmenu` handler returning false; download button uses the baked blob explicitly. Honest UX — users can still screenshot.
+- **RLS for new tables**: reuse existing `can_access_patient(patient_id)` for authenticated reads; share-token reads stay through `get-shared-report` (service role) — no direct anon read policies.
+- **Back-compat alias** for column rename: use a `BEFORE INSERT OR UPDATE` trigger that copies whichever column the client sent into the canonical one, plus a generated column for reads. Drop after one deploy cycle.
+- **Order of execution**: migrations land first (each step gates its UI), then edge functions redeploy, then client code. After step 1's migration I will paste the verification query into a note before continuing.
 
-## 7. Watermark management in Settings
+---
 
-New Settings → Branding tab:
-- Watermark text (default "snaponbraces | inKD")
-- Opacity, angle, density
-- Optional logo image
-- Toggle per share-type (plan / phase / journey / companion)
-- Stored on `app_settings` (single row) or `organization_settings`.
+## Out of scope
 
-## 8. Plan notes — WYSIWYG + Tables
-
-**WYSIWYG**: replace `<Textarea>` in note sections with **TipTap** (`@tiptap/react` + StarterKit + Underline + TextStyle + Color extensions). Toolbar: B I U, bullets, numbered, color picker.
-
-**Tables**:
-- New section type `table` with editable headers, add/remove row & column.
-- TipTap `Table` extension reused both in note sections (inline tables) AND as standalone section.
-- Public share renders `<div className="overflow-auto"><table>…</table></div>` so scrolls appear when overflowing.
-- Preset additions: support `table` presets (predefined header set + starter rows) under PresetForms new tab "Tables".
-
-## 9. Companion link → mini patient portal
-
-`ShareSettingsDialog` per-section toggles on `patients`:
-- `companion_enable_messaging` (default on)
-- `companion_enable_photo_upload` (default on)
-- `companion_enable_aligner_tracking` (default = auto: on when active aligner_treatment exists)
-- `companion_enable_appointments` (request/book — default on)
-- `companion_enable_records` (default off; staff must explicitly share records)
-
-**Aligner-linked progress photos**:
-- When toggle on AND patient has active aligner treatment, companion upload form adds "Tag to aligner #N (arch)" selector.
-- New table `aligner_progress_photos(id, treatment_id, aligner_number, asset_id, patient_id, note, captured_at, source)`.
-- `submit_patient_portal_action` extended: for `progress_photo` with `treatment_id`, insert row + tag asset `aligner-progress`, `treatment:<id>`, `aligner:<n>`.
-- `PatientAlignersTab` gains a "Progress photos" strip per treatment with realtime sync; assets still listed in Assets as before.
-
-**Staff-shared records**:
-- New table `patient_companion_records(id, patient_id, kind ∈ ('asset','plan','phase','journey','report'), ref_id, label, shared_by, shared_at, revoked_at)`.
-- "Share to companion" action on Assets row, Plan/Phase/Journey share dialog, PatientDetail.
-- Companion view shows "Records" section gated by `companion_enable_records`; open in read-only watermarked view (reuses §6).
-
-**Messaging / booking already exist** — just gate them behind toggles and surface in companion UI.
-
-## 10. /journey/d35422ba-… one plan shows images, other doesn't
-
-Likely root causes (will confirm by inspecting that journey + reading `JourneyView` + `media-utils.ts`):
-- Plan A uses `data_json.storage_path` (signs correctly), Plan B has only legacy `file_url` pointing to old bucket path → `getAssetUrl` returns `null` for unauthenticated viewers because `case-files` bucket is private and public route can't sign.
-
-**Do**:
-- Public share endpoint (`get-shared-report` or new `resolve-plan-media`) signs URLs server-side using service role, returns ready-to-render URLs.
-- Backfill migration: for any `plan_sections` row with image/video/audio and no `data_json.storage_path`, derive it from `file_url` via `extractCaseFilesPath` (one-time).
-- Audit script `scripts/audit-plan-media.mjs` to log unresolved rows.
-
-## 11. Dead-code / consolidation found
-
-- Drop the `work_order` `category` literal once §2 lands (keep tag only).
-- `useOptimisticMutation.ts` (already removed in prior pass).
-- `linked_work_order_id` field renamed to `linked_service_preset_id`; migration alias for back-compat.
-
-## Out of scope (deferred — too invasive vs. risk)
-
-- Replacing the existing TipTap-incompatible custom markdown renderer in legacy reports.
-- Video watermark burn-in (would require ffmpeg edge function).
-- Rebuilding companion auth (still token-based).
-
-## Technical / file map
-
-```
-NEW
-  src/lib/watermark.ts
-  src/components/shared/WatermarkedImage.tsx
-  src/components/plan/RichTextEditor.tsx           (TipTap)
-  src/components/plan/PlanTableSection.tsx
-  src/components/clinical/ToothChartSection.tsx
-  src/components/companion/CompanionRecordsPanel.tsx
-  src/hooks/useCompanionRecords.ts
-  src/hooks/useCompanionAlignerUpload.ts
-  src/pages/SettingsBranding.tsx
-  scripts/audit-plan-media.mjs
-  supabase/functions/resolve-shared-media/index.ts
-
-MODIFY
-  src/components/SessionGuard.tsx                  (debounce, public-route bypass)
-  src/App.tsx                                      (mount SessionGuard only inside auth-gated layout)
-  src/pages/PresetForms.tsx                        (work-order → service view, tables tab)
-  src/pages/PlanEditor.tsx                         (TipTap notes, table, tooth_chart, media thumbs, asset tag editing)
-  src/pages/CaseSubmission.tsx                     (per-service attachments, media thumbnails)
-  src/pages/PatientPortalPublic.tsx                (companion toggles, records, aligner upload)
-  src/pages/JourneyView.tsx / PlanShare / PhaseShare  (WatermarkedImage, no-download, signed media)
-  src/components/ShareSettingsDialog.tsx           (companion toggles)
-  src/components/aligner/PatientAlignersTab.tsx    (progress photo strip)
-  src/lib/media-utils.ts                           (server-signing path)
-  supabase/migrations/...                          (new tables, columns, RPC extensions, watermark settings)
-
-DB
-  + patients.companion_enable_* columns
-  + aligner_progress_photos
-  + patient_companion_records
-  + app_settings.watermark_* (or organization_settings)
-  + presets backfill for work_order rows
-  + plan_sections backfill storage_path
-  + extend submit_patient_portal_action RPC
-  + RLS for all new tables
-```
-
-## Verification
-
-- `tsc --noEmit` clean.
-- Manual: open `/auth` in 2nd tab → first tab no longer kicked.
-- Plan preset "Work order" dropdown shows 11 items.
-- Public journey link: images render via signed URLs, watermark visible, right-click blocked, download produces watermarked file.
-- Companion link: toggle aligner tracking; upload photo → appears in Assets *and* Aligner tab progress strip.
-- Plan note: bold/italic/color/list/table; published view renders same with horizontal scroll on overflow.
+- Tooth-chart drawing on existing image sections (separate feature).
+- Mobile companion PWA install prompt (already exists).
+- Email/SMS notification of new companion shares (Wave 3).
