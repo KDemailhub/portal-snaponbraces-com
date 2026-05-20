@@ -530,11 +530,18 @@ export default function GlobalAssets() {
                   )}
                   <div className="flex items-center justify-between">
                     <p className="text-[10px] text-muted-foreground">{formatDate(asset.created_at)}</p>
-                    {isAdmin && isDeletable(asset.id) && (
-                      <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={(e) => { e.stopPropagation(); setDeleteTarget(asset); }}>
-                        <Trash2 className="w-3 h-3" />
-                      </Button>
-                    )}
+                    <div className="flex items-center gap-1">
+                      {asset.patient_id && (
+                        <Button variant="ghost" size="icon" className="h-6 w-6 text-primary" title="Share to companion" onClick={(e) => { e.stopPropagation(); shareToCompanion(asset); }}>
+                          <Share2 className="w-3 h-3" />
+                        </Button>
+                      )}
+                      {isAdmin && isDeletable(asset.id) && (
+                        <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={(e) => { e.stopPropagation(); setDeleteTarget(asset); }}>
+                          <Trash2 className="w-3 h-3" />
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </CardContent>
               </Card>
