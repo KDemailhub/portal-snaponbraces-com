@@ -6,13 +6,14 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Calendar, Clock, MapPin, Camera, MessageSquare, Loader2, CheckCircle2, AlertCircle, Download, Languages, TimerReset, ImagePlus, CalendarClock } from 'lucide-react';
+import { Calendar, Clock, MapPin, Camera, MessageSquare, Loader2, CheckCircle2, AlertCircle, Download, Languages, TimerReset, ImagePlus, CalendarClock, FileText } from 'lucide-react';
 import { differenceInCalendarDays, format } from 'date-fns';
 import { toast } from 'sonner';
 import RequestAppointmentChangeDialog from '@/components/appointments/RequestAppointmentChangeDialog';
 import SnaponLogo from '@/components/SnaponLogo';
 import BookingCalendarPanel from '@/components/booking/BookingCalendarPanel';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
+import WatermarkedImage from '@/components/WatermarkedImage';
 
 interface AlignerStage {
   aligner_number: number;
@@ -52,14 +53,28 @@ interface PortalAppt {
     decision_note: string | null;
   } | null;
 }
+interface CompanionSections {
+  messaging?: boolean; photos?: boolean; aligner?: boolean; appointments?: boolean; records?: boolean;
+}
+interface BrandingInfo {
+  logo_url: string | null;
+  watermark_text: string;
+  watermark_opacity: number;
+  watermark_position: string;
+  allow_companion_download: boolean;
+}
 interface PortalData {
   patient: { id: string; name: string };
+  companion_sections?: CompanionSections;
+  branding?: BrandingInfo | null;
   next_appointment: PortalAppt | null;
   upcoming_appointments?: PortalAppt[] | null;
   current_phase: { name: string; status: string } | null;
   aligner: AlignerInfo | null;
   aligners?: AlignerInfo[] | null;
   photos: Array<{ id: string; url: string; note: string | null; created_at: string }> | null;
+  aligner_photos?: Array<{ id: string; url: string; stage_no: number | null; arch: string | null; source: string; created_at: string }> | null;
+  records?: Array<{ id: string; title: string; description: string | null; url: string | null; shared_at: string | null }> | null;
   journey: Array<{ id: string; kind: string; current_stage: string | null; status: string; started_at: string }> | null;
 }
 
