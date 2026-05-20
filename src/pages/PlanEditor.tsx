@@ -790,6 +790,7 @@ export default function PlanEditor() {
       case 'feasibility': setFeasibilitySections(updater); break;
       case 'model_analysis': setModelSections(updater); break;
       case 'cephalometric': setCephSections(updater); break;
+      case 'tooth_chart': setToothChartSections(updater); break;
     }
   };
 
