@@ -30,7 +30,22 @@ interface State {
   expires_at: string | null;
   pin_set_at: string | null;
   allow_self_booking: boolean;
+  companion_sections: Record<string, boolean>;
 }
+
+const DEFAULT_SECTIONS: Record<string, boolean> = {
+  messaging: true, photos: true, aligner: true, appointments: true, records: false, plans: true,
+};
+
+const SECTION_LABELS: Array<{ key: string; label: string; desc: string }> = [
+  { key: 'plans', label: 'Treatment plans', desc: 'Plan timeline, phases, attached media' },
+  { key: 'messaging', label: 'Messaging', desc: 'Two-way chat with the clinic' },
+  { key: 'photos', label: 'Photos & journey', desc: 'Progress photos and milestones' },
+  { key: 'aligner', label: 'Aligner tracking', desc: 'Stage status, upcoming changes' },
+  { key: 'appointments', label: 'Appointments', desc: 'Upcoming and past visits' },
+  { key: 'records', label: 'Shared records', desc: 'Documents staff explicitly share' },
+];
+
 
 export default function ShareSettingsDialog({ open, onOpenChange, patientId, patientName }: Props) {
   const [loading, setLoading] = useState(true);
