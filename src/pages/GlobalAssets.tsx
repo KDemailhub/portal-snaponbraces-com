@@ -102,6 +102,20 @@ export default function GlobalAssets() {
     toast.success(`${count} asset${count !== 1 ? 's' : ''} permanently deleted.`);
   };
 
+  const shareToCompanion = async (asset: AssetRow) => {
+    if (!asset.patient_id) { toast.error('No project linked to this asset.'); return; }
+    const { error } = await supabase.from('patient_companion_records').insert({
+      patient_id: asset.patient_id,
+      title: asset.original_name || asset.category,
+      description: `${asset.source}${asset.source_detail ? ` · ${asset.source_detail}` : ''}`,
+      file_url: asset.file_url,
+      shared_by: user?.id || null,
+      shared_at: new Date().toISOString(),
+    } as any);
+    if (error) toast.error(`Could not share: ${error.message}`);
+    else toast.success('Shared to companion portal.');
+  };
+
   const toggleSelect = (id: string) => {
     setSelectedIds(prev => {
       const n = new Set(prev);
