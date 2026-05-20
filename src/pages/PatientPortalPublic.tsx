@@ -297,10 +297,13 @@ export default function PatientPortalPublic() {
   const aligners: AlignerInfo[] = (data.aligners && data.aligners.length > 0)
     ? data.aligners
     : (data.aligner ? [data.aligner] : []);
-
-  return (
-    <main className="min-h-screen bg-background pt-safe pb-safe">
-      <div className="max-w-lg mx-auto px-4 py-6 space-y-5">
+  const sections: CompanionSections = data.companion_sections || { messaging: true, photos: true, aligner: true, appointments: true, records: false };
+  const allowDownload = data.branding?.allow_companion_download === true;
+  const showAligner = sections.aligner !== false;
+  const showAppointments = sections.appointments !== false;
+  const showPhotos = sections.photos !== false;
+  const showMessaging = sections.messaging !== false;
+  const showRecords = sections.records === true;
         <header className="space-y-3">
           <div className="flex justify-between items-center gap-2">
             <SnaponLogo size={28} />
