@@ -215,6 +215,17 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
           </div>
         ))}
 
+        {activeTab === 'tooth_chart' && planSections.filter(s => s.section_type === 'tooth_chart').map((sec, idx) => {
+          const teeth: string[] = sec.data_json?.teeth || [];
+          return (
+            <div key={idx} className="space-y-2">
+              {sec.caption && <p className="text-sm font-medium">{sec.caption}</p>}
+              <PalmerToothPicker selected={new Set(teeth)} onChange={() => {}} readOnly />
+              {sec.data_json?.notes && <p className="text-xs text-muted-foreground p-2 bg-muted/40 rounded">{sec.data_json.notes}</p>}
+            </div>
+          );
+        })}
+
         {activeTab === 'remarks' && planRemarks.length > 0 && (
           <div className="space-y-2">
             {planRemarks.map((r, i) => (
