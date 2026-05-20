@@ -1680,6 +1680,66 @@ export default function PlanEditor() {
           </Card>
         </Collapsible>
 
+        {/* Tooth Chart */}
+        <Collapsible open={openSections.tooth_chart}>
+          <Card>
+            <SectionHeader sectionKey="tooth_chart" icon={<MousePointerClick className="w-4 h-4 text-primary" />} title="Tooth Chart" count={toothChartSections.length}>
+              {isEditing && (
+                <Button variant="outline" size="sm" className="h-7 text-[10px]" onClick={e => { e.stopPropagation(); addToothChart(); }}>
+                  <Plus className="w-3 h-3 mr-1" /> Add
+                </Button>
+              )}
+            </SectionHeader>
+            <CollapsibleContent>
+              <CardContent className="pt-0 space-y-4">
+                {toothChartSections.map((tc, idx) => {
+                  const teeth: string[] = tc.data_json?.teeth || [];
+                  const teethSet = new Set(teeth);
+                  return (
+                    <div key={idx} className="p-4 rounded-lg border border-border/50 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <Input
+                          value={tc.caption}
+                          onChange={e => updateSectionCaption('tooth_chart', idx, e.target.value)}
+                          className="h-7 text-xs max-w-xs"
+                          disabled={!isEditing}
+                        />
+                        {isEditing && (
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('tooth_chart', idx)}>
+                            <Trash2 className="w-3 h-3" />
+                          </Button>
+                        )}
+                      </div>
+                      <PalmerToothPicker
+                        selected={teethSet}
+                        onChange={(next) => updateToothChart(idx, { teeth: Array.from(next).sort() })}
+                        readOnly={!isEditing}
+                      />
+                      <Textarea
+                        value={tc.data_json?.notes || ''}
+                        onChange={e => updateToothChart(idx, { notes: e.target.value })}
+                        placeholder="Notes about these teeth..."
+                        rows={2}
+                        className="text-xs"
+                        disabled={!isEditing}
+                      />
+                      {teeth.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {teeth.map(t => <Badge key={t} variant="outline" className="text-[10px]">{t}</Badge>)}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                {toothChartSections.length === 0 && (
+                  <p className="text-xs text-muted-foreground text-center py-4">No tooth charts. Click "Add" to mark teeth on a Palmer diagram.</p>
+                )}
+              </CardContent>
+            </CollapsibleContent>
+          </Card>
+        </Collapsible>
+
+
         {/* Summary footer */}
         {totalSections > 0 && (
           <div className="flex flex-wrap gap-2 text-xs">
