@@ -67,7 +67,9 @@ export default function BrandingCard() {
       } as any)
       .eq('scope', 'global');
     setSaving(false);
-    if (error) toast.error(error.message); else toast.success('Branding saved');
+    if (error) { toast.error(error.message); return; }
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('branding:changed'));
+    toast.success('Branding saved');
   };
 
   const upload = async (file: File) => {
