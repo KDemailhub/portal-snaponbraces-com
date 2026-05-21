@@ -16,8 +16,22 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Slider } from '@/components/ui/slider';
 import { Image as ImageIcon, Loader2, Save, Upload } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { primeBrandingCache } from '@/components/WatermarkedImage';
+import WatermarkedImage, { primeBrandingCache } from '@/components/WatermarkedImage';
 import { toast } from 'sonner';
+
+// Inline SVG used as the live-preview tile background. Reflects what viewers
+// see on a real plan/journey image with the current watermark settings.
+const PREVIEW_SAMPLE =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200" viewBox="0 0 320 200">
+      <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#cbd5e1"/><stop offset="1" stop-color="#475569"/>
+      </linearGradient></defs>
+      <rect width="320" height="200" fill="url(#g)"/>
+      <text x="50%" y="50%" text-anchor="middle" dy=".3em" font-family="system-ui" font-size="14" fill="#0f172a" opacity="0.55">Sample image</text>
+    </svg>`,
+  );
 
 interface Branding {
   id?: string;
