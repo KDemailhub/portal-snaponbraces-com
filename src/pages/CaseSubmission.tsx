@@ -1314,6 +1314,7 @@ export default function CaseSubmission() {
                     item={it}
                     currency="USD"
                     readOnly={isViewMode}
+                    caseRequestId={id || autosaveCaseId || null}
                     onChange={patchItem}
                     onRemove={removeItem}
                     onDuplicate={duplicateItem}

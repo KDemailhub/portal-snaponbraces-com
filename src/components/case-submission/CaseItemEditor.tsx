@@ -20,10 +20,12 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { ChevronDown, Trash2, Copy, RotateCcw } from 'lucide-react';
+import { ChevronDown, Trash2, Copy, RotateCcw, Paperclip, X, Upload } from 'lucide-react';
 import type { Preset } from '@/types';
 import { deriveQty, getFieldsForTab, getItemSpec, tabLabel } from '@/lib/item-spec';
 import { cn } from '@/lib/utils';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
 
 export interface CaseItemDraft {
   id: string;            // local row id
@@ -49,10 +51,14 @@ interface Props {
   item: CaseItemDraft;
   currency?: string;
   readOnly?: boolean;
+  /** When provided, per-service attachments are enabled and stored on case_service_attachments. */
+  caseRequestId?: string | null;
   onChange: (id: string, patch: Partial<CaseItemDraft>) => void;
   onRemove: (id: string) => void;
   onDuplicate: (id: string) => void;
 }
+
+type ServiceAtt = { id: string; file_url: string | null; file_name: string | null; file_type: string | null; storage_path: string };
 
 const ARCH_OPTIONS: { value: 'upper' | 'lower' | 'both'; label: string }[] = [
   { value: 'upper', label: 'Upper' },
@@ -60,11 +66,8 @@ const ARCH_OPTIONS: { value: 'upper' | 'lower' | 'both'; label: string }[] = [
   { value: 'both', label: 'Both' },
 ];
 
-const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD', readOnly, onChange, onDuplicate, onRemove }) => {
+const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD', readOnly, caseRequestId, onChange, onDuplicate, onRemove }) => {
   const spec = useMemo(() => getItemSpec(preset), [preset]);
-  // Build the visible tabs. Chart is now global (one chart per case request),
-  // so we never render a per-item Chart tab — the toolbar at the top of the
-  // items section drives tooth-parameter mapping for whichever item is active.
   const visibleTabs = useMemo(() => {
     const wanted = spec.param_tabs.filter((t) => t.toLowerCase() !== 'chart');
     if (!wanted.some((t) => t.toLowerCase() === 'attachments')) wanted.push('attachments');
@@ -77,10 +80,70 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
 
   const [openTab, setOpenTab] = useState<string>(visibleTabs[0] || 'clinical');
   const [open, setOpen] = useState(true);
+  const [atts, setAtts] = useState<ServiceAtt[]>([]);
+  const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
     if (!visibleTabs.includes(openTab)) setOpenTab(visibleTabs[0] || 'clinical');
   }, [visibleTabs, openTab]);
+
+  useEffect(() => {
+    if (!caseRequestId) { setAtts([]); return; }
+    let cancelled = false;
+    const fetchAtts = async () => {
+      const { data } = await supabase
+        .from('case_service_attachments')
+        .select('id, file_url, file_name, file_type, storage_path')
+        .eq('case_request_id', caseRequestId)
+        .eq('service_index', index)
+        .order('created_at', { ascending: true });
+      if (!cancelled) setAtts((data || []) as ServiceAtt[]);
+    };
+    fetchAtts();
+    const ch = supabase
+      .channel(`csa:${caseRequestId}:${index}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'case_service_attachments', filter: `case_request_id=eq.${caseRequestId}` }, (payload: any) => {
+        const row = payload.new || payload.old;
+        if (row && row.service_index !== index) return;
+        fetchAtts();
+      })
+      .subscribe();
+    return () => { cancelled = true; supabase.removeChannel(ch); };
+  }, [caseRequestId, index]);
+
+  const uploadServiceFiles = async (files: FileList | null) => {
+    if (!files || !caseRequestId) return;
+    setUploading(true);
+    try {
+      const { data: u } = await supabase.auth.getUser();
+      const uid = u.user?.id;
+      for (const file of Array.from(files)) {
+        const path = `${uid || 'anon'}/case-requests/${caseRequestId}/svc-${index}/${Date.now()}_${file.name}`;
+        const { error: upErr } = await supabase.storage.from('case-files').upload(path, file);
+        if (upErr) { toast.error(`Upload failed: ${file.name}`); continue; }
+        const { data: urlData } = supabase.storage.from('case-files').getPublicUrl(path);
+        const { error: insErr } = await supabase.from('case_service_attachments').insert({
+          case_request_id: caseRequestId,
+          service_index: index,
+          storage_path: path,
+          file_url: urlData.publicUrl,
+          file_name: file.name,
+          file_type: file.type,
+          uploaded_by: uid,
+        });
+        if (insErr) toast.error(`Save failed: ${file.name}`);
+      }
+      toast.success('Attached to service');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const removeAttachment = async (a: ServiceAtt) => {
+    await supabase.storage.from('case-files').remove([a.storage_path]).catch(() => {});
+    await supabase.from('case_service_attachments').delete().eq('id', a.id);
+    setAtts(prev => prev.filter(x => x.id !== a.id));
+  };
 
   // Auto-derive qty when arch / tooth selection / spec changes.
   // When `units_follow_teeth=true`, qty mirrors the per-item tooth tag count
@@ -243,7 +306,7 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
                   const tk = t.toLowerCase();
                   if (tk === 'attachments') {
                     return (
-                      <TabsContent key={t} value={t} className="pt-2 space-y-2">
+                      <TabsContent key={t} value={t} className="pt-2 space-y-3">
                         <div className="space-y-1">
                           <Label className="text-xs">Item notes</Label>
                           <Textarea
@@ -254,9 +317,49 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
                             onChange={(e) => onChange(item.id, { notes: e.target.value })}
                           />
                         </div>
-                        <p className="text-[10px] text-muted-foreground italic">
-                          Use the page-level Attachments section to upload files for the whole case request.
-                        </p>
+                        {caseRequestId ? (
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between">
+                              <Label className="text-xs flex items-center gap-1"><Paperclip className="h-3 w-3" /> Service files {atts.length > 0 && <Badge variant="secondary" className="text-[9px] h-4 px-1">{atts.length}</Badge>}</Label>
+                              {!readOnly && (
+                                <label className="inline-flex items-center gap-1 text-[11px] cursor-pointer px-2 py-1 border rounded hover:bg-accent">
+                                  <Upload className="h-3 w-3" />
+                                  {uploading ? 'Uploading…' : 'Upload'}
+                                  <input type="file" multiple className="hidden" disabled={uploading} onChange={(e) => { uploadServiceFiles(e.target.files); e.target.value = ''; }} />
+                                </label>
+                              )}
+                            </div>
+                            {atts.length === 0 ? (
+                              <p className="text-[10px] text-muted-foreground italic">No files attached to this service yet.</p>
+                            ) : (
+                              <div className="flex flex-wrap gap-2">
+                                {atts.map((a) => {
+                                  const isImg = (a.file_type || '').startsWith('image/');
+                                  return (
+                                    <div key={a.id} className="relative group border rounded overflow-hidden" style={{ width: 64, height: 64 }}>
+                                      {isImg && a.file_url ? (
+                                        <img src={a.file_url} alt={a.file_name || ''} className="w-full h-full object-cover" />
+                                      ) : (
+                                        <a href={a.file_url || '#'} target="_blank" rel="noreferrer" className="w-full h-full flex items-center justify-center text-[9px] text-center p-1 break-words bg-muted">
+                                          {a.file_name?.slice(0, 20) || 'file'}
+                                        </a>
+                                      )}
+                                      {!readOnly && (
+                                        <button type="button" onClick={() => removeAttachment(a)} className="absolute top-0 right-0 bg-destructive text-destructive-foreground rounded-bl px-1 opacity-0 group-hover:opacity-100 transition-opacity" title="Remove">
+                                          <X className="h-3 w-3" />
+                                        </button>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <p className="text-[10px] text-muted-foreground italic">
+                            Per-service uploads available after the case is saved. For now, use the page-level Attachments section.
+                          </p>
+                        )}
                       </TabsContent>
                     );
                   }
