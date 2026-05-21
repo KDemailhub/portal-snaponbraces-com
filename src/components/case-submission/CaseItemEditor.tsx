@@ -20,10 +20,12 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { ChevronDown, Trash2, Copy, RotateCcw } from 'lucide-react';
+import { ChevronDown, Trash2, Copy, RotateCcw, Paperclip, X, Upload } from 'lucide-react';
 import type { Preset } from '@/types';
 import { deriveQty, getFieldsForTab, getItemSpec, tabLabel } from '@/lib/item-spec';
 import { cn } from '@/lib/utils';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
 
 export interface CaseItemDraft {
   id: string;            // local row id
