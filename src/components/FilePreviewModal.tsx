@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAssetUrl } from '@/hooks/useAssetUrl';
+import { loadBranding, type BrandingSettings } from '@/components/WatermarkedImage';
+
 
 export interface PreviewFile {
   name: string;
