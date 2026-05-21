@@ -272,12 +272,12 @@ export default function ReportView() {
                   {imageSections.map((section, idx) => (
                     <div key={idx} className="space-y-2">
                       {section.file_url && (
-                        <img
-                          src={section.file_url}
-                          alt={section.caption || 'Illustration'}
-                          className="w-full rounded-lg object-cover cursor-pointer hover:opacity-90 transition-opacity"
+                        <div
+                          className="w-full rounded-lg overflow-hidden cursor-pointer hover:opacity-90 transition-opacity"
                           onClick={() => setPreviewFile({ name: section.caption || `Image ${idx + 1}`, url: section.file_url!, type: 'image/jpeg', size: 0 })}
-                        />
+                        >
+                          <WatermarkedImage src={section.file_url} alt={section.caption || 'Illustration'} allowDownload={allowDownload} className="w-full" />
+                        </div>
                       )}
                       {section.caption && <p className="text-sm text-muted-foreground">{section.caption}</p>}
                     </div>
