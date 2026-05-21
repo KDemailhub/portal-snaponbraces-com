@@ -309,10 +309,11 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
                 <p className="font-medium">{file.name}</p>
                 <p className="text-sm text-muted-foreground">{formatFileSize(file.size)} · {file.type}</p>
                 {allowDownload && (
-                  <Button onClick={() => window.open(displayUrl)}>
+                  <Button onClick={() => isImage ? downloadWithWatermark(displayUrl, file.name) : window.open(displayUrl)}>
                     <Download className="h-4 w-4 mr-2" /> Download File
                   </Button>
                 )}
+
               </div>
             )}
           </div>
