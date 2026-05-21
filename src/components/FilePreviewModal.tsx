@@ -51,7 +51,7 @@ function getFileTypeLabel(type: string, name: string): string {
   return type || 'Unknown';
 }
 
-export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCategoryChange }: FilePreviewModalProps) {
+export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCategoryChange, allowDownload = true }: FilePreviewModalProps) {
   const [zoom, setZoom] = useState(1);
   const [rotation, setRotation] = useState(0);
   const [metaOpen, setMetaOpen] = useState(false);
