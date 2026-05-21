@@ -62,6 +62,11 @@ export default function ReportView() {
       setPlanData(data.plan);
       setSections(data.sections || []);
       setRemarks(data.remarks || []);
+      if (data.branding) { setBranding(data.branding); primeBrandingCache(data.branding); }
+      else {
+        const { data: b } = await supabase.from('branding_settings').select('logo_url, allow_companion_download').eq('scope', 'global').maybeSingle();
+        if (b) setBranding(b as any);
+      }
     } catch {
       setError('Unable to load report. Please check your connection.');
     } finally {
