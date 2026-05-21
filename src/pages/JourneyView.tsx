@@ -77,6 +77,12 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
       setOpenPlans(new Set((data.plans || []).map((p: any) => p.id)));
       setSections(data.sections || []);
       setRemarks(data.remarks || []);
+      if (data.branding) { setBranding(data.branding); primeBrandingCache(data.branding); }
+      else {
+        // Fallback: fetch branding directly (public SELECT policy allows anon).
+        const { data: b } = await supabase.from('branding_settings').select('logo_url, allow_companion_download').eq('scope', 'global').maybeSingle();
+        if (b) setBranding(b as any);
+      }
     } catch {
       setError('Unable to load this share link. Please check your connection.');
     } finally {
