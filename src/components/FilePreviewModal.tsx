@@ -27,6 +27,8 @@ interface FilePreviewModalProps {
   isOpen: boolean;
   onClose: () => void;
   onCategoryChange?: (fileUrl: string, category: string) => void;
+  /** When false, hide download/copy/open-in-tab actions and disable right-click on images. Defaults to true. */
+  allowDownload?: boolean;
 }
 
 const CATEGORIES = [
@@ -49,7 +51,7 @@ function getFileTypeLabel(type: string, name: string): string {
   return type || 'Unknown';
 }
 
-export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCategoryChange }: FilePreviewModalProps) {
+export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCategoryChange, allowDownload = true }: FilePreviewModalProps) {
   const [zoom, setZoom] = useState(1);
   const [rotation, setRotation] = useState(0);
   const [metaOpen, setMetaOpen] = useState(false);
@@ -106,7 +108,10 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
                   src={displayUrl}
                   alt={file.name}
                   className="max-h-[70vh] object-contain transition-transform duration-200"
-                  style={{ transform: `scale(${zoom}) rotate(${rotation}deg)` }}
+                  style={{ transform: `scale(${zoom}) rotate(${rotation}deg)`, ...(allowDownload ? {} : { userSelect: 'none' as const, WebkitUserSelect: 'none' as const, pointerEvents: 'auto' as const }) }}
+                  onContextMenu={allowDownload ? undefined : (e) => e.preventDefault()}
+                  onDragStart={allowDownload ? undefined : (e) => e.preventDefault()}
+                  draggable={allowDownload}
                 />
                 {hasGallery && currentIndex > 0 && (
                   <Button variant="secondary" size="icon" className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full opacity-80 hover:opacity-100" onClick={() => navigateImage(-1)}>
@@ -157,9 +162,11 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
                 <FileText className="h-16 w-16 text-muted-foreground" />
                 <p className="font-medium">{file.name}</p>
                 <p className="text-sm text-muted-foreground">{formatFileSize(file.size)} · {file.type}</p>
-                <Button onClick={() => window.open(displayUrl)}>
-                  <Download className="h-4 w-4 mr-2" /> Download File
-                </Button>
+                {allowDownload && (
+                  <Button onClick={() => window.open(displayUrl)}>
+                    <Download className="h-4 w-4 mr-2" /> Download File
+                  </Button>
+                )}
               </div>
             )}
           </div>
@@ -251,20 +258,26 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
               </div>
             )}
 
-            <div className="border-t pt-3 space-y-2">
-              <Button variant="outline" size="sm" className="w-full justify-start text-xs" onClick={() => window.open(displayUrl)}>
-                <Download className="h-3 w-3 mr-2" /> Download
-              </Button>
-              <Button variant="outline" size="sm" className="w-full justify-start text-xs" onClick={() => {
-                navigator.clipboard.writeText(displayUrl);
-                toast.success('Link copied');
-              }}>
-                <Link2 className="h-3 w-3 mr-2" /> Copy Link
-              </Button>
-              <Button variant="outline" size="sm" className="w-full justify-start text-xs" onClick={() => window.open(displayUrl, '_blank')}>
-                <ExternalLink className="h-3 w-3 mr-2" /> Open in New Tab
-              </Button>
-            </div>
+            {allowDownload ? (
+              <div className="border-t pt-3 space-y-2">
+                <Button variant="outline" size="sm" className="w-full justify-start text-xs" onClick={() => window.open(displayUrl)}>
+                  <Download className="h-3 w-3 mr-2" /> Download
+                </Button>
+                <Button variant="outline" size="sm" className="w-full justify-start text-xs" onClick={() => {
+                  navigator.clipboard.writeText(displayUrl);
+                  toast.success('Link copied');
+                }}>
+                  <Link2 className="h-3 w-3 mr-2" /> Copy Link
+                </Button>
+                <Button variant="outline" size="sm" className="w-full justify-start text-xs" onClick={() => window.open(displayUrl, '_blank')}>
+                  <ExternalLink className="h-3 w-3 mr-2" /> Open in New Tab
+                </Button>
+              </div>
+            ) : (
+              <div className="border-t pt-3 text-[11px] text-muted-foreground leading-snug">
+                Downloads are disabled for this share link by the practice.
+              </div>
+            )}
           </div>
         </div>
       </DialogContent>

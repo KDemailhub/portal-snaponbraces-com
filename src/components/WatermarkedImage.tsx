@@ -41,9 +41,23 @@ async function loadBranding(): Promise<Branding | null> {
       .eq('scope', 'global')
       .maybeSingle();
     cached = (data as any) || null;
+    inflight = null;
     return cached;
   })();
   return inflight;
+}
+
+/** Allow callers (e.g. BrandingCard after Save, share viewers with payload-bundled branding) to seed/clear the cache. */
+export function primeBrandingCache(next: Branding | null) {
+  cached = next;
+}
+export function invalidateBrandingCache() {
+  cached = null;
+  inflight = null;
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('branding:changed', () => invalidateBrandingCache());
 }
 
 function drawTextWatermark(

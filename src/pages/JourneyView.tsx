@@ -17,6 +17,7 @@ import FeasibilityCard from '@/components/FeasibilityCard';
 import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 import HipaaShareAdvisory from '@/components/HipaaShareAdvisory';
 import UnpublishedNotice from '@/components/UnpublishedNotice';
+import WatermarkedImage, { primeBrandingCache } from '@/components/WatermarkedImage';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 
 interface PatientInfo { patient_name: string; patient_id_label: string | null; }
@@ -45,6 +46,8 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
   const [activeTabs, setActiveTabs] = useState<Record<string, string>>({});
   const [searchQuery, setSearchQuery] = useState('');
   const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null);
+  const [branding, setBranding] = useState<{ logo_url: string | null; allow_companion_download: boolean } | null>(null);
+  const allowDownload = branding?.allow_companion_download !== false; // default true if no branding row
 
   useEffect(() => { if (token) loadJourney(token); }, [token, shareType]);
 
@@ -74,6 +77,12 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
       setOpenPlans(new Set((data.plans || []).map((p: any) => p.id)));
       setSections(data.sections || []);
       setRemarks(data.remarks || []);
+      if (data.branding) { setBranding(data.branding); primeBrandingCache(data.branding); }
+      else {
+        // Fallback: fetch branding directly (public SELECT policy allows anon).
+        const { data: b } = await supabase.from('branding_settings').select('logo_url, allow_companion_download').eq('scope', 'global').maybeSingle();
+        if (b) setBranding(b as any);
+      }
     } catch {
       setError('Unable to load this share link. Please check your connection.');
     } finally {
@@ -176,12 +185,12 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
             {planSections.filter(s => s.section_type === 'image').map((sec, idx) => (
               <div key={idx} className="space-y-1">
                 {sec.file_url ? (
-                  <img
-                    src={sec.file_url}
-                    alt={sec.caption || 'Illustration'}
-                    className="w-full rounded-lg object-cover cursor-pointer hover:opacity-90 transition-opacity"
+                  <div
+                    className="w-full rounded-lg overflow-hidden cursor-pointer hover:opacity-90 transition-opacity"
                     onClick={() => setPreviewFile({ name: sec.caption || 'Image', url: sec.file_url!, type: 'image/jpeg', size: 0 })}
-                  />
+                  >
+                    <WatermarkedImage src={sec.file_url} alt={sec.caption || 'Illustration'} allowDownload={allowDownload} className="w-full" />
+                  </div>
                 ) : (
                   <MediaMissing />
                 )}
@@ -395,6 +404,7 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
         file={previewFile}
         isOpen={!!previewFile}
         onClose={() => setPreviewFile(null)}
+        allowDownload={allowDownload}
       />
     </div>
   );

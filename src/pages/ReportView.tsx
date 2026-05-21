@@ -16,6 +16,7 @@ import FeasibilityCard from '@/components/FeasibilityCard';
 import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 import HipaaShareAdvisory from '@/components/HipaaShareAdvisory';
 import UnpublishedNotice from '@/components/UnpublishedNotice';
+import WatermarkedImage, { primeBrandingCache } from '@/components/WatermarkedImage';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { sanitizeSvg } from '@/lib/sanitize';
 
@@ -34,6 +35,8 @@ export default function ReportView() {
   const [error, setError] = useState<string | null>(null);
   const [revoked, setRevoked] = useState(false);
   const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null);
+  const [branding, setBranding] = useState<{ logo_url: string | null; allow_companion_download: boolean } | null>(null);
+  const allowDownload = branding?.allow_companion_download !== false;
 
   useEffect(() => { if (token) loadReport(token); }, [token]);
 
@@ -59,6 +62,11 @@ export default function ReportView() {
       setPlanData(data.plan);
       setSections(data.sections || []);
       setRemarks(data.remarks || []);
+      if (data.branding) { setBranding(data.branding); primeBrandingCache(data.branding); }
+      else {
+        const { data: b } = await supabase.from('branding_settings').select('logo_url, allow_companion_download').eq('scope', 'global').maybeSingle();
+        if (b) setBranding(b as any);
+      }
     } catch {
       setError('Unable to load report. Please check your connection.');
     } finally {
@@ -264,12 +272,12 @@ export default function ReportView() {
                   {imageSections.map((section, idx) => (
                     <div key={idx} className="space-y-2">
                       {section.file_url && (
-                        <img
-                          src={section.file_url}
-                          alt={section.caption || 'Illustration'}
-                          className="w-full rounded-lg object-cover cursor-pointer hover:opacity-90 transition-opacity"
+                        <div
+                          className="w-full rounded-lg overflow-hidden cursor-pointer hover:opacity-90 transition-opacity"
                           onClick={() => setPreviewFile({ name: section.caption || `Image ${idx + 1}`, url: section.file_url!, type: 'image/jpeg', size: 0 })}
-                        />
+                        >
+                          <WatermarkedImage src={section.file_url} alt={section.caption || 'Illustration'} allowDownload={allowDownload} className="w-full" />
+                        </div>
                       )}
                       {section.caption && <p className="text-sm text-muted-foreground">{section.caption}</p>}
                     </div>
@@ -334,6 +342,7 @@ export default function ReportView() {
         file={previewFile}
         isOpen={!!previewFile}
         onClose={() => setPreviewFile(null)}
+        allowDownload={allowDownload}
       />
     </div>
   );

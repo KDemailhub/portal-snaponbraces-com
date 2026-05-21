@@ -190,6 +190,15 @@ function sanitizeNotes(notes: string | null | undefined): string | null {
   return notes;
 }
 
+async function loadBranding(supabase: any) {
+  const { data } = await supabase
+    .from("branding_settings")
+    .select("logo_url, watermark_text, watermark_opacity, watermark_position, allow_companion_download")
+    .eq("scope", "global")
+    .maybeSingle();
+  return data || null;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -211,6 +220,7 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
+    const branding = await loadBranding(supabase);
 
     if (type === "report") {
       const { data: plan, error: planErr } = await supabase
@@ -267,6 +277,7 @@ Deno.serve(async (req) => {
         plan: { plan_name: plan.plan_name, plan_date: plan.plan_date, notes: sanitizeNotes(plan.notes) },
         sections: resolvedSections,
         remarks: (remarks || []).map((r: any) => ({ remark_text: r.remark_text, created_at: r.created_at })),
+        branding,
       }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -326,6 +337,7 @@ Deno.serve(async (req) => {
         plans,
         sections,
         remarks,
+        branding,
       }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -395,6 +407,7 @@ Deno.serve(async (req) => {
         plans,
         sections,
         remarks,
+        branding,
       }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
