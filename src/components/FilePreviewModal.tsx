@@ -256,20 +256,26 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
               </div>
             )}
 
-            <div className="border-t pt-3 space-y-2">
-              <Button variant="outline" size="sm" className="w-full justify-start text-xs" onClick={() => window.open(displayUrl)}>
-                <Download className="h-3 w-3 mr-2" /> Download
-              </Button>
-              <Button variant="outline" size="sm" className="w-full justify-start text-xs" onClick={() => {
-                navigator.clipboard.writeText(displayUrl);
-                toast.success('Link copied');
-              }}>
-                <Link2 className="h-3 w-3 mr-2" /> Copy Link
-              </Button>
-              <Button variant="outline" size="sm" className="w-full justify-start text-xs" onClick={() => window.open(displayUrl, '_blank')}>
-                <ExternalLink className="h-3 w-3 mr-2" /> Open in New Tab
-              </Button>
-            </div>
+            {allowDownload ? (
+              <div className="border-t pt-3 space-y-2">
+                <Button variant="outline" size="sm" className="w-full justify-start text-xs" onClick={() => window.open(displayUrl)}>
+                  <Download className="h-3 w-3 mr-2" /> Download
+                </Button>
+                <Button variant="outline" size="sm" className="w-full justify-start text-xs" onClick={() => {
+                  navigator.clipboard.writeText(displayUrl);
+                  toast.success('Link copied');
+                }}>
+                  <Link2 className="h-3 w-3 mr-2" /> Copy Link
+                </Button>
+                <Button variant="outline" size="sm" className="w-full justify-start text-xs" onClick={() => window.open(displayUrl, '_blank')}>
+                  <ExternalLink className="h-3 w-3 mr-2" /> Open in New Tab
+                </Button>
+              </div>
+            ) : (
+              <div className="border-t pt-3 text-[11px] text-muted-foreground leading-snug">
+                Downloads are disabled for this share link by the practice.
+              </div>
+            )}
           </div>
         </div>
       </DialogContent>
