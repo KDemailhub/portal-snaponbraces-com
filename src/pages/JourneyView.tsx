@@ -46,6 +46,8 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
   const [activeTabs, setActiveTabs] = useState<Record<string, string>>({});
   const [searchQuery, setSearchQuery] = useState('');
   const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null);
+  const [branding, setBranding] = useState<{ logo_url: string | null; allow_companion_download: boolean } | null>(null);
+  const allowDownload = branding?.allow_companion_download !== false; // default true if no branding row
 
   useEffect(() => { if (token) loadJourney(token); }, [token, shareType]);
 
