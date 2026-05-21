@@ -69,6 +69,14 @@ export default function BrandingCard() {
       .eq('scope', 'global');
     setSaving(false);
     if (error) { toast.error(error.message); return; }
+    // Seed in-memory cache so admin's own preview tab reflects changes immediately.
+    primeBrandingCache({
+      logo_url: b.logo_url,
+      watermark_text: b.watermark_text || '',
+      watermark_opacity: b.watermark_opacity,
+      watermark_position: b.watermark_position,
+      allow_companion_download: b.allow_companion_download,
+    } as any);
     if (typeof window !== 'undefined') window.dispatchEvent(new Event('branding:changed'));
     toast.success('Branding saved');
   };

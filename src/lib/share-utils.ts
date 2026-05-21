@@ -1,9 +1,14 @@
 /**
  * Share link utilities — ensures all public share URLs use the custom domain
  * instead of the preview/lovable domain.
+ *
+ * Base URL is sourced from `VITE_PUBLIC_SHARE_BASE_URL` so a workspace
+ * transfer / rebrand only needs to update one env var (not grep-replace).
  */
 
-export const SHARE_BASE_URL = 'https://portal.snaponbraces.in';
+const ENV_BASE = (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_PUBLIC_SHARE_BASE_URL) as string | undefined;
+
+export const SHARE_BASE_URL = (ENV_BASE && ENV_BASE.trim()) || 'https://portal.snaponbraces.in';
 
 /**
  * Returns the public-facing base URL for any link given to a patient or
