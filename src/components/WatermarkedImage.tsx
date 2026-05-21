@@ -1,21 +1,17 @@
 /**
- * WatermarkedImage — renders an image with a baked-in canvas watermark using
- * the shared branding settings. Used on public/share viewers so screenshots
+ * WatermarkedImage — renders an image with a CSS-overlay watermark using the
+ * shared global branding settings. Used on public/share viewers so screenshots
  * carry attribution and an optional no-download veneer is applied.
  *
- * The watermark composition runs in a single <canvas>; we expose the
- * resulting blob: URL so a Download button can serve the watermarked copy
- * instead of the raw original. Honest UX: a determined user can still
- * screenshot. The point is friction + provenance, not DRM.
+ * Why CSS overlay (and not <canvas>)?
+ * Supabase Storage signed URLs don't return CORS headers in every bucket
+ * config, which taints the canvas and silently drops the watermark. An overlay
+ * is dependency-free, always visible, and survives screenshot/print.
  *
- * Props:
- *  - src: signed/public image URL (already resolved upstream)
- *  - alt: accessibility text
- *  - allowDownload: when false (default for companion viewers), context
- *    menu + drag are suppressed and a transparent overlay sits over the img
- *  - onBakedUrl: receives the watermarked blob URL once compose finishes
+ * Honest UX: a determined user can still screenshot. The point is friction
+ * + provenance, not DRM.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 
 type Position = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'center' | 'tiled';
@@ -47,7 +43,7 @@ async function loadBranding(): Promise<Branding | null> {
   return inflight;
 }
 
-/** Allow callers (e.g. BrandingCard after Save, share viewers with payload-bundled branding) to seed/clear the cache. */
+/** Allow callers (BrandingCard after Save, share viewers with payload-bundled branding) to seed/clear the cache. */
 export function primeBrandingCache(next: Branding | null) {
   cached = next;
 }
@@ -60,143 +56,131 @@ if (typeof window !== 'undefined') {
   window.addEventListener('branding:changed', () => invalidateBrandingCache());
 }
 
-function drawTextWatermark(
-  ctx: CanvasRenderingContext2D,
-  w: number,
-  h: number,
-  text: string,
-  position: Position,
-  opacity: number,
-) {
-  if (!text) return;
-  const fontSize = Math.max(14, Math.round(Math.min(w, h) * 0.035));
-  ctx.font = `600 ${fontSize}px system-ui, -apple-system, sans-serif`;
-  ctx.fillStyle = `rgba(255,255,255,${opacity})`;
-  ctx.strokeStyle = `rgba(0,0,0,${Math.min(1, opacity + 0.25)})`;
-  ctx.lineWidth = Math.max(1, fontSize / 14);
-  ctx.textBaseline = 'middle';
-
-  if (position === 'tiled') {
-    ctx.save();
-    ctx.translate(w / 2, h / 2);
-    ctx.rotate(-Math.PI / 6);
-    const step = fontSize * 8;
-    ctx.textAlign = 'center';
-    for (let y = -h; y < h; y += step) {
-      for (let x = -w; x < w; x += step) {
-        ctx.strokeText(text, x, y);
-        ctx.fillText(text, x, y);
-      }
-    }
-    ctx.restore();
-    return;
-  }
-
-  const pad = fontSize;
-  let x = w / 2, y = h / 2;
-  ctx.textAlign = 'center';
-  switch (position) {
-    case 'top-left': ctx.textAlign = 'left'; x = pad; y = pad * 1.2; break;
-    case 'top-right': ctx.textAlign = 'right'; x = w - pad; y = pad * 1.2; break;
-    case 'bottom-left': ctx.textAlign = 'left'; x = pad; y = h - pad; break;
-    case 'bottom-right': ctx.textAlign = 'right'; x = w - pad; y = h - pad; break;
-    case 'center': break;
-  }
-  ctx.strokeText(text, x, y);
-  ctx.fillText(text, x, y);
-}
-
 interface Props {
   src: string | null | undefined;
   alt?: string;
   className?: string;
   allowDownload?: boolean;
-  onBakedUrl?: (url: string | null) => void;
+  /** Force-override the global branding (used by admin live preview). */
+  brandingOverride?: Branding | null;
 }
 
-export default function WatermarkedImage({ src, alt, className, allowDownload, onBakedUrl }: Props) {
-  const [bakedUrl, setBakedUrl] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-  const lastBlobRef = useRef<string | null>(null);
+/** Clamp opacity to a legible range. opacity=1 from DB still reads with shadow. */
+function clampOpacity(v: number | undefined | null): number {
+  const n = typeof v === 'number' ? v : 0.25;
+  if (!isFinite(n)) return 0.25;
+  return Math.max(0.1, Math.min(0.9, n));
+}
+
+function positionStyle(pos: Position): React.CSSProperties {
+  const base: React.CSSProperties = { position: 'absolute', pointerEvents: 'none', maxWidth: '90%' };
+  switch (pos) {
+    case 'top-left': return { ...base, top: 8, left: 12 };
+    case 'top-right': return { ...base, top: 8, right: 12 };
+    case 'bottom-left': return { ...base, bottom: 8, left: 12 };
+    case 'bottom-right': return { ...base, bottom: 8, right: 12 };
+    case 'center':
+    default:
+      return { ...base, top: '50%', left: '50%', transform: 'translate(-50%, -50%)', textAlign: 'center' };
+  }
+}
+
+export default function WatermarkedImage({ src, alt, className, allowDownload, brandingOverride }: Props) {
+  const [branding, setBranding] = useState<Branding | null>(brandingOverride ?? cached);
 
   useEffect(() => {
+    if (brandingOverride !== undefined) {
+      setBranding(brandingOverride);
+      return;
+    }
     let cancelled = false;
-    setBakedUrl(null);
-    setFailed(false);
-    if (!src) return;
+    loadBranding().then((b) => { if (!cancelled) setBranding(b); });
+    const onChange = () => loadBranding().then((b) => { if (!cancelled) setBranding(b); });
+    window.addEventListener('branding:changed', onChange);
+    return () => { cancelled = true; window.removeEventListener('branding:changed', onChange); };
+  }, [brandingOverride]);
 
-    (async () => {
-      try {
-        const branding = await loadBranding();
-        const text = branding?.watermark_text || '';
-        // Fast path: nothing to bake — render raw image directly.
-        if (!text) {
-          setFailed(true);
-          onBakedUrl?.(null);
-          return;
-        }
-        const img = new Image();
-        img.crossOrigin = 'anonymous';
-        img.onload = () => {
-          if (cancelled) return;
-          try {
-            const canvas = document.createElement('canvas');
-            canvas.width = img.naturalWidth || 800;
-            canvas.height = img.naturalHeight || 600;
-            const ctx = canvas.getContext('2d');
-            if (!ctx) throw new Error('no ctx');
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  const text = (branding?.watermark_text || '').trim();
+  const position = (branding?.watermark_position ?? 'bottom-right') as Position;
+  const opacity = clampOpacity(branding?.watermark_opacity);
 
-            const opacity = branding?.watermark_opacity ?? 0.25;
-            const position = (branding?.watermark_position ?? 'bottom-right') as Position;
-            drawTextWatermark(ctx, canvas.width, canvas.height, text, position, opacity);
+  const noDownloadHandlers: React.HTMLAttributes<HTMLImageElement> & { style?: React.CSSProperties } = allowDownload
+    ? {}
+    : {
+        onContextMenu: (e) => e.preventDefault(),
+        onDragStart: (e) => e.preventDefault(),
+        style: { userSelect: 'none', WebkitUserSelect: 'none' },
+      };
 
-            canvas.toBlob((blob) => {
-              if (cancelled || !blob) return;
-              const url = URL.createObjectURL(blob);
-              if (lastBlobRef.current) URL.revokeObjectURL(lastBlobRef.current);
-              lastBlobRef.current = url;
-              setBakedUrl(url);
-              onBakedUrl?.(url);
-            }, 'image/jpeg', 0.92);
-          } catch {
-            setFailed(true);
-            onBakedUrl?.(null);
-          }
-        };
-        img.onerror = () => { setFailed(true); onBakedUrl?.(null); };
-        img.src = src;
-      } catch {
-        setFailed(true);
-      }
-    })();
-
-    return () => { cancelled = true; };
-    // Intentionally omit onBakedUrl from deps — parents pass fresh callbacks
-    // each render, which would cause a re-bake loop. Watermark output depends
-    // only on the src.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [src]);
-
-  useEffect(() => () => {
-    if (lastBlobRef.current) URL.revokeObjectURL(lastBlobRef.current);
-  }, []);
-
-  const handlers = allowDownload ? {} : {
-    onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); },
-    onDragStart: (e: React.DragEvent) => { e.preventDefault(); },
-    style: { userSelect: 'none' as const, WebkitUserSelect: 'none' as const, pointerEvents: 'auto' as const },
-  };
-
-  const finalSrc = bakedUrl || (failed ? src || undefined : undefined);
+  const isTiled = position === 'tiled' && !!text;
 
   return (
-    <div className={className} style={{ position: 'relative', display: 'inline-block', maxWidth: '100%' }}>
-      {finalSrc ? (
-        <img src={finalSrc} alt={alt || ''} {...handlers} style={{ ...(handlers as any).style, display: 'block', maxWidth: '100%', height: 'auto' }} />
+    <div
+      className={className}
+      style={{ position: 'relative', display: 'inline-block', maxWidth: '100%', lineHeight: 0 }}
+    >
+      {src ? (
+        <img
+          src={src}
+          alt={alt || ''}
+          {...noDownloadHandlers}
+          style={{ ...(noDownloadHandlers.style || {}), display: 'block', maxWidth: '100%', height: 'auto' }}
+        />
       ) : (
         <div style={{ minHeight: 80, background: 'hsl(var(--muted))', borderRadius: 4 }} />
       )}
+
+      {/* Watermark overlay */}
+      {text && !isTiled && (
+        <div
+          aria-hidden
+          style={{
+            ...positionStyle(position),
+            color: `rgba(255,255,255,${opacity})`,
+            fontWeight: 600,
+            fontSize: 'clamp(11px, 2.2vw, 18px)',
+            fontFamily: 'system-ui, -apple-system, sans-serif',
+            textShadow: '0 1px 2px rgba(0,0,0,0.75), 0 0 1px rgba(0,0,0,0.9)',
+            letterSpacing: '0.02em',
+            whiteSpace: 'nowrap',
+            userSelect: 'none',
+          }}
+        >
+          {text}
+        </div>
+      )}
+
+      {text && isTiled && (
+        <div
+          aria-hidden
+          style={{
+            position: 'absolute',
+            inset: 0,
+            pointerEvents: 'none',
+            overflow: 'hidden',
+            transform: 'rotate(-20deg) scale(1.4)',
+            transformOrigin: 'center',
+            color: `rgba(255,255,255,${opacity})`,
+            fontWeight: 600,
+            fontSize: 'clamp(11px, 2vw, 16px)',
+            fontFamily: 'system-ui, -apple-system, sans-serif',
+            textShadow: '0 1px 2px rgba(0,0,0,0.75)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignContent: 'space-around',
+            justifyContent: 'space-around',
+            gap: '32px 48px',
+            padding: 16,
+            userSelect: 'none',
+          }}
+        >
+          {Array.from({ length: 24 }).map((_, i) => (
+            <span key={i} style={{ whiteSpace: 'nowrap' }}>{text}</span>
+          ))}
+        </div>
+      )}
+
+      {/* Transparent no-right-click veneer (also blocks long-press save on mobile) */}
       {!allowDownload && (
         <div
           onContextMenu={(e) => e.preventDefault()}
@@ -207,4 +191,3 @@ export default function WatermarkedImage({ src, alt, className, allowDownload, o
     </div>
   );
 }
-
