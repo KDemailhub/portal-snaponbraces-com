@@ -13,7 +13,7 @@ import RequestAppointmentChangeDialog from '@/components/appointments/RequestApp
 import SnaponLogo from '@/components/SnaponLogo';
 import BookingCalendarPanel from '@/components/booking/BookingCalendarPanel';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
-import WatermarkedImage from '@/components/WatermarkedImage';
+import WatermarkedImage, { primeBrandingCache } from '@/components/WatermarkedImage';
 
 interface AlignerStage {
   aligner_number: number;
