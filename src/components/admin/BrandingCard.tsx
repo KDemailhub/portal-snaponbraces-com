@@ -16,8 +16,22 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Slider } from '@/components/ui/slider';
 import { Image as ImageIcon, Loader2, Save, Upload } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { primeBrandingCache } from '@/components/WatermarkedImage';
+import WatermarkedImage, { primeBrandingCache } from '@/components/WatermarkedImage';
 import { toast } from 'sonner';
+
+// Inline SVG used as the live-preview tile background. Reflects what viewers
+// see on a real plan/journey image with the current watermark settings.
+const PREVIEW_SAMPLE =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200" viewBox="0 0 320 200">
+      <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#cbd5e1"/><stop offset="1" stop-color="#475569"/>
+      </linearGradient></defs>
+      <rect width="320" height="200" fill="url(#g)"/>
+      <text x="50%" y="50%" text-anchor="middle" dy=".3em" font-family="system-ui" font-size="14" fill="#0f172a" opacity="0.55">Sample image</text>
+    </svg>`,
+  );
 
 interface Branding {
   id?: string;
@@ -173,6 +187,29 @@ export default function BrandingCard() {
             </p>
           </div>
           <Switch checked={b.allow_companion_download} onCheckedChange={(v) => setB((p) => ({ ...p, allow_companion_download: v }))} />
+        </div>
+
+        {/* Live preview — exactly what viewers see on a shared image */}
+        <div className="space-y-2 pt-2 border-t">
+          <Label className="text-xs">Live preview</Label>
+          <div className="rounded border bg-muted/30 p-3 flex justify-center">
+            <WatermarkedImage
+              src={PREVIEW_SAMPLE}
+              alt="Watermark preview"
+              allowDownload={b.allow_companion_download}
+              brandingOverride={{
+                logo_url: b.logo_url,
+                watermark_text: b.watermark_text || '',
+                watermark_opacity: b.watermark_opacity,
+                watermark_position: b.watermark_position,
+                allow_companion_download: b.allow_companion_download,
+              }}
+              className="max-w-[320px]"
+            />
+          </div>
+          <p className="text-[10px] text-muted-foreground leading-snug">
+            Updates instantly. Save to apply to all share links. Already-open viewer tabs need a refresh.
+          </p>
         </div>
 
         <div className="flex justify-end pt-2 border-t">
