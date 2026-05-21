@@ -27,6 +27,8 @@ interface FilePreviewModalProps {
   isOpen: boolean;
   onClose: () => void;
   onCategoryChange?: (fileUrl: string, category: string) => void;
+  /** When false, hide download/copy/open-in-tab actions and disable right-click on images. Defaults to true. */
+  allowDownload?: boolean;
 }
 
 const CATEGORIES = [
