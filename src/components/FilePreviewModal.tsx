@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAssetUrl } from '@/hooks/useAssetUrl';
+import { loadBranding, type BrandingSettings } from '@/components/WatermarkedImage';
+
 
 export interface PreviewFile {
   name: string;
@@ -55,6 +57,106 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
   const [zoom, setZoom] = useState(1);
   const [rotation, setRotation] = useState(0);
   const [metaOpen, setMetaOpen] = useState(false);
+  const [branding, setBranding] = useState<BrandingSettings | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadBranding().then((b) => { if (!cancelled) setBranding(b); });
+    const onChange = () => loadBranding().then((b) => { if (!cancelled) setBranding(b); });
+    window.addEventListener('branding:changed', onChange);
+    return () => { cancelled = true; window.removeEventListener('branding:changed', onChange); };
+  }, []);
+
+  const wmText = (branding?.watermark_text || '').trim();
+  const wmPos = (branding?.watermark_position || 'bottom-right') as NonNullable<BrandingSettings['watermark_position']>;
+  const wmTiled = wmPos === 'tiled';
+  const wmOpacityRaw = typeof branding?.watermark_opacity === 'number' ? branding!.watermark_opacity : 0.25;
+  const wmOpacity = Math.max(0.1, Math.min(0.9, wmOpacityRaw));
+
+  const wmPosStyle: React.CSSProperties = (() => {
+    const base: React.CSSProperties = { position: 'absolute', pointerEvents: 'none', maxWidth: '90%' };
+    switch (wmPos) {
+      case 'top-left': return { ...base, top: 12, left: 16 };
+      case 'top-right': return { ...base, top: 12, right: 16 };
+      case 'bottom-left': return { ...base, bottom: 12, left: 16 };
+      case 'bottom-right': return { ...base, bottom: 12, right: 16 };
+      case 'center':
+      default: return { ...base, top: '50%', left: '50%', transform: 'translate(-50%, -50%)', textAlign: 'center' };
+    }
+  })();
+
+  const downloadWithWatermark = useCallback(async (url: string, filename: string) => {
+    try {
+      if (!wmText) {
+        // No watermark configured — straight download via fetch (preserves filename)
+        const r = await fetch(url);
+        const b = await r.blob();
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(b);
+        a.download = filename;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        return;
+      }
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error('image load failed'));
+        img.src = url;
+      });
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('no 2d ctx');
+      ctx.drawImage(img, 0, 0);
+      const fontPx = Math.max(18, Math.round(Math.min(canvas.width, canvas.height) * 0.035));
+      ctx.font = `600 ${fontPx}px system-ui, -apple-system, sans-serif`;
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = `rgba(255,255,255,${wmOpacity})`;
+      ctx.shadowColor = 'rgba(0,0,0,0.75)';
+      ctx.shadowBlur = 4;
+      ctx.shadowOffsetY = 1;
+      if (wmTiled) {
+        ctx.save();
+        ctx.translate(canvas.width / 2, canvas.height / 2);
+        ctx.rotate((-20 * Math.PI) / 180);
+        const step = fontPx * 8;
+        const reach = Math.max(canvas.width, canvas.height);
+        ctx.textAlign = 'center';
+        for (let y = -reach; y < reach; y += step) {
+          for (let x = -reach; x < reach; x += step * 1.2) {
+            ctx.fillText(wmText, x, y);
+          }
+        }
+        ctx.restore();
+      } else {
+        const pad = fontPx;
+        const metrics = ctx.measureText(wmText);
+        const tw = metrics.width;
+        let x = pad, y = pad + fontPx / 2;
+        if (wmPos === 'top-right') { x = canvas.width - tw - pad; }
+        else if (wmPos === 'bottom-left') { y = canvas.height - pad - fontPx / 2; }
+        else if (wmPos === 'bottom-right') { x = canvas.width - tw - pad; y = canvas.height - pad - fontPx / 2; }
+        else if (wmPos === 'center') { x = (canvas.width - tw) / 2; y = canvas.height / 2; }
+        ctx.fillText(wmText, x, y);
+      }
+      const blob: Blob = await new Promise((resolve, reject) =>
+        canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/png')
+      );
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename.replace(/\.[^.]+$/, '') + '.png';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    } catch (e) {
+      // Fallback: open in new tab so user can save it manually
+      toast.error('Could not embed watermark — opening original');
+      window.open(url, '_blank');
+    }
+  }, [wmText, wmOpacity, wmPos, wmTiled]);
+
 
   // Resolve potentially-private case-files URL → fresh signed URL.
   const signedUrl = useAssetUrl(file?.url);
@@ -104,15 +206,58 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
           <div className="flex-1 flex items-center justify-center overflow-hidden p-4 relative">
             {isImage && (
               <>
-                <img
-                  src={displayUrl}
-                  alt={file.name}
-                  className="max-h-[70vh] object-contain transition-transform duration-200"
-                  style={{ transform: `scale(${zoom}) rotate(${rotation}deg)`, ...(allowDownload ? {} : { userSelect: 'none' as const, WebkitUserSelect: 'none' as const, pointerEvents: 'auto' as const }) }}
-                  onContextMenu={allowDownload ? undefined : (e) => e.preventDefault()}
-                  onDragStart={allowDownload ? undefined : (e) => e.preventDefault()}
-                  draggable={allowDownload}
-                />
+                <div
+                  className="relative inline-block transition-transform duration-200"
+                  style={{ transform: `scale(${zoom}) rotate(${rotation}deg)`, lineHeight: 0 }}
+                >
+                  <img
+                    src={displayUrl}
+                    alt={file.name}
+                    className="max-h-[70vh] object-contain block"
+                    style={{ ...(allowDownload ? {} : { userSelect: 'none' as const, WebkitUserSelect: 'none' as const }) }}
+                    onContextMenu={allowDownload ? undefined : (e) => e.preventDefault()}
+                    onDragStart={allowDownload ? undefined : (e) => e.preventDefault()}
+                    draggable={allowDownload}
+                  />
+                  {wmText && !wmTiled && (
+                    <div
+                      aria-hidden
+                      style={{
+                        ...wmPosStyle,
+                        color: `rgba(255,255,255,${wmOpacity})`,
+                        fontWeight: 600,
+                        fontSize: 'clamp(14px, 2.4vw, 22px)',
+                        fontFamily: 'system-ui, -apple-system, sans-serif',
+                        textShadow: '0 1px 2px rgba(0,0,0,0.75), 0 0 1px rgba(0,0,0,0.9)',
+                        letterSpacing: '0.02em',
+                        whiteSpace: 'nowrap',
+                        userSelect: 'none',
+                      }}
+                    >
+                      {wmText}
+                    </div>
+                  )}
+                  {wmText && wmTiled && (
+                    <div
+                      aria-hidden
+                      style={{
+                        position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden',
+                        transform: 'rotate(-20deg) scale(1.4)', transformOrigin: 'center',
+                        color: `rgba(255,255,255,${wmOpacity})`,
+                        fontWeight: 600, fontSize: 'clamp(13px, 2vw, 18px)',
+                        fontFamily: 'system-ui, -apple-system, sans-serif',
+                        textShadow: '0 1px 2px rgba(0,0,0,0.75)',
+                        display: 'flex', flexWrap: 'wrap',
+                        alignContent: 'space-around', justifyContent: 'space-around',
+                        gap: '36px 56px', padding: 16, userSelect: 'none',
+                      }}
+                    >
+                      {Array.from({ length: 36 }).map((_, i) => (
+                        <span key={i} style={{ whiteSpace: 'nowrap' }}>{wmText}</span>
+                      ))}
+                    </div>
+                  )}
+                </div>
                 {hasGallery && currentIndex > 0 && (
                   <Button variant="secondary" size="icon" className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full opacity-80 hover:opacity-100" onClick={() => navigateImage(-1)}>
                     <ChevronLeft className="h-5 w-5" />
@@ -130,6 +275,7 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
                 )}
               </>
             )}
+
 
             {isPdf && (
               <iframe src={displayUrl} className="w-full h-[70vh] border-0 rounded-lg" title={file.name} />
@@ -163,10 +309,11 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
                 <p className="font-medium">{file.name}</p>
                 <p className="text-sm text-muted-foreground">{formatFileSize(file.size)} · {file.type}</p>
                 {allowDownload && (
-                  <Button onClick={() => window.open(displayUrl)}>
+                  <Button onClick={() => isImage ? downloadWithWatermark(displayUrl, file.name) : window.open(displayUrl)}>
                     <Download className="h-4 w-4 mr-2" /> Download File
                   </Button>
                 )}
+
               </div>
             )}
           </div>
@@ -260,9 +407,10 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
 
             {allowDownload ? (
               <div className="border-t pt-3 space-y-2">
-                <Button variant="outline" size="sm" className="w-full justify-start text-xs" onClick={() => window.open(displayUrl)}>
+                <Button variant="outline" size="sm" className="w-full justify-start text-xs" onClick={() => isImage ? downloadWithWatermark(displayUrl, file.name) : window.open(displayUrl)}>
                   <Download className="h-3 w-3 mr-2" /> Download
                 </Button>
+
                 <Button variant="outline" size="sm" className="w-full justify-start text-xs" onClick={() => {
                   navigator.clipboard.writeText(displayUrl);
                   toast.success('Link copied');
