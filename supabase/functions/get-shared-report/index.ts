@@ -407,6 +407,7 @@ Deno.serve(async (req) => {
         plans,
         sections,
         remarks,
+        branding,
       }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
