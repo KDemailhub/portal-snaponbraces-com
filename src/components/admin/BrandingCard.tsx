@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Slider } from '@/components/ui/slider';
 import { Image as ImageIcon, Loader2, Save, Upload } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
+import { primeBrandingCache } from '@/components/WatermarkedImage';
 import { toast } from 'sonner';
 
 interface Branding {
