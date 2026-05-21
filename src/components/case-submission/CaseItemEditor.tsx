@@ -306,7 +306,7 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
                   const tk = t.toLowerCase();
                   if (tk === 'attachments') {
                     return (
-                      <TabsContent key={t} value={t} className="pt-2 space-y-2">
+                      <TabsContent key={t} value={t} className="pt-2 space-y-3">
                         <div className="space-y-1">
                           <Label className="text-xs">Item notes</Label>
                           <Textarea
@@ -317,9 +317,49 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
                             onChange={(e) => onChange(item.id, { notes: e.target.value })}
                           />
                         </div>
-                        <p className="text-[10px] text-muted-foreground italic">
-                          Use the page-level Attachments section to upload files for the whole case request.
-                        </p>
+                        {caseRequestId ? (
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between">
+                              <Label className="text-xs flex items-center gap-1"><Paperclip className="h-3 w-3" /> Service files {atts.length > 0 && <Badge variant="secondary" className="text-[9px] h-4 px-1">{atts.length}</Badge>}</Label>
+                              {!readOnly && (
+                                <label className="inline-flex items-center gap-1 text-[11px] cursor-pointer px-2 py-1 border rounded hover:bg-accent">
+                                  <Upload className="h-3 w-3" />
+                                  {uploading ? 'Uploading…' : 'Upload'}
+                                  <input type="file" multiple className="hidden" disabled={uploading} onChange={(e) => { uploadServiceFiles(e.target.files); e.target.value = ''; }} />
+                                </label>
+                              )}
+                            </div>
+                            {atts.length === 0 ? (
+                              <p className="text-[10px] text-muted-foreground italic">No files attached to this service yet.</p>
+                            ) : (
+                              <div className="flex flex-wrap gap-2">
+                                {atts.map((a) => {
+                                  const isImg = (a.file_type || '').startsWith('image/');
+                                  return (
+                                    <div key={a.id} className="relative group border rounded overflow-hidden" style={{ width: 64, height: 64 }}>
+                                      {isImg && a.file_url ? (
+                                        <img src={a.file_url} alt={a.file_name || ''} className="w-full h-full object-cover" />
+                                      ) : (
+                                        <a href={a.file_url || '#'} target="_blank" rel="noreferrer" className="w-full h-full flex items-center justify-center text-[9px] text-center p-1 break-words bg-muted">
+                                          {a.file_name?.slice(0, 20) || 'file'}
+                                        </a>
+                                      )}
+                                      {!readOnly && (
+                                        <button type="button" onClick={() => removeAttachment(a)} className="absolute top-0 right-0 bg-destructive text-destructive-foreground rounded-bl px-1 opacity-0 group-hover:opacity-100 transition-opacity" title="Remove">
+                                          <X className="h-3 w-3" />
+                                        </button>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <p className="text-[10px] text-muted-foreground italic">
+                            Per-service uploads available after the case is saved. For now, use the page-level Attachments section.
+                          </p>
+                        )}
                       </TabsContent>
                     );
                   }
