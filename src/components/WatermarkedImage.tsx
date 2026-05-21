@@ -27,7 +27,7 @@ interface Branding {
 let cached: Branding | null = null;
 let inflight: Promise<Branding | null> | null = null;
 
-async function loadBranding(): Promise<Branding | null> {
+export async function loadBranding(): Promise<Branding | null> {
   if (cached) return cached;
   if (inflight) return inflight;
   inflight = (async () => {
@@ -42,6 +42,9 @@ async function loadBranding(): Promise<Branding | null> {
   })();
   return inflight;
 }
+
+export type BrandingSettings = Branding;
+
 
 /** Allow callers (BrandingCard after Save, share viewers with payload-bundled branding) to seed/clear the cache. */
 export function primeBrandingCache(next: Branding | null) {
