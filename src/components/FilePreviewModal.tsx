@@ -407,9 +407,10 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
 
             {allowDownload ? (
               <div className="border-t pt-3 space-y-2">
-                <Button variant="outline" size="sm" className="w-full justify-start text-xs" onClick={() => window.open(displayUrl)}>
+                <Button variant="outline" size="sm" className="w-full justify-start text-xs" onClick={() => isImage ? downloadWithWatermark(displayUrl, file.name) : window.open(displayUrl)}>
                   <Download className="h-3 w-3 mr-2" /> Download
                 </Button>
+
                 <Button variant="outline" size="sm" className="w-full justify-start text-xs" onClick={() => {
                   navigator.clipboard.writeText(displayUrl);
                   toast.success('Link copied');
