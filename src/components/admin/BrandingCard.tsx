@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Slider } from '@/components/ui/slider';
 import { Image as ImageIcon, Loader2, Save, Upload } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
+import { primeBrandingCache } from '@/components/WatermarkedImage';
 import { toast } from 'sonner';
 
 interface Branding {
@@ -68,6 +69,14 @@ export default function BrandingCard() {
       .eq('scope', 'global');
     setSaving(false);
     if (error) { toast.error(error.message); return; }
+    // Seed in-memory cache so admin's own preview tab reflects changes immediately.
+    primeBrandingCache({
+      logo_url: b.logo_url,
+      watermark_text: b.watermark_text || '',
+      watermark_opacity: b.watermark_opacity,
+      watermark_position: b.watermark_position,
+      allow_companion_download: b.allow_companion_download,
+    } as any);
     if (typeof window !== 'undefined') window.dispatchEvent(new Event('branding:changed'));
     toast.success('Branding saved');
   };

@@ -128,6 +128,13 @@ export default function WatermarkedImage({ src, alt, className, allowDownload, o
     (async () => {
       try {
         const branding = await loadBranding();
+        const text = branding?.watermark_text || '';
+        // Fast path: nothing to bake — render raw image directly.
+        if (!text) {
+          setFailed(true);
+          onBakedUrl?.(null);
+          return;
+        }
         const img = new Image();
         img.crossOrigin = 'anonymous';
         img.onload = () => {
@@ -140,7 +147,6 @@ export default function WatermarkedImage({ src, alt, className, allowDownload, o
             if (!ctx) throw new Error('no ctx');
             ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-            const text = branding?.watermark_text || '';
             const opacity = branding?.watermark_opacity ?? 0.25;
             const position = (branding?.watermark_position ?? 'bottom-right') as Position;
             drawTextWatermark(ctx, canvas.width, canvas.height, text, position, opacity);
@@ -154,7 +160,6 @@ export default function WatermarkedImage({ src, alt, className, allowDownload, o
               onBakedUrl?.(url);
             }, 'image/jpeg', 0.92);
           } catch {
-            // CORS or other canvas-taint — fall back to displaying raw image.
             setFailed(true);
             onBakedUrl?.(null);
           }
@@ -167,7 +172,11 @@ export default function WatermarkedImage({ src, alt, className, allowDownload, o
     })();
 
     return () => { cancelled = true; };
-  }, [src, onBakedUrl]);
+    // Intentionally omit onBakedUrl from deps — parents pass fresh callbacks
+    // each render, which would cause a re-bake loop. Watermark output depends
+    // only on the src.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [src]);
 
   useEffect(() => () => {
     if (lastBlobRef.current) URL.revokeObjectURL(lastBlobRef.current);
@@ -199,4 +208,3 @@ export default function WatermarkedImage({ src, alt, className, allowDownload, o
   );
 }
 
-export { loadBranding };

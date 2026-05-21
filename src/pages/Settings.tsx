@@ -448,7 +448,7 @@ export default function Settings() {
 
         {isAdmin && <FeatureFlagsCard />}
 
-        {isAdmin && <BrandingCard />}
+        {isAdmin && <div id="branding" className="scroll-mt-20"><BrandingCard /></div>}
 
         {isAdmin && (
           <Card>

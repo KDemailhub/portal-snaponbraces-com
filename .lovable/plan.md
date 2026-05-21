@@ -1,61 +1,58 @@
-## Current state — watermark & download on share links
+## Where the watermark & download settings live today
 
-| Surface | Watermark | Download blocked when `allow_companion_download=false` |
-|---|---|---|
-| `/p/<token>` (PatientPortalPublic — companion) | ✅ `WatermarkedImage` on aligner + progress photos | ✅ context-menu/drag suppressed, download buttons hidden |
-| `/journey/<token>` and `/phase/<token>` (JourneyView) | ❌ raw `<img src=…>` — no watermark | ❌ right-click save works, no policy applied |
-| `/report/<token>` (ReportView) | ❌ raw `<img>` in Illustrations card | ❌ same |
-| Lightbox preview (both viewers) | ❌ raw image | ❌ |
-| Video/audio sections | n/a | partial — `controlsList="nodownload"` only |
+These are **global, project-wide** settings — not per-link.
 
-`branding_settings` is anon-readable (`USING true`), so `WatermarkedImage` already works in unauthenticated viewers. The only reason journey/plan share links don't enforce branding today is that those two pages were never switched over to `WatermarkedImage`.
+- **Location:** `Settings` page → admin-only card **"Branding & watermark"** (`src/components/admin/BrandingCard.tsx`, mounted at `src/pages/Settings.tsx:451`). Visible only to admins.
+- **What's there:** logo, watermark text, position, opacity, and the **Allow companion download** toggle.
+- **Storage:** single row in `branding_settings` (`scope='global'`).
+- **Applied on:** `/p/<token>` (PatientPortalPublic), `/journey/<token>`, `/phase/<token>` (JourneyView), `/report/<token>` (ReportView), and lightbox preview — all already wired to `WatermarkedImage` + `FilePreviewModal` honoring `allow_companion_download`.
+- **Not in the Companion link dialog** you screenshotted — that dialog (`ShareSettingsDialog`) is only **per-link** (PIN, expiry, section toggles, self-book). That's why you couldn't find the watermark toggle there.
 
-`get-shared-report` does not currently return a `branding` block; the viewers can fetch it client-side via the existing public SELECT policy, so no edge-function change is strictly required (but bundling it saves a round trip).
+## Why you couldn't confirm it works
 
----
+1. The control is in `Settings` (admin-only), not on the companion popover.
+2. If `watermark_text` is blank in `branding_settings`, the canvas runs but draws nothing → looks like "watermark is broken" when it's just empty.
+3. `allow_companion_download = true` (default seed) → right-click & download buttons all show, again looking like nothing is enforced.
+4. The branding cache is module-scoped — after toggling Settings you have to either let `branding:changed` fire or hard-reload the share tab.
 
 ## Plan
 
-### 1. Wire watermark + download policy into journey & report viewers
-- `src/pages/JourneyView.tsx`
-  - Add `const [allowDownload, setAllowDownload] = useState(true)` and load `branding_settings.allow_companion_download` once on mount (same pattern as `PatientPortalPublic`).
-  - Replace the `<img>` in the `images` tab and any lightbox image with `<WatermarkedImage src=… allowDownload={allowDownload} />`.
-  - On the lightbox / preview dialog, hide the "Download" button when `!allowDownload`; when enabled, serve the watermarked blob from `onBakedUrl`.
-  - Keep `controlsList="nodownload"` on `<video>`/`<audio>` and additionally suppress the download control element when `!allowDownload`.
-- `src/pages/ReportView.tsx`
-  - Same treatment for the Illustrations card and its lightbox.
+### 1. Make the feature discoverable from the Companion link dialog (read-only pointer)
+- `src/components/ShareSettingsDialog.tsx`: add a small "**Branding & downloads**" info row at the bottom that shows current effective values fetched from `branding_settings`:
+  - "Watermark: *SnapOn Braces* (bottom-right, 25%)" or "**No watermark set**"
+  - "Downloads: **Blocked**" or "**Allowed**"
+  - Button "Edit in Settings → Branding" → links admins to `/settings#branding`, hidden for non-admins with a tooltip "Ask an admin".
+- `src/pages/Settings.tsx`: add `id="branding"` to the wrapper around `<BrandingCard />` so the anchor scrolls into view.
 
-### 2. Bundle branding in the share payload (perf + single source of truth)
-- `supabase/functions/get-shared-report/index.ts`
-  - After resolving the share, `SELECT logo_url, watermark_text, watermark_opacity, watermark_position, allow_companion_download FROM branding_settings WHERE scope='global'` and include it as `payload.branding`.
-  - Viewers prefer `payload.branding` and fall back to the in-component fetcher only if absent (back-compat with cached payloads).
+### 2. Verify the existing wiring end-to-end and fix the gotchas
+- Confirm `JourneyView`, `ReportView`, `PatientPortalPublic` all consume `payload.branding` from `get-shared-report` and prime the cache via `primeBrandingCache` (already shipped — re-check after this plan lands).
+- `WatermarkedImage`: if `watermark_text` is empty and `logo_url` is null, skip the canvas bake entirely (cheaper + clearer — currently it still runs `toBlob` on every image). Keep download-suppression overlay independent.
+- `BrandingCard` save → already dispatches `branding:changed`. Also call `primeBrandingCache(next)` directly with the saved row so the admin's own preview tab updates without waiting on the event listener race.
+- `FilePreviewModal`: confirm the `allowDownload=false` branch also blocks the `Cmd/Ctrl+S` keyboard shortcut via `onKeyDown` on the dialog (currently only context-menu/drag are blocked).
 
-### 3. Cosmetic header branding on share viewers
-- When `branding.logo_url` is set, render it in the JourneyView and ReportView header (replacing/augmenting the existing wordmark). Already done on PatientPortalPublic — extract a tiny `<ShareHeaderBrand />` and reuse.
+### 3. Production-readiness sweep (no functional change unless a bug is found)
+- Run `code--dependency_scan` and address high/critical only.
+- Run `supabase--linter` and fix any new RLS/security warnings on tables touched in recent waves (`branding_settings`, `case_service_attachments`, `patient_companion_records`, `patient_share_tokens`).
+- Edge functions sanity: confirm `get-shared-report`, `get-signed-asset`, `handle-email-unsubscribe`, `send-transactional-email`, `process-email-queue` all build and have correct `verify_jwt` in `supabase/config.toml`.
+- Lint scripts: run `node scripts/lint-notification-coverage.mjs` and `node scripts/lint-project-surfaces.mjs`; fix anything they flag.
+- `WatermarkedImage` `useEffect` deps: `onBakedUrl` is a fresh function on every parent render → causes re-bake loops on `JourneyView`. Wrap callers in `useCallback` or drop it from the deps array intentionally with a comment.
+- Remove duplicate `loadBranding` export at the bottom of `WatermarkedImage.tsx` (already exported via `primeBrandingCache` / `invalidateBrandingCache`; the bottom `export { loadBranding }` is now dead and confusing).
+- `src/lib/share-utils.ts`: the `SHARE_BASE_URL` constant is hard-coded to `portal.snaponbraces.in`. After your workspace transfer the new owner will rebrand — extract to a single `VITE_PUBLIC_SHARE_BASE_URL` env with the current value as fallback, so the next workspace only edits `.env` instead of grep-replacing.
 
-### 4. Gap sweep — confirmed already wired (no action)
-- PIN-protected portal RPC hot-fix (`get_patient_portal`) — shipped in `20260520112026_*.sql`.
-- `case_service_attachments` table + per-row uploader in `CaseItemEditor` — shipped.
-- Tooth-chart section type in `PlanEditor` + `JourneyView` read-only render — shipped.
-- `PatientAlignersTab` Share2 button → `patient_companion_records` insert — shipped.
-- Realtime subscriptions on `PatientPortalPublic` for aligner photos, companion records, plans, plan_sections — shipped.
-- Email infra for `notify.portal.snaponbraces.in` — verified.
-
-### 5. Minor polish surfaced during the sweep
-- `WatermarkedImage` `loadBranding` cache is module-scoped — fine for one share session, but invalidate it on the admin `BrandingCard` save so previews update without a hard reload: emit a `window.dispatchEvent(new Event('branding:changed'))` after save and have `WatermarkedImage` clear `cached` on that event.
-- Plan/journey lightbox: stop using the raw `file_url` for the download anchor; route through `getAssetUrl` so a fresh signed URL is minted.
-- Add a tiny `data-watermarked` attribute on the rendered `<img>` so QA can verify visually.
+### 4. Email infra handoff note (no code change, doc only)
+- Add a `docs/handoff.md` checklist: rotate Lovable Cloud / Supabase keys, change `branding_settings.watermark_text`, replace `SHARE_BASE_URL` env, re-verify Resend domain `notify.portal.snaponbraces.in` (or its replacement) and SPF/DKIM, re-run `e2e-lifecycle-harness`.
 
 ### Out of scope
-- True DRM (impossible in a browser; documented as friction + provenance only).
-- Per-link override of branding/download (would need a column on `patient_share_tokens`).
-- Watermarking videos (canvas baking would require re-encoding).
+- Per-link override of watermark/download (would need a column on `patient_share_tokens` — flag for a future wave).
+- Watermarking video frames (requires re-encoding; documented as a known limitation).
 
 ### Files touched
-- `src/pages/JourneyView.tsx`
-- `src/pages/ReportView.tsx`
-- `src/components/WatermarkedImage.tsx` (cache invalidation)
-- `src/components/admin/BrandingCard.tsx` (dispatch event on save)
-- `supabase/functions/get-shared-report/index.ts` (bundle branding)
+- `src/components/ShareSettingsDialog.tsx` (add branding info row + admin link)
+- `src/pages/Settings.tsx` (anchor id)
+- `src/components/WatermarkedImage.tsx` (skip-bake-when-empty, remove dead export, fix deps)
+- `src/components/admin/BrandingCard.tsx` (prime cache on save)
+- `src/components/FilePreviewModal.tsx` (block save shortcut when downloads disabled)
+- `src/lib/share-utils.ts` (env-driven base URL)
+- `docs/handoff.md` (new)
 
-Approve to proceed; I'll start with the edge-function payload change so the viewers can read branding from a single source, then convert JourneyView, then ReportView.
+Approve to proceed; I'll start with the ShareSettingsDialog pointer so you can immediately see/verify the active branding state from the same place you mint the link, then work through the sweep.
