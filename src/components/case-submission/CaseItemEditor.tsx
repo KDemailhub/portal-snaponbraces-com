@@ -51,10 +51,14 @@ interface Props {
   item: CaseItemDraft;
   currency?: string;
   readOnly?: boolean;
+  /** When provided, per-service attachments are enabled and stored on case_service_attachments. */
+  caseRequestId?: string | null;
   onChange: (id: string, patch: Partial<CaseItemDraft>) => void;
   onRemove: (id: string) => void;
   onDuplicate: (id: string) => void;
 }
+
+type ServiceAtt = { id: string; file_url: string | null; file_name: string | null; file_type: string | null; storage_path: string };
 
 const ARCH_OPTIONS: { value: 'upper' | 'lower' | 'both'; label: string }[] = [
   { value: 'upper', label: 'Upper' },
