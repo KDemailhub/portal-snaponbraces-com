@@ -303,6 +303,9 @@ export default function PatientPortalPublic() {
     : (data.aligner ? [data.aligner] : []);
   const sections: CompanionSections = data.companion_sections || { messaging: true, photos: true, aligner: true, appointments: true, records: false };
   const allowDownload = data.branding?.allow_companion_download === true;
+  // Prime the watermark cache from the payload so child <WatermarkedImage />
+  // tiles render the correct text/position on first paint (no extra request).
+  if (data.branding) primeBrandingCache(data.branding as any);
   const showAligner = sections.aligner !== false;
   const showAppointments = sections.appointments !== false;
   const showPhotos = sections.photos !== false;
