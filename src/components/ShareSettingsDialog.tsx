@@ -7,15 +7,17 @@
  * Used from PatientDetail's Share menu.
  */
 import { useEffect, useState } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, ShieldAlert, ShieldCheck, KeyRound, Trash2, Save, CalendarClock } from 'lucide-react';
+import { Loader2, ShieldAlert, ShieldCheck, KeyRound, Trash2, Save, CalendarClock, Droplet, Settings as SettingsIcon } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { supabase } from '@/integrations/supabase/client';
 import { revokeShareToken, setShareTokenExpiry } from '@/lib/share-tokens';
+import { useRole } from '@/hooks/useRole';
 import { toast } from 'sonner';
 
 interface Props {
@@ -48,11 +50,13 @@ const SECTION_LABELS: Array<{ key: string; label: string; desc: string }> = [
 
 
 export default function ShareSettingsDialog({ open, onOpenChange, patientId, patientName }: Props) {
+  const { isAdmin } = useRole();
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [state, setState] = useState<State>({ revoked_at: null, expires_at: null, pin_set_at: null, allow_self_booking: false, companion_sections: DEFAULT_SECTIONS });
   const [days, setDays] = useState<string>('');
   const [pin, setPin] = useState('');
+  const [branding, setBranding] = useState<{ watermark_text: string; watermark_position: string; watermark_opacity: number; allow_companion_download: boolean; logo_url: string | null } | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -71,6 +75,11 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, pat
         });
         setLoading(false);
       });
+    supabase.from('branding_settings')
+      .select('watermark_text, watermark_position, watermark_opacity, allow_companion_download, logo_url')
+      .eq('scope', 'global')
+      .maybeSingle()
+      .then(({ data }) => setBranding(data as any));
   }, [open, patientId]);
 
   const refresh = async () => {
@@ -292,6 +301,46 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, pat
                   </div>
                 ))}
               </div>
+            </div>
+
+            {/* Branding & downloads (global, read-only here — admins can edit in Settings) */}
+            <div className="space-y-2 border rounded-md p-3 bg-muted/30">
+              <div className="flex items-center justify-between gap-2">
+                <Label className="text-xs flex items-center gap-1">
+                  <Droplet className="w-3 h-3" /> Branding & downloads
+                </Label>
+                <Badge variant="outline" className="text-[9px] uppercase">Global</Badge>
+              </div>
+              <div className="text-[11px] space-y-1 text-muted-foreground">
+                <div>
+                  Watermark:{' '}
+                  {branding?.watermark_text ? (
+                    <span className="text-foreground font-medium">
+                      "{branding.watermark_text}" · {branding.watermark_position} · {Math.round((branding.watermark_opacity ?? 0) * 100)}%
+                    </span>
+                  ) : (
+                    <span className="text-foreground font-medium">Not set</span>
+                  )}
+                </div>
+                <div>
+                  Downloads:{' '}
+                  <span className={`font-medium ${branding?.allow_companion_download ? 'text-foreground' : 'text-destructive'}`}>
+                    {branding?.allow_companion_download ? 'Allowed' : 'Blocked'}
+                  </span>
+                </div>
+              </div>
+              {isAdmin ? (
+                <Button asChild size="sm" variant="outline" className="w-full h-7 text-[11px] gap-1">
+                  <RouterLink to="/settings#branding" onClick={() => onOpenChange(false)}>
+                    <SettingsIcon className="w-3 h-3" /> Edit in Settings → Branding
+                  </RouterLink>
+                </Button>
+              ) : (
+                <p className="text-[10px] text-muted-foreground italic">Ask an admin to change these.</p>
+              )}
+              <p className="text-[10px] text-muted-foreground leading-snug">
+                Applies to all share links (companion, journey, phase, plan, report). Not per-link.
+              </p>
             </div>
           </div>
         )}
