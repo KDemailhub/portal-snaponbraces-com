@@ -185,12 +185,12 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
             {planSections.filter(s => s.section_type === 'image').map((sec, idx) => (
               <div key={idx} className="space-y-1">
                 {sec.file_url ? (
-                  <img
-                    src={sec.file_url}
-                    alt={sec.caption || 'Illustration'}
-                    className="w-full rounded-lg object-cover cursor-pointer hover:opacity-90 transition-opacity"
+                  <div
+                    className="w-full rounded-lg overflow-hidden cursor-pointer hover:opacity-90 transition-opacity"
                     onClick={() => setPreviewFile({ name: sec.caption || 'Image', url: sec.file_url!, type: 'image/jpeg', size: 0 })}
-                  />
+                  >
+                    <WatermarkedImage src={sec.file_url} alt={sec.caption || 'Illustration'} allowDownload={allowDownload} className="w-full" />
+                  </div>
                 ) : (
                   <MediaMissing />
                 )}
