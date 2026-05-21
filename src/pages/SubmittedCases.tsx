@@ -245,7 +245,13 @@ export default function SubmittedCases() {
           <div className="space-y-3">
             {filtered.map(c => (
               <Card key={c.id} className="hover:shadow-md transition-shadow">
-                <CardContent className="p-4 flex items-center justify-between">
+                <CardContent className="p-4 flex items-center gap-3">
+                  {(() => {
+                    const firstImg = (c.attachments || []).find((a: any) => (a.type || '').startsWith('image/') && a.url);
+                    return firstImg ? (
+                      <img src={(firstImg as any).url} alt="" className="w-12 h-12 rounded object-cover border shrink-0" loading="lazy" />
+                    ) : null;
+                  })()}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="font-medium text-sm">{c.patient_name}</span>
