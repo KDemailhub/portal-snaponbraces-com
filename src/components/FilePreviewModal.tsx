@@ -206,15 +206,58 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
           <div className="flex-1 flex items-center justify-center overflow-hidden p-4 relative">
             {isImage && (
               <>
-                <img
-                  src={displayUrl}
-                  alt={file.name}
-                  className="max-h-[70vh] object-contain transition-transform duration-200"
-                  style={{ transform: `scale(${zoom}) rotate(${rotation}deg)`, ...(allowDownload ? {} : { userSelect: 'none' as const, WebkitUserSelect: 'none' as const, pointerEvents: 'auto' as const }) }}
-                  onContextMenu={allowDownload ? undefined : (e) => e.preventDefault()}
-                  onDragStart={allowDownload ? undefined : (e) => e.preventDefault()}
-                  draggable={allowDownload}
-                />
+                <div
+                  className="relative inline-block transition-transform duration-200"
+                  style={{ transform: `scale(${zoom}) rotate(${rotation}deg)`, lineHeight: 0 }}
+                >
+                  <img
+                    src={displayUrl}
+                    alt={file.name}
+                    className="max-h-[70vh] object-contain block"
+                    style={{ ...(allowDownload ? {} : { userSelect: 'none' as const, WebkitUserSelect: 'none' as const }) }}
+                    onContextMenu={allowDownload ? undefined : (e) => e.preventDefault()}
+                    onDragStart={allowDownload ? undefined : (e) => e.preventDefault()}
+                    draggable={allowDownload}
+                  />
+                  {wmText && !wmTiled && (
+                    <div
+                      aria-hidden
+                      style={{
+                        ...wmPosStyle,
+                        color: `rgba(255,255,255,${wmOpacity})`,
+                        fontWeight: 600,
+                        fontSize: 'clamp(14px, 2.4vw, 22px)',
+                        fontFamily: 'system-ui, -apple-system, sans-serif',
+                        textShadow: '0 1px 2px rgba(0,0,0,0.75), 0 0 1px rgba(0,0,0,0.9)',
+                        letterSpacing: '0.02em',
+                        whiteSpace: 'nowrap',
+                        userSelect: 'none',
+                      }}
+                    >
+                      {wmText}
+                    </div>
+                  )}
+                  {wmText && wmTiled && (
+                    <div
+                      aria-hidden
+                      style={{
+                        position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden',
+                        transform: 'rotate(-20deg) scale(1.4)', transformOrigin: 'center',
+                        color: `rgba(255,255,255,${wmOpacity})`,
+                        fontWeight: 600, fontSize: 'clamp(13px, 2vw, 18px)',
+                        fontFamily: 'system-ui, -apple-system, sans-serif',
+                        textShadow: '0 1px 2px rgba(0,0,0,0.75)',
+                        display: 'flex', flexWrap: 'wrap',
+                        alignContent: 'space-around', justifyContent: 'space-around',
+                        gap: '36px 56px', padding: 16, userSelect: 'none',
+                      }}
+                    >
+                      {Array.from({ length: 36 }).map((_, i) => (
+                        <span key={i} style={{ whiteSpace: 'nowrap' }}>{wmText}</span>
+                      ))}
+                    </div>
+                  )}
+                </div>
                 {hasGallery && currentIndex > 0 && (
                   <Button variant="secondary" size="icon" className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full opacity-80 hover:opacity-100" onClick={() => navigateImage(-1)}>
                     <ChevronLeft className="h-5 w-5" />
@@ -232,6 +275,7 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
                 )}
               </>
             )}
+
 
             {isPdf && (
               <iframe src={displayUrl} className="w-full h-[70vh] border-0 rounded-lg" title={file.name} />
