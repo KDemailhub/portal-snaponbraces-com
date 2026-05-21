@@ -17,6 +17,7 @@ import FeasibilityCard from '@/components/FeasibilityCard';
 import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 import HipaaShareAdvisory from '@/components/HipaaShareAdvisory';
 import UnpublishedNotice from '@/components/UnpublishedNotice';
+import WatermarkedImage, { primeBrandingCache } from '@/components/WatermarkedImage';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 
 interface PatientInfo { patient_name: string; patient_id_label: string | null; }
