@@ -277,6 +277,7 @@ Deno.serve(async (req) => {
         plan: { plan_name: plan.plan_name, plan_date: plan.plan_date, notes: sanitizeNotes(plan.notes) },
         sections: resolvedSections,
         remarks: (remarks || []).map((r: any) => ({ remark_text: r.remark_text, created_at: r.created_at })),
+        branding,
       }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
