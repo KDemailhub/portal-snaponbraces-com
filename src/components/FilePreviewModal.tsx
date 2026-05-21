@@ -162,9 +162,11 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
                 <FileText className="h-16 w-16 text-muted-foreground" />
                 <p className="font-medium">{file.name}</p>
                 <p className="text-sm text-muted-foreground">{formatFileSize(file.size)} · {file.type}</p>
-                <Button onClick={() => window.open(displayUrl)}>
-                  <Download className="h-4 w-4 mr-2" /> Download File
-                </Button>
+                {allowDownload && (
+                  <Button onClick={() => window.open(displayUrl)}>
+                    <Download className="h-4 w-4 mr-2" /> Download File
+                  </Button>
+                )}
               </div>
             )}
           </div>
