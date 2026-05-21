@@ -342,6 +342,7 @@ export default function ReportView() {
         file={previewFile}
         isOpen={!!previewFile}
         onClose={() => setPreviewFile(null)}
+        allowDownload={allowDownload}
       />
     </div>
   );
