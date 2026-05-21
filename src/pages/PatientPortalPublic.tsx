@@ -181,6 +181,10 @@ export default function PatientPortalPublic() {
       .channel(`portal:${patientId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'appointments', filter: `patient_id=eq.${patientId}` }, () => { reloadPortal(); })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'appointment_change_requests' }, () => { reloadPortal(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'aligner_progress_photos', filter: `patient_id=eq.${patientId}` }, () => { reloadPortal(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'patient_companion_records', filter: `patient_id=eq.${patientId}` }, () => { reloadPortal(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'plans', filter: `patient_id=eq.${patientId}` }, () => { reloadPortal(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'plan_sections' }, () => { reloadPortal(); })
       .subscribe();
     return () => { supabase.removeChannel(ch); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
