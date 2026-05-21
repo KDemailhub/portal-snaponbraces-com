@@ -189,6 +189,29 @@ export default function BrandingCard() {
           <Switch checked={b.allow_companion_download} onCheckedChange={(v) => setB((p) => ({ ...p, allow_companion_download: v }))} />
         </div>
 
+        {/* Live preview — exactly what viewers see on a shared image */}
+        <div className="space-y-2 pt-2 border-t">
+          <Label className="text-xs">Live preview</Label>
+          <div className="rounded border bg-muted/30 p-3 flex justify-center">
+            <WatermarkedImage
+              src={PREVIEW_SAMPLE}
+              alt="Watermark preview"
+              allowDownload={b.allow_companion_download}
+              brandingOverride={{
+                logo_url: b.logo_url,
+                watermark_text: b.watermark_text || '',
+                watermark_opacity: b.watermark_opacity,
+                watermark_position: b.watermark_position,
+                allow_companion_download: b.allow_companion_download,
+              }}
+              className="max-w-[320px]"
+            />
+          </div>
+          <p className="text-[10px] text-muted-foreground leading-snug">
+            Updates instantly. Save to apply to all share links. Already-open viewer tabs need a refresh.
+          </p>
+        </div>
+
         <div className="flex justify-end pt-2 border-t">
           <Button size="sm" onClick={save} disabled={saving} className="gap-1">
             {saving ? <Loader2 className="w-3 h-3 animate-spin" /> : <Save className="w-3 h-3" />} Save
