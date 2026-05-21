@@ -66,11 +66,8 @@ const ARCH_OPTIONS: { value: 'upper' | 'lower' | 'both'; label: string }[] = [
   { value: 'both', label: 'Both' },
 ];
 
-const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD', readOnly, onChange, onDuplicate, onRemove }) => {
+const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD', readOnly, caseRequestId, onChange, onDuplicate, onRemove }) => {
   const spec = useMemo(() => getItemSpec(preset), [preset]);
-  // Build the visible tabs. Chart is now global (one chart per case request),
-  // so we never render a per-item Chart tab — the toolbar at the top of the
-  // items section drives tooth-parameter mapping for whichever item is active.
   const visibleTabs = useMemo(() => {
     const wanted = spec.param_tabs.filter((t) => t.toLowerCase() !== 'chart');
     if (!wanted.some((t) => t.toLowerCase() === 'attachments')) wanted.push('attachments');
@@ -83,10 +80,70 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
 
   const [openTab, setOpenTab] = useState<string>(visibleTabs[0] || 'clinical');
   const [open, setOpen] = useState(true);
+  const [atts, setAtts] = useState<ServiceAtt[]>([]);
+  const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
     if (!visibleTabs.includes(openTab)) setOpenTab(visibleTabs[0] || 'clinical');
   }, [visibleTabs, openTab]);
+
+  useEffect(() => {
+    if (!caseRequestId) { setAtts([]); return; }
+    let cancelled = false;
+    const fetchAtts = async () => {
+      const { data } = await supabase
+        .from('case_service_attachments')
+        .select('id, file_url, file_name, file_type, storage_path')
+        .eq('case_request_id', caseRequestId)
+        .eq('service_index', index)
+        .order('created_at', { ascending: true });
+      if (!cancelled) setAtts((data || []) as ServiceAtt[]);
+    };
+    fetchAtts();
+    const ch = supabase
+      .channel(`csa:${caseRequestId}:${index}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'case_service_attachments', filter: `case_request_id=eq.${caseRequestId}` }, (payload: any) => {
+        const row = payload.new || payload.old;
+        if (row && row.service_index !== index) return;
+        fetchAtts();
+      })
+      .subscribe();
+    return () => { cancelled = true; supabase.removeChannel(ch); };
+  }, [caseRequestId, index]);
+
+  const uploadServiceFiles = async (files: FileList | null) => {
+    if (!files || !caseRequestId) return;
+    setUploading(true);
+    try {
+      const { data: u } = await supabase.auth.getUser();
+      const uid = u.user?.id;
+      for (const file of Array.from(files)) {
+        const path = `${uid || 'anon'}/case-requests/${caseRequestId}/svc-${index}/${Date.now()}_${file.name}`;
+        const { error: upErr } = await supabase.storage.from('case-files').upload(path, file);
+        if (upErr) { toast.error(`Upload failed: ${file.name}`); continue; }
+        const { data: urlData } = supabase.storage.from('case-files').getPublicUrl(path);
+        const { error: insErr } = await supabase.from('case_service_attachments').insert({
+          case_request_id: caseRequestId,
+          service_index: index,
+          storage_path: path,
+          file_url: urlData.publicUrl,
+          file_name: file.name,
+          file_type: file.type,
+          uploaded_by: uid,
+        });
+        if (insErr) toast.error(`Save failed: ${file.name}`);
+      }
+      toast.success('Attached to service');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const removeAttachment = async (a: ServiceAtt) => {
+    await supabase.storage.from('case-files').remove([a.storage_path]).catch(() => {});
+    await supabase.from('case_service_attachments').delete().eq('id', a.id);
+    setAtts(prev => prev.filter(x => x.id !== a.id));
+  };
 
   // Auto-derive qty when arch / tooth selection / spec changes.
   // When `units_follow_teeth=true`, qty mirrors the per-item tooth tag count
