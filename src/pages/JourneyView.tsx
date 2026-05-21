@@ -404,6 +404,7 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
         file={previewFile}
         isOpen={!!previewFile}
         onClose={() => setPreviewFile(null)}
+        allowDownload={allowDownload}
       />
     </div>
   );
