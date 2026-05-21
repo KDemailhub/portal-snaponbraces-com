@@ -108,7 +108,10 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
                   src={displayUrl}
                   alt={file.name}
                   className="max-h-[70vh] object-contain transition-transform duration-200"
-                  style={{ transform: `scale(${zoom}) rotate(${rotation}deg)` }}
+                  style={{ transform: `scale(${zoom}) rotate(${rotation}deg)`, ...(allowDownload ? {} : { userSelect: 'none' as const, WebkitUserSelect: 'none' as const, pointerEvents: 'auto' as const }) }}
+                  onContextMenu={allowDownload ? undefined : (e) => e.preventDefault()}
+                  onDragStart={allowDownload ? undefined : (e) => e.preventDefault()}
+                  draggable={allowDownload}
                 />
                 {hasGallery && currentIndex > 0 && (
                   <Button variant="secondary" size="icon" className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full opacity-80 hover:opacity-100" onClick={() => navigateImage(-1)}>
