@@ -72,6 +72,12 @@ Track B (Standardize):
 - ✅ Wired into Sidebar under Admin section (after System Health). No new dependencies; uses existing PageHeader/Card/Skeleton/EmptyState primitives + lucide icons + `formatProjectDate`.
 ---
 
+## Wave 6.4 — Network toolbar (STATUS)
+
+- ✅ Added sticky toolbar to `RelationshipNetwork`: live search (matches label/sub/group, dims non-matches, highlights matches with primary stroke + enlarged radius), show/hide names toggle (labels still appear on hover/match), and one-click SVG export of the current graph.
+- ✅ No new deps; uses existing Input/Button + lucide icons. Search is purely client-side over already-RBAC-filtered nodes — no extra queries.
+---
+
 ## Original brief (kept for reference)
 
 Two parallel tracks: seed 3-4 dummy entries across every major entity for end-to-end testing, then execute Wave 2 (page-level consistency).

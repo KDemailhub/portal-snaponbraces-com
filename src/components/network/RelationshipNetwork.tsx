@@ -18,6 +18,9 @@ import { ENTITY_ICONS } from '@/components/RelationalChip';
 import { Building2, Stethoscope, UserCircle2, Layers, Factory, Receipt, FileText, ClipboardList, Workflow, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { usePermissions } from '@/hooks/usePermissions';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Search, Eye, EyeOff, X, Download } from 'lucide-react';
 
 type GroupKey = 'organisation' | 'people' | 'clinical' | 'production' | 'commercial';
 
@@ -61,7 +64,23 @@ export default function RelationshipNetwork({ patientId }: Props) {
   const [center, setCenter] = useState<{ id: string; label: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [hovered, setHovered] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [showLabels, setShowLabels] = useState(true);
   const wrapRef = useRef<HTMLDivElement | null>(null);
+  const svgRef = useRef<SVGSVGElement | null>(null);
+
+  const downloadSvg = () => {
+    if (!svgRef.current) return;
+    const clone = svgRef.current.cloneNode(true) as SVGSVGElement;
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    const blob = new Blob([new XMLSerializer().serializeToString(clone)], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `network-${center?.label ?? 'project'}.svg`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -217,10 +236,42 @@ export default function RelationshipNetwork({ patientId }: Props) {
 
   const CENTER_KEY = 'patient:' + center.id;
   const centerPos = layout.positions.get(CENTER_KEY)!;
+  const q = search.trim().toLowerCase();
+  const matches = (n: GraphNode) => !q || n.label.toLowerCase().includes(q) || (n.sub?.toLowerCase().includes(q) ?? false) || n.group.includes(q);
+  const matchedKeys = new Set(q ? nodes.filter(matches).map(n => n.key) : []);
 
   return (
     <div ref={wrapRef} className="relative w-full overflow-auto rounded-lg border bg-card/40">
-      <svg viewBox={`0 0 ${layout.W} ${layout.H}`} className="w-full h-auto max-h-[78vh]">
+      {/* Toolbar */}
+      <div className="flex items-center gap-2 p-2 border-b bg-background/70 sticky top-0 z-10">
+        <div className="relative flex-1 max-w-sm">
+          <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search nodes…"
+            className="h-8 pl-7 pr-7 text-xs"
+          />
+          {search && (
+            <button onClick={() => setSearch('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground" aria-label="Clear">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+        {q && (
+          <span className="text-xs text-muted-foreground">{matchedKeys.size} match{matchedKeys.size === 1 ? '' : 'es'}</span>
+        )}
+        <Button variant="outline" size="sm" className="h-8 ml-auto gap-1.5" onClick={() => setShowLabels(v => !v)}>
+          {showLabels ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+          <span className="text-xs">{showLabels ? 'Hide names' : 'Show names'}</span>
+        </Button>
+        <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={downloadSvg}>
+          <Download className="h-3.5 w-3.5" />
+          <span className="text-xs">SVG</span>
+        </Button>
+      </div>
+
+      <svg ref={svgRef} viewBox={`0 0 ${layout.W} ${layout.H}`} className="w-full h-auto max-h-[78vh]">
         {/* Ring guides */}
         {([130, 200, 260, 285, 305]).map((r) => (
           <circle key={r} cx={layout.cx} cy={layout.cy} r={r} fill="none" stroke="hsl(var(--border))" strokeDasharray="2 4" strokeWidth={0.5} opacity={0.6} />
@@ -257,24 +308,30 @@ export default function RelationshipNetwork({ patientId }: Props) {
           const meta = GROUP_META[node.group];
           const Icon = node.icon ?? (node.entityType ? ENTITY_ICONS[node.entityType] : Layers);
           const isHover = hovered === node.key;
+          const dim = (hovered && !isHover) || (q && !matchedKeys.has(node.key));
+          const highlight = q && matchedKeys.has(node.key);
           return (
             <g key={node.key}
                transform={`translate(${pos.x}, ${pos.y})`}
-               className={cn('cursor-pointer transition-opacity', hovered && !isHover && 'opacity-40')}
+               className={cn('cursor-pointer transition-opacity', dim && 'opacity-25')}
                onPointerEnter={() => setHovered(node.key)}
                onPointerLeave={() => setHovered(null)}
                onClick={() => { if (node.entityType && node.entityId) openPreview(node.entityType, node.entityId); }}>
-              <circle r={isHover ? 22 : 18} fill="hsl(var(--card))" stroke={meta.color} strokeWidth={isHover ? 2.5 : 1.5} />
+              <circle r={isHover || highlight ? 22 : 18} fill="hsl(var(--card))" stroke={highlight ? 'hsl(var(--primary))' : meta.color} strokeWidth={isHover || highlight ? 2.5 : 1.5} />
               <foreignObject x={-9} y={-9} width={18} height={18} style={{ pointerEvents: 'none' }}>
                 <Icon className="h-4 w-4" style={{ color: meta.color }} />
               </foreignObject>
-              <text textAnchor="middle" y={36} className="fill-foreground text-[9.5px] font-medium" style={{ pointerEvents: 'none' }}>
-                {node.label.length > 18 ? node.label.slice(0, 17) + '…' : node.label}
-              </text>
-              {node.sub && (
-                <text textAnchor="middle" y={47} className="fill-muted-foreground text-[8px]" style={{ pointerEvents: 'none' }}>
-                  {node.sub.length > 22 ? node.sub.slice(0, 21) + '…' : node.sub}
-                </text>
+              {(showLabels || isHover || highlight) && (
+                <>
+                  <text textAnchor="middle" y={36} className="fill-foreground text-[9.5px] font-medium" style={{ pointerEvents: 'none' }}>
+                    {node.label.length > 18 ? node.label.slice(0, 17) + '…' : node.label}
+                  </text>
+                  {node.sub && (
+                    <text textAnchor="middle" y={47} className="fill-muted-foreground text-[8px]" style={{ pointerEvents: 'none' }}>
+                      {node.sub.length > 22 ? node.sub.slice(0, 21) + '…' : node.sub}
+                    </text>
+                  )}
+                </>
               )}
             </g>
           );
