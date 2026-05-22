@@ -56,6 +56,13 @@ Track B (Standardize):
 3. **Module-level UI gating (NEW)** — `RelationshipNetwork` consults `usePermissions().can()` before issuing each branch's query: clinical branch needs `clinical.view`; production branch needs `production|design|dispatch.view`; invoices need `invoicing|finance.view`; journeys need `crm|clinical.view`. Skipped branches resolve to empty arrays so the user never sees nodes they have no module access to (e.g. a lab tech without invoicing.view won't see invoice bubbles even when the row is technically RLS-readable).
 ---
 
+## Wave 6.2 — Case Pulse + Inquiry Funnel (STATUS)
+
+- ✅ `CasePulse` (`src/components/pulse/CasePulse.tsx`) — compact 6-tile health strip rendered at the top of PatientDetail → Workbench tab: Open tasks, Current phase, Open production jobs, Outstanding balance (sum of `invoices.balance_due` excl. void/cancelled), Next appointment, Last activity (`domain_events`). 6 parallel queries; each branch RBAC-gated via `usePermissions().can()` (clinical/production/invoicing/appointments) and short-circuits to a no-op promise when the viewer lacks the grant. RLS still authoritative on whatever does query.
+- ✅ `InquiryFunnel` (`src/components/crm/InquiryFunnel.tsx`) — horizontal funnel of `case_requests.status` collapsed into 4 stages (draft → submitted → in_review → converted) with counts + per-stage conversion %. Wired into CRMHub above the entity list. Hidden entirely for viewers without `crm.view`; rows further filtered by existing case_requests RLS (staff see all, others see own).
+- Both components use no extra dependencies (pure Tailwind/HSL tokens, Skeleton loaders, lucide icons).
+---
+
 ## Original brief (kept for reference)
 
 Two parallel tracks: seed 3-4 dummy entries across every major entity for end-to-end testing, then execute Wave 2 (page-level consistency).
