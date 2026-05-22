@@ -284,10 +284,30 @@ export default function Sidebar({ onClose }: SidebarProps) {
               </div>
             ) : (
               <>
-            {/* Core Links */}
-            {coreLinks.filter(l => l.show).map(renderNavLink)}
+            {/* HOME group — always rendered, no section label */}
+            {homeLinks.filter(l => l.show).map(renderNavLink)}
 
-            {/* Clinical Links */}
+            {/* PROJECTS */}
+            {projectsLinks.filter(l => l.show).length > 0 && (
+              <div className="pt-2 mt-2 border-t">
+                <span className="text-[10px] font-semibold uppercase tracking-wider px-2 text-muted-foreground">Projects</span>
+                <div className="mt-1 space-y-0.5">
+                  {projectsLinks.filter(l => l.show).map(renderNavLink)}
+                </div>
+              </div>
+            )}
+
+            {/* SCHEDULE */}
+            {scheduleLinks.filter(l => l.show).length > 0 && (
+              <div className="pt-2 mt-2 border-t">
+                <span className="text-[10px] font-semibold uppercase tracking-wider px-2 text-muted-foreground">Schedule</span>
+                <div className="mt-1 space-y-0.5">
+                  {scheduleLinks.filter(l => l.show).map(renderNavLink)}
+                </div>
+              </div>
+            )}
+
+            {/* CLINICAL */}
             {clinicalLinks.filter(l => l.show).length > 0 && (
               <div className="pt-2 mt-2 border-t" style={{ borderColor: 'hsl(var(--mod-clinical) / 0.25)' }}>
                 <span className="text-[10px] font-semibold uppercase tracking-wider px-2" style={{ color: 'hsl(var(--mod-clinical))' }}>Clinical</span>
@@ -297,12 +317,22 @@ export default function Sidebar({ onClose }: SidebarProps) {
               </div>
             )}
 
-            {/* Production Links */}
-            {productionLinks.filter(l => l.show).length > 0 && (
+            {/* OPERATIONS */}
+            {operationsLinks.filter(l => l.show).length > 0 && (
               <div className="pt-2 mt-2 border-t" style={{ borderColor: 'hsl(var(--mod-production) / 0.25)' }}>
-                <span className="text-[10px] font-semibold uppercase tracking-wider px-2" style={{ color: 'hsl(var(--mod-production))' }}>Production</span>
+                <span className="text-[10px] font-semibold uppercase tracking-wider px-2" style={{ color: 'hsl(var(--mod-production))' }}>Operations</span>
                 <div className="mt-1 space-y-0.5">
-                  {productionLinks.filter(l => l.show).map(renderNavLink)}
+                  {operationsLinks.filter(l => l.show).map(renderNavLink)}
+                </div>
+              </div>
+            )}
+
+            {/* PEOPLE */}
+            {peopleLinks.filter(l => l.show).length > 0 && (
+              <div className="pt-2 mt-2 border-t">
+                <span className="text-[10px] font-semibold uppercase tracking-wider px-2 text-muted-foreground">People</span>
+                <div className="mt-1 space-y-0.5">
+                  {peopleLinks.filter(l => l.show).map(renderNavLink)}
                 </div>
               </div>
             )}
