@@ -811,6 +811,9 @@ export default function PatientDetail() {
             <Button variant="outline" size="sm" onClick={() => navigate(`/case/${id}`)} title="Open in CaseGraph workspace">
               <Activity className="w-3 h-3 mr-1" /> CaseGraph
             </Button>
+            <Button variant="outline" size="sm" onClick={() => navigate(`/network/${id}`)} title="Open relationship network">
+              <NetworkIcon className="w-3 h-3 mr-1" /> Network
+            </Button>
             {patient?.share_token && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
