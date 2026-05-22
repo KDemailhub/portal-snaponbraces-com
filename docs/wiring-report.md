@@ -17,21 +17,11 @@ Date: 2026-05-22
 - `PageHeader`, `EmptyState`, `ConfirmDialog`, `ListSkeleton` shipped and adopted across all list pages.
 - Zero `window.confirm()` calls remain in `src/`.
 
-## ⚠ Known debt — surface mutation refactor
-
-`node scripts/lint-project-surfaces.mjs` still fails for two surfaces:
-
-| Surface          | File                          | Direct mutations |
-|------------------|-------------------------------|-----------------:|
-| `patient-detail` | `src/pages/PatientDetail.tsx` |               20 |
-| `plan-editor`    | `src/pages/PlanEditor.tsx`    |                9 |
-
-These pages call `supabase.from(...).update/insert/delete()` inline instead of routing through `src/services/*.ts`. Side effect: writes here do **not** trigger the centralised audit log / entity_links / realtime invalidation paths.
-
-Suggested cleanup (deferred — non-trivial, ~1 day):
-1. Extract `PatientDetail` writes into `src/services/clinical.ts` (notes, findings) and `src/services/billing.ts` (already exists — wire its update paths).
-2. Extract `PlanEditor` writes into a new `src/services/treatment-plans.ts` module.
-3. Each service method should: perform the write → emit audit row → enqueue notification → invalidate React Query keys via `query-keys.ts`.
+### Surface mutation refactor
+- `src/services/patients.ts` — 19 wrappers covering patients, phases, plans, plan remarks, communications, assets, tasks, appointments.
+- `src/services/treatment-plans.ts` — 9 wrappers covering treatment_plans, plan_sections, presets, plan assets.
+- All 29 inline mutations in `PatientDetail.tsx` + `PlanEditor.tsx` swapped to service calls; `lint-project-surfaces.mjs` ✔ across all 9 declared surfaces.
+- Wrappers are pass-through today — downstream waves can layer audit/notification/invalidation side effects here without touching pages.
 
 ## Demo data sanity
 
