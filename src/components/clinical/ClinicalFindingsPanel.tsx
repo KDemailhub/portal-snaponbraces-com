@@ -201,6 +201,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
   const ContentWrapper = embedded ? 'div' : CardContent;
 
   return (
+    <>
     <Wrapper className={embedded ? 'p-3 space-y-3' : ''}>
       {!embedded && (
         <CardHeader className="pb-3">
