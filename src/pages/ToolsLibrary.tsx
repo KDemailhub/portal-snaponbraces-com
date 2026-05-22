@@ -1,3 +1,4 @@
+import PageHeader from '@/components/layout/PageHeader';
 /**
  * Tools Library — admin upload form, list, edit, and access management.
  * Files go into private `tools` storage bucket; metadata in public.tools.

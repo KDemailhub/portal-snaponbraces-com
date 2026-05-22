@@ -1,3 +1,4 @@
+import PageHeader from '@/components/layout/PageHeader';
 /**
  * /analytics — Holistic analytics dashboard.
  *
