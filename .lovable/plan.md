@@ -17,7 +17,7 @@ Track B (Standardize):
 ### Still deferred
 - Wiring audit / `docs/wiring-report.md`
 - Notification coverage gaps
-- Organic PageHeader adoption (done: Inventory, AppointmentCalendar, Analytics, Settings, ToolsLibrary, Notifications, ConsentForms; pending: CRMHub, Inbox, GlobalKanban, GlobalAssets, SubmittedCases)
+- Organic PageHeader adoption — DONE across all applicable list pages (Inventory, AppointmentCalendar, Analytics, Settings, ToolsLibrary, Notifications, ConsentForms, CRMHub, GlobalKanban, GlobalAssets, SubmittedCases). Inbox intentionally skipped — sticky tab-header is a different UX pattern.
 - ConfirmDialog adoption across destructive actions
 
 ---
