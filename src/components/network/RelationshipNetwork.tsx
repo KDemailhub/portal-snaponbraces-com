@@ -65,7 +65,7 @@ export default function RelationshipNetwork({ patientId }: Props) {
           .select('id, plan_name, status, phases!inner(id, phase_name, patient_id)')
           .eq('phases.patient_id', patientId).eq('is_deleted', false).limit(40),
         supabase.from('clinical_findings')
-          .select('id, finding_type, severity').eq('patient_id', patientId).eq('is_deleted', false).limit(40),
+          .select('id, finding_description, severity').eq('patient_id', patientId).eq('is_deleted', false).limit(40),
         supabase.from('production_jobs')
           .select('id, job_type, display_id, current_stage, status').eq('patient_id', patientId).eq('is_deleted', false).limit(40),
         supabase.from('invoices')
@@ -73,7 +73,7 @@ export default function RelationshipNetwork({ patientId }: Props) {
         supabase.from('journeys')
           .select('id, kind, status, owner_user_id').eq('patient_id', patientId).limit(20),
         supabase.from('device_lots')
-          .select('id, lot_number, status, patient_id').eq('patient_id', patientId).limit(20),
+          .select('id, device_type, device_subtype, status, patient_id').eq('patient_id', patientId).limit(20),
         supabase.from('entity_links')
           .select('from_kind, from_id, to_kind, to_id, rel_type')
           .or(`and(from_kind.eq.patient,from_id.eq.${patientId}),and(to_kind.eq.patient,to_id.eq.${patientId})`).limit(60),
@@ -114,18 +114,20 @@ export default function RelationshipNetwork({ patientId }: Props) {
       }
       const userIds = [patient.primary_user_id, patient.secondary_user_id].filter(Boolean) as string[];
       if (userIds.length) {
-        const { data: profs } = await supabase.from('profiles').select('id, full_name, email').in('id', userIds);
-        (profs ?? []).forEach((u) => {
-          const k = `user:${u.id}`;
-          add({ key: k, group: 'people', label: u.full_name || u.email || 'Team member', sub: u.id === patient.primary_user_id ? 'Primary owner' : 'Team', icon: UserCircle2 });
+        const profRes: { data: { user_id: string; display_name: string | null; email: string | null }[] | null } =
+          await supabase.from('profiles').select('user_id, display_name, email').in('user_id', userIds);
+        (profRes.data ?? []).forEach((u) => {
+          const k = `user:${u.user_id}`;
+          add({ key: k, group: 'people', label: u.display_name || u.email || 'Team member', sub: u.user_id === patient.primary_user_id ? 'Primary owner' : 'Team', icon: UserCircle2 });
           e.push({ from: CENTER, to: k });
         });
       }
 
       // Clinical
-      (findings.data ?? []).forEach((f) => {
+      (findings.data ?? []).forEach((f: { id: string; finding_description: string | null; severity: string | null }) => {
         const k = `finding:${f.id}`;
-        add({ key: k, group: 'clinical', label: f.finding_type || 'Finding', sub: f.severity || undefined, entityType: 'finding', entityId: f.id });
+        const label = (f.finding_description ?? 'Finding').slice(0, 40);
+        add({ key: k, group: 'clinical', label, sub: f.severity || undefined, entityType: 'finding', entityId: f.id });
         e.push({ from: CENTER, to: k });
       });
       (plans.data ?? []).forEach((pl) => {
@@ -140,9 +142,10 @@ export default function RelationshipNetwork({ patientId }: Props) {
         add({ key: k, group: 'production', label: j.display_id || j.job_type || 'Job', sub: j.current_stage || j.status || undefined, entityType: 'production_job', entityId: j.id, icon: Factory });
         e.push({ from: CENTER, to: k });
       });
-      (lots.data ?? []).forEach((l) => {
+      (lots.data ?? []).forEach((l: { id: string; device_type: string | null; device_subtype: string | null; status: string | null }) => {
         const k = `lot:${l.id}`;
-        add({ key: k, group: 'production', label: l.lot_number || 'Lot', sub: l.status || undefined, icon: Layers });
+        const label = [l.device_type, l.device_subtype].filter(Boolean).join(' · ') || 'Device lot';
+        add({ key: k, group: 'production', label, sub: l.status || undefined, icon: Layers });
         e.push({ from: CENTER, to: k });
       });
 
