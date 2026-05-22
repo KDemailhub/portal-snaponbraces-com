@@ -228,7 +228,7 @@ const checks: Check[] = [
         .limit(200);
       if (!plans || plans.length === 0) return { count: 0, samples: [] };
       const ids = plans.map((p: any) => p.id);
-      const { data: phaseRows } = await supabase
+      const { data: phaseRows } = await (supabase as any)
         .from('phases')
         .select('treatment_plan_id')
         .in('treatment_plan_id', ids);
