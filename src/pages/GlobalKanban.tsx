@@ -6,7 +6,7 @@ import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useRole } from '@/hooks/useRole';
 import { useUserScope } from '@/hooks/useUserScope';
 import { supabase } from '@/integrations/supabase/client';
-import Header from '@/components/Header';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -352,12 +352,18 @@ export default function GlobalKanban() {
 
   return (
     <div className="min-h-screen bg-background">
-      <Header title="Kanban Board" />
       <main className="p-4">
-        <div className="flex items-center gap-2 mb-3 flex-wrap">
-          <LedgerBoardToggle active="board" />
-          <KanbanHelpPopover />
-        </div>
+        <PageHeader
+          title="Kanban Board"
+          description="Visual workflow for plans, case queue, and aligners."
+          breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Operations' }, { label: 'Kanban Board' }]}
+          actions={
+            <>
+              <LedgerBoardToggle active="board" />
+              <KanbanHelpPopover />
+            </>
+          }
+        />
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-4">
           <Tabs value={activeView} onValueChange={setActiveView} className="w-auto">
             <TabsList className="flex-wrap h-auto">

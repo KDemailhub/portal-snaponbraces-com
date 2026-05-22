@@ -10,7 +10,7 @@ import { useUserScope } from '@/hooks/useUserScope';
 import { supabase } from '@/integrations/supabase/client';
 import { useRelationalNav } from '@/hooks/useRelationalNav';
 import { RelationalChip } from '@/components/RelationalChip';
-import Header from '@/components/Header';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -198,8 +198,12 @@ export default function SubmittedCases() {
 
   return (
     <div className="min-h-screen bg-background">
-      <Header title="Submitted Cases" />
       <main className="container mx-auto px-4 py-6">
+        <PageHeader
+          title="Submitted Cases"
+          description="Review and manage incoming case requests."
+          breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Operations' }, { label: 'Submitted Cases' }]}
+        />
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-6">
           <div className="relative flex-1 max-w-sm">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
