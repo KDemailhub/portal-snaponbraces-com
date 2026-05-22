@@ -91,7 +91,7 @@ export default function ToolsLibrary() {
   const doArchive = async () => {
     if (!archiveTarget) return;
     const { error } = await supabase.from('tools').update({ is_deleted: true, is_active: false }).eq('id', archiveTarget.id);
-    if (error) return toast.error(error.message);
+    if (error) { toast.error(error.message); return; }
     await logAction({
       action: 'tool.archive', target_type: 'tool', target_id: archiveTarget.id, target_name: archiveTarget.title,
       user_id: (await supabase.auth.getUser()).data.user?.id || '', user_name: 'admin',
