@@ -27,12 +27,15 @@ const EMAIL_TEMPLATE_MAP: Record<string, string> = {
   'treatment_plan.completed': 'treatment-plan-status',
   // Billing
   invoice_created: 'invoice-created',
+  'invoice.created': 'invoice-created',
   invoice_sent: 'invoice-created',
   'invoice.paid': 'payment-recorded',
   payment_recorded: 'payment-recorded',
+  payment_received: 'payment-recorded',
   // Messaging / annotations
   new_remark: 'new-remark',
   new_message: 'new-message',
+  mention: 'new-message',
   // Account
   welcome_user: 'welcome-user',
   password_reset: 'event-update',
@@ -44,6 +47,7 @@ const EMAIL_TEMPLATE_MAP: Record<string, string> = {
   appointment_cancelled: 'appointment-cancelled',
   appointment_created: 'appointment-requested',
   'appointment.rescheduled': 'appointment-rescheduled',
+  appointment_rescheduled: 'appointment-rescheduled',
   'appointment.checked_in': 'event-update',
   'appointment.completed': 'event-update',
   'appointment.no_show': 'event-update',
@@ -54,6 +58,11 @@ const EMAIL_TEMPLATE_MAP: Record<string, string> = {
   aligner_change_backtracked: 'aligner-change-backtracked',
   aligner_change_fasttracked: 'aligner-change-fasttracked',
   'aligner.change_overdue': 'event-update',
+  aligner_team_update: 'event-update',
+  // Treatment plan lifecycle
+  plan_finalized: 'plan-approved',
+  // System / ops
+  critical_event: 'event-update',
   // Clinical
   progress_photo_uploaded: 'progress-photo-uploaded',
   capture_attached: 'event-update',
