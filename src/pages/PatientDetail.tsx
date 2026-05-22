@@ -62,8 +62,8 @@ import {
   Edit, Trash2, Copy, Share2, Save, FileText, MessageSquare, Users,
   CreditCard, DollarSign, History, ImageIcon, Download, ExternalLink, Clock,
   Briefcase, Receipt, Paperclip, CalendarDays, CheckCircle, XCircle, Factory,
-  HeartPulse, Stethoscope, ClipboardList, Syringe, Activity, ChevronDown, Calendar } from
-'lucide-react';
+  HeartPulse, Stethoscope, ClipboardList, Syringe, Activity, ChevronDown, Calendar, Network as NetworkIcon } from
+  'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import ShareSettingsDialog from '@/components/ShareSettingsDialog';
 import ShareBookingLinkDialog from '@/components/booking/ShareBookingLinkDialog';
