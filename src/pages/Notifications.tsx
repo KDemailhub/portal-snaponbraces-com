@@ -1,3 +1,4 @@
+import PageHeader from '@/components/layout/PageHeader';
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
@@ -98,13 +99,11 @@ export default function Notifications() {
     <div className="min-h-screen bg-background">
       <Header title="Notifications" leftActions={<BackButton fallback="/" />} />
       <main className="container mx-auto px-4 py-6 max-w-2xl">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold">Notification Center</h1>
-            {unreadCount > 0 && <Badge variant="destructive" className="text-[10px]">{unreadCount}</Badge>}
-          </div>
-          <Button variant="outline" size="sm" onClick={markAllRead} className="text-xs">Mark all read</Button>
-        </div>
+        <PageHeader
+          title="Notification Center"
+          description={unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'}
+          actions={<Button variant="outline" size="sm" onClick={markAllRead} className="text-xs">Mark all read</Button>}
+        />
 
         <Tabs value={tab} onValueChange={setTab} className="mb-4">
           <TabsList className="grid grid-cols-5 h-8">

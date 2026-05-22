@@ -1,3 +1,4 @@
+import PageHeader from '@/components/layout/PageHeader';
 /**
  * Tools Library — admin upload form, list, edit, and access management.
  * Files go into private `tools` storage bucket; metadata in public.tools.
@@ -105,16 +106,12 @@ export default function ToolsLibrary() {
 
   return (
     <div className="container mx-auto p-4 md:p-6 max-w-6xl space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" size="icon" onClick={() => navigate('/settings')}><ArrowLeft className="w-4 h-4" /></Button>
-          <div>
-            <h1 className="text-2xl font-bold flex items-center gap-2"><Wrench className="w-6 h-6 text-primary" />Tools Library</h1>
-            <p className="text-sm text-muted-foreground">Documents, images & sandboxed mini-apps you assign to specific roles or users.</p>
-          </div>
-        </div>
-        <Button onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Add Tool</Button>
-      </div>
+      <PageHeader
+        breadcrumbs={[{ label: 'Home', to: '/home' }, { label: 'Admin', to: '/settings' }, { label: 'Tools Library' }]}
+        title="Tools Library"
+        description="Documents, images & sandboxed mini-apps you assign to specific roles or users."
+        actions={<Button onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Add Tool</Button>}
+      />
 
       {isLoading ? (
         <div className="text-sm text-muted-foreground">Loading…</div>

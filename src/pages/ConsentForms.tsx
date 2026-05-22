@@ -1,3 +1,4 @@
+import PageHeader from '@/components/layout/PageHeader';
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -180,15 +181,14 @@ export default function ConsentForms() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold">Consent Form Templates</h1>
-          <p className="text-sm text-muted-foreground">Manage printable consent forms with auto-fill placeholders</p>
-        </div>
-        {canManageTemplates && (
+      <PageHeader
+        breadcrumbs={[{ label: 'Home', to: '/home' }, { label: 'Clinical' }, { label: 'Consent Templates' }]}
+        title="Consent Form Templates"
+        description="Manage printable consent forms with auto-fill placeholders"
+        actions={canManageTemplates && (
           <Button size="sm" onClick={openNew} className="gap-1"><Plus className="w-3 h-3" /> New Template</Button>
         )}
-      </div>
+      />
 
       <div className="relative">
         <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
