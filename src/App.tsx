@@ -79,6 +79,7 @@ const ProcedureExecution = lazy(() => import("./pages/ProcedureExecution"));
 const KioskCheckIn = lazy(() => import("./pages/KioskCheckIn"));
 const CaseGraph = lazy(() => import("./pages/CaseGraph"));
 const GraphIndex = lazy(() => import("./pages/GraphIndex"));
+const CaseNetwork = lazy(() => import("./pages/CaseNetwork"));
 // CommandCenter, DoctorDashboard, ClientDashboard, UserDashboard
 // are no longer routed from App.tsx — RoleHome (/home) lazy-loads the right
 // one per role. Dashboard stays routed at /dashboard because it is the canonical
@@ -434,6 +435,8 @@ const App = () => (
                       {/* Relational graph — hub destination */}
                       <Route path="graph" element={<ProtectedRoute><GraphIndex /></ProtectedRoute>} />
                       <Route path="graph/:patientId" element={<ProtectedRoute><CaseGraph /></ProtectedRoute>} />
+                      <Route path="network" element={<ProtectedRoute><GraphIndex /></ProtectedRoute>} />
+                      <Route path="network/:patientId" element={<ProtectedRoute><CaseNetwork /></ProtectedRoute>} />
                       {/* Projects grid/list workspace */}
                       <Route path="dashboard" element={
                         <ProtectedRoute allowedRoles={['admin', 'coordinator', 'doctor', 'customer_agent', 'sales', 'receptionist', 'accounts', 'lab', 'clinic', 'user']}>
