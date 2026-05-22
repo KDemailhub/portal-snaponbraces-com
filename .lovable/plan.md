@@ -17,7 +17,7 @@ Track B (Standardize):
 ### Still deferred
 - Wiring audit / `docs/wiring-report.md`
 - Notification coverage gaps
-- Organic PageHeader / ConfirmDialog adoption across remaining ~15 list pages
+- Organic PageHeader / ConfirmDialog adoption across remaining list pages (done so far: Inventory, AppointmentCalendar; pending: CRMHub, Inbox, GlobalKanban, GlobalAssets, Analytics, Settings, ToolsLibrary, Notifications)
 
 ---
 

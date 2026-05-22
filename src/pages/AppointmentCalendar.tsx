@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import PageHeader from '@/components/layout/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -391,13 +392,12 @@ export default function AppointmentCalendar() {
 
   return (
     <div className="space-y-4">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold">Appointments</h1>
-          <p className="text-sm text-muted-foreground">{format(currentDate, 'MMMM yyyy')}</p>
-        </div>
-        <div className="flex items-center gap-2">
+      <PageHeader
+        breadcrumbs={[{ label: 'Home', to: '/home' }, { label: 'Schedule' }, { label: 'Appointments' }]}
+        title="Appointments"
+        description={format(currentDate, 'MMMM yyyy')}
+        actions={
+          <>
           <div className="relative">
             <Search className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
             <Input className="pl-8 h-8 w-48 text-xs" placeholder="Search patients..." value={search} onChange={e => setSearch(e.target.value)} />
@@ -440,8 +440,9 @@ export default function AppointmentCalendar() {
               <Plus className="w-3 h-3" /> New
             </Button>
           )}
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* Pending booking requests (RLS auto-filters to provider/coordinator/admin) */}
       <BookingRequestsPanel onChange={loadData} />
