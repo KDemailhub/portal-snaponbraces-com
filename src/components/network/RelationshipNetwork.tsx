@@ -20,7 +20,7 @@ import { cn } from '@/lib/utils';
 import { usePermissions } from '@/hooks/usePermissions';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Search, Eye, EyeOff, X } from 'lucide-react';
+import { Search, Eye, EyeOff, X, Download } from 'lucide-react';
 
 type GroupKey = 'organisation' | 'people' | 'clinical' | 'production' | 'commercial';
 
@@ -67,6 +67,20 @@ export default function RelationshipNetwork({ patientId }: Props) {
   const [search, setSearch] = useState('');
   const [showLabels, setShowLabels] = useState(true);
   const wrapRef = useRef<HTMLDivElement | null>(null);
+  const svgRef = useRef<SVGSVGElement | null>(null);
+
+  const downloadSvg = () => {
+    if (!svgRef.current) return;
+    const clone = svgRef.current.cloneNode(true) as SVGSVGElement;
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    const blob = new Blob([new XMLSerializer().serializeToString(clone)], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `network-${center?.label ?? 'project'}.svg`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -251,9 +265,13 @@ export default function RelationshipNetwork({ patientId }: Props) {
           {showLabels ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
           <span className="text-xs">{showLabels ? 'Hide names' : 'Show names'}</span>
         </Button>
+        <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={downloadSvg}>
+          <Download className="h-3.5 w-3.5" />
+          <span className="text-xs">SVG</span>
+        </Button>
       </div>
 
-      <svg viewBox={`0 0 ${layout.W} ${layout.H}`} className="w-full h-auto max-h-[78vh]">
+      <svg ref={svgRef} viewBox={`0 0 ${layout.W} ${layout.H}`} className="w-full h-auto max-h-[78vh]">
         {/* Ring guides */}
         {([130, 200, 260, 285, 305]).map((r) => (
           <circle key={r} cx={layout.cx} cy={layout.cy} r={r} fill="none" stroke="hsl(var(--border))" strokeDasharray="2 4" strokeWidth={0.5} opacity={0.6} />
