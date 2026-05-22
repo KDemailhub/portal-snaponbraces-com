@@ -890,16 +890,6 @@ export default function PatientDetail() {
                   <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Workbench</span>
                 </TabsTrigger>
               )}
-              {(isAdmin || isDoctor) && (
-                <TabsTrigger value="medical" aria-label="Medical" title="Medical" className="gap-1.5 text-xs sm:text-sm">
-                  <HeartPulse className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Medical</span>
-                </TabsTrigger>
-              )}
-              {(isAdmin || isDoctor) && (
-                <TabsTrigger value="dental" aria-label="Dental" title="Dental" className="gap-1.5 text-xs sm:text-sm">
-                  <Stethoscope className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Dental</span>
-                </TabsTrigger>
-              )}
               {(isAdmin || isDoctor || isCoordinator || isPatient) && (
                 <TabsTrigger value="procedures" aria-label="Clinical" title="Clinical" className="gap-1.5 text-xs sm:text-sm">
                   <Syringe className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Clinical</span>
@@ -910,34 +900,9 @@ export default function PatientDetail() {
                   <ImageIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Assets</span>
                 </TabsTrigger>
               )}
-              {(isAdmin || isCoordinator) && (
-                <TabsTrigger value="communication" aria-label="Chat" title="Chat" className="gap-1.5 text-xs sm:text-sm">
-                  <MessageSquare className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Chat</span>
-                </TabsTrigger>
-              )}
-              {(isAdmin || isDoctor || isCoordinator) && (
-                <TabsTrigger value="tasks" aria-label="Tasks" title="Tasks" className="gap-1.5 text-xs sm:text-sm">
-                  <Briefcase className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Tasks</span>
-                </TabsTrigger>
-              )}
-              {(isAdmin || isCoordinator) && (
-                <TabsTrigger value="production" aria-label="Production" title="Production" className="gap-1.5 text-xs sm:text-sm">
-                  <Factory className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Production</span>
-                </TabsTrigger>
-              )}
-              {(isAdmin || isDoctor || isCoordinator) && (
-                <TabsTrigger value="lifecycle" aria-label="Lifecycle" title="Lifecycle" className="gap-1.5 text-xs sm:text-sm">
-                  <Activity className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Lifecycle</span>
-                </TabsTrigger>
-              )}
               {(isAdmin || isDoctor || isReceptionist || isCoordinator || isAccounts || isPatient) && (
                 <TabsTrigger value="billing" aria-label="Billing" title="Billing" className="gap-1.5 text-xs sm:text-sm">
                   <CreditCard className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Billing</span>
-                </TabsTrigger>
-              )}
-              {isDoctor && (
-                <TabsTrigger value="appointments" aria-label="Appointments" title="Appointments" className="gap-1.5 text-xs sm:text-sm">
-                  <CalendarDays className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Appointments</span>
                 </TabsTrigger>
               )}
               {(isAdmin || isDoctor || isCoordinator || isPatient) && (
@@ -945,6 +910,55 @@ export default function PatientDetail() {
                   <Activity className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Aligners</span>
                 </TabsTrigger>
               )}
+              {/* Secondary tabs collapsed into a "More" dropdown to reduce visual clutter */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={`gap-1.5 text-xs sm:text-sm h-9 px-3 ${['medical','dental','communication','tasks','production','lifecycle','appointments'].includes(activeTab) ? 'bg-background shadow-sm' : ''}`}
+                  >
+                    More <ChevronDown className="w-3.5 h-3.5" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48">
+                  {(isAdmin || isDoctor) && (
+                    <DropdownMenuItem onSelect={() => setActiveTab('medical')}>
+                      <HeartPulse className="w-4 h-4 mr-2" /> Medical
+                    </DropdownMenuItem>
+                  )}
+                  {(isAdmin || isDoctor) && (
+                    <DropdownMenuItem onSelect={() => setActiveTab('dental')}>
+                      <Stethoscope className="w-4 h-4 mr-2" /> Dental
+                    </DropdownMenuItem>
+                  )}
+                  {(isAdmin || isCoordinator) && (
+                    <DropdownMenuItem onSelect={() => setActiveTab('communication')}>
+                      <MessageSquare className="w-4 h-4 mr-2" /> Chat
+                    </DropdownMenuItem>
+                  )}
+                  {(isAdmin || isDoctor || isCoordinator) && (
+                    <DropdownMenuItem onSelect={() => setActiveTab('tasks')}>
+                      <Briefcase className="w-4 h-4 mr-2" /> Tasks
+                    </DropdownMenuItem>
+                  )}
+                  {(isAdmin || isCoordinator) && (
+                    <DropdownMenuItem onSelect={() => setActiveTab('production')}>
+                      <Factory className="w-4 h-4 mr-2" /> Production
+                    </DropdownMenuItem>
+                  )}
+                  {(isAdmin || isDoctor || isCoordinator) && (
+                    <DropdownMenuItem onSelect={() => setActiveTab('lifecycle')}>
+                      <Activity className="w-4 h-4 mr-2" /> Lifecycle
+                    </DropdownMenuItem>
+                  )}
+                  {isDoctor && (
+                    <DropdownMenuItem onSelect={() => setActiveTab('appointments')}>
+                      <CalendarDays className="w-4 h-4 mr-2" /> Appointments
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
             </TabsList>
           </div>
 
