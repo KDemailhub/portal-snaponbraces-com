@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { Loader2, BookOpen, Upload, Trash2, RefreshCw, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatDate } from '@/lib/utils';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
 
 interface KbDoc {
   id: string;
@@ -36,6 +37,7 @@ export default function AdminKnowledgeBase() {
   const [uploading, setUploading] = useState(false);
   const [title, setTitle] = useState('');
   const [rawText, setRawText] = useState('');
+  const [pendingDelete, setPendingDelete] = useState<KbDoc | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -101,7 +103,6 @@ export default function AdminKnowledgeBase() {
   };
 
   const remove = async (doc: KbDoc) => {
-    if (!confirm(`Delete "${doc.title ?? doc.id.slice(0,8)}"? Chunks and tags will be removed too.`)) return;
     const { error } = await supabase.from('kb_documents').delete().eq('id', doc.id);
     if (error) { toast.error(error.message); return; }
     toast.success('Deleted');
@@ -183,7 +184,7 @@ export default function AdminKnowledgeBase() {
                   <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => reingest(d)} title="Re-index">
                     <RefreshCw className="h-3.5 w-3.5" />
                   </Button>
-                  <Button size="sm" variant="ghost" className="h-7 px-2 text-destructive" onClick={() => remove(d)} title="Delete">
+                 <Button size="sm" variant="ghost" className="h-7 px-2 text-destructive" onClick={() => setPendingDelete(d)} title="Delete">
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 </div>
@@ -192,6 +193,15 @@ export default function AdminKnowledgeBase() {
           </ul>
         )}
       </Card>
+      <ConfirmDialog
+        open={!!pendingDelete}
+        onOpenChange={(o) => { if (!o) setPendingDelete(null); }}
+        title="Delete this document?"
+        description={pendingDelete ? `"${pendingDelete.title ?? pendingDelete.id.slice(0,8)}" and all its chunks and tags will be removed.` : ''}
+        confirmLabel="Delete"
+        destructive
+        onConfirm={async () => { if (pendingDelete) { await remove(pendingDelete); setPendingDelete(null); } }}
+      />
     </div>
   );
 }

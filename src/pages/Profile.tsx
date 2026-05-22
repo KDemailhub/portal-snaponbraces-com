@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 import { Save, User, ShieldCheck, Loader2, KeyRound, Mail } from 'lucide-react';
 import MyBookingPreferences from '@/components/booking/MyBookingPreferences';
 import BlackoutsManager from '@/components/booking/BlackoutsManager';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
 
 export default function Profile() {
   const { user } = useAuth();
@@ -34,6 +35,7 @@ export default function Profile() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [changingPassword, setChangingPassword] = useState(false);
   const [sendingReset, setSendingReset] = useState(false);
+  const [confirmUnenrollOpen, setConfirmUnenrollOpen] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -137,7 +139,6 @@ export default function Profile() {
   };
 
   const unenrollMfa = async () => {
-    if (!confirm('Disable two-factor authentication? This reduces account security.')) return;
     try {
       const { data } = await supabase.auth.mfa.listFactors();
       const verifiedFactor = data?.totp?.find(f => f.status === 'verified');
@@ -242,7 +243,7 @@ export default function Profile() {
                   <div className="flex items-center gap-2 text-sm text-green-600">
                     <ShieldCheck className="w-4 h-4" /> Two-factor authentication is enabled
                   </div>
-                  <Button variant="outline" size="sm" className="text-destructive" onClick={unenrollMfa}>
+                  <Button variant="outline" size="sm" className="text-destructive" onClick={() => setConfirmUnenrollOpen(true)}>
                     Disable 2FA
                   </Button>
                 </div>
@@ -283,6 +284,15 @@ export default function Profile() {
           </Card>
         )}
       </main>
+      <ConfirmDialog
+        open={confirmUnenrollOpen}
+        onOpenChange={setConfirmUnenrollOpen}
+        title="Disable two-factor authentication?"
+        description="This reduces account security. You can re-enable it any time."
+        confirmLabel="Disable 2FA"
+        destructive
+        onConfirm={unenrollMfa}
+      />
     </div>
   );
 }
