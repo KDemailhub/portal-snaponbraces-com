@@ -1759,6 +1759,27 @@ export type Database = {
           },
         ]
       }
+      edge_rate_limit_hits: {
+        Row: {
+          bucket: string
+          hit_at: string
+          id: number
+          user_id: string | null
+        }
+        Insert: {
+          bucket: string
+          hit_at?: string
+          id?: number
+          user_id?: string | null
+        }
+        Update: {
+          bucket?: string
+          hit_at?: string
+          id?: number
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       edit_history: {
         Row: {
           edited_at: string
@@ -4914,6 +4935,15 @@ export type Database = {
       }
       cancel_vendor_order: {
         Args: { p_reason?: string; p_vendor_order_id: string }
+        Returns: Json
+      }
+      check_edge_rate_limit: {
+        Args: {
+          _bucket: string
+          _limit?: number
+          _user_id: string
+          _window_seconds?: number
+        }
         Returns: Json
       }
       check_intent_rate_limit: {

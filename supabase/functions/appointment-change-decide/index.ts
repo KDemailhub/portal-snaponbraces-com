@@ -15,6 +15,7 @@
  */
 // deno-lint-ignore-file no-explicit-any
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { checkRateLimit, rateLimitResponse } from '../_shared/rate-limit.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -66,6 +67,10 @@ Deno.serve(async (req) => {
     const roleSet = new Set((roles || []).map((r: any) => r.role));
     const isStaff = ['admin', 'coordinator', 'customer_agent'].some((r) => roleSet.has(r));
     if (!isStaff && appt.provider_id !== u.user.id) return json({ error: 'Forbidden' }, 403);
+
+    // Rate limit: max 60 decisions per user per minute.
+    const rl = await checkRateLimit(admin, u.user.id, 'appointment-change-decide', 60, 60);
+    if (!rl.ok) return rateLimitResponse(rl, corsHeaders);
 
     const now = new Date().toISOString();
 
