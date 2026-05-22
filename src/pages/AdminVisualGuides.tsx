@@ -201,6 +201,7 @@ export default function AdminVisualGuides() {
   const [moduleFilter, setModuleFilter] = useState<string>('all-modules');
   const [showDeleted, setShowDeleted] = useState(false);
   const [preview, setPreview] = useState<VisualGuide | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<VisualGuide | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
 
@@ -283,7 +284,6 @@ export default function AdminVisualGuides() {
   };
 
   const softDelete = async (g: VisualGuide) => {
-    if (!confirm(`Move "${g.name}" to trash?`)) return;
     await updateGuide(g.id, { is_deleted: true } as any);
   };
 
@@ -424,7 +424,7 @@ export default function AdminVisualGuides() {
                                   guide={g}
                                   dragHandleProps={prov.dragHandleProps}
                                   onChange={(patch) => updateGuide(g.id, patch)}
-                                  onSoftDelete={() => softDelete(g)}
+                                  onSoftDelete={() => setPendingDelete(g)}
                                   onRestore={() => restore(g)}
                                   onPreview={() => setPreview(g)}
                                 />
@@ -449,6 +449,15 @@ export default function AdminVisualGuides() {
         list={filtered}
         onClose={() => setPreview(null)}
         onNavigate={setPreview}
+      />
+      <ConfirmDialog
+        open={!!pendingDelete}
+        onOpenChange={(o) => { if (!o) setPendingDelete(null); }}
+        title="Move guide to trash?"
+        description={pendingDelete ? `"${pendingDelete.name}" will be hidden and can be restored from the trash view.` : ''}
+        confirmLabel="Move to trash"
+        destructive
+        onConfirm={async () => { if (pendingDelete) { await softDelete(pendingDelete); setPendingDelete(null); } }}
       />
     </div>
   );
