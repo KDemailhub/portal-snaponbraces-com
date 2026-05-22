@@ -23,6 +23,16 @@ Track B (Standardize):
 
 ---
 
+## Wave 4 — Security & Reliability (STATUS)
+
+- ✅ SECURITY DEFINER lockdown — linter 221 → 54 warnings. Revoked EXECUTE from PUBLIC/anon/authenticated on every `public` SECURITY DEFINER function; re-granted to `authenticated` for the ~40 RPCs the signed-in app actually calls, and to `anon` for the 6 RPCs powering unauth pages (`create_public_booking`, `get_public_booking_slots`, `get_patient_portal`, `submit_patient_portal_action`, `resolve_capture_token`, `verify_signed_consent`). Remaining 54 are intentional (the allow-listed RPCs + `pg_net`/`pg_trgm` extensions + public `branding` bucket).
+- ✅ Storage tightened — replaced wide-open `patient-portal-photos` SELECT policy (`name <> ''`) with care-team / admin / service-role only. Photos now require signed URLs from `get-signed-asset`.
+- ✅ Auth hardening — HIBP leaked-password check enabled; public signup disabled (admin must invite); anonymous auth disabled; email auto-confirm off.
+- ✅ Realtime cleanup audited — all 5 `supabase.channel()` call sites already `removeChannel()` on unmount.
+- ✅ ErrorBoundary + RouteErrorBoundary already in place at app root.
+- Deferred (next batch): per-fn Zod validation on top edge functions, in-fn rate limits on `create-user` / `manage-user` / `appointment-change-decide`. Existing rate-limit RPCs (`check_intent_rate_limit`, `check_quick_capture_rate`) cover the hottest paths.
+---
+
 ## Original brief (kept for reference)
 
 Two parallel tracks: seed 3-4 dummy entries across every major entity for end-to-end testing, then execute Wave 2 (page-level consistency).
