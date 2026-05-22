@@ -92,11 +92,13 @@ export default function ConsentForms() {
     setSaving(false);
   };
 
-  const deleteTemplate = async (id: string) => {
-    if (!confirm('Delete this consent template?')) return;
-    await supabase.from('consent_templates').update({ is_active: false }).eq('id', id);
+  const deleteTemplate = (id: string) => { setDeleteId(id); };
+  const doDeleteTemplate = async () => {
+    if (!deleteId) return;
+    await supabase.from('consent_templates').update({ is_active: false }).eq('id', deleteId);
     toast.success('Template deactivated');
     loadTemplates();
+    setDeleteId(null);
   };
 
   const renderSelectedTemplate = async () => {
@@ -318,6 +320,15 @@ export default function ConsentForms() {
           onSigned={() => toast.success('Signed consent is ready for verification and printing')}
         />
       )}
+      <ConfirmDialog
+        open={!!deleteId}
+        onOpenChange={(o) => { if (!o) setDeleteId(null); }}
+        title="Delete Consent Template?"
+        description="This template will be deactivated."
+        confirmLabel="Delete"
+        destructive
+        onConfirm={doDeleteTemplate}
+      />
     </div>
   );
 }

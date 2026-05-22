@@ -87,17 +87,19 @@ export default function ToolsLibrary() {
 
   const onSaved = () => { setOpenForm(false); qc.invalidateQueries({ queryKey: ['tools'] }); };
 
-  const archive = async (t: Tool) => {
-    if (!confirm(`Archive "${t.title}"? Users will no longer see it.`)) return;
-    const { error } = await supabase.from('tools').update({ is_deleted: true, is_active: false }).eq('id', t.id);
+  const archive = (t: Tool) => { setArchiveTarget(t); };
+  const doArchive = async () => {
+    if (!archiveTarget) return;
+    const { error } = await supabase.from('tools').update({ is_deleted: true, is_active: false }).eq('id', archiveTarget.id);
     if (error) return toast.error(error.message);
     await logAction({
-      action: 'tool.archive', target_type: 'tool', target_id: t.id, target_name: t.title,
+      action: 'tool.archive', target_type: 'tool', target_id: archiveTarget.id, target_name: archiveTarget.title,
       user_id: (await supabase.auth.getUser()).data.user?.id || '', user_name: 'admin',
       details: 'Archived tool', severity: 'normal',
     });
     toast.success('Archived');
     qc.invalidateQueries({ queryKey: ['tools'] });
+    setArchiveTarget(null);
   };
 
   const toggleActive = async (t: Tool) => {
@@ -163,6 +165,15 @@ export default function ToolsLibrary() {
           <ToolForm tool={editing} onSaved={onSaved} />
         </DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={!!archiveTarget}
+        onOpenChange={(o) => { if (!o) setArchiveTarget(null); }}
+        title={archiveTarget ? `Archive "${archiveTarget.title}"?` : 'Archive Tool?'}
+        description="Users will no longer see this tool."
+        confirmLabel="Archive"
+        destructive
+        onConfirm={doArchive}
+      />
     </div>
   );
 }
