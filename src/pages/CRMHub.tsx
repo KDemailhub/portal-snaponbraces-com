@@ -26,6 +26,7 @@ import { ExportMenu } from '@/components/ExportMenu';
 import { EmptyState } from '@/components/ui/empty-state';
 import { useRole } from '@/hooks/useRole';
 import { usePermissions } from '@/hooks/usePermissions';
+import InquiryFunnel from '@/components/crm/InquiryFunnel';
 
 // Unified entity type for both users and settings_entities
 interface CRMEntity {
@@ -340,6 +341,9 @@ export default function CRMHub() {
             </>
           }
         />
+        <div className="mb-4">
+          <InquiryFunnel />
+        </div>
         <div className="flex gap-4 h-[calc(100vh-140px)]">
           {/* Left panel: Entity list */}
           <div className="w-80 shrink-0 flex flex-col border rounded-lg bg-card">

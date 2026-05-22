@@ -1,6 +1,7 @@
 import BackButton from '@/components/BackButton';
 import { useEffect, useState, lazy, Suspense } from 'react';
 import PatientQRSticker from '@/components/PatientQRSticker';
+import CasePulse from '@/components/pulse/CasePulse';
 import { Dialog as QRDialog, DialogContent as QRDialogContent, DialogHeader as QRDialogHeader, DialogTitle as QRDialogTitle } from '@/components/ui/dialog';
 import { QrCode } from 'lucide-react';
 import { useRealtimePatient } from '@/hooks/useRealtimePatient';
@@ -985,6 +986,7 @@ export default function PatientDetail() {
 
           {/* ===== TAB 1: TREATMENT WORKBENCH ===== */}
           <TabsContent value="workbench" className="space-y-6">
+            {id && <CasePulse patientId={id} />}
             {/* Edit Case Info (collapsible) */}
             {isAdmin &&
             <Collapsible>
