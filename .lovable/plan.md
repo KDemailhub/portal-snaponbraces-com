@@ -86,6 +86,14 @@ Track B (Standardize):
 - ✅ Sidebar gained "Workspace Network" entry; per-patient view preserved at `/network/:patientId`; old picker moved to `/network/browse`.
 ---
 
+## Wave 6.6 — Network pan/zoom + preview (STATUS)
+
+- ✅ Pan & zoom on Global Network: mouse-wheel zoom (0.4×–4×), drag-to-pan with pointer capture, on-screen Zoom In/Out/Reset controls showing live %. Implemented purely via `viewBox` math — no extra deps.
+- ✅ Nodes for projects, production jobs and invoices now open the existing `RelationalPreviewDrawer` on click (via `useRelationalNav.openPreview`); Shift/Cmd/Ctrl-click still hard-navigates. Non-previewable nodes (clinics/labs/doctors/inventory/inbox) navigate directly.
+- ✅ Ring labels and background rect have dedicated `data-*` attrs so pan starts on empty space and node/label clicks aren't hijacked.
+- ✅ Legend footer updated to advertise the new interactions.
+---
+
 ## Original brief (kept for reference)
 
 Two parallel tracks: seed 3-4 dummy entries across every major entity for end-to-end testing, then execute Wave 2 (page-level consistency).
