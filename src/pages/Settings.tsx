@@ -74,8 +74,8 @@ export default function Settings() {
     }
   };
 
-  const seedDemoUsers = async () => {
-    if (!confirm('Create / refresh demo users for every role? Password will be reset to Demo@2024!')) return;
+  const seedDemoUsers = () => { setSeedConfirmOpen(true); };
+  const doSeedDemoUsers = async () => {
     setSeeding(true);
     try {
       const { data, error } = await supabase.functions.invoke('seed-demo-users');
@@ -494,6 +494,14 @@ export default function Settings() {
           </Card>
         )}
       </main>
+      <ConfirmDialog
+        open={seedConfirmOpen}
+        onOpenChange={setSeedConfirmOpen}
+        title="Seed Demo Users?"
+        description="Create / refresh demo users for every role. Password will be reset to Demo@2024!"
+        confirmLabel="Seed Users"
+        onConfirm={doSeedDemoUsers}
+      />
     </div>
   );
 }

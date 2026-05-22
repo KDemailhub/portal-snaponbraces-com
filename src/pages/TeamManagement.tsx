@@ -147,14 +147,18 @@ export default function TeamManagement() {
     if (success) { toast.success('Password changed'); setPasswordDialogOpen(false); fetchTeam(); }
   };
 
-  const handleDeleteUser = async (member: TeamMember) => {
+  const handleDeleteUser = (member: TeamMember) => {
     if (member.user_id === user?.id) { toast.error("Cannot delete your own account"); return; }
-    if (!confirm(`Delete user "${member.display_name}"? This cannot be undone.`)) return;
-    const success = await callManageUser({ action: 'delete_user', user_id: member.user_id });
+    setDeleteMember(member);
+  };
+  const doDeleteUser = async () => {
+    if (!deleteMember) return;
+    const success = await callManageUser({ action: 'delete_user', user_id: deleteMember.user_id });
     if (success) {
-      if (user) await logAction({ action: 'User Deleted', target_type: 'user', target_id: member.user_id, target_name: member.display_name, user_id: user.id, user_name: user.email || '', details: `Deleted user: ${member.display_name}`, severity: 'critical' });
+      if (user) await logAction({ action: 'User Deleted', target_type: 'user', target_id: deleteMember.user_id, target_name: deleteMember.display_name, user_id: user.id, user_name: user.email || '', details: `Deleted user: ${deleteMember.display_name}`, severity: 'critical' });
       toast.success('User deleted'); fetchTeam();
     }
+    setDeleteMember(null);
   };
 
   return (
@@ -330,6 +334,15 @@ export default function TeamManagement() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={!!deleteMember}
+        onOpenChange={(o) => { if (!o) setDeleteMember(null); }}
+        title={deleteMember ? `Delete ${deleteMember.display_name}?` : 'Delete User?'}
+        description="This cannot be undone. The user account will be permanently removed."
+        confirmLabel="Delete"
+        destructive
+        onConfirm={doDeleteUser}
+      />
 
       {permsMember && user && (
         <PermissionMatrixDialog

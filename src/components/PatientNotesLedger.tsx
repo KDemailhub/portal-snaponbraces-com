@@ -138,11 +138,13 @@ export default function PatientNotesLedger({ patientId, embedded = false }: Prop
     load();
   };
 
-  const deleteNote = async (id: string) => {
-    if (!confirm('Delete this note?')) return;
-    const { error } = await supabase.from('patient_notes').update({ is_deleted: true }).eq('id', id);
+  const deleteNote = (id: string) => { setDeleteId(id); };
+  const doDeleteNote = async () => {
+    if (!deleteId) return;
+    const { error } = await supabase.from('patient_notes').update({ is_deleted: true }).eq('id', deleteId);
     if (error) { toast.error('Delete failed'); return; }
-    setNotes(prev => prev.filter(n => n.id !== id));
+    setNotes(prev => prev.filter(n => n.id !== deleteId));
+    setDeleteId(null);
   };
 
   // Source + date filtering happens client-side over the latest fetched window.
@@ -303,6 +305,15 @@ export default function PatientNotesLedger({ patientId, embedded = false }: Prop
           Show more recent entries…
         </Button>
       )}
+      <ConfirmDialog
+        open={!!deleteId}
+        onOpenChange={(o) => { if (!o) setDeleteId(null); }}
+        title="Delete Note?"
+        description="This note will be permanently removed."
+        confirmLabel="Delete"
+        destructive
+        onConfirm={doDeleteNote}
+      />
     </div>
   );
 }
