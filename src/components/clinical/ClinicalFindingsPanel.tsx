@@ -17,6 +17,7 @@ import { toast } from 'sonner';
 import { format } from 'date-fns';
 import EditHistoryPopover from '../EditHistoryPopover';
 import { sendNotification } from '@/lib/notifications';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
 
 // Permanent teeth
 const UPPER_TEETH = ['18','17','16','15','14','13','12','11','21','22','23','24','25','26','27','28'];
@@ -85,6 +86,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
   const [saving, setSaving] = useState(false);
   const [showDeciduous, setShowDeciduous] = useState(false);
   const [lastClicked, setLastClicked] = useState<string | null>(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const { data: rawFindings = [], isLoading: findingsLoading, refetch: refetchFindings } = useFindings(patientId);
   const { data: allCodes = [] } = useClinicalCodes(!!patientId);
 
@@ -171,7 +173,6 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
   };
 
   const deleteFinding = async (id: string) => {
-    if (!confirm('Delete this finding?')) return;
     const { error } = await supabase.from('clinical_findings').update({ is_deleted: true }).eq('id', id);
     if (error) { toast.error('Failed to delete'); return; }
     setSelectedFindingIds(prev => prev.filter(fid => fid !== id));
@@ -393,7 +394,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
                     <EditHistoryPopover entityType="finding" entityId={f.id} />
                   </div>
                   {canDeleteFindings && (isAdmin || f.provider_id === user?.id) && (
-                    <Button variant="ghost" size="icon" className="h-5 w-5 text-destructive" onClick={() => deleteFinding(f.id)}>
+                    <Button variant="ghost" size="icon" className="h-5 w-5 text-destructive" onClick={() => setPendingDeleteId(f.id)}>
                       <Trash2 className="w-3 h-3" />
                     </Button>
                   )}
@@ -413,5 +414,15 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
         )}
       </ContentWrapper>
     </Wrapper>
+    <ConfirmDialog
+      open={!!pendingDeleteId}
+      onOpenChange={(o) => !o && setPendingDeleteId(null)}
+      title="Delete this finding?"
+      description="The finding will be moved to Archives and can be restored later."
+      confirmLabel="Delete"
+      destructive
+      onConfirm={async () => { if (pendingDeleteId) await deleteFinding(pendingDeleteId); setPendingDeleteId(null); }}
+    />
+    </>
   );
 }
