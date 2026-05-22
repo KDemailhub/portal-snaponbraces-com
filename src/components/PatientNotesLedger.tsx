@@ -26,6 +26,7 @@ import { Badge } from '@/components/ui/badge';
 import { ScrollText, Plus, Trash2, Stethoscope, ClipboardList, FileSignature, Receipt, CreditCard, Pencil, ArrowRight, User } from 'lucide-react';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 interface PatientNote {
   id: string;
@@ -67,6 +68,7 @@ export default function PatientNotesLedger({ patientId, embedded = false }: Prop
   const [filter, setFilter] = useState<string>('all');
   const [dateFilter, setDateFilter] = useState<DateFilter>(embedded ? 'today' : 'all');
   const [expanded, setExpanded] = useState(!embedded);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const limit = embedded ? (expanded ? 60 : 20) : 200;
 
@@ -136,11 +138,13 @@ export default function PatientNotesLedger({ patientId, embedded = false }: Prop
     load();
   };
 
-  const deleteNote = async (id: string) => {
-    if (!confirm('Delete this note?')) return;
-    const { error } = await supabase.from('patient_notes').update({ is_deleted: true }).eq('id', id);
+  const deleteNote = (id: string) => { setDeleteId(id); };
+  const doDeleteNote = async () => {
+    if (!deleteId) return;
+    const { error } = await supabase.from('patient_notes').update({ is_deleted: true }).eq('id', deleteId);
     if (error) { toast.error('Delete failed'); return; }
-    setNotes(prev => prev.filter(n => n.id !== id));
+    setNotes(prev => prev.filter(n => n.id !== deleteId));
+    setDeleteId(null);
   };
 
   // Source + date filtering happens client-side over the latest fetched window.
@@ -301,6 +305,15 @@ export default function PatientNotesLedger({ patientId, embedded = false }: Prop
           Show more recent entries…
         </Button>
       )}
+      <ConfirmDialog
+        open={!!deleteId}
+        onOpenChange={(o) => { if (!o) setDeleteId(null); }}
+        title="Delete Note?"
+        description="This note will be permanently removed."
+        confirmLabel="Delete"
+        destructive
+        onConfirm={doDeleteNote}
+      />
     </div>
   );
 }

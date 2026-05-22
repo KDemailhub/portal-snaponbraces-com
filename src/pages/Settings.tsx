@@ -18,6 +18,7 @@ import SnaponLogo from '@/components/SnaponLogo';
 import ThemeToggle from '@/components/ThemeToggle';
 import FeatureFlagsCard from '@/components/FeatureFlagsCard';
 import BrandingCard from '@/components/admin/BrandingCard';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 interface Entity {
   id: string;
@@ -49,6 +50,7 @@ export default function Settings() {
   const [seeding, setSeeding] = useState(false);
   const [downloadingHandbook, setDownloadingHandbook] = useState(false);
   const [seedResults, setSeedResults] = useState<{ password: string; results: { email: string; status: string; error?: string }[] } | null>(null);
+  const [seedConfirmOpen, setSeedConfirmOpen] = useState(false);
 
   const downloadHandbook = async () => {
     setDownloadingHandbook(true);
@@ -72,8 +74,8 @@ export default function Settings() {
     }
   };
 
-  const seedDemoUsers = async () => {
-    if (!confirm('Create / refresh demo users for every role? Password will be reset to Demo@2024!')) return;
+  const seedDemoUsers = () => { setSeedConfirmOpen(true); };
+  const doSeedDemoUsers = async () => {
     setSeeding(true);
     try {
       const { data, error } = await supabase.functions.invoke('seed-demo-users');
@@ -492,6 +494,14 @@ export default function Settings() {
           </Card>
         )}
       </main>
+      <ConfirmDialog
+        open={seedConfirmOpen}
+        onOpenChange={setSeedConfirmOpen}
+        title="Seed Demo Users?"
+        description="Create / refresh demo users for every role. Password will be reset to Demo@2024!"
+        confirmLabel="Seed Users"
+        onConfirm={doSeedDemoUsers}
+      />
     </div>
   );
 }

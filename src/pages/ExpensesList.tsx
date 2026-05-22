@@ -26,6 +26,7 @@ import ReAuthDialog, { requiresReAuth } from '@/components/ReAuthDialog';
 import { Plus, Search, Trash2, Receipt, FileText, User } from 'lucide-react';
 import { useRelationalNav } from '@/hooks/useRelationalNav';
 import { ExportMenu } from '@/components/ExportMenu';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 interface ExpenseRow {
   id: string;
@@ -72,6 +73,7 @@ export default function ExpensesList() {
   useEffect(() => { setFilterCat(searchParams.get('category') || 'all'); }, [searchParams]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [expensePresets, setExpensePresets] = useState<ExpensePreset[]>([]);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
 
   // Form
   const [vendor, setVendor] = useState('');
@@ -218,13 +220,15 @@ export default function ExpensesList() {
     if (user) await logAction({ action: 'Expense Created', target_type: 'expense', target_id: (data as any).id, target_name: desc, user_id: user.id, user_name: user.email || '', details: `Added expense: ${desc}, ${currency} ${safeNum(computedAmount).toFixed(2)} (≈ ${baseCurrency} ${safeNum(baseAmount).toFixed(2)})` });
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Delete this expense?')) return;
-    await supabase.from('expenses').update({ is_deleted: true }).eq('id', id);
-    const exp = expenses.find(e => e.id === id);
-    if (user) await logAction({ action: 'Expense Deleted', target_type: 'expense', target_id: id, target_name: exp?.description || '', user_id: user.id, user_name: user.email || '', details: `Deleted expense: ${exp?.description}`, severity: 'critical' });
-    setExpenses(prev => prev.filter(e => e.id !== id));
+  const handleDelete = (id: string) => { setDeleteId(id); };
+  const doDelete = async () => {
+    if (!deleteId) return;
+    await supabase.from('expenses').update({ is_deleted: true }).eq('id', deleteId);
+    const exp = expenses.find(e => e.id === deleteId);
+    if (user) await logAction({ action: 'Expense Deleted', target_type: 'expense', target_id: deleteId, target_name: exp?.description || '', user_id: user.id, user_name: user.email || '', details: `Deleted expense: ${exp?.description}`, severity: 'critical' });
+    setExpenses(prev => prev.filter(e => e.id !== deleteId));
     toast.success('Expense deleted');
+    setDeleteId(null);
   };
 
   return (
@@ -453,6 +457,15 @@ export default function ExpensesList() {
           </div>
         )}
       </main>
+      <ConfirmDialog
+        open={!!deleteId}
+        onOpenChange={(o) => { if (!o) setDeleteId(null); }}
+        title="Delete Expense?"
+        description="This expense will be permanently removed."
+        confirmLabel="Delete"
+        destructive
+        onConfirm={doDelete}
+      />
     </div>
   );
 }

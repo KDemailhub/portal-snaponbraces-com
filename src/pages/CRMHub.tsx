@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { formatDate } from '@/lib/utils';
-import Header from '@/components/Header';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -309,31 +309,37 @@ export default function CRMHub() {
 
   return (
     <div className="min-h-screen bg-background">
-      <Header title="CRM Hub" />
       <main className="container mx-auto px-4 py-6">
-        <div className="flex justify-end mb-3 gap-2">
-          {(isAdmin || isAccounts) && (
-            <Button size="sm" variant="outline" onClick={() => navigate('/admin/vendor-performance')}>
-              <TrendingUp className="h-3.5 w-3.5 mr-1.5" /> Vendor performance
-            </Button>
-          )}
-          <Button size="sm" variant="outline" onClick={async () => {
-            try {
-              const { data, error } = await supabase.functions.invoke('seed-demo-users');
-              if (error) throw error;
-              const created = (data?.results ?? []).filter((r: { status: string }) => r.status !== 'error').length;
-              toast.success(`Demo users ready (${created}/9)`, {
-                description: `Password for all: ${data?.password ?? 'Demo@2024!'} · emails: *.demo@kdx.test`,
-                duration: 12000,
-              });
-              fetchEntities();
-            } catch (err) {
-              toast.error(err instanceof Error ? err.message : 'Seed failed');
-            }
-          }}>
-            <Users className="h-3.5 w-3.5 mr-1.5" /> Seed demo users (all roles)
-          </Button>
-        </div>
+        <PageHeader
+          title="CRM Hub"
+          description="Manage contacts, clinics, labs, companies, and users."
+          breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Operations' }, { label: 'CRM Hub' }]}
+          actions={
+            <>
+              {(isAdmin || isAccounts) && (
+                <Button size="sm" variant="outline" onClick={() => navigate('/admin/vendor-performance')}>
+                  <TrendingUp className="h-3.5 w-3.5 mr-1.5" /> Vendor performance
+                </Button>
+              )}
+              <Button size="sm" variant="outline" onClick={async () => {
+                try {
+                  const { data, error } = await supabase.functions.invoke('seed-demo-users');
+                  if (error) throw error;
+                  const created = (data?.results ?? []).filter((r: { status: string }) => r.status !== 'error').length;
+                  toast.success(`Demo users ready (${created}/9)`, {
+                    description: `Password for all: ${data?.password ?? 'Demo@2024!'} · emails: *.demo@kdx.test`,
+                    duration: 12000,
+                  });
+                  fetchEntities();
+                } catch (err) {
+                  toast.error(err instanceof Error ? err.message : 'Seed failed');
+                }
+              }}>
+                <Users className="h-3.5 w-3.5 mr-1.5" /> Seed demo users (all roles)
+              </Button>
+            </>
+          }
+        />
         <div className="flex gap-4 h-[calc(100vh-140px)]">
           {/* Left panel: Entity list */}
           <div className="w-80 shrink-0 flex flex-col border rounded-lg bg-card">

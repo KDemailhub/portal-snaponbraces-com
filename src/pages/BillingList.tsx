@@ -25,6 +25,7 @@ import { Search, CreditCard, ArrowUpDown, Plus, TrendingUp, CheckCircle, Clock, 
 import { useRelationalNav } from '@/hooks/useRelationalNav';
 import { RelationalChip } from '@/components/RelationalChip';
 import { ExportMenu } from '@/components/ExportMenu';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 type SortOption = 'date_desc' | 'date_asc' | 'amount_asc' | 'amount_desc' | 'name_az' | 'name_za';
 
@@ -70,20 +71,28 @@ export default function BillingList() {
   const [filterProject, setFilterProject] = useState('all');
   const [ledgerPatient, setLedgerPatient] = useState<{ name: string; id: string } | null>(null);
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
 
   // Entity lists for filters
   const [clinics, setClinics] = useState<string[]>([]);
   const [labs, setLabs] = useState<string[]>([]);
   const [companies, setCompanies] = useState<string[]>([]);
 
-  const deleteInvoice = async (id: string) => {
-    if (!confirm('Delete this invoice? It will be moved to Archives.')) return;
-    const inv = invoices.find(i => i.id === id);
+  const deleteInvoice = (id: string) => {
+    setDeleteTargetId(id);
+    setDeleteConfirmOpen(true);
+  };
+  const doDeleteInvoice = async () => {
+    if (!deleteTargetId) return;
+    const inv = invoices.find(i => i.id === deleteTargetId);
     const { softDeleteInvoice } = await import('@/services/billing');
-    const res = await softDeleteInvoice(id, { patientId: (inv as any)?.patient_id ?? null, invoiceNumber: (inv as any)?.invoice_number });
+    const res = await softDeleteInvoice(deleteTargetId, { patientId: (inv as any)?.patient_id ?? null, invoiceNumber: (inv as any)?.invoice_number });
     if (!res.saved) { toast.error(res.error || 'Failed to delete invoice'); return; }
-    setInvoices(prev => prev.filter(i => i.id !== id));
+    setInvoices(prev => prev.filter(i => i.id !== deleteTargetId));
     toast.success('Invoice deleted');
+    setDeleteConfirmOpen(false);
+    setDeleteTargetId(null);
   };
 
   useEffect(() => {
@@ -492,6 +501,15 @@ export default function BillingList() {
           </div>
         </SheetContent>
       </Sheet>
+      <ConfirmDialog
+        open={deleteConfirmOpen}
+        onOpenChange={setDeleteConfirmOpen}
+        title="Delete Invoice?"
+        description="This invoice will be moved to Archives."
+        confirmLabel="Delete"
+        destructive
+        onConfirm={doDeleteInvoice}
+      />
     </div>
   );
 }

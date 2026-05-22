@@ -4,7 +4,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { useUserScope } from '@/hooks/useUserScope';
 import { supabase } from '@/integrations/supabase/client';
-import Header from '@/components/Header';
+import { PageHeader } from '@/components/layout/PageHeader';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -316,8 +316,12 @@ export default function GlobalAssets() {
 
   return (
     <div className="min-h-screen bg-background">
-      <Header title="Global Assets" />
       <main className="container mx-auto px-4 py-6">
+        <PageHeader
+          title="Global Assets"
+          description="All files, plan sections, and case attachments across projects."
+          breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Operations' }, { label: 'Global Assets' }]}
+        />
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-4">
           <div className="relative flex-1 max-w-sm">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />

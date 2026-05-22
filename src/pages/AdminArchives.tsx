@@ -12,6 +12,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { logAction } from '@/lib/audit';
 import { useAuth } from '@/hooks/useAuth';
@@ -95,6 +96,7 @@ export default function AdminArchives() {
   const [deleteTarget, setDeleteTarget] = useState<ArchiveItem | null>(null);
   const [confirmText, setConfirmText] = useState('');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
 
   const fetchAll = async () => {
     setLoading(true);
@@ -328,11 +330,7 @@ export default function AdminArchives() {
               <Button variant="outline" size="sm" className="text-xs h-7" onClick={() => handleBulkAction('restore')}>
                 <RotateCcw className="w-3 h-3 mr-1" /> Restore ({tabSelectedCount})
               </Button>
-              <Button variant="outline" size="sm" className="text-xs h-7 text-destructive" onClick={() => {
-                if (confirm(`Permanently delete ${tabSelectedCount} items? This cannot be undone.`)) {
-                  handleBulkAction('delete');
-                }
-              }}>
+              <Button variant="outline" size="sm" className="text-xs h-7 text-destructive" onClick={() => setBulkDeleteOpen(true)}>
                 <Trash2 className="w-3 h-3 mr-1" /> Delete ({tabSelectedCount})
               </Button>
             </div>
@@ -407,6 +405,15 @@ export default function AdminArchives() {
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+        <ConfirmDialog
+          open={bulkDeleteOpen}
+          onOpenChange={setBulkDeleteOpen}
+          title={`Permanently delete ${selectedIds.size} selected items?`}
+          description="This cannot be undone."
+          confirmLabel="Delete"
+          destructive
+          onConfirm={async () => { await handleBulkAction('delete'); }}
+        />
       </main>
     </div>
   );

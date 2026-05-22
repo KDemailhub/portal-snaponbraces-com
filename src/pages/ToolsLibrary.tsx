@@ -22,6 +22,7 @@ import { ArrowLeft, Plus, Trash2, Pencil, Wrench, FileText, Image as ImageIcon, 
 import { toast } from 'sonner';
 import { logAction } from '@/lib/audit';
 import UserMultiPicker, { useRoleCounts } from '@/components/UserMultiPicker';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 const ROLE_OPTIONS = ['admin','doctor','coordinator','receptionist','customer_agent','sales','production','designer','dispatch','accounts','lab','clinic','user','patient'];
 const MAX_TOTAL = 20 * 1024 * 1024; // 20 MB
@@ -79,28 +80,31 @@ export default function ToolsLibrary() {
 
   const [openForm, setOpenForm] = useState(false);
   const [editing, setEditing] = useState<Tool | null>(null);
+  const [archiveTarget, setArchiveTarget] = useState<Tool | null>(null);
 
   const openCreate = () => { setEditing(null); setOpenForm(true); };
   const openEdit = (t: Tool) => { setEditing(t); setOpenForm(true); };
 
   const onSaved = () => { setOpenForm(false); qc.invalidateQueries({ queryKey: ['tools'] }); };
 
-  const archive = async (t: Tool) => {
-    if (!confirm(`Archive "${t.title}"? Users will no longer see it.`)) return;
-    const { error } = await supabase.from('tools').update({ is_deleted: true, is_active: false }).eq('id', t.id);
-    if (error) return toast.error(error.message);
+  const archive = (t: Tool) => { setArchiveTarget(t); };
+  const doArchive = async () => {
+    if (!archiveTarget) return;
+    const { error } = await supabase.from('tools').update({ is_deleted: true, is_active: false }).eq('id', archiveTarget.id);
+    if (error) { toast.error(error.message); return; }
     await logAction({
-      action: 'tool.archive', target_type: 'tool', target_id: t.id, target_name: t.title,
+      action: 'tool.archive', target_type: 'tool', target_id: archiveTarget.id, target_name: archiveTarget.title,
       user_id: (await supabase.auth.getUser()).data.user?.id || '', user_name: 'admin',
       details: 'Archived tool', severity: 'normal',
     });
     toast.success('Archived');
     qc.invalidateQueries({ queryKey: ['tools'] });
+    setArchiveTarget(null);
   };
 
   const toggleActive = async (t: Tool) => {
     const { error } = await supabase.from('tools').update({ is_active: !t.is_active }).eq('id', t.id);
-    if (error) return toast.error(error.message);
+    if (error) { toast.error(error.message); return; }
     qc.invalidateQueries({ queryKey: ['tools'] });
   };
 
@@ -161,6 +165,15 @@ export default function ToolsLibrary() {
           <ToolForm tool={editing} onSaved={onSaved} />
         </DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={!!archiveTarget}
+        onOpenChange={(o) => { if (!o) setArchiveTarget(null); }}
+        title={archiveTarget ? `Archive "${archiveTarget.title}"?` : 'Archive Tool?'}
+        description="Users will no longer see this tool."
+        confirmLabel="Archive"
+        destructive
+        onConfirm={doArchive}
+      />
     </div>
   );
 }
