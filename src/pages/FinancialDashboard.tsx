@@ -8,6 +8,7 @@ import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useUserScope } from '@/hooks/useUserScope';
 import { useRole } from '@/hooks/useRole';
 import Header from '@/components/Header';
+import BillingTabs from '@/components/billing/BillingTabs';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
@@ -171,12 +172,13 @@ export default function FinancialDashboard() {
   }, [invoices]);
 
   if (loading) {
-    return <div className="min-h-screen bg-background"><Header title="Finance" /><div className="p-8 text-center text-muted-foreground animate-pulse">Loading financial data...</div></div>;
+    return <div className="min-h-screen bg-background"><Header title="Finance" /><BillingTabs /><div className="p-8 text-center text-muted-foreground animate-pulse">Loading financial data...</div></div>;
   }
 
   return (
     <div className="min-h-screen bg-background">
-      <Header title="Financial Dashboard" />
+      <Header title="Financial Ledger" />
+      <BillingTabs />
       <main className="container mx-auto px-4 py-6 space-y-6">
         <RoleDashboardOverview />
         {/* Summary Cards */}

@@ -10,6 +10,7 @@ import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useRole } from '@/hooks/useRole';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Header from '@/components/Header';
+import BillingTabs from '@/components/billing/BillingTabs';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -229,6 +230,7 @@ export default function ExpensesList() {
   return (
     <div className="min-h-screen bg-background">
       <Header title="Expenses" />
+      <BillingTabs />
       <main className="container mx-auto px-4 py-6">
         {/* Summary */}
         <Card className="mb-6">

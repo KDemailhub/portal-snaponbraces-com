@@ -12,6 +12,7 @@ import { useRole } from '@/hooks/useRole';
 import { useUserScope } from '@/hooks/useUserScope';
 import { supabase } from '@/integrations/supabase/client';
 import Header from '@/components/Header';
+import BillingTabs from '@/components/billing/BillingTabs';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -240,6 +241,7 @@ export default function BillingList() {
   return (
     <div className="min-h-screen bg-background">
       <Header title="Billing" />
+      <BillingTabs />
       <main className="container mx-auto px-4 py-6">
         {/* KPI Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">

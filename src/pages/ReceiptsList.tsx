@@ -11,6 +11,7 @@ import { useUserScope } from '@/hooks/useUserScope';
 import { useRole } from '@/hooks/useRole';
 import { useNavigate } from 'react-router-dom';
 import Header from '@/components/Header';
+import BillingTabs from '@/components/billing/BillingTabs';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -108,6 +109,7 @@ export default function ReceiptsList() {
   return (
     <div className="min-h-screen bg-background">
       <Header title="Receipts" />
+      <BillingTabs />
       <main className="container mx-auto px-4 py-6">
         <Card className="mb-6">
           <CardContent className="p-4 flex items-center justify-between">
