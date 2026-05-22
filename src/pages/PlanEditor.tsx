@@ -89,6 +89,7 @@ export default function PlanEditor() {
   const [uploadingPdf, setUploadingPdf] = useState(false);
   const [isEditing, setIsEditing] = useState(isNew || searchParams.get('edit') === '1');
   const [planStatus, setPlanStatus] = useState<string>('draft');
+  const [confirmUnpublishOpen, setConfirmUnpublishOpen] = useState(false);
 
   // Plan info
   const [planName, setPlanName] = useState('Treatment Plan');
@@ -1070,9 +1071,7 @@ export default function PlanEditor() {
                   <Eye className="w-3 h-3 mr-1" /> Publish
                 </Button>
                 {canApprovePlan && planStatus === 'published' && (
-                  <Button variant="outline" size="sm" className="text-orange-600 border-orange-300" onClick={() => {
-                    if (confirm('Unpublish this plan? The public share link will stop working.')) unpublishPlan();
-                  }}>
+                  <Button variant="outline" size="sm" className="text-orange-600 border-orange-300" onClick={() => setConfirmUnpublishOpen(true)}>
                     <Undo2 className="w-3 h-3 mr-1" /> Unpublish
                   </Button>
                 )}
@@ -1806,6 +1805,15 @@ export default function PlanEditor() {
           });
           toast.success(`${picked.length} file${picked.length !== 1 ? 's' : ''} added from library`);
         }}
+      />
+      <ConfirmDialog
+        open={confirmUnpublishOpen}
+        onOpenChange={setConfirmUnpublishOpen}
+        title="Unpublish this plan?"
+        description="The public share link will stop working and the patient will no longer see this plan."
+        confirmLabel="Unpublish"
+        destructive
+        onConfirm={() => unpublishPlan()}
       />
     </div>
   );
