@@ -18,6 +18,7 @@ import { Switch } from '@/components/ui/switch';
 import { supabase } from '@/integrations/supabase/client';
 import { revokeShareToken, setShareTokenExpiry } from '@/lib/share-tokens';
 import { useRole } from '@/hooks/useRole';
+import { formatProjectDate, formatProjectDateTime } from '@/lib/format';
 import { toast } from 'sonner';
 
 interface Props {
@@ -190,8 +191,8 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, pat
                 <Badge variant="default" className="gap-1"><ShieldCheck className="w-3 h-3" /> Active</Badge>
               )}
               {state.expires_at && !isRevoked && (
-                <Badge variant="outline" title={new Date(state.expires_at).toLocaleString()}>
-                  Expires {new Date(state.expires_at).toLocaleDateString()}
+                <Badge variant="outline" title={formatProjectDateTime(state.expires_at)}>
+                  Expires {formatProjectDate(state.expires_at)}
                   {(() => {
                     const days = Math.ceil((new Date(state.expires_at).getTime() - Date.now()) / 86400000);
                     return days >= 0 ? ` (in ${days}d)` : ` (${Math.abs(days)}d ago)`;

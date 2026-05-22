@@ -16,6 +16,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { isEnabled } from '@/lib/feature-flags';
 import { Loader2, UploadCloud, RefreshCw, Pencil, Trash2, X, Check } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
+import { formatProjectDateTime } from '@/lib/format';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -170,7 +171,7 @@ export default function AgentIngest() {
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium truncate">{d.title ?? 'Untitled'}</p>
                         <p className="text-xs text-muted-foreground line-clamp-2">{d.summary ?? '—'}</p>
-                        <p className="text-[11px] text-muted-foreground mt-1">{new Date(d.created_at).toLocaleString()} · {d.source_type}</p>
+                        <p className="text-[11px] text-muted-foreground mt-1">{formatProjectDateTime(d.created_at)} · {d.source_type}</p>
                       </div>
                       <div className="flex flex-col items-end gap-1 shrink-0">
                         <Badge variant={d.status === 'ready' ? 'secondary' : d.status === 'processing' ? 'outline' : 'destructive'}>{d.status}</Badge>

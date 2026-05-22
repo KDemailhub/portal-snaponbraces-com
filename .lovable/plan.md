@@ -33,6 +33,14 @@ Track B (Standardize):
 - Deferred (next batch): per-fn Zod validation on top edge functions, in-fn rate limits on `create-user` / `manage-user` / `appointment-change-decide`. Existing rate-limit RPCs (`check_intent_rate_limit`, `check_quick_capture_rate`) cover the hottest paths.
 ---
 
+## Wave 5 — Performance & Polish (STATUS — partial)
+
+- ✅ Fixed stale `preconnect`/`dns-prefetch` host in `index.html` (was pointing at a wrong Supabase ref — wasted DNS round-trip on every page load).
+- ✅ Vite `manualChunks` split: react, react-query, supabase, radix, recharts, date-fns now cache independently of app code.
+- ✅ DD/MM/YYYY consistency pass: replaced 6 stray `toLocaleDateString()`/`toLocaleString()` user-facing renders with `formatProjectDate`/`formatProjectDateTime` (ShareSettingsDialog, BookingLinkDialog, FilePreviewModal, CommandCenter, UserDashboard, AgentIngest). `case-pdf.ts` already uses `en-GB`.
+- Still deferred: cursor-based pagination for unbounded selects, WebP pipeline for `public/` images, query 200-row cap helper, empty-state sweep on remaining list pages.
+---
+
 ## Original brief (kept for reference)
 
 Two parallel tracks: seed 3-4 dummy entries across every major entity for end-to-end testing, then execute Wave 2 (page-level consistency).

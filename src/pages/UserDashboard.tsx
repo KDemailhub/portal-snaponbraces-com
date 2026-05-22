@@ -18,6 +18,7 @@ import SnaponLogo from '@/components/SnaponLogo';
 import ThemeToggle from '@/components/ThemeToggle';
 import StatusMarker from '@/components/StatusMarker';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { formatProjectDate } from '@/lib/format';
 import RoleDashboardOverview from '@/components/dashboard/RoleDashboardOverview';
 
 interface PatientRow {
@@ -245,7 +246,7 @@ export default function UserDashboard() {
         {expiresAt && (
           <Alert className="border-yellow-500/50 bg-yellow-500/10">
             <AlertDescription className="text-sm">
-              Your access expires on <strong>{new Date(expiresAt).toLocaleDateString()}</strong>. Contact your admin to extend.
+              Your access expires on <strong>{formatProjectDate(expiresAt)}</strong>. Contact your admin to extend.
             </AlertDescription>
           </Alert>
         )}
