@@ -855,6 +855,9 @@ export default function PatientDetail() {
               <Button variant="outline" size="sm" className="snap-start shrink-0 h-8" onClick={() => navigate(`/case/${id}`)}>
                 <Activity className="w-3 h-3 mr-1" /> Graph
               </Button>
+              <Button variant="outline" size="sm" className="snap-start shrink-0 h-8" onClick={() => navigate(`/network/${id}`)}>
+                <NetworkIcon className="w-3 h-3 mr-1" /> Network
+              </Button>
               {patient?.share_token && <>
                 <Button variant="outline" size="sm" className="snap-start shrink-0 h-8" onClick={() => copyShareLink(patient.share_token!, 'journey')}>
                   <Share2 className="w-3 h-3 mr-1" /> Journey
