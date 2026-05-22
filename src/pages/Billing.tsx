@@ -36,6 +36,7 @@ import { Invoice, Receipt, Preset } from '@/types';
 import ReAuthDialog, { requiresReAuth } from '@/components/ReAuthDialog';
 import { format } from 'date-fns';
 import { useRelationalNav } from '@/hooks/useRelationalNav';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
 
 const CURRENCIES = [
   { code: 'INR', symbol: '₹', name: 'Indian Rupee' },

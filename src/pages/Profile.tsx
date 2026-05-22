@@ -243,7 +243,7 @@ export default function Profile() {
                   <div className="flex items-center gap-2 text-sm text-green-600">
                     <ShieldCheck className="w-4 h-4" /> Two-factor authentication is enabled
                   </div>
-                  <Button variant="outline" size="sm" className="text-destructive" onClick={unenrollMfa}>
+                  <Button variant="outline" size="sm" className="text-destructive" onClick={() => setConfirmUnenrollOpen(true)}>
                     Disable 2FA
                   </Button>
                 </div>
@@ -284,6 +284,15 @@ export default function Profile() {
           </Card>
         )}
       </main>
+      <ConfirmDialog
+        open={confirmUnenrollOpen}
+        onOpenChange={setConfirmUnenrollOpen}
+        title="Disable two-factor authentication?"
+        description="This reduces account security. You can re-enable it any time."
+        confirmLabel="Disable 2FA"
+        destructive
+        onConfirm={unenrollMfa}
+      />
     </div>
   );
 }

@@ -28,6 +28,7 @@ import {
 import { useAssetUrl } from '@/hooks/useAssetUrl';
 import VisualGuideLightbox from '@/components/VisualGuideLightbox';
 import Header from '@/components/Header';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
 
 function GuideRow({
   guide,

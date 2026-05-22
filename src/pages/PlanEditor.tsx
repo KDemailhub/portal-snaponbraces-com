@@ -33,6 +33,7 @@ import PlanTrackingChip from '@/components/aligner/PlanTrackingChip';
 import SuggestReferencesButton from '@/components/knowledge/SuggestReferencesButton';
 import { sanitizeSvg } from '@/lib/sanitize';
 import PalmerToothPicker from '@/components/clinical/PalmerToothPicker';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
 
 interface SectionItem {
   id?: string;
