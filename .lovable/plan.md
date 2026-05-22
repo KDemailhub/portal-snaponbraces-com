@@ -18,7 +18,7 @@ Track B (Standardize):
 - Wiring audit / `docs/wiring-report.md`
 - Notification coverage gaps
 - Organic PageHeader adoption — DONE across all applicable list pages (Inventory, AppointmentCalendar, Analytics, Settings, ToolsLibrary, Notifications, ConsentForms, CRMHub, GlobalKanban, GlobalAssets, SubmittedCases). Inbox intentionally skipped.
-- ConfirmDialog adoption — DONE for: BillingList, ExpensesList, ConsentForms, ToolsLibrary. Remaining: TeamManagement, PatientNotesLedger, Settings, AdminArchives, AdminKnowledgeBase, AdminVisualGuides, Inbox, PlanEditor, ClinicalFindingsPanel, TreatmentPlanOptionsPanel, AllUsersCapturesView, Billing, Profile, GlobalAssets.
+- ConfirmDialog adoption — DONE for: BillingList, ExpensesList, ConsentForms, ToolsLibrary, TeamManagement, PatientNotesLedger, Settings, AdminArchives. Remaining: AdminKnowledgeBase, AdminVisualGuides, Inbox, PlanEditor, ClinicalFindingsPanel, TreatmentPlanOptionsPanel, AllUsersCapturesView, Billing, Profile, GlobalAssets.
 
 ---
 
