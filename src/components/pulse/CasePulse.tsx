@@ -73,15 +73,17 @@ export default function CasePulse({ patientId }: Props) {
           : Promise.resolve({ count: null as any }),
         showInvoices
           ? supabase.from('invoices')
-              .select('total_amount, paid_amount, status')
+              .select('balance_due, status, is_deleted')
               .eq('patient_id', patientId)
+              .eq('is_deleted', false)
           : Promise.resolve({ data: [] as any[] }),
         showAppointments
           ? supabase.from('appointments')
-              .select('start_at')
+              .select('appointment_date, start_time')
               .eq('patient_id', patientId)
-              .gte('start_at', nowIso)
-              .order('start_at', { ascending: true })
+              .gte('appointment_date', nowIso.slice(0, 10))
+              .order('appointment_date', { ascending: true })
+              .order('start_time', { ascending: true })
               .limit(1)
               .maybeSingle()
           : Promise.resolve({ data: null as any }),
@@ -95,10 +97,10 @@ export default function CasePulse({ patientId }: Props) {
 
       if (cancelled) return;
 
-      const invoices = ((invRes as any).data ?? []) as Array<{ total_amount: number | null; paid_amount: number | null; status: string | null }>;
+      const invoices = ((invRes as any).data ?? []) as Array<{ balance_due: number | null; status: string | null }>;
       const outstanding = invoices.reduce((sum, inv) => {
         if (inv.status === 'void' || inv.status === 'cancelled') return sum;
-        return sum + (Number(inv.total_amount ?? 0) - Number(inv.paid_amount ?? 0));
+        return sum + Number(inv.balance_due ?? 0);
       }, 0);
 
       setData({
@@ -106,7 +108,7 @@ export default function CasePulse({ patientId }: Props) {
         planStatus: (planRes as any).data?.phase_name ?? (planRes as any).data?.status ?? null,
         productionOpen: showProduction ? ((prodRes as any).count ?? 0) : null,
         invoiceOutstanding: showInvoices ? outstanding : null,
-        nextAppointmentAt: (apptRes as any).data?.start_at ?? null,
+        nextAppointmentAt: (apptRes as any).data?.appointment_date ?? null,
         lastActivityAt: (eventsRes as any).data?.created_at ?? null,
       });
       setLoading(false);
