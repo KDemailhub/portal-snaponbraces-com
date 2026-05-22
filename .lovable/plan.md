@@ -63,6 +63,15 @@ Track B (Standardize):
 - Both components use no extra dependencies (pure Tailwind/HSL tokens, Skeleton loaders, lucide icons).
 ---
 
+## Wave 6.3 — Data Quality console (STATUS)
+
+- ✅ New admin-only page `/admin/data-quality` (`src/pages/AdminDataQuality.tsx`) — scans the DB for inconsistencies and stuck items, surfaces findings with one-click deep links.
+- ✅ 8 built-in checks (extensible): projects without owner, projects without doctor, overdue invoices with balance, past appointments still pending, stale production jobs (>14d untouched), device lots missing patient_id, finalized treatment plans with zero phases, profiles missing display_name.
+- ✅ Each finding card shows severity badge (critical/warning/info), top 5 offenders with deep links to the appropriate detail page, and a "Re-run" button. Summary tile strip aggregates totals across all checks.
+- ✅ RBAC: 3 layers — route guarded by `<ProtectedRoute requireAdmin>`, queries through std Supabase client so RLS applies, page itself short-circuits to "Admins only" EmptyState if `useRole().isAdmin` is false.
+- ✅ Wired into Sidebar under Admin section (after System Health). No new dependencies; uses existing PageHeader/Card/Skeleton/EmptyState primitives + lucide icons + `formatProjectDate`.
+---
+
 ## Original brief (kept for reference)
 
 Two parallel tracks: seed 3-4 dummy entries across every major entity for end-to-end testing, then execute Wave 2 (page-level consistency).
