@@ -154,42 +154,63 @@ export default function Sidebar({ onClose }: SidebarProps) {
     return can(mod, action);
   };
 
-  // Core navigation links
-  const coreLinks = [
-    { to: '/', icon: LayoutGrid, label: 'Dashboard', show: true },
-    { to: '/dashboard', icon: Users, label: 'Patients', show: !isPatient && gate(true, 'clinical') },
+  /* ------------------------------------------------------------------
+   * Wave 1 — 7-section nav: Home / Projects / Schedule / Clinical /
+   * Operations / Finance / People  + Admin footer.
+   * Role gates unchanged; we only regrouped + relabelled for clarity.
+   * ------------------------------------------------------------------ */
+
+  // Always-visible top section
+  const homeLinks = [
+    { to: '/', icon: LayoutGrid, label: 'Home', show: true },
     { to: '/command', icon: Sparkles, label: 'Command Center', show: !isPatient },
-    { to: '/agent/ingest', icon: Brain, label: 'Knowledge Engine', show: isAdmin },
-    { to: '/kanban', icon: Columns3, label: 'Kanban Board', show: !isPatient && gate(isAdmin || isCoordinator || isCustomerAgent || isSales, 'kanban') },
-    ...(patients[0] ? [{ to: `/case/${patients[0].id}`, icon: Stethoscope, label: 'CaseGraph', show: true }] : []),
-    { to: '/messages', icon: MessageSquare, label: 'Messages', show: gate(true, 'communications'), badge: messagesUnread, badgeTone: 'destructive' as const },
-    { to: '/inbox', icon: Inbox, label: 'Quick Capture Inbox', show: true, badge: pendingCaptureCount, badgeTone: 'warning' as const },
+    { to: '/inbox', icon: Inbox, label: 'Inbox', show: true, badge: pendingCaptureCount, badgeTone: 'warning' as const },
     { to: '/notifications', icon: Bell, label: 'Notifications', show: true, badge: notificationsUnread, badgeTone: 'destructive' as const },
-    { to: '/profile', icon: User, label: 'My Profile', show: true },
-    { to: '/assets', icon: FolderOpen, label: 'Global Assets', show: !isPatient && !isDentist && gate(isAdmin || isDesigner || isCoordinator, 'assets') },
-    { to: '/crm', icon: Contact, label: 'CRM Hub', show: !isPatient && gate(isAdmin || isSales || isCustomerAgent || isCoordinator, 'crm') },
-    { to: '/audit-logs', icon: History, label: 'Activity Logs', show: !isPatient && gate(isAdmin || isStaff, 'audit') },
-    { to: '/submitted-cases', icon: Inbox, label: 'Submitted Cases', show: !isPatient && (isAdmin || isCoordinator || isCustomerAgent || isSales), badge: casesPending, badgeTone: 'warning' as const },
     { to: '/tools', icon: Wrench, label: 'Tools', show: true },
+    { to: '/profile', icon: User, label: 'My Profile', show: true },
   ];
 
-  // Clinical links
-  const clinicalLinks = [
+  // Projects / case work
+  const projectsLinks = [
+    { to: '/dashboard', icon: Users, label: 'Projects', show: !isPatient && gate(true, 'clinical') },
+    { to: '/kanban', icon: Columns3, label: 'Kanban Board', show: !isPatient && gate(isAdmin || isCoordinator || isCustomerAgent || isSales, 'kanban') },
+    { to: '/submitted-cases', icon: Inbox, label: 'Submitted Cases', show: !isPatient && (isAdmin || isCoordinator || isCustomerAgent || isSales), badge: casesPending, badgeTone: 'warning' as const },
+    ...(patients[0] ? [{ to: `/case/${patients[0].id}`, icon: Stethoscope, label: 'Case Graph', show: true }] : []),
+    { to: '/assets', icon: FolderOpen, label: 'Global Assets', show: !isPatient && !isDentist && gate(isAdmin || isDesigner || isCoordinator, 'assets') },
+  ];
+
+  // Schedule
+  const scheduleLinks = [
     { to: '/appointments', icon: Calendar, label: 'Appointments', show: !isPatient && gate(isAdmin || isCoordinator || isReceptionist || isDentist, 'clinical') },
+  ];
+
+  // Clinical
+  const clinicalLinks = [
     { to: '/consent-forms', icon: ClipboardList, label: 'Consent Forms', show: !isPatient && gate(isAdmin || isCoordinator || isReceptionist || isDentist, 'clinical') },
   ];
 
-  // Production links
-  const productionLinks = [
+  // Operations
+  const operationsLinks = [
     { to: '/production', icon: Factory, label: 'Production Board', show: gate(isAdmin || isProduction || isCoordinator || isDesigner, 'production') },
     { to: '/dispatch', icon: Truck, label: 'Dispatch', show: gate(isAdmin || isDispatch || isCoordinator, 'dispatch') },
     { to: '/inventory', icon: Package, label: 'Inventory', show: gate(isAdmin || isProduction || isCoordinator || isAccounts, 'assets') },
     { to: '/analytics/vendors', icon: BarChart3, label: 'Vendor Performance', show: canSee(role, 'vendor-performance') },
   ];
 
+  // Finance (Billing has its own expandable below this list)
+  // — kept empty intentionally; expandable Billing block renders standalone.
+
+  // People / communications
+  const peopleLinks = [
+    { to: '/messages', icon: MessageSquare, label: 'Messages', show: gate(true, 'communications'), badge: messagesUnread, badgeTone: 'destructive' as const },
+    { to: '/crm', icon: Contact, label: 'CRM Hub', show: !isPatient && gate(isAdmin || isSales || isCustomerAgent || isCoordinator, 'crm') },
+  ];
+
   const adminLinks = [
+    { to: '/agent/ingest', icon: Brain, label: 'Knowledge Engine', show: isAdmin },
+    { to: '/audit-logs', icon: History, label: 'Activity Logs', show: !isPatient && gate(isAdmin || isStaff, 'audit') },
     { to: '/team', icon: UserCog, label: 'Team', show: isAdmin },
-    { to: '/inbox/all', icon: Inbox, label: 'Inbox — All Users', show: isAdmin, badge: inboxAllUnread, badgeTone: 'warning' as const },
+    { to: '/inbox?view=all', icon: Inbox, label: 'Inbox — All Users', show: isAdmin, badge: inboxAllUnread, badgeTone: 'warning' as const },
     { to: '/settings', icon: SettingsIcon, label: 'Settings', show: gate(isAdmin, 'settings') },
     { to: '/archives', icon: Archive, label: 'Archives', show: isAdmin },
     { to: '/preset-forms', icon: SettingsIcon, label: 'Presets', show: gate(isAdmin, 'presets') },
@@ -263,10 +284,30 @@ export default function Sidebar({ onClose }: SidebarProps) {
               </div>
             ) : (
               <>
-            {/* Core Links */}
-            {coreLinks.filter(l => l.show).map(renderNavLink)}
+            {/* HOME group — always rendered, no section label */}
+            {homeLinks.filter(l => l.show).map(renderNavLink)}
 
-            {/* Clinical Links */}
+            {/* PROJECTS */}
+            {projectsLinks.filter(l => l.show).length > 0 && (
+              <div className="pt-2 mt-2 border-t">
+                <span className="text-[10px] font-semibold uppercase tracking-wider px-2 text-muted-foreground">Projects</span>
+                <div className="mt-1 space-y-0.5">
+                  {projectsLinks.filter(l => l.show).map(renderNavLink)}
+                </div>
+              </div>
+            )}
+
+            {/* SCHEDULE */}
+            {scheduleLinks.filter(l => l.show).length > 0 && (
+              <div className="pt-2 mt-2 border-t">
+                <span className="text-[10px] font-semibold uppercase tracking-wider px-2 text-muted-foreground">Schedule</span>
+                <div className="mt-1 space-y-0.5">
+                  {scheduleLinks.filter(l => l.show).map(renderNavLink)}
+                </div>
+              </div>
+            )}
+
+            {/* CLINICAL */}
             {clinicalLinks.filter(l => l.show).length > 0 && (
               <div className="pt-2 mt-2 border-t" style={{ borderColor: 'hsl(var(--mod-clinical) / 0.25)' }}>
                 <span className="text-[10px] font-semibold uppercase tracking-wider px-2" style={{ color: 'hsl(var(--mod-clinical))' }}>Clinical</span>
@@ -276,12 +317,22 @@ export default function Sidebar({ onClose }: SidebarProps) {
               </div>
             )}
 
-            {/* Production Links */}
-            {productionLinks.filter(l => l.show).length > 0 && (
+            {/* OPERATIONS */}
+            {operationsLinks.filter(l => l.show).length > 0 && (
               <div className="pt-2 mt-2 border-t" style={{ borderColor: 'hsl(var(--mod-production) / 0.25)' }}>
-                <span className="text-[10px] font-semibold uppercase tracking-wider px-2" style={{ color: 'hsl(var(--mod-production))' }}>Production</span>
+                <span className="text-[10px] font-semibold uppercase tracking-wider px-2" style={{ color: 'hsl(var(--mod-production))' }}>Operations</span>
                 <div className="mt-1 space-y-0.5">
-                  {productionLinks.filter(l => l.show).map(renderNavLink)}
+                  {operationsLinks.filter(l => l.show).map(renderNavLink)}
+                </div>
+              </div>
+            )}
+
+            {/* PEOPLE */}
+            {peopleLinks.filter(l => l.show).length > 0 && (
+              <div className="pt-2 mt-2 border-t">
+                <span className="text-[10px] font-semibold uppercase tracking-wider px-2 text-muted-foreground">People</span>
+                <div className="mt-1 space-y-0.5">
+                  {peopleLinks.filter(l => l.show).map(renderNavLink)}
                 </div>
               </div>
             )}
