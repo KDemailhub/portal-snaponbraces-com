@@ -17,6 +17,7 @@ import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { sanitizeHtml } from '@/lib/sanitize';
 import ConsentSignDialog from '@/components/clinical/ConsentSignDialog';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 interface ConsentTemplate {
   id: string;
@@ -49,6 +50,7 @@ export default function ConsentForms() {
   const [selectedRenderTemplateId, setSelectedRenderTemplateId] = useState('');
   const [renderedHtml, setRenderedHtml] = useState('');
   const [signOpen, setSignOpen] = useState(false);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
 
   useEffect(() => { loadTemplates(); loadPatients(); }, []);
 

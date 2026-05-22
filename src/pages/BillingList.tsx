@@ -25,6 +25,7 @@ import { Search, CreditCard, ArrowUpDown, Plus, TrendingUp, CheckCircle, Clock, 
 import { useRelationalNav } from '@/hooks/useRelationalNav';
 import { RelationalChip } from '@/components/RelationalChip';
 import { ExportMenu } from '@/components/ExportMenu';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 type SortOption = 'date_desc' | 'date_asc' | 'amount_asc' | 'amount_desc' | 'name_az' | 'name_za';
 
@@ -70,6 +71,8 @@ export default function BillingList() {
   const [filterProject, setFilterProject] = useState('all');
   const [ledgerPatient, setLedgerPatient] = useState<{ name: string; id: string } | null>(null);
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
 
   // Entity lists for filters
   const [clinics, setClinics] = useState<string[]>([]);

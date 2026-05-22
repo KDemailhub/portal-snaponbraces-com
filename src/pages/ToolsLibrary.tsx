@@ -22,6 +22,7 @@ import { ArrowLeft, Plus, Trash2, Pencil, Wrench, FileText, Image as ImageIcon, 
 import { toast } from 'sonner';
 import { logAction } from '@/lib/audit';
 import UserMultiPicker, { useRoleCounts } from '@/components/UserMultiPicker';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 const ROLE_OPTIONS = ['admin','doctor','coordinator','receptionist','customer_agent','sales','production','designer','dispatch','accounts','lab','clinic','user','patient'];
 const MAX_TOTAL = 20 * 1024 * 1024; // 20 MB
@@ -79,6 +80,7 @@ export default function ToolsLibrary() {
 
   const [openForm, setOpenForm] = useState(false);
   const [editing, setEditing] = useState<Tool | null>(null);
+  const [archiveTarget, setArchiveTarget] = useState<Tool | null>(null);
 
   const openCreate = () => { setEditing(null); setOpenForm(true); };
   const openEdit = (t: Tool) => { setEditing(t); setOpenForm(true); };

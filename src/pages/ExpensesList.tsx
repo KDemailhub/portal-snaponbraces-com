@@ -26,6 +26,7 @@ import ReAuthDialog, { requiresReAuth } from '@/components/ReAuthDialog';
 import { Plus, Search, Trash2, Receipt, FileText, User } from 'lucide-react';
 import { useRelationalNav } from '@/hooks/useRelationalNav';
 import { ExportMenu } from '@/components/ExportMenu';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 interface ExpenseRow {
   id: string;
@@ -72,6 +73,7 @@ export default function ExpensesList() {
   useEffect(() => { setFilterCat(searchParams.get('category') || 'all'); }, [searchParams]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [expensePresets, setExpensePresets] = useState<ExpensePreset[]>([]);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
 
   // Form
   const [vendor, setVendor] = useState('');
