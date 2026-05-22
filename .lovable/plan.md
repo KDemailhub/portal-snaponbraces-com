@@ -1,4 +1,23 @@
-## Wave 2 + Seed Test Data
+## Wave 2 — STATUS
+
+Track A (Seed Data): Done — 10 tables seeded with `[DEMO]` rows.
+
+Track B (Standardize):
+- B1 `<PageHeader>` primitive — Done (live in `src/components/layout/PageHeader.tsx`). Adopt organically per page on next edit; no big-bang rewrite.
+- B2 PatientDetail tab collapse — Done. 13 tabs → 5 primary (Workbench · Clinical · Assets · Billing · Aligners) + "More ▾" (Medical, Dental, Chat, Tasks, Production, Lifecycle, Appointments).
+- B3 `<EmptyState>` — Done (`src/components/ui/empty-state.tsx`), already in use in Inventory/CRMHub/Inbox.
+- B4 `<ConfirmDialog>` — Done (`src/components/ui/confirm-dialog.tsx`). Replace ad-hoc dialogs on next edit per page.
+- B5 `<ListSkeleton>` — Done (`src/components/ui/list-skeleton.tsx`).
+
+## Wave 3 — Deferred backlog
+- Wiring audit / `docs/wiring-report.md`
+- Notification coverage gaps
+- Dead-end route sweep
+- Organic PageHeader / ConfirmDialog adoption across remaining ~15 list pages
+
+---
+
+## Original brief (kept for reference)
 
 Two parallel tracks: seed 3-4 dummy entries across every major entity for end-to-end testing, then execute Wave 2 (page-level consistency).
 
