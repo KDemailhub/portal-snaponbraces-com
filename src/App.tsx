@@ -90,8 +90,7 @@ const AlignerConfirm = lazy(() => import("./pages/AlignerConfirm"));
 const Analytics = lazy(() => import("./pages/Analytics"));
 const VendorPerformance = lazy(() => import("./pages/VendorPerformance"));
 const Inbox = lazy(() => import("./pages/Inbox"));
-const InboxAll = lazy(() => import("./pages/InboxAll"));
-const InboxNext = lazy(() => import("./pages/InboxNext"));
+// /inbox/all and /inbox/next now redirect to the unified tabbed shell.
 const GlobalSearch = lazy(() => import("./pages/GlobalSearch"));
 const AdminVisualGuides = lazy(() => import("./pages/AdminVisualGuides"));
 const ToolsLibrary = lazy(() => import("./pages/ToolsLibrary"));
