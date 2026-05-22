@@ -255,6 +255,15 @@ export default function Inbox() {
           onAttached={() => { setSelected(new Set()); setAttachTargets([]); }}
         />
       )}
+      <ConfirmDialog
+        open={!!pendingDeleteId}
+        onOpenChange={(o) => !o && setPendingDeleteId(null)}
+        title="Delete this capture?"
+        description="This will permanently remove the capture from your inbox."
+        confirmLabel="Delete"
+        destructive
+        onConfirm={async () => { if (pendingDeleteId) await deleteCapture.mutateAsync(pendingDeleteId); setPendingDeleteId(null); }}
+      />
     </div>
   );
 }
