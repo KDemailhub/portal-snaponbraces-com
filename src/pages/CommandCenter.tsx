@@ -18,6 +18,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Loader2, Sparkles, BellRing, ArrowRight } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { isEnabled } from '@/lib/feature-flags';
+import { formatProjectDateTime } from '@/lib/format';
 
 export default function CommandCenter() {
   const navigate = useNavigate();
@@ -193,7 +194,7 @@ export default function CommandCenter() {
                 <PulseIndicator severity={a.severity === 'critical' ? 'critical' : a.severity === 'warning' ? 'warning' : 'info'} />
                 <div className="flex-1">
                   <p className="text-sm">{a.summary}</p>
-                  <p className="text-xs text-muted-foreground">{a.alert_type} · {new Date(a.created_at).toLocaleString()}</p>
+                  <p className="text-xs text-muted-foreground">{a.alert_type} · {formatProjectDateTime(a.created_at)}</p>
                 </div>
               </div>
             ))}

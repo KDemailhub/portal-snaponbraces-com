@@ -12,6 +12,7 @@ import { Loader2, KeyRound, Trash2, Copy, Link as LinkIcon, ShieldCheck } from '
 import { supabase } from '@/integrations/supabase/client';
 import { getPublicUrl } from '@/lib/share-utils';
 import { toast } from 'sonner';
+import { formatProjectDate } from '@/lib/format';
 
 interface Props {
   open: boolean;
@@ -132,7 +133,7 @@ export default function BookingLinkDialog({ open, onOpenChange, providerId, prov
                     <div className="text-[10px] text-muted-foreground">
                       {t.duration_minutes}m slots · {t.slot_start_hour}:00–{t.slot_end_hour}:00 ·
                       {' '}{t.weekdays.map(d => WD[d-1]).join(',')} · {t.lookahead_days}d ahead
-                      {t.expires_at && <> · expires {new Date(t.expires_at).toLocaleDateString()}</>}
+                      {t.expires_at && <> · expires {formatProjectDate(t.expires_at)}</>}
                     </div>
                     <div className="flex gap-1">
                       <Button size="sm" variant="outline" className="h-6 text-[10px] gap-1"

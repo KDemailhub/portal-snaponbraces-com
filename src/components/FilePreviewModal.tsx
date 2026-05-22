@@ -11,6 +11,7 @@ import {
 import { toast } from 'sonner';
 import { useAssetUrl } from '@/hooks/useAssetUrl';
 import { loadBranding, type BrandingSettings } from '@/components/WatermarkedImage';
+import { formatProjectDate } from '@/lib/format';
 
 
 export interface PreviewFile {
@@ -401,7 +402,7 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
             {file.uploadedAt && (
               <div>
                 <p className="text-xs text-muted-foreground mb-1">Uploaded at</p>
-                <p className="text-sm">{new Date(file.uploadedAt).toLocaleDateString()}</p>
+                <p className="text-sm">{formatProjectDate(file.uploadedAt)}</p>
               </div>
             )}
 
