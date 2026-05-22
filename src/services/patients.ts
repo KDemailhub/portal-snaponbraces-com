@@ -9,11 +9,11 @@
  */
 import { supabase } from '@/integrations/supabase/client';
 
-export const createPatient = (payload: Record<string, any>) =>
-  supabase.from('patients').insert(payload).select().single();
+export const createPatient = (payload: any) =>
+  supabase.from('patients').insert(payload as any).select().single();
 
-export const updatePatient = (id: string, payload: Record<string, any>) =>
-  supabase.from('patients').update(payload).eq('id', id);
+export const updatePatient = (id: string, payload: any) =>
+  supabase.from('patients').update(payload as any).eq('id', id);
 
 export const insertPhase = (payload: { patient_id: string; phase_name: string; phase_order: number }) =>
   supabase.from('phases').insert(payload).select().single();
@@ -36,8 +36,8 @@ export const updateTreatmentPlanStatus = (planId: string, status: string) =>
 export const insertPlanRemark = (payload: { plan_id: string; user_id: string; remark_text: string }) =>
   supabase.from('plan_remarks').insert(payload).select().single();
 
-export const insertCommunication = (payload: Record<string, any>) =>
-  supabase.from('communications').insert(payload);
+export const insertCommunication = (payload: any) =>
+  supabase.from('communications').insert(payload as any);
 
 export const updateAllAssetsViewableForCase = (caseId: string, is_viewable: boolean) =>
   supabase.from('assets').update({ is_viewable }).eq('case_id', caseId);
@@ -51,8 +51,8 @@ export const updateAssetViewable = (assetId: string, is_viewable: boolean) =>
 export const updateAssetDownloadable = (assetId: string, is_downloadable: boolean) =>
   supabase.from('assets').update({ is_downloadable }).eq('id', assetId);
 
-export const insertTask = (payload: Record<string, any>) =>
-  supabase.from('tasks').insert(payload).select().single();
+export const insertTask = (payload: any) =>
+  supabase.from('tasks').insert(payload as any).select().single();
 
 export const updateTaskStatus = (taskId: string, status: string) =>
   supabase.from('tasks').update({ status }).eq('id', taskId);
@@ -60,8 +60,8 @@ export const updateTaskStatus = (taskId: string, status: string) =>
 export const deleteTask = (taskId: string) =>
   supabase.from('tasks').delete().eq('id', taskId);
 
-export const insertAppointment = (payload: Record<string, any>) =>
-  supabase.from('appointments').insert(payload);
+export const insertAppointment = (payload: any) =>
+  supabase.from('appointments').insert(payload as any);
 
 export const updateAppointmentStatus = (apptId: string, status: string) =>
   supabase.from('appointments').update({ status }).eq('id', apptId);
