@@ -18,6 +18,7 @@ import SnaponLogo from '@/components/SnaponLogo';
 import ThemeToggle from '@/components/ThemeToggle';
 import FeatureFlagsCard from '@/components/FeatureFlagsCard';
 import BrandingCard from '@/components/admin/BrandingCard';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 interface Entity {
   id: string;
@@ -49,6 +50,7 @@ export default function Settings() {
   const [seeding, setSeeding] = useState(false);
   const [downloadingHandbook, setDownloadingHandbook] = useState(false);
   const [seedResults, setSeedResults] = useState<{ password: string; results: { email: string; status: string; error?: string }[] } | null>(null);
+  const [seedConfirmOpen, setSeedConfirmOpen] = useState(false);
 
   const downloadHandbook = async () => {
     setDownloadingHandbook(true);

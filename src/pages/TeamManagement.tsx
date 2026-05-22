@@ -23,6 +23,7 @@ import ThemeToggle from '@/components/ThemeToggle';
 import CreateUserDialog, { ROLE_GROUPS, ROLE_COLORS } from '@/components/CreateUserDialog';
 import PermissionMatrixDialog from '@/components/PermissionMatrixDialog';
 import type { AppRole } from '@/hooks/useRole';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 interface TeamMember {
   user_id: string;
@@ -60,6 +61,7 @@ export default function TeamManagement() {
 
   const [permsDialogOpen, setPermsDialogOpen] = useState(false);
   const [permsMember, setPermsMember] = useState<TeamMember | null>(null);
+  const [deleteMember, setDeleteMember] = useState<TeamMember | null>(null);
 
   useEffect(() => { fetchTeam(); fetchPatients(); }, []);
 

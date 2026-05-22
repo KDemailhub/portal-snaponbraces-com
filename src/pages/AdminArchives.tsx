@@ -12,6 +12,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { logAction } from '@/lib/audit';
 import { useAuth } from '@/hooks/useAuth';
@@ -95,6 +96,7 @@ export default function AdminArchives() {
   const [deleteTarget, setDeleteTarget] = useState<ArchiveItem | null>(null);
   const [confirmText, setConfirmText] = useState('');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
 
   const fetchAll = async () => {
     setLoading(true);

@@ -26,6 +26,7 @@ import { Badge } from '@/components/ui/badge';
 import { ScrollText, Plus, Trash2, Stethoscope, ClipboardList, FileSignature, Receipt, CreditCard, Pencil, ArrowRight, User } from 'lucide-react';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 interface PatientNote {
   id: string;
@@ -67,6 +68,7 @@ export default function PatientNotesLedger({ patientId, embedded = false }: Prop
   const [filter, setFilter] = useState<string>('all');
   const [dateFilter, setDateFilter] = useState<DateFilter>(embedded ? 'today' : 'all');
   const [expanded, setExpanded] = useState(!embedded);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const limit = embedded ? (expanded ? 60 : 20) : 200;
 
