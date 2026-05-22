@@ -297,10 +297,11 @@ export default function Settings() {
       </header>
 
       <main className="container mx-auto px-4 py-8 max-w-3xl space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold">Contacts & Master Data</h1>
-          <p className="text-muted-foreground text-sm">Manage doctors, clinics, labs and companies with full contact details</p>
-        </div>
+        <PageHeader
+          breadcrumbs={[{ label: 'Home', to: '/home' }, { label: 'Admin' }, { label: 'Contacts & Master Data' }]}
+          title="Contacts & Master Data"
+          description="Manage doctors, clinics, labs and companies with full contact details"
+        />
 
         <Tabs value={activeTab} onValueChange={(v) => { setActiveTab(v); resetForm(); setSearchQuery(''); }}>
           <TabsList className="overflow-x-auto max-w-full">

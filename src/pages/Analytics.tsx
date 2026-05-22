@@ -129,31 +129,30 @@ export default function Analytics() {
     <div className="min-h-screen bg-background">
       <Header title="Analytics" />
       <main className="container mx-auto px-4 py-6 space-y-4">
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <div>
-            <h1 className="text-2xl font-bold">Holistic Analytics</h1>
-            <p className="text-sm text-muted-foreground">
-              {data ? `Last ${data.range_days} days · refreshed ${formatProjectDateTime(data.generated_at)}` : 'Loading…'}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Select value={String(range)} onValueChange={(v) => setRange(Number(v))}>
-              <SelectTrigger className="w-32 h-9 text-xs"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="7">Last 7 days</SelectItem>
-                <SelectItem value="30">Last 30 days</SelectItem>
-                <SelectItem value="90">Last 90 days</SelectItem>
-                <SelectItem value="365">Last 12 months</SelectItem>
-              </SelectContent>
-            </Select>
-            <Button size="sm" variant="outline" onClick={load} disabled={loading} className="h-9">
-              <RefreshCw className={`h-4 w-4 mr-1 ${loading ? 'animate-spin' : ''}`} /> Refresh
-            </Button>
-            <Button size="sm" variant="outline" asChild className="h-9">
-              <a href="/analytics/vendors">Vendor performance →</a>
-            </Button>
-          </div>
-        </div>
+        <PageHeader
+          breadcrumbs={[{ label: 'Home', to: '/home' }, { label: 'Analytics' }]}
+          title="Holistic Analytics"
+          description={data ? `Last ${data.range_days} days · refreshed ${formatProjectDateTime(data.generated_at)}` : 'Loading…'}
+          actions={
+            <>
+              <Select value={String(range)} onValueChange={(v) => setRange(Number(v))}>
+                <SelectTrigger className="w-32 h-9 text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="7">Last 7 days</SelectItem>
+                  <SelectItem value="30">Last 30 days</SelectItem>
+                  <SelectItem value="90">Last 90 days</SelectItem>
+                  <SelectItem value="365">Last 12 months</SelectItem>
+                </SelectContent>
+              </Select>
+              <Button size="sm" variant="outline" onClick={load} disabled={loading} className="h-9">
+                <RefreshCw className={`h-4 w-4 mr-1 ${loading ? 'animate-spin' : ''}`} /> Refresh
+              </Button>
+              <Button size="sm" variant="outline" asChild className="h-9">
+                <a href="/analytics/vendors">Vendor performance →</a>
+              </Button>
+            </>
+          }
+        />
 
         <Tabs value={tab} onValueChange={setTab}>
           <div className="overflow-x-auto -mx-4 px-4 pb-1">
