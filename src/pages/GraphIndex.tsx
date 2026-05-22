@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Network, ArrowRight, Search } from 'lucide-react';
+import { Network, ArrowRight, Search, Workflow } from 'lucide-react';
 
 interface Row { id: string; patient_name: string; updated_at: string; clinic_name: string | null }
 
@@ -65,19 +65,29 @@ export default function GraphIndex() {
           <div className="p-6 text-center text-sm text-muted-foreground">No patients match your search.</div>
         )}
         {filtered.map((r) => (
-          <Link
-            key={r.id}
-            to={`/case/${r.id}`}
-            className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-muted/40 transition-colors"
-          >
-            <div>
-              <div className="font-medium">{r.patient_name}</div>
-              <div className="text-xs text-muted-foreground">
+          <div key={r.id} className="flex items-center gap-2 px-4 py-3 hover:bg-muted/40 transition-colors">
+            <div className="flex-1 min-w-0">
+              <div className="font-medium truncate">{r.patient_name}</div>
+              <div className="text-xs text-muted-foreground truncate">
                 {r.clinic_name ?? 'No clinic'} · updated {new Date(r.updated_at).toLocaleDateString('en-GB')}
               </div>
             </div>
-            <ArrowRight className="h-4 w-4 text-muted-foreground" />
-          </Link>
+            <Link
+              to={`/network/${r.id}`}
+              className="inline-flex items-center gap-1 text-xs rounded-md border px-2 py-1 hover:bg-accent hover:text-accent-foreground"
+              title="Open relationship network"
+            >
+              <Network className="h-3.5 w-3.5" /> Network
+            </Link>
+            <Link
+              to={`/case/${r.id}`}
+              className="inline-flex items-center gap-1 text-xs rounded-md border px-2 py-1 hover:bg-accent hover:text-accent-foreground"
+              title="Open CareFlow timeline"
+            >
+              <Workflow className="h-3.5 w-3.5" /> CareFlow
+              <ArrowRight className="h-3 w-3 ml-0.5" />
+            </Link>
+          </div>
         ))}
       </Card>
     </div>
