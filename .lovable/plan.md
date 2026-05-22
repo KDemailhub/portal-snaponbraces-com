@@ -94,6 +94,17 @@ Track B (Standardize):
 - ✅ Legend footer updated to advertise the new interactions.
 ---
 
+## Wave 6.7 — Edge function rate limits (STATUS)
+
+- ✅ New DB primitive: `public.edge_rate_limit_hits` ledger + `check_edge_rate_limit(_user_id, _bucket, _limit, _window_seconds)` SECURITY DEFINER RPC. Auto-prunes >1h-old rows on each call. EXECUTE revoked from public/anon/authenticated — only service-role (edge functions) can call it.
+- ✅ Shared helper `supabase/functions/_shared/rate-limit.ts` (`checkRateLimit` + `rateLimitResponse`) — fail-open on RPC errors, returns standard 429 + `Retry-After` header.
+- ✅ Wired into 3 sensitive edge functions:
+  - `create-user` — 10 / min / admin
+  - `manage-user` — 30 / min / admin
+  - `appointment-change-decide` — 60 / min / user
+- ✅ Closes the last Wave 4 deferred item (in-fn rate limits on the hot abuse vectors). Existing `check_intent_rate_limit` / `check_quick_capture_rate` continue to cover their domains.
+---
+
 ## Original brief (kept for reference)
 
 Two parallel tracks: seed 3-4 dummy entries across every major entity for end-to-end testing, then execute Wave 2 (page-level consistency).
