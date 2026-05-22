@@ -546,7 +546,7 @@ export default function PatientDetail() {
 
   const updatePhaseName = async (phaseId: string) => {
     if (!editPhaseName.trim()) return;
-    const { error } = await updatePhaseName(phaseId, editPhaseName);
+    const { error } = await svcUpdatePhaseName(phaseId, editPhaseName);
     if (!error) {setPhases((prev) => prev.map((ph) => ph.id === phaseId ? { ...ph, phase_name: editPhaseName } : ph));setEditingPhase(null);}
   };
 
@@ -1607,7 +1607,7 @@ export default function PatientDetail() {
                           checked={task.status === 'completed'}
                           onChange={async () => {
                             const newStatus = task.status === 'completed' ? 'pending' : 'completed';
-                            await updateTaskStatus(task.id, newStatus);
+                            await svcUpdateTaskStatus(task.id, newStatus);
                             setTasks(prev => prev.map(t => t.id === task.id ? { ...t, status: newStatus } : t));
                           }}
                           className="mt-1 h-4 w-4 rounded border-border"
