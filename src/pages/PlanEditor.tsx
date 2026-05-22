@@ -7,6 +7,16 @@ import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { usePermissions } from '@/hooks/usePermissions';
 import { supabase } from '@/integrations/supabase/client';
+import {
+  createTreatmentPlan,
+  updateTreatmentPlanMeta,
+  deletePlanSections as svcDeletePlanSections,
+  insertPlanSections,
+  setPlanShareToken,
+  setPlanStatus,
+  insertPlanPreset,
+  insertPlanAsset,
+} from '@/services/treatment-plans';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -339,12 +349,12 @@ export default function PlanEditor() {
       let currentPlanId = planId;
       const wasNewPlan = !currentPlanId;
       if (!currentPlanId) {
-        const { data, error } = await supabase.from('treatment_plans').insert({ phase_id: phaseId, plan_name: planName, plan_date: planDate || null, notes: notes || null }).select().single();
+        const { data, error } = await createTreatmentPlan({ phase_id: phaseId, plan_name: planName, plan_date: planDate || null, notes: notes || null });
         if (error) throw error;
         currentPlanId = data.id;
         setPlanId(currentPlanId);
       } else {
-        await supabase.from('treatment_plans').update({ plan_name: planName, plan_date: planDate || null, notes: notes || null }).eq('id', currentPlanId);
+        await updateTreatmentPlanMeta(currentPlanId, { plan_name: planName, plan_date: planDate || null, notes: notes || null });
       }
 
       const allSections: SectionItem[] = [
@@ -377,9 +387,9 @@ export default function PlanEditor() {
         }
       }
 
-      await supabase.from('plan_sections').delete().eq('plan_id', currentPlanId);
+      await svcDeletePlanSections(currentPlanId);
       const sectionInserts = allSections.map(s => ({ plan_id: currentPlanId, section_type: s.section_type, data_json: s.data_json, file_url: s.file_url, caption: s.caption || null, sort_order: s.sort_order }));
-      if (sectionInserts.length > 0) await supabase.from('plan_sections').insert(sectionInserts);
+      if (sectionInserts.length > 0) await insertPlanSections(sectionInserts);
 
       // Sync media to assets table and soft-delete removed media
       const { data: phaseData } = await supabase.from('phases').select('patient_id').eq('id', phaseId).single();
@@ -426,11 +436,11 @@ export default function PlanEditor() {
     const { data: currentPlan } = await supabase.from('treatment_plans').select('share_token').eq('id', currentPlanId).single();
     if (!currentPlan?.share_token) {
       shareToken = crypto.randomUUID();
-      await supabase.from('treatment_plans').update({ share_token: shareToken }).eq('id', currentPlanId);
+      await setPlanShareToken(currentPlanId, shareToken);
     } else {
       shareToken = currentPlan.share_token;
     }
-    const { error } = await supabase.from('treatment_plans').update({ status: 'published' }).eq('id', currentPlanId);
+    const { error } = await setPlanStatus(currentPlanId, 'published');
     if (error) { toast.error('Failed to publish'); } else {
       setPlanStatus('published');
       const url = `${SHARE_BASE_URL}/report/${shareToken}`;
@@ -442,7 +452,7 @@ export default function PlanEditor() {
 
   const unpublishPlan = async () => {
     if (!planId) return;
-    const { error } = await supabase.from('treatment_plans').update({ status: 'saved' }).eq('id', planId);
+    const { error } = await setPlanStatus(planId, 'saved');
     if (error) { toast.error('Failed to unpublish'); } else {
       setPlanStatus('saved');
       setIsEditing(true);
@@ -469,7 +479,7 @@ export default function PlanEditor() {
       return;
     }
 
-    const { error } = await supabase.from('presets').insert({
+    const { error } = await insertPlanPreset({
       name: `${planName} Template`,
       fee_usd: 0,
       type: 'case',
@@ -640,7 +650,7 @@ export default function PlanEditor() {
       if (planId && phaseId) {
         const { data: phaseData } = await supabase.from('phases').select('patient_id').eq('id', phaseId).single();
         if (phaseData?.patient_id) {
-          await supabase.from('assets').insert({
+          await insertPlanAsset({
             file_url: fileUrl,
             file_type: file.type,
             file_size: file.size,
