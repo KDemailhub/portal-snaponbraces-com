@@ -77,13 +77,13 @@ export default function GlobalNetwork() {
       const [projects, clinicAgg, labAgg, doctors, jobs, invoices, inv, inbox] = await Promise.all([
         supabase.from('patients')
           .select('id, patient_name, clinic_name, updated_at')
-          .eq('is_deleted', false).order('updated_at', { ascending: false }).limit(LIMIT_PER_RING),
+          .is('archived_at', null).order('updated_at', { ascending: false }).limit(LIMIT_PER_RING),
         seeCrm ? supabase.from('patients')
-          .select('clinic_name').not('clinic_name', 'is', null).eq('is_deleted', false).limit(200) : empty,
+          .select('clinic_name').not('clinic_name', 'is', null).is('archived_at', null).limit(200) : empty,
         seeCrm ? supabase.from('patients')
-          .select('lab_name').not('lab_name', 'is', null).eq('is_deleted', false).limit(200) : empty,
+          .select('lab_name').not('lab_name', 'is', null).is('archived_at', null).limit(200) : empty,
         seeCrm ? supabase.from('patients')
-          .select('doctor_name').not('doctor_name', 'is', null).eq('is_deleted', false).limit(200) : empty,
+          .select('doctor_name').not('doctor_name', 'is', null).is('archived_at', null).limit(200) : empty,
         seeProduction ? supabase.from('production_jobs')
           .select('id, display_id, job_type, current_stage, status, patient_id')
           .eq('is_deleted', false).order('updated_at', { ascending: false }).limit(LIMIT_PER_RING) : empty,
