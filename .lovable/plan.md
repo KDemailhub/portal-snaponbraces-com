@@ -49,6 +49,11 @@ Track B (Standardize):
 - ✅ Permissions: queries go through the standard Supabase client, so RLS (`can_access_patient` etc.) automatically filters what the viewer can see — clinic/lab/doctor users see only their own slice.
 - ✅ Wired into navigation: `GraphIndex` now exposes both **Network** and **CareFlow** entry points per project; `CaseGraph` header gained a `Network` button.
 - Performance: 8 parallel queries (each ≤ 40 rows) + 1 follow-up profiles lookup; SVG is render-once on data change, hover is local state only.
+
+### RBAC enforcement on the graph (3 layers)
+1. **Route auth** — `/network/:patientId` wrapped in `<ProtectedRoute>`.
+2. **RLS (authoritative)** — every query (patients, plans, findings, jobs, invoices, journeys, lots, entity_links, profiles) runs through the std Supabase client, so `can_access_patient(auth.uid(), patient_id)` and per-table policies filter rows server-side. If center patient is hidden, UI shows "Project not found or access denied."
+3. **Module-level UI gating (NEW)** — `RelationshipNetwork` consults `usePermissions().can()` before issuing each branch's query: clinical branch needs `clinical.view`; production branch needs `production|design|dispatch.view`; invoices need `invoicing|finance.view`; journeys need `crm|clinical.view`. Skipped branches resolve to empty arrays so the user never sees nodes they have no module access to (e.g. a lab tech without invoicing.view won't see invoice bubbles even when the row is technically RLS-readable).
 ---
 
 ## Original brief (kept for reference)

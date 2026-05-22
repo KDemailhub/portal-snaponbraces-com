@@ -294,7 +294,7 @@ export default function RelationshipNetwork({ patientId }: Props) {
           );
         })}
         <div className="ml-auto text-muted-foreground">
-          Hover to focus · Click a node to preview · Hold ⌘/Shift inside the preview drawer to open
+          Filtered by your role &amp; RLS · Hover to focus · Click to preview
         </div>
       </div>
     </div>
