@@ -99,6 +99,7 @@ const Tools = lazy(() => import("./pages/Tools"));
 const ToolViewer = lazy(() => import("./pages/ToolViewer"));
 const AdminAutomation = lazy(() => import("./pages/AdminAutomation"));
 const AdminHealth = lazy(() => import("./pages/AdminHealth"));
+const AdminDataQuality = lazy(() => import("./pages/AdminDataQuality"));
 const AdminPermissionsMatrix = lazy(() => import("./pages/AdminPermissionsMatrix"));
 const AdminRolePermissions = lazy(() => import("./pages/AdminRolePermissions"));
 const AdminKnowledgeBase = lazy(() => import("./pages/AdminKnowledgeBase"));
@@ -464,6 +465,7 @@ const App = () => (
                       <Route path="admin/tools" element={<ProtectedRoute requireAdmin><ToolsLibrary /></ProtectedRoute>} />
                       <Route path="admin/automation" element={<ProtectedRoute requireAdmin><AdminAutomation /></ProtectedRoute>} />
                       <Route path="admin/health" element={<ProtectedRoute requireAdmin><AdminHealth /></ProtectedRoute>} />
+                      <Route path="admin/data-quality" element={<ProtectedRoute requireAdmin><AdminDataQuality /></ProtectedRoute>} />
                       <Route path="admin/permissions-matrix" element={<ProtectedRoute requireAdmin><AdminPermissionsMatrix /></ProtectedRoute>} />
                       <Route path="admin/roles" element={<ProtectedRoute requireAdmin><AdminRolePermissions /></ProtectedRoute>} />
                       <Route path="admin/knowledge-base" element={<ProtectedRoute requirePermission={{ module: 'knowledge', action: 'administer' }}><AdminKnowledgeBase /></ProtectedRoute>} />
