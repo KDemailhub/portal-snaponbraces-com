@@ -13,7 +13,7 @@ import {
   deletePlanSections as svcDeletePlanSections,
   insertPlanSections,
   setPlanShareToken,
-  setPlanStatus,
+  setPlanStatus as svcSetPlanStatus,
   insertPlanPreset,
   insertPlanAsset,
 } from '@/services/treatment-plans';
@@ -440,7 +440,7 @@ export default function PlanEditor() {
     } else {
       shareToken = currentPlan.share_token;
     }
-    const { error } = await setPlanStatus(currentPlanId, 'published');
+    const { error } = await svcSetPlanStatus(currentPlanId, 'published');
     if (error) { toast.error('Failed to publish'); } else {
       setPlanStatus('published');
       const url = `${SHARE_BASE_URL}/report/${shareToken}`;
@@ -452,7 +452,7 @@ export default function PlanEditor() {
 
   const unpublishPlan = async () => {
     if (!planId) return;
-    const { error } = await setPlanStatus(planId, 'saved');
+    const { error } = await svcSetPlanStatus(planId, 'saved');
     if (error) { toast.error('Failed to unpublish'); } else {
       setPlanStatus('saved');
       setIsEditing(true);
