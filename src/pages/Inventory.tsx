@@ -20,6 +20,7 @@ import { format } from 'date-fns';
 import { Package, Plus, AlertTriangle, ArrowDownCircle, ArrowUpCircle, RefreshCw, Search, LayoutGrid, List } from 'lucide-react';
 import { ExportMenu } from '@/components/ExportMenu';
 import { EmptyState } from '@/components/ui/empty-state';
+import PageHeader from '@/components/layout/PageHeader';
 
 interface InventoryItem {
   id: string;
@@ -207,22 +208,23 @@ export default function Inventory() {
 
   return (
     <div className="p-4 md:p-6 space-y-6 max-w-7xl mx-auto">
-      <div className="flex items-center justify-between flex-wrap gap-2">
-        <div>
-          <h1 className="text-2xl font-bold">Inventory</h1>
-          <p className="text-sm text-muted-foreground">Material and supply management</p>
-        </div>
-        <div className="flex gap-2 flex-wrap">
-          {canTransact && (
-            <>
-              <Button variant="outline" size="sm" onClick={() => openTransaction('use')} title="Use" aria-label="Use"><ArrowDownCircle className="h-4 w-4 sm:mr-1" /><span className="hidden sm:inline">Use</span></Button>
-              <Button variant="outline" size="sm" onClick={() => openTransaction('restock')} title="Restock" aria-label="Restock"><ArrowUpCircle className="h-4 w-4 sm:mr-1" /><span className="hidden sm:inline">Restock</span></Button>
-            </>
-          )}
-          {canEdit && <Button size="sm" onClick={openAdd} title="Add Item" aria-label="Add Item"><Plus className="h-4 w-4 sm:mr-1" /><span className="hidden sm:inline">Add Item</span></Button>}
-          <ExportMenu title="Inventory" rows={filteredItems} columns={exportColumns} />
-        </div>
-      </div>
+      <PageHeader
+        breadcrumbs={[{ label: 'Home', to: '/home' }, { label: 'Operations' }, { label: 'Inventory' }]}
+        title="Inventory"
+        description="Material and supply management"
+        actions={
+          <>
+            {canTransact && (
+              <>
+                <Button variant="outline" size="sm" onClick={() => openTransaction('use')} title="Use" aria-label="Use"><ArrowDownCircle className="h-4 w-4 sm:mr-1" /><span className="hidden sm:inline">Use</span></Button>
+                <Button variant="outline" size="sm" onClick={() => openTransaction('restock')} title="Restock" aria-label="Restock"><ArrowUpCircle className="h-4 w-4 sm:mr-1" /><span className="hidden sm:inline">Restock</span></Button>
+              </>
+            )}
+            {canEdit && <Button size="sm" onClick={openAdd} title="Add Item" aria-label="Add Item"><Plus className="h-4 w-4 sm:mr-1" /><span className="hidden sm:inline">Add Item</span></Button>}
+            <ExportMenu title="Inventory" rows={filteredItems} columns={exportColumns} />
+          </>
+        }
+      />
 
       {/* Stock Value + Low Stock */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
