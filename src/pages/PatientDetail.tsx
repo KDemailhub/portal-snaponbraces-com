@@ -498,14 +498,14 @@ export default function PatientDetail() {
 
       if (isNew) {
         if (!isAdmin) { toast.error('Only admin can create cases'); setSaving(false); return; }
-        const { data, error } = await supabase.from('patients').insert({ ...payload, user_id: user.id }).select().single();
+        const { data, error } = await createPatient({ ...payload, user_id: user.id });
         if (error) throw error;
-        await supabase.from('phases').insert({ patient_id: data.id, phase_name: 'Initial Treatment', phase_order: 0 });
+        await insertPhaseSilent({ patient_id: data.id, phase_name: 'Initial Treatment', phase_order: 0 });
         await logAction({ action: 'Create Patient', target_type: 'patient', target_id: data.id, target_name: patientName, user_id: user.id, user_name: user.email || '', details: 'New case created' });
         toast.success('Case created!');
         navigate(`/patient/${data.id}`);
       } else if (patient) {
-        const { error } = await supabase.from('patients').update(payload).eq('id', patient.id);
+        const { error } = await updatePatient(patient.id, payload);
         if (error) throw error;
         await logAction({ action: 'Update Patient', target_type: 'patient', target_id: patient.id, target_name: patientName, user_id: user.id, user_name: user.email || '', details: 'Case info updated' });
         toast.success('Case updated!');
@@ -516,7 +516,7 @@ export default function PatientDetail() {
 
   const addPhase = async () => {
     if (!patient || !user) return;
-    const { data, error } = await supabase.from('phases').insert({ patient_id: patient.id, phase_name: `Phase ${phases.length + 1}`, phase_order: phases.length }).select().single();
+    const { data, error } = await insertPhase({ patient_id: patient.id, phase_name: `Phase ${phases.length + 1}`, phase_order: phases.length });
     if (!error && data) {
       setPhases((prev) => [...prev, data]);setActivePhaseId(data.id);toast.success('Phase added!');
       await logAction({ action: 'Add Phase', target_type: 'phase', target_id: data.id, target_name: data.phase_name, user_id: user.id, user_name: user.email || '', details: `Phase added to ${patientName}` });
@@ -525,7 +525,7 @@ export default function PatientDetail() {
 
   const updatePhaseName = async (phaseId: string) => {
     if (!editPhaseName.trim()) return;
-    const { error } = await supabase.from('phases').update({ phase_name: editPhaseName }).eq('id', phaseId);
+    const { error } = await updatePhaseName(phaseId, editPhaseName);
     if (!error) {setPhases((prev) => prev.map((ph) => ph.id === phaseId ? { ...ph, phase_name: editPhaseName } : ph));setEditingPhase(null);}
   };
 
@@ -539,10 +539,10 @@ export default function PatientDetail() {
 
   const handleConfirmDelete = async () => {
     if (deleteType === 'phase') {
-      const { error } = await supabase.from('phases').delete().eq('id', deleteTargetId);
+      const { error } = await deletePhase(deleteTargetId);
       if (!error) {setPhases((prev) => prev.filter((ph) => ph.id !== deleteTargetId));setPlans((prev) => prev.filter((pl) => pl.phase_id !== deleteTargetId));toast.success('Phase deleted');}
     } else {
-      const { error } = await supabase.from('treatment_plans').delete().eq('id', deleteTargetId);
+      const { error } = await deleteTreatmentPlanRow(deleteTargetId);
       if (!error) {setPlans((prev) => prev.filter((pl) => pl.id !== deleteTargetId));toast.success('Plan deleted');}
     }
     setDeleteDialogOpen(false);
@@ -557,7 +557,7 @@ export default function PatientDetail() {
   const addRemark = async (planId: string) => {
     const text = newRemarkText[planId]?.trim();
     if (!text || !user) return;
-    const { data, error } = await supabase.from('plan_remarks').insert({ plan_id: planId, user_id: user.id, remark_text: text }).select().single();
+    const { data, error } = await insertPlanRemark({ plan_id: planId, user_id: user.id, remark_text: text });
     if (!error && data) {
       const displayName = profiles[user.id] || user.email || 'You';
       setRemarks((prev) => [{ ...data, display_name: displayName }, ...prev]);
@@ -568,7 +568,7 @@ export default function PatientDetail() {
         const plan = plans.find((p) => p.id === planId);
         const phase = plan ? phases.find((ph) => ph.id === plan.phase_id) : null;
         const contextLabel = phase ? `[${phase.phase_name} → ${plan?.plan_name}] ` : `[Plan Remark] `;
-        await supabase.from('communications').insert({
+        await insertCommunication({
           case_id: patient.id,
           sender_id: user.id,
           content: `${contextLabel}${text}`,
@@ -1144,7 +1144,7 @@ export default function PatientDetail() {
                                   {!isAdmin && ['published', 'ongoing'].includes(plan.status) && (
                                     <>
                                       <Button variant="outline" size="sm" className="text-green-600 border-green-200 hover:bg-green-50 dark:hover:bg-green-900/20" onClick={async () => {
-                                        await supabase.from('treatment_plans').update({ status: 'approved' }).eq('id', plan.id);
+                                        await updateTreatmentPlanStatus(plan.id, 'approved');
                                         setPlans(prev => prev.map(p => p.id === plan.id ? { ...p, status: 'approved' } : p));
                                         toast.success('Plan approved');
                                         if (user && patient) {
@@ -1164,7 +1164,7 @@ export default function PatientDetail() {
                                         <CheckCircle className="w-3 h-3 mr-1" /> Approve
                                       </Button>
                                       <Button variant="outline" size="sm" className="text-red-600 border-red-200 hover:bg-red-50 dark:hover:bg-red-900/20" onClick={async () => {
-                                        await supabase.from('treatment_plans').update({ status: 'rejected' }).eq('id', plan.id);
+                                        await updateTreatmentPlanStatus(plan.id, 'rejected');
                                         setPlans(prev => prev.map(p => p.id === plan.id ? { ...p, status: 'rejected' } : p));
                                         toast.success('Plan rejected');
                                         if (user && patient) {
@@ -1390,12 +1390,12 @@ export default function PatientDetail() {
               {isAdmin && assets.length > 0 &&
               <div className="flex gap-2">
                   <Button variant="outline" size="sm" className="text-xs" onClick={async () => {
-                  await supabase.from('assets').update({ is_viewable: true }).eq('case_id', patient!.id);
+                  await updateAllAssetsViewableForCase(patient!.id, true);
                   setAssets((prev) => prev.map((a) => ({ ...a, is_viewable: true })));
                   toast.success('All assets marked viewable');
                 }}>Mark All Viewable</Button>
                   <Button variant="outline" size="sm" className="text-xs" onClick={async () => {
-                  await supabase.from('assets').update({ is_downloadable: true }).eq('case_id', patient!.id);
+                  await updateAllAssetsDownloadableForCase(patient!.id, true);
                   setAssets((prev) => prev.map((a) => ({ ...a, is_downloadable: true })));
                   toast.success('All assets marked downloadable');
                 }}>Mark All Downloadable</Button>
@@ -1445,14 +1445,14 @@ export default function PatientDetail() {
                             <label className="flex items-center gap-1 text-[10px] text-muted-foreground cursor-pointer">
                               <input type="checkbox" checked={asset.is_viewable} onChange={async (e) => {
                           const val = e.target.checked;
-                          await supabase.from('assets').update({ is_viewable: val }).eq('id', asset.id);
+                          await updateAssetViewable(asset.id, val);
                           setAssets((prev) => prev.map((a) => a.id === asset.id ? { ...a, is_viewable: val } : a));
                         }} className="w-3 h-3" /> View
                             </label>
                             <label className="flex items-center gap-1 text-[10px] text-muted-foreground cursor-pointer">
                               <input type="checkbox" checked={asset.is_downloadable} onChange={async (e) => {
                           const val = e.target.checked;
-                          await supabase.from('assets').update({ is_downloadable: val }).eq('id', asset.id);
+                          await updateAssetDownloadable(asset.id, val);
                           setAssets((prev) => prev.map((a) => a.id === asset.id ? { ...a, is_downloadable: val } : a));
                         }} className="w-3 h-3" /> DL
                             </label>
@@ -1546,7 +1546,7 @@ export default function PatientDetail() {
                 <div className="flex gap-2">
                   <Button size="sm" disabled={!newTaskTitle.trim()} onClick={async () => {
                     if (!patient || !user) return;
-                    const { data, error } = await supabase.from('tasks').insert({
+                    const { data, error } = await insertTask({
                       patient_id: patient.id,
                       title: newTaskTitle.trim(),
                       description: newTaskDesc.trim(),
@@ -1554,7 +1554,7 @@ export default function PatientDetail() {
                       due_date: newTaskDue || null,
                       status: 'pending',
                       created_by: user.id,
-                    }).select().single();
+                    });
                     if (!error && data) {
                       setTasks(prev => [data, ...prev]);
                       setNewTaskTitle(''); setNewTaskDesc(''); setNewTaskAssignee(''); setNewTaskDue('');
@@ -1586,7 +1586,7 @@ export default function PatientDetail() {
                           checked={task.status === 'completed'}
                           onChange={async () => {
                             const newStatus = task.status === 'completed' ? 'pending' : 'completed';
-                            await supabase.from('tasks').update({ status: newStatus }).eq('id', task.id);
+                            await updateTaskStatus(task.id, newStatus);
                             setTasks(prev => prev.map(t => t.id === task.id ? { ...t, status: newStatus } : t));
                           }}
                           className="mt-1 h-4 w-4 rounded border-border"
@@ -1608,7 +1608,7 @@ export default function PatientDetail() {
                         </div>
                         {isAdmin && (
                           <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive shrink-0" onClick={async () => {
-                            await supabase.from('tasks').delete().eq('id', task.id);
+                            await deleteTask(task.id);
                             setTasks(prev => prev.filter(t => t.id !== task.id));
                             toast.success('Task deleted');
                           }}>
@@ -2074,7 +2074,7 @@ function PatientAppointmentsTab({ patientId, userId, profiles, navigate }: { pat
     if (!newApptDoctor) { toast.error('Select a doctor'); return; }
     setSavingAppt(true);
     const providerName = doctors.find(d => d.user_id === newApptDoctor)?.display_name || null;
-    const { error } = await supabase.from('appointments').insert({
+    const { error } = await insertAppointment({
       patient_id: patientId,
       provider_id: newApptDoctor,
       provider_name: providerName,
@@ -2095,7 +2095,7 @@ function PatientAppointmentsTab({ patientId, userId, profiles, navigate }: { pat
   };
 
   const updateStatus = async (apptId: string, status: string) => {
-    const { error } = await supabase.from('appointments').update({ status }).eq('id', apptId);
+    const { error } = await updateAppointmentStatus(apptId, status);
     if (error) toast.error('Failed to update');
     else toast.success(`Marked as ${status.replace('_', ' ')}`);
   };
