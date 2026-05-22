@@ -104,7 +104,7 @@ export default function ToolsLibrary() {
 
   const toggleActive = async (t: Tool) => {
     const { error } = await supabase.from('tools').update({ is_active: !t.is_active }).eq('id', t.id);
-    if (error) return toast.error(error.message);
+    if (error) { toast.error(error.message); return; }
     qc.invalidateQueries({ queryKey: ['tools'] });
   };
 
