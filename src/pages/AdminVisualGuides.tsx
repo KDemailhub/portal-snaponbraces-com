@@ -424,7 +424,7 @@ export default function AdminVisualGuides() {
                                   guide={g}
                                   dragHandleProps={prov.dragHandleProps}
                                   onChange={(patch) => updateGuide(g.id, patch)}
-                                  onSoftDelete={() => setPendingDelete(g)}
+                                  onSoftDelete={async () => { setPendingDelete(g); }}
                                   onRestore={() => restore(g)}
                                   onPreview={() => setPreview(g)}
                                 />
