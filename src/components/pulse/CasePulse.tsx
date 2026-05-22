@@ -58,8 +58,8 @@ export default function CasePulse({ patientId }: Props) {
           .eq('patient_id', patientId)
           .neq('status', 'done'),
         showClinical
-          ? supabase.from('treatment_plans')
-              .select('status, updated_at')
+          ? supabase.from('phases')
+              .select('phase_name, status, updated_at')
               .eq('patient_id', patientId)
               .order('updated_at', { ascending: false })
               .limit(1)
@@ -103,7 +103,7 @@ export default function CasePulse({ patientId }: Props) {
 
       setData({
         openTasks: (tasksRes as any).count ?? 0,
-        planStatus: (planRes as any).data?.status ?? null,
+        planStatus: (planRes as any).data?.phase_name ?? (planRes as any).data?.status ?? null,
         productionOpen: showProduction ? ((prodRes as any).count ?? 0) : null,
         invoiceOutstanding: showInvoices ? outstanding : null,
         nextAppointmentAt: (apptRes as any).data?.start_at ?? null,
