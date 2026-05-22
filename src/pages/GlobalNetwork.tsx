@@ -11,12 +11,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useRelationalNav, type EntityType } from '@/hooks/useRelationalNav';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Search, X, Eye, EyeOff, Network as NetworkIcon, Building2, Stethoscope,
   UserCircle2, Factory, Receipt, Package, Inbox as InboxIcon, FolderKanban,
+  ZoomIn, ZoomOut, Maximize2,
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -29,6 +31,7 @@ interface Node {
   label: string;
   sub?: string;
   route: string;
+  preview?: { type: EntityType; id: string };
 }
 
 interface RingDef {
@@ -56,12 +59,15 @@ const LIMIT_PER_RING = 10;
 export default function GlobalNetwork() {
   const navigate = useNavigate();
   const { can } = usePermissions();
+  const { openPreview } = useRelationalNav();
   const [nodes, setNodes] = useState<Node[]>([]);
   const [loading, setLoading] = useState(true);
   const [hovered, setHovered] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [showLabels, setShowLabels] = useState(true);
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const [view, setView] = useState({ x: 0, y: 0, k: 1 });
+  const dragRef = useRef<{ x: number; y: number; vx: number; vy: number } | null>(null);
 
   // Permission gates (RLS still authoritative server-side)
   const seeCrm        = can('crm', 'view');
@@ -102,7 +108,7 @@ export default function GlobalNetwork() {
       const out: Node[] = [];
       (projects.data ?? []).forEach((p: any) => out.push({
         key: `proj:${p.id}`, ring: 'projects', label: p.patient_name, sub: p.clinic_name ?? undefined,
-        route: `/patient/${p.id}`,
+        route: `/patient/${p.id}`, preview: { type: 'patient', id: p.id },
       }));
       const uniq = (rows: any[], field: string) => Array.from(new Set(rows.map(r => r[field]).filter(Boolean))).slice(0, LIMIT_PER_RING) as string[];
       uniq(clinicAgg.data ?? [], 'clinic_name').forEach(name => out.push({
@@ -117,7 +123,7 @@ export default function GlobalNetwork() {
       (jobs.data ?? []).forEach((j: any) => out.push({
         key: `job:${j.id}`, ring: 'production',
         label: j.display_id || j.job_type || 'Job', sub: j.current_stage || j.status || undefined,
-        route: `/production/job/${j.id}`,
+        route: `/production/job/${j.id}`, preview: { type: 'production_job', id: j.id },
       }));
       (invoices.data ?? []).forEach((iv: any) => {
         const bal = Number(iv.balance_due ?? 0);
@@ -125,7 +131,7 @@ export default function GlobalNetwork() {
           key: `inv:${iv.id}`, ring: 'billing',
           label: iv.invoice_number || 'Invoice',
           sub: bal > 0 ? `Bal ₹${bal.toFixed(0)}` : iv.status,
-          route: `/billing/${iv.id}`,
+          route: `/billing/${iv.id}`, preview: { type: 'invoice', id: iv.id },
         });
       });
       (inv.data ?? []).forEach((it: any) => out.push({
@@ -176,6 +182,39 @@ export default function GlobalNetwork() {
     URL.revokeObjectURL(url);
   };
 
+  // Pan & zoom: maintain a viewBox that is W/k wide centred at (x,y).
+  const vbW = layout.W / view.k;
+  const vbH = layout.H / view.k;
+  const vbX = view.x - vbW / 2;
+  const vbY = view.y - vbH / 2;
+
+  const onWheel = (e: React.WheelEvent<SVGSVGElement>) => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+    setView(v => ({ ...v, k: Math.min(4, Math.max(0.4, v.k * factor)) }));
+  };
+  const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    if ((e.target as Element).closest('[data-node]') || (e.target as Element).closest('[data-ring-label]')) return;
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    dragRef.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y };
+  };
+  const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!dragRef.current) return;
+    const dx = (e.clientX - dragRef.current.x) / view.k;
+    const dy = (e.clientY - dragRef.current.y) / view.k;
+    setView(v => ({ ...v, x: dragRef.current!.vx - dx, y: dragRef.current!.vy - dy }));
+  };
+  const onPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    dragRef.current = null;
+    try { (e.currentTarget as Element).releasePointerCapture(e.pointerId); } catch {}
+  };
+  const resetView = () => setView({ x: 0, y: 0, k: 1 });
+
+  const activate = (node: Node, e: React.MouseEvent) => {
+    if (e.shiftKey || e.metaKey || e.ctrlKey || !node.preview) { navigate(node.route); return; }
+    openPreview(node.preview.type, node.preview.id);
+  };
+
   return (
     <div className="mx-auto max-w-[1200px] p-4 md:p-6 space-y-4">
       <header className="flex items-start justify-between gap-4">
@@ -215,17 +254,33 @@ export default function GlobalNetwork() {
           <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={downloadSvg}>
             <span className="text-xs">Export SVG</span>
           </Button>
+          <div className="inline-flex items-center rounded-md border h-8">
+            <Button variant="ghost" size="sm" className="h-8 px-2" onClick={() => setView(v => ({ ...v, k: Math.max(0.4, v.k / 1.15) }))} aria-label="Zoom out"><ZoomOut className="h-3.5 w-3.5" /></Button>
+            <span className="text-[10px] text-muted-foreground px-1 w-10 text-center tabular-nums">{Math.round(view.k * 100)}%</span>
+            <Button variant="ghost" size="sm" className="h-8 px-2" onClick={() => setView(v => ({ ...v, k: Math.min(4, v.k * 1.15) }))} aria-label="Zoom in"><ZoomIn className="h-3.5 w-3.5" /></Button>
+            <Button variant="ghost" size="sm" className="h-8 px-2" onClick={resetView} aria-label="Reset"><Maximize2 className="h-3.5 w-3.5" /></Button>
+          </div>
         </div>
 
         {loading ? (
           <div className="p-8"><Skeleton className="h-[60vh] w-full" /></div>
         ) : (
-          <svg ref={svgRef} viewBox={`0 0 ${layout.W} ${layout.H}`} className="w-full h-auto max-h-[78vh]">
+          <svg ref={svgRef}
+               viewBox={`${vbX} ${vbY} ${vbW} ${vbH}`}
+               onWheel={onWheel}
+               onPointerDown={onPointerDown}
+               onPointerMove={onPointerMove}
+               onPointerUp={onPointerUp}
+               onPointerCancel={onPointerUp}
+               style={{ cursor: dragRef.current ? 'grabbing' : 'grab', touchAction: 'none' }}
+               className="w-full h-auto max-h-[78vh] select-none">
+            {/* Invisible background rect so pan can start anywhere */}
+            <rect x={vbX} y={vbY} width={vbW} height={vbH} fill="transparent" />
             {/* Ring guides + clickable labels */}
             {RINGS.map((ring) => (
               <g key={ring.key}>
                 <circle cx={layout.cx} cy={layout.cy} r={ring.radius} fill="none" stroke="hsl(var(--border))" strokeDasharray="2 4" strokeWidth={0.5} opacity={0.6} />
-                <g transform={`translate(${layout.cx + ring.radius - 4}, ${layout.cy - 6})`}
+                <g data-ring-label transform={`translate(${layout.cx + ring.radius - 4}, ${layout.cy - 6})`}
                    className="cursor-pointer" onClick={() => navigate(ring.route)}>
                   <rect x={-2} y={-10} width={ring.label.length * 6 + 8} height={16} rx={3} fill="hsl(var(--background))" stroke={ring.color} strokeOpacity={0.5} />
                   <text x={4} y={1} className="text-[10px] font-medium" style={{ fill: ring.color }}>{ring.label}</text>
@@ -260,12 +315,12 @@ export default function GlobalNetwork() {
               const highlight = q && matchedKeys.has(node.key);
               const dim = (hovered && !isHover) || (q && !matchedKeys.has(node.key));
               return (
-                <g key={node.key}
+                <g key={node.key} data-node
                    transform={`translate(${pos.x}, ${pos.y})`}
                    className={cn('cursor-pointer transition-opacity', dim && 'opacity-25')}
                    onPointerEnter={() => setHovered(node.key)}
                    onPointerLeave={() => setHovered(null)}
-                   onClick={() => navigate(node.route)}>
+                   onClick={(e) => activate(node, e)}>
                   <circle r={isHover || highlight ? 19 : 15} fill="hsl(var(--card))"
                     stroke={highlight ? 'hsl(var(--primary))' : ring.color}
                     strokeWidth={isHover || highlight ? 2.5 : 1.5} />
@@ -303,7 +358,7 @@ export default function GlobalNetwork() {
               </button>
             );
           })}
-          <div className="ml-auto text-muted-foreground">Filtered by your role &amp; RLS · Click ring label or node to navigate</div>
+          <div className="ml-auto text-muted-foreground">Filtered by your role &amp; RLS · Click = preview · Shift-click = open · Drag to pan · Wheel to zoom</div>
         </div>
       </div>
     </div>
