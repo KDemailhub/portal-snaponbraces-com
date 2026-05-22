@@ -12,6 +12,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { useQuickCaptures, type QuickCapture } from '@/hooks/useQuickCaptures';
 import CaptureCard from '@/components/quick-capture/CaptureCard';
 import AttachToDialog from '@/components/quick-capture/AttachToDialog';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
 import { supabase } from '@/integrations/supabase/client';
 
 interface UserHit { user_id: string; email: string | null; display_name: string | null; }
@@ -25,6 +26,7 @@ export default function AllUsersCapturesView() {
   const [profileMap, setProfileMap] = useState<Record<string, string>>({});
   const [attachOpen, setAttachOpen] = useState(false);
   const [attachTargets, setAttachTargets] = useState<QuickCapture[]>([]);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
 
   const { captures, isLoading, archiveCapture, deleteCapture } = useQuickCaptures({
     status: tab,
@@ -123,7 +125,7 @@ export default function AllUsersCapturesView() {
               ownerLabel={profileMap[c.user_id] ?? c.user_id.slice(0, 8)}
               onAttach={() => { setAttachTargets([c]); setAttachOpen(true); }}
               onArchive={() => archiveCapture.mutate(c.id)}
-              onDelete={() => { if (confirm("Delete this user's capture?")) deleteCapture.mutate(c.id); }}
+              onDelete={() => setDeleteId(c.id)}
             />
           ))}
         </TabsContent>
@@ -137,6 +139,15 @@ export default function AllUsersCapturesView() {
           onAttached={() => setAttachTargets([])}
         />
       )}
+      <ConfirmDialog
+        open={!!deleteId}
+        onOpenChange={(o) => { if (!o) setDeleteId(null); }}
+        title="Delete this user's capture?"
+        description="The capture will be permanently removed from this user's inbox."
+        confirmLabel="Delete"
+        destructive
+        onConfirm={() => { if (deleteId) deleteCapture.mutate(deleteId); setDeleteId(null); }}
+      />
     </div>
   );
 }

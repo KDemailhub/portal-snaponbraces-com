@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 import { Save, User, ShieldCheck, Loader2, KeyRound, Mail } from 'lucide-react';
 import MyBookingPreferences from '@/components/booking/MyBookingPreferences';
 import BlackoutsManager from '@/components/booking/BlackoutsManager';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
 
 export default function Profile() {
   const { user } = useAuth();
@@ -34,6 +35,7 @@ export default function Profile() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [changingPassword, setChangingPassword] = useState(false);
   const [sendingReset, setSendingReset] = useState(false);
+  const [confirmUnenrollOpen, setConfirmUnenrollOpen] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -137,7 +139,6 @@ export default function Profile() {
   };
 
   const unenrollMfa = async () => {
-    if (!confirm('Disable two-factor authentication? This reduces account security.')) return;
     try {
       const { data } = await supabase.auth.mfa.listFactors();
       const verifiedFactor = data?.totp?.find(f => f.status === 'verified');
