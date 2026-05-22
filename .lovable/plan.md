@@ -41,6 +41,16 @@ Track B (Standardize):
 - Still deferred: cursor-based pagination for unbounded selects, WebP pipeline for `public/` images, query 200-row cap helper, empty-state sweep on remaining list pages.
 ---
 
+## Wave 6.1 — Relationship Network (STATUS)
+
+- ✅ New page `/network/:patientId` (`CaseNetwork`) renders an SVG radial map of every entity hanging off a project: clinic/lab/company, doctor + primary/secondary team, clinical findings, treatment plans, production jobs, device lots, invoices, journeys, and any `entity_links` rows for the patient.
+- ✅ Implementation uses **no extra dependencies** — pure SVG + 5 concentric rings (organisation/people/clinical/production/commercial), each colour-coded with a legend and live node counts.
+- ✅ Nodes route through the existing `useRelationalNav` → `RelationalPreviewDrawer`, so click = preview drawer (with deep-link from inside the drawer); hover dims unrelated nodes for focus. Center node = project; opens the patient preview.
+- ✅ Permissions: queries go through the standard Supabase client, so RLS (`can_access_patient` etc.) automatically filters what the viewer can see — clinic/lab/doctor users see only their own slice.
+- ✅ Wired into navigation: `GraphIndex` now exposes both **Network** and **CareFlow** entry points per project; `CaseGraph` header gained a `Network` button.
+- Performance: 8 parallel queries (each ≤ 40 rows) + 1 follow-up profiles lookup; SVG is render-once on data change, hover is local state only.
+---
+
 ## Original brief (kept for reference)
 
 Two parallel tracks: seed 3-4 dummy entries across every major entity for end-to-end testing, then execute Wave 2 (page-level consistency).
