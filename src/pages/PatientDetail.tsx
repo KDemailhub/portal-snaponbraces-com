@@ -62,8 +62,8 @@ import {
   Edit, Trash2, Copy, Share2, Save, FileText, MessageSquare, Users,
   CreditCard, DollarSign, History, ImageIcon, Download, ExternalLink, Clock,
   Briefcase, Receipt, Paperclip, CalendarDays, CheckCircle, XCircle, Factory,
-  HeartPulse, Stethoscope, ClipboardList, Syringe, Activity, ChevronDown, Calendar } from
-'lucide-react';
+  HeartPulse, Stethoscope, ClipboardList, Syringe, Activity, ChevronDown, Calendar, Network as NetworkIcon } from
+  'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import ShareSettingsDialog from '@/components/ShareSettingsDialog';
 import ShareBookingLinkDialog from '@/components/booking/ShareBookingLinkDialog';
@@ -811,6 +811,9 @@ export default function PatientDetail() {
             <Button variant="outline" size="sm" onClick={() => navigate(`/case/${id}`)} title="Open in CaseGraph workspace">
               <Activity className="w-3 h-3 mr-1" /> CaseGraph
             </Button>
+            <Button variant="outline" size="sm" onClick={() => navigate(`/network/${id}`)} title="Open relationship network">
+              <NetworkIcon className="w-3 h-3 mr-1" /> Network
+            </Button>
             {patient?.share_token && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -851,6 +854,9 @@ export default function PatientDetail() {
             <div className="flex items-center gap-2 overflow-x-auto snap-x snap-mandatory pb-1 scrollbar-none">
               <Button variant="outline" size="sm" className="snap-start shrink-0 h-8" onClick={() => navigate(`/case/${id}`)}>
                 <Activity className="w-3 h-3 mr-1" /> Graph
+              </Button>
+              <Button variant="outline" size="sm" className="snap-start shrink-0 h-8" onClick={() => navigate(`/network/${id}`)}>
+                <NetworkIcon className="w-3 h-3 mr-1" /> Network
               </Button>
               {patient?.share_token && <>
                 <Button variant="outline" size="sm" className="snap-start shrink-0 h-8" onClick={() => copyShareLink(patient.share_token!, 'journey')}>
