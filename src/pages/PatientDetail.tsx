@@ -985,7 +985,7 @@ export default function PatientDetail() {
 
           {/* ===== TAB 1: TREATMENT WORKBENCH ===== */}
           <TabsContent value="workbench" className="space-y-6">
-            {patientId && <CasePulse patientId={patientId} />}
+            {id && <CasePulse patientId={id} />}
             {/* Edit Case Info (collapsible) */}
             {isAdmin &&
             <Collapsible>
