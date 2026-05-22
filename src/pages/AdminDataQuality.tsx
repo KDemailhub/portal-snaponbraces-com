@@ -21,7 +21,7 @@ import {
   FileWarning,
   UserMinus,
 } from 'lucide-react';
-import { formatProjectDate } from '@/lib/dateFormat';
+import { formatProjectDate } from '@/lib/format';
 
 type Severity = 'critical' | 'warning' | 'info';
 
@@ -221,7 +221,7 @@ const checks: Check[] = [
     severity: 'info',
     icon: FileWarning,
     run: async () => {
-      const { data: plans } = await supabase
+      const { data: plans } = await (supabase as any)
         .from('treatment_plans')
         .select('id, patient_id, name, status')
         .eq('status', 'finalized')
