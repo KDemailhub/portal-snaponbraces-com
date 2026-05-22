@@ -11,7 +11,8 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
-import { Eye, ListTree, PanelRight, FileDown } from 'lucide-react';
+import { Eye, ListTree, PanelRight, FileDown, Network as NetworkIcon } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import BackButton from '@/components/BackButton';
 import { exportCasePdf } from '@/lib/case-pdf';
 import { toast } from 'sonner';
@@ -153,6 +154,12 @@ export default function CaseGraph() {
           aria-label="Export case PDF"
         >
           <FileDown className="h-3.5 w-3.5" /> Export PDF
+        </Button>
+
+        <Button asChild variant="outline" size="sm" className="hidden sm:inline-flex h-8 gap-1.5 text-xs" aria-label="Open relationship network">
+          <Link to={`/network/${patientId}`}>
+            <NetworkIcon className="h-3.5 w-3.5" /> Network
+          </Link>
         </Button>
 
         {isAdmin && (
