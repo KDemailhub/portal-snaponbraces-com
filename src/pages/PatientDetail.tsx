@@ -13,6 +13,27 @@ import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { useUserScope } from '@/hooks/useUserScope';
 import { supabase } from '@/integrations/supabase/client';
+import {
+  createPatient,
+  updatePatient,
+  insertPhase,
+  insertPhaseSilent,
+  updatePhaseName as svcUpdatePhaseName,
+  deletePhase,
+  deleteTreatmentPlanRow,
+  updateTreatmentPlanStatus,
+  insertPlanRemark,
+  insertCommunication,
+  updateAllAssetsViewableForCase,
+  updateAllAssetsDownloadableForCase,
+  updateAssetViewable,
+  updateAssetDownloadable,
+  insertTask,
+  updateTaskStatus as svcUpdateTaskStatus,
+  deleteTask,
+  insertAppointment,
+  updateAppointmentStatus,
+} from '@/services/patients';
 import { SignedImage } from '@/components/SignedImage';
 import { SignedVideo } from '@/components/SignedVideo';
 import { Button } from '@/components/ui/button';
