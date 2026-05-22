@@ -17,6 +17,7 @@ import { useRelationalNav, type EntityType } from '@/hooks/useRelationalNav';
 import { ENTITY_ICONS } from '@/components/RelationalChip';
 import { Building2, Stethoscope, UserCircle2, Layers, Factory, Receipt, FileText, ClipboardList, Workflow, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { usePermissions } from '@/hooks/usePermissions';
 
 type GroupKey = 'organisation' | 'people' | 'clinical' | 'production' | 'commercial';
 
@@ -46,6 +47,15 @@ interface Props { patientId: string }
 
 export default function RelationshipNetwork({ patientId }: Props) {
   const { openPreview } = useRelationalNav();
+  const { can } = usePermissions();
+  // Module-level gates layered on top of RLS. RLS is still the source of
+  // truth server-side; this just hides nodes a user has no business seeing
+  // in the visual map (e.g. lab tech without `invoicing.view` shouldn't
+  // see invoice bubbles even if the row is RLS-readable for case context).
+  const showClinical   = can('clinical', 'view');
+  const showProduction = can('production', 'view') || can('design', 'view') || can('dispatch', 'view');
+  const showInvoices   = can('invoicing', 'view') || can('finance', 'view');
+  const showJourneys   = can('crm', 'view') || can('clinical', 'view');
   const [nodes, setNodes] = useState<GraphNode[]>([]);
   const [edges, setEdges] = useState<GraphEdge[]>([]);
   const [center, setCenter] = useState<{ id: string; label: string } | null>(null);
@@ -61,19 +71,19 @@ export default function RelationshipNetwork({ patientId }: Props) {
         supabase.from('patients')
           .select('id, patient_name, clinic_name, lab_name, company_name, doctor_name, primary_user_id, secondary_user_id')
           .eq('id', patientId).maybeSingle(),
-        supabase.from('treatment_plans')
+        showClinical ? supabase.from('treatment_plans')
           .select('id, plan_name, status, phases!inner(id, phase_name, patient_id)')
-          .eq('phases.patient_id', patientId).eq('is_deleted', false).limit(40),
-        supabase.from('clinical_findings')
-          .select('id, finding_description, severity').eq('patient_id', patientId).eq('is_deleted', false).limit(40),
-        supabase.from('production_jobs')
-          .select('id, job_type, display_id, current_stage, status').eq('patient_id', patientId).eq('is_deleted', false).limit(40),
-        supabase.from('invoices')
-          .select('id, invoice_number, status, balance_due, amount_usd').eq('patient_id', patientId).eq('is_deleted', false).limit(40),
-        supabase.from('journeys')
-          .select('id, kind, status, owner_user_id').eq('patient_id', patientId).limit(20),
-        supabase.from('device_lots')
-          .select('id, device_type, device_subtype, status, patient_id').eq('patient_id', patientId).limit(20),
+          .eq('phases.patient_id', patientId).eq('is_deleted', false).limit(40) : Promise.resolve({ data: [] as any[] }),
+        showClinical ? supabase.from('clinical_findings')
+          .select('id, finding_description, severity').eq('patient_id', patientId).eq('is_deleted', false).limit(40) : Promise.resolve({ data: [] as any[] }),
+        showProduction ? supabase.from('production_jobs')
+          .select('id, job_type, display_id, current_stage, status').eq('patient_id', patientId).eq('is_deleted', false).limit(40) : Promise.resolve({ data: [] as any[] }),
+        showInvoices ? supabase.from('invoices')
+          .select('id, invoice_number, status, balance_due, amount_usd').eq('patient_id', patientId).eq('is_deleted', false).limit(40) : Promise.resolve({ data: [] as any[] }),
+        showJourneys ? supabase.from('journeys')
+          .select('id, kind, status, owner_user_id').eq('patient_id', patientId).limit(20) : Promise.resolve({ data: [] as any[] }),
+        showProduction ? supabase.from('device_lots')
+          .select('id, device_type, device_subtype, status, patient_id').eq('patient_id', patientId).limit(20) : Promise.resolve({ data: [] as any[] }),
         supabase.from('entity_links')
           .select('from_kind, from_id, to_kind, to_id, rel_type')
           .or(`and(from_kind.eq.patient,from_id.eq.${patientId}),and(to_kind.eq.patient,to_id.eq.${patientId})`).limit(60),
@@ -178,7 +188,7 @@ export default function RelationshipNetwork({ patientId }: Props) {
       setLoading(false);
     })();
     return () => { cancelled = true; };
-  }, [patientId]);
+  }, [patientId, showClinical, showProduction, showInvoices, showJourneys]);
 
   // Compute polar positions per group
   const layout = useMemo(() => {
@@ -284,7 +294,7 @@ export default function RelationshipNetwork({ patientId }: Props) {
           );
         })}
         <div className="ml-auto text-muted-foreground">
-          Hover to focus · Click a node to preview · Hold ⌘/Shift inside the preview drawer to open
+          Filtered by your role &amp; RLS · Hover to focus · Click to preview
         </div>
       </div>
     </div>
