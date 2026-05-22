@@ -454,9 +454,10 @@ const App = () => (
                         </ProtectedRoute>
                       } />
                       <Route path="inbox" element={<ProtectedRoute><Inbox /></ProtectedRoute>} />
-                      <Route path="inbox/next" element={<ProtectedRoute><InboxNext /></ProtectedRoute>} />
+                      {/* Legacy /inbox/next and /inbox/all → unified tabbed shell */}
+                      <Route path="inbox/next" element={<Navigate to="/inbox?view=next" replace />} />
+                      <Route path="inbox/all"  element={<Navigate to="/inbox?view=all"  replace />} />
                       <Route path="search" element={<ProtectedRoute><GlobalSearch /></ProtectedRoute>} />
-                      <Route path="inbox/all" element={<ProtectedRoute requireAdmin><InboxAll /></ProtectedRoute>} />
                       <Route path="admin/visual-guides" element={<ProtectedRoute requireAdmin><AdminVisualGuides /></ProtectedRoute>} />
                       <Route path="admin/tools" element={<ProtectedRoute requireAdmin><ToolsLibrary /></ProtectedRoute>} />
                       <Route path="admin/automation" element={<ProtectedRoute requireAdmin><AdminAutomation /></ProtectedRoute>} />
