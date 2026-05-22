@@ -70,6 +70,7 @@ export default function Inbox() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [attachOpen, setAttachOpen] = useState(false);
   const [attachTargets, setAttachTargets] = useState<QuickCapture[]>([]);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const { captures, isLoading, archiveCapture, deleteCapture } = useQuickCaptures({ status: tab });
 
   const filtered = useMemo(() => captures.filter((c) => {
@@ -233,7 +234,7 @@ export default function Inbox() {
                             onToggleSelect={tab === 'pending' ? () => toggleSelect(c.id) : undefined}
                             onAttach={() => openAttachOne(c)}
                             onArchive={() => archiveCapture.mutate(c.id)}
-                            onDelete={() => { if (confirm('Delete this capture?')) deleteCapture.mutate(c.id); }}
+                            onDelete={() => setPendingDeleteId(c.id)}
                           />
                         ))}
                       </div>
