@@ -9,10 +9,14 @@ Track B (Standardize):
 - B4 `<ConfirmDialog>` — Done (`src/components/ui/confirm-dialog.tsx`). Replace ad-hoc dialogs on next edit per page.
 - B5 `<ListSkeleton>` — Done (`src/components/ui/list-skeleton.tsx`).
 
-## Wave 3 — Deferred backlog
+## Wave 3 — Status
+- Demo users seeded — 12 accounts across every role, password `Demo@2024!`:
+  - dr.demo / ortho.demo (doctor) · reception.demo (user) · coordinator.demo · lab.demo (designer) · production.demo · dispatch.demo · accounts.demo · sales.demo · clinic.demo · lab2.demo (lab) · agent.demo (customer_agent)
+- Route audit: no dead-ends. Legacy /doctor-dashboard, /client-dashboard, /user-dashboard, /command/classic, /inbox/next, /inbox/all, /production/pipeline all redirect cleanly.
+
+### Still deferred
 - Wiring audit / `docs/wiring-report.md`
 - Notification coverage gaps
-- Dead-end route sweep
 - Organic PageHeader / ConfirmDialog adoption across remaining ~15 list pages
 
 ---
