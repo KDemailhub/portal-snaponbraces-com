@@ -102,6 +102,7 @@ export default function Billing() {
 
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [presets, setPresets] = useState<Preset[]>([]);
   const [allPresets, setAllPresets] = useState<Preset[]>([]);
   const [expensePresets, setExpensePresets] = useState<Preset[]>([]);
@@ -783,13 +784,7 @@ export default function Billing() {
               <Printer className="w-3 h-3 mr-1" /> Print
             </Button>
             {isAdmin && !isNew && (
-              <Button variant="destructive" size="sm" onClick={async () => {
-                if (!confirm('Delete this invoice? It will be moved to Archives.')) return;
-                await svcSoftDeleteInvoice(invoiceId!, { patientId, invoiceNumber });
-                await logAction({ action: 'Invoice Deleted', target_type: 'invoice', target_id: invoiceId!, target_name: invoiceNumber, user_id: user!.id, user_name: user!.email || '', details: `Deleted invoice for ${patientName}`, severity: 'critical' });
-                toast.success('Invoice deleted (moved to archives)');
-                navigate('/billing');
-              }}>
+              <Button variant="destructive" size="sm" onClick={() => setConfirmDeleteOpen(true)}>
                 <Trash2 className="w-3 h-3 mr-1" /> Delete
               </Button>
             )}
@@ -1319,6 +1314,20 @@ export default function Billing() {
           <p>This is a computer-generated invoice.</p>
         </div>
       </div>
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        onOpenChange={setConfirmDeleteOpen}
+        title="Delete this invoice?"
+        description="The invoice will be moved to Archives and removed from active billing views."
+        confirmLabel="Delete invoice"
+        destructive
+        onConfirm={async () => {
+          await svcSoftDeleteInvoice(invoiceId!, { patientId, invoiceNumber });
+          await logAction({ action: 'Invoice Deleted', target_type: 'invoice', target_id: invoiceId!, target_name: invoiceNumber, user_id: user!.id, user_name: user!.email || '', details: `Deleted invoice for ${patientName}`, severity: 'critical' });
+          toast.success('Invoice deleted (moved to archives)');
+          navigate('/billing');
+        }}
+      />
     </div>
   );
 }
