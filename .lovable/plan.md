@@ -17,7 +17,7 @@ Track B (Standardize):
 ### Still deferred
 - Wiring audit — DONE → `docs/wiring-report.md`.
 - Notification coverage — DONE. Seeded 25 templates into `notification_templates`; added 7 missing `EMAIL_TEMPLATE_MAP` keys; linter ✔.
-- Surface mutation refactor (PatientDetail 20 · PlanEditor 9) → documented as known debt in the wiring report; refactor deferred.
+- Surface mutation refactor — DONE. Extracted mutations into `src/services/patients.ts` (19 wrappers) and `src/services/treatment-plans.ts` (9 wrappers). Page files now call service functions; `lint-project-surfaces.mjs` ✔ (9 surfaces audited).
 - Organic PageHeader adoption — DONE across all applicable list pages (Inventory, AppointmentCalendar, Analytics, Settings, ToolsLibrary, Notifications, ConsentForms, CRMHub, GlobalKanban, GlobalAssets, SubmittedCases). Inbox intentionally skipped.
 - ConfirmDialog adoption — DONE across the entire app. Zero `window.confirm()` calls remain in `src/`. Final batch: ClinicalFindingsPanel, TreatmentPlanOptionsPanel (delete + un-finalize), Inbox capture delete.
 
