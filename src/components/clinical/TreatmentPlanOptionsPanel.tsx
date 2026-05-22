@@ -14,6 +14,7 @@ import { format } from 'date-fns';
 import EditHistoryPopover from '../EditHistoryPopover';
 import ConsentFormEditor from './ConsentFormEditor';
 import { sendNotification } from '@/lib/notifications';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
 import type { Finding } from './ClinicalFindingsPanel';
 
 interface ProcedureItem {
@@ -75,6 +76,8 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
   const [optionName, setOptionName] = useState('');
   const [procedures, setProcedures] = useState<ProcedureItem[]>([{ procedure_name: '', code: '', tooth_numbers: [], fee: 0, units: 1 }]);
   const [saving, setSaving] = useState(false);
+  const [pendingUnfinalizeId, setPendingUnfinalizeId] = useState<string | null>(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
   const loadOptions = useCallback(async () => {
     if (!patientId) return;
@@ -239,7 +242,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
   };
 
   const unfinalizePlan = async (optionId: string) => {
-    if (!user || !confirm('Un-finalize this plan? Associated procedures will NOT be deleted.')) return;
+    if (!user) return;
     const providerId = effectiveUserId || user.id;
     const { error } = await supabase.from('treatment_plan_options').update({
       status: 'proposed', finalized_at: null, finalized_by: null, updated_by: providerId
@@ -256,7 +259,6 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
   };
 
   const deleteOption = async (id: string) => {
-    if (!confirm('Delete this plan option?')) return;
     const { error } = await supabase.from('treatment_plan_options').update({ is_deleted: true }).eq('id', id);
     if (error) { toast.error('Failed to delete'); return; }
     setOptions(prev => prev.filter(o => o.id !== id));
@@ -385,12 +387,12 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
                       </Button>
                     )}
                     {opt.status === 'finalized' && isAdmin && (
-                      <Button size="sm" variant="outline" className="h-6 text-[10px] gap-1 text-orange-600" onClick={() => unfinalizePlan(opt.id)}>
+                      <Button size="sm" variant="outline" className="h-6 text-[10px] gap-1 text-orange-600" onClick={() => setPendingUnfinalizeId(opt.id)}>
                         <Undo2 className="w-3 h-3" /> Un-finalize
                       </Button>
                     )}
                     {(isAdmin || opt.created_by === user?.id) && opt.status !== 'finalized' && (
-                      <Button variant="ghost" size="icon" className="h-5 w-5 text-destructive" onClick={() => deleteOption(opt.id)}>
+                      <Button variant="ghost" size="icon" className="h-5 w-5 text-destructive" onClick={() => setPendingDeleteId(opt.id)}>
                         <Trash2 className="w-3 h-3" />
                       </Button>
                     )}
@@ -442,5 +444,23 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
         )}
       </ContentWrapper>
     </Wrapper>
+    <ConfirmDialog
+      open={!!pendingUnfinalizeId}
+      onOpenChange={(o) => !o && setPendingUnfinalizeId(null)}
+      title="Un-finalize this plan?"
+      description="Associated procedures will NOT be deleted."
+      confirmLabel="Un-finalize"
+      onConfirm={async () => { if (pendingUnfinalizeId) await unfinalizePlan(pendingUnfinalizeId); setPendingUnfinalizeId(null); }}
+    />
+    <ConfirmDialog
+      open={!!pendingDeleteId}
+      onOpenChange={(o) => !o && setPendingDeleteId(null)}
+      title="Delete this plan option?"
+      description="The option will be moved to Archives and can be restored later."
+      confirmLabel="Delete"
+      destructive
+      onConfirm={async () => { if (pendingDeleteId) await deleteOption(pendingDeleteId); setPendingDeleteId(null); }}
+    />
+    </>
   );
 }
