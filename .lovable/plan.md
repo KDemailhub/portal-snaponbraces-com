@@ -78,6 +78,14 @@ Track B (Standardize):
 - ✅ No new deps; uses existing Input/Button + lucide icons. Search is purely client-side over already-RBAC-filtered nodes — no extra queries.
 ---
 
+## Wave 6.5 — Global Workspace Network (STATUS)
+
+- ✅ New page `/network` (`src/pages/GlobalNetwork.tsx`) replaces the patient-picker as the default Network entry point. Center = "Workspace"; 8 concentric rings: Projects · Clinics · Labs · Doctors · Production · Billing · Inventory · Inbox. Each ring samples top 10 by recency; clicking a node deep-links to its detail (`/patient/:id`, `/production/job/:id`, `/billing/:id`, `/inventory`, `/crm?q=…`, `/inbox`), clicking a ring label routes to that module.
+- ✅ Same toolbar as per-project: live search across all nodes (label/sub/ring), show/hide names, SVG export. Legend doubles as module shortcuts.
+- ✅ RBAC: 8 parallel queries each gated by `usePermissions().can()` (crm/production/invoicing/inventory). Patients query is always run (every authenticated user has at least scoped access via RLS). Inbox sourced from existing `get_my_inbox` RPC.
+- ✅ Sidebar gained "Workspace Network" entry; per-patient view preserved at `/network/:patientId`; old picker moved to `/network/browse`.
+---
+
 ## Original brief (kept for reference)
 
 Two parallel tracks: seed 3-4 dummy entries across every major entity for end-to-end testing, then execute Wave 2 (page-level consistency).
