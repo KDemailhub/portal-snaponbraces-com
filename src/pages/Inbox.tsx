@@ -25,6 +25,7 @@ import ActionCenterPanel from '@/components/ActionCenterPanel';
 import TodayCheckInsTile from '@/components/inbox/TodayCheckInsTile';
 import { formatProjectDateTime } from '@/lib/format';
 import { EmptyState } from '@/components/ui/empty-state';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useInbox } from '@/hooks/useInbox';
 
