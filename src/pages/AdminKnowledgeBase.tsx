@@ -184,7 +184,7 @@ export default function AdminKnowledgeBase() {
                   <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => reingest(d)} title="Re-index">
                     <RefreshCw className="h-3.5 w-3.5" />
                   </Button>
-                  <Button size="sm" variant="ghost" className="h-7 px-2 text-destructive" onClick={() => remove(d)} title="Delete">
+                 <Button size="sm" variant="ghost" className="h-7 px-2 text-destructive" onClick={() => setPendingDelete(d)} title="Delete">
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 </div>
@@ -193,6 +193,15 @@ export default function AdminKnowledgeBase() {
           </ul>
         )}
       </Card>
+      <ConfirmDialog
+        open={!!pendingDelete}
+        onOpenChange={(o) => { if (!o) setPendingDelete(null); }}
+        title="Delete this document?"
+        description={pendingDelete ? `"${pendingDelete.title ?? pendingDelete.id.slice(0,8)}" and all its chunks and tags will be removed.` : ''}
+        confirmLabel="Delete"
+        destructive
+        onConfirm={async () => { if (pendingDelete) { await remove(pendingDelete); setPendingDelete(null); } }}
+      />
     </div>
   );
 }
