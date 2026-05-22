@@ -37,7 +37,6 @@ export default defineConfig(({ mode }) => ({
             "@radix-ui/react-tooltip",
           ],
           charts: ["recharts"],
-          dnd: ["@dnd-kit/core", "@dnd-kit/sortable", "@dnd-kit/utilities"],
           datefns: ["date-fns"],
         },
       },
