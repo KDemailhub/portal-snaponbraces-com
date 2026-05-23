@@ -134,6 +134,18 @@ Track B (Standardize):
 - Other list pages already have explicit `.limit()` / `.range()` (CRMHub, Inventory tx, GlobalKanban's bounded selects) or are date-window bounded (AppointmentCalendar) and don't need wrapping yet. Cursor pagination remains deferred until a real page actually trips the cap.
 ---
 
+## Closeout — STATUS
+
+All planned waves are complete:
+- Wave 2 Tracks A & B — ✅
+- Wave 3 (demo users, route audit, wiring, notification coverage, PageHeader/ConfirmDialog adoption, surface mutation refactor) — ✅
+- Wave 4 (SECURITY DEFINER lockdown, storage tightening, auth hardening, realtime cleanup, ErrorBoundary, Zod validation, edge rate limits) — ✅
+- Wave 5 (preconnect fix, manualChunks, DD/MM/YYYY, `capped()` helper + rollout, empty-state sweep, WebP review) — ✅ except cursor pagination, **intentionally deferred** until a `[query-cap]` warning actually fires in dev.
+- Wave 6.1–6.10 (Relationship Network, Case Pulse, Inquiry Funnel, Data Quality console, Network toolbar, Global Workspace Network, pan/zoom + preview, edge rate limits, Zod, cap helper rollout) — ✅
+
+No further batched work to ship without a fresh user request.
+---
+
 ## Original brief (kept for reference)
 
 Two parallel tracks: seed 3-4 dummy entries across every major entity for end-to-end testing, then execute Wave 2 (page-level consistency).
