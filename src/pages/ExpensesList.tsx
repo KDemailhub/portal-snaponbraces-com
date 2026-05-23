@@ -6,6 +6,7 @@ import { ListSkeleton } from '@/components/ui/list-skeleton';
 
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { capped } from '@/lib/query-cap';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useRole } from '@/hooks/useRole';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -109,8 +110,11 @@ export default function ExpensesList() {
       const { data: presetData } = await supabase.from('presets').select('id, name, unit_price, unit, discount_type, description').eq('category', 'expense_item');
       setExpensePresets((presetData || []) as unknown as ExpensePreset[]);
 
-      let query = supabase.from('expenses').select('*').eq('is_deleted', false).order('created_at', { ascending: false });
-      const { data } = await query;
+      const { data } = await capped<any>(
+        supabase.from('expenses').select('*').eq('is_deleted', false).order('created_at', { ascending: false }),
+        200,
+        'ExpensesList.expenses'
+      );
       let rows = (data || []) as unknown as ExpenseRow[];
 
       if (!isAdmin) {
