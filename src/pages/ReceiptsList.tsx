@@ -20,6 +20,7 @@ import { format } from 'date-fns';
 import { Search, Receipt, FileText, User } from 'lucide-react';
 import { ExportMenu } from '@/components/ExportMenu';
 import { useRelationalNav } from '@/hooks/useRelationalNav';
+import { capped } from '@/lib/query-cap';
 
 interface ReceiptRow {
   id: string;
@@ -53,7 +54,11 @@ export default function ReceiptsList() {
   useEffect(() => {
     if (!user) return;
     const fetch = async () => {
-      const { data: recs } = await supabase.from('receipts').select('*').order('payment_date', { ascending: false });
+      const { data: recs } = await capped<any>(
+        supabase.from('receipts').select('*').order('payment_date', { ascending: false }),
+        200,
+        'ReceiptsList.receipts'
+      );
       if (!recs) { setLoading(false); return; }
 
       // Get invoice details for each receipt
