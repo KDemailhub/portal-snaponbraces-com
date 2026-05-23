@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { capped } from '@/lib/query-cap';
 import { useRole } from '@/hooks/useRole';
 import { usePermissions } from '@/hooks/usePermissions';
 import { toast } from 'sonner';
@@ -80,7 +81,11 @@ export default function Inventory() {
 
   const fetchData = async () => {
     const [{ data: itemsData }, { data: txData }] = await Promise.all([
-      supabase.from('inventory_items').select('*').eq('is_deleted', false).order('name'),
+      capped<any>(
+        supabase.from('inventory_items').select('*').eq('is_deleted', false).order('name'),
+        200,
+        'Inventory.items'
+      ),
       supabase.from('inventory_transactions').select('*').order('created_at', { ascending: false }).limit(100),
     ]);
     setItems((itemsData as any) || []);
