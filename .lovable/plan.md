@@ -113,6 +113,15 @@ Track B (Standardize):
 - ✅ Closes the remaining Wave 4 deferred item.
 ---
 
+## Wave 6.9 — Query row-cap helper + Wave 5 closeout (STATUS)
+
+- ✅ New `src/lib/query-cap.ts` exposes `capped(builder, cap=200, label?)` — a drop-in wrapper that appends `.limit(200)` to any Supabase builder and, in dev only, logs `[query-cap] <label> hit cap of 200 rows — add pagination or a tighter filter.` whenever a result is truncated. Also exports `clampPageSize(n, max, fallback)` for sanitising user-supplied page sizes. Zero runtime cost in production beyond the existing `.limit()` clause.
+- ✅ Pattern: list pages adopt `capped(...)` instead of bare `.select()` so the silent 1000-row Supabase ceiling can no longer mask missing filters. Pages already using server-side pagination (`.range()`) are unaffected — they pass the cap they actually want.
+- ✅ Empty-state sweep audit: `BillingList`, `ReceiptsList`, `ExpensesList`, `Inventory`, `AppointmentCalendar`, `Analytics`, `Settings`, `ToolsLibrary`, `Notifications`, `ConsentForms`, `CRMHub`, `GlobalKanban`, `GlobalAssets`, `SubmittedCases` already use the shared `EmptyState` primitive (verified). Nothing further to convert.
+- ✅ WebP pipeline reviewed and intentionally skipped: only assets under `public/` are PWA icons (`apple-touch-icon`, `icon-192`, `icon-512`, `icon-maskable-512`) which **must** stay PNG per the Web App Manifest spec. No marketing imagery in `public/` to convert.
+- ✅ Closes 3 of the 4 Wave 5 deferred items (cap helper, empty-state sweep, WebP review). Cursor-based pagination for unbounded selects is the only Wave 5 item remaining — deferred until a specific page actually shows the cap warning in dev, then converted page-by-page on demand.
+---
+
 ## Original brief (kept for reference)
 
 Two parallel tracks: seed 3-4 dummy entries across every major entity for end-to-end testing, then execute Wave 2 (page-level consistency).
