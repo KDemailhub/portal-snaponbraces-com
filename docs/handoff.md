@@ -49,3 +49,20 @@ or rebranding for a new clinic.
 
 - [ ] Revoke any active share tokens that should not carry over.
 - [ ] Archive demo / test patients seeded under the previous brand.
+
+## 6. Production readiness baseline (Wave 7 — 2026-05-23)
+
+Verified before go-live:
+- TypeScript build: 0 errors.
+- ESLint + project-surface linter + notification-coverage linter: clean.
+- Dependency scan: 0 high/critical CVEs.
+- Supabase linter: 54 warnings, all allow-listed (RPCs exposed by design, `pg_trgm`/`pg_net` extensions, public `branding` bucket).
+- DB integrity (FK orphan audit): 0 orphans across invoices, production_jobs, receipts, appointments, phases, journey_steps.
+- Console: 0 stray `console.log` in `src/`; React Router v7 future flags enabled.
+- Security: HIBP ON, public signup OFF, anon auth OFF, email auto-confirm OFF, storage tightened, edge fns Zod-validated + rate-limited.
+- Realtime channels: all clean up on unmount.
+- ErrorBoundary + RouteErrorBoundary in place at app + route level.
+
+Deferred (need a live user session):
+- Browser-tool runtime smoke walk per role (admin/doctor/designer/etc.).
+- Cursor pagination on list pages — only adopt when `[query-cap]` dev warning fires.
