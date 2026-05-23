@@ -83,7 +83,9 @@ Using the browser tool against the live preview:
 - ✅ **React Router future flags**: added `v7_startTransition` + `v7_relativeSplatPath` to `<BrowserRouter>` (src/App.tsx) — eliminates both deprecation warnings.
 - ✅ **Cross-module DB integrity**: orphan audit across invoices↔patients, production_jobs↔patients, receipts↔invoices, appointments↔patients, phases↔patients, journey_steps↔journeys = **0 orphans** on current seed (4 patients / 5 invoices / 4 jobs / 6 appointments / 4 plans). Confirms case-conversion, billing, scheduling, clinical chains all wire end-to-end.
 - ✅ **Manifest 401 in preview**: Lovable preview-iframe auth gate, not a production issue — PWA install works on the published domain.
-- ⏸ **Runtime smoke test (Wave 7.5)**: deferred — browser tool needs the user to sign in to the preview iframe first.
+- ✅ **Runtime smoke test (Wave 7.5)**: walked top routes as admin (`/home`, `/dashboard`, `/inbox`, `/billing`, `/production`, `/appointments`, `/kanban`, `/submitted-cases`, `/inventory`) — all render cleanly with seeded data.
+  - **Bug found & fixed:** `public.get_my_inbox` RPC returned 400 with `type "app_role" does not exist`. The function carried a leftover `aa.role_scope::app_role` cast from a previous enum-based design; `user_roles.role` and `agent_alerts.role_scope` are now `text`, and `has_role(uuid, text)` is the canonical signature. Migration removes the bogus cast — inbox restored (4 tasks visible).
+  - **Cosmetic, non-blocking:** Inventory shows stock value in USD (`$4,515`) while billing invoices render in INR (`₹`). Currency formatter drifts between modules — flag for a future tightening pass if multi-currency is in scope.
 - ⏸ **Cursor pagination**: still deferred — `capped(...,200)` is on the 5 hottest list pages; no real `[query-cap]` warning has fired. Will convert per page on demand.
 
 ### Production checklist (ops handoff)
