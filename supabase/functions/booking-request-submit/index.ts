@@ -4,6 +4,7 @@
  */
 // deno-lint-ignore-file no-explicit-any
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { z } from 'https://esm.sh/zod@3.23.8';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -20,14 +21,26 @@ const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), {
   status: s, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
 });
 
+const BodySchema = z.object({
+  token: z.string().min(8).max(256),
+  pin: z.union([z.string(), z.number()]).optional().nullable(),
+  requester_name: z.string().min(1).max(120),
+  requester_phone: z.string().max(32).optional().nullable(),
+  requester_email: z.string().email().max(160).optional().nullable(),
+  requested_start: z.string().datetime(),
+  requested_end: z.string().datetime(),
+  notes: z.string().max(1000).optional().nullable(),
+});
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   try {
-    const body = await req.json().catch(() => ({}));
-    const { token, pin, requester_name, requester_phone, requester_email, requested_start, requested_end, notes } = body || {};
-    if (!token || !requester_name || !requested_start || !requested_end) {
-      return json({ error: 'Missing required fields' }, 400);
+    const raw = await req.json().catch(() => ({}));
+    const parsed = BodySchema.safeParse(raw);
+    if (!parsed.success) {
+      return json({ error: 'Invalid input', detail: parsed.error.flatten().fieldErrors }, 400);
     }
+    const { token, pin, requester_name, requester_phone, requester_email, requested_start, requested_end, notes } = parsed.data;
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
     const token_hash = await sha256(token);

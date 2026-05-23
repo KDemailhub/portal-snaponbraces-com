@@ -6,6 +6,7 @@
  * to that patient, then insert into appointment_change_requests via service role.
  */
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { z } from 'https://esm.sh/zod@3.23.8';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -13,26 +14,25 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
-interface Body {
-  token: string;
-  pin?: string | null;
-  appointment_id: string;
-  request_type: 'reschedule' | 'cancel';
-  proposed_start?: string | null;
-  reason: string;
-}
+const BodySchema = z.object({
+  token: z.string().min(8).max(256),
+  pin: z.string().max(32).optional().nullable(),
+  appointment_id: z.string().uuid(),
+  request_type: z.enum(['reschedule', 'cancel']),
+  proposed_start: z.string().datetime().optional().nullable(),
+  reason: z.string().min(1).max(1000),
+});
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
   try {
-    const body = (await req.json()) as Body;
-    if (!body?.token || !body?.appointment_id || !body?.request_type || !body?.reason?.trim()) {
-      return json({ error: 'missing_fields' }, 400);
+    const raw = await req.json().catch(() => ({}));
+    const parsed = BodySchema.safeParse(raw);
+    if (!parsed.success) {
+      return json({ error: 'invalid_input', detail: parsed.error.flatten().fieldErrors }, 400);
     }
-    if (body.request_type !== 'reschedule' && body.request_type !== 'cancel') {
-      return json({ error: 'bad_type' }, 400);
-    }
+    const body = parsed.data;
 
     const admin = createClient(
       Deno.env.get('SUPABASE_URL')!,
