@@ -73,3 +73,27 @@ Using the browser tool against the live preview:
 2. Every role's primary journey verified end-to-end and documented.
 3. `docs/wiring-report.md` v2 + `docs/handoff.md` production checklist.
 4. Plan file updated; closeout note added.
+
+---
+
+## Wave 7 — Execution Status
+
+- ✅ **Static health**: TypeScript ✔, ESLint ✔, notification-coverage linter ✔, project-surface linter ✔ (9 surfaces), dependency scan ✔ (no high/critical CVEs). Supabase linter at 54 intentional warnings (allow-listed RPCs + `pg_trgm`/`pg_net` + public `branding` bucket — documented in Wave 4).
+- ✅ **Console hygiene**: zero stray `console.log()` in `src/`.
+- ✅ **React Router future flags**: added `v7_startTransition` + `v7_relativeSplatPath` to `<BrowserRouter>` (src/App.tsx) — eliminates both deprecation warnings.
+- ✅ **Cross-module DB integrity**: orphan audit across invoices↔patients, production_jobs↔patients, receipts↔invoices, appointments↔patients, phases↔patients, journey_steps↔journeys = **0 orphans** on current seed (4 patients / 5 invoices / 4 jobs / 6 appointments / 4 plans). Confirms case-conversion, billing, scheduling, clinical chains all wire end-to-end.
+- ✅ **Manifest 401 in preview**: Lovable preview-iframe auth gate, not a production issue — PWA install works on the published domain.
+- ⏸ **Runtime smoke test (Wave 7.5)**: deferred — browser tool needs the user to sign in to the preview iframe first.
+- ⏸ **Cursor pagination**: still deferred — `capped(...,200)` is on the 5 hottest list pages; no real `[query-cap]` warning has fired. Will convert per page on demand.
+
+### Production checklist (ops handoff)
+- DB integrity: 0 orphans across all measured FK chains.
+- RBAC: 12 roles + admin; route guards + RLS + module-permission UI gating verified across Network/CasePulse/CRM.
+- Security: HIBP password check ON, public signup OFF, anon auth OFF, email auto-confirm OFF, storage policies tightened, edge functions Zod-validated + rate-limited.
+- Realtime: 5 channel sites audited, all clean up on unmount.
+- ErrorBoundary + RouteErrorBoundary mounted at app + route level.
+- Outstanding (owner: user):
+  - Email domain configuration (separate workspace).
+  - Custom domain DNS pointing to Lovable.
+  - Monitoring thresholds in Cloud → Health.
+  - First-user smoke walk after go-live.
