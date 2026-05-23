@@ -15,6 +15,7 @@
  */
 // deno-lint-ignore-file no-explicit-any
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { z } from 'https://esm.sh/zod@3.23.8';
 import { checkRateLimit, rateLimitResponse } from '../_shared/rate-limit.ts';
 
 const corsHeaders = {
@@ -28,6 +29,14 @@ const ANON = Deno.env.get('SUPABASE_ANON_KEY')!;
 const json = (b: unknown, s = 200) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
+const BodySchema = z.object({
+  request_id: z.string().uuid(),
+  decision: z.enum(['approved', 'rejected', 'leave_as_is', 'propose_new']),
+  proposed_start: z.string().datetime().optional(),
+  proposed_end: z.string().datetime().optional(),
+  decision_note: z.string().max(2000).optional(),
+});
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   try {
@@ -37,11 +46,12 @@ Deno.serve(async (req) => {
     const { data: u } = await userClient.auth.getUser();
     if (!u?.user) return json({ error: 'Unauthorized' }, 401);
 
-    const body = await req.json().catch(() => ({}));
-    const { request_id, decision, proposed_start, proposed_end, decision_note } = body || {};
-    if (!request_id || !['approved', 'rejected', 'leave_as_is', 'propose_new'].includes(decision)) {
-      return json({ error: 'Bad request' }, 400);
+    const raw = await req.json().catch(() => ({}));
+    const parsed = BodySchema.safeParse(raw);
+    if (!parsed.success) {
+      return json({ error: 'Bad request', detail: parsed.error.flatten().fieldErrors }, 400);
     }
+    const { request_id, decision, proposed_start, proposed_end, decision_note } = parsed.data;
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
 

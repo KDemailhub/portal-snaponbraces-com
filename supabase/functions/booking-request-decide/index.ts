@@ -5,6 +5,7 @@
  */
 // deno-lint-ignore-file no-explicit-any
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { z } from 'https://esm.sh/zod@3.23.8';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -18,6 +19,14 @@ const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), {
   status: s, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
 });
 
+const BodySchema = z.object({
+  request_id: z.string().uuid(),
+  decision: z.enum(['approved', 'rejected']),
+  decision_note: z.string().max(2000).optional().nullable(),
+  patient_id: z.string().uuid().optional().nullable(),
+  type: z.string().max(64).optional().nullable(),
+});
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   try {
@@ -27,11 +36,12 @@ Deno.serve(async (req) => {
     const { data: u } = await userClient.auth.getUser();
     if (!u?.user) return json({ error: 'Unauthorized' }, 401);
 
-    const body = await req.json().catch(() => ({}));
-    const { request_id, decision, decision_note, patient_id, type } = body || {};
-    if (!request_id || !['approved','rejected'].includes(decision)) {
-      return json({ error: 'Bad request' }, 400);
+    const raw = await req.json().catch(() => ({}));
+    const parsed = BodySchema.safeParse(raw);
+    if (!parsed.success) {
+      return json({ error: 'Bad request', detail: parsed.error.flatten().fieldErrors }, 400);
     }
+    const { request_id, decision, decision_note, patient_id, type } = parsed.data;
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
     const { data: br } = await admin.from('booking_requests')

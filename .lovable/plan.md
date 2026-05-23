@@ -105,6 +105,14 @@ Track B (Standardize):
 - ✅ Closes the last Wave 4 deferred item (in-fn rate limits on the hot abuse vectors). Existing `check_intent_rate_limit` / `check_quick_capture_rate` continue to cover their domains.
 ---
 
+## Wave 6.8 — Zod validation on top edge functions (STATUS)
+
+- ✅ Added strict Zod `BodySchema.safeParse` to 4 sensitive edge functions: `appointment-change-decide`, `booking-request-submit` (public), `booking-request-decide`, `appointment-companion-request` (public). Each now returns 400 + per-field error map on bad input instead of trusting handwritten `if (!x)` checks.
+- ✅ Covers UUID format, ISO datetimes, enum values, length caps (notes 1000, name 120, reason 1000, decision_note 2000), and email shape on public booking submissions. Previously a malformed `request_id` or non-ISO `proposed_start` could reach the DB and surface as opaque Postgres errors.
+- ✅ `create-user` and `manage-user` already had Zod from earlier; together with these 4, all 6 high-risk admin/public mutation endpoints are now schema-validated. Lower-risk endpoints continue to use hand-rolled checks.
+- ✅ Closes the remaining Wave 4 deferred item.
+---
+
 ## Original brief (kept for reference)
 
 Two parallel tracks: seed 3-4 dummy entries across every major entity for end-to-end testing, then execute Wave 2 (page-level consistency).
