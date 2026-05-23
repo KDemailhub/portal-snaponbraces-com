@@ -26,6 +26,7 @@ import { useRelationalNav } from '@/hooks/useRelationalNav';
 import { RelationalChip } from '@/components/RelationalChip';
 import { ExportMenu } from '@/components/ExportMenu';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { capped } from '@/lib/query-cap';
 
 type SortOption = 'date_desc' | 'date_asc' | 'amount_asc' | 'amount_desc' | 'name_az' | 'name_za';
 
@@ -106,9 +107,13 @@ export default function BillingList() {
         setCompanies([...new Set(entities.filter(e => e.entity_type === 'company').map(e => e.entity_name))]);
       }
 
-      // Fetch invoices
-      const { data } = await supabase.from('invoices').select('id, patient_name, patient_id, amount_usd, amount_base, currency_local, exchange_rate, balance_due, status, created_at, type, display_id, invoice_number, due_date, case_request_id, is_deleted, user_id, secondary_user_ids, client_details')
-        .eq('is_deleted', false).order('created_at', { ascending: false });
+      // Fetch invoices (capped to 200; warn in dev if truncated)
+      const { data } = await capped<any>(
+        supabase.from('invoices').select('id, patient_name, patient_id, amount_usd, amount_base, currency_local, exchange_rate, balance_due, status, created_at, type, display_id, invoice_number, due_date, case_request_id, is_deleted, user_id, secondary_user_ids, client_details')
+          .eq('is_deleted', false).order('created_at', { ascending: false }),
+        200,
+        'BillingList.invoices'
+      );
 
       // Build patient lookup for entity fields
       const patientIds = [...new Set((data || []).filter((d: any) => d.patient_id).map((d: any) => d.patient_id))];

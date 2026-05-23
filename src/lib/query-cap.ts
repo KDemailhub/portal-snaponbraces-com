@@ -19,13 +19,10 @@ export const DEFAULT_CAP = 200;
 
 // We accept anything builder-shaped (PostgrestFilterBuilder / TransformBuilder).
 // Avoiding the generic import keeps this file dependency-free.
-type AnyBuilder = {
-  limit: (n: number) => AnyBuilder;
-  then: <T1, T2 = never>(
-    onfulfilled?: ((value: { data: unknown; error: unknown; count?: number | null }) => T1 | PromiseLike<T1>) | null,
-    onrejected?: ((reason: unknown) => T2 | PromiseLike<T2>) | null,
-  ) => Promise<T1 | T2>;
-};
+// Loose builder shape — we only need .limit() and the awaited result.
+// Using `any` avoids fighting Postgrest's deeply generic builder types.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyBuilder = any;
 
 export async function capped<T = unknown>(
   builder: AnyBuilder,

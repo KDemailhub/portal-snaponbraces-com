@@ -122,6 +122,18 @@ Track B (Standardize):
 - ✅ Closes 3 of the 4 Wave 5 deferred items (cap helper, empty-state sweep, WebP review). Cursor-based pagination for unbounded selects is the only Wave 5 item remaining — deferred until a specific page actually shows the cap warning in dev, then converted page-by-page on demand.
 ---
 
+## Wave 6.10 — `capped()` rollout on top list pages (STATUS)
+
+- ✅ Adopted `capped(..., 200, label)` on the 5 highest-volume unbounded selects so the silent 1000-row Supabase ceiling can never mask missing data on these pages and the dev cap-warning has a real chance to fire:
+  - `BillingList` → `invoices`
+  - `ReceiptsList` → `receipts`
+  - `SubmittedCases` → `case_requests`
+  - `ExpensesList` → `expenses`
+  - `Inventory` → `inventory_items` (transactions already had `.limit(100)`)
+- ✅ Relaxed `AnyBuilder` in `src/lib/query-cap.ts` to accept Postgrest's deeply generic builder types without `as any` at every call site.
+- Other list pages already have explicit `.limit()` / `.range()` (CRMHub, Inventory tx, GlobalKanban's bounded selects) or are date-window bounded (AppointmentCalendar) and don't need wrapping yet. Cursor pagination remains deferred until a real page actually trips the cap.
+---
+
 ## Original brief (kept for reference)
 
 Two parallel tracks: seed 3-4 dummy entries across every major entity for end-to-end testing, then execute Wave 2 (page-level consistency).

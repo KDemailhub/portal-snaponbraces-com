@@ -22,6 +22,7 @@ import { Search, CheckCircle2, XCircle, Eye, Download, ArrowUpDown, Ban, Play, P
 import { CaseRequest, Preset } from '@/types';
 import { convertCaseToProject } from '@/lib/case-conversion';
 import { logAction } from '@/lib/audit';
+import { capped } from '@/lib/query-cap';
 
 type SortOption = 'date_desc' | 'date_asc' | 'name_az' | 'name_za';
 
@@ -49,7 +50,11 @@ export default function SubmittedCases() {
   useEffect(() => {
     const fetchCases = async () => {
       // Fetch all non-deleted cases; filter by RBAC on client side for non-admins
-      const { data, error } = await supabase.from('case_requests').select('*').eq('is_deleted', false).order('created_at', { ascending: false });
+      const { data, error } = await capped<any>(
+        supabase.from('case_requests').select('*').eq('is_deleted', false).order('created_at', { ascending: false }),
+        200,
+        'SubmittedCases.case_requests'
+      );
       if (error) { console.error(error); setLoading(false); return; }
       let allCases = (data || []) as unknown as CaseRequest[];
 
