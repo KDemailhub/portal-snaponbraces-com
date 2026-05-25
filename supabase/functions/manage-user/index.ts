@@ -274,6 +274,24 @@ Deno.serve(async (req) => {
       }
 
       default:
+      case "purge_user": {
+        if (!archive_id) {
+          return new Response(JSON.stringify({ error: "archive_id required" }), {
+            status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        const { data: arch } = await adminClient
+          .from("user_archives").select("user_id").eq("id", archive_id).maybeSingle();
+        if (arch?.user_id) {
+          await adminClient.auth.admin.deleteUser(arch.user_id);
+        }
+        await adminClient.from("user_archives").delete().eq("id", archive_id);
+        return new Response(JSON.stringify({ success: true }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      // fallthrough default
         return new Response(JSON.stringify({ error: "Unknown action" }), {
           status: 400,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
