@@ -163,8 +163,8 @@ export default function AdminArchives() {
     });
 
     // Receipts
-    const { data: receipts } = await supabase.from('receipts').select('id, receipt_number, amount_base, payment_date, payment_method').eq('is_deleted', true);
-    (receipts || []).forEach(r => results.push({ id: r.id, name: r.receipt_number || 'Receipt', detail: `${r.payment_method || ''} $${r.amount_base ?? 0}`, archived_at: r.payment_date || new Date().toISOString(), type: 'receipt' }));
+    const { data: receipts } = await supabase.from('receipts').select('id, reference_number, amount_base, payment_date, payment_method').eq('is_deleted', true);
+    (receipts || []).forEach(r => results.push({ id: r.id, name: r.reference_number || 'Receipt', detail: `${r.payment_method || ''} $${r.amount_base ?? 0}`, archived_at: r.payment_date || new Date().toISOString(), type: 'receipt' }));
 
     // Presets (services)
     const { data: presets } = await supabase.from('presets').select('id, name, type, fee_usd, created_at').eq('is_deleted', true);
