@@ -11,8 +11,9 @@ const corsHeaders = {
 const VALID_ROLES = ['admin', 'user', 'lab', 'clinic', 'doctor', 'customer_agent', 'coordinator', 'accounts', 'sales', 'production', 'dispatch', 'designer'];
 
 const BodySchema = z.object({
-  action: z.enum(["update_user", "change_password", "delete_user", "change_role"]),
-  user_id: z.string().uuid(),
+  action: z.enum(["update_user", "change_password", "delete_user", "change_role", "restore_user", "purge_user"]),
+  user_id: z.string().uuid().optional(),
+  archive_id: z.string().uuid().optional(),
   display_name: z.string().optional(),
   password_hint: z.string().nullable().optional(),
   new_password: z.string().min(6).optional(),
@@ -79,7 +80,12 @@ Deno.serve(async (req) => {
       );
     }
 
-    const { action, user_id, display_name, password_hint, new_password, new_role } = parsed.data;
+    const { action, user_id, archive_id, display_name, password_hint, new_password, new_role } = parsed.data;
+    if (action !== 'restore_user' && !user_id) {
+      return new Response(JSON.stringify({ error: "user_id required" }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     const adminClient = createClient(
       Deno.env.get("SUPABASE_URL")!,
@@ -189,17 +195,96 @@ Deno.serve(async (req) => {
             headers: { ...corsHeaders, "Content-Type": "application/json" },
           });
         }
-        // Delete assignments, role, profile, then auth user
-        await adminClient.from("user_assignments").delete().eq("user_id", user_id);
-        await adminClient.from("user_roles").delete().eq("user_id", user_id);
-        await adminClient.from("profiles").delete().eq("user_id", user_id);
-        const { error: delErr } = await adminClient.auth.admin.deleteUser(user_id);
-        if (delErr) {
-          return new Response(JSON.stringify({ error: delErr.message }), {
-            status: 400,
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
+        // Soft-delete: snapshot profile, role, assignments, then ban auth user so they cannot log in.
+        const [{ data: profile }, { data: role }, { data: assignments }, { data: authUser }, { data: caller }] = await Promise.all([
+          adminClient.from("profiles").select("*").eq("user_id", user_id!).maybeSingle(),
+          adminClient.from("user_roles").select("*").eq("user_id", user_id!).maybeSingle(),
+          adminClient.from("user_assignments").select("*").eq("user_id", user_id!),
+          adminClient.auth.admin.getUserById(user_id!),
+          adminClient.from("profiles").select("display_name").eq("user_id", callerId).maybeSingle(),
+        ]);
+        await adminClient.from("user_archives").insert({
+          user_id,
+          email: authUser?.user?.email ?? null,
+          display_name: profile?.display_name ?? null,
+          role: role?.role ?? null,
+          password_hint: profile?.password_hint ?? null,
+          snapshot: { profile, role, assignments, user_metadata: authUser?.user?.user_metadata ?? {} },
+          archived_by: callerId,
+          archived_by_name: caller?.display_name ?? null,
+        });
+        // Remove live records (they are preserved in the snapshot)
+        await adminClient.from("user_assignments").delete().eq("user_id", user_id!);
+        await adminClient.from("user_roles").delete().eq("user_id", user_id!);
+        await adminClient.from("profiles").delete().eq("user_id", user_id!);
+        // Ban the auth user (100 years) so they cannot sign in but the auth row is preserved.
+        const { error: banErr } = await adminClient.auth.admin.updateUserById(user_id!, {
+          ban_duration: `${100 * 365 * 24}h`,
+        } as any);
+        if (banErr) {
+          return new Response(JSON.stringify({ error: banErr.message }), {
+            status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
           });
         }
+        return new Response(JSON.stringify({ success: true }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      case "restore_user": {
+        if (!archive_id) {
+          return new Response(JSON.stringify({ error: "archive_id required" }), {
+            status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        const { data: arch, error: archErr } = await adminClient
+          .from("user_archives").select("*").eq("id", archive_id).is("restored_at", null).maybeSingle();
+        if (archErr || !arch) {
+          return new Response(JSON.stringify({ error: "Archive not found" }), {
+            status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        const snap = arch.snapshot || {};
+        const uid = arch.user_id;
+        // Unban auth user
+        await adminClient.auth.admin.updateUserById(uid, { ban_duration: "none" } as any);
+        // Restore profile
+        if (snap.profile) {
+          await adminClient.from("profiles").upsert({ ...snap.profile });
+        } else {
+          await adminClient.from("profiles").upsert({ user_id: uid, display_name: arch.display_name, password_hint: arch.password_hint });
+        }
+        // Restore role
+        if (snap.role) {
+          await adminClient.from("user_roles").upsert({ ...snap.role });
+        } else if (arch.role) {
+          await adminClient.from("user_roles").insert({ user_id: uid, role: arch.role });
+        }
+        // Restore assignments
+        if (Array.isArray(snap.assignments) && snap.assignments.length) {
+          await adminClient.from("user_assignments").upsert(snap.assignments);
+        }
+        await adminClient.from("user_archives").update({
+          restored_at: new Date().toISOString(),
+          restored_by: callerId,
+        }).eq("id", archive_id);
+        return new Response(JSON.stringify({ success: true, user_id: uid }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      case "purge_user": {
+        if (!archive_id) {
+          return new Response(JSON.stringify({ error: "archive_id required" }), {
+            status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        const { data: arch } = await adminClient
+          .from("user_archives").select("user_id").eq("id", archive_id).maybeSingle();
+        if (arch?.user_id) {
+          await adminClient.auth.admin.deleteUser(arch.user_id);
+        }
+        await adminClient.from("user_archives").delete().eq("id", archive_id);
         return new Response(JSON.stringify({ success: true }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
