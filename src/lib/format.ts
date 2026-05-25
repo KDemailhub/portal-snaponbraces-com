@@ -1,7 +1,7 @@
 /**
  * Shared formatters — single source of truth for human-facing values.
  * Date format is locked to DD/MM/YYYY HH:mm globally (see Core memory).
- * Currency defaults to INR (₹) since the deployment is India-only.
+ * Currency defaults to the app base currency (USD / $).
  */
 import { format, isValid } from 'date-fns';
 
