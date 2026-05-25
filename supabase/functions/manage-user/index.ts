@@ -11,7 +11,7 @@ const corsHeaders = {
 const VALID_ROLES = ['admin', 'user', 'lab', 'clinic', 'doctor', 'customer_agent', 'coordinator', 'accounts', 'sales', 'production', 'dispatch', 'designer'];
 
 const BodySchema = z.object({
-  action: z.enum(["update_user", "change_password", "delete_user", "change_role", "restore_user"]),
+  action: z.enum(["update_user", "change_password", "delete_user", "change_role", "restore_user", "purge_user"]),
   user_id: z.string().uuid().optional(),
   archive_id: z.string().uuid().optional(),
   display_name: z.string().optional(),
