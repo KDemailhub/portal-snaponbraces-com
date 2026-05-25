@@ -104,10 +104,10 @@ const MERGE_VARIABLES = {
   ],
   'Billing': [
     { key: '{{invoice_number}}', example: 'INV-2025-0018' },
-    { key: '{{invoice_amount}}', example: '₹45,000' },
+    { key: '{{invoice_amount}}', example: '$45,000' },
     { key: '{{due_date}}', example: '15 Apr 2025' },
-    { key: '{{balance_due}}', example: '₹15,000' },
-    { key: '{{payment_amount}}', example: '₹30,000' },
+    { key: '{{balance_due}}', example: '$15,000' },
+    { key: '{{payment_amount}}', example: '$30,000' },
     { key: '{{payment_date}}', example: '10 Apr 2025' },
     { key: '{{payment_method}}', example: 'UPI' },
   ],
@@ -382,7 +382,7 @@ export default function PresetForms() {
       const discountPresets = [
         { name: 'Loyalty Discount 10%', category: 'discount', ...base, discount_type: 'percentage', discount_value: 10 },
         { name: 'Referral Discount 5%', category: 'discount', ...base, discount_type: 'percentage', discount_value: 5 },
-        { name: 'Flat ₹500 Off', category: 'discount', ...base, discount_type: 'fixed', discount_value: 500 },
+        { name: 'Flat $500 Off', category: 'discount', ...base, discount_type: 'fixed', discount_value: 500 },
         { name: 'Bulk Order 15%', category: 'discount', ...base, discount_type: 'percentage', discount_value: 15 },
         { name: 'New Client 10%', category: 'discount', ...base, discount_type: 'percentage', discount_value: 10 },
         { name: 'Annual Contract 20%', category: 'discount', ...base, discount_type: 'percentage', discount_value: 20 },
@@ -638,7 +638,7 @@ export default function PresetForms() {
                 <div className="grid grid-cols-3 gap-3">
                   <div className="space-y-1"><Label className="text-xs">Specialty / Category</Label><Input value={newCatCategory} onChange={e => setNewCatCategory(e.target.value)} placeholder="restorative, endo, perio…" className="h-8 text-xs" /></div>
                   <div className="space-y-1"><Label className="text-xs">Subcategory</Label><Input value={newSubcategory} onChange={e => setNewSubcategory(e.target.value)} placeholder="optional" className="h-8 text-xs" /></div>
-                  <div className="space-y-1"><Label className="text-xs">Default Fee (₹)</Label><Input type="number" value={newUnitPrice} onChange={e => setNewUnitPrice(e.target.value)} placeholder="0" className="h-8 text-xs" /></div>
+                  <div className="space-y-1"><Label className="text-xs">Default Fee ($)</Label><Input type="number" value={newUnitPrice} onChange={e => setNewUnitPrice(e.target.value)} placeholder="0" className="h-8 text-xs" /></div>
                 </div>
                 <div className="space-y-1"><Label className="text-xs">Description</Label><Textarea value={newDescription} onChange={e => setNewDescription(e.target.value)} rows={2} className="text-xs" /></div>
                 <div className="flex gap-2">
@@ -1276,9 +1276,9 @@ export default function PresetForms() {
                           <Badge variant="secondary" className="mr-2 font-mono text-[10px]">{(p as any).code}</Badge>
                         )}
                         <span className="font-medium text-sm">{p.name}</span>
-                        {p.fee_usd > 0 && <span className="text-xs text-muted-foreground ml-2">₹{p.fee_usd.toLocaleString()}</span>}
-                        {p.unit_price && activeTab !== 'request_type' && activeTab !== 'plan_preset' && <span className="text-xs text-muted-foreground ml-2">₹{p.unit_price}{p.unit ? `/${p.unit}` : ''}</span>}
-                        {p.discount_value && activeTab === 'discount' && <span className="text-xs text-muted-foreground ml-2">{p.discount_type === 'percentage' ? `${p.discount_value}%` : `₹${p.discount_value}`}</span>}
+                        {p.fee_usd > 0 && <span className="text-xs text-muted-foreground ml-2">${p.fee_usd.toLocaleString()}</span>}
+                        {p.unit_price && activeTab !== 'request_type' && activeTab !== 'plan_preset' && <span className="text-xs text-muted-foreground ml-2">${p.unit_price}{p.unit ? `/${p.unit}` : ''}</span>}
+                        {p.discount_value && activeTab === 'discount' && <span className="text-xs text-muted-foreground ml-2">{p.discount_type === 'percentage' ? `${p.discount_value}%` : `$${p.discount_value}`}</span>}
                         {p.tax_rate !== undefined && activeTab === 'tax' && <span className="text-xs text-muted-foreground ml-2">{p.tax_rate}%</span>}
                         {p.fields && p.fields.length > 0 && <span className="text-[10px] text-muted-foreground ml-2">({p.fields.length} {activeTab === 'plan_preset' ? 'sections' : 'fields'})</span>}
                         {(activeTab === 'procedure' || activeTab === 'icd10') && p.category && (

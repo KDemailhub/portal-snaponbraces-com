@@ -130,7 +130,7 @@ export default function GlobalNetwork() {
         out.push({
           key: `inv:${iv.id}`, ring: 'billing',
           label: iv.invoice_number || 'Invoice',
-          sub: bal > 0 ? `Bal ₹${bal.toFixed(0)}` : iv.status,
+          sub: bal > 0 ? `Bal $${bal.toFixed(0)}` : iv.status,
           route: `/billing/${iv.id}`, preview: { type: 'invoice', id: iv.id },
         });
       });

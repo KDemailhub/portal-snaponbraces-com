@@ -182,7 +182,7 @@ export default function RelationshipNetwork({ patientId }: Props) {
       (invoices.data ?? []).forEach((inv) => {
         const k = `inv:${inv.id}`;
         const balance = Number(inv.balance_due ?? inv.amount_usd ?? 0);
-        add({ key: k, group: 'commercial', label: inv.invoice_number || 'Invoice', sub: balance > 0 ? `Bal ₹${balance.toFixed(0)}` : inv.status || undefined, entityType: 'invoice', entityId: inv.id, icon: Receipt });
+        add({ key: k, group: 'commercial', label: inv.invoice_number || 'Invoice', sub: balance > 0 ? `Bal $${balance.toFixed(0)}` : inv.status || undefined, entityType: 'invoice', entityId: inv.id, icon: Receipt });
         e.push({ from: CENTER, to: k });
       });
       (journeys.data ?? []).forEach((j) => {
