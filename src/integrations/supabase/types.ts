@@ -5239,8 +5239,6 @@ export type Database = {
         Args: { _patient_id: string; _pin: string }
         Returns: undefined
       }
-      show_limit: { Args: never; Returns: number }
-      show_trgm: { Args: { "": string }; Returns: string[] }
       submit_patient_portal_action: {
         Args: { _action_type: string; _payload: Json; _token: string }
         Returns: Json
