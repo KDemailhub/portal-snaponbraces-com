@@ -1,101 +1,104 @@
 ## Goal
 
-Take the app from "feature-complete" to "production-ready" by closing the last deferred items, doing a full cross-module wiring audit, and verifying end-to-end flows with zero runtime errors. Email domain configuration is explicitly out of scope (user will do it later in another workspace).
+Three coordinated cleanups + one bulk import:
 
-## Scope (in waves, executed sequentially in build mode)
-
-### Wave 7.1 — Static health pass
-- Run TypeScript build, ESLint, `lint-notification-coverage`, `lint-project-surfaces`, Supabase linter, and dependency scan.
-- Fix every blocking error; downgrade or document every warning.
-- Re-run until clean.
-
-### Wave 7.2 — Cursor pagination (last Wave 5 item)
-- Add a tiny `useCursorList(table, opts)` hook on top of `capped()` (range-based, 200/page, "Load more" button).
-- Apply only to pages where `[query-cap]` warning could realistically fire in a live tenant: `BillingList`, `ReceiptsList`, `SubmittedCases`, `ExpensesList`, `Inventory`, `AuditLogs`, `Notifications`.
-- Keep current default ordering; preserve filters.
-
-### Wave 7.3 — Full E2E wiring audit
-Walk each role's primary journey and verify every link, button, mutation, realtime channel, and notification fires correctly. Roles: admin, doctor, coordinator, production, designer (lab), dispatch, accounts, sales, customer_agent, clinic, user, patient.
-
-For each role, verify:
-1. Login → landing surface renders with no console errors.
-2. Sidebar/BottomNav: every item routes to an existing page with data (or proper EmptyState).
-3. Primary CRUD path works (create → edit → state-change → audit log → notification).
-4. RBAC: pages they shouldn't see redirect to `/`.
-5. Relational badges (CasePulse, RelationalPreviewDrawer, Network) only show modules they can access.
-6. Realtime: at least one channel subscribes and cleans up.
-
-Findings logged in `docs/wiring-report.md` (append a "v2 — production sweep" section). Any bug found is fixed in the same pass.
-
-### Wave 7.4 — Cross-module integrity checks
-Verify every cross-module link still wires correctly:
-- Case conversion → production job → device lot → invoice → receipt → ledger.
-- Treatment plan → phases → appointments → procedure execution → clinical findings.
-- Journey steps → inbox → notifications → audit logs → state-change events.
-- Booking link → public booking → appointment → change request → decide → notification.
-- Share links (plan/phase/journey) → public read-only views still render under RLS.
-- Entity links graph (CaseNetwork + GlobalNetwork) matches DB truth.
-
-Spot-check via `supabase--read_query` that each FK chain has live demo data and no orphans (the Data Quality console covers most of this — re-run and resolve every finding).
-
-### Wave 7.5 — Runtime smoke test
-Using the browser tool against the live preview:
-1. Sign in as `inkd@kdx.8shield.net` (admin).
-2. Walk top 15 routes (Hub, Inbox, Schedule, CRM, Projects, Patient detail tabs, Plan editor, Production list+kanban, Billing, Receipts, Expenses, Inventory, Network, Data Quality, Settings).
-3. Capture console + network for each; fix any error surfaced.
-4. Repeat abbreviated walk for `dr.demo` (doctor) and `lab.demo` (designer) to confirm RBAC paths.
-
-### Wave 7.6 — Production hygiene
-- Strip stray `console.log` from `src/` (keep `console.warn`/`error` and the dev-only `[query-cap]`).
-- Verify no `TODO`/`FIXME` blockers in critical paths (services/, hooks/auth, edge functions).
-- Confirm all SECURITY DEFINER fns still have correct EXECUTE grants after any new migrations.
-- Confirm `manifest.json`, robots, viewport, SEO meta on `index.html`, and PWA icons are correct.
-- Confirm ErrorBoundary + RouteErrorBoundary catch a forced throw on a test route, then remove the test route.
-
-### Wave 7.7 — Closeout
-- Update `.lovable/plan.md` with Wave 7 summary.
-- Update `docs/handoff.md` with the production checklist (what was verified, what's left for ops: email domain config, custom domain, monitoring thresholds).
-- Final Supabase linter + TypeScript build green.
-
-## Out of scope
-- Email domain / auth-email templates (user will configure in another workspace).
-- New features beyond bug fixes uncovered during the audit.
-- Visual redesign — only fixes for broken layouts surfaced by the smoke test.
-
-## Technical notes
-- All DB changes go through `supabase--migration`. No edits to read-only files.
-- Edge function changes get redeployed via `supabase--deploy_edge_functions`.
-- Cursor pagination uses Postgrest `.range(from, to)` — no schema changes needed.
-- Bug fixes are surgical; full rewrites only if a file is fundamentally broken.
-
-## Deliverables
-1. Zero TypeScript errors, zero ESLint errors, zero Supabase linter errors related to our code.
-2. Every role's primary journey verified end-to-end and documented.
-3. `docs/wiring-report.md` v2 + `docs/handoff.md` production checklist.
-4. Plan file updated; closeout note added.
+1. Delete demo "projects" (patients) except **Anisa Omary**, **Liam Hayes**, **MUGULUSI CEASER NTENDE**.
+2. Wipe existing service/case presets and seed the 25 services from `Services.xlsx`.
+3. Bulk-import 69 paid invoices from `export_invoice_payments…csv`, auto-creating any missing target (clinic / doctor / lab / individual) as both a `settings_entities` row **and** a dummy auth user so the invoice can be owned.
 
 ---
 
-## Wave 7 — Execution Status
+## 1 · Purge dummy projects
 
-- ✅ **Static health**: TypeScript ✔, ESLint ✔, notification-coverage linter ✔, project-surface linter ✔ (9 surfaces), dependency scan ✔ (no high/critical CVEs). Supabase linter at 54 intentional warnings (allow-listed RPCs + `pg_trgm`/`pg_net` + public `branding` bucket — documented in Wave 4).
-- ✅ **Console hygiene**: zero stray `console.log()` in `src/`.
-- ✅ **React Router future flags**: added `v7_startTransition` + `v7_relativeSplatPath` to `<BrowserRouter>` (src/App.tsx) — eliminates both deprecation warnings.
-- ✅ **Cross-module DB integrity**: orphan audit across invoices↔patients, production_jobs↔patients, receipts↔invoices, appointments↔patients, phases↔patients, journey_steps↔journeys = **0 orphans** on current seed (4 patients / 5 invoices / 4 jobs / 6 appointments / 4 plans). Confirms case-conversion, billing, scheduling, clinical chains all wire end-to-end.
-- ✅ **Manifest 401 in preview**: Lovable preview-iframe auth gate, not a production issue — PWA install works on the published domain.
-- ✅ **Runtime smoke test (Wave 7.5)**: walked top routes as admin (`/home`, `/dashboard`, `/inbox`, `/billing`, `/production`, `/appointments`, `/kanban`, `/submitted-cases`, `/inventory`) — all render cleanly with seeded data.
-  - **Bug found & fixed:** `public.get_my_inbox` RPC returned 400 with `type "app_role" does not exist`. The function carried a leftover `aa.role_scope::app_role` cast from a previous enum-based design; `user_roles.role` and `agent_alerts.role_scope` are now `text`, and `has_role(uuid, text)` is the canonical signature. Migration removes the bogus cast — inbox restored (4 tasks visible).
-  - **Cosmetic, non-blocking:** Inventory shows stock value in USD (`$4,515`) while billing invoices render in INR (`₹`). Currency formatter drifts between modules — flag for a future tightening pass if multi-currency is in scope.
-- ⏸ **Cursor pagination**: still deferred — `capped(...,200)` is on the 5 hottest list pages; no real `[query-cap]` warning has fired. Will convert per page on demand.
+Delete these 4 patients (cascades phases, plans, jobs, invoices, receipts, tasks, etc. — verified by FK):
 
-### Production checklist (ops handoff)
-- DB integrity: 0 orphans across all measured FK chains.
-- RBAC: 12 roles + admin; route guards + RLS + module-permission UI gating verified across Network/CasePulse/CRM.
-- Security: HIBP password check ON, public signup OFF, anon auth OFF, email auto-confirm OFF, storage policies tightened, edge functions Zod-validated + rate-limited.
-- Realtime: 5 channel sites audited, all clean up on unmount.
-- ErrorBoundary + RouteErrorBoundary mounted at app + route level.
-- Outstanding (owner: user):
-  - Email domain configuration (separate workspace).
-  - Custom domain DNS pointing to Lovable.
-  - Monitoring thresholds in Cloud → Health.
-  - First-user smoke walk after go-live.
+- `[DEMO] Aarav Sharma`
+- `[DEMO] Priya Iyer`
+- `[DEMO] Rohan Kapoor`
+- `[DEMO] Neha Reddy`
+
+Keep the 3 real ones untouched.
+
+## 2 · Reset service presets
+
+Current `presets` table has **56 rows, all type `case`** (mix of services, discounts, taxes, shipping). User asked to "remove all services and add these in presets". I will:
+
+- **Delete all 56 existing preset rows** (full wipe — they're demo seed data, no live FKs from real invoices since real invoices haven't been imported yet).
+- **Insert 24 new presets** from `Services.xlsx` (skipping the 1 NaN row, deduping DMLS entries):
+
+| name | fee_usd |
+|---|---|
+| Single arch Aligner Plan | 100 |
+| Refinement | 25 |
+| Reboot | 50 |
+| Both Arches Aligner Plan | 150 |
+| Orthodontic Cephalometric and Photographic Analysis | 15 |
+| Orthodontic Model Analysis | 15 |
+| Orthodontic Diagnosis Package (Ceph + Photo + Model) | 30 |
+| Orthodontic Appliance Design B (Twin Block) | 75 |
+| Orthodontic Appliance Design C (per arch) | 30 |
+| Orthodontic Appliance Design A (IDB / VTO) | 90 |
+| Make Aligner 0.6 + 0.75 mm (2 trays) | 17 |
+| Make 0.75 mm tray PET | 14 |
+| Make Aligner 0.5 + 0.6 + 0.75 mm (3 trays) | 20 |
+| Make Aligner copolymer/layered | 17.5 |
+| edukD | 0 |
+| Self Ligating Brackets (6-6) | 30 |
+| Orthodontic Diagnosis Package + 3D simulation | 45 |
+| Zr design | 25.5 |
+| DMLS | 17 |
+| PFT Titanium bridge design | 29 |
+| Zr design Premium Plus | 37 |
+| Case Discussion | 0 |
+| Veneers | 28 |
+
+All seeded with `type='service'`, `applicable_modules=['clinical','financial','production']`, `active=true`, `unit_price = fee_usd`.
+
+## 3 · Create missing entities + dummy users
+
+Unique invoice targets in the CSV → 13 distinct payers. Classification:
+
+| Target | Type | Dummy email |
+|---|---|---|
+| Pan Dental Surgery | clinic | pandental@dummy.local |
+| Elite Dental Clinic | clinic | elite@dummy.local |
+| Empire Dental Clinic | clinic | empire@dummy.local |
+| Whitestone Dental | clinic | whitestone@dummy.local |
+| The Esthetic Zone | clinic | estheticzone@dummy.local |
+| Mr. Emmanuel Sezarius | doctor | emmanuel.sezarius@dummy.local |
+| Mr. Pan Dental Admin Pan Dental | doctor | pandental.admin@dummy.local |
+| Mr. Kartik D | doctor | kartik.d@dummy.local |
+| Anand rana | doctor | anand.rana@dummy.local |
+| Dharmendrasinh Rana | doctor | dharmendrasinh.rana@dummy.local |
+| Hasnein Rashid | doctor | hasnein.rashid@dummy.local |
+| 1V5223617B163852X (PayPal ref) | skip — collapse onto Pan Dental Surgery (inv_1) | — |
+
+For each:
+- Insert/upsert into `settings_entities` (entity_type = clinic|doctor).
+- Create auth user via service-role admin API with the dummy email + random password + `email_confirm=true`, role = `clinic` or `doctor`, plus a `user_assignments` row linking the user to that entity. User is told to update the email later.
+
+Existing `Pan Dental Surgey` lab row will be renamed to `Pan Dental Surgery` (typo fix) and a clinic-type entity added separately.
+
+## 4 · Import invoices + receipts
+
+69 payment rows (1 collapsed) → 50 unique invoice numbers. Logic:
+
+- For each unique `inv_xxx`, insert one `invoices` row with `invoice_number = inv_xxx`, `display_id = #inv_xxx`, `patient_name = target`, `patient_id = NULL` (these are direct billings, not tied to a patient project), `user_id = primary_user_id = <dummy user for that target>`, `amount_usd = sum of payments`, `currency_local = 'USD'`, `status = 'paid'` (or `partial` if multi-row totals), `balance_due = 0`, `items = [{ description: 'Imported from legacy export', qty: 1, unit_price: amount }]`, `created_at = earliest payment date`.
+- For each payment row, insert a `receipts` row with `amount`, `payment_date`, `payment_method` (normalized: Bank Transfer → bank_transfer, Cash → cash, UPI → upi, Check → check, Credit Card → card), `reference_number = receipt URL tail`, `notes = 'Imported · ' + Gateway`.
+- Multi-payment invoices (e.g. inv_202463, inv_202464, inv_22) aggregate.
+
+## 5 · Verification
+
+After execution, report counts: deleted patients, deleted/added presets, created entities, created users, imported invoices, imported receipts, and total paid amount per target. Surface any failed rows.
+
+## Technical details
+
+- DB writes are split correctly: schema unchanged → use `supabase--insert`; auth user creation needs service role → run via `supabase--migration` for SQL pieces and inline psql for the rest.
+- Dummy users are flagged with `password_hint = 'Imported — please reset'` in `profiles`.
+- All `case`-type preset deletions and reinserts happen in one transaction.
+- Invoice `user_id` cannot be null and references `auth.users`; that's why each target gets a real auth user (not just an entity row).
+- No code changes required — purely a data operation.
+
+## Open question
+
+The CSV only contains payment totals, not the line-item breakdown per invoice. **I will record each invoice as a single line `"Imported from legacy export"` totaling the paid amount.** If you want me to instead leave `items` blank or stub each as `"Service"`, say so before approval — otherwise I'll proceed with the single-line approach.
