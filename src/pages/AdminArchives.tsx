@@ -162,6 +162,18 @@ export default function AdminArchives() {
       results.push({ id: c.id, name: preview, detail: labels, archived_at: c.created_at, type: 'quick_capture', owner_user_id: c.user_id });
     });
 
+    // Receipts
+    const { data: receipts } = await supabase.from('receipts').select('id, reference_number, amount_base, payment_date, payment_method').eq('is_deleted', true);
+    (receipts || []).forEach(r => results.push({ id: r.id, name: r.reference_number || 'Receipt', detail: `${r.payment_method || ''} $${r.amount_base ?? 0}`, archived_at: r.payment_date || new Date().toISOString(), type: 'receipt' }));
+
+    // Presets (services)
+    const { data: presets } = await supabase.from('presets').select('id, name, type, fee_usd, created_at').eq('is_deleted', true);
+    (presets || []).forEach(p => results.push({ id: p.id, name: p.name, detail: `${p.type} • $${p.fee_usd ?? 0}`, archived_at: p.created_at || new Date().toISOString(), type: 'preset' }));
+
+    // Team users (from user_archives snapshot)
+    const { data: userArchives } = await supabase.from('user_archives').select('id, display_name, email, role, archived_at, archived_by_name').is('restored_at', null);
+    (userArchives || []).forEach(u => results.push({ id: u.id, name: u.display_name || u.email || 'User', detail: `${u.role || ''} • by ${u.archived_by_name || 'admin'}`, archived_at: u.archived_at, type: 'team_user' }));
+
     setItems(results);
     setLoading(false);
   };
@@ -177,7 +189,16 @@ export default function AdminArchives() {
       procedure: 'procedure_records', plan_option: 'treatment_plan_options',
       clinical_note: 'clinical_notes', consent: 'patient_consents',
       appointment: 'appointments', quick_capture: 'quick_captures',
+      receipt: 'receipts', preset: 'presets',
     };
+    if (item.type === 'team_user') {
+      const { data, error: fnErr } = await supabase.functions.invoke('manage-user', { body: { action: 'restore_user', archive_id: item.id } });
+      if (fnErr || data?.error) { toast.error(fnErr?.message || data?.error || 'Failed to restore user'); return; }
+      setItems(prev => prev.filter(i => i.id !== item.id));
+      if (user) await logAction({ action: 'User Restored', target_type: 'user', target_id: item.id, target_name: item.name, user_id: user.id, user_name: user.email || '', details: `Restored user: ${item.name}`, severity: 'critical' });
+      toast.success('User restored — they can sign in again');
+      return;
+    }
     const table = tableMap[item.type];
     if (!table) return;
 
@@ -187,7 +208,7 @@ export default function AdminArchives() {
     } else if (item.type === 'quick_capture') {
       ({ error } = await supabase.from('quick_captures').update({ is_deleted: false, status: 'pending' } as never).eq('id', item.id));
     } else {
-      ({ error } = await supabase.from(table as any).update({ is_deleted: false } as any).eq('id', item.id));
+      ({ error } = await supabase.from(table as any).update({ is_deleted: false, deleted_at: null, deleted_by: null } as any).eq('id', item.id));
       if (!error && ['plan', 'phase', 'case_request'].includes(item.type)) {
         await restoreLinkedAssets(item.type, item.id);
       }
@@ -206,6 +227,16 @@ export default function AdminArchives() {
 
   const permanentDelete = async () => {
     if (!deleteTarget || confirmText.toUpperCase() !== 'DELETE') return;
+
+    if (deleteTarget.type === 'team_user') {
+      const { data, error: fnErr } = await supabase.functions.invoke('manage-user', { body: { action: 'purge_user', archive_id: deleteTarget.id } });
+      if (fnErr || data?.error) { toast.error(fnErr?.message || data?.error || 'Failed to delete'); return; }
+      setItems(prev => prev.filter(i => i.id !== deleteTarget.id));
+      if (user) await logAction({ action: 'User Permanently Deleted', target_type: 'user', target_id: deleteTarget.id, target_name: deleteTarget.name, user_id: user.id, user_name: user.email || '', details: `Purged user archive: ${deleteTarget.name}`, severity: 'critical' });
+      toast.success('Permanently deleted');
+      setDeleteDialogOpen(false);
+      return;
+    }
 
     if (deleteTarget.type === 'asset') {
       const { data: assetRow } = await supabase.from('assets').select('file_url').eq('id', deleteTarget.id).maybeSingle();
@@ -227,6 +258,7 @@ export default function AdminArchives() {
       procedure: 'procedure_records', plan_option: 'treatment_plan_options',
       clinical_note: 'clinical_notes', consent: 'patient_consents',
       appointment: 'appointments', quick_capture: 'quick_captures',
+      receipt: 'receipts', preset: 'presets',
     };
     const table = tableMap[deleteTarget.type];
     if (!table) return;
@@ -277,6 +309,7 @@ export default function AdminArchives() {
           procedure: 'procedure_records', plan_option: 'treatment_plan_options',
           clinical_note: 'clinical_notes', consent: 'patient_consents',
           appointment: 'appointments', quick_capture: 'quick_captures',
+          receipt: 'receipts', preset: 'presets',
         };
         const table = tableMap[item.type];
         if (table) {
@@ -297,16 +330,16 @@ export default function AdminArchives() {
     entity: 'Entities', invoice: 'Invoices', asset: 'Assets',
     finding: 'Findings', procedure: 'Procedures', plan_option: 'Plan Options',
     clinical_note: 'Clinical Notes', consent: 'Consents', appointment: 'Appointments',
-    quick_capture: 'Quick Captures',
+    quick_capture: 'Quick Captures', receipt: 'Receipts', preset: 'Services', team_user: 'Team Users',
   };
 
-  const tabs = ['cases', 'plans', 'phases', 'case_requests', 'entities', 'invoices', 'assets', 'findings', 'procedures', 'plan_options', 'clinical_notes', 'consents', 'appointments', 'quick_captures'];
+  const tabs = ['team_users', 'cases', 'plans', 'phases', 'case_requests', 'entities', 'invoices', 'receipts', 'presets', 'assets', 'findings', 'procedures', 'plan_options', 'clinical_notes', 'consents', 'appointments', 'quick_captures'];
   const tabTypeMap: Record<string, string> = {
     cases: 'case', plans: 'plan', phases: 'phase', case_requests: 'case_request',
     entities: 'entity', invoices: 'invoice', assets: 'asset',
     findings: 'finding', procedures: 'procedure', plan_options: 'plan_option',
     clinical_notes: 'clinical_note', consents: 'consent', appointments: 'appointment',
-    quick_captures: 'quick_capture',
+    quick_captures: 'quick_capture', receipts: 'receipt', presets: 'preset', team_users: 'team_user',
   };
 
   const renderItems = (type: string) => {

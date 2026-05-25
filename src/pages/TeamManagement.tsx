@@ -337,9 +337,9 @@ export default function TeamManagement() {
       <ConfirmDialog
         open={!!deleteMember}
         onOpenChange={(o) => { if (!o) setDeleteMember(null); }}
-        title={deleteMember ? `Delete ${deleteMember.display_name}?` : 'Delete User?'}
-        description="This cannot be undone. The user account will be permanently removed."
-        confirmLabel="Delete"
+        title={deleteMember ? `Archive ${deleteMember.display_name}?` : 'Archive User?'}
+        description="The user will be signed out and unable to log in. A full snapshot is kept in Admin → Archives → Team Users, so any admin can restore them later."
+        confirmLabel="Archive"
         destructive
         onConfirm={doDeleteUser}
       />
