@@ -1,104 +1,84 @@
-## Goal
+## Production-Readiness Pass
 
-Three coordinated cleanups + one bulk import:
+### Current state (verified from DB)
+- **Services**: All 23 from `Services-2.xlsx` are already present in `presets` (type='service').
+- **Invoices**: All 63 unique invoice numbers from the CSV exist with correct payer names and amounts.
+- **Receipts**: All 69 payment rows are imported with correct reference numbers, methods, and amounts.
+- **Entities**: All 11 payer entities (4 clinics, 6 doctors, 1 lab) exist with dummy users + roles + assignments.
+- **No new imports needed** — duplicates are already prevented. Only one cosmetic item: one zero-amount draft invoice exists for Anisa Omary with no `invoice_number`; will purge.
 
-1. Delete demo "projects" (patients) except **Anisa Omary**, **Liam Hayes**, **MUGULUSI CEASER NTENDE**.
-2. Wipe existing service/case presets and seed the 25 services from `Services.xlsx`.
-3. Bulk-import 69 paid invoices from `export_invoice_payments…csv`, auto-creating any missing target (clinic / doctor / lab / individual) as both a `settings_entities` row **and** a dummy auth user so the invoice can be owned.
+### Audit findings (baseline)
+- Supabase linter: **54 warnings** (mostly `SECURITY DEFINER` functions executable by anon/auth, 2 extensions in public, 1 public bucket allowing listing, 0 ERROR-level).
+- Security scan: **57 findings**, same categories, no criticals.
+- No tables with RLS disabled. No exposed sensitive columns.
 
 ---
 
-## 1 · Purge dummy projects
+## Phase 1 — Data integrity & dedup (fast)
+1. Purge the 1 stray zero-amount Anisa Omary draft (no `invoice_number`).
+2. Verify no duplicate `(invoice_number, reference_number, amount_base)` across receipts.
+3. Verify every imported invoice has exactly one entity + one dummy user.
+4. Verify `balance_due = 0` and `status='paid'` for all imported invoices.
 
-Delete these 4 patients (cascades phases, plans, jobs, invoices, receipts, tasks, etc. — verified by FK):
+## Phase 2 — Database security hardening
+1. Move `pg_trgm` / `pgcrypto` extensions out of `public` schema → into `extensions`.
+2. Revoke `EXECUTE` from `anon`/`authenticated` on internal `SECURITY DEFINER` helpers (e.g., `has_role`, `can_access_patient`, archive RPCs). Keep only the ones genuinely called from the client.
+3. Tighten the public bucket `SELECT` policy so anon can read individual objects by path but cannot list bucket contents.
+4. Re-run linter — target: **0 SECURITY warnings**.
 
-- `[DEMO] Aarav Sharma`
-- `[DEMO] Priya Iyer`
-- `[DEMO] Rohan Kapoor`
-- `[DEMO] Neha Reddy`
+## Phase 3 — RBAC matrix verification (all 12 roles)
+For each role — admin, user, lab, clinic, doctor, production, dispatch, designer, coordinator, customer_agent, accounts, sales — verify in `role_permissions`:
+- Module access matches `docs/role-journeys.md`.
+- Critical denies exist (e.g., clinic cannot `delete` invoices; designer cannot `view` finance).
+- Resource-level grants (invoice/receipt/credit_note/expense) are correctly seeded.
+- `usePermissions().can()` matches server `has_permission()` precedence.
 
-Keep the 3 real ones untouched.
+Fix any drift via a single seed migration.
 
-## 2 · Reset service presets
+## Phase 4 — Route & UI access guards
+1. Cross-check every `<Route>` in `src/App.tsx` against `ProtectedRoute` `allowedRoles` / `requirePermission`.
+2. Ensure every destructive button uses `<Can action="delete">` or equivalent.
+3. Verify `RoleHome` redirects per role land on a page that role can actually access.
+4. Add missing `RouteErrorBoundary` wrappers where needed.
 
-Current `presets` table has **56 rows, all type `case`** (mix of services, discounts, taxes, shipping). User asked to "remove all services and add these in presets". I will:
+## Phase 5 — Archive/soft-delete coverage
+Confirm soft-delete + restore is wired on: `invoices`, `receipts`, `expenses`, `settings_entities`, `presets`, `patients`, `production_jobs`, team users. Any destructive flow not routed through Admin → Archives gets fixed.
 
-- **Delete all 56 existing preset rows** (full wipe — they're demo seed data, no live FKs from real invoices since real invoices haven't been imported yet).
-- **Insert 24 new presets** from `Services.xlsx` (skipping the 1 NaN row, deduping DMLS entries):
+## Phase 6 — Edge functions review
+1. List all 50+ edge functions; check each has CORS, input validation (zod), and proper auth-gate or service-role usage.
+2. Verify `verify_jwt` setting matches function intent.
+3. Run `supabase--test_edge_functions` on the ones with test files.
+4. Fix any function returning unhandled 500s.
 
-| name | fee_usd |
-|---|---|
-| Single arch Aligner Plan | 100 |
-| Refinement | 25 |
-| Reboot | 50 |
-| Both Arches Aligner Plan | 150 |
-| Orthodontic Cephalometric and Photographic Analysis | 15 |
-| Orthodontic Model Analysis | 15 |
-| Orthodontic Diagnosis Package (Ceph + Photo + Model) | 30 |
-| Orthodontic Appliance Design B (Twin Block) | 75 |
-| Orthodontic Appliance Design C (per arch) | 30 |
-| Orthodontic Appliance Design A (IDB / VTO) | 90 |
-| Make Aligner 0.6 + 0.75 mm (2 trays) | 17 |
-| Make 0.75 mm tray PET | 14 |
-| Make Aligner 0.5 + 0.6 + 0.75 mm (3 trays) | 20 |
-| Make Aligner copolymer/layered | 17.5 |
-| edukD | 0 |
-| Self Ligating Brackets (6-6) | 30 |
-| Orthodontic Diagnosis Package + 3D simulation | 45 |
-| Zr design | 25.5 |
-| DMLS | 17 |
-| PFT Titanium bridge design | 29 |
-| Zr design Premium Plus | 37 |
-| Case Discussion | 0 |
-| Veneers | 28 |
+## Phase 7 — Auth hardening
+1. Enable `password_hibp_enabled` (leaked-password check).
+2. Confirm signup is disabled (Google sign-in only allowed for pre-registered emails — already in memory).
+3. Confirm `/reset-password` page works end-to-end.
+4. Verify session refresh + impersonation flows.
 
-All seeded with `type='service'`, `applicable_modules=['clinical','financial','production']`, `active=true`, `unit_price = fee_usd`.
+## Phase 8 — Notification, email, realtime
+1. Run `scripts/lint-notification-coverage.mjs` — fix any missing coverage.
+2. Verify `process-email-queue` cron is healthy.
+3. Verify realtime subscriptions on `messages`, `notifications`, `production_jobs`, `invoices`, `receipts`.
 
-## 3 · Create missing entities + dummy users
+## Phase 9 — Performance & resilience
+1. Run `scripts/lint-project-surfaces.mjs` — fix any direct supabase mutations bypassing services.
+2. Lazy-load remaining heavy routes.
+3. Add error boundaries to any unwrapped top-level page.
+4. Quick check: bundle size, slow queries, n+1 in dashboards.
 
-Unique invoice targets in the CSV → 13 distinct payers. Classification:
+## Phase 10 — Final written checklist report
+Deliver `docs/production-readiness-report.md` containing:
+- ✅/❌ per phase with counts and links to fixed files.
+- Linter & security scan before/after numbers.
+- Per-role access matrix table.
+- Known residual risks + recommended next steps.
+- Sign-off checklist for go-live.
 
-| Target | Type | Dummy email |
-|---|---|---|
-| Pan Dental Surgery | clinic | pandental@dummy.local |
-| Elite Dental Clinic | clinic | elite@dummy.local |
-| Empire Dental Clinic | clinic | empire@dummy.local |
-| Whitestone Dental | clinic | whitestone@dummy.local |
-| The Esthetic Zone | clinic | estheticzone@dummy.local |
-| Mr. Emmanuel Sezarius | doctor | emmanuel.sezarius@dummy.local |
-| Mr. Pan Dental Admin Pan Dental | doctor | pandental.admin@dummy.local |
-| Mr. Kartik D | doctor | kartik.d@dummy.local |
-| Anand rana | doctor | anand.rana@dummy.local |
-| Dharmendrasinh Rana | doctor | dharmendrasinh.rana@dummy.local |
-| Hasnein Rashid | doctor | hasnein.rashid@dummy.local |
-| 1V5223617B163852X (PayPal ref) | skip — collapse onto Pan Dental Surgery (inv_1) | — |
+---
 
-For each:
-- Insert/upsert into `settings_entities` (entity_type = clinic|doctor).
-- Create auth user via service-role admin API with the dummy email + random password + `email_confirm=true`, role = `clinic` or `doctor`, plus a `user_assignments` row linking the user to that entity. User is told to update the email later.
+### Out of scope (call out, don't fix unless asked)
+- Custom domain DNS, billing/Stripe wiring, multi-tenant isolation beyond current company-scope, mobile PWA install flow polish, analytics dashboards re-design.
 
-Existing `Pan Dental Surgey` lab row will be renamed to `Pan Dental Surgery` (typo fix) and a clinic-type entity added separately.
-
-## 4 · Import invoices + receipts
-
-69 payment rows (1 collapsed) → 50 unique invoice numbers. Logic:
-
-- For each unique `inv_xxx`, insert one `invoices` row with `invoice_number = inv_xxx`, `display_id = #inv_xxx`, `patient_name = target`, `patient_id = NULL` (these are direct billings, not tied to a patient project), `user_id = primary_user_id = <dummy user for that target>`, `amount_usd = sum of payments`, `currency_local = 'USD'`, `status = 'paid'` (or `partial` if multi-row totals), `balance_due = 0`, `items = [{ description: 'Imported from legacy export', qty: 1, unit_price: amount }]`, `created_at = earliest payment date`.
-- For each payment row, insert a `receipts` row with `amount`, `payment_date`, `payment_method` (normalized: Bank Transfer → bank_transfer, Cash → cash, UPI → upi, Check → check, Credit Card → card), `reference_number = receipt URL tail`, `notes = 'Imported · ' + Gateway`.
-- Multi-payment invoices (e.g. inv_202463, inv_202464, inv_22) aggregate.
-
-## 5 · Verification
-
-After execution, report counts: deleted patients, deleted/added presets, created entities, created users, imported invoices, imported receipts, and total paid amount per target. Surface any failed rows.
-
-## Technical details
-
-- DB writes are split correctly: schema unchanged → use `supabase--insert`; auth user creation needs service role → run via `supabase--migration` for SQL pieces and inline psql for the rest.
-- Dummy users are flagged with `password_hint = 'Imported — please reset'` in `profiles`.
-- All `case`-type preset deletions and reinserts happen in one transaction.
-- Invoice `user_id` cannot be null and references `auth.users`; that's why each target gets a real auth user (not just an entity row).
-- No code changes required — purely a data operation.
-
-## Open question
-
-The CSV only contains payment totals, not the line-item breakdown per invoice. **I will record each invoice as a single line `"Imported from legacy export"` totaling the paid amount.** If you want me to instead leave `items` blank or stub each as `"Service"`, say so before approval — otherwise I'll proceed with the single-line approach.
+### Estimated work
+~8–10 migrations, ~30–50 file edits, 3 lint scripts re-run, 1 report file. No new features. Existing UX/visual design untouched.
