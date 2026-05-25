@@ -2238,8 +2238,6 @@ export type Database = {
           client_details: Json | null
           created_at: string
           currency_local: string | null
-          deleted_at: string | null
-          deleted_by: string | null
           discount_data: Json | null
           display_id: string | null
           due_date: string | null
@@ -2276,8 +2274,6 @@ export type Database = {
           client_details?: Json | null
           created_at?: string
           currency_local?: string | null
-          deleted_at?: string | null
-          deleted_by?: string | null
           discount_data?: Json | null
           display_id?: string | null
           due_date?: string | null
@@ -2314,8 +2310,6 @@ export type Database = {
           client_details?: Json | null
           created_at?: string
           currency_local?: string | null
-          deleted_at?: string | null
-          deleted_by?: string | null
           discount_data?: Json | null
           display_id?: string | null
           due_date?: string | null
@@ -3178,15 +3172,12 @@ export type Database = {
           company_id: string | null
           created_at: string
           currency: string
-          deleted_at: string | null
-          deleted_by: string | null
           description: string | null
           discount_type: string | null
           discount_value: number | null
           fee_usd: number | null
           fields: Json | null
           id: string
-          is_deleted: boolean
           mappings: Json
           name: string
           parent_id: string | null
@@ -3206,15 +3197,12 @@ export type Database = {
           company_id?: string | null
           created_at?: string
           currency?: string
-          deleted_at?: string | null
-          deleted_by?: string | null
           description?: string | null
           discount_type?: string | null
           discount_value?: number | null
           fee_usd?: number | null
           fields?: Json | null
           id?: string
-          is_deleted?: boolean
           mappings?: Json
           name: string
           parent_id?: string | null
@@ -3234,15 +3222,12 @@ export type Database = {
           company_id?: string | null
           created_at?: string
           currency?: string
-          deleted_at?: string | null
-          deleted_by?: string | null
           description?: string | null
           discount_type?: string | null
           discount_value?: number | null
           fee_usd?: number | null
           fields?: Json | null
           id?: string
-          is_deleted?: boolean
           mappings?: Json
           name?: string
           parent_id?: string | null
@@ -3830,12 +3815,9 @@ export type Database = {
           amount_base: number | null
           created_at: string
           currency_local: string | null
-          deleted_at: string | null
-          deleted_by: string | null
           fx_rate: number | null
           id: string
           invoice_id: string
-          is_deleted: boolean
           notes: string | null
           payment_date: string
           payment_method: string
@@ -3847,12 +3829,9 @@ export type Database = {
           amount_base?: number | null
           created_at?: string
           currency_local?: string | null
-          deleted_at?: string | null
-          deleted_by?: string | null
           fx_rate?: number | null
           id?: string
           invoice_id: string
-          is_deleted?: boolean
           notes?: string | null
           payment_date: string
           payment_method?: string
@@ -3864,12 +3843,9 @@ export type Database = {
           amount_base?: number | null
           created_at?: string
           currency_local?: string | null
-          deleted_at?: string | null
-          deleted_by?: string | null
           fx_rate?: number | null
           id?: string
           invoice_id?: string
-          is_deleted?: boolean
           notes?: string | null
           payment_date?: string
           payment_method?: string
@@ -3982,8 +3958,6 @@ export type Database = {
           contact_person: string | null
           country: string | null
           created_at: string
-          deleted_at: string | null
-          deleted_by: string | null
           email: string | null
           entity_name: string
           entity_type: string
@@ -4000,8 +3974,6 @@ export type Database = {
           contact_person?: string | null
           country?: string | null
           created_at?: string
-          deleted_at?: string | null
-          deleted_by?: string | null
           email?: string | null
           entity_name: string
           entity_type: string
@@ -4018,8 +3990,6 @@ export type Database = {
           contact_person?: string | null
           country?: string | null
           created_at?: string
-          deleted_at?: string | null
-          deleted_by?: string | null
           email?: string | null
           entity_name?: string
           entity_type?: string
@@ -4511,51 +4481,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      user_archives: {
-        Row: {
-          archived_at: string
-          archived_by: string | null
-          archived_by_name: string | null
-          display_name: string | null
-          email: string | null
-          id: string
-          password_hint: string | null
-          restored_at: string | null
-          restored_by: string | null
-          role: string | null
-          snapshot: Json
-          user_id: string
-        }
-        Insert: {
-          archived_at?: string
-          archived_by?: string | null
-          archived_by_name?: string | null
-          display_name?: string | null
-          email?: string | null
-          id?: string
-          password_hint?: string | null
-          restored_at?: string | null
-          restored_by?: string | null
-          role?: string | null
-          snapshot: Json
-          user_id: string
-        }
-        Update: {
-          archived_at?: string
-          archived_by?: string | null
-          archived_by_name?: string | null
-          display_name?: string | null
-          email?: string | null
-          id?: string
-          password_hint?: string | null
-          restored_at?: string | null
-          restored_by?: string | null
-          role?: string | null
-          snapshot?: Json
-          user_id?: string
-        }
-        Relationships: []
       }
       user_assignments: {
         Row: {
