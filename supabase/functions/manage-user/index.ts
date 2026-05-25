@@ -273,7 +273,6 @@ Deno.serve(async (req) => {
         });
       }
 
-      default:
       case "purge_user": {
         if (!archive_id) {
           return new Response(JSON.stringify({ error: "archive_id required" }), {
@@ -291,7 +290,7 @@ Deno.serve(async (req) => {
         });
       }
 
-      // fallthrough default
+      default:
         return new Response(JSON.stringify({ error: "Unknown action" }), {
           status: 400,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
