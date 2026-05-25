@@ -189,17 +189,6 @@ Deno.serve(async (req) => {
             headers: { ...corsHeaders, "Content-Type": "application/json" },
           });
         }
-        // Reassign records that have NOT NULL FKs to auth.users so the delete
-        // doesn't fail with FK violations (e.g. imported invoices/receipts).
-        // Ownership is transferred to the admin performing the delete.
-        const reassignTables: Array<{ table: string; col: string }> = [
-          { table: "invoices", col: "user_id" },
-          { table: "receipts", col: "user_id" },
-          { table: "expenses", col: "user_id" },
-        ];
-        for (const { table, col } of reassignTables) {
-          await adminClient.from(table).update({ [col]: callerId }).eq(col, user_id);
-        }
         // Delete assignments, role, profile, then auth user
         await adminClient.from("user_assignments").delete().eq("user_id", user_id);
         await adminClient.from("user_roles").delete().eq("user_id", user_id);
