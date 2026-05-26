@@ -30,7 +30,7 @@ import { closeTab } from '@/hooks/useOpenTabs';
 import { ArrowLeft, Save, Upload, Eye, Trash2, FileText, Image, Pencil, ChevronDown, ChevronRight, Mic, Video, Plus, MousePointerClick, FlaskConical, Scan, Undo2, BookTemplate, Library, Sparkles, Loader2 } from 'lucide-react';
 import { logAction } from '@/lib/audit';
 import SnaponLogo from '@/components/SnaponLogo';
-import { parseIPRCSV, parseToothMovementCSV, parseCombinedCSV, readFileAsText, readFileAsTextUTF8, IPRData, ToothMovementData } from '@/lib/csv-parser';
+import { parseIPRCSV, parseToothMovementCSV, parseCombinedCSV, readFileAsText, readFileAsTextUTF8, detectExtractions, countStages, IPRData, ToothMovementData } from '@/lib/csv-parser';
 import IPRQuadrantDiagram, { getAllContactKeys } from '@/components/clinical/IPRQuadrantDiagram';
 import ToothMovementChart from '@/components/ToothMovementChart';
 import AudioRecorder from '@/components/AudioRecorder';
@@ -528,6 +528,11 @@ export default function PlanEditor() {
       let content: string;
       try { content = await readFileAsText(file); if (!content.includes('Maxilla') && !content.includes('maxilla')) content = await readFileAsTextUTF8(file); } catch { content = await readFileAsTextUTF8(file); }
       const { ipr, movement } = parseCombinedCSV(content);
+      // Orthodontic correctness — detect extracted teeth and store them on
+      // every section's data_json so every renderer (IPR diagrams, movement
+      // chart, feasibility) respects the gap.
+      const extractions = detectExtractions(movement);
+      movement.extractions = extractions;
       const hasIPR = ['maxilla', 'mandible'].some(arch =>
         ipr[arch as 'maxilla' | 'mandible']?.steps?.some(s => Object.values(s.values).some(v => v && v > 0))
       );
@@ -535,7 +540,7 @@ export default function PlanEditor() {
         Object.keys(movement[arch as 'maxilla' | 'mandible'].parameters).length > 0
       );
       if (hasIPR) {
-        setIprSections(prev => [...prev, { section_type: 'ipr', data_json: ipr, file_url: null, caption: `IPR ${prev.length + 1} (combined)`, sort_order: prev.length }]);
+        setIprSections(prev => [...prev, { section_type: 'ipr', data_json: { ...ipr, extractions }, file_url: null, caption: `IPR ${prev.length + 1} (combined)`, sort_order: prev.length }]);
         setActiveIprIndex(iprSections.length);
         setOpenSections(prev => ({ ...prev, ipr: true }));
       }
@@ -544,7 +549,45 @@ export default function PlanEditor() {
         setActiveMovementIndex(movementSections.length);
         setOpenSections(prev => ({ ...prev, movement: true }));
       }
-      toast.success(`Combined CSV parsed! ${hasIPR ? 'IPR' : ''}${hasIPR && hasMovement ? ' + ' : ''}${hasMovement ? 'Movement' : ''} data loaded.`);
+      // Auto-populate / update the active feasibility section with stage counts
+      // detected from the IPR step rows. Stored as upperStagesRaw / lowerStagesRaw
+      // so the admin can apply a multiplier without losing the source value.
+      const stages = countStages(ipr);
+      if (stages.upper > 0 || stages.lower > 0) {
+        setFeasibilitySections(prev => {
+          if (prev.length === 0) {
+            return [{
+              section_type: 'feasibility',
+              data_json: {
+                complexity: '', extractionType: extractions.maxilla.length || extractions.mandible.length ? 'EXTRACTION' : '',
+                upperStagesRaw: stages.upper, lowerStagesRaw: stages.lower,
+                stageMultiplier: 1,
+                upperAlignersCount: stages.upper, lowerAlignersCount: stages.lower,
+                upperOvercorrectionStages: '', lowerOvercorrectionStages: '',
+                upperArch: stages.upper > 0 ? 'FEASIBLE' : '', lowerArch: stages.lower > 0 ? 'FEASIBLE' : '',
+                iprUpper: hasIPR ? 'YES' : '', iprLower: hasIPR ? 'YES' : '',
+                attachmentUpper: '', attachmentLower: '',
+                extractions,
+                notes: '',
+              },
+              file_url: null, caption: 'Feasibility Report', sort_order: 0,
+            }];
+          }
+          return prev.map((s, i) => i === 0 ? {
+            ...s,
+            data_json: {
+              ...s.data_json,
+              upperStagesRaw: stages.upper, lowerStagesRaw: stages.lower,
+              stageMultiplier: s.data_json?.stageMultiplier ?? 1,
+              upperAlignersCount: Math.round(stages.upper * (s.data_json?.stageMultiplier ?? 1)),
+              lowerAlignersCount: Math.round(stages.lower * (s.data_json?.stageMultiplier ?? 1)),
+              extractions,
+            },
+          } : s);
+        });
+        setOpenSections(prev => ({ ...prev, feasibility: true }));
+      }
+      toast.success(`Combined CSV parsed! ${hasIPR ? 'IPR' : ''}${hasIPR && hasMovement ? ' + ' : ''}${hasMovement ? 'Movement' : ''} loaded${extractions.maxilla.length + extractions.mandible.length > 0 ? ` · extractions: ${[...extractions.maxilla, ...extractions.mandible].join(', ')}` : ''}.`);
     } catch { toast.error('Failed to parse combined CSV'); }
   };
 
@@ -566,7 +609,17 @@ export default function PlanEditor() {
 
   const handleAudioRecorded = (blob: Blob, transcription: string) => {
     const file = new File([blob], `recording_${Date.now()}.webm`, { type: blob.type });
-    setAudioSections(prev => [...prev, { section_type: 'audio', data_json: { transcription }, file_url: URL.createObjectURL(blob), caption: transcription || `Audio ${prev.length + 1}`, sort_order: prev.length, file }]);
+    // Caption is intentionally a short label (not the full transcript) so the
+    // report's audio card does not render the same text twice — the
+    // transcription lives only in data_json.transcription.
+    setAudioSections(prev => [...prev, {
+      section_type: 'audio',
+      data_json: { transcription },
+      file_url: URL.createObjectURL(blob),
+      caption: `Audio ${prev.length + 1}`,
+      sort_order: prev.length,
+      file,
+    }]);
   };
 
   const handleAudioFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1223,6 +1276,25 @@ export default function PlanEditor() {
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                         <FeasibilityField label="Complexity" field="complexity" value={data.complexity} onChange={onChange} type="select" options={['Mild', 'Moderate', 'Severe']} />
                         <FeasibilityField label="Extraction" field="extractionType" value={data.extractionType} onChange={onChange} type="select" options={['EXTRACTION', 'NON-EXTRACTION']} />
+                        <div className="space-y-1">
+                          <Label className="text-[10px] text-muted-foreground">Stage Multiplier <span className="text-[9px] opacity-60">(admin-only, hidden in report)</span></Label>
+                          <Input
+                            type="number" step="0.1" min="0.1" max="5"
+                            value={data.stageMultiplier ?? 1}
+                            onChange={e => {
+                              const m = Math.max(0.1, parseFloat(e.target.value) || 1);
+                              updateFeasibilityField(idx, 'stageMultiplier', String(m));
+                              if (data.upperStagesRaw) updateFeasibilityField(idx, 'upperAlignersCount', String(Math.round(Number(data.upperStagesRaw) * m)));
+                              if (data.lowerStagesRaw) updateFeasibilityField(idx, 'lowerAlignersCount', String(Math.round(Number(data.lowerStagesRaw) * m)));
+                            }}
+                            className="h-8 text-xs"
+                          />
+                          {(data.upperStagesRaw || data.lowerStagesRaw) && (
+                            <p className="text-[10px] text-muted-foreground">
+                              CSV stages — U:{data.upperStagesRaw || 0} L:{data.lowerStagesRaw || 0}
+                            </p>
+                          )}
+                        </div>
                       </div>
                       <div className="p-3 rounded-md bg-muted/30 space-y-2">
                         <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Upper Arch</span>

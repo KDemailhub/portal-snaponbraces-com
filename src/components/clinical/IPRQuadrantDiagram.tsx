@@ -7,6 +7,8 @@ interface IPRQuadrantDiagramProps {
   editable?: boolean;
   selectedContacts?: Set<string>;
   onContactToggle?: (contactKey: string, event: React.MouseEvent) => void;
+  /** FDI tooth numbers detected as extracted — IPR adjacent to these is hidden. */
+  extractions?: { maxilla: string[]; mandible: string[] };
 }
 
 const UPPER_TEETH = ['18','17','16','15','14','13','12','11','21','22','23','24','25','26','27','28'];
@@ -88,19 +90,26 @@ export function getAllContactKeys(iprData: IPRData): string[] {
 const ArchTable: React.FC<{
   arch: 'maxilla' | 'mandible'; teeth: string[]; iprData: IPRData; label: string; reverseStages?: boolean;
   editable?: boolean; selectedContacts?: Set<string>; onContactToggle?: (key: string, e: React.MouseEvent) => void;
-}> = ({ arch, teeth, iprData, label, reverseStages, editable, selectedContacts, onContactToggle }) => {
+  extractedSet?: Set<string>;
+}> = ({ arch, teeth, iprData, label, reverseStages, editable, selectedContacts, onContactToggle, extractedSet }) => {
   const steps = iprData[arch]?.steps || [];
 
   const contacts = useMemo(() => {
     const pairs: { left: string; right: string }[] = [];
-    for (let i = 0; i < teeth.length - 1; i++) pairs.push({ left: teeth[i], right: teeth[i + 1] });
+    for (let i = 0; i < teeth.length - 1; i++) {
+      const left = teeth[i];
+      const right = teeth[i + 1];
+      // Mark pairs touching an extracted tooth so they render as a gap, not a value.
+      const isGap = !!extractedSet && (extractedSet.has(left) || extractedSet.has(right));
+      pairs.push({ left, right, ...(isGap ? { isGap: true } : {}) } as any);
+    }
     return pairs;
-  }, [teeth]);
+  }, [teeth, extractedSet]);
 
   const rows = useMemo(() => {
     const result: { label: string; values: ContactValue[] }[] = [];
     steps.forEach((step, stepIdx) => {
-      const vals = contacts.map(c => getContact(iprData, arch, stepIdx, c.left, c.right, teeth));
+      const vals = contacts.map((c: any) => c.isGap ? { combined: 0, valA: 0, valB: 0 } : getContact(iprData, arch, stepIdx, c.left, c.right, teeth));
       if (vals.some(v => v.combined > 0)) result.push({ label: step.step, values: vals });
     });
     if (reverseStages) result.reverse();
@@ -121,7 +130,7 @@ const ArchTable: React.FC<{
               <th className="sticky left-0 bg-card z-10 w-[60px] print:static" />
               {teeth.map((t, i) => (
                 <React.Fragment key={t}>
-                  <th className={`text-center px-0 font-semibold text-foreground ${i === 8 ? 'border-l-2 border-primary/30' : ''}`}>{t}</th>
+                  <th className={`text-center px-0 font-semibold ${extractedSet?.has(t) ? 'text-destructive line-through decoration-destructive/60' : 'text-foreground'} ${i === 8 ? 'border-l-2 border-primary/30' : ''}`} title={extractedSet?.has(t) ? `Tooth ${t} — extracted` : undefined}>{t}</th>
                   {i < teeth.length - 1 && <th className={`${i === midlineContactIdx ? 'border-l-2 border-r-2 border-primary/20' : ''}`} />}
                 </React.Fragment>
               ))}
@@ -136,7 +145,9 @@ const ArchTable: React.FC<{
                     <td className={`${i === 8 ? 'border-l-2 border-primary/30' : ''}`} />
                     {i < teeth.length - 1 && (
                       <td className={`text-center py-0.5 px-0 ${i === midlineContactIdx ? 'border-l-2 border-r-2 border-primary/20' : ''}`}>
-                        {row.values[i].combined > 0 ? (
+                        {(contacts[i] as any).isGap ? (
+                          <span className="text-destructive/60 text-[9px]" title="Extraction gap">×</span>
+                        ) : row.values[i].combined > 0 ? (
                           <div
                             className={`inline-flex items-center justify-center min-w-[26px] h-[16px] rounded-sm text-[8px] font-bold ${getIPRColorClass(row.values[i].combined)} ${editable ? 'cursor-pointer ring-offset-1' : ''} ${selectedContacts?.has(`${arch}:${contacts[i].left}-${contacts[i].right}`) ? 'ring-2 ring-primary ring-offset-background' : ''}`}
                             title={`${contacts[i].left}-${contacts[i].right}: ${row.values[i].combined.toFixed(2)}mm${editable ? ' (click to select)' : ''}`}
@@ -162,14 +173,19 @@ const ArchTable: React.FC<{
 const ArchMobile: React.FC<{
   arch: 'maxilla' | 'mandible'; teeth: string[]; iprData: IPRData; label: string;
   editable?: boolean; selectedContacts?: Set<string>; onContactToggle?: (key: string, e: React.MouseEvent) => void;
-}> = ({ arch, teeth, iprData, label, editable, selectedContacts, onContactToggle }) => {
+  extractedSet?: Set<string>;
+}> = ({ arch, teeth, iprData, label, editable, selectedContacts, onContactToggle, extractedSet }) => {
   const steps = iprData[arch]?.steps || [];
 
   const contacts = useMemo(() => {
     const pairs: { left: string; right: string }[] = [];
-    for (let i = 0; i < teeth.length - 1; i++) pairs.push({ left: teeth[i], right: teeth[i + 1] });
+    for (let i = 0; i < teeth.length - 1; i++) {
+      const left = teeth[i]; const right = teeth[i + 1];
+      if (extractedSet?.has(left) || extractedSet?.has(right)) continue;
+      pairs.push({ left, right });
+    }
     return pairs;
-  }, [teeth]);
+  }, [teeth, extractedSet]);
 
   const rows = useMemo(() => {
     const result: { label: string; contacts: { pair: string; contactKey: string; value: ContactValue }[] }[] = [];
@@ -215,8 +231,10 @@ const ArchMobile: React.FC<{
   );
 };
 
-const IPRQuadrantDiagram: React.FC<IPRQuadrantDiagramProps> = ({ iprData, editable, selectedContacts, onContactToggle }) => {
+const IPRQuadrantDiagram: React.FC<IPRQuadrantDiagramProps> = ({ iprData, editable, selectedContacts, onContactToggle, extractions }) => {
   const isMobile = useIsMobile();
+  const upperExtracted = useMemo(() => new Set<string>(extractions?.maxilla ?? []), [extractions]);
+  const lowerExtracted = useMemo(() => new Set<string>(extractions?.mandible ?? []), [extractions]);
 
   const hasAnyData = useMemo(() => {
     for (const arch of ['maxilla', 'mandible'] as const) {
@@ -235,8 +253,8 @@ const IPRQuadrantDiagram: React.FC<IPRQuadrantDiagramProps> = ({ iprData, editab
   if (isMobile) {
     return (
       <div className="space-y-4">
-        <ArchMobile arch="maxilla" teeth={UPPER_TEETH} iprData={iprData} label="Upper Arch" editable={editable} selectedContacts={selectedContacts} onContactToggle={onContactToggle} />
-        <ArchMobile arch="mandible" teeth={LOWER_TEETH} iprData={iprData} label="Lower Arch" editable={editable} selectedContacts={selectedContacts} onContactToggle={onContactToggle} />
+        <ArchMobile arch="maxilla" teeth={UPPER_TEETH} iprData={iprData} label="Upper Arch" editable={editable} selectedContacts={selectedContacts} onContactToggle={onContactToggle} extractedSet={upperExtracted} />
+        <ArchMobile arch="mandible" teeth={LOWER_TEETH} iprData={iprData} label="Lower Arch" editable={editable} selectedContacts={selectedContacts} onContactToggle={onContactToggle} extractedSet={lowerExtracted} />
         <div className="flex items-center gap-3 text-[10px] text-muted-foreground pt-1">
           <div className="flex items-center gap-1"><div className="w-2.5 h-2.5 rounded-full bg-ipr-low" /><span>≤0.1</span></div>
           <div className="flex items-center gap-1"><div className="w-2.5 h-2.5 rounded-full bg-ipr-medium" /><span>≤0.3</span></div>
@@ -249,8 +267,8 @@ const IPRQuadrantDiagram: React.FC<IPRQuadrantDiagramProps> = ({ iprData, editab
 
   return (
     <div className="space-y-4">
-      <ArchTable arch="maxilla" teeth={UPPER_TEETH} iprData={iprData} label="Upper Arch (Maxilla)" reverseStages editable={editable} selectedContacts={selectedContacts} onContactToggle={onContactToggle} />
-      <ArchTable arch="mandible" teeth={LOWER_TEETH} iprData={iprData} label="Lower Arch (Mandible)" editable={editable} selectedContacts={selectedContacts} onContactToggle={onContactToggle} />
+      <ArchTable arch="maxilla" teeth={UPPER_TEETH} iprData={iprData} label="Upper Arch (Maxilla)" reverseStages editable={editable} selectedContacts={selectedContacts} onContactToggle={onContactToggle} extractedSet={upperExtracted} />
+      <ArchTable arch="mandible" teeth={LOWER_TEETH} iprData={iprData} label="Lower Arch (Mandible)" editable={editable} selectedContacts={selectedContacts} onContactToggle={onContactToggle} extractedSet={lowerExtracted} />
       <div className="flex flex-wrap items-center gap-3 text-[10px] text-muted-foreground pt-1">
         <div className="flex items-center gap-1"><div className="w-2.5 h-2.5 rounded-sm bg-ipr-low" /><span>≤0.1mm</span></div>
         <div className="flex items-center gap-1"><div className="w-2.5 h-2.5 rounded-sm bg-ipr-medium" /><span>≤0.3mm</span></div>

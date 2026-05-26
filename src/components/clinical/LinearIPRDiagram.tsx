@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { IPRData, getContactIPR, ContactIPR } from '@/lib/csv-parser';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { IPRData, getContactIPR } from '@/lib/csv-parser';
 
 interface LinearIPRDiagramProps {
   iprData: IPRData;
   arch: 'maxilla' | 'mandible';
+  /** Teeth detected as extracted — IPR contacts adjacent to these are hidden. */
+  extractions?: { maxilla: string[]; mandible: string[] };
 }
 
 const UPPER_TEETH = ['18','17','16','15','14','13','12','11','21','22','23','24','25','26','27','28'];
@@ -23,8 +24,9 @@ function getIPRBgClass(value: number): string {
   return 'bg-ipr-high text-white';
 }
 
-const LinearIPRDiagram: React.FC<LinearIPRDiagramProps> = ({ iprData, arch }) => {
+const LinearIPRDiagram: React.FC<LinearIPRDiagramProps> = ({ iprData, arch, extractions }) => {
   const teeth = arch === 'maxilla' ? UPPER_TEETH : LOWER_TEETH;
+  const extractedSet = useMemo(() => new Set<string>(arch === 'maxilla' ? (extractions?.maxilla ?? []) : (extractions?.mandible ?? [])), [arch, extractions]);
   const archData = iprData[arch];
   const steps = archData?.steps || [];
   
@@ -32,24 +34,31 @@ const LinearIPRDiagram: React.FC<LinearIPRDiagramProps> = ({ iprData, arch }) =>
   const contactPairs = useMemo(() => {
     const pairs: string[] = [];
     for (let i = 0; i < teeth.length - 1; i++) {
-      pairs.push(`${teeth[i]}-${teeth[i+1]}`);
+      const a = teeth[i];
+      const b = teeth[i + 1];
+      // Suppress pair if either tooth is extracted — no contact, no IPR.
+      if (extractedSet.has(a) || extractedSet.has(b)) {
+        pairs.push(`__gap__:${a}-${b}`);
+      } else {
+        pairs.push(`${a}-${b}`);
+      }
     }
     return pairs;
-  }, [arch]);
+  }, [arch, teeth, extractedSet]);
 
   // Build matrix: rows=steps, cols=contact pairs, values=IPR amount
   const matrix = useMemo(() => {
     return steps.map((step, stepIdx) => {
-      const contacts = getContactIPR(iprData, arch, stepIdx);
+      const contacts = getContactIPR(iprData, arch, stepIdx, extractions);
       const contactMap = new Map<string, number>();
       contacts.forEach(c => contactMap.set(`${c.tooth1}-${c.tooth2}`, c.value));
       
       return {
         label: step.step,
-        values: contactPairs.map(pair => contactMap.get(pair) || 0),
+        values: contactPairs.map(pair => pair.startsWith('__gap__:') ? 0 : (contactMap.get(pair) || 0)),
       };
     });
-  }, [steps, contactPairs, iprData, arch]);
+  }, [steps, contactPairs, iprData, arch, extractions]);
 
   if (steps.length === 0) {
     return <p className="text-sm text-muted-foreground">No IPR data available for {arch === 'maxilla' ? 'upper' : 'lower'} arch</p>;
@@ -90,12 +99,14 @@ const LinearIPRDiagram: React.FC<LinearIPRDiagramProps> = ({ iprData, arch }) =>
                   <React.Fragment key={tooth}>
                     {/* Tooth column - empty spacer */}
                     <td className="text-center py-1 px-0.5">
-                      <div className="w-6 h-5 mx-auto rounded bg-muted/20" />
+                      <div className={`w-6 h-5 mx-auto rounded ${extractedSet.has(tooth) ? 'bg-destructive/15 border border-dashed border-destructive/40' : 'bg-muted/20'}`} title={extractedSet.has(tooth) ? `Tooth ${tooth} — extracted` : undefined} />
                     </td>
                     {/* Contact point between teeth */}
                     {colIdx < teeth.length - 1 && (
                       <td className="text-center py-1 px-0">
-                        {row.values[colIdx] > 0 ? (
+                        {contactPairs[colIdx].startsWith('__gap__:') ? (
+                          <div className="w-5 h-5 mx-auto text-[9px] text-destructive/70" title="Extraction gap — no contact">×</div>
+                        ) : row.values[colIdx] > 0 ? (
                           <div
                             className={`w-5 h-5 mx-auto rounded-sm flex items-center justify-center text-[9px] font-bold cursor-default ${getIPRBgClass(row.values[colIdx])}`}
                             title={`${contactPairs[colIdx]}: ${row.values[colIdx].toFixed(2)}mm — ${row.label}`}

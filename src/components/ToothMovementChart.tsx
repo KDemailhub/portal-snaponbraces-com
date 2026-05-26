@@ -31,7 +31,10 @@ const ToothMovementChart: React.FC<ToothMovementChartProps> = ({ data }) => {
 
     if (activeParams.length === 0) return null;
 
-    const chartData = archData.teeth.map(tooth => {
+    // Drop extracted teeth so the chart never shows a zero-spike for them.
+    const extractedSet = new Set<string>(data.extractions?.[arch] ?? []);
+    const visibleTeeth = archData.teeth.filter(t => !extractedSet.has(t));
+    const chartData = visibleTeeth.map(tooth => {
       const entry: Record<string, any> = { tooth };
       activeParams.forEach(p => {
         entry[p.label] = archData.parameters[p.key]?.[tooth] ?? 0;
