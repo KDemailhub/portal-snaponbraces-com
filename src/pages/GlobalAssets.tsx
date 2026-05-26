@@ -672,7 +672,8 @@ export default function GlobalAssets() {
         file={previewFile}
         isOpen={!!previewFile}
         onClose={() => setPreviewFile(null)}
-        allowDownload={downloadAllowed}
+        allowDownload={previewAccess.allowDownload}
+        forceWatermarkDownload={previewAccess.mustWatermark}
       />
 
       {/* Single delete dialog */}
