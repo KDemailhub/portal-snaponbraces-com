@@ -1,6 +1,21 @@
 # Production-Readiness Report
 
-_Generated: 2026-05-25 — All 10 phases of the approved plan completed._
+_Generated: 2026-05-25 (initial). Updated 2026-05-26 with Pass 2 completion._
+
+## Pass 2 addendum — 2026-05-26
+
+- **Phase 1 — Report polish:** transcript dedup + share_token preservation shipped (`PlanEditor`, `ReportView`, `get-shared-report`).
+- **Phase 2 — CSV ortho logic:** extraction detection + IPR suppression in `csv-parser.ts`, reflected in `LinearIPRDiagram`, `IPRQuadrantDiagram`, `ToothMovementChart`.
+- **Phase 3 — Feasibility + admin multiplier:** `upperStagesRaw`/`lowerStagesRaw`/`stageMultiplier` wired; admin-only, never exposed to patients.
+- **Phase 4 — Email:** deferred to user (custom domain `info.inkd.snaponbraces.com` to be configured separately).
+- **Phase 5 — Events / realtime:** notification-coverage lint ✅ (13/13), project-surface lint ✅ (9/9), realtime publication now covers `treatment_plans, plan_sections, phases, journeys, journey_steps, notifications, invoices, receipts, communications, plan_remarks, appointments, production_jobs, agent_alerts, tasks, booking_requests, appointment_change_requests, patients`. `share_token` preserved on plan meta save (verified — `updateTreatmentPlanMeta` never touches the column).
+- **Phase 6 — Legacy restore:**
+  - **Archives** extended to cover expenses, production jobs, communications, journeys (in addition to existing 17 entity types).
+  - **Journeys** got `is_deleted/deleted_at/deleted_by` columns for soft-delete parity.
+  - **Roles top-up**: sales +6 grants (invoicing view/export, appointments view/create, analytics view, finance view); customer_agent +4 (appointments view/create, invoicing view, kiosk view); designer +3 (kanban view, production edit, assets edit). Matrix now 175 rows across 13 non-admin roles.
+  - **Impersonation chip** already present (`RoleSwitcher` + `ImpersonationBanner`).
+
+---
 
 ## Executive summary
 
