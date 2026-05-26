@@ -74,7 +74,7 @@ interface PortalData {
   aligners?: AlignerInfo[] | null;
   photos: Array<{ id: string; url: string; note: string | null; created_at: string }> | null;
   aligner_photos?: Array<{ id: string; url: string; stage_no: number | null; arch: string | null; source: string; created_at: string }> | null;
-  records?: Array<{ id: string; title: string; description: string | null; url: string | null; shared_at: string | null }> | null;
+  records?: Array<{ id: string; title: string; description: string | null; url: string | null; shared_at: string | null; kind?: string | null; mime_type?: string | null }> | null;
   journey: Array<{ id: string; kind: string; current_stage: string | null; status: string; started_at: string }> | null;
 }
 
