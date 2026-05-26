@@ -1291,7 +1291,7 @@ export default function PatientDetail() {
                             }
                                   {vidSecs.map((sec) => <Card key={sec.id} className="p-4 space-y-2"><h4 className="text-sm font-semibold">{sec.caption || 'Video'}</h4>{sec.file_url && <SignedVideo src={sec.file_url} controls className="w-full rounded-lg" />}</Card>)}
                                   {audSecs.map((sec) =>
-                            <Card key={sec.id} className="p-4 space-y-2"><h4 className="text-sm font-semibold">{sec.caption || 'Audio'}</h4>{sec.file_url && <audio src={sec.file_url} controls className="w-full" />}
+                                   <Card key={sec.id} className="p-4 space-y-2"><h4 className="text-sm font-semibold">{sec.caption || 'Audio'}</h4>{sec.file_url && <SignedAudio src={sec.file_url} />}
                                       {sec.data_json?.transcription && <div className="p-2 bg-muted/50 rounded text-sm">{sec.data_json.transcription}</div>}
                                     </Card>
                             )}
@@ -1342,7 +1342,7 @@ export default function PatientDetail() {
                                             <span className="text-xs text-muted-foreground truncate">{sec.caption || sec.section_type}</span>
                                             {sec.file_url &&
                                   <Button variant="ghost" size="icon" className="h-6 w-6" asChild>
-                                                <a href={sec.file_url} target="_blank" rel="noopener noreferrer"><ExternalLink className="w-3 h-3" /></a>
+                                                <SignedLink href={sec.file_url} target="_blank" rel="noopener noreferrer"><ExternalLink className="w-3 h-3" /></SignedLink>
                                               </Button>
                                   }
                                           </div>
