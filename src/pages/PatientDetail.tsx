@@ -1450,7 +1450,11 @@ export default function PatientDetail() {
                 asset.file_type.startsWith('video') ?
                 <SignedVideo src={asset.file_url} controls className="w-full rounded-lg h-40 object-cover" /> :
                 asset.file_type === 'application/pdf' ?
-                <iframe src={asset.file_url} className="w-full rounded-lg h-40" title={asset.original_name || 'PDF'} /> :
+                <SignedLink href={asset.file_url} target="_blank" rel="noopener noreferrer"
+                  className="h-40 rounded-lg bg-muted/50 flex items-center justify-center hover:bg-muted transition">
+                  <FileText className="w-8 h-8 text-muted-foreground" />
+                  <span className="ml-2 text-xs text-muted-foreground">Open PDF</span>
+                </SignedLink> :
 
                 <div className="h-40 rounded-lg bg-muted/50 flex items-center justify-center">
                         <FileText className="w-8 h-8 text-muted-foreground" />
@@ -1469,7 +1473,7 @@ export default function PatientDetail() {
                       <div className="flex items-center justify-between">
                         {(isAdmin || asset.is_downloadable) &&
                     <Button variant="ghost" size="icon" className="h-6 w-6" asChild>
-                            <a href={asset.file_url} target="_blank" rel="noopener noreferrer" download><Download className="w-3 h-3" /></a>
+                            <SignedLink href={asset.file_url} target="_blank" rel="noopener noreferrer" download><Download className="w-3 h-3" /></SignedLink>
                           </Button>
                     }
                         {isAdmin &&
