@@ -215,7 +215,27 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
 
           {/* Content */}
           <div className="flex-1 flex items-center justify-center overflow-hidden p-4 relative">
-            {isImage && (
+            {signing && (
+              <div className="flex flex-col items-center gap-2 text-muted-foreground">
+                <Loader2 className="h-8 w-8 animate-spin" />
+                <p className="text-xs">Loading media…</p>
+              </div>
+            )}
+            {!signing && signError && (
+              <div className="flex flex-col items-center gap-3 text-center max-w-md">
+                <AlertCircle className="h-10 w-10 text-destructive/70" />
+                <p className="text-sm font-medium">This file is no longer accessible</p>
+                <p className="text-xs text-muted-foreground">
+                  It may have been removed, or you may not have permission to view it.
+                </p>
+                {file.url && (
+                  <Button variant="outline" size="sm" onClick={() => window.open(file.url, '_blank')}>
+                    <ExternalLink className="h-4 w-4 mr-2" /> Try opening original
+                  </Button>
+                )}
+              </div>
+            )}
+            {!signing && !signError && isImage && (
               <>
                 <div
                   className="relative inline-block transition-transform duration-200"
