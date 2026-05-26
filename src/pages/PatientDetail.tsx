@@ -1464,7 +1464,10 @@ export default function PatientDetail() {
               </Card> :
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {assets.filter((a) => isAdmin || a.is_viewable).map((asset) =>
+                {assets
+                  .filter((a) => isAdmin || a.is_viewable)
+                  .filter((a) => isAdmin || resolveAssetAccess({ uploaded_by: a.uploaded_by }, user?.id, assetPolicy, false).canView)
+                  .map((asset) =>
               <Card key={asset.id} className="p-3 space-y-2">
                     {asset.file_type.startsWith('image') ?
                 <SignedImage src={asset.file_url} alt={asset.original_name || ''} className="w-full rounded-lg object-cover h-40 cursor-pointer hover:opacity-80 transition-opacity"
