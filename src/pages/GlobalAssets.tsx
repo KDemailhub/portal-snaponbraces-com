@@ -47,6 +47,7 @@ export default function GlobalAssets() {
   const { canAccessPatient, loading: scopeLoading } = useUserScope();
   const { policy } = useAssetPolicy();
   const downloadAllowed = isAdmin || policy.download_own || policy.download_others;
+  const [renderLimit, setRenderLimit] = useState(60);
   const [assets, setAssets] = useState<AssetRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -312,6 +313,11 @@ export default function GlobalAssets() {
     if (filterTag !== 'All') result = result.filter(a => (a.tags || []).includes(filterTag));
     return result;
   }, [assets, search, filterCategory, filterTag, isAdmin]);
+
+  // Reset render window whenever the filtered list changes shape.
+  useEffect(() => { setRenderLimit(60); }, [search, filterCategory, filterTag]);
+
+  const visible = useMemo(() => filtered.slice(0, renderLimit), [filtered, renderLimit]);
 
   // Selectable = only real asset rows in the filtered list
   const selectableFiltered = useMemo(() => filtered.filter(a => isDeletable(a.id)), [filtered]);
