@@ -20,6 +20,7 @@ import { format } from 'date-fns';
 import { toast } from 'sonner';
 import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 import { SignedImage } from '@/components/SignedImage';
+import { useAssetPolicy } from '@/hooks/useAssetPolicy';
 
 interface AssetRow {
   id: string;
@@ -44,6 +45,8 @@ export default function GlobalAssets() {
   const { user } = useAuth();
   const { isAdmin } = useRole();
   const { canAccessPatient, loading: scopeLoading } = useUserScope();
+  const { policy } = useAssetPolicy();
+  const downloadAllowed = isAdmin || policy.download_own || policy.download_others;
   const [assets, setAssets] = useState<AssetRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -624,6 +627,7 @@ export default function GlobalAssets() {
         file={previewFile}
         isOpen={!!previewFile}
         onClose={() => setPreviewFile(null)}
+        allowDownload={downloadAllowed}
       />
 
       {/* Single delete dialog */}
