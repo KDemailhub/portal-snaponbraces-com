@@ -651,6 +651,48 @@ export type Database = {
         }
         Relationships: []
       }
+      asset_access_policies: {
+        Row: {
+          created_at: string
+          download_others: boolean
+          download_own: boolean
+          force_watermark_on_download: boolean
+          id: string
+          notes: string | null
+          scope: string
+          scope_id: string
+          updated_at: string
+          view_others: boolean
+          view_own: boolean
+        }
+        Insert: {
+          created_at?: string
+          download_others?: boolean
+          download_own?: boolean
+          force_watermark_on_download?: boolean
+          id?: string
+          notes?: string | null
+          scope: string
+          scope_id: string
+          updated_at?: string
+          view_others?: boolean
+          view_own?: boolean
+        }
+        Update: {
+          created_at?: string
+          download_others?: boolean
+          download_own?: boolean
+          force_watermark_on_download?: boolean
+          id?: string
+          notes?: string | null
+          scope?: string
+          scope_id?: string
+          updated_at?: string
+          view_others?: boolean
+          view_own?: boolean
+        }
+        Relationships: []
+      }
       assets: {
         Row: {
           case_id: string | null
@@ -5017,6 +5059,10 @@ export type Database = {
         Args: { _path: string; _user_id: string }
         Returns: boolean
       }
+      can_asset_action: {
+        Args: { _action: string; _is_owner: boolean; _user_id: string }
+        Returns: boolean
+      }
       cancel_vendor_order: {
         Args: { p_reason?: string; p_vendor_order_id: string }
         Returns: Json
@@ -5110,6 +5156,16 @@ export type Database = {
           _title: string
         }
         Returns: undefined
+      }
+      get_asset_access_policy: {
+        Args: { _user_id: string }
+        Returns: {
+          download_others: boolean
+          download_own: boolean
+          force_watermark_on_download: boolean
+          view_others: boolean
+          view_own: boolean
+        }[]
       }
       get_available_slots: {
         Args: {
