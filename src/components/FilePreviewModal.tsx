@@ -9,7 +9,8 @@ import {
   Download, Link2, ExternalLink, FileText, Box, Music, X, ChevronDown, ChevronUp
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { useAssetUrl } from '@/hooks/useAssetUrl';
+import { Loader2, AlertCircle } from 'lucide-react';
+import { useResolvedAssetUrl } from '@/hooks/useAssetUrl';
 import { loadBranding, type BrandingSettings } from '@/components/WatermarkedImage';
 import { formatProjectDate } from '@/lib/format';
 
@@ -160,14 +161,23 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
 
 
   // Resolve potentially-private case-files URL → fresh signed URL.
-  const signedUrl = useAssetUrl(file?.url);
-  const displayUrl = signedUrl || file?.url || '';
+  const { url: signedUrl, loading: signing, error: signError } = useResolvedAssetUrl(file?.url);
+  const displayUrl = signedUrl || '';
 
-  const isImage = file?.type?.startsWith('image/');
-  const isPdf = file?.type === 'application/pdf';
-  const isVideo = file?.type?.startsWith('video/');
-  const isAudio = file?.type?.startsWith('audio/');
-  const isStl = file?.name?.toLowerCase().endsWith('.stl');
+  // Self-correct obvious type mismatches stored in `assets.file_type`
+  // (e.g. audio recordings saved as `video/webm`, images saved as octet-stream).
+  const lowerName = (file?.name || file?.url || '').toLowerCase();
+  const lowerType = (file?.type || '').toLowerCase();
+  const looksAudio = /^audio_|\.(mp3|m4a|wav|ogg|aac)(\?|#|$)/.test(lowerName)
+    || (/webm$/.test(lowerName) && /^audio_/.test(lowerName.split('/').pop() || ''));
+  const looksImage = /\.(jpe?g|png|gif|webp|heic|bmp|svg)(\?|#|$)/.test(lowerName);
+  const looksVideo = /\.(mp4|mov|webm|m4v|avi)(\?|#|$)/.test(lowerName) && !looksAudio;
+
+  const isImage = lowerType.startsWith('image/') || (!lowerType && looksImage);
+  const isPdf = lowerType === 'application/pdf' || /\.pdf(\?|#|$)/.test(lowerName);
+  const isAudio = lowerType.startsWith('audio/') || looksAudio;
+  const isVideo = (lowerType.startsWith('video/') && !isAudio) || (!isAudio && looksVideo);
+  const isStl = lowerName.endsWith('.stl');
 
   const imageFiles = allFiles?.filter(f => f.type?.startsWith('image/'));
   const currentIndex = imageFiles && file ? imageFiles.findIndex(f => f.url === file.url) : -1;
