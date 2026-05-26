@@ -635,12 +635,7 @@ export default function GlobalAssets() {
                     />
                   )}
                   <div className="w-10 h-10 bg-muted/30 rounded flex items-center justify-center shrink-0 cursor-pointer"
-                    onClick={() => setPreviewFile({
-                      name: asset.original_name || asset.category,
-                      url: asset.file_url,
-                      type: asset.file_type,
-                      size: asset.file_size || 0,
-                    })}>
+                    onClick={() => openPreview(asset)}>
                     {asset.file_type.startsWith('image') ? (
                       <SignedImage src={asset.file_url} alt="" className="w-full h-full object-cover rounded" />
                     ) : asset.file_type.startsWith('video') ? (
