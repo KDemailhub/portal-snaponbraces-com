@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatDate } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
@@ -20,6 +21,7 @@ import { format } from 'date-fns';
 import { toast } from 'sonner';
 import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 import { SignedImage } from '@/components/SignedImage';
+import { SignedVideo } from '@/components/SignedVideo';
 import { useAssetPolicy } from '@/hooks/useAssetPolicy';
 
 interface AssetRow {
@@ -46,10 +48,10 @@ export default function GlobalAssets() {
   const { isAdmin } = useRole();
   const { canAccessPatient, loading: scopeLoading } = useUserScope();
   const { policy } = useAssetPolicy();
+  const qc = useQueryClient();
   const downloadAllowed = isAdmin || policy.download_own || policy.download_others;
   const [renderLimit, setRenderLimit] = useState(60);
   const [assets, setAssets] = useState<AssetRow[]>([]);
-  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filterCategory, setFilterCategory] = useState('All');
   const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null);
