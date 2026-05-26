@@ -528,6 +528,11 @@ export default function PlanEditor() {
       let content: string;
       try { content = await readFileAsText(file); if (!content.includes('Maxilla') && !content.includes('maxilla')) content = await readFileAsTextUTF8(file); } catch { content = await readFileAsTextUTF8(file); }
       const { ipr, movement } = parseCombinedCSV(content);
+      // Orthodontic correctness — detect extracted teeth and store them on
+      // every section's data_json so every renderer (IPR diagrams, movement
+      // chart, feasibility) respects the gap.
+      const extractions = detectExtractions(movement);
+      movement.extractions = extractions;
       const hasIPR = ['maxilla', 'mandible'].some(arch =>
         ipr[arch as 'maxilla' | 'mandible']?.steps?.some(s => Object.values(s.values).some(v => v && v > 0))
       );
@@ -535,7 +540,7 @@ export default function PlanEditor() {
         Object.keys(movement[arch as 'maxilla' | 'mandible'].parameters).length > 0
       );
       if (hasIPR) {
-        setIprSections(prev => [...prev, { section_type: 'ipr', data_json: ipr, file_url: null, caption: `IPR ${prev.length + 1} (combined)`, sort_order: prev.length }]);
+        setIprSections(prev => [...prev, { section_type: 'ipr', data_json: { ...ipr, extractions }, file_url: null, caption: `IPR ${prev.length + 1} (combined)`, sort_order: prev.length }]);
         setActiveIprIndex(iprSections.length);
         setOpenSections(prev => ({ ...prev, ipr: true }));
       }
@@ -544,7 +549,45 @@ export default function PlanEditor() {
         setActiveMovementIndex(movementSections.length);
         setOpenSections(prev => ({ ...prev, movement: true }));
       }
-      toast.success(`Combined CSV parsed! ${hasIPR ? 'IPR' : ''}${hasIPR && hasMovement ? ' + ' : ''}${hasMovement ? 'Movement' : ''} data loaded.`);
+      // Auto-populate / update the active feasibility section with stage counts
+      // detected from the IPR step rows. Stored as upperStagesRaw / lowerStagesRaw
+      // so the admin can apply a multiplier without losing the source value.
+      const stages = countStages(ipr);
+      if (stages.upper > 0 || stages.lower > 0) {
+        setFeasibilitySections(prev => {
+          if (prev.length === 0) {
+            return [{
+              section_type: 'feasibility',
+              data_json: {
+                complexity: '', extractionType: extractions.maxilla.length || extractions.mandible.length ? 'EXTRACTION' : '',
+                upperStagesRaw: stages.upper, lowerStagesRaw: stages.lower,
+                stageMultiplier: 1,
+                upperAlignersCount: stages.upper, lowerAlignersCount: stages.lower,
+                upperOvercorrectionStages: '', lowerOvercorrectionStages: '',
+                upperArch: stages.upper > 0 ? 'FEASIBLE' : '', lowerArch: stages.lower > 0 ? 'FEASIBLE' : '',
+                iprUpper: hasIPR ? 'YES' : '', iprLower: hasIPR ? 'YES' : '',
+                attachmentUpper: '', attachmentLower: '',
+                extractions,
+                notes: '',
+              },
+              file_url: null, caption: 'Feasibility Report', sort_order: 0,
+            }];
+          }
+          return prev.map((s, i) => i === 0 ? {
+            ...s,
+            data_json: {
+              ...s.data_json,
+              upperStagesRaw: stages.upper, lowerStagesRaw: stages.lower,
+              stageMultiplier: s.data_json?.stageMultiplier ?? 1,
+              upperAlignersCount: Math.round(stages.upper * (s.data_json?.stageMultiplier ?? 1)),
+              lowerAlignersCount: Math.round(stages.lower * (s.data_json?.stageMultiplier ?? 1)),
+              extractions,
+            },
+          } : s);
+        });
+        setOpenSections(prev => ({ ...prev, feasibility: true }));
+      }
+      toast.success(`Combined CSV parsed! ${hasIPR ? 'IPR' : ''}${hasIPR && hasMovement ? ' + ' : ''}${hasMovement ? 'Movement' : ''} loaded${extractions.maxilla.length + extractions.mandible.length > 0 ? ` · extractions: ${[...extractions.maxilla, ...extractions.mandible].join(', ')}` : ''}.`);
     } catch { toast.error('Failed to parse combined CSV'); }
   };
 
