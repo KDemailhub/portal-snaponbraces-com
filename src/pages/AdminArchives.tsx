@@ -214,15 +214,7 @@ export default function AdminArchives() {
 
   const restore = async (item: ArchiveItem) => {
     let error;
-    const tableMap: Record<string, string> = {
-      case: 'patients', plan: 'treatment_plans', phase: 'phases',
-      case_request: 'case_requests', entity: 'settings_entities',
-      invoice: 'invoices', asset: 'assets', finding: 'clinical_findings',
-      procedure: 'procedure_records', plan_option: 'treatment_plan_options',
-      clinical_note: 'clinical_notes', consent: 'patient_consents',
-      appointment: 'appointments', quick_capture: 'quick_captures',
-      receipt: 'receipts', preset: 'presets',
-    };
+    const tableMap = ARCHIVE_TABLE_MAP;
     if (item.type === 'team_user') {
       const { data, error: fnErr } = await supabase.functions.invoke('manage-user', { body: { action: 'restore_user', archive_id: item.id } });
       if (fnErr || data?.error) { toast.error(fnErr?.message || data?.error || 'Failed to restore user'); return; }
@@ -283,16 +275,7 @@ export default function AdminArchives() {
       }
     }
 
-    const tableMap: Record<string, string> = {
-      case: 'patients', plan: 'treatment_plans', phase: 'phases',
-      case_request: 'case_requests', entity: 'settings_entities',
-      invoice: 'invoices', asset: 'assets', finding: 'clinical_findings',
-      procedure: 'procedure_records', plan_option: 'treatment_plan_options',
-      clinical_note: 'clinical_notes', consent: 'patient_consents',
-      appointment: 'appointments', quick_capture: 'quick_captures',
-      receipt: 'receipts', preset: 'presets',
-    };
-    const table = tableMap[deleteTarget.type];
+    const table = ARCHIVE_TABLE_MAP[deleteTarget.type];
     if (!table) return;
 
     const { error } = await supabase.from(table as any).delete().eq('id', deleteTarget.id);
@@ -334,16 +317,7 @@ export default function AdminArchives() {
         await restore(item);
         successCount++;
       } else {
-        const tableMap: Record<string, string> = {
-          case: 'patients', plan: 'treatment_plans', phase: 'phases',
-          case_request: 'case_requests', entity: 'settings_entities',
-          invoice: 'invoices', asset: 'assets', finding: 'clinical_findings',
-          procedure: 'procedure_records', plan_option: 'treatment_plan_options',
-          clinical_note: 'clinical_notes', consent: 'patient_consents',
-          appointment: 'appointments', quick_capture: 'quick_captures',
-          receipt: 'receipts', preset: 'presets',
-        };
-        const table = tableMap[item.type];
+        const table = ARCHIVE_TABLE_MAP[item.type];
         if (table) {
           const { error } = await supabase.from(table as any).delete().eq('id', item.id);
           if (!error) successCount++;
