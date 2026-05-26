@@ -58,12 +58,18 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
     try {
       const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
       const baseUrl = import.meta.env.VITE_SUPABASE_URL || `https://${projectId}.supabase.co`;
+      if (!baseUrl) {
+        console.warn('[JourneyView] VITE_SUPABASE_URL is missing — this build cannot reach the share-link backend.');
+        setError('This page is misconfigured (missing backend URL). Please republish the app.');
+        setLoading(false);
+        return;
+      }
       const resolvedType = shareType || 'journey';
       const res = await fetch(
         `${baseUrl}/functions/v1/get-shared-report?token=${encodeURIComponent(shareToken)}&type=${resolvedType}`,
       );
       if (!res.ok) {
-        setError('Unable to load this share link. Please try again.');
+        setError(`Unable to load this share link (status ${res.status}). Please try again.`);
         setLoading(false);
         return;
       }
