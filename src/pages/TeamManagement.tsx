@@ -22,6 +22,8 @@ import SnaponLogo from '@/components/SnaponLogo';
 import ThemeToggle from '@/components/ThemeToggle';
 import CreateUserDialog, { ROLE_GROUPS, ROLE_COLORS } from '@/components/CreateUserDialog';
 import PermissionMatrixDialog from '@/components/PermissionMatrixDialog';
+import UserAssetPolicyDialog from '@/components/admin/UserAssetPolicyDialog';
+import { Lock } from 'lucide-react';
 import type { AppRole } from '@/hooks/useRole';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
