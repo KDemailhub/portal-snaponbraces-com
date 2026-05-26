@@ -83,6 +83,8 @@ import { logAction } from '@/lib/audit';
 import IPRQuadrantDiagram from '@/components/clinical/IPRQuadrantDiagram';
 import ToothMovementChart from '@/components/ToothMovementChart';
 import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
+import { useAssetPolicy } from '@/hooks/useAssetPolicy';
+import { resolveAssetAccess } from '@/lib/asset-access';
 import { IPRData, ToothMovementData } from '@/lib/csv-parser';
 import { AssigneeOption, formatAssigneeLabel, loadAssignableProfiles } from '@/lib/assignee-options';
 import { recordRecentView } from '@/hooks/useRecentlyViewed';
@@ -203,6 +205,7 @@ interface AssetRow {
   is_downloadable: boolean;
   created_at: string;
   display_id?: string;
+  uploaded_by?: string | null;
 }
 
 interface AuditRow {
@@ -272,6 +275,16 @@ export default function PatientDetail() {
   // Assets from assets table
   const [assets, setAssets] = useState<AssetRow[]>([]);
   const [assetPreviewFile, setAssetPreviewFile] = useState<PreviewFile | null>(null);
+  const [assetPreviewAccess, setAssetPreviewAccess] = useState<{ allowDownload: boolean; mustWatermark: boolean }>({ allowDownload: false, mustWatermark: true });
+  const { policy: assetPolicy } = useAssetPolicy();
+  const openAssetPreview = (asset: AssetRow) => {
+    const access = resolveAssetAccess({ uploaded_by: asset.uploaded_by }, user?.id, assetPolicy, isAdmin);
+    setAssetPreviewAccess({
+      allowDownload: access.canDownload && (asset.is_downloadable ?? true),
+      mustWatermark: access.mustWatermark,
+    });
+    setAssetPreviewFile({ name: asset.original_name || asset.category, url: asset.file_url, type: asset.file_type, size: 0 });
+  };
   
   // Tasks
   const [tasks, setTasks] = useState<{ id: string; title: string; description: string; assigned_to: string | null; due_date: string | null; status: string; created_at: string; created_by: string }[]>([]);
@@ -1455,7 +1468,7 @@ export default function PatientDetail() {
               <Card key={asset.id} className="p-3 space-y-2">
                     {asset.file_type.startsWith('image') ?
                 <SignedImage src={asset.file_url} alt={asset.original_name || ''} className="w-full rounded-lg object-cover h-40 cursor-pointer hover:opacity-80 transition-opacity"
-                onClick={() => setAssetPreviewFile({ name: asset.original_name || asset.category, url: asset.file_url, type: asset.file_type, size: 0 })} /> :
+                onClick={() => openAssetPreview(asset)} /> :
                 asset.file_type.startsWith('video') ?
                 <SignedVideo src={asset.file_url} controls className="w-full rounded-lg h-40 object-cover" /> :
                 asset.file_type === 'application/pdf' ?
@@ -1945,7 +1958,9 @@ export default function PatientDetail() {
       <FilePreviewModal
         file={assetPreviewFile}
         isOpen={!!assetPreviewFile}
-        onClose={() => setAssetPreviewFile(null)} />
+        onClose={() => setAssetPreviewFile(null)}
+        allowDownload={assetPreviewAccess.allowDownload}
+        forceWatermarkDownload={assetPreviewAccess.mustWatermark} />
       {sendToProductionPlan && patient && user && (
         <SendToProductionDialog
           open={!!sendToProductionPlan}
