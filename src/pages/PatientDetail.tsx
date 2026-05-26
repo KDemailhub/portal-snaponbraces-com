@@ -218,7 +218,10 @@ export default function PatientDetail() {
   const { id } = useParams();
   const isNew = id === 'new';
   const { user } = useAuth();
-  const { isAdmin, isPatient, isReceptionist, isDoctor, isCoordinator, isAccounts, isDesigner, loading: roleLoading } = useRole();
+  const { isAdmin, isPatient, isReceptionist, isDoctor, isCoordinator, isAccounts, isDesigner, isUser, isClinic, isLab, loading: roleLoading } = useRole();
+  // Treat external client roles (user / clinic / lab) as read-only stakeholders that still
+  // need visibility into the case workbench, clinical content, assets and billing.
+  const isExternalClient = isUser || isClinic || isLab;
   const { filterEntities: scopeFilterEntities } = useUserScope();
   const navigate = useNavigate();
 
@@ -913,27 +916,27 @@ export default function PatientDetail() {
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <div className="overflow-x-auto mb-6 sticky top-14 z-[9] bg-background pb-2 pt-2 -mt-2" style={{ scrollSnapType: 'x mandatory' }}>
             <TabsList className="inline-flex w-auto min-w-full md:w-auto">
-              {(isAdmin || isCoordinator) && (
+              {(isAdmin || isCoordinator || isExternalClient) && (
                 <TabsTrigger value="workbench" aria-label="Workbench" title="Workbench" className="gap-1.5 text-xs sm:text-sm scroll-snap-align-start">
                   <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Workbench</span>
                 </TabsTrigger>
               )}
-              {(isAdmin || isDoctor || isCoordinator || isPatient) && (
+              {(isAdmin || isDoctor || isCoordinator || isPatient || isExternalClient) && (
                 <TabsTrigger value="procedures" aria-label="Clinical" title="Clinical" className="gap-1.5 text-xs sm:text-sm">
                   <Syringe className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Clinical</span>
                 </TabsTrigger>
               )}
-              {(isAdmin || isDoctor || isCoordinator || isDesigner) && (
+              {(isAdmin || isDoctor || isCoordinator || isDesigner || isExternalClient || isPatient) && (
                 <TabsTrigger value="assets" aria-label="Assets" title="Assets" className="gap-1.5 text-xs sm:text-sm">
                   <ImageIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Assets</span>
                 </TabsTrigger>
               )}
-              {(isAdmin || isDoctor || isReceptionist || isCoordinator || isAccounts || isPatient) && (
+              {(isAdmin || isDoctor || isReceptionist || isCoordinator || isAccounts || isPatient || isExternalClient) && (
                 <TabsTrigger value="billing" aria-label="Billing" title="Billing" className="gap-1.5 text-xs sm:text-sm">
                   <CreditCard className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Billing</span>
                 </TabsTrigger>
               )}
-              {(isAdmin || isDoctor || isCoordinator || isPatient) && (
+              {(isAdmin || isDoctor || isCoordinator || isPatient || isExternalClient) && (
                 <TabsTrigger value="aligners" aria-label="Aligners" title="Aligners" className="gap-1.5 text-xs sm:text-sm">
                   <Activity className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Aligners</span>
                 </TabsTrigger>
@@ -950,37 +953,37 @@ export default function PatientDetail() {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-48">
-                  {(isAdmin || isDoctor) && (
+                  {(isAdmin || isDoctor || isExternalClient) && (
                     <DropdownMenuItem onSelect={() => setActiveTab('medical')}>
                       <HeartPulse className="w-4 h-4 mr-2" /> Medical
                     </DropdownMenuItem>
                   )}
-                  {(isAdmin || isDoctor) && (
+                  {(isAdmin || isDoctor || isExternalClient) && (
                     <DropdownMenuItem onSelect={() => setActiveTab('dental')}>
                       <Stethoscope className="w-4 h-4 mr-2" /> Dental
                     </DropdownMenuItem>
                   )}
-                  {(isAdmin || isCoordinator) && (
+                  {(isAdmin || isCoordinator || isExternalClient) && (
                     <DropdownMenuItem onSelect={() => setActiveTab('communication')}>
                       <MessageSquare className="w-4 h-4 mr-2" /> Chat
                     </DropdownMenuItem>
                   )}
-                  {(isAdmin || isDoctor || isCoordinator) && (
+                  {(isAdmin || isDoctor || isCoordinator || isExternalClient) && (
                     <DropdownMenuItem onSelect={() => setActiveTab('tasks')}>
                       <Briefcase className="w-4 h-4 mr-2" /> Tasks
                     </DropdownMenuItem>
                   )}
-                  {(isAdmin || isCoordinator) && (
+                  {(isAdmin || isCoordinator || isExternalClient) && (
                     <DropdownMenuItem onSelect={() => setActiveTab('production')}>
                       <Factory className="w-4 h-4 mr-2" /> Production
                     </DropdownMenuItem>
                   )}
-                  {(isAdmin || isDoctor || isCoordinator) && (
+                  {(isAdmin || isDoctor || isCoordinator || isExternalClient) && (
                     <DropdownMenuItem onSelect={() => setActiveTab('lifecycle')}>
                       <Activity className="w-4 h-4 mr-2" /> Lifecycle
                     </DropdownMenuItem>
                   )}
-                  {isDoctor && (
+                  {(isDoctor || isAdmin) && (
                     <DropdownMenuItem onSelect={() => setActiveTab('appointments')}>
                       <CalendarDays className="w-4 h-4 mr-2" /> Appointments
                     </DropdownMenuItem>
