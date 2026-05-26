@@ -953,37 +953,37 @@ export default function PatientDetail() {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-48">
-                  {(isAdmin || isDoctor) && (
+                  {(isAdmin || isDoctor || isExternalClient) && (
                     <DropdownMenuItem onSelect={() => setActiveTab('medical')}>
                       <HeartPulse className="w-4 h-4 mr-2" /> Medical
                     </DropdownMenuItem>
                   )}
-                  {(isAdmin || isDoctor) && (
+                  {(isAdmin || isDoctor || isExternalClient) && (
                     <DropdownMenuItem onSelect={() => setActiveTab('dental')}>
                       <Stethoscope className="w-4 h-4 mr-2" /> Dental
                     </DropdownMenuItem>
                   )}
-                  {(isAdmin || isCoordinator) && (
+                  {(isAdmin || isCoordinator || isExternalClient) && (
                     <DropdownMenuItem onSelect={() => setActiveTab('communication')}>
                       <MessageSquare className="w-4 h-4 mr-2" /> Chat
                     </DropdownMenuItem>
                   )}
-                  {(isAdmin || isDoctor || isCoordinator) && (
+                  {(isAdmin || isDoctor || isCoordinator || isExternalClient) && (
                     <DropdownMenuItem onSelect={() => setActiveTab('tasks')}>
                       <Briefcase className="w-4 h-4 mr-2" /> Tasks
                     </DropdownMenuItem>
                   )}
-                  {(isAdmin || isCoordinator) && (
+                  {(isAdmin || isCoordinator || isExternalClient) && (
                     <DropdownMenuItem onSelect={() => setActiveTab('production')}>
                       <Factory className="w-4 h-4 mr-2" /> Production
                     </DropdownMenuItem>
                   )}
-                  {(isAdmin || isDoctor || isCoordinator) && (
+                  {(isAdmin || isDoctor || isCoordinator || isExternalClient) && (
                     <DropdownMenuItem onSelect={() => setActiveTab('lifecycle')}>
                       <Activity className="w-4 h-4 mr-2" /> Lifecycle
                     </DropdownMenuItem>
                   )}
-                  {isDoctor && (
+                  {(isDoctor || isAdmin) && (
                     <DropdownMenuItem onSelect={() => setActiveTab('appointments')}>
                       <CalendarDays className="w-4 h-4 mr-2" /> Appointments
                     </DropdownMenuItem>
