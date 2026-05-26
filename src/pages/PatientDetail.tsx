@@ -35,8 +35,8 @@ import {
   insertAppointment,
   updateAppointmentStatus,
 } from '@/services/patients';
-import { SignedImage } from '@/components/SignedImage';
-import { SignedVideo } from '@/components/SignedVideo';
+import { SignedImage, SignedLink } from '@/components/SignedImage';
+import { SignedVideo, SignedAudio } from '@/components/SignedVideo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -1291,7 +1291,7 @@ export default function PatientDetail() {
                             }
                                   {vidSecs.map((sec) => <Card key={sec.id} className="p-4 space-y-2"><h4 className="text-sm font-semibold">{sec.caption || 'Video'}</h4>{sec.file_url && <SignedVideo src={sec.file_url} controls className="w-full rounded-lg" />}</Card>)}
                                   {audSecs.map((sec) =>
-                            <Card key={sec.id} className="p-4 space-y-2"><h4 className="text-sm font-semibold">{sec.caption || 'Audio'}</h4>{sec.file_url && <audio src={sec.file_url} controls className="w-full" />}
+                                   <Card key={sec.id} className="p-4 space-y-2"><h4 className="text-sm font-semibold">{sec.caption || 'Audio'}</h4>{sec.file_url && <SignedAudio src={sec.file_url} />}
                                       {sec.data_json?.transcription && <div className="p-2 bg-muted/50 rounded text-sm">{sec.data_json.transcription}</div>}
                                     </Card>
                             )}
@@ -1342,7 +1342,7 @@ export default function PatientDetail() {
                                             <span className="text-xs text-muted-foreground truncate">{sec.caption || sec.section_type}</span>
                                             {sec.file_url &&
                                   <Button variant="ghost" size="icon" className="h-6 w-6" asChild>
-                                                <a href={sec.file_url} target="_blank" rel="noopener noreferrer"><ExternalLink className="w-3 h-3" /></a>
+                                                <SignedLink href={sec.file_url} target="_blank" rel="noopener noreferrer"><ExternalLink className="w-3 h-3" /></SignedLink>
                                               </Button>
                                   }
                                           </div>
@@ -1450,7 +1450,11 @@ export default function PatientDetail() {
                 asset.file_type.startsWith('video') ?
                 <SignedVideo src={asset.file_url} controls className="w-full rounded-lg h-40 object-cover" /> :
                 asset.file_type === 'application/pdf' ?
-                <iframe src={asset.file_url} className="w-full rounded-lg h-40" title={asset.original_name || 'PDF'} /> :
+                <SignedLink href={asset.file_url} target="_blank" rel="noopener noreferrer"
+                  className="h-40 rounded-lg bg-muted/50 flex items-center justify-center hover:bg-muted transition">
+                  <FileText className="w-8 h-8 text-muted-foreground" />
+                  <span className="ml-2 text-xs text-muted-foreground">Open PDF</span>
+                </SignedLink> :
 
                 <div className="h-40 rounded-lg bg-muted/50 flex items-center justify-center">
                         <FileText className="w-8 h-8 text-muted-foreground" />
@@ -1469,7 +1473,7 @@ export default function PatientDetail() {
                       <div className="flex items-center justify-between">
                         {(isAdmin || asset.is_downloadable) &&
                     <Button variant="ghost" size="icon" className="h-6 w-6" asChild>
-                            <a href={asset.file_url} target="_blank" rel="noopener noreferrer" download><Download className="w-3 h-3" /></a>
+                            <SignedLink href={asset.file_url} target="_blank" rel="noopener noreferrer" download><Download className="w-3 h-3" /></SignedLink>
                           </Button>
                     }
                         {isAdmin &&

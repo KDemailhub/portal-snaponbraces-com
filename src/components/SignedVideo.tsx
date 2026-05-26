@@ -16,3 +16,13 @@ export function SignedVideo({ src, className, ...rest }: Props) {
   if (!resolved) return <div className={cn('bg-muted rounded-lg', className)} aria-label="loading" />;
   return <video src={resolved} className={className} {...rest} />;
 }
+
+interface AudioProps extends Omit<React.AudioHTMLAttributes<HTMLAudioElement>, 'src'> {
+  src: string | null | undefined;
+}
+
+export function SignedAudio({ src, className, controls = true, ...rest }: AudioProps) {
+  const resolved = useAssetUrl(src);
+  if (!resolved) return <div className={cn('h-10 bg-muted rounded-lg', className)} aria-label="loading" />;
+  return <audio src={resolved} controls={controls} className={cn('w-full', className)} {...rest} />;
+}

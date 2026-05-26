@@ -17,7 +17,7 @@ import { useNotifications } from '@/hooks/useNotifications';
 import { toast } from 'sonner';
 import { format, differenceInMinutes, addDays } from 'date-fns';
 import { sendNotification } from '@/lib/notifications';
-import { SignedImage } from '@/components/SignedImage';
+import { SignedImage, SignedLink } from '@/components/SignedImage';
 import PatientJourneyTimeline from '@/components/portal/PatientJourneyTimeline';
 import NextStepsCard from '@/components/portal/NextStepsCard';
 import PortalNotificationsFlyout from '@/components/portal/PortalNotificationsFlyout';
@@ -698,13 +698,13 @@ export default function PatientPortal() {
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
               {progressAssets.map(a => (
-                <a key={a.id} href={a.file_url} target="_blank" rel="noreferrer" className="block group">
+                <SignedLink key={a.id} href={a.file_url} target="_blank" rel="noreferrer" className="block group">
                   <div className="aspect-square rounded-md overflow-hidden bg-muted">
                     <SignedImage src={a.file_url} alt={a.original_name || 'Progress'} loading="lazy"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
                   </div>
                   <p className="text-[10px] text-muted-foreground mt-1 truncate">{format(new Date(a.created_at), 'dd/MM/yyyy HH:mm')}</p>
-                </a>
+                </SignedLink>
               ))}
             </div>
           )}
