@@ -305,15 +305,24 @@ export default function ReportView() {
 
         {audioSections.length > 0 && (
           <div id="audio" className="scroll-mt-20 space-y-6 print:hidden">
-            {audioSections.map((section, idx) => (
-              <Card key={idx}>
-                <CardHeader><CardTitle className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-primary" />{section.caption || `Audio Notes ${audioSections.length > 1 ? `(${idx + 1})` : ''}`}</CardTitle></CardHeader>
-                <CardContent className="space-y-3">
-                  {section.file_url && <audio src={section.file_url} controls controlsList="nodownload" className="w-full">Your browser does not support audio playback.</audio>}
-                  {section.data_json?.transcription && <div className="p-3 bg-muted/50 rounded-lg text-sm">{section.data_json.transcription}</div>}
-                </CardContent>
-              </Card>
-            ))}
+            {audioSections.map((section, idx) => {
+              const transcript: string | undefined = section.data_json?.transcription;
+              // Legacy data wrote the full transcript into caption — collapse to
+               // a generic label so we never render the transcript twice.
+              const captionLooksLikeTranscript = !!transcript && !!section.caption && section.caption.trim() === transcript.trim();
+              const title = (!section.caption || captionLooksLikeTranscript)
+                ? `Audio Notes ${audioSections.length > 1 ? `(${idx + 1})` : ''}`
+                : section.caption;
+              return (
+                <Card key={idx}>
+                  <CardHeader><CardTitle className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-primary" />{title}</CardTitle></CardHeader>
+                  <CardContent className="space-y-3">
+                    {section.file_url && <audio src={section.file_url} controls controlsList="nodownload" className="w-full">Your browser does not support audio playback.</audio>}
+                    {transcript && <div className="p-3 bg-muted/50 rounded-lg text-sm whitespace-pre-wrap">{transcript}</div>}
+                  </CardContent>
+                </Card>
+              );
+            })}
           </div>
         )}
 
