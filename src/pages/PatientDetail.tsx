@@ -218,7 +218,7 @@ export default function PatientDetail() {
   const { id } = useParams();
   const isNew = id === 'new';
   const { user } = useAuth();
-  const { isAdmin, isPatient, isReceptionist, isDoctor, isCoordinator, isAccounts, isDesigner, isUser, isClinic, isLab, loading: roleLoading } = useRole();
+  const { isAdmin, isPatient, isReceptionist, isDoctor, isCoordinator, isAccounts, isDesigner, isProduction, isDispatch, isUser, isClinic, isLab, loading: roleLoading } = useRole();
   // Treat external client roles (user / clinic / lab) as read-only stakeholders that still
   // need visibility into the case workbench, clinical content, assets and billing.
   const isExternalClient = isUser || isClinic || isLab;
@@ -921,7 +921,7 @@ export default function PatientDetail() {
                   <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Workbench</span>
                 </TabsTrigger>
               )}
-              {(isAdmin || isDoctor || isCoordinator || isPatient || isExternalClient) && (
+              {(isAdmin || isDoctor || isCoordinator || isPatient) && (
                 <TabsTrigger value="procedures" aria-label="Clinical" title="Clinical" className="gap-1.5 text-xs sm:text-sm">
                   <Syringe className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> <span className="hidden min-[420px]:inline">Clinical</span>
                 </TabsTrigger>
@@ -953,12 +953,12 @@ export default function PatientDetail() {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-48">
-                  {(isAdmin || isDoctor || isExternalClient) && (
+                  {(isAdmin || isDoctor) && (
                     <DropdownMenuItem onSelect={() => setActiveTab('medical')}>
                       <HeartPulse className="w-4 h-4 mr-2" /> Medical
                     </DropdownMenuItem>
                   )}
-                  {(isAdmin || isDoctor || isExternalClient) && (
+                  {(isAdmin || isDoctor) && (
                     <DropdownMenuItem onSelect={() => setActiveTab('dental')}>
                       <Stethoscope className="w-4 h-4 mr-2" /> Dental
                     </DropdownMenuItem>
@@ -973,7 +973,7 @@ export default function PatientDetail() {
                       <Briefcase className="w-4 h-4 mr-2" /> Tasks
                     </DropdownMenuItem>
                   )}
-                  {(isAdmin || isCoordinator || isExternalClient) && (
+                  {(isAdmin || isCoordinator || isProduction || isDesigner || isDispatch) && (
                     <DropdownMenuItem onSelect={() => setActiveTab('production')}>
                       <Factory className="w-4 h-4 mr-2" /> Production
                     </DropdownMenuItem>

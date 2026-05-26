@@ -1,58 +1,87 @@
-
 ## Goal
 
-Close out the production-readiness gaps you flagged: public share links (plan / phase / journey / patient-portal / booking / companion) must load on `portal.snaponbraces.in`; logged-in non-admin users (user / doctor / clinic / patient) must see plan attachments (images, video, audio, files); the "More" dropdown must overlay correctly; and we must confirm RBAC wiring across all 13 roles with no dead nav items, no orphan routes, and no asset access regressions. Email config stays deferred per your note.
+You're reporting four concrete symptoms that all point at the same underlying issue: **role gating is split across three layers (route guards in `App.tsx`, sidebar visibility in `Sidebar.tsx`, and the `MATRIX` in `role-modules.ts`) and they disagree.** Lab users get routes the matrix says they shouldn't have, assets refuse to render because the URL path is wrong, and admin-only toggles (Command Center flag) have no UI.
 
-## Investigation already done
+This plan fixes the symptoms and re-aligns the three layers so future role/permission work touches **one source of truth**.
 
-- Edge fn `get-shared-report?token=…&type=journey` returns `ok:true` with full payload for the screenshotted Chris Magala link — so the **DB + edge fn are healthy**. The "not currently shared" page therefore means the **published build at `portal.snaponbraces.in` is stale** (built before the recent journey share + UnpublishedNotice copy fixes) OR `VITE_SUPABASE_URL` / `VITE_PUBLIC_SHARE_BASE_URL` is missing in that build.
-- `DropdownMenuContent` is `z-50` but is not wrapped in a `Portal`, so it can be clipped by ancestor `overflow-x-auto` on the sticky tab strip (`z-[9]`). That matches your "popup behind tab" symptom.
-- Plan asset rendering for users uses the same `plan_sections` rows as admin, but `case-files` storage is private — signed URLs are only minted in a few code paths (edge fn for public shares, `useAssetUrl` for admin views). For in-app non-admin viewers we currently render `sec.file_url` raw — which is a `case-files` private path that 403s for anyone without an admin grant.
+## Scope (this pass)
 
-## Plan
+### 1. Lock down Lab / Clinic / User / Doctor route access
 
-### 1. Public share links — make the published portal trustworthy
+Audit every `<ProtectedRoute allowedRoles=[…]>` in `src/App.tsx` against `MATRIX` in `src/lib/role-modules.ts`. Currently many routes list `'lab','clinic','user'` for screens those roles aren't supposed to see (production board, dispatch, kanban, expenses, analytics, CRM, audit, tools admin, etc.).
 
-- Add a one-line build-time guard in `src/lib/share-utils.ts` that logs (and surfaces in `UnpublishedNotice` debug attr) when `VITE_PUBLIC_SHARE_BASE_URL` or `VITE_SUPABASE_URL` are missing, so a stale build is obvious.
-- In `JourneyView` / `ReportView`, distinguish three states instead of one:
-  - network/CORS failure → "Connection problem, retry"
-  - `ok:true` but empty (no phases/plans) → "Nothing has been published in this journey yet"
-  - `revoked` / `expired` / not-found → existing `UnpublishedNotice`
-- Bump `process-email-queue`-style noop redeploy of `get-shared-report` to ensure the live edge fn matches the repo (already verified; this step is just `deploy_edge_functions` to be safe).
-- Republish the app so `portal.snaponbraces.in` picks up Pass 3 + journey route. After republish, re-test the exact URL in the screenshot.
+Approach: **make `MATRIX` the single source of truth**. Replace ad-hoc `allowedRoles` arrays with a helper:
 
-### 2. Plan attachments visible to user / doctor / clinic / patient
+```ts
+<ProtectedRoute module="production">…</ProtectedRoute>
+```
 
-- Add `resolveSectionMediaUrls` helper to `src/services/treatment-plans.ts` that mirrors the edge fn's logic: prefers `data_json.storage_path` → mints a signed URL via `supabase.storage.from('case-files').createSignedUrl(path, 21600)`; falls back to legacy `file_url`.
-- Update `PlanEditor.tsx`, `PatientPortal.tsx`, and `PlanCard.tsx` (anywhere plan_sections of type `image`/`video`/`audio`/`file` are rendered in-app) to call that helper instead of using `sec.file_url` directly.
-- Verify `case-files` storage RLS allows authenticated reads via the `can_access_patient(patient_id)` helper, so users with a clinic/doctor/patient link to the patient can mint signed URLs without round-tripping through the edge fn. If the policy is missing, add it in a migration.
-- Confirm `useAssetUrl` is used by `assets` tab — fix any spot still rendering raw paths.
+`ProtectedRoute` internally calls `canSee(role, module)`. Routes that need a finer permission still use `requirePermission`. This eliminates the drift that lets Lab into `/production`.
 
-### 3. "More" dropdown z-index / overlap fix
+Lab will be restricted to: dashboard, submitted-cases, messages, notifications, assets (read-only). All other top-level routes will redirect to `/`.
 
-- Wrap `DropdownMenuContent` and `PopoverContent` in `DropdownMenuPrimitive.Portal` / `PopoverPrimitive.Portal` in `src/components/ui/dropdown-menu.tsx` and `src/components/ui/popover.tsx` if not already.
-- Keep `z-50` on the content; the portal escapes the sticky tab strip's stacking context, so it will always render above tabs and pulse cards.
+### 2. Fix workbench media + assets not loading
 
-### 4. RBAC sweep across all 13 roles
+Two distinct bugs:
 
-- Run both lint scripts (`scripts/lint-project-surfaces.mjs`, `scripts/lint-notification-coverage.mjs`).
-- Add a new `scripts/lint-rbac-nav.mjs` that, for each role in the matrix, walks `NAV_CATALOGUE`, calls `has_permission` via SQL for each entry's required module/action, and flags any nav item that resolves to a route the role cannot open (or routes the role can open but that have no nav item). Output a CSV under `docs/rbac-coverage.csv` and append a section in `docs/production-readiness-report.md`.
-- Manually walk the 5 highest-risk roles (`user`, `doctor`, `clinic`, `patient`, `coordinator`) through: dashboard → projects list → patient detail → plan view (with attachments) → share link → inbox → notifications. Record any 403 / blank tab / hidden asset in the report and fix.
+- **Plan media in workbench**: `PatientDetail.tsx` renders plan attachments. Previous pass moved most paths to `<SignedLink>` / `<SignedImage>` but plan-card thumbnails and the asset gallery still call `file_url` directly. Audit `PatientDetail.tsx`, `PlanEditor.tsx`, `GlobalAssets.tsx` and route every `file_url`/`url`/`thumbnail_url` originating from `case-files` bucket through `useAssetUrl`.
+- **RLS on storage**: confirm `can_access_storage_path` covers Lab role read paths for assets they're scoped to (via `user_assignments`). If Lab is the owner role and the asset's patient is in their company/clinic scope, allow signed-URL read.
 
-### 5. Verify & document
+Asset detail "More" popup rendering behind the tab is a `z-index` issue in `AssetDetailDrawer` — set the dialog/popover to `z-50` (above the tab strip which is `z-40`).
 
-- Re-run `lint-project-surfaces` + `lint-notification-coverage` + new `lint-rbac-nav`. All must be green.
-- Test the original journey URL after publish: expect Chris Magala's plan + IPR + Movement + images.
-- Append a Pass 4 closure section to `docs/production-readiness-report.md` covering: share link verification table (7 surfaces × pass/fail), asset visibility matrix (4 roles × 4 media types), dropdown fix, RBAC lint output, deferred items (email custom domain only).
+### 3. "Production / 1 job" in workbench redirects to dashboard
 
-## Technical notes
+Root cause: the workbench tab's "Production jobs" chip links to `/production/jobs/:id`. Lab hits the route, `ProtectedRoute` rejects them, redirects to `/`. After fix #1, the link itself will be hidden for Lab (chip only renders when `canSee(role,'production')`).
 
-- No DB schema changes expected beyond an optional storage policy for `case-files` reads via `can_access_patient`.
-- All UI changes are in presentation layer (`*.tsx` pages + `ui/dropdown-menu.tsx`, `ui/popover.tsx`).
-- Edge functions: only redeploy `get-shared-report` (no code change needed unless the empty-journey distinction in step 1 needs server help — confirmed it doesn't).
-- Republishing the app is the single hard prerequisite for fix #1 to be visible to end users.
+For non-Lab roles where the click currently still fails, change the link to the relational job-detail drawer instead of a full-page route, so it opens in-context on the workbench.
 
-## Out of scope
+### 4. Command Center toggle
 
-- Email custom-domain config for `info.inkd.snaponbraces.com` (you'll do this in a separate workspace).
-- Net-new features. This pass is hardening only.
+`CommandCenter.tsx` checks `isEnabled('command_center')` but there's no admin UI to flip the flag. Add a "Feature flags" card in `src/pages/Settings.tsx` (admin-only) listing rows from `app_feature_flags` with a `Switch` per flag, writing back via an admin-guarded update. Also surface it on `AdminPermissionsMatrix` so admins find it where they expect.
+
+### 5. Cross-cutting wiring sweep
+
+For each module the user listed — presets, billing/financials, case project tabs, asset management (visibility/watermark/downloadable), companion link, aligner — verify:
+
+- Sidebar entry uses `canSee(role, module)`.
+- Route in `App.tsx` uses the matching module guard.
+- In-page action buttons (download, share, watermark toggle) wrapped in `<Can module=… action=…>`.
+- DB RLS already allows the role; if not, flag as out-of-scope (RLS is touched only where a UI gate exposes data the user can't actually read).
+
+Output an updated `docs/role-journeys.md` table listing every role × module × access level so this never drifts again.
+
+## Out of scope (intentionally)
+
+- Email infra (you said you'll reconfigure on the other workspace).
+- New features. This is hardening only.
+- Re-architecting the RBAC table — current `permissions` / `role_permissions` / `user_permission_overrides` design stays; we just *use* it consistently in the UI layer.
+
+## Technical changes
+
+| File | Change |
+|---|---|
+| `src/components/ProtectedRoute.tsx` | Add `module?: ModuleKey` prop; gate via `canSee(role, module)` |
+| `src/App.tsx` | Replace ~40 `allowedRoles=[…]` with `module="…"` |
+| `src/lib/role-modules.ts` | Trim `lab`/`clinic`/`user`/`doctor` matrices to the intended set; add any missing module keys |
+| `src/components/Sidebar.tsx` | Replace inline `isAdmin || isFoo` literals with `canSee(role, module)` |
+| `src/pages/PatientDetail.tsx` + `PlanEditor.tsx` + `GlobalAssets.tsx` | Route remaining raw `file_url` reads through `useAssetUrl`/`SignedLink`/`SignedImage`/`SignedAudio`/`SignedVideo` |
+| `src/components/AssetDetailDrawer.tsx` (or equivalent popover) | Bump `z-index` above the tab bar |
+| `src/pages/Settings.tsx` | Add admin "Feature flags" card; insert/update rows in `app_feature_flags` |
+| `docs/role-journeys.md` | Updated role×module access matrix |
+
+## Verification
+
+After implementation, for each role (admin, doctor, coordinator, receptionist, customer_agent, sales, production, designer, dispatch, accounts, lab, clinic, user, patient) confirm:
+
+1. Sidebar renders only the matrix-allowed modules.
+2. Typing a denied route in the URL redirects to `/`.
+3. Workbench shows plan media, audio, PDFs, gallery thumbnails via signed URLs.
+4. Asset "More" menu opens in front of the tab strip.
+5. Admin can toggle Command Center on/off in Settings, and `/command` reflects it within the cache window.
+
+## Question before I start
+
+The list is long but mechanical. Two confirmations:
+
+- **Lab role read-access to assets**: should Lab see *all* assets across their assigned clinics/companies, or only assets attached to patients they're explicitly assigned? (Current code says company-scoped.)
+- **Doctor role on production**: keep doctors fully out of `/production` and `/dispatch` (current `MATRIX`), or allow read-only view of their own patients' jobs? Either is defensible — confirm so I gate it correctly.
