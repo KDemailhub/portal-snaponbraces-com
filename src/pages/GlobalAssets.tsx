@@ -144,19 +144,45 @@ export default function GlobalAssets() {
     });
   };
 
-  useEffect(() => {
-    if (!scopeLoading) fetchAssets();
-  }, [scopeLoading]);
+  // Cached, parallelized fetch via react-query — instant on revisit.
+  const { data: cached, isLoading } = useQuery({
+    queryKey: ['global-assets', user?.id || 'anon', isAdmin],
+    enabled: !scopeLoading,
+    staleTime: 60_000,
+    gcTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+    queryFn: fetchAssets,
+  });
+  const loading = isLoading || scopeLoading;
 
-  const fetchAssets = async () => {
+  useEffect(() => {
+    if (cached) {
+      setAssets(cached.rows);
+      setAllTags(cached.tags);
+    }
+  }, [cached]);
+
+  async function fetchAssets(): Promise<{ rows: AssetRow[]; tags: string[] }> {
     const allAssets: AssetRow[] = [];
 
-    // 1. Fetch from assets table
-    const { data: assetData } = await supabase
-      .from('assets')
-      .select('*')
-      .eq('is_deleted', false)
-      .order('created_at', { ascending: false });
+    // Kick off the three top-level sources in parallel + cap rows.
+    const [assetRes, sectionRes, caseRes] = await Promise.all([
+      supabase.from('assets').select('*').eq('is_deleted', false)
+        .order('created_at', { ascending: false }).limit(500),
+      supabase.from('plan_sections')
+        .select('id, section_type, file_url, created_at, plan_id, data_json')
+        .not('file_url', 'is', null)
+        .order('created_at', { ascending: false })
+        .limit(300),
+      supabase.from('case_requests')
+        .select('id, patient_name, request_type, attachments, created_at')
+        .eq('is_deleted', false)
+        .order('created_at', { ascending: false })
+        .limit(300),
+    ]);
+    const assetData = assetRes.data;
+    const sections = sectionRes.data;
+    const caseReqs = caseRes.data;
 
     if (assetData) {
       const caseIds = [...new Set(assetData.map(a => a.case_id).filter(Boolean))];
