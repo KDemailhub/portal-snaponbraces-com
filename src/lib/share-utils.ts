@@ -8,7 +8,7 @@
 
 const ENV_BASE = (typeof import.meta !== 'undefined' && (import.meta as any).env?.VITE_PUBLIC_SHARE_BASE_URL) as string | undefined;
 
-export const SHARE_BASE_URL = (ENV_BASE && ENV_BASE.trim()) || 'https://portal.snaponbraces.in';
+export const SHARE_BASE_URL = (ENV_BASE && ENV_BASE.trim()) || 'https://inkd.snaponbraces.com';
 
 /**
  * Returns the public-facing base URL for any link given to a patient or
