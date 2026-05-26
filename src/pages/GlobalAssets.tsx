@@ -486,7 +486,7 @@ export default function GlobalAssets() {
           </Card>
         ) : viewMode === 'grid' ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {filtered.map(asset => (
+            {visible.map(asset => (
               <Card key={asset.id} className={`overflow-hidden group hover:shadow-md transition-shadow ${selectedIds.has(asset.id) ? 'ring-2 ring-primary' : ''}`}>
                 <div
                   className="h-40 bg-muted/30 flex items-center justify-center cursor-pointer relative"
@@ -576,7 +576,7 @@ export default function GlobalAssets() {
           </div>
         ) : (
           <div className="space-y-2">
-            {filtered.map(asset => (
+            {visible.map(asset => (
               <Card key={asset.id} className={`hover:shadow-md transition-shadow ${selectedIds.has(asset.id) ? 'ring-2 ring-primary' : ''}`}>
                 <CardContent className="p-3 flex items-center gap-3">
                   {isAdmin && isDeletable(asset.id) && (
