@@ -23,6 +23,7 @@ import { toast } from 'sonner';
 import { logAction } from '@/lib/audit';
 import UserMultiPicker, { useRoleCounts } from '@/components/UserMultiPicker';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import ToolCategoryAccessCard from '@/components/admin/ToolCategoryAccessCard';
 
 const ROLE_OPTIONS = ['admin','doctor','coordinator','receptionist','customer_agent','sales','production','designer','dispatch','accounts','lab','clinic','user','patient'];
 const MAX_TOTAL = 20 * 1024 * 1024; // 20 MB
@@ -116,6 +117,8 @@ export default function ToolsLibrary() {
         description="Documents, images & sandboxed mini-apps you assign to specific roles or users."
         actions={<Button onClick={openCreate}><Plus className="w-4 h-4 mr-1" />Add Tool</Button>}
       />
+
+      <ToolCategoryAccessCard />
 
       {isLoading ? (
         <div className="text-sm text-muted-foreground">Loading…</div>
