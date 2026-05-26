@@ -308,22 +308,22 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
             )}
 
 
-            {isPdf && (
+            {!signing && !signError && isPdf && (
               <iframe src={displayUrl} className="w-full h-[70vh] border-0 rounded-lg" title={file.name} />
             )}
 
-            {isVideo && (
+            {!signing && !signError && isVideo && (
               <video controls src={displayUrl} className="w-full max-h-[60vh] rounded-lg" />
             )}
 
-            {isAudio && (
+            {!signing && !signError && isAudio && (
               <div className="flex flex-col items-center gap-4">
                 <Music className="h-16 w-16 text-muted-foreground" />
                 <audio controls src={displayUrl} className="w-full max-w-md" />
               </div>
             )}
 
-            {isStl && (
+            {!signing && !signError && isStl && (
               <div className="flex flex-col items-center gap-3 text-center">
                 <Box className="h-16 w-16 text-muted-foreground" />
                 <p className="font-medium">3D File — STL format</p>
@@ -334,7 +334,7 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
               </div>
             )}
 
-            {!isImage && !isPdf && !isVideo && !isAudio && !isStl && (
+            {!signing && !signError && !isImage && !isPdf && !isVideo && !isAudio && !isStl && (
               <div className="flex flex-col items-center gap-3 text-center">
                 <FileText className="h-16 w-16 text-muted-foreground" />
                 <p className="font-medium">{file.name}</p>
