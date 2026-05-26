@@ -1276,6 +1276,25 @@ export default function PlanEditor() {
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                         <FeasibilityField label="Complexity" field="complexity" value={data.complexity} onChange={onChange} type="select" options={['Mild', 'Moderate', 'Severe']} />
                         <FeasibilityField label="Extraction" field="extractionType" value={data.extractionType} onChange={onChange} type="select" options={['EXTRACTION', 'NON-EXTRACTION']} />
+                        <div className="space-y-1">
+                          <Label className="text-[10px] text-muted-foreground">Stage Multiplier <span className="text-[9px] opacity-60">(admin-only, hidden in report)</span></Label>
+                          <Input
+                            type="number" step="0.1" min="0.1" max="5"
+                            value={data.stageMultiplier ?? 1}
+                            onChange={e => {
+                              const m = Math.max(0.1, parseFloat(e.target.value) || 1);
+                              updateFeasibilityField(idx, 'stageMultiplier', String(m));
+                              if (data.upperStagesRaw) updateFeasibilityField(idx, 'upperAlignersCount', String(Math.round(Number(data.upperStagesRaw) * m)));
+                              if (data.lowerStagesRaw) updateFeasibilityField(idx, 'lowerAlignersCount', String(Math.round(Number(data.lowerStagesRaw) * m)));
+                            }}
+                            className="h-8 text-xs"
+                          />
+                          {(data.upperStagesRaw || data.lowerStagesRaw) && (
+                            <p className="text-[10px] text-muted-foreground">
+                              CSV stages — U:{data.upperStagesRaw || 0} L:{data.lowerStagesRaw || 0}
+                            </p>
+                          )}
+                        </div>
                       </div>
                       <div className="p-3 rounded-md bg-muted/30 space-y-2">
                         <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Upper Arch</span>
