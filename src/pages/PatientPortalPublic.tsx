@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import CompanionRecordMedia from '@/components/CompanionRecordMedia';
 import { useParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Card } from '@/components/ui/card';
