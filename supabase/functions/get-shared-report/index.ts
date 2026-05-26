@@ -223,16 +223,19 @@ Deno.serve(async (req) => {
     const branding = await loadBranding(supabase);
 
     if (type === "report") {
+      // Token presence is the source of truth for "is this shared?" — if the
+      // admin generated a share_token we honour it regardless of editorial
+      // status (draft / saved / published). Revocation / expiry are enforced
+      // separately via isTokenLive() below.
       const { data: plan, error: planErr } = await supabase
         .from("treatment_plans")
         .select("*")
         .eq("share_token", token)
         .or("is_deleted.is.null,is_deleted.eq.false")
-        .in("status", ["published", "ongoing", "approved"])
-        .single();
+        .maybeSingle();
 
       if (planErr || !plan) {
-        return new Response(JSON.stringify({ ok: false, error: "Report not found or not published." }), {
+        return new Response(JSON.stringify({ ok: false, error: "Report not found." }), {
           status: 200,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
