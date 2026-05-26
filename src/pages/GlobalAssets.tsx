@@ -524,7 +524,7 @@ export default function GlobalAssets() {
                     <SignedImage src={asset.file_url} alt={asset.original_name || ''} className="w-full h-full object-cover" />
                   ) : asset.file_type.startsWith('video') ? (
                     <SignedVideo
-                      src={asset.file_url + '#t=0.1'}
+                      src={asset.file_url}
                       className="w-full h-full object-cover"
                       preload="metadata"
                       muted
