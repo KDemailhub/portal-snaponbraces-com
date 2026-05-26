@@ -27,6 +27,22 @@ interface ArchiveItem {
   owner_user_id?: string | null;
 }
 
+/**
+ * Single source of truth for archive entity type → table name mapping.
+ * Must include every type produced by fetchAll() that supports restore/delete.
+ */
+const ARCHIVE_TABLE_MAP: Record<string, string> = {
+  case: 'patients', plan: 'treatment_plans', phase: 'phases',
+  case_request: 'case_requests', entity: 'settings_entities',
+  invoice: 'invoices', asset: 'assets', finding: 'clinical_findings',
+  procedure: 'procedure_records', plan_option: 'treatment_plan_options',
+  clinical_note: 'clinical_notes', consent: 'patient_consents',
+  appointment: 'appointments', quick_capture: 'quick_captures',
+  receipt: 'receipts', preset: 'presets',
+  expense: 'expenses', production_job: 'production_jobs',
+  communication: 'communications', journey: 'journeys',
+};
+
 /** Cascading restore: when restoring a parent item, also restore all linked children */
 async function restoreLinkedAssets(type: string, id: string) {
   switch (type) {
