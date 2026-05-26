@@ -381,3 +381,22 @@ export function parseCombinedCSV(content: string): CombinedCSVResult {
 
   return { ipr, movement };
 }
+
+// Attach extraction metadata to a freshly-parsed combined result so every
+// downstream renderer (IPR diagrams, movement chart, feasibility importer)
+// can react without re-deriving it.
+export function withExtractions(result: CombinedCSVResult): CombinedCSVResult & { extractions: { maxilla: string[]; mandible: string[] } } {
+  const extractions = detectExtractions(result.movement);
+  return { ...result, movement: { ...result.movement, extractions }, extractions };
+}
+
+/**
+ * Total aligner stages per arch — counts the IPR step rows. Falls back to 0
+ * when the CSV did not include a Strip Mesial/Distal block.
+ */
+export function countStages(ipr: IPRData): { upper: number; lower: number } {
+  return {
+    upper: ipr.maxilla.steps.length,
+    lower: ipr.mandible.steps.length,
+  };
+}
