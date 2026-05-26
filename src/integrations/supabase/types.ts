@@ -2404,8 +2404,11 @@ export type Database = {
           created_at: string
           created_by: string | null
           current_stage: string | null
+          deleted_at: string | null
+          deleted_by: string | null
           goal: string | null
           id: string
+          is_deleted: boolean
           kind: string
           metadata: Json
           owner_user_id: string | null
@@ -2422,8 +2425,11 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           current_stage?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
           goal?: string | null
           id?: string
+          is_deleted?: boolean
           kind: string
           metadata?: Json
           owner_user_id?: string | null
@@ -2440,8 +2446,11 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           current_stage?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
           goal?: string | null
           id?: string
+          is_deleted?: boolean
           kind?: string
           metadata?: Json
           owner_user_id?: string | null

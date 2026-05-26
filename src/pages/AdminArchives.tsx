@@ -174,6 +174,22 @@ export default function AdminArchives() {
     const { data: userArchives } = await supabase.from('user_archives').select('id, display_name, email, role, archived_at, archived_by_name').is('restored_at', null);
     (userArchives || []).forEach(u => results.push({ id: u.id, name: u.display_name || u.email || 'User', detail: `${u.role || ''} • by ${u.archived_by_name || 'admin'}`, archived_at: u.archived_at, type: 'team_user' }));
 
+    // Expenses
+    const { data: expensesData } = await supabase.from('expenses').select('id, description, amount, created_at, category').eq('is_deleted', true);
+    (expensesData || []).forEach((e: any) => results.push({ id: e.id, name: e.description || 'Expense', detail: `${e.category || ''} • $${e.amount ?? 0}`, archived_at: e.created_at || new Date().toISOString(), type: 'expense' }));
+
+    // Production jobs
+    const { data: jobsData } = await supabase.from('production_jobs').select('id, display_id, status, created_at').eq('is_deleted', true);
+    (jobsData || []).forEach((j: any) => results.push({ id: j.id, name: j.display_id || 'Job', detail: j.status || '', archived_at: j.created_at || new Date().toISOString(), type: 'production_job' }));
+
+    // Communications
+    const { data: commsData } = await supabase.from('communications').select('id, subject, type, created_at').eq('is_deleted', true);
+    (commsData || []).forEach(c => results.push({ id: c.id, name: c.subject || 'Message', detail: c.type || '', archived_at: c.created_at || new Date().toISOString(), type: 'communication' }));
+
+    // Journeys
+    const { data: journeysData } = await supabase.from('journeys').select('id, goal, kind, status, deleted_at').eq('is_deleted', true);
+    (journeysData || []).forEach((j: any) => results.push({ id: j.id, name: j.goal || j.kind || 'Journey', detail: j.status || '', archived_at: j.deleted_at || new Date().toISOString(), type: 'journey' }));
+
     setItems(results);
     setLoading(false);
   };
@@ -331,15 +347,19 @@ export default function AdminArchives() {
     finding: 'Findings', procedure: 'Procedures', plan_option: 'Plan Options',
     clinical_note: 'Clinical Notes', consent: 'Consents', appointment: 'Appointments',
     quick_capture: 'Quick Captures', receipt: 'Receipts', preset: 'Services', team_user: 'Team Users',
+    expense: 'Expenses', production_job: 'Production Jobs',
+    communication: 'Communications', journey: 'Journeys',
   };
 
-  const tabs = ['team_users', 'cases', 'plans', 'phases', 'case_requests', 'entities', 'invoices', 'receipts', 'presets', 'assets', 'findings', 'procedures', 'plan_options', 'clinical_notes', 'consents', 'appointments', 'quick_captures'];
+  const tabs = ['team_users', 'cases', 'plans', 'phases', 'journeys', 'case_requests', 'entities', 'invoices', 'receipts', 'expenses', 'presets', 'production_jobs', 'communications', 'assets', 'findings', 'procedures', 'plan_options', 'clinical_notes', 'consents', 'appointments', 'quick_captures'];
   const tabTypeMap: Record<string, string> = {
     cases: 'case', plans: 'plan', phases: 'phase', case_requests: 'case_request',
     entities: 'entity', invoices: 'invoice', assets: 'asset',
     findings: 'finding', procedures: 'procedure', plan_options: 'plan_option',
     clinical_notes: 'clinical_note', consents: 'consent', appointments: 'appointment',
     quick_captures: 'quick_capture', receipts: 'receipt', presets: 'preset', team_users: 'team_user',
+    expenses: 'expense', production_jobs: 'production_job',
+    communications: 'communication', journeys: 'journey',
   };
 
   const renderItems = (type: string) => {
