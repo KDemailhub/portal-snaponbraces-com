@@ -9,7 +9,8 @@ import {
   Download, Link2, ExternalLink, FileText, Box, Music, X, ChevronDown, ChevronUp
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { useAssetUrl } from '@/hooks/useAssetUrl';
+import { Loader2, AlertCircle } from 'lucide-react';
+import { useResolvedAssetUrl } from '@/hooks/useAssetUrl';
 import { loadBranding, type BrandingSettings } from '@/components/WatermarkedImage';
 import { formatProjectDate } from '@/lib/format';
 
@@ -160,14 +161,23 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
 
 
   // Resolve potentially-private case-files URL → fresh signed URL.
-  const signedUrl = useAssetUrl(file?.url);
-  const displayUrl = signedUrl || file?.url || '';
+  const { url: signedUrl, loading: signing, error: signError } = useResolvedAssetUrl(file?.url);
+  const displayUrl = signedUrl || '';
 
-  const isImage = file?.type?.startsWith('image/');
-  const isPdf = file?.type === 'application/pdf';
-  const isVideo = file?.type?.startsWith('video/');
-  const isAudio = file?.type?.startsWith('audio/');
-  const isStl = file?.name?.toLowerCase().endsWith('.stl');
+  // Self-correct obvious type mismatches stored in `assets.file_type`
+  // (e.g. audio recordings saved as `video/webm`, images saved as octet-stream).
+  const lowerName = (file?.name || file?.url || '').toLowerCase();
+  const lowerType = (file?.type || '').toLowerCase();
+  const looksAudio = /^audio_|\.(mp3|m4a|wav|ogg|aac)(\?|#|$)/.test(lowerName)
+    || (/webm$/.test(lowerName) && /^audio_/.test(lowerName.split('/').pop() || ''));
+  const looksImage = /\.(jpe?g|png|gif|webp|heic|bmp|svg)(\?|#|$)/.test(lowerName);
+  const looksVideo = /\.(mp4|mov|webm|m4v|avi)(\?|#|$)/.test(lowerName) && !looksAudio;
+
+  const isImage = lowerType.startsWith('image/') || (!lowerType && looksImage);
+  const isPdf = lowerType === 'application/pdf' || /\.pdf(\?|#|$)/.test(lowerName);
+  const isAudio = lowerType.startsWith('audio/') || looksAudio;
+  const isVideo = (lowerType.startsWith('video/') && !isAudio) || (!isAudio && looksVideo);
+  const isStl = lowerName.endsWith('.stl');
 
   const imageFiles = allFiles?.filter(f => f.type?.startsWith('image/'));
   const currentIndex = imageFiles && file ? imageFiles.findIndex(f => f.url === file.url) : -1;
@@ -205,7 +215,27 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
 
           {/* Content */}
           <div className="flex-1 flex items-center justify-center overflow-hidden p-4 relative">
-            {isImage && (
+            {signing && (
+              <div className="flex flex-col items-center gap-2 text-muted-foreground">
+                <Loader2 className="h-8 w-8 animate-spin" />
+                <p className="text-xs">Loading media…</p>
+              </div>
+            )}
+            {!signing && signError && (
+              <div className="flex flex-col items-center gap-3 text-center max-w-md">
+                <AlertCircle className="h-10 w-10 text-destructive/70" />
+                <p className="text-sm font-medium">This file is no longer accessible</p>
+                <p className="text-xs text-muted-foreground">
+                  It may have been removed, or you may not have permission to view it.
+                </p>
+                {file.url && (
+                  <Button variant="outline" size="sm" onClick={() => window.open(file.url, '_blank')}>
+                    <ExternalLink className="h-4 w-4 mr-2" /> Try opening original
+                  </Button>
+                )}
+              </div>
+            )}
+            {!signing && !signError && isImage && (
               <>
                 <div
                   className="relative inline-block transition-transform duration-200"
@@ -278,22 +308,22 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
             )}
 
 
-            {isPdf && (
+            {!signing && !signError && isPdf && (
               <iframe src={displayUrl} className="w-full h-[70vh] border-0 rounded-lg" title={file.name} />
             )}
 
-            {isVideo && (
+            {!signing && !signError && isVideo && (
               <video controls src={displayUrl} className="w-full max-h-[60vh] rounded-lg" />
             )}
 
-            {isAudio && (
+            {!signing && !signError && isAudio && (
               <div className="flex flex-col items-center gap-4">
                 <Music className="h-16 w-16 text-muted-foreground" />
                 <audio controls src={displayUrl} className="w-full max-w-md" />
               </div>
             )}
 
-            {isStl && (
+            {!signing && !signError && isStl && (
               <div className="flex flex-col items-center gap-3 text-center">
                 <Box className="h-16 w-16 text-muted-foreground" />
                 <p className="font-medium">3D File — STL format</p>
@@ -304,7 +334,7 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
               </div>
             )}
 
-            {!isImage && !isPdf && !isVideo && !isAudio && !isStl && (
+            {!signing && !signError && !isImage && !isPdf && !isVideo && !isAudio && !isStl && (
               <div className="flex flex-col items-center gap-3 text-center">
                 <FileText className="h-16 w-16 text-muted-foreground" />
                 <p className="font-medium">{file.name}</p>

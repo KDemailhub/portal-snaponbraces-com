@@ -6,7 +6,7 @@
  * External URLs and already-signed URLs pass through unchanged.
  */
 import { ImgHTMLAttributes } from 'react';
-import { useAssetUrl } from '@/hooks/useAssetUrl';
+import { useResolvedAssetUrl, useAssetUrl } from '@/hooks/useAssetUrl';
 import { cn } from '@/lib/utils';
 
 interface Props extends Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'> {
@@ -14,12 +14,15 @@ interface Props extends Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'> {
   fallback?: string;
 }
 
-export function SignedImage({ src, fallback, className, alt = '', ...rest }: Props) {
-  const resolved = useAssetUrl(src);
-  if (!resolved && !fallback) {
+export function SignedImage({ src, fallback, className, alt = '', loading = 'lazy', ...rest }: Props) {
+  const { url, loading: resolving } = useResolvedAssetUrl(src);
+  if (resolving && !fallback) {
+    return <div className={cn('bg-muted animate-pulse', className)} aria-label={alt} />;
+  }
+  if (!url && !fallback) {
     return <div className={cn('bg-muted', className)} aria-label={alt} />;
   }
-  return <img src={resolved || fallback} alt={alt} className={className} {...rest} />;
+  return <img src={url || fallback} alt={alt} className={className} loading={loading} {...rest} />;
 }
 
 /** Anchor variant — opens the asset in a new tab via a signed URL. */

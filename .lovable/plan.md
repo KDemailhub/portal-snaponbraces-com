@@ -1,91 +1,56 @@
-## 1. Companion-share asset bug (the share icon on asset cards)
+## Goal
+The Global Assets page and surrounding navigation feel slow, and clicking a media tile often shows nothing. Fix both issues in a focused pass, plus light responsive/reliability polish — without touching unrelated modules.
 
-**What it does today:** `shareToCompanion()` in `GlobalAssets.tsx` inserts a `patient_companion_records` row holding the asset's `file_url`. The patient's companion link (`/companion/:token`, `PatientPortalPublic.tsx`) lists those records. Media doesn't render because `file_url` is now a **private `case-files` path** — the public viewer has no session, so it can't mint a signed URL client-side, and the row stores the bare path (or a legacy public URL that no longer works).
+## Diagnosis
 
-**Fix:**
-- Server-side resolution in `get-shared-report` (and the companion-records reader path) — for every `patient_companion_records.file_url`, extract the case-files path and mint a 1 h signed URL with the service role, exactly like we already do for plan-section media. Send the signed URL inside the payload.
-- Stamp `mime_type` and a derived `kind` (`image|video|audio|pdf|other`) on the record at insert time so the portal renders the right element (image / `<video>` / `<audio>` / download tile) — today it always tries an `<img>`.
-- Apply the global watermark overlay to images and a download veneer on video/audio per `branding_settings.allow_companion_download`.
-- Toast becomes "Shared — visible in companion link" and we surface the existing link from the patient's share settings inline so the user can copy it from the asset card directly.
+### Why /assets is slow
+`src/pages/GlobalAssets.tsx` `fetchAssets()` runs **7 sequential round-trips** on every mount (`assets` → `patients` → `plan_sections` → `treatment_plans` → `phases` → `patients` again → `case_requests`) with no cache, no row limits, no parallelism. Each navigation back to the page repeats the whole chain. Tag aggregation and patient-scope filtering happen client-side on the full result set.
 
-**Companion-share scope = single asset** (per your answer): no parent-context viewer, no extra sibling list. The asset just becomes visible inside the existing companion mini-app's "Photos / Files" section.
+### Why media doesn't display when clicked
+1. The `case-files` bucket is **private** (RLS via `can_access_storage_path`). Every preview must mint a fresh signed URL through `useAssetUrl` → `supabase.storage.createSignedUrl`.
+2. `FilePreviewModal` renders `<img>/<video>/<iframe>` against `displayUrl = signedUrl || file?.url`. When signing fails (path not accessible to the current user, or the row stores a legacy bare URL), it silently falls back to the original `public/case-files/...` URL — which is **403** on a private bucket → blank image, blank video.
+3. There's no loading state and no error fallback shown to the user, so it just looks broken.
+4. A few `assets` rows have mismatched `file_type` (audio file saved as `video/webm`), which routes them to the wrong player.
 
-## 2. Global Assets & Global Messages for non-admin roles
+### Why the rest of the app feels heavy
+The sidebar, recents strip, and command palette all mount on first paint. Most pages are not lazy-route-split, so the initial bundle is large. (We won't refactor the whole app — only the surface the user is on.)
 
-Today both pages redirect non-admins to dashboard. Change to a **read-only scoped view**:
+## Changes
 
-- **RLS already exists** via `can_access_patient(_user_id, patient_id)`. Make both pages query with that filter and remove the front-end `isAdmin` redirect.
-- Hide destructive controls (bulk delete, permanent delete, edit caption, share-to-companion) for non-admins; show only View + Download.
-- **Download path** routes through a new `get-watermarked-asset` edge function that:
-  - Checks the user's `asset_access_policy` (own vs others, download own/others).
-  - If `force_watermark_on_download = true`, watermarks images server-side (Sharp) and streams; PDFs get a stamped footer; video/audio fall back to a watermarked still + original (we'll skip in-stream WM for now to avoid corruption risk).
-  - Returns 403 with a clear message when policy forbids.
-- Same pattern for **Global Messages**: scope server-side, hide moderation actions, but allow read + reply for users who can access the conversation.
+### 1. Global Assets — speed
+- Convert `fetchAssets` to **react-query** (`useQuery`, key `['global-assets', userId, isAdmin]`, `staleTime: 60_000`, `gcTime: 5min`). Navigating away and back returns instantly from cache.
+- **Parallelize** the three top-level fetches (`assets`, `plan_sections`, `case_requests`) with `Promise.all`. Inside each branch, collapse the patient/plan/phase lookups into one `Promise.all` batch.
+- Cap each source at a reasonable ceiling (`assets` 500, `plan_sections` 300, `case_requests` 300) ordered by `created_at desc`, with a "Show older" affordance. Today's 24-file workspace stays instant; larger workspaces stop blocking.
+- Pre-resolve the **first 24 signed thumbnail URLs** in a single batched `Promise.all` after fetch, so the visible grid paints with real signed URLs instead of one round-trip per tile.
+- Memoize `allTags` derivation; move scoped filtering inside the query function so the render path is pure.
 
-## 3. Tools — per-tool + per-category assignment
+### 2. Media display — reliability
+- In `FilePreviewModal`:
+  - Show a spinner while `signedUrl` is resolving.
+  - If `useAssetUrl` returns `null` (sign failed / no access), show a clear error state ("This file is no longer accessible — it may have been removed or you may not have access") with an "Open original" fallback button.
+  - Never silently fall back to the unsigned `public/...` URL on a private bucket — that's what produces the blank view.
+- In `useAssetUrl` / `getAssetUrl`: when sign fails, log the path once (dev only) and return `null` (already does) — keep behavior, just make the consumer surface it.
+- Auto-correct obvious `file_type` mismatches at render time: if `file_type` starts with `video/` but the filename starts with `audio_` or ends in `.mp3/.m4a/.wav/.ogg`, treat as audio (and vice-versa). One small helper in `FilePreviewModal`.
+- For the grid thumbnail, render a **video poster frame** for `video/*` (use `<video preload="metadata" muted>` with the signed URL and `#t=0.1` fragment) instead of the generic film icon — so users see what the file actually is before clicking.
 
-Extend the existing `tools` table:
+### 3. Responsive + reliability polish (scoped)
+- Make the `/assets` toolbar wrap cleanly on narrow widths (filters stack instead of overflowing).
+- Add `loading="lazy"` and explicit `width/height` on grid `<img>` to remove CLS and cut initial decode cost.
+- Add a single error-boundary around `<FilePreviewModal>` so a broken media item never blanks the page.
 
-```text
-tools                              tool_assignments (new)
-─────                              ────────────────
-id                                 id
-code               ◀───────────    tool_code           (nullable)
-name                               category_code       (nullable)
-category_code      ◀──────┐        scope               'role' | 'user'
-…                         │        scope_id            text (role name) or uuid (user_id)
-                          │
-                          └────── exactly one of tool_code / category_code is set
-```
+## Out of scope (call out)
+- No schema changes, no migrations, no RLS edits.
+- No global app-wide bundle restructure. If after this pass the rest of the app still feels heavy, we'll do a separate route-splitting pass.
+- No changes to Sidebar/role-permissions wiring (already done in earlier turns).
 
-Resolution order (most → least specific):
-1. user override on the tool
-2. user override on the category
-3. role grant on the tool
-4. role grant on the category
-5. fallback: admin only
+## Files touched
+- `src/pages/GlobalAssets.tsx` — react-query rewrite of `fetchAssets`, parallel batching, row caps, prefetch signed URLs, responsive toolbar, lazy `<img>`.
+- `src/components/FilePreviewModal.tsx` — loading/error states, no fallback to unsigned URL, audio/video type auto-correct.
+- `src/hooks/useAssetUrl.ts` — return a `{ url, loading, error }` shape (or expose a second hook) so the modal can render states. Keep the old default export signature for other callers via a thin wrapper.
+- `src/components/SignedImage.tsx` — add `loading="lazy"` default + skeleton while resolving.
 
-UI:
-- **Admin → Tools Library**: per-row "Access" button opens a sheet with two tabs (Roles, Specific users) and a Category toggle "apply to whole category".
-- The existing `Tools` page filters out tools the current user has no resolved access to.
-- `useToolAccess(toolCode)` hook caches per-session, drives both the menu and the `/tools/:code` route guard (returns 403 page instead of dashboard redirect).
-
-Same pattern is wired into the **MoreDrawer** so a tool granted to a `lab` user shows up automatically without code changes.
-
-## 4. Performance — safe wins + realtime audit
-
-**Safe wins**
-- Add the indexes flagged by `supabase--linter` (most are on `patient_id`, `created_at`, `kind` foreign keys).
-- Paginate Global Assets / Global Messages / Notifications (server-side `range()`), default 60 rows; current implementations pull up to 1000.
-- Memoise heavy renders in `PatientDetail` workbench (`useMemo` around section-derivation, `React.memo` on AssetCard/SectionCard) and split the timeline chart into a lazy chunk.
-- Fix the audio-section duplicate (already started) by collapsing empty placeholder + transcript rows in the section reducer.
-
-**Realtime audit**
-- Today many components mount their own channel; in `PatientDetail` alone there are 6+ subscriptions firing overlapping invalidations.
-- Consolidate into a single `useRealtimePatient(patientId)` provider that fans out via a tiny pub/sub. We already have a skeleton; finish it and migrate the noisy callers (PatientDetail, AssetGrid, BillingPanel, PlanEditor, MessagesPanel).
-- Debounce React-Query invalidations (`setTimeout 250 ms`, coalesced by query key) so a burst of postgres_changes events doesn't trigger a refetch storm.
-- Add a dev-only counter that warns in console when a channel re-subscribes within 2 s of unsubscribing (regression guard).
-
-No route-level code splitting or vendor-bundle work in this pass — keeping risk low per your choice.
-
-## 5. Wiring verification (mandatory before sign-off)
-
-For each change above:
-- Log in as **lab**, **clinic**, **doctor**, **user** roles via the existing impersonation tool and walk: Global Assets → download → Tools → companion link from a known patient.
-- Run `supabase--linter` after the migration and resolve every advisory.
-- Run the existing `scripts/lint-project-surfaces.mjs` and the notification-coverage linter to catch any surface that lost its access guard.
-- Snapshot test: open `/patient/62610dfd-…` (Chris Magala), confirm Audio section is single, plan media renders, Assets tab shows all 32 files with thumbnails.
-
-## Technical details
-
-- **Migrations**: `tool_assignments` table + RLS (admin RW, all authenticated read), helper RPC `can_use_tool(_uid, _code) returns boolean`; index additions on `patient_companion_records(patient_id, created_at)`, `assets(patient_id, kind)`, `messages(patient_id, created_at)`.
-- **Edge functions**: new `get-watermarked-asset`; extend `get-shared-report` to resolve companion-record file_urls; both reuse `extractCaseFilesPath()` from `src/lib/asset-url.ts` (mirrored server-side).
-- **Files touched (frontend)**: `GlobalAssets.tsx`, `Messages.tsx`, `PatientPortalPublic.tsx`, `PatientDetail.tsx`, `Tools.tsx`, `ToolsLibrary.tsx`, `MoreDrawer`, new `src/hooks/useToolAccess.ts`, new `src/components/admin/ToolAccessSheet.tsx`, new `src/hooks/useRealtimePatient.ts` (replaces ad-hoc channels).
-- **No behaviour change for admin** — every new gate short-circuits when `isAdmin`.
-- **Rollback**: each migration is additive; new edge functions don't replace existing ones; the redirects we remove are guarded behind the same `can_access_patient` RLS so removal can't leak data.
-
-## Out of scope (call out if you want them in)
-
-- Full RBAC sweep of Billing / Aligners / Production (separate role-by-role pass).
-- Route-level code splitting / bundle analysis.
-- In-stream video/audio watermarking (would need ffmpeg in an edge function).
+## Validation
+- Open `/assets`, confirm first paint < 1s on warm cache, thumbnails appear without per-tile flicker.
+- Click an image → loads. Click a video → plays. Click a file where access is denied → see the clear error state instead of a blank modal.
+- Navigate away and back → instant from react-query cache.
+- Resize to 375px → toolbar wraps, grid collapses to 1 column cleanly.

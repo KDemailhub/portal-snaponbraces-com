@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatDate } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
@@ -20,6 +21,7 @@ import { format } from 'date-fns';
 import { toast } from 'sonner';
 import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 import { SignedImage } from '@/components/SignedImage';
+import { SignedVideo } from '@/components/SignedVideo';
 import { useAssetPolicy } from '@/hooks/useAssetPolicy';
 
 interface AssetRow {
@@ -46,10 +48,10 @@ export default function GlobalAssets() {
   const { isAdmin } = useRole();
   const { canAccessPatient, loading: scopeLoading } = useUserScope();
   const { policy } = useAssetPolicy();
+  const qc = useQueryClient();
   const downloadAllowed = isAdmin || policy.download_own || policy.download_others;
   const [renderLimit, setRenderLimit] = useState(60);
   const [assets, setAssets] = useState<AssetRow[]>([]);
-  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filterCategory, setFilterCategory] = useState('All');
   const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null);
@@ -142,19 +144,45 @@ export default function GlobalAssets() {
     });
   };
 
-  useEffect(() => {
-    if (!scopeLoading) fetchAssets();
-  }, [scopeLoading]);
+  // Cached, parallelized fetch via react-query — instant on revisit.
+  const { data: cached, isLoading } = useQuery({
+    queryKey: ['global-assets', user?.id || 'anon', isAdmin],
+    enabled: !scopeLoading,
+    staleTime: 60_000,
+    gcTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+    queryFn: fetchAssets,
+  });
+  const loading = isLoading || scopeLoading;
 
-  const fetchAssets = async () => {
+  useEffect(() => {
+    if (cached) {
+      setAssets(cached.rows);
+      setAllTags(cached.tags);
+    }
+  }, [cached]);
+
+  async function fetchAssets(): Promise<{ rows: AssetRow[]; tags: string[] }> {
     const allAssets: AssetRow[] = [];
 
-    // 1. Fetch from assets table
-    const { data: assetData } = await supabase
-      .from('assets')
-      .select('*')
-      .eq('is_deleted', false)
-      .order('created_at', { ascending: false });
+    // Kick off the three top-level sources in parallel + cap rows.
+    const [assetRes, sectionRes, caseRes] = await Promise.all([
+      supabase.from('assets').select('*').eq('is_deleted', false)
+        .order('created_at', { ascending: false }).limit(500),
+      supabase.from('plan_sections')
+        .select('id, section_type, file_url, created_at, plan_id, data_json')
+        .not('file_url', 'is', null)
+        .order('created_at', { ascending: false })
+        .limit(300),
+      supabase.from('case_requests')
+        .select('id, patient_name, request_type, attachments, created_at')
+        .eq('is_deleted', false)
+        .order('created_at', { ascending: false })
+        .limit(300),
+    ]);
+    const assetData = assetRes.data;
+    const sections = sectionRes.data;
+    const caseReqs = caseRes.data;
 
     if (assetData) {
       const caseIds = [...new Set(assetData.map(a => a.case_id).filter(Boolean))];
@@ -186,12 +214,7 @@ export default function GlobalAssets() {
       });
     }
 
-    // 2. Fetch from plan_sections (file_url IS NOT NULL)
-    const { data: sections } = await supabase
-      .from('plan_sections')
-      .select('id, section_type, file_url, created_at, plan_id')
-      .not('file_url', 'is', null);
-
+    // 2. Plan sections (already fetched above in parallel)
     if (sections && sections.length > 0) {
       const planIds = [...new Set(sections.map(s => s.plan_id))];
       const { data: plans } = await supabase.from('treatment_plans').select('id, plan_name, phase_id').in('id', planIds);
@@ -256,12 +279,7 @@ export default function GlobalAssets() {
       });
     }
 
-    // 3. Fetch from case_requests (attachments array)
-    const { data: caseReqs } = await supabase
-      .from('case_requests')
-      .select('id, patient_name, request_type, attachments, created_at')
-      .eq('is_deleted', false);
-
+    // 3. Case requests (already fetched above in parallel)
     if (caseReqs) {
       caseReqs.forEach(cr => {
         const attachments = cr.attachments as any[];
@@ -288,13 +306,10 @@ export default function GlobalAssets() {
 
     // Sort all by date desc
     allAssets.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-    // Build distinct tags list
     const tagSet = new Set<string>();
     allAssets.forEach(a => (a.tags || []).forEach(t => tagSet.add(t)));
-    setAllTags([...tagSet].sort());
-    setAssets(allAssets);
-    setLoading(false);
-  };
+    return { rows: allAssets, tags: [...tagSet].sort() };
+  }
 
   const filtered = useMemo(() => {
     let result = isAdmin ? assets : assets.filter(a => a.is_viewable);
@@ -345,8 +360,8 @@ export default function GlobalAssets() {
           description="All files, plan sections, and case attachments across projects."
           breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Operations' }, { label: 'Global Assets' }]}
         />
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-4">
-          <div className="relative flex-1 max-w-sm">
+        <div className="flex flex-wrap items-center gap-2 mb-4">
+          <div className="relative flex-1 min-w-[200px] max-w-sm">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input placeholder="Search files, patients, plans..." className="pl-9" value={search} onChange={e => setSearch(e.target.value)} />
           </div>
@@ -508,7 +523,13 @@ export default function GlobalAssets() {
                   {asset.file_type.startsWith('image') ? (
                     <SignedImage src={asset.file_url} alt={asset.original_name || ''} className="w-full h-full object-cover" />
                   ) : asset.file_type.startsWith('video') ? (
-                    <Film className="w-10 h-10 text-muted-foreground" />
+                    <SignedVideo
+                      src={asset.file_url}
+                      className="w-full h-full object-cover"
+                      preload="metadata"
+                      muted
+                      playsInline
+                    />
                   ) : (
                     <FileText className="w-10 h-10 text-muted-foreground" />
                   )}
