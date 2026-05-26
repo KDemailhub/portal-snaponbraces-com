@@ -2,6 +2,30 @@
 
 _Generated: 2026-05-25 (initial). Updated 2026-05-26 with Pass 2 completion._
 
+## Pass 3 closure — 2026-05-26
+
+**Archive restore parity:** `AdminArchives` had a silent regression — Pass 2 added fetch for `expenses`, `production_jobs`, `communications`, `journeys` but their three duplicated `tableMap` literals (restore / permanent delete / bulk action) were not updated, so Restore/Delete buttons on those four tabs were no-ops. Consolidated all three into a single module-level `ARCHIVE_TABLE_MAP` covering all 20 archivable types.
+
+**Link surface verification:**
+
+| Surface | Token source | Edge fn | Route | Status |
+|---|---|---|---|---|
+| Plan share | `treatment_plans.share_token` | `get-shared-report?type=report` | `/report/:token` | ✅ |
+| Phase share | `phases.share_token` | `get-shared-report?type=phase` | `/journey/:token` | ✅ |
+| Journey share | `patients.share_token` | `get-shared-report?type=journey` | `/journey/:token` | ✅ |
+| Patient portal | `patients.share_token` | n/a (public read) | `/p/:token` | ✅ |
+| Booking v1 | `booking-link-generate` | `booking-link-resolve` | `/book/:token` | ✅ |
+| Booking v2 | `booking-link-generate` | `booking-link-resolve` | `/b/:token` | ✅ |
+| Companion link | `appointment-companion-mint-booking-link` | `appointment-companion-counter-respond` | `/b/:token` | ✅ |
+
+Live token counts at closure: 5 plans, 4 phases, 4 patients (journeys) — all share endpoints functional.
+
+**Lint re-runs:**
+- `scripts/lint-project-surfaces.mjs` → 9/9 ✅
+- `scripts/lint-notification-coverage.mjs` → 13/13 ✅
+
+**Outstanding (deferred to user):** Email infrastructure for `info.inkd.snaponbraces.com` will be configured by the user in a separate workspace.
+
 ## Pass 2 addendum — 2026-05-26
 
 - **Phase 1 — Report polish:** transcript dedup + share_token preservation shipped (`PlanEditor`, `ReportView`, `get-shared-report`).
