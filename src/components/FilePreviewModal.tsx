@@ -33,6 +33,13 @@ interface FilePreviewModalProps {
   onCategoryChange?: (fileUrl: string, category: string) => void;
   /** When false, hide download/copy/open-in-tab actions and disable right-click on images. Defaults to true. */
   allowDownload?: boolean;
+  /**
+   * Force watermark stamping on downloads even when global branding has no
+   * watermark text. Falls back to org name / "CONFIDENTIAL — {date}".
+   * Set by per-asset policy resolution (force_watermark_on_download, or
+   * non-owner viewing another user's file).
+   */
+  forceWatermarkDownload?: boolean;
 }
 
 const CATEGORIES = [
@@ -55,7 +62,7 @@ function getFileTypeLabel(type: string, name: string): string {
   return type || 'Unknown';
 }
 
-export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCategoryChange, allowDownload = true }: FilePreviewModalProps) {
+export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCategoryChange, allowDownload = true, forceWatermarkDownload = false }: FilePreviewModalProps) {
   const [zoom, setZoom] = useState(1);
   const [rotation, setRotation] = useState(0);
   const [metaOpen, setMetaOpen] = useState(false);
@@ -69,7 +76,12 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
     return () => { cancelled = true; window.removeEventListener('branding:changed', onChange); };
   }, []);
 
-  const wmText = (branding?.watermark_text || '').trim();
+  const brandingWmText = (branding?.watermark_text || '').trim();
+  // Effective watermark text used for canvas-stamped downloads. When the
+  // policy forces watermarking but admin hasn't configured branding text,
+  // fall back so the download is never un-stamped.
+  const wmText = brandingWmText
+    || (forceWatermarkDownload ? `CONFIDENTIAL — ${new Date().toISOString().slice(0, 10)}` : '');
   const wmPos = (branding?.watermark_position || 'bottom-right') as NonNullable<BrandingSettings['watermark_position']>;
   const wmTiled = wmPos === 'tiled';
   const wmOpacityRaw = typeof branding?.watermark_opacity === 'number' ? branding!.watermark_opacity : 0.25;
