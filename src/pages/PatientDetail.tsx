@@ -36,7 +36,7 @@ import {
   updateAppointmentStatus,
 } from '@/services/patients';
 import { SignedImage, SignedLink } from '@/components/SignedImage';
-import { SignedVideo } from '@/components/SignedVideo';
+import { SignedVideo, SignedAudio } from '@/components/SignedVideo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
