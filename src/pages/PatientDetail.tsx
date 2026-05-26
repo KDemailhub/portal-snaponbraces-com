@@ -1290,11 +1290,20 @@ export default function PatientDetail() {
                                     </div>
                             }
                                   {vidSecs.map((sec) => <Card key={sec.id} className="p-4 space-y-2"><h4 className="text-sm font-semibold">{sec.caption || 'Video'}</h4>{sec.file_url && <SignedVideo src={sec.file_url} controls className="w-full rounded-lg" />}</Card>)}
-                                  {audSecs.map((sec) =>
-                                   <Card key={sec.id} className="p-4 space-y-2"><h4 className="text-sm font-semibold">{sec.caption || 'Audio'}</h4>{sec.file_url && <SignedAudio src={sec.file_url} />}
-                                      {sec.data_json?.transcription && <div className="p-2 bg-muted/50 rounded text-sm">{sec.data_json.transcription}</div>}
-                                    </Card>
-                            )}
+                                  {audSecs
+                                    .filter((sec) => sec.file_url || sec.data_json?.transcription || (sec.caption && sec.caption.trim() && sec.caption !== 'Audio'))
+                                    .map((sec) => {
+                                      const cap = (sec.caption || '').trim();
+                                      const transcript = sec.data_json?.transcription || (cap.length > 60 ? cap : '');
+                                      const header = cap && cap.length <= 60 ? cap : 'Audio';
+                                      return (
+                                        <Card key={sec.id} className="p-4 space-y-2">
+                                          <h4 className="text-sm font-semibold">{header}</h4>
+                                          {sec.file_url && <SignedAudio src={sec.file_url} />}
+                                          {transcript && <div className="p-2 bg-muted/50 rounded text-sm">{transcript}</div>}
+                                        </Card>
+                                      );
+                                    })}
 
                                   {/* Remarks */}
                                   <div className="space-y-3">
