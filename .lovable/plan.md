@@ -1,56 +1,82 @@
-## Goal
-The Global Assets page and surrounding navigation feel slow, and clicking a media tile often shows nothing. Fix both issues in a focused pass, plus light responsive/reliability polish — without touching unrelated modules.
+# Asset Access Policy — Finish Wiring + Production Readiness Sweep
 
-## Diagnosis
+## A. Audit findings (what's actually wired vs. what's missing)
 
-### Why /assets is slow
-`src/pages/GlobalAssets.tsx` `fetchAssets()` runs **7 sequential round-trips** on every mount (`assets` → `patients` → `plan_sections` → `treatment_plans` → `phases` → `patients` again → `case_requests`) with no cache, no row limits, no parallelism. Each navigation back to the page repeats the whole chain. Tag aggregation and patient-scope filtering happen client-side on the full result set.
+**Already in place**
+- `asset_access_policies` table + `get_asset_access_policy` RPC + `useAssetPolicy` cache hook.
+- Admin Settings → "Asset access policies" card editing per-role flags.
+- `WatermarkedImage` overlay driven by global `branding_settings`.
+- `FilePreviewModal` accepts `allowDownload` and disables right-click/drag, hides download/copy/open buttons.
+- `case-files` RLS helper now resolves access via `assets` / `case_requests` (last migration).
 
-### Why media doesn't display when clicked
-1. The `case-files` bucket is **private** (RLS via `can_access_storage_path`). Every preview must mint a fresh signed URL through `useAssetUrl` → `supabase.storage.createSignedUrl`.
-2. `FilePreviewModal` renders `<img>/<video>/<iframe>` against `displayUrl = signedUrl || file?.url`. When signing fails (path not accessible to the current user, or the row stores a legacy bare URL), it silently falls back to the original `public/case-files/...` URL — which is **403** on a private bucket → blank image, blank video.
-3. There's no loading state and no error fallback shown to the user, so it just looks broken.
-4. A few `assets` rows have mismatched `file_type` (audio file saved as `video/webm`), which routes them to the wrong player.
+**Gaps blocking the feature from being honored**
+1. **Policy bypassed in most viewers.** `PatientDetail.tsx` (line 1945), `PlanEditor`, and other call sites mount `<FilePreviewModal />` without `allowDownload`, so it defaults to `true`. Only `GlobalAssets` and the public viewers wire it.
+2. **No per-asset ownership comparison.** `GlobalAssets` computes a single `downloadAllowed = isAdmin || policy.download_own || policy.download_others`. The policy distinguishes own vs others, but we never compare `asset.uploaded_by === user.id` to decide which flag applies — a user with `download_own=true, download_others=false` can still download everyone's files.
+3. **`view_own` / `view_others` not enforced anywhere.** Asset lists rely entirely on RLS (patient scope). A user with `view_others=false` still sees other uploaders' files inside the same project.
+4. **`force_watermark_on_download` is dead config.** `FilePreviewModal.downloadWithWatermark` only watermarks when `branding.watermark_text` is set; it never reads the policy flag. So toggling "Force watermark" in admin does nothing.
+5. **Per-user overrides UI missing.** `AssetAccessPoliciesCard` comment says overrides "will be edited from Team Management in a follow-up" — never landed. Overrides can only be inserted by raw SQL today.
+6. **Ownership column reliability.** `assets.uploaded_by` exists but legacy plan-section / case-attachment synthetic rows in `GlobalAssets` may not carry it; need a single resolver.
 
-### Why the rest of the app feels heavy
-The sidebar, recents strip, and command palette all mount on first paint. Most pages are not lazy-route-split, so the initial bundle is large. (We won't refactor the whole app — only the surface the user is on.)
+## B. Changes
 
-## Changes
+### B1. Single source of truth for per-asset access
+Add a small helper `src/lib/asset-access.ts`:
+```ts
+resolveAssetAccess(asset, currentUserId, policy, isAdmin) =>
+  { canView, canDownload, mustWatermark }
+```
+Rules:
+- Admin → `{true,true,false}`.
+- Owner (`asset.uploaded_by === currentUserId`) → uses `view_own` / `download_own`.
+- Non-owner → uses `view_others` / `download_others`.
+- `mustWatermark = !isAdmin && (policy.force_watermark_on_download || !isOwner)`.
 
-### 1. Global Assets — speed
-- Convert `fetchAssets` to **react-query** (`useQuery`, key `['global-assets', userId, isAdmin]`, `staleTime: 60_000`, `gcTime: 5min`). Navigating away and back returns instantly from cache.
-- **Parallelize** the three top-level fetches (`assets`, `plan_sections`, `case_requests`) with `Promise.all`. Inside each branch, collapse the patient/plan/phase lookups into one `Promise.all` batch.
-- Cap each source at a reasonable ceiling (`assets` 500, `plan_sections` 300, `case_requests` 300) ordered by `created_at desc`, with a "Show older" affordance. Today's 24-file workspace stays instant; larger workspaces stop blocking.
-- Pre-resolve the **first 24 signed thumbnail URLs** in a single batched `Promise.all` after fetch, so the visible grid paints with real signed URLs instead of one round-trip per tile.
-- Memoize `allTags` derivation; move scoped filtering inside the query function so the render path is pure.
+### B2. Wire every FilePreviewModal mount
+- `PatientDetail`, `PlanEditor`, `CaseFilesPanel`, `Inventory`, any other `FilePreviewModal` mount: pass `allowDownload` from the resolver (against the currently-previewed file). Audit via `rg "FilePreviewModal"`.
+- Extend `FilePreviewModal` to also accept `forceWatermarkDownload?: boolean` and use it inside `downloadWithWatermark` so watermark applies even when `branding.watermark_text` is empty (fallback to org name or "CONFIDENTIAL").
 
-### 2. Media display — reliability
-- In `FilePreviewModal`:
-  - Show a spinner while `signedUrl` is resolving.
-  - If `useAssetUrl` returns `null` (sign failed / no access), show a clear error state ("This file is no longer accessible — it may have been removed or you may not have access") with an "Open original" fallback button.
-  - Never silently fall back to the unsigned `public/...` URL on a private bucket — that's what produces the blank view.
-- In `useAssetUrl` / `getAssetUrl`: when sign fails, log the path once (dev only) and return `null` (already does) — keep behavior, just make the consumer surface it.
-- Auto-correct obvious `file_type` mismatches at render time: if `file_type` starts with `video/` but the filename starts with `audio_` or ends in `.mp3/.m4a/.wav/.ogg`, treat as audio (and vice-versa). One small helper in `FilePreviewModal`.
-- For the grid thumbnail, render a **video poster frame** for `video/*` (use `<video preload="metadata" muted>` with the signed URL and `#t=0.1` fragment) instead of the generic film icon — so users see what the file actually is before clicking.
+### B3. Per-asset gating in `GlobalAssets`
+- Drop the global `downloadAllowed` flag. Compute per-row in the grid/list and when opening the preview.
+- Filter the list: hide rows where `canView === false` (non-admin, non-owner, `view_others=false`).
+- Visually mark "view-only" rows (small lock icon, no download button).
 
-### 3. Responsive + reliability polish (scoped)
-- Make the `/assets` toolbar wrap cleanly on narrow widths (filters stack instead of overflowing).
-- Add `loading="lazy"` and explicit `width/height` on grid `<img>` to remove CLS and cut initial decode cost.
-- Add a single error-boundary around `<FilePreviewModal>` so a broken media item never blanks the page.
+### B4. Enforce `force_watermark_on_download`
+- `FilePreviewModal` reads the resolved `mustWatermark` and forces the canvas watermark path; if no watermark text is configured, fall back to `branding.org_name` then "CONFIDENTIAL — {date}".
+- `WatermarkedImage` overlay continues to render whenever text exists; no change.
 
-## Out of scope (call out)
-- No schema changes, no migrations, no RLS edits.
-- No global app-wide bundle restructure. If after this pass the rest of the app still feels heavy, we'll do a separate route-splitting pass.
-- No changes to Sidebar/role-permissions wiring (already done in earlier turns).
+### B5. Per-user override editor
+- Add an "Asset access" subsection to the user drawer in `TeamManagement.tsx`: same 5 toggles, with a "Use role default" reset. Writes to `asset_access_policies` with `scope='user', scope_id=user.id`. Calls `clearAssetPolicyCache()` on save.
 
-## Files touched
-- `src/pages/GlobalAssets.tsx` — react-query rewrite of `fetchAssets`, parallel batching, row caps, prefetch signed URLs, responsive toolbar, lazy `<img>`.
-- `src/components/FilePreviewModal.tsx` — loading/error states, no fallback to unsigned URL, audio/video type auto-correct.
-- `src/hooks/useAssetUrl.ts` — return a `{ url, loading, error }` shape (or expose a second hook) so the modal can render states. Keep the old default export signature for other callers via a thin wrapper.
-- `src/components/SignedImage.tsx` — add `loading="lazy"` default + skeleton while resolving.
+### B6. Ownership column hygiene
+- Confirm `assets.uploaded_by` is populated on every insert path (`patients.ts`, `treatment-plans.ts`, ai-capture, voice ingest, case-conversion). Add a backfill migration: `UPDATE assets SET uploaded_by = COALESCE(uploaded_by, (SELECT user_id FROM patients WHERE id = assets.case_id))` for null rows.
+- For synthetic `section-*` / `case-*` rows in `GlobalAssets`, set `uploaded_by` from the source row (`plan_sections.created_by`, `case_requests.user_id`).
 
-## Validation
-- Open `/assets`, confirm first paint < 1s on warm cache, thumbnails appear without per-tile flicker.
-- Click an image → loads. Click a video → plays. Click a file where access is denied → see the clear error state instead of a blank modal.
-- Navigate away and back → instant from react-query cache.
-- Resize to 375px → toolbar wraps, grid collapses to 1 column cleanly.
+### B7. No DB / RLS changes
+Storage RLS already grants read to anyone with patient scope (correct — view_own/view_others is a UX/product policy, not a security boundary). Documented in code comment so a future dev doesn't try to tighten storage RLS and break legitimate previews.
+
+## C. Production-readiness sweep (focused, not boil-the-ocean)
+
+Limit the audit to surfaces touched by this and the last two waves:
+
+1. **Asset URL pipeline** — confirm `useResolvedAssetUrl` / `getAssetUrl` cache invalidation on re-upload; add a `?v=updated_at` cache buster on `asset.updated_at` change.
+2. **Realtime** — ensure `assets` table is in the `supabase_realtime` publication so deletes/updates propagate to grids.
+3. **Notification template coverage** — re-run `node scripts/lint-notification-coverage.mjs`.
+4. **Surface mutation lint** — re-run `node scripts/lint-project-surfaces.mjs` after edits.
+5. **Route audit** — quick sweep that every entry in `nav-catalogue.ts` resolves under `ProtectedRoute` for at least one non-admin role; record gaps in `docs/wiring-report.md`.
+6. **Bundle hygiene** — verify `GlobalAssets` keeps virtualization/limit (already at 60 + load more).
+7. **Demo data sanity** — confirm `[DEMO]` flag still cleans up via existing teardown.
+
+Anything broader than this (full module-by-module audit, perf profiling, accessibility pass) needs its own scoped pass — I'll flag candidates in the wiring report rather than silently expanding scope.
+
+## D. Out of scope
+- New backend tables, new buckets, new edge functions.
+- Changing storage RLS (already correct after last migration).
+- Reworking branding/watermark visual style.
+- A full RBAC re-audit beyond the asset surface.
+
+## E. Verification
+- Log in as `user` role with `view_others=false`: only sees own uploads in `/assets` and inside project detail. Project preview modal shows lock icon, no download button.
+- Same user with `download_own=true`, `force_watermark=true`: own image downloads with a watermark stamped on the canvas even if global watermark text is empty.
+- Admin: unchanged, full access.
+- Re-upload an asset to same path: thumbnail refreshes without manual reload (cache buster).
+- Lint scripts pass; wiring report updated.

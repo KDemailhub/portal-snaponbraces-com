@@ -23,6 +23,8 @@ import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 import { SignedImage } from '@/components/SignedImage';
 import { SignedVideo } from '@/components/SignedVideo';
 import { useAssetPolicy } from '@/hooks/useAssetPolicy';
+import { resolveAssetAccess } from '@/lib/asset-access';
+import { Lock } from 'lucide-react';
 
 interface AssetRow {
   id: string;
@@ -39,6 +41,7 @@ interface AssetRow {
   source: string;
   source_detail?: string;
   tags?: string[];
+  uploaded_by?: string | null;
 }
 
 const CATEGORIES = ['All', 'Photo', 'X-Ray', 'STL', 'Video', 'Document', 'Audio', 'Other', 'Plan Section', 'Case Attachment'];
@@ -49,7 +52,25 @@ export default function GlobalAssets() {
   const { canAccessPatient, loading: scopeLoading } = useUserScope();
   const { policy } = useAssetPolicy();
   const qc = useQueryClient();
-  const downloadAllowed = isAdmin || policy.download_own || policy.download_others;
+  // Per-asset gating happens in render. This is only used for the modal default
+  // before a file is selected; the real values are computed below.
+  const [previewAccess, setPreviewAccess] = useState<{ allowDownload: boolean; mustWatermark: boolean }>({ allowDownload: false, mustWatermark: true });
+
+  /** Open the preview modal with policy-aware download/watermark flags computed for this asset. */
+  const openPreview = (asset: AssetRow) => {
+    const access = resolveAssetAccess({ uploaded_by: asset.uploaded_by }, user?.id, policy, isAdmin);
+    setPreviewAccess({
+      // Honor admin-controlled is_downloadable too.
+      allowDownload: access.canDownload && (asset.is_downloadable ?? true),
+      mustWatermark: access.mustWatermark,
+    });
+    setPreviewFile({
+      name: asset.original_name || asset.category,
+      url: asset.file_url,
+      type: asset.file_type,
+      size: asset.file_size || 0,
+    });
+  };
   const [renderLimit, setRenderLimit] = useState(60);
   const [assets, setAssets] = useState<AssetRow[]>([]);
   const [search, setSearch] = useState('');
@@ -210,6 +231,7 @@ export default function GlobalAssets() {
           patient_id: a.case_id || null,
           source: 'Asset',
           tags: assetTags,
+          uploaded_by: (a as any).uploaded_by || null,
         });
       });
     }
@@ -313,6 +335,11 @@ export default function GlobalAssets() {
 
   const filtered = useMemo(() => {
     let result = isAdmin ? assets : assets.filter(a => a.is_viewable);
+    // Per-asset view gating: respect view_own / view_others.
+    // Synthetic rows (section-*, case-*) have no uploaded_by — treat as "others".
+    if (!isAdmin) {
+      result = result.filter(a => resolveAssetAccess({ uploaded_by: a.uploaded_by }, user?.id, policy, false).canView);
+    }
     if (search) {
       const q = search.toLowerCase();
       result = result.filter(a =>
@@ -505,12 +532,7 @@ export default function GlobalAssets() {
               <Card key={asset.id} className={`overflow-hidden group hover:shadow-md transition-shadow ${selectedIds.has(asset.id) ? 'ring-2 ring-primary' : ''}`}>
                 <div
                   className="h-40 bg-muted/30 flex items-center justify-center cursor-pointer relative"
-                  onClick={() => setPreviewFile({
-                    name: asset.original_name || asset.category,
-                    url: asset.file_url,
-                    type: asset.file_type,
-                    size: asset.file_size || 0,
-                  })}
+                  onClick={() => openPreview(asset)}
                 >
                   {isAdmin && isDeletable(asset.id) && (
                     <div className="absolute top-2 left-2 z-10" onClick={e => e.stopPropagation()}>
@@ -518,6 +540,11 @@ export default function GlobalAssets() {
                         checked={selectedIds.has(asset.id)}
                         onCheckedChange={() => toggleSelect(asset.id)}
                       />
+                    </div>
+                  )}
+                  {!isAdmin && !resolveAssetAccess({ uploaded_by: asset.uploaded_by }, user?.id, policy, false).canDownload && (
+                    <div className="absolute top-2 right-2 z-10 bg-background/80 rounded-full p-1" title="View-only — download restricted">
+                      <Lock className="w-3 h-3 text-muted-foreground" />
                     </div>
                   )}
                   {asset.file_type.startsWith('image') ? (
@@ -608,12 +635,7 @@ export default function GlobalAssets() {
                     />
                   )}
                   <div className="w-10 h-10 bg-muted/30 rounded flex items-center justify-center shrink-0 cursor-pointer"
-                    onClick={() => setPreviewFile({
-                      name: asset.original_name || asset.category,
-                      url: asset.file_url,
-                      type: asset.file_type,
-                      size: asset.file_size || 0,
-                    })}>
+                    onClick={() => openPreview(asset)}>
                     {asset.file_type.startsWith('image') ? (
                       <SignedImage src={asset.file_url} alt="" className="w-full h-full object-cover rounded" />
                     ) : asset.file_type.startsWith('video') ? (
@@ -661,7 +683,8 @@ export default function GlobalAssets() {
         file={previewFile}
         isOpen={!!previewFile}
         onClose={() => setPreviewFile(null)}
-        allowDownload={downloadAllowed}
+        allowDownload={previewAccess.allowDownload}
+        forceWatermarkDownload={previewAccess.mustWatermark}
       />
 
       {/* Single delete dialog */}

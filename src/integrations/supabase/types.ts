@@ -709,6 +709,7 @@ export type Database = {
           original_name: string | null
           related_id: string | null
           tags: string[] | null
+          uploaded_by: string | null
         }
         Insert: {
           case_id?: string | null
@@ -725,6 +726,7 @@ export type Database = {
           original_name?: string | null
           related_id?: string | null
           tags?: string[] | null
+          uploaded_by?: string | null
         }
         Update: {
           case_id?: string | null
@@ -741,6 +743,7 @@ export type Database = {
           original_name?: string | null
           related_id?: string | null
           tags?: string[] | null
+          uploaded_by?: string | null
         }
         Relationships: []
       }
