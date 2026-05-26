@@ -360,8 +360,8 @@ export default function GlobalAssets() {
           description="All files, plan sections, and case attachments across projects."
           breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Operations' }, { label: 'Global Assets' }]}
         />
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-4">
-          <div className="relative flex-1 max-w-sm">
+        <div className="flex flex-wrap items-center gap-2 mb-4">
+          <div className="relative flex-1 min-w-[200px] max-w-sm">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input placeholder="Search files, patients, plans..." className="pl-9" value={search} onChange={e => setSearch(e.target.value)} />
           </div>
@@ -523,7 +523,13 @@ export default function GlobalAssets() {
                   {asset.file_type.startsWith('image') ? (
                     <SignedImage src={asset.file_url} alt={asset.original_name || ''} className="w-full h-full object-cover" />
                   ) : asset.file_type.startsWith('video') ? (
-                    <Film className="w-10 h-10 text-muted-foreground" />
+                    <SignedVideo
+                      src={asset.file_url + '#t=0.1'}
+                      className="w-full h-full object-cover"
+                      preload="metadata"
+                      muted
+                      playsInline
+                    />
                   ) : (
                     <FileText className="w-10 h-10 text-muted-foreground" />
                   )}
