@@ -104,11 +104,25 @@ export default function GlobalAssets() {
 
   const shareToCompanion = async (asset: AssetRow) => {
     if (!asset.patient_id) { toast.error('No project linked to this asset.'); return; }
+    // Derive kind + mime so the companion portal renders the correct media element.
+    const lower = (asset.original_name || asset.file_url || '').toLowerCase();
+    const kind =
+      /\.(jpg|jpeg|png|gif|webp|heic|bmp|svg)(\?|$)/.test(lower) ? 'image' :
+      /\.(mp4|mov|webm|m4v|avi)(\?|$)/.test(lower) ? 'video' :
+      /\.(mp3|m4a|wav|ogg|aac)(\?|$)/.test(lower) ? 'audio' :
+      /\.(pdf)(\?|$)/.test(lower) ? 'pdf' : 'other';
+    // Extract a clean storage path so the portal edge function can mint a signed URL.
+    const m = (asset.file_url || '').match(/\/object\/(?:public|sign)\/case-files\/([^?]+)/i);
+    const storage_path = m ? decodeURIComponent(m[1]) : (asset.file_url || null);
     const { error } = await supabase.from('patient_companion_records').insert({
       patient_id: asset.patient_id,
       title: asset.original_name || asset.category,
       description: `${asset.source}${asset.source_detail ? ` · ${asset.source_detail}` : ''}`,
       file_url: asset.file_url,
+      storage_path,
+      kind,
+      mime_type: null,
+      asset_id: asset.id,
       shared_by: user?.id || null,
       shared_at: new Date().toISOString(),
     } as any);
