@@ -319,6 +319,11 @@ export default function GlobalAssets() {
 
   const filtered = useMemo(() => {
     let result = isAdmin ? assets : assets.filter(a => a.is_viewable);
+    // Per-asset view gating: respect view_own / view_others.
+    // Synthetic rows (section-*, case-*) have no uploaded_by — treat as "others".
+    if (!isAdmin) {
+      result = result.filter(a => resolveAssetAccess({ uploaded_by: a.uploaded_by }, user?.id, policy, false).canView);
+    }
     if (search) {
       const q = search.toLowerCase();
       result = result.filter(a =>
