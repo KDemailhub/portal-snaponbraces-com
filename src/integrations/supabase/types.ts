@@ -5100,7 +5100,7 @@ export type Database = {
         Returns: boolean
       }
       can_use_tool: {
-        Args: { _tool_code: string; _user_id: string }
+        Args: { _tool_slug: string; _user_id: string }
         Returns: boolean
       }
       cancel_vendor_order: {
