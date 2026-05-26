@@ -17,7 +17,7 @@ import { useNotifications } from '@/hooks/useNotifications';
 import { toast } from 'sonner';
 import { format, differenceInMinutes, addDays } from 'date-fns';
 import { sendNotification } from '@/lib/notifications';
-import { SignedImage } from '@/components/SignedImage';
+import { SignedImage, SignedLink } from '@/components/SignedImage';
 import PatientJourneyTimeline from '@/components/portal/PatientJourneyTimeline';
 import NextStepsCard from '@/components/portal/NextStepsCard';
 import PortalNotificationsFlyout from '@/components/portal/PortalNotificationsFlyout';
