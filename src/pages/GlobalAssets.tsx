@@ -214,12 +214,7 @@ export default function GlobalAssets() {
       });
     }
 
-    // 2. Fetch from plan_sections (file_url IS NOT NULL)
-    const { data: sections } = await supabase
-      .from('plan_sections')
-      .select('id, section_type, file_url, created_at, plan_id')
-      .not('file_url', 'is', null);
-
+    // 2. Plan sections (already fetched above in parallel)
     if (sections && sections.length > 0) {
       const planIds = [...new Set(sections.map(s => s.plan_id))];
       const { data: plans } = await supabase.from('treatment_plans').select('id, plan_name, phase_id').in('id', planIds);
@@ -284,12 +279,7 @@ export default function GlobalAssets() {
       });
     }
 
-    // 3. Fetch from case_requests (attachments array)
-    const { data: caseReqs } = await supabase
-      .from('case_requests')
-      .select('id, patient_name, request_type, attachments, created_at')
-      .eq('is_deleted', false);
-
+    // 3. Case requests (already fetched above in parallel)
     if (caseReqs) {
       caseReqs.forEach(cr => {
         const attachments = cr.attachments as any[];
@@ -316,13 +306,10 @@ export default function GlobalAssets() {
 
     // Sort all by date desc
     allAssets.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-    // Build distinct tags list
     const tagSet = new Set<string>();
     allAssets.forEach(a => (a.tags || []).forEach(t => tagSet.add(t)));
-    setAllTags([...tagSet].sort());
-    setAssets(allAssets);
-    setLoading(false);
-  };
+    return { rows: allAssets, tags: [...tagSet].sort() };
+  }
 
   const filtered = useMemo(() => {
     let result = isAdmin ? assets : assets.filter(a => a.is_viewable);
