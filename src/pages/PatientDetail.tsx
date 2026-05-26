@@ -218,7 +218,7 @@ export default function PatientDetail() {
   const { id } = useParams();
   const isNew = id === 'new';
   const { user } = useAuth();
-  const { isAdmin, isPatient, isReceptionist, isDoctor, isCoordinator, isAccounts, isDesigner, isUser, isClinic, isLab, loading: roleLoading } = useRole();
+  const { isAdmin, isPatient, isReceptionist, isDoctor, isCoordinator, isAccounts, isDesigner, isProduction, isDispatch, isUser, isClinic, isLab, loading: roleLoading } = useRole();
   // Treat external client roles (user / clinic / lab) as read-only stakeholders that still
   // need visibility into the case workbench, clinical content, assets and billing.
   const isExternalClient = isUser || isClinic || isLab;
