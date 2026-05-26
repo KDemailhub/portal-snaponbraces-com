@@ -47,6 +47,7 @@ export default function GlobalAssets() {
   const { canAccessPatient, loading: scopeLoading } = useUserScope();
   const { policy } = useAssetPolicy();
   const downloadAllowed = isAdmin || policy.download_own || policy.download_others;
+  const [renderLimit, setRenderLimit] = useState(60);
   const [assets, setAssets] = useState<AssetRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -313,6 +314,11 @@ export default function GlobalAssets() {
     return result;
   }, [assets, search, filterCategory, filterTag, isAdmin]);
 
+  // Reset render window whenever the filtered list changes shape.
+  useEffect(() => { setRenderLimit(60); }, [search, filterCategory, filterTag]);
+
+  const visible = useMemo(() => filtered.slice(0, renderLimit), [filtered, renderLimit]);
+
   // Selectable = only real asset rows in the filtered list
   const selectableFiltered = useMemo(() => filtered.filter(a => isDeletable(a.id)), [filtered]);
   const allSelectableSelected = selectableFiltered.length > 0 && selectableFiltered.every(a => selectedIds.has(a.id));
@@ -480,7 +486,7 @@ export default function GlobalAssets() {
           </Card>
         ) : viewMode === 'grid' ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {filtered.map(asset => (
+            {visible.map(asset => (
               <Card key={asset.id} className={`overflow-hidden group hover:shadow-md transition-shadow ${selectedIds.has(asset.id) ? 'ring-2 ring-primary' : ''}`}>
                 <div
                   className="h-40 bg-muted/30 flex items-center justify-center cursor-pointer relative"
@@ -570,7 +576,7 @@ export default function GlobalAssets() {
           </div>
         ) : (
           <div className="space-y-2">
-            {filtered.map(asset => (
+            {visible.map(asset => (
               <Card key={asset.id} className={`hover:shadow-md transition-shadow ${selectedIds.has(asset.id) ? 'ring-2 ring-primary' : ''}`}>
                 <CardContent className="p-3 flex items-center gap-3">
                   {isAdmin && isDeletable(asset.id) && (
@@ -619,6 +625,13 @@ export default function GlobalAssets() {
                 </CardContent>
               </Card>
             ))}
+          </div>
+        )}
+        {!loading && filtered.length > visible.length && (
+          <div className="flex justify-center mt-4">
+            <Button variant="outline" size="sm" onClick={() => setRenderLimit(n => n + 60)}>
+              Load more ({filtered.length - visible.length} remaining)
+            </Button>
           </div>
         )}
       </main>
