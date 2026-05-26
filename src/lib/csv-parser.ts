@@ -25,6 +25,8 @@ export interface ToothMovementData {
     teeth: string[];
     parameters: Record<string, Record<string, number | null>>;
   };
+  /** Teeth detected as extracted (all movement cells blank or zero across rows). */
+  extractions?: { maxilla: string[]; mandible: string[] };
 }
 
 // Contact IPR: combined mesial of one tooth + distal of adjacent tooth
@@ -33,6 +35,45 @@ export interface ContactIPR {
   tooth2: string;
   value: number;
   step: string;
+}
+
+// ---------------------------------------------------------------------------
+// Orthodontic helpers — extraction awareness
+//
+// When a tooth is extracted the IPR contacts adjacent to the missing tooth
+// no longer exist (the space is closed by bodily movement, not stripping).
+// We detect extractions from the source CSV and use this set everywhere the
+// data is rendered so we never plot phantom contacts or zero-spikes.
+// ---------------------------------------------------------------------------
+
+export const UPPER_TEETH_ORDER = ['18','17','16','15','14','13','12','11','21','22','23','24','25','26','27','28'];
+export const LOWER_TEETH_ORDER = ['48','47','46','45','44','43','42','41','31','32','33','34','35','36','37','38'];
+
+/**
+ * A tooth column is considered extracted when every movement parameter cell
+ * is empty / null / 0 — matches both OnyxCeph exports (blank = Option A) and
+ * (0 = Option B) of the same record.
+ */
+export function detectExtractions(movement: ToothMovementData): { maxilla: string[]; mandible: string[] } {
+  const out = { maxilla: [] as string[], mandible: [] as string[] };
+  (['maxilla', 'mandible'] as const).forEach((arch) => {
+    const { teeth, parameters } = movement[arch];
+    const paramKeys = Object.keys(parameters);
+    if (!teeth.length || !paramKeys.length) return;
+    teeth.forEach((tooth) => {
+      const allEmpty = paramKeys.every((p) => {
+        const v = parameters[p]?.[tooth];
+        return v === null || v === undefined || v === 0;
+      });
+      if (allEmpty) out[arch].push(tooth);
+    });
+  });
+  return out;
+}
+
+export function isExtracted(extractions: { maxilla: string[]; mandible: string[] } | undefined, tooth: string): boolean {
+  if (!extractions) return false;
+  return extractions.maxilla.includes(tooth) || extractions.mandible.includes(tooth);
 }
 
 function cleanText(text: string): string {
@@ -149,23 +190,28 @@ export function parseToothMovementCSV(content: string): ToothMovementData {
 }
 
 // Get IPR at contact points between adjacent teeth
-export function getContactIPR(iprData: IPRData, arch: 'maxilla' | 'mandible', stepIndex: number): ContactIPR[] {
+export function getContactIPR(
+  iprData: IPRData,
+  arch: 'maxilla' | 'mandible',
+  stepIndex: number,
+  extractions?: { maxilla: string[]; mandible: string[] },
+): ContactIPR[] {
   const archData = iprData[arch];
   if (!archData.steps[stepIndex]) return [];
   
   const step = archData.steps[stepIndex];
   const contacts: ContactIPR[] = [];
-  
-  // Upper: 18-28, teeth go 18d,18m,17d,17m,...,11d,11m | 21m,21d,...,28m,28d
-  // Contact between tooth A and tooth B is: A's mesial + B's distal (or vice versa)
-  const upperTeethOrder = ['18','17','16','15','14','13','12','11','21','22','23','24','25','26','27','28'];
-  const lowerTeethOrder = ['48','47','46','45','44','43','42','41','31','32','33','34','35','36','37','38'];
-  
-  const teethOrder = arch === 'maxilla' ? upperTeethOrder : lowerTeethOrder;
+  const teethOrder = arch === 'maxilla' ? UPPER_TEETH_ORDER : LOWER_TEETH_ORDER;
+  const extractedSet = new Set<string>(arch === 'maxilla' ? (extractions?.maxilla ?? []) : (extractions?.mandible ?? []));
   
   for (let i = 0; i < teethOrder.length - 1; i++) {
     const toothA = teethOrder[i];
     const toothB = teethOrder[i + 1];
+
+    // Orthodontic rule: if either tooth of a contact pair is extracted there
+    // is no inter-proximal contact to strip — skip the pair entirely so the
+    // diagram never shows phantom IPR adjacent to a missing tooth.
+    if (extractedSet.has(toothA) || extractedSet.has(toothB)) continue;
     
     // Contact is between mesial of A and distal of B (when going from distal to mesial direction)
     // Actually: for right side teeth (18-11, 48-41), mesial is toward midline
