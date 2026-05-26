@@ -63,6 +63,7 @@ export default function TeamManagement() {
 
   const [permsDialogOpen, setPermsDialogOpen] = useState(false);
   const [permsMember, setPermsMember] = useState<TeamMember | null>(null);
+  const [assetPolicyMember, setAssetPolicyMember] = useState<TeamMember | null>(null);
   const [deleteMember, setDeleteMember] = useState<TeamMember | null>(null);
 
   useEffect(() => { fetchTeam(); fetchPatients(); }, []);
@@ -246,6 +247,9 @@ export default function TeamManagement() {
                         {member.user_id !== user?.id && member.role !== 'admin' && (
                           <Button variant="ghost" size="icon" className="h-7 w-7 text-primary" onClick={() => { setPermsMember(member); setPermsDialogOpen(true); }} title="Granular permissions"><ShieldCheck className="w-3 h-3" /></Button>
                         )}
+                        {member.user_id !== user?.id && member.role !== 'admin' && (
+                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setAssetPolicyMember(member)} title="Asset access policy"><Lock className="w-3 h-3" /></Button>
+                        )}
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEditDialog(member)} title="Edit user"><Edit className="w-3 h-3" /></Button>
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openPasswordDialog(member)} title="Change password"><KeyRound className="w-3 h-3" /></Button>
                         {member.user_id !== user?.id && (
@@ -355,6 +359,15 @@ export default function TeamManagement() {
           userRole={permsMember.role}
           currentAdminId={user.id}
           currentAdminName={user.email || 'Admin'}
+        />
+      )}
+
+      {assetPolicyMember && (
+        <UserAssetPolicyDialog
+          open={!!assetPolicyMember}
+          onOpenChange={(o) => { if (!o) setAssetPolicyMember(null); }}
+          userId={assetPolicyMember.user_id}
+          userName={assetPolicyMember.display_name}
         />
       )}
     </div>
