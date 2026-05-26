@@ -175,20 +175,20 @@ export default function AdminArchives() {
     (userArchives || []).forEach(u => results.push({ id: u.id, name: u.display_name || u.email || 'User', detail: `${u.role || ''} • by ${u.archived_by_name || 'admin'}`, archived_at: u.archived_at, type: 'team_user' }));
 
     // Expenses
-    const { data: expensesData } = await supabase.from('expenses').select('id, description, amount_usd, expense_date, category').eq('is_deleted', true);
-    (expensesData || []).forEach(e => results.push({ id: e.id, name: e.description || 'Expense', detail: `${e.category || ''} • $${e.amount_usd ?? 0}`, archived_at: e.expense_date || new Date().toISOString(), type: 'expense' }));
+    const { data: expensesData } = await supabase.from('expenses').select('id, description, amount, created_at, category').eq('is_deleted', true);
+    (expensesData || []).forEach((e: any) => results.push({ id: e.id, name: e.description || 'Expense', detail: `${e.category || ''} • $${e.amount ?? 0}`, archived_at: e.created_at || new Date().toISOString(), type: 'expense' }));
 
     // Production jobs
-    const { data: jobsData } = await supabase.from('production_jobs').select('id, job_number, status, created_at').eq('is_deleted', true);
-    (jobsData || []).forEach(j => results.push({ id: j.id, name: j.job_number || 'Job', detail: j.status || '', archived_at: j.created_at || new Date().toISOString(), type: 'production_job' }));
+    const { data: jobsData } = await supabase.from('production_jobs').select('id, display_id, status, created_at').eq('is_deleted', true);
+    (jobsData || []).forEach((j: any) => results.push({ id: j.id, name: j.display_id || 'Job', detail: j.status || '', archived_at: j.created_at || new Date().toISOString(), type: 'production_job' }));
 
     // Communications
     const { data: commsData } = await supabase.from('communications').select('id, subject, type, created_at').eq('is_deleted', true);
     (commsData || []).forEach(c => results.push({ id: c.id, name: c.subject || 'Message', detail: c.type || '', archived_at: c.created_at || new Date().toISOString(), type: 'communication' }));
 
     // Journeys
-    const { data: journeysData } = await supabase.from('journeys').select('id, name, status, deleted_at').eq('is_deleted', true);
-    (journeysData || []).forEach(j => results.push({ id: j.id, name: j.name || 'Journey', detail: j.status || '', archived_at: j.deleted_at || new Date().toISOString(), type: 'journey' }));
+    const { data: journeysData } = await supabase.from('journeys').select('id, goal, kind, status, deleted_at').eq('is_deleted', true);
+    (journeysData || []).forEach((j: any) => results.push({ id: j.id, name: j.goal || j.kind || 'Journey', detail: j.status || '', archived_at: j.deleted_at || new Date().toISOString(), type: 'journey' }));
 
     setItems(results);
     setLoading(false);
