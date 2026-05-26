@@ -1,87 +1,91 @@
-## Goal
+## 1. Companion-share asset bug (the share icon on asset cards)
 
-You're reporting four concrete symptoms that all point at the same underlying issue: **role gating is split across three layers (route guards in `App.tsx`, sidebar visibility in `Sidebar.tsx`, and the `MATRIX` in `role-modules.ts`) and they disagree.** Lab users get routes the matrix says they shouldn't have, assets refuse to render because the URL path is wrong, and admin-only toggles (Command Center flag) have no UI.
+**What it does today:** `shareToCompanion()` in `GlobalAssets.tsx` inserts a `patient_companion_records` row holding the asset's `file_url`. The patient's companion link (`/companion/:token`, `PatientPortalPublic.tsx`) lists those records. Media doesn't render because `file_url` is now a **private `case-files` path** — the public viewer has no session, so it can't mint a signed URL client-side, and the row stores the bare path (or a legacy public URL that no longer works).
 
-This plan fixes the symptoms and re-aligns the three layers so future role/permission work touches **one source of truth**.
+**Fix:**
+- Server-side resolution in `get-shared-report` (and the companion-records reader path) — for every `patient_companion_records.file_url`, extract the case-files path and mint a 1 h signed URL with the service role, exactly like we already do for plan-section media. Send the signed URL inside the payload.
+- Stamp `mime_type` and a derived `kind` (`image|video|audio|pdf|other`) on the record at insert time so the portal renders the right element (image / `<video>` / `<audio>` / download tile) — today it always tries an `<img>`.
+- Apply the global watermark overlay to images and a download veneer on video/audio per `branding_settings.allow_companion_download`.
+- Toast becomes "Shared — visible in companion link" and we surface the existing link from the patient's share settings inline so the user can copy it from the asset card directly.
 
-## Scope (this pass)
+**Companion-share scope = single asset** (per your answer): no parent-context viewer, no extra sibling list. The asset just becomes visible inside the existing companion mini-app's "Photos / Files" section.
 
-### 1. Lock down Lab / Clinic / User / Doctor route access
+## 2. Global Assets & Global Messages for non-admin roles
 
-Audit every `<ProtectedRoute allowedRoles=[…]>` in `src/App.tsx` against `MATRIX` in `src/lib/role-modules.ts`. Currently many routes list `'lab','clinic','user'` for screens those roles aren't supposed to see (production board, dispatch, kanban, expenses, analytics, CRM, audit, tools admin, etc.).
+Today both pages redirect non-admins to dashboard. Change to a **read-only scoped view**:
 
-Approach: **make `MATRIX` the single source of truth**. Replace ad-hoc `allowedRoles` arrays with a helper:
+- **RLS already exists** via `can_access_patient(_user_id, patient_id)`. Make both pages query with that filter and remove the front-end `isAdmin` redirect.
+- Hide destructive controls (bulk delete, permanent delete, edit caption, share-to-companion) for non-admins; show only View + Download.
+- **Download path** routes through a new `get-watermarked-asset` edge function that:
+  - Checks the user's `asset_access_policy` (own vs others, download own/others).
+  - If `force_watermark_on_download = true`, watermarks images server-side (Sharp) and streams; PDFs get a stamped footer; video/audio fall back to a watermarked still + original (we'll skip in-stream WM for now to avoid corruption risk).
+  - Returns 403 with a clear message when policy forbids.
+- Same pattern for **Global Messages**: scope server-side, hide moderation actions, but allow read + reply for users who can access the conversation.
 
-```ts
-<ProtectedRoute module="production">…</ProtectedRoute>
+## 3. Tools — per-tool + per-category assignment
+
+Extend the existing `tools` table:
+
+```text
+tools                              tool_assignments (new)
+─────                              ────────────────
+id                                 id
+code               ◀───────────    tool_code           (nullable)
+name                               category_code       (nullable)
+category_code      ◀──────┐        scope               'role' | 'user'
+…                         │        scope_id            text (role name) or uuid (user_id)
+                          │
+                          └────── exactly one of tool_code / category_code is set
 ```
 
-`ProtectedRoute` internally calls `canSee(role, module)`. Routes that need a finer permission still use `requirePermission`. This eliminates the drift that lets Lab into `/production`.
+Resolution order (most → least specific):
+1. user override on the tool
+2. user override on the category
+3. role grant on the tool
+4. role grant on the category
+5. fallback: admin only
 
-Lab will be restricted to: dashboard, submitted-cases, messages, notifications, assets (read-only). All other top-level routes will redirect to `/`.
+UI:
+- **Admin → Tools Library**: per-row "Access" button opens a sheet with two tabs (Roles, Specific users) and a Category toggle "apply to whole category".
+- The existing `Tools` page filters out tools the current user has no resolved access to.
+- `useToolAccess(toolCode)` hook caches per-session, drives both the menu and the `/tools/:code` route guard (returns 403 page instead of dashboard redirect).
 
-### 2. Fix workbench media + assets not loading
+Same pattern is wired into the **MoreDrawer** so a tool granted to a `lab` user shows up automatically without code changes.
 
-Two distinct bugs:
+## 4. Performance — safe wins + realtime audit
 
-- **Plan media in workbench**: `PatientDetail.tsx` renders plan attachments. Previous pass moved most paths to `<SignedLink>` / `<SignedImage>` but plan-card thumbnails and the asset gallery still call `file_url` directly. Audit `PatientDetail.tsx`, `PlanEditor.tsx`, `GlobalAssets.tsx` and route every `file_url`/`url`/`thumbnail_url` originating from `case-files` bucket through `useAssetUrl`.
-- **RLS on storage**: confirm `can_access_storage_path` covers Lab role read paths for assets they're scoped to (via `user_assignments`). If Lab is the owner role and the asset's patient is in their company/clinic scope, allow signed-URL read.
+**Safe wins**
+- Add the indexes flagged by `supabase--linter` (most are on `patient_id`, `created_at`, `kind` foreign keys).
+- Paginate Global Assets / Global Messages / Notifications (server-side `range()`), default 60 rows; current implementations pull up to 1000.
+- Memoise heavy renders in `PatientDetail` workbench (`useMemo` around section-derivation, `React.memo` on AssetCard/SectionCard) and split the timeline chart into a lazy chunk.
+- Fix the audio-section duplicate (already started) by collapsing empty placeholder + transcript rows in the section reducer.
 
-Asset detail "More" popup rendering behind the tab is a `z-index` issue in `AssetDetailDrawer` — set the dialog/popover to `z-50` (above the tab strip which is `z-40`).
+**Realtime audit**
+- Today many components mount their own channel; in `PatientDetail` alone there are 6+ subscriptions firing overlapping invalidations.
+- Consolidate into a single `useRealtimePatient(patientId)` provider that fans out via a tiny pub/sub. We already have a skeleton; finish it and migrate the noisy callers (PatientDetail, AssetGrid, BillingPanel, PlanEditor, MessagesPanel).
+- Debounce React-Query invalidations (`setTimeout 250 ms`, coalesced by query key) so a burst of postgres_changes events doesn't trigger a refetch storm.
+- Add a dev-only counter that warns in console when a channel re-subscribes within 2 s of unsubscribing (regression guard).
 
-### 3. "Production / 1 job" in workbench redirects to dashboard
+No route-level code splitting or vendor-bundle work in this pass — keeping risk low per your choice.
 
-Root cause: the workbench tab's "Production jobs" chip links to `/production/jobs/:id`. Lab hits the route, `ProtectedRoute` rejects them, redirects to `/`. After fix #1, the link itself will be hidden for Lab (chip only renders when `canSee(role,'production')`).
+## 5. Wiring verification (mandatory before sign-off)
 
-For non-Lab roles where the click currently still fails, change the link to the relational job-detail drawer instead of a full-page route, so it opens in-context on the workbench.
+For each change above:
+- Log in as **lab**, **clinic**, **doctor**, **user** roles via the existing impersonation tool and walk: Global Assets → download → Tools → companion link from a known patient.
+- Run `supabase--linter` after the migration and resolve every advisory.
+- Run the existing `scripts/lint-project-surfaces.mjs` and the notification-coverage linter to catch any surface that lost its access guard.
+- Snapshot test: open `/patient/62610dfd-…` (Chris Magala), confirm Audio section is single, plan media renders, Assets tab shows all 32 files with thumbnails.
 
-### 4. Command Center toggle
+## Technical details
 
-`CommandCenter.tsx` checks `isEnabled('command_center')` but there's no admin UI to flip the flag. Add a "Feature flags" card in `src/pages/Settings.tsx` (admin-only) listing rows from `app_feature_flags` with a `Switch` per flag, writing back via an admin-guarded update. Also surface it on `AdminPermissionsMatrix` so admins find it where they expect.
+- **Migrations**: `tool_assignments` table + RLS (admin RW, all authenticated read), helper RPC `can_use_tool(_uid, _code) returns boolean`; index additions on `patient_companion_records(patient_id, created_at)`, `assets(patient_id, kind)`, `messages(patient_id, created_at)`.
+- **Edge functions**: new `get-watermarked-asset`; extend `get-shared-report` to resolve companion-record file_urls; both reuse `extractCaseFilesPath()` from `src/lib/asset-url.ts` (mirrored server-side).
+- **Files touched (frontend)**: `GlobalAssets.tsx`, `Messages.tsx`, `PatientPortalPublic.tsx`, `PatientDetail.tsx`, `Tools.tsx`, `ToolsLibrary.tsx`, `MoreDrawer`, new `src/hooks/useToolAccess.ts`, new `src/components/admin/ToolAccessSheet.tsx`, new `src/hooks/useRealtimePatient.ts` (replaces ad-hoc channels).
+- **No behaviour change for admin** — every new gate short-circuits when `isAdmin`.
+- **Rollback**: each migration is additive; new edge functions don't replace existing ones; the redirects we remove are guarded behind the same `can_access_patient` RLS so removal can't leak data.
 
-### 5. Cross-cutting wiring sweep
+## Out of scope (call out if you want them in)
 
-For each module the user listed — presets, billing/financials, case project tabs, asset management (visibility/watermark/downloadable), companion link, aligner — verify:
-
-- Sidebar entry uses `canSee(role, module)`.
-- Route in `App.tsx` uses the matching module guard.
-- In-page action buttons (download, share, watermark toggle) wrapped in `<Can module=… action=…>`.
-- DB RLS already allows the role; if not, flag as out-of-scope (RLS is touched only where a UI gate exposes data the user can't actually read).
-
-Output an updated `docs/role-journeys.md` table listing every role × module × access level so this never drifts again.
-
-## Out of scope (intentionally)
-
-- Email infra (you said you'll reconfigure on the other workspace).
-- New features. This is hardening only.
-- Re-architecting the RBAC table — current `permissions` / `role_permissions` / `user_permission_overrides` design stays; we just *use* it consistently in the UI layer.
-
-## Technical changes
-
-| File | Change |
-|---|---|
-| `src/components/ProtectedRoute.tsx` | Add `module?: ModuleKey` prop; gate via `canSee(role, module)` |
-| `src/App.tsx` | Replace ~40 `allowedRoles=[…]` with `module="…"` |
-| `src/lib/role-modules.ts` | Trim `lab`/`clinic`/`user`/`doctor` matrices to the intended set; add any missing module keys |
-| `src/components/Sidebar.tsx` | Replace inline `isAdmin || isFoo` literals with `canSee(role, module)` |
-| `src/pages/PatientDetail.tsx` + `PlanEditor.tsx` + `GlobalAssets.tsx` | Route remaining raw `file_url` reads through `useAssetUrl`/`SignedLink`/`SignedImage`/`SignedAudio`/`SignedVideo` |
-| `src/components/AssetDetailDrawer.tsx` (or equivalent popover) | Bump `z-index` above the tab bar |
-| `src/pages/Settings.tsx` | Add admin "Feature flags" card; insert/update rows in `app_feature_flags` |
-| `docs/role-journeys.md` | Updated role×module access matrix |
-
-## Verification
-
-After implementation, for each role (admin, doctor, coordinator, receptionist, customer_agent, sales, production, designer, dispatch, accounts, lab, clinic, user, patient) confirm:
-
-1. Sidebar renders only the matrix-allowed modules.
-2. Typing a denied route in the URL redirects to `/`.
-3. Workbench shows plan media, audio, PDFs, gallery thumbnails via signed URLs.
-4. Asset "More" menu opens in front of the tab strip.
-5. Admin can toggle Command Center on/off in Settings, and `/command` reflects it within the cache window.
-
-## Question before I start
-
-The list is long but mechanical. Two confirmations:
-
-- **Lab role read-access to assets**: should Lab see *all* assets across their assigned clinics/companies, or only assets attached to patients they're explicitly assigned? (Current code says company-scoped.)
-- **Doctor role on production**: keep doctors fully out of `/production` and `/dispatch` (current `MATRIX`), or allow read-only view of their own patients' jobs? Either is defensible — confirm so I gate it correctly.
+- Full RBAC sweep of Billing / Aligners / Production (separate role-by-role pass).
+- Route-level code splitting / bundle analysis.
+- In-stream video/audio watermarking (would need ffmpeg in an edge function).

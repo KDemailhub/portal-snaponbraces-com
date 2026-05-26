@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import CompanionRecordMedia from '@/components/CompanionRecordMedia';
 import { useParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Card } from '@/components/ui/card';
@@ -74,7 +75,7 @@ interface PortalData {
   aligners?: AlignerInfo[] | null;
   photos: Array<{ id: string; url: string; note: string | null; created_at: string }> | null;
   aligner_photos?: Array<{ id: string; url: string; stage_no: number | null; arch: string | null; source: string; created_at: string }> | null;
-  records?: Array<{ id: string; title: string; description: string | null; url: string | null; shared_at: string | null }> | null;
+  records?: Array<{ id: string; title: string; description: string | null; url: string | null; shared_at: string | null; kind?: string | null; mime_type?: string | null }> | null;
   journey: Array<{ id: string; kind: string; current_stage: string | null; status: string; started_at: string }> | null;
 }
 
@@ -699,14 +700,20 @@ export default function PatientPortalPublic() {
             <div className="flex items-center gap-2"><FileText className="h-5 w-5 text-primary" /><h2 className="font-semibold">Shared records</h2></div>
             <ul className="space-y-2">
               {(data.records || []).map((r) => (
-                <li key={r.id} className="flex items-start justify-between gap-3 rounded-md border bg-background/60 p-3 text-sm">
+                <li key={r.id} className="space-y-2 rounded-md border bg-background/60 p-3 text-sm">
                   <div className="min-w-0">
                     <p className="font-medium truncate">{r.title}</p>
                     {r.description && <p className="text-xs text-muted-foreground line-clamp-2">{r.description}</p>}
                     {r.shared_at && <p className="text-[10px] text-muted-foreground mt-1">Shared {format(new Date(r.shared_at), 'dd MMM yyyy')}</p>}
                   </div>
-                  {r.url && allowDownload && (
-                    <a href={r.url} target="_blank" rel="noreferrer" className="text-primary text-xs underline shrink-0">Open</a>
+                  {token && (
+                    <CompanionRecordMedia
+                      recordId={r.id}
+                      token={token}
+                      kind={r.kind}
+                      title={r.title}
+                      allowDownload={allowDownload}
+                    />
                   )}
                 </li>
               ))}

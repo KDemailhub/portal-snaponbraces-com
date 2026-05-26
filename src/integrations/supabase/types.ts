@@ -2785,6 +2785,8 @@ export type Database = {
           description: string | null
           file_url: string | null
           id: string
+          kind: string | null
+          mime_type: string | null
           patient_id: string
           revoked_at: string | null
           shared_at: string
@@ -2797,6 +2799,8 @@ export type Database = {
           description?: string | null
           file_url?: string | null
           id?: string
+          kind?: string | null
+          mime_type?: string | null
           patient_id: string
           revoked_at?: string | null
           shared_at?: string
@@ -2809,6 +2813,8 @@ export type Database = {
           description?: string | null
           file_url?: string | null
           id?: string
+          kind?: string | null
+          mime_type?: string | null
           patient_id?: string
           revoked_at?: string | null
           shared_at?: string
@@ -4355,6 +4361,36 @@ export type Database = {
           },
         ]
       }
+      tool_assignments: {
+        Row: {
+          category_code: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          scope: string
+          scope_id: string
+          tool_code: string | null
+        }
+        Insert: {
+          category_code?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          scope: string
+          scope_id: string
+          tool_code?: string | null
+        }
+        Update: {
+          category_code?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          scope?: string
+          scope_id?: string
+          tool_code?: string | null
+        }
+        Relationships: []
+      }
       tool_views: {
         Row: {
           last_viewed_at: string
@@ -5061,6 +5097,10 @@ export type Database = {
       }
       can_asset_action: {
         Args: { _action: string; _is_owner: boolean; _user_id: string }
+        Returns: boolean
+      }
+      can_use_tool: {
+        Args: { _tool_slug: string; _user_id: string }
         Returns: boolean
       }
       cancel_vendor_order: {
