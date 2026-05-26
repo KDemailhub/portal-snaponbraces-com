@@ -331,15 +331,19 @@ export default function AdminArchives() {
     finding: 'Findings', procedure: 'Procedures', plan_option: 'Plan Options',
     clinical_note: 'Clinical Notes', consent: 'Consents', appointment: 'Appointments',
     quick_capture: 'Quick Captures', receipt: 'Receipts', preset: 'Services', team_user: 'Team Users',
+    expense: 'Expenses', production_job: 'Production Jobs',
+    communication: 'Communications', journey: 'Journeys',
   };
 
-  const tabs = ['team_users', 'cases', 'plans', 'phases', 'case_requests', 'entities', 'invoices', 'receipts', 'presets', 'assets', 'findings', 'procedures', 'plan_options', 'clinical_notes', 'consents', 'appointments', 'quick_captures'];
+  const tabs = ['team_users', 'cases', 'plans', 'phases', 'journeys', 'case_requests', 'entities', 'invoices', 'receipts', 'expenses', 'presets', 'production_jobs', 'communications', 'assets', 'findings', 'procedures', 'plan_options', 'clinical_notes', 'consents', 'appointments', 'quick_captures'];
   const tabTypeMap: Record<string, string> = {
     cases: 'case', plans: 'plan', phases: 'phase', case_requests: 'case_request',
     entities: 'entity', invoices: 'invoice', assets: 'asset',
     findings: 'finding', procedures: 'procedure', plan_options: 'plan_option',
     clinical_notes: 'clinical_note', consents: 'consent', appointments: 'appointment',
     quick_captures: 'quick_capture', receipts: 'receipt', presets: 'preset', team_users: 'team_user',
+    expenses: 'expense', production_jobs: 'production_job',
+    communications: 'communication', journeys: 'journey',
   };
 
   const renderItems = (type: string) => {
