@@ -55,6 +55,22 @@ export default function GlobalAssets() {
   // Per-asset gating happens in render. This is only used for the modal default
   // before a file is selected; the real values are computed below.
   const [previewAccess, setPreviewAccess] = useState<{ allowDownload: boolean; mustWatermark: boolean }>({ allowDownload: false, mustWatermark: true });
+
+  /** Open the preview modal with policy-aware download/watermark flags computed for this asset. */
+  const openPreview = (asset: AssetRow) => {
+    const access = resolveAssetAccess({ uploaded_by: asset.uploaded_by }, user?.id, policy, isAdmin);
+    setPreviewAccess({
+      // Honor admin-controlled is_downloadable too.
+      allowDownload: access.canDownload && (asset.is_downloadable ?? true),
+      mustWatermark: access.mustWatermark,
+    });
+    setPreviewFile({
+      name: asset.original_name || asset.category,
+      url: asset.file_url,
+      type: asset.file_type,
+      size: asset.file_size || 0,
+    });
+  };
   const [renderLimit, setRenderLimit] = useState(60);
   const [assets, setAssets] = useState<AssetRow[]>([]);
   const [search, setSearch] = useState('');
@@ -516,12 +532,7 @@ export default function GlobalAssets() {
               <Card key={asset.id} className={`overflow-hidden group hover:shadow-md transition-shadow ${selectedIds.has(asset.id) ? 'ring-2 ring-primary' : ''}`}>
                 <div
                   className="h-40 bg-muted/30 flex items-center justify-center cursor-pointer relative"
-                  onClick={() => setPreviewFile({
-                    name: asset.original_name || asset.category,
-                    url: asset.file_url,
-                    type: asset.file_type,
-                    size: asset.file_size || 0,
-                  })}
+                  onClick={() => openPreview(asset)}
                 >
                   {isAdmin && isDeletable(asset.id) && (
                     <div className="absolute top-2 left-2 z-10" onClick={e => e.stopPropagation()}>
@@ -529,6 +540,11 @@ export default function GlobalAssets() {
                         checked={selectedIds.has(asset.id)}
                         onCheckedChange={() => toggleSelect(asset.id)}
                       />
+                    </div>
+                  )}
+                  {!isAdmin && !resolveAssetAccess({ uploaded_by: asset.uploaded_by }, user?.id, policy, false).canDownload && (
+                    <div className="absolute top-2 right-2 z-10 bg-background/80 rounded-full p-1" title="View-only — download restricted">
+                      <Lock className="w-3 h-3 text-muted-foreground" />
                     </div>
                   )}
                   {asset.file_type.startsWith('image') ? (
