@@ -627,6 +627,13 @@ export default function GlobalAssets() {
             ))}
           </div>
         )}
+        {!loading && filtered.length > visible.length && (
+          <div className="flex justify-center mt-4">
+            <Button variant="outline" size="sm" onClick={() => setRenderLimit(n => n + 60)}>
+              Load more ({filtered.length - visible.length} remaining)
+            </Button>
+          </div>
+        )}
       </main>
 
       <FilePreviewModal
