@@ -177,7 +177,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
     { to: '/submitted-cases', icon: Inbox, label: 'Submitted Cases', show: !isPatient && (isAdmin || isCoordinator || isCustomerAgent || isSales), badge: casesPending, badgeTone: 'warning' as const },
     ...(patients[0] ? [{ to: `/case/${patients[0].id}`, icon: Stethoscope, label: 'Case Graph', show: true }] : []),
     { to: '/network', icon: NetworkIcon, label: 'Workspace Network', show: !isPatient },
-    { to: '/assets', icon: FolderOpen, label: 'Global Assets', show: !isPatient && !isDentist && gate(isAdmin || isDesigner || isCoordinator, 'assets') },
+    { to: '/assets', icon: FolderOpen, label: 'Global Assets', show: !isPatient && gate(canSee(role, 'assets'), 'assets') },
   ];
 
   // Schedule
