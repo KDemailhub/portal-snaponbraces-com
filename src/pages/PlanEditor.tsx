@@ -566,7 +566,17 @@ export default function PlanEditor() {
 
   const handleAudioRecorded = (blob: Blob, transcription: string) => {
     const file = new File([blob], `recording_${Date.now()}.webm`, { type: blob.type });
-    setAudioSections(prev => [...prev, { section_type: 'audio', data_json: { transcription }, file_url: URL.createObjectURL(blob), caption: transcription || `Audio ${prev.length + 1}`, sort_order: prev.length, file }]);
+    // Caption is intentionally a short label (not the full transcript) so the
+    // report's audio card does not render the same text twice — the
+    // transcription lives only in data_json.transcription.
+    setAudioSections(prev => [...prev, {
+      section_type: 'audio',
+      data_json: { transcription },
+      file_url: URL.createObjectURL(blob),
+      caption: `Audio ${prev.length + 1}`,
+      sort_order: prev.length,
+      file,
+    }]);
   };
 
   const handleAudioFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
