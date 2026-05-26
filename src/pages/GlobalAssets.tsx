@@ -23,6 +23,8 @@ import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 import { SignedImage } from '@/components/SignedImage';
 import { SignedVideo } from '@/components/SignedVideo';
 import { useAssetPolicy } from '@/hooks/useAssetPolicy';
+import { resolveAssetAccess } from '@/lib/asset-access';
+import { Lock } from 'lucide-react';
 
 interface AssetRow {
   id: string;
@@ -39,6 +41,7 @@ interface AssetRow {
   source: string;
   source_detail?: string;
   tags?: string[];
+  uploaded_by?: string | null;
 }
 
 const CATEGORIES = ['All', 'Photo', 'X-Ray', 'STL', 'Video', 'Document', 'Audio', 'Other', 'Plan Section', 'Case Attachment'];
@@ -49,7 +52,9 @@ export default function GlobalAssets() {
   const { canAccessPatient, loading: scopeLoading } = useUserScope();
   const { policy } = useAssetPolicy();
   const qc = useQueryClient();
-  const downloadAllowed = isAdmin || policy.download_own || policy.download_others;
+  // Per-asset gating happens in render. This is only used for the modal default
+  // before a file is selected; the real values are computed below.
+  const [previewAccess, setPreviewAccess] = useState<{ allowDownload: boolean; mustWatermark: boolean }>({ allowDownload: false, mustWatermark: true });
   const [renderLimit, setRenderLimit] = useState(60);
   const [assets, setAssets] = useState<AssetRow[]>([]);
   const [search, setSearch] = useState('');
@@ -210,6 +215,7 @@ export default function GlobalAssets() {
           patient_id: a.case_id || null,
           source: 'Asset',
           tags: assetTags,
+          uploaded_by: (a as any).uploaded_by || null,
         });
       });
     }
