@@ -5,6 +5,7 @@ import { useRole, AppRole } from '@/hooks/useRole';
 import { ModuleAccessContext, ModuleAccess } from '@/hooks/useModuleAccess';
 import { usePermissions, PermModule, PermAction } from '@/hooks/usePermissions';
 import { RouteErrorBoundary } from '@/components/RouteErrorBoundary';
+import { canSee, ModuleKey } from '@/lib/role-modules';
 
 interface Props {
   children: ReactNode;
@@ -14,6 +15,12 @@ interface Props {
   moduleAccess?: Partial<Record<AppRole, ModuleAccess>>;
   /** Data-driven permission gate. When set, user must have this (module,action). */
   requirePermission?: { module: PermModule; action: PermAction };
+  /**
+   * Visibility-matrix gate. When set, only roles listed in MATRIX[role].includes(module)
+   * may access this route. Use this as the preferred way to gate routes — it shares the
+   * single source of truth with the sidebar and MoreDrawer.
+   */
+  module?: ModuleKey;
 }
 
 export default function ProtectedRoute({
@@ -22,6 +29,7 @@ export default function ProtectedRoute({
   allowedRoles,
   moduleAccess,
   requirePermission,
+  module,
 }: Props) {
   const { user, loading: authLoading } = useAuth();
   const { isAdmin, role, loading: roleLoading } = useRole();
@@ -36,6 +44,7 @@ export default function ProtectedRoute({
   if (!user) return <Navigate to="/auth" replace />;
   if (requireAdmin && !isAdmin) return <Navigate to="/" replace />;
   if (allowedRoles && role && !allowedRoles.includes(role) && !isAdmin) return <Navigate to="/" replace />;
+  if (module && !canSee(role, module)) return <Navigate to="/" replace />;
 
   // Permission-driven gate (additive — admin auto-passes via can())
   if (requirePermission && !can(requirePermission.module, requirePermission.action)) {
