@@ -68,6 +68,14 @@ export default function CaseSubmission() {
   const [existingAttachments, setExistingAttachments] = useState<FileAttachment[]>([]);
   const [files, setFiles] = useState<File[]>([]);
   const [previewFile, setPreviewFile] = useState<{ name: string; url: string; type: string; size: number } | null>(null);
+  const { policy: assetPolicy } = useAssetPolicy();
+  const previewOwnerId = caseData?.user_id || user?.id || null;
+  const previewAccess = resolveAssetAccess(
+    { uploaded_by: previewOwnerId },
+    user?.id,
+    assetPolicy,
+    isAdmin,
+  );
   const [assetPickerOpen, setAssetPickerOpen] = useState(false);
   const [fileTags, setFileTags] = useState<Map<number, string[]>>(new Map());
 
@@ -1072,6 +1080,8 @@ export default function CaseSubmission() {
             isOpen={!!previewFile}
             onClose={() => setPreviewFile(null)}
             file={previewFile}
+            allowDownload={previewAccess.canDownload}
+            forceWatermarkDownload={previewAccess.mustWatermark}
           />
         )}
       </div>
@@ -1436,7 +1446,13 @@ export default function CaseSubmission() {
       </main>
 
       {previewFile && (
-        <FilePreviewModal isOpen={!!previewFile} onClose={() => setPreviewFile(null)} file={previewFile} />
+        <FilePreviewModal
+          isOpen={!!previewFile}
+          onClose={() => setPreviewFile(null)}
+          file={previewFile}
+          allowDownload={previewAccess.canDownload}
+          forceWatermarkDownload={previewAccess.mustWatermark}
+        />
       )}
 
       <AssetPickerDialog
