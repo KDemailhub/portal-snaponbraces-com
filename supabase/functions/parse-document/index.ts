@@ -7,6 +7,12 @@ Deno.serve(async (req) => {
   }
 
   try {
+    const auth = req.headers.get('Authorization')
+    if (!auth?.startsWith('Bearer ')) {
+      return new Response(JSON.stringify({ error: 'unauthorized' }), {
+        status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      })
+    }
     const { fileUrl, context } = await req.json()
     if (!fileUrl) {
       return new Response(JSON.stringify({ error: 'fileUrl is required' }), {
