@@ -13,6 +13,8 @@ import { format } from 'date-fns';
 import { toast } from 'sonner';
 import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 import AssetPickerDialog from '@/components/AssetPickerDialog';
+import { useAssetPolicy } from '@/hooks/useAssetPolicy';
+import { resolveAssetAccess } from '@/lib/asset-access';
 import { notify } from '@/lib/notify';
 import { commKey, markRead } from '@/lib/comm-read-state';
 
@@ -64,7 +66,15 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [chatPreviewFile, setChatPreviewFile] = useState<PreviewFile | null>(null);
+  const [chatPreviewOwner, setChatPreviewOwner] = useState<string | null>(null);
   const [assetPickerOpen, setAssetPickerOpen] = useState(false);
+  const { policy } = useAssetPolicy();
+  const chatPreviewAccess = resolveAssetAccess(
+    { uploaded_by: chatPreviewOwner },
+    user?.id,
+    policy,
+    isAdmin,
+  );
 
   const REACTION_EMOJIS = ['👍', '✅', '❓', '🔄'];
 
@@ -250,12 +260,15 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
 
   const canPreviewInApp = (type: string) => type.startsWith('image/') || type.startsWith('video/') || type === 'application/pdf';
 
-  const renderAttachment = (att: Attachment) => {
+  const renderAttachment = (att: Attachment, senderId?: string) => {
     const isImage = att.type.startsWith('image/');
     const isVideo = att.type.startsWith('video/');
     const isPdf = att.type === 'application/pdf';
 
-    const openPreview = () => setChatPreviewFile({ name: att.name, url: att.url, type: att.type, size: att.size });
+    const openPreview = () => {
+      setChatPreviewOwner(senderId || null);
+      setChatPreviewFile({ name: att.name, url: att.url, type: att.type, size: att.size });
+    };
 
     return (
       <div key={att.url} className="mt-1">
@@ -327,7 +340,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
                     </p>
                 }
                   {msg.attachments && msg.attachments.length > 0 &&
-                <div className="space-y-1">{msg.attachments.map(renderAttachment)}</div>
+                <div className="space-y-1">{msg.attachments.map((a) => renderAttachment(a, msg.sender_id))}</div>
                 }
                   <div className="flex items-center justify-between mt-1">
                     <p className="text-[10px] opacity-60">{format(new Date(msg.created_at), 'MMM d, h:mm a')}</p>
@@ -414,7 +427,10 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
       <FilePreviewModal
         file={chatPreviewFile}
         isOpen={!!chatPreviewFile}
-        onClose={() => setChatPreviewFile(null)} />
+        onClose={() => { setChatPreviewFile(null); setChatPreviewOwner(null); }}
+        allowDownload={chatPreviewAccess.canDownload}
+        forceWatermarkDownload={chatPreviewAccess.mustWatermark}
+      />
 
       <AssetPickerDialog
         open={assetPickerOpen}
