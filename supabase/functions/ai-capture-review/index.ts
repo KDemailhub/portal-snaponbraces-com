@@ -162,6 +162,7 @@ Deno.serve(async (req) => {
       .from('quick_captures')
       .select('id, body_text, teeth, labels, suggested_patient_id, captured_at, event_name, quick_capture_attachments(file_url, file_name, file_type)')
       .eq('id', captureId)
+      .eq('user_id', userRes.user.id)
       .maybeSingle();
     if (capErr || !cap) return new Response(JSON.stringify({ error: 'capture not found' }), { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 

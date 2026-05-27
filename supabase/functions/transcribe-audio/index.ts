@@ -11,6 +11,12 @@ Deno.serve(async (req) => {
   }
 
   try {
+    const auth = req.headers.get("Authorization");
+    if (!auth?.startsWith("Bearer ")) {
+      return new Response(JSON.stringify({ error: "unauthorized" }), {
+        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     const { audio_base64, mime_type } = await req.json();
 
     if (!audio_base64) {
