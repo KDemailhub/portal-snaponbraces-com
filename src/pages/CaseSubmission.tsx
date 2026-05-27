@@ -23,6 +23,8 @@ import { logAction } from '@/lib/audit';
 import { sendNotification } from '@/lib/notifications';
 import { FileAttachment, Preset, CaseRequest } from '@/types';
 import FilePreviewModal from '@/components/FilePreviewModal';
+import { useAssetPolicy } from '@/hooks/useAssetPolicy';
+import { resolveAssetAccess } from '@/lib/asset-access';
 import ToothChartSelector, { ToothSelection } from '@/components/ToothChartSelector';
 import ServicePickerCombobox from '@/components/case-submission/ServicePickerCombobox';
 import OrderSummaryRail from '@/components/case-submission/OrderSummaryRail';
@@ -55,6 +57,8 @@ export default function CaseSubmission() {
   const [presets, setPresets] = useState<Preset[]>([]);
   const [presetsReady, setPresetsReady] = useState(false);
   const [caseData, setCaseData] = useState<CaseRequest | null>(null);
+  // Per-asset access for previews. Owner = case requester (case_requests.user_id).
+  // In edit/create flows, caseData is null → treat current user as owner.
   const [isViewMode, setIsViewMode] = useState(false);
   const [formData, setFormData] = useState({
     patient_name: '', patient_age: '', patient_sex: 'male',
@@ -64,6 +68,14 @@ export default function CaseSubmission() {
   const [existingAttachments, setExistingAttachments] = useState<FileAttachment[]>([]);
   const [files, setFiles] = useState<File[]>([]);
   const [previewFile, setPreviewFile] = useState<{ name: string; url: string; type: string; size: number } | null>(null);
+  const { policy: assetPolicy } = useAssetPolicy();
+  const previewOwnerId = caseData?.user_id || user?.id || null;
+  const previewAccess = resolveAssetAccess(
+    { uploaded_by: previewOwnerId },
+    user?.id,
+    assetPolicy,
+    isAdmin,
+  );
   const [assetPickerOpen, setAssetPickerOpen] = useState(false);
   const [fileTags, setFileTags] = useState<Map<number, string[]>>(new Map());
 
@@ -1068,6 +1080,8 @@ export default function CaseSubmission() {
             isOpen={!!previewFile}
             onClose={() => setPreviewFile(null)}
             file={previewFile}
+            allowDownload={previewAccess.canDownload}
+            forceWatermarkDownload={previewAccess.mustWatermark}
           />
         )}
       </div>
@@ -1432,7 +1446,13 @@ export default function CaseSubmission() {
       </main>
 
       {previewFile && (
-        <FilePreviewModal isOpen={!!previewFile} onClose={() => setPreviewFile(null)} file={previewFile} />
+        <FilePreviewModal
+          isOpen={!!previewFile}
+          onClose={() => setPreviewFile(null)}
+          file={previewFile}
+          allowDownload={previewAccess.canDownload}
+          forceWatermarkDownload={previewAccess.mustWatermark}
+        />
       )}
 
       <AssetPickerDialog

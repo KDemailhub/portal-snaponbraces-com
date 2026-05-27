@@ -9,6 +9,8 @@ import { useRelationalNav } from '@/hooks/useRelationalNav';
 import Header from '@/components/Header';
 import CommunicationHub from '@/components/CommunicationHub';
 import FilePreviewModal from '@/components/FilePreviewModal';
+import { useAssetPolicy } from '@/hooks/useAssetPolicy';
+import { resolveAssetAccess } from '@/lib/asset-access';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -27,11 +29,18 @@ export default function WorkOrderDetail() {
   const { user } = useAuth();
   const { isAdmin } = useRole();
   const { openPreview } = useRelationalNav();
+  const { policy } = useAssetPolicy();
   const [caseData, setCaseData] = useState<CaseRequest | null>(null);
   const [loading, setLoading] = useState(true);
   const [linkedInvoice, setLinkedInvoice] = useState<{ id: string; invoice_number: string; status: string; amount_usd: number; balance_due: number } | null>(null);
   const [linkedJob, setLinkedJob] = useState<{ id: string; display_id: string | null; status: string; current_stage: string | null } | null>(null);
   const [previewFile, setPreviewFile] = useState<{ name: string; url: string; type: string; size: number } | null>(null);
+  const previewAccess = resolveAssetAccess(
+    { uploaded_by: (caseData as any)?.user_id ?? null },
+    user?.id,
+    policy,
+    isAdmin,
+  );
 
   useEffect(() => {
     if (!id) return;
@@ -360,7 +369,14 @@ export default function WorkOrderDetail() {
       </main>
 
       {previewFile && (
-        <FilePreviewModal file={previewFile} allFiles={caseData.attachments || []} isOpen={!!previewFile} onClose={() => setPreviewFile(null)} />
+        <FilePreviewModal
+          file={previewFile}
+          allFiles={caseData.attachments || []}
+          isOpen={!!previewFile}
+          onClose={() => setPreviewFile(null)}
+          allowDownload={previewAccess.canDownload}
+          forceWatermarkDownload={previewAccess.mustWatermark}
+        />
       )}
     </div>
   );
