@@ -18,6 +18,27 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: corsHeaders });
 
   try {
+    // Require an authenticated caller so this bootstrap endpoint can't be
+    // probed anonymously. Any signed-in user is fine — the function is
+    // idempotent and only grants admin to the hardcoded ROOT_EMAIL.
+    const auth = req.headers.get('Authorization');
+    if (!auth?.startsWith('Bearer ')) {
+      return new Response(JSON.stringify({ ok: false, error: 'unauthorized' }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 401,
+      });
+    }
+    const authClient = createClient(
+      Deno.env.get('SUPABASE_URL')!,
+      Deno.env.get('SUPABASE_ANON_KEY')!,
+      { global: { headers: { Authorization: auth } } }
+    );
+    const { data: uRes } = await authClient.auth.getUser();
+    if (!uRes?.user) {
+      return new Response(JSON.stringify({ ok: false, error: 'unauthorized' }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 401,
+      });
+    }
+
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL')!,
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
