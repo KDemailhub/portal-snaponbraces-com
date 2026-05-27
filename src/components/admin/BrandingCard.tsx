@@ -72,15 +72,15 @@ export default function BrandingCard() {
     setSaving(true);
     const { error } = await supabase
       .from('branding_settings')
-      .update({
+      .upsert({
+        scope: 'global',
         logo_url: b.logo_url,
         watermark_text: b.watermark_text || '',
         watermark_opacity: b.watermark_opacity,
         watermark_position: b.watermark_position,
         allow_companion_download: b.allow_companion_download,
         updated_at: new Date().toISOString(),
-      } as any)
-      .eq('scope', 'global');
+      } as any, { onConflict: 'scope' });
     setSaving(false);
     if (error) { toast.error(error.message); return; }
     // Seed in-memory cache so admin's own preview tab reflects changes immediately.
