@@ -110,6 +110,7 @@ const EMAIL_TEMPLATE_MAP: Record<string, string> = {
  */
 export async function sendNotification({ userId, eventType, placeholders, link, patientId }: NotificationParams) {
   try {
+    const resolvedPlaceholders = { ...placeholders };
     const { data: templates } = await supabase
       .from('notification_templates')
       .select('*')
@@ -129,7 +130,7 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
 
     const applyPlaceholders = (text: string) => {
       let result = text;
-      Object.entries(placeholders).forEach(([key, value]) => {
+      Object.entries(resolvedPlaceholders).forEach(([key, value]) => {
         const v = value ?? '';
         // Support both {{key}} and {key} placeholder styles.
         result = result.replace(new RegExp(`{{${key}}}`, 'g'), v);
@@ -162,6 +163,9 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
       if (patient) {
         patientEmail = patient.contact_email ?? null;
         patientName = patient.patient_name ?? null;
+        if (patientName && !resolvedPlaceholders.patient_name) {
+          resolvedPlaceholders.patient_name = patientName;
+        }
         [patient.user_id, patient.primary_user_id, patient.secondary_user_id]
           .filter((id): id is string => !!id && !recipientIds.includes(id))
           .forEach(id => recipientIds.push(id));
@@ -182,8 +186,30 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
     }
 
     const uniqueRecipients = [...new Set(recipientIds)];
-    const title = applyPlaceholders(titleTemplate);
-    const body = applyPlaceholders(bodyTemplate);
+    let title = applyPlaceholders(titleTemplate);
+    let body = applyPlaceholders(bodyTemplate);
+
+    if (eventType.startsWith('appointment')) {
+      const appointmentPatient = resolvedPlaceholders.patient_name?.trim();
+      if (appointmentPatient && title.toLowerCase().includes('appointment') && !title.toLowerCase().includes(appointmentPatient.toLowerCase())) {
+        title = `${title} — ${appointmentPatient}`;
+      }
+      if (!body) {
+        if (eventType.includes('rescheduled') && (resolvedPlaceholders.old_date || resolvedPlaceholders.new_date)) {
+          body = [
+            `Moved from ${resolvedPlaceholders.old_date || 'previous slot'} to ${resolvedPlaceholders.new_date || 'new slot'}`,
+            resolvedPlaceholders.time,
+          ].filter(Boolean).join(' · ');
+        } else {
+          body = [
+            resolvedPlaceholders.date,
+            resolvedPlaceholders.time,
+            resolvedPlaceholders.type,
+            resolvedPlaceholders.duration ? `${resolvedPlaceholders.duration} min` : '',
+          ].filter(Boolean).join(' · ');
+        }
+      }
+    }
 
     // 1. In-app + email per resolved recipient
     for (const recipientId of uniqueRecipients) {
@@ -216,8 +242,8 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
                   event_type: eventType,
                   recipient_name: profile.display_name || '',
                   link: link || '',
-                  patient_name: patientName || placeholders.patient_name || '',
-                  ...placeholders,
+                  patient_name: patientName || resolvedPlaceholders.patient_name || '',
+                  ...resolvedPlaceholders,
                 },
               },
             });
@@ -244,7 +270,7 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
               recipient_name: patientName || '',
               link: link || '',
               patient_name: patientName || '',
-              ...placeholders,
+              ...resolvedPlaceholders,
             },
           },
         });

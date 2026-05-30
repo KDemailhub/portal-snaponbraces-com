@@ -210,16 +210,16 @@ export default function AppointmentCalendar() {
         sendNotification({
           userId: providerId,
           eventType: 'appointment_created',
-          placeholders: { patient_name: patientName, date: formDate, time: formStartTime, type: formType },
-          link: '/appointments',
+          placeholders: { patient_name: patientName, date: format(parseISO(formDate), 'dd/MM/yyyy'), time: formStartTime.slice(0, 5), type: formType, duration: formDuration },
+          link: `/patient/${formPatientId}?tab=appointments`,
         });
       }
 
       // Notify patient
       sendNotification({
         eventType: 'appointment_created',
-        placeholders: { patient_name: patientName, date: formDate, time: formStartTime, type: formType },
-        link: '/patient-portal',
+        placeholders: { patient_name: patientName, date: format(parseISO(formDate), 'dd/MM/yyyy'), time: formStartTime.slice(0, 5), type: formType, duration: formDuration },
+        link: `/patient/${formPatientId}?tab=appointments`,
         patientId: formPatientId,
       });
 
