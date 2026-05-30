@@ -3685,6 +3685,7 @@ export type Database = {
           display_name: string | null
           email: string | null
           password_hint: string | null
+          timezone: string
           user_id: string
         }
         Insert: {
@@ -3693,6 +3694,7 @@ export type Database = {
           display_name?: string | null
           email?: string | null
           password_hint?: string | null
+          timezone?: string
           user_id: string
         }
         Update: {
@@ -3701,6 +3703,7 @@ export type Database = {
           display_name?: string | null
           email?: string | null
           password_hint?: string | null
+          timezone?: string
           user_id?: string
         }
         Relationships: []

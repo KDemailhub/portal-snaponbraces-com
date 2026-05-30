@@ -53,12 +53,14 @@ interface Props {
   canEdit: boolean;
   onApptClick: (appt: AppointmentLike) => void;
   onDropReschedule: (apptId: string, newDate: string, newTime: string) => void;
+  /** Double-click on an empty time cell — prefill new-appointment dialog. */
+  onCellDoubleClick?: (dateIso: string, hhmm: string) => void;
   /** When set (mobile), only render this day column instead of all 7. */
   mobileSelectedDay?: Date | null;
 }
 
 export default function WeekTimeGrid({
-  days, appointments, getPatientName, canEdit, onApptClick, onDropReschedule, mobileSelectedDay,
+  days, appointments, getPatientName, canEdit, onApptClick, onDropReschedule, onCellDoubleClick, mobileSelectedDay,
 }: Props) {
   const visibleDays = mobileSelectedDay ? [mobileSelectedDay] : days;
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -154,8 +156,12 @@ export default function WeekTimeGrid({
                     'border-l border-t border-border/40',
                     rowIdx % 2 === 0 ? 'border-t-border/60' : 'border-t-border/20',
                     hoverCell === cellKey && 'bg-primary/10 ring-1 ring-primary/40',
+                    canEdit && onCellDoubleClick && 'cursor-cell',
                   )}
                   style={{ gridColumn: dayIdx + 2, gridRow: rowIdx + 1 }}
+                  onDoubleClick={() => {
+                    if (canEdit && onCellDoubleClick) onCellDoubleClick(iso, time);
+                  }}
                   onDragOver={(e) => {
                     if (!draggingId || !canEdit) return;
                     e.preventDefault();

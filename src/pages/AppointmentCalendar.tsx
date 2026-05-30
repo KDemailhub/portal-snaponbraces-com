@@ -548,7 +548,16 @@ export default function AppointmentCalendar() {
               const dayAppts = filteredAppointments.filter(a => isSameDay(parseISO(a.appointment_date), day));
               return (
                 <div key={day.toISOString()} className={`h-20 border rounded p-1 text-xs cursor-pointer hover:bg-muted/50 ${isSameDay(day, new Date()) ? 'border-primary bg-primary/5' : ''}`}
-                  onClick={() => { setCurrentDate(day); setViewMode('day'); }}>
+                  onClick={() => { setCurrentDate(day); setViewMode('day'); }}
+                  onDoubleClick={(e) => {
+                    if (!canCreateAppt) return;
+                    e.stopPropagation();
+                    setFormDate(format(day, 'yyyy-MM-dd'));
+                    setFormStartTime('09:00');
+                    setFormPatientId('');
+                    setFormPatientSearch('');
+                    setDialogOpen(true);
+                  }}>
                   <span className={`text-[10px] font-medium ${isSameDay(day, new Date()) ? 'text-primary' : ''}`}>{format(day, 'd')}</span>
                   {dayAppts.length > 0 && (
                     <div className="mt-0.5 space-y-0.5">
@@ -598,6 +607,16 @@ export default function AppointmentCalendar() {
             canEdit={canEditAppt}
             onApptClick={(a) => setDetailAppt(a as Appointment)}
             onDropReschedule={handleGridDrop}
+            onCellDoubleClick={canCreateAppt ? (dateIso, hhmm) => {
+              // Prefill the existing "New Appointment" dialog with the clicked slot.
+              // Patient/provider selectors remain editable so this is a default,
+              // not a lock.
+              setFormDate(dateIso);
+              setFormStartTime(hhmm);
+              setFormPatientId('');
+              setFormPatientSearch('');
+              setDialogOpen(true);
+            } : undefined}
             mobileSelectedDay={isMobile && viewMode === 'week' ? weekDays[mobileDayIdx] : null}
           />
         </div>

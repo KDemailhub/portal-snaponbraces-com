@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { Save, User, ShieldCheck, Loader2, KeyRound, Mail } from 'lucide-react';
 import MyBookingPreferences from '@/components/booking/MyBookingPreferences';
@@ -19,6 +20,7 @@ export default function Profile() {
   const { isAdmin } = useRole();
   const [displayName, setDisplayName] = useState('');
   const [clinicName, setClinicName] = useState('');
+  const [timezone, setTimezone] = useState<string>('Asia/Kolkata');
   const [saving, setSaving] = useState(false);
 
   // MFA state
@@ -43,6 +45,7 @@ export default function Profile() {
       if (data) {
         setDisplayName(data.display_name || '');
         setClinicName(data.clinic_name || '');
+        if ((data as any).timezone) setTimezone((data as any).timezone);
       }
     });
 
@@ -60,7 +63,7 @@ export default function Profile() {
   const save = async () => {
     if (!user) return;
     setSaving(true);
-    const { error } = await supabase.from('profiles').update({ display_name: displayName, clinic_name: clinicName }).eq('user_id', user.id);
+    const { error } = await supabase.from('profiles').update({ display_name: displayName, clinic_name: clinicName, timezone }).eq('user_id', user.id);
     if (!error) toast.success('Profile updated');
     else toast.error('Failed to update profile');
     setSaving(false);
@@ -168,6 +171,23 @@ export default function Profile() {
           <CardContent className="space-y-4">
             <div className="space-y-2"><Label>Display Name</Label><Input value={displayName} onChange={e => setDisplayName(e.target.value)} /></div>
             <div className="space-y-2"><Label>Clinic Name</Label><Input value={clinicName} onChange={e => setClinicName(e.target.value)} /></div>
+            <div className="space-y-2">
+              <Label>Timezone</Label>
+              <Select value={timezone} onValueChange={setTimezone}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent className="max-h-72">
+                  {((): string[] => {
+                    try {
+                      const list = (Intl as any).supportedValuesOf?.('timeZone') as string[] | undefined;
+                      return list && list.length ? list : ['Asia/Kolkata', 'UTC', 'America/New_York', 'Europe/London', 'Asia/Dubai', 'Asia/Singapore'];
+                    } catch {
+                      return ['Asia/Kolkata', 'UTC', 'America/New_York', 'Europe/London', 'Asia/Dubai', 'Asia/Singapore'];
+                    }
+                  })().map(tz => <SelectItem key={tz} value={tz}>{tz}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <p className="text-[10px] text-muted-foreground">Used by booking links and the calendar to display times in your clinic's local time.</p>
+            </div>
             <Button onClick={save} disabled={saving} className="w-full gap-2"><Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save'}</Button>
           </CardContent>
         </Card>
