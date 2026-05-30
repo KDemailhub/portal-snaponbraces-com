@@ -31,6 +31,7 @@ interface Loaded {
   patient_id: string | null;
   purpose: string | null;
   settings: { slot_minutes: number; day_start: number; day_end: number; weekdays?: number[]; horizon_days?: number };
+  timezone?: string;
   slots: Slot[];
 }
 
@@ -56,6 +57,24 @@ export default function BookingCalendarPanel({ token, pin, prefill, onClose, hid
   const [email, setEmail] = useState(prefill?.email || '');
   const [notes, setNotes] = useState('');
   const [confirmed, setConfirmed] = useState<{ at: string } | null>(null);
+
+  // Clinic timezone returned by the resolver. All slot labels and date
+  // groupings render in this TZ so a patient browsing from a different
+  // timezone can't pick a slot that's actually evening at the clinic.
+  const clinicTz = data?.timezone || 'Asia/Kolkata';
+  const fmtTime = (iso: string) => new Intl.DateTimeFormat(undefined, {
+    timeZone: clinicTz, hour: '2-digit', minute: '2-digit', hour12: false,
+  }).format(new Date(iso));
+  const fmtLongDate = (iso: string) => new Intl.DateTimeFormat(undefined, {
+    timeZone: clinicTz, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false,
+  }).format(new Date(iso));
+  const tzDayKey = (iso: string) => {
+    const f = new Intl.DateTimeFormat('en-CA', {
+      timeZone: clinicTz, year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(new Date(iso));
+    const get = (t: string) => f.find(p => p.type === t)?.value || '';
+    return `${get('year')}-${get('month')}-${get('day')}`;
+  };
 
   const pinKey = `snapon_bookv2_pin_${token}`;
   const cachedPin = () =>
@@ -98,12 +117,13 @@ export default function BookingCalendarPanel({ token, pin, prefill, onClose, hid
   const slotsByDay = useMemo(() => {
     const m = new Map<string, Slot[]>();
     (data?.slots || []).forEach(s => {
-      const k = format(new Date(s.start), 'yyyy-MM-dd');
+      const k = tzDayKey(s.start);
       if (!m.has(k)) m.set(k, []);
       m.get(k)!.push(s);
     });
     return m;
-  }, [data]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, clinicTz]);
 
   const [selectedDay, setSelectedDay] = useState<Date | undefined>(undefined);
 
@@ -111,8 +131,14 @@ export default function BookingCalendarPanel({ token, pin, prefill, onClose, hid
   useEffect(() => {
     if (!selectedDay && data) {
       const first = (data.slots || [])[0];
-      if (first) setSelectedDay(startOfDay(new Date(first.start)));
+      if (first) {
+        // Parse the clinic-local Y-M-D and construct a local Date at that day
+        // so the visible calendar matches the clinic's day boundaries.
+        const [y, mo, d] = tzDayKey(first.start).split('-').map(Number);
+        setSelectedDay(new Date(y, (mo || 1) - 1, d || 1));
+      }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, selectedDay]);
 
   const horizon = data?.settings.horizon_days ?? 21;
@@ -191,7 +217,8 @@ export default function BookingCalendarPanel({ token, pin, prefill, onClose, hid
         <p className="text-sm text-muted-foreground">
           We've notified <span className="font-medium">{data?.provider.name}</span>.
           You'll receive a confirmation for{' '}
-          <span className="font-medium">{format(new Date(confirmed.at), 'EEE d MMM, HH:mm')}</span>.
+          <span className="font-medium">{fmtLongDate(confirmed.at)}</span>
+          <span className="text-[10px] opacity-70"> ({clinicTz})</span>.
         </p>
         {onClose && <Button variant="outline" size="sm" onClick={onClose}>Done</Button>}
       </div>
@@ -208,6 +235,9 @@ export default function BookingCalendarPanel({ token, pin, prefill, onClose, hid
           <p className="text-xs text-muted-foreground mt-0.5">
             Pick an available slot. Each appointment is {data?.settings.slot_minutes} minutes.
             {data?.purpose ? <> · {data.purpose}</> : null}
+          </p>
+          <p className="text-[10px] text-muted-foreground mt-0.5">
+            Times shown in clinic timezone: <span className="font-mono">{clinicTz}</span>
           </p>
         </div>
       )}
@@ -255,7 +285,7 @@ export default function BookingCalendarPanel({ token, pin, prefill, onClose, hid
                       variant={isPicked ? 'default' : 'outline'}
                       className="h-8 text-xs"
                       onClick={() => setPicked(s)}>
-                      {format(new Date(s.start), 'HH:mm')}
+                      {fmtTime(s.start)}
                     </Button>
                   );
                 })}
@@ -269,7 +299,8 @@ export default function BookingCalendarPanel({ token, pin, prefill, onClose, hid
       {picked && (
         <div className="space-y-3 border-t pt-4">
           <p className="text-xs">
-            Confirming <Badge variant="outline">{format(new Date(picked.start), 'EEE d MMM, HH:mm')}</Badge>
+            Confirming <Badge variant="outline">{fmtLongDate(picked.start)}</Badge>
+            <span className="text-[10px] text-muted-foreground ml-1">({clinicTz})</span>
           </p>
           <div className="space-y-1">
             <Label className="text-xs">Full name *</Label>
