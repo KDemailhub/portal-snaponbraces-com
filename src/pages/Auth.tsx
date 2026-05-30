@@ -10,6 +10,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Separator } from '@/components/ui/separator';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
 import SnaponLogo from '@/components/SnaponLogo';
 import { HelpCircle, LogIn, KeyRound, UserPlus, Mail } from 'lucide-react';
@@ -18,6 +19,22 @@ export default function Auth() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
+  // Captured at sign-up so every booking-link/calendar surface uses the
+  // user's clinic timezone rather than the visitor browser's TZ.
+  const browserTz = (() => {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata'; }
+    catch { return 'Asia/Kolkata'; }
+  })();
+  const tzOptions: string[] = (() => {
+    try {
+      // Intl.supportedValuesOf is available in all evergreen browsers we target.
+      const list = (Intl as any).supportedValuesOf?.('timeZone') as string[] | undefined;
+      return list && list.length ? list : ['Asia/Kolkata', 'UTC', 'America/New_York', 'Europe/London', 'Asia/Dubai', 'Asia/Singapore'];
+    } catch {
+      return ['Asia/Kolkata', 'UTC', 'America/New_York', 'Europe/London', 'Asia/Dubai', 'Asia/Singapore'];
+    }
+  })();
+  const [timezone, setTimezone] = useState<string>(browserTz);
   const [loading, setLoading] = useState(false);
   const [tab, setTab] = useState<'signin' | 'signup'>('signin');
   const [mfaChallenge, setMfaChallenge] = useState<{ factorId: string } | null>(null);
@@ -120,7 +137,7 @@ export default function Auth() {
     e.preventDefault();
     if (password.length < 6) { toast.error('Password must be at least 6 characters'); return; }
     setLoading(true);
-    const { error } = await signUp(email, password, displayName || undefined);
+    const { error } = await signUp(email, password, displayName || undefined, timezone);
     if (error) {
       toast.error(error.message);
     } else {
@@ -239,6 +256,20 @@ export default function Auth() {
                 <div className="space-y-2">
                   <Label>Password</Label>
                   <Input type="password" placeholder="Min 6 characters" value={password} onChange={e => setPassword(e.target.value)} required minLength={6} />
+                </div>
+                <div className="space-y-2">
+                  <Label>Timezone</Label>
+                  <Select value={timezone} onValueChange={setTimezone}>
+                    <SelectTrigger><SelectValue placeholder="Select your timezone" /></SelectTrigger>
+                    <SelectContent className="max-h-72">
+                      {tzOptions.map(tz => (
+                        <SelectItem key={tz} value={tz}>{tz}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-[10px] text-muted-foreground">
+                    Used to schedule appointments and display booking links in your clinic's local time.
+                  </p>
                 </div>
                 <Button type="submit" className="w-full dental-gradient" disabled={loading}>
                   {loading ? 'Creating account...' : 'Create Account'}
