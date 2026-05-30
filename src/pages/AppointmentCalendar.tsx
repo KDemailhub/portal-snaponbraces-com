@@ -9,7 +9,9 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
-import { Calendar, Clock, Plus, ChevronLeft, ChevronRight, Search, User, UserCheck, PlayCircle, CheckCircle } from 'lucide-react';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { Calendar, Clock, Plus, ChevronLeft, ChevronRight, Search, UserCheck, PlayCircle, CheckCircle } from 'lucide-react';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -28,8 +30,9 @@ import { Link2 } from 'lucide-react';
 import BookingRequestsPanel from '@/components/booking/BookingRequestsPanel';
 import BlackoutsManager from '@/components/booking/BlackoutsManager';
 import AppointmentChangeRequestsPanel from '@/components/appointments/AppointmentChangeRequestsPanel';
-import SlaChip from '@/components/appointments/SlaChip';
-import ChangeRequestBadge from '@/components/appointments/ChangeRequestBadge';
+import WeekTimeGrid from '@/components/appointments/WeekTimeGrid';
+import AppointmentDetailDialog from '@/components/appointments/AppointmentDetailDialog';
+import ConfirmRescheduleDialog, { type ReschedulePayload } from '@/components/appointments/ConfirmRescheduleDialog';
 
 interface Appointment {
   id: string;
@@ -73,6 +76,7 @@ export default function AppointmentCalendar() {
   const canEditAppt = can('appointments', 'edit') || isAdmin || isDoctor;
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const isMobile = useIsMobile();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [patients, setPatients] = useState<{ id: string; patient_name: string }[]>([]);
   const [profiles, setProfiles] = useState<Record<string, string>>({});
@@ -317,26 +321,34 @@ export default function AppointmentCalendar() {
 
   const getPatientName = (id: string) => patients.find(p => p.id === id)?.patient_name || 'Unknown';
 
-  // Drag-to-reschedule: drag an appointment card onto another day column
-  // (week view) to move it to that date while preserving its time.
-  const [draggingApptId, setDraggingApptId] = useState<string | null>(null);
-  const [dropTargetDate, setDropTargetDate] = useState<string | null>(null);
+  // Drag-to-reschedule is handled inside WeekTimeGrid; the parent only
+  // surfaces the confirmation dialog via reschedulePayload below.
 
-  const rescheduleAppointment = async (id: string, newDateIso: string) => {
+  // Time-grid interaction state (Week/Day view).
+  const [detailAppt, setDetailAppt] = useState<Appointment | null>(null);
+  const [reschedulePayload, setReschedulePayload] = useState<ReschedulePayload | null>(null);
+  const [mobileDayIdx, setMobileDayIdx] = useState(0);
+  // Keep mobile day chip in sync with current navigation
+  useEffect(() => { setMobileDayIdx(0); }, [currentDate, viewMode]);
+
+  const rescheduleAppointment = async (id: string, newDateIso: string, newTime?: string) => {
     const appt = appointments.find(a => a.id === id);
-    if (!appt || appt.appointment_date === newDateIso) return;
+    if (!appt) return;
+    const targetTime = newTime || appt.start_time;
+    if (appt.appointment_date === newDateIso && appt.start_time === targetTime) return;
     if (!canEditAppt) { toast.error('You do not have permission to reschedule'); return; }
     const oldDate = appt.appointment_date;
+    const oldTime = appt.start_time;
 
     // Optimistic update
-    setAppointments(prev => prev.map(a => a.id === id ? { ...a, appointment_date: newDateIso } : a));
+    setAppointments(prev => prev.map(a => a.id === id ? { ...a, appointment_date: newDateIso, start_time: targetTime } : a));
 
     const { error } = await supabase.from('appointments')
-      .update({ appointment_date: newDateIso, updated_at: new Date().toISOString() })
+      .update({ appointment_date: newDateIso, start_time: targetTime, updated_at: new Date().toISOString() })
       .eq('id', id);
 
     if (error) {
-      setAppointments(prev => prev.map(a => a.id === id ? { ...a, appointment_date: oldDate } : a));
+      setAppointments(prev => prev.map(a => a.id === id ? { ...a, appointment_date: oldDate, start_time: oldTime } : a));
       toast.error('Failed to reschedule');
       return;
     }
@@ -347,7 +359,7 @@ export default function AppointmentCalendar() {
         entity_id: id,
         patient_id: appt.patient_id,
         action: 'rescheduled',
-        reason: `Rescheduled via drag from ${oldDate} to ${newDateIso}`,
+        reason: `Rescheduled from ${oldDate} ${oldTime} to ${newDateIso} ${targetTime}`,
         old_value: oldDate,
         new_value: newDateIso,
         recipients: [appt.provider_id].filter(Boolean) as string[],
@@ -363,23 +375,39 @@ export default function AppointmentCalendar() {
           patient_name: getPatientName(appt.patient_id),
           old_date: oldDate,
           new_date: newDateIso,
-          time: appt.start_time,
+          time: targetTime,
         },
         link: '/patient-portal',
         patientId: appt.patient_id,
       });
     } catch { /* non-blocking */ }
 
-    toast.success(`Moved to ${format(parseISO(newDateIso), 'dd/MM/yyyy')}`, {
+    toast.success(`Moved to ${format(parseISO(newDateIso), 'dd/MM/yyyy')} ${targetTime.slice(0,5)}`, {
       action: {
         label: 'Undo',
         onClick: async () => {
-          setAppointments(prev => prev.map(a => a.id === id ? { ...a, appointment_date: oldDate } : a));
+          setAppointments(prev => prev.map(a => a.id === id ? { ...a, appointment_date: oldDate, start_time: oldTime } : a));
           await supabase.from('appointments')
-            .update({ appointment_date: oldDate, updated_at: new Date().toISOString() })
+            .update({ appointment_date: oldDate, start_time: oldTime, updated_at: new Date().toISOString() })
             .eq('id', id);
         },
       },
+    });
+  };
+
+  // Drop handler invoked by WeekTimeGrid; surfaces a confirmation alert
+  // before persisting the move so accidental drags don't disrupt schedules.
+  const handleGridDrop = (id: string, newDate: string, newTime: string) => {
+    const appt = appointments.find(a => a.id === id);
+    if (!appt) return;
+    if (appt.appointment_date === newDate && appt.start_time?.slice(0, 5) === newTime) return;
+    setReschedulePayload({
+      apptId: id,
+      patientName: getPatientName(appt.patient_id),
+      oldDate: appt.appointment_date,
+      oldTime: appt.start_time,
+      newDate,
+      newTime,
     });
   };
 
@@ -402,14 +430,18 @@ export default function AppointmentCalendar() {
             <Search className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
             <Input className="pl-8 h-8 w-48 text-xs" placeholder="Search patients..." value={search} onChange={e => setSearch(e.target.value)} />
           </div>
-          <Select value={viewMode} onValueChange={(v: 'day' | 'week' | 'month') => setViewMode(v)}>
-            <SelectTrigger className="w-24 h-8 text-xs"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="day">Day</SelectItem>
-              <SelectItem value="week">Week</SelectItem>
-              <SelectItem value="month">Month</SelectItem>
-            </SelectContent>
-          </Select>
+          <ToggleGroup
+            type="single"
+            value={viewMode}
+            onValueChange={(v) => { if (v) setViewMode(v as 'day' | 'week' | 'month'); }}
+            size="sm"
+            variant="outline"
+            className="h-8"
+          >
+            <ToggleGroupItem value="day" className="h-8 px-3 text-xs">Day</ToggleGroupItem>
+            <ToggleGroupItem value="week" className="h-8 px-3 text-xs">Week</ToggleGroupItem>
+            <ToggleGroupItem value="month" className="h-8 px-3 text-xs">Month</ToggleGroupItem>
+          </ToggleGroup>
           <ExportMenu
             title="Appointments"
             rows={filteredAppointments.map(a => ({ ...a, patient_name: getPatientName(a.patient_id) }))}
@@ -535,103 +567,40 @@ export default function AppointmentCalendar() {
 
       {/* Day/Week Calendar Grid */}
       {viewMode !== 'month' && (
-      <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${weekDays.length}, 1fr)` }}>
-        {weekDays.map(day => (
-          <div key={day.toISOString()} className="space-y-1">
-            <div className={`text-center p-2 rounded-lg text-xs font-medium ${isSameDay(day, new Date()) ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
-              <div>{format(day, 'EEE')}</div>
-              <div className="text-lg font-bold">{format(day, 'd')}</div>
-            </div>
-            <div
-              className={`space-y-1 min-h-[200px] rounded-md transition-colors ${
-                dropTargetDate === format(day, 'yyyy-MM-dd') && draggingApptId
-                  ? 'bg-primary/10 ring-2 ring-primary/40'
-                  : ''
-              }`}
-              onDragOver={(e) => {
-                if (!draggingApptId || !canEditAppt) return;
-                e.preventDefault();
-                e.dataTransfer.dropEffect = 'move';
-                const iso = format(day, 'yyyy-MM-dd');
-                if (dropTargetDate !== iso) setDropTargetDate(iso);
-              }}
-              onDragLeave={() => setDropTargetDate(null)}
-              onDrop={(e) => {
-                e.preventDefault();
-                const id = e.dataTransfer.getData('text/plain') || draggingApptId;
-                setDropTargetDate(null);
-                setDraggingApptId(null);
-                if (id) rescheduleAppointment(id, format(day, 'yyyy-MM-dd'));
-              }}
-            >
-              {filteredAppointments
-                .filter(a => isSameDay(parseISO(a.appointment_date), day))
-                .map(appt => (
-                  <Card
-                    key={appt.id}
-                    draggable={canEditAppt}
-                    onDragStart={(e) => {
-                      if (!canEditAppt) return;
-                      setDraggingApptId(appt.id);
-                      e.dataTransfer.setData('text/plain', appt.id);
-                      e.dataTransfer.effectAllowed = 'move';
-                    }}
-                    onDragEnd={() => { setDraggingApptId(null); setDropTargetDate(null); }}
-                    className={`p-2 hover:shadow-md transition-shadow ${canEditAppt ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} ${draggingApptId === appt.id ? 'opacity-50' : ''}`}
+        <div className="space-y-2">
+          {/* Mobile day chips — switch which day is visible in the time grid */}
+          {isMobile && viewMode === 'week' && (
+            <div className="flex gap-1 overflow-x-auto pb-1 -mx-1 px-1">
+              {weekDays.map((d, i) => {
+                const today = isSameDay(d, new Date());
+                const active = i === mobileDayIdx;
+                return (
+                  <button
+                    key={d.toISOString()}
+                    type="button"
+                    onClick={() => setMobileDayIdx(i)}
+                    className={`flex-shrink-0 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
+                      active ? 'bg-primary text-primary-foreground border-primary'
+                             : today ? 'border-primary text-primary' : 'border-border text-foreground'
+                    }`}
                   >
-                    <div className="text-xs space-y-1">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-mono text-[10px]">{appt.start_time?.substring(0, 5)}</span>
-                        <div className="flex items-center gap-1">
-                          <ChangeRequestBadge appointmentId={appt.id} />
-                          <SlaChip appointmentDate={appt.appointment_date} startTime={appt.start_time} status={appt.status} />
-                          <Badge className={`text-[9px] ${STATUS_COLORS[appt.status] || ''}`}>{appt.status}</Badge>
-                        </div>
-                      </div>
-                      <p className="font-medium truncate cursor-pointer hover:text-primary hover:underline" onClick={(e) => { e.stopPropagation(); navigate(`/patient/${appt.patient_id}`); }}>{getPatientName(appt.patient_id)}</p>
-                      <div className="flex items-center gap-1 flex-wrap">
-                        <Badge variant="outline" className="text-[9px]">{appt.type}</Badge>
-                        {appt.room && <span className="text-[10px] text-muted-foreground">Room: {appt.room}</span>}
-                      </div>
-                      {appt.provider_name && <p className="text-[9px] text-muted-foreground flex items-center gap-0.5"><User className="w-2.5 h-2.5" />{appt.provider_name}</p>}
-                      {appt.checked_in_at && <div className="text-[9px] text-emerald-600 font-medium">✓ Checked In {format(new Date(appt.checked_in_at), 'HH:mm')}</div>}
-                      <div className="flex gap-1 mt-1 flex-wrap">
-                        {appt.status === 'pending_confirmation' && (
-                          <>
-                            <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400" onClick={() => updateStatus(appt.id, 'scheduled')}>✓ Confirm</Button>
-                            <Button size="sm" variant="ghost" className="h-5 text-[9px] px-1.5 text-destructive" onClick={() => updateStatus(appt.id, 'rejected')}>✗ Reject</Button>
-                          </>
-                        )}
-                        {appt.status === 'scheduled' && (
-                          <>
-                            <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5" onClick={() => updateStatus(appt.id, 'confirmed')}>Confirm</Button>
-                            <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400" onClick={() => openCheckInDialog(appt)}>
-                              <UserCheck className="w-3 h-3 mr-0.5" /> Check In
-                            </Button>
-                          </>
-                        )}
-                        {appt.status === 'confirmed' && (
-                          <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400" onClick={() => openCheckInDialog(appt)}>
-                            <UserCheck className="w-3 h-3 mr-0.5" /> Check In
-                          </Button>
-                        )}
-                        {appt.status === 'checked_in' && (
-                          <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5" onClick={() => updateStatus(appt.id, 'in_progress')}>Start</Button>
-                        )}
-                        {appt.status === 'in_progress' && (
-                          <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5" onClick={() => updateStatus(appt.id, 'completed')}>Complete</Button>
-                        )}
-                        {['scheduled', 'confirmed', 'pending_confirmation'].includes(appt.status) && (
-                          <Button size="sm" variant="ghost" className="h-5 text-[9px] px-1.5 text-destructive" onClick={() => setCancelTarget(appt.id)}>Cancel</Button>
-                        )}
-                      </div>
-                    </div>
-                  </Card>
-                ))}
+                    <div className="leading-none">{format(d, 'EEE')}</div>
+                    <div className="text-base font-bold leading-tight">{format(d, 'd')}</div>
+                  </button>
+                );
+              })}
             </div>
-          </div>
-        ))}
-      </div>
+          )}
+          <WeekTimeGrid
+            days={weekDays}
+            appointments={filteredAppointments}
+            getPatientName={getPatientName}
+            canEdit={canEditAppt}
+            onApptClick={(a) => setDetailAppt(a as Appointment)}
+            onDropReschedule={handleGridDrop}
+            mobileSelectedDay={isMobile && viewMode === 'week' ? weekDays[mobileDayIdx] : null}
+          />
+        </div>
       )}
 
       {/* Pending Requests */}
@@ -875,6 +844,25 @@ export default function AppointmentCalendar() {
           if (!cancelTarget) return;
           await updateStatus(cancelTarget, 'cancelled', reason);
           setCancelTarget(null);
+        }}
+      />
+
+      <AppointmentDetailDialog
+        appt={detailAppt}
+        patientName={detailAppt ? getPatientName(detailAppt.patient_id) : ''}
+        canEdit={canEditAppt}
+        onClose={() => setDetailAppt(null)}
+        onUpdateStatus={(id, status) => updateStatus(id, status)}
+        onCheckIn={(a) => openCheckInDialog(a as Appointment)}
+        onCancel={(id) => setCancelTarget(id)}
+      />
+
+      <ConfirmRescheduleDialog
+        payload={reschedulePayload}
+        onCancel={() => setReschedulePayload(null)}
+        onConfirm={async (p) => {
+          setReschedulePayload(null);
+          await rescheduleAppointment(p.apptId, p.newDate, p.newTime);
         }}
       />
 

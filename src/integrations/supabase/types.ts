@@ -854,6 +854,7 @@ export type Database = {
           id: boolean
           lead_time_minutes: number
           slot_minutes: number
+          timezone: string
           updated_at: string
           updated_by: string | null
           weekdays: number[]
@@ -866,6 +867,7 @@ export type Database = {
           id?: boolean
           lead_time_minutes?: number
           slot_minutes?: number
+          timezone?: string
           updated_at?: string
           updated_by?: string | null
           weekdays?: number[]
@@ -878,6 +880,7 @@ export type Database = {
           id?: boolean
           lead_time_minutes?: number
           slot_minutes?: number
+          timezone?: string
           updated_at?: string
           updated_by?: string | null
           weekdays?: number[]
@@ -3711,6 +3714,7 @@ export type Database = {
           horizon_days: number
           lead_time_minutes: number
           slot_minutes: number
+          timezone: string | null
           updated_at: string
           updated_by: string | null
           user_id: string
@@ -3724,6 +3728,7 @@ export type Database = {
           horizon_days?: number
           lead_time_minutes?: number
           slot_minutes?: number
+          timezone?: string | null
           updated_at?: string
           updated_by?: string | null
           user_id: string
@@ -3737,6 +3742,7 @@ export type Database = {
           horizon_days?: number
           lead_time_minutes?: number
           slot_minutes?: number
+          timezone?: string | null
           updated_at?: string
           updated_by?: string | null
           user_id?: string
