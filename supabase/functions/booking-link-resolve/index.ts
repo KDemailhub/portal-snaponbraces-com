@@ -58,6 +58,24 @@ Deno.serve(async (req) => {
     const lead = settings?.lead_time_minutes ?? 60;
     const horizon = settings?.horizon_days ?? 21;
     const weekdays: number[] = settings?.weekdays ?? [1,2,3,4,5,6];
+    const timezone: string = settings?.timezone || 'Asia/Kolkata';
+
+    // Compute weekday (1=Mon..7=Sun) and minute-of-day in the clinic's local
+    // timezone, not in the edge-runtime's UTC clock. Without this the slot
+    // window (e.g. 09:00–18:00 local) gets compared against UTC hours and the
+    // morning half disappears for any clinic east of UTC.
+    const tzParts = (d: Date) => {
+      const f = new Intl.DateTimeFormat('en-GB', {
+        timeZone: timezone, hour12: false,
+        weekday: 'short', hour: '2-digit', minute: '2-digit',
+      }).formatToParts(d);
+      const get = (t: string) => f.find(p => p.type === t)?.value || '';
+      const wd = get('weekday'); // Mon, Tue, …
+      const map: Record<string, number> = { Mon:1, Tue:2, Wed:3, Thu:4, Fri:5, Sat:6, Sun:7 };
+      const h = parseInt(get('hour') || '0', 10);
+      const m = parseInt(get('minute') || '0', 10);
+      return { dow: map[wd] || 1, minOfDay: h * 60 + m };
+    };
 
     const startTs = range_start ? new Date(range_start) : new Date(Date.now() + lead * 60_000);
     const endTs = range_end ? new Date(range_end) : new Date(Date.now() + horizon * 86_400_000);
@@ -99,8 +117,7 @@ Deno.serve(async (req) => {
     cursor.setMinutes(Math.ceil(cursor.getMinutes() / slot_minutes) * slot_minutes);
 
     while (cursor < endTs && slots.length < 500) {
-      const dow = ((cursor.getDay() + 6) % 7) + 1; // Mon=1..Sun=7
-      const minOfDay = cursor.getHours() * 60 + cursor.getMinutes();
+      const { dow, minOfDay } = tzParts(cursor);
       if (weekdays.includes(dow) && minOfDay >= day_start && (minOfDay + slot_minutes) <= day_end) {
         const s = cursor.getTime();
         const e = s + slot_minutes * 60_000;
@@ -116,6 +133,7 @@ Deno.serve(async (req) => {
       patient_id: link.patient_id,
       purpose: link.purpose,
       settings: { slot_minutes, day_start, day_end, weekdays, horizon_days: horizon, lead_time_minutes: lead },
+      timezone,
       slots,
     });
   } catch (e) {
