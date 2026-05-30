@@ -571,103 +571,40 @@ export default function AppointmentCalendar() {
 
       {/* Day/Week Calendar Grid */}
       {viewMode !== 'month' && (
-      <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${weekDays.length}, 1fr)` }}>
-        {weekDays.map(day => (
-          <div key={day.toISOString()} className="space-y-1">
-            <div className={`text-center p-2 rounded-lg text-xs font-medium ${isSameDay(day, new Date()) ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
-              <div>{format(day, 'EEE')}</div>
-              <div className="text-lg font-bold">{format(day, 'd')}</div>
-            </div>
-            <div
-              className={`space-y-1 min-h-[200px] rounded-md transition-colors ${
-                dropTargetDate === format(day, 'yyyy-MM-dd') && draggingApptId
-                  ? 'bg-primary/10 ring-2 ring-primary/40'
-                  : ''
-              }`}
-              onDragOver={(e) => {
-                if (!draggingApptId || !canEditAppt) return;
-                e.preventDefault();
-                e.dataTransfer.dropEffect = 'move';
-                const iso = format(day, 'yyyy-MM-dd');
-                if (dropTargetDate !== iso) setDropTargetDate(iso);
-              }}
-              onDragLeave={() => setDropTargetDate(null)}
-              onDrop={(e) => {
-                e.preventDefault();
-                const id = e.dataTransfer.getData('text/plain') || draggingApptId;
-                setDropTargetDate(null);
-                setDraggingApptId(null);
-                if (id) rescheduleAppointment(id, format(day, 'yyyy-MM-dd'));
-              }}
-            >
-              {filteredAppointments
-                .filter(a => isSameDay(parseISO(a.appointment_date), day))
-                .map(appt => (
-                  <Card
-                    key={appt.id}
-                    draggable={canEditAppt}
-                    onDragStart={(e) => {
-                      if (!canEditAppt) return;
-                      setDraggingApptId(appt.id);
-                      e.dataTransfer.setData('text/plain', appt.id);
-                      e.dataTransfer.effectAllowed = 'move';
-                    }}
-                    onDragEnd={() => { setDraggingApptId(null); setDropTargetDate(null); }}
-                    className={`p-2 hover:shadow-md transition-shadow ${canEditAppt ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} ${draggingApptId === appt.id ? 'opacity-50' : ''}`}
+        <div className="space-y-2">
+          {/* Mobile day chips — switch which day is visible in the time grid */}
+          {isMobile && viewMode === 'week' && (
+            <div className="flex gap-1 overflow-x-auto pb-1 -mx-1 px-1">
+              {weekDays.map((d, i) => {
+                const today = isSameDay(d, new Date());
+                const active = i === mobileDayIdx;
+                return (
+                  <button
+                    key={d.toISOString()}
+                    type="button"
+                    onClick={() => setMobileDayIdx(i)}
+                    className={`flex-shrink-0 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
+                      active ? 'bg-primary text-primary-foreground border-primary'
+                             : today ? 'border-primary text-primary' : 'border-border text-foreground'
+                    }`}
                   >
-                    <div className="text-xs space-y-1">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="font-mono text-[10px]">{appt.start_time?.substring(0, 5)}</span>
-                        <div className="flex items-center gap-1">
-                          <ChangeRequestBadge appointmentId={appt.id} />
-                          <SlaChip appointmentDate={appt.appointment_date} startTime={appt.start_time} status={appt.status} />
-                          <Badge className={`text-[9px] ${STATUS_COLORS[appt.status] || ''}`}>{appt.status}</Badge>
-                        </div>
-                      </div>
-                      <p className="font-medium truncate cursor-pointer hover:text-primary hover:underline" onClick={(e) => { e.stopPropagation(); navigate(`/patient/${appt.patient_id}`); }}>{getPatientName(appt.patient_id)}</p>
-                      <div className="flex items-center gap-1 flex-wrap">
-                        <Badge variant="outline" className="text-[9px]">{appt.type}</Badge>
-                        {appt.room && <span className="text-[10px] text-muted-foreground">Room: {appt.room}</span>}
-                      </div>
-                      {appt.provider_name && <p className="text-[9px] text-muted-foreground flex items-center gap-0.5"><User className="w-2.5 h-2.5" />{appt.provider_name}</p>}
-                      {appt.checked_in_at && <div className="text-[9px] text-emerald-600 font-medium">✓ Checked In {format(new Date(appt.checked_in_at), 'HH:mm')}</div>}
-                      <div className="flex gap-1 mt-1 flex-wrap">
-                        {appt.status === 'pending_confirmation' && (
-                          <>
-                            <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400" onClick={() => updateStatus(appt.id, 'scheduled')}>✓ Confirm</Button>
-                            <Button size="sm" variant="ghost" className="h-5 text-[9px] px-1.5 text-destructive" onClick={() => updateStatus(appt.id, 'rejected')}>✗ Reject</Button>
-                          </>
-                        )}
-                        {appt.status === 'scheduled' && (
-                          <>
-                            <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5" onClick={() => updateStatus(appt.id, 'confirmed')}>Confirm</Button>
-                            <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400" onClick={() => openCheckInDialog(appt)}>
-                              <UserCheck className="w-3 h-3 mr-0.5" /> Check In
-                            </Button>
-                          </>
-                        )}
-                        {appt.status === 'confirmed' && (
-                          <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400" onClick={() => openCheckInDialog(appt)}>
-                            <UserCheck className="w-3 h-3 mr-0.5" /> Check In
-                          </Button>
-                        )}
-                        {appt.status === 'checked_in' && (
-                          <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5" onClick={() => updateStatus(appt.id, 'in_progress')}>Start</Button>
-                        )}
-                        {appt.status === 'in_progress' && (
-                          <Button size="sm" variant="outline" className="h-5 text-[9px] px-1.5" onClick={() => updateStatus(appt.id, 'completed')}>Complete</Button>
-                        )}
-                        {['scheduled', 'confirmed', 'pending_confirmation'].includes(appt.status) && (
-                          <Button size="sm" variant="ghost" className="h-5 text-[9px] px-1.5 text-destructive" onClick={() => setCancelTarget(appt.id)}>Cancel</Button>
-                        )}
-                      </div>
-                    </div>
-                  </Card>
-                ))}
+                    <div className="leading-none">{format(d, 'EEE')}</div>
+                    <div className="text-base font-bold leading-tight">{format(d, 'd')}</div>
+                  </button>
+                );
+              })}
             </div>
-          </div>
-        ))}
-      </div>
+          )}
+          <WeekTimeGrid
+            days={weekDays}
+            appointments={filteredAppointments}
+            getPatientName={getPatientName}
+            canEdit={canEditAppt}
+            onApptClick={(a) => setDetailAppt(a as Appointment)}
+            onDropReschedule={handleGridDrop}
+            mobileSelectedDay={isMobile && viewMode === 'week' ? weekDays[mobileDayIdx] : null}
+          />
+        </div>
       )}
 
       {/* Pending Requests */}
