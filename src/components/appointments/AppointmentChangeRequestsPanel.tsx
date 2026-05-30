@@ -54,7 +54,7 @@ const REQUESTER_LABEL: Record<string, string> = {
   doctor: 'Doctor',
 };
 
-export default function AppointmentChangeRequestsPanel({ onChange }: { onChange?: () => void }) {
+export default function AppointmentChangeRequestsPanel({ onChange, patientId }: { onChange?: () => void; patientId?: string }) {
   const [searchParams] = useSearchParams();
   const focusId = searchParams.get('request_id');
   const focusAppointmentId = searchParams.get('appointment_id');
@@ -70,7 +70,7 @@ export default function AppointmentChangeRequestsPanel({ onChange }: { onChange?
 
   const load = async () => {
     setLoading(true);
-    const { data } = await supabase
+    let q = supabase
       .from('appointment_change_requests')
       .select(
         'id, appointment_id, request_type, proposed_start, proposed_end, counter_start, counter_end, reason, status, requester_kind, created_at, appointment:appointments!inner(appointment_date, start_time, duration_minutes, patient_id, provider_id)',
@@ -78,6 +78,10 @@ export default function AppointmentChangeRequestsPanel({ onChange }: { onChange?
       .in('status', ['pending', 'counter_proposed'])
       .order('created_at', { ascending: false })
       .limit(100);
+    if (patientId) {
+      q = q.eq('appointments.patient_id' as any, patientId);
+    }
+    const { data } = await q;
     const list = (data as any[]) || [];
     // Batch patient names
     const patientIds = Array.from(new Set(list.map((r) => r.appointment?.patient_id).filter(Boolean)));
@@ -93,11 +97,12 @@ export default function AppointmentChangeRequestsPanel({ onChange }: { onChange?
   useEffect(() => {
     load();
     const ch = supabase
-      .channel('acr-panel')
+      .channel(`acr-panel-${patientId ?? 'all'}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'appointment_change_requests' }, () => load())
       .subscribe();
     return () => { supabase.removeChannel(ch); };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [patientId]);
 
   useEffect(() => {
     if (!focusId && !focusAppointmentId) return;
