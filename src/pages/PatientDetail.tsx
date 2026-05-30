@@ -2186,6 +2186,9 @@ function PatientAppointmentsTab({ patientId, userId, profiles, navigate }: { pat
         </Button>
       </div>
 
+      {/* Pending change requests (incl. companion-link submissions) scoped to this patient */}
+      <AppointmentChangeRequestsPanel patientId={patientId} onChange={loadAppts} />
+
       {showNewAppt && (
         <Card className="border-primary/20 bg-primary/5 p-4 space-y-3">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
