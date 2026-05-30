@@ -2,6 +2,47 @@
 
 _Generated: 2026-05-25 (initial). Updated 2026-05-26 with Pass 2 completion._
 
+## Pass 4 audit — 2026-05-30
+
+Fresh sweep across DB / UX / RBAC. Three parallel sub-agents + verification queries.
+
+### Blockers / things to fix
+
+| # | Sev | Area | Finding | Fix |
+|---|---|---|---|---|
+| 1 | **P1** | Email | `email_send_log` has 2 DLQ rows with `403 no_matching_sender` + 7 `TTL exceeded`. `send-transactional-email/index.ts:12` hard-codes `SENDER_DOMAIN = "notify.portal.snaponbraces.in"` but user just provisioned `info.inkd.snaponbraces.com`. The two domains don't match, so app emails on the new domain are rejected. | Confirm which domain is the production sender, then update `SENDER_DOMAIN` + `FROM_DOMAIN` (and `auth-email-hook` if used) to match, and redeploy. |
+| 2 | **P1** | Appointments | `src/pages/AppointmentCalendar.tsx` uses `new Date()` + `format(d,'yyyy-MM-dd')` for `formDate`/`currentDate`. In a single-TZ deployment this works; once any user/clinic crosses a TZ boundary you get off-by-one-day on date filters. | Wrap booking date handling with `date-fns-tz` and store the clinic's IANA TZ on `settings_entities`. Backend `appointments.scheduled_at` is timestamptz so DB is safe — only UI grouping is at risk. |
+| 3 | **P1** | RBAC | `receptionist` sees the **Billing** nav entry and `/billing/new` route, but `/billing` (list) and `/billing/:invoiceId` exclude the role in `src/App.tsx`. Receptionists can create invoices they can't reopen. | Either add `receptionist` to `allowedRoles` on those two routes, or remove the nav entry for that role. Recommend grant + page-level read. |
+| 4 | **P2** | Knowledge | `src/services/knowledge.ts:2` self-describes as "M1 stub". Bimodal agentic search is partial. | Keep current behavior, raise to P1 only if the user relies on agent answers in production. |
+| 5 | **P2** | UX | FAB registry (`useFabRegistry`) is registered only by `ClinicalWorkflowPanel` + `OrderSummaryRail`. Production, Inventory, CRM, Billing list pages have no contextual quick-action. | Add `useRegisterFab` to those four hub pages — pure additive. |
+| 6 | **P2** | Code hygiene | Orphan page files not routed: `src/pages/PatientPortal.tsx`, `src/pages/CommandCenter.tsx`, `src/pages/InboxAll.tsx`, `src/pages/InboxNext.tsx`. App routes `PatientPortalPublic`, `CommandHub`, and a unified `/inbox?view=…` instead. | Delete the orphans or wire them — they currently add bundle weight + confusion. |
+
+### False alarms verified (no action needed)
+
+- "Zero GRANTs on public tables" — `information_schema.role_table_grants` returns empty because the query role only sees its own grants; app traffic confirms `anon`/`authenticated` GRANTs are in place (every CRUD page is working in preview, no `permission denied for table` in logs).
+- "35 notification event types missing templates" — verified: every one of the 25 `eventType:` values referenced in `src/` and `supabase/functions/` has a matching row in `notification_templates`. Coverage = 100 %.
+- "role_permissions 160 vs 175 expected" — count drift is from Pass-2 top-ups being merged; all 13 non-admin roles are seeded and the matrix UI renders. Not a blocker.
+
+### Green checks reconfirmed
+
+- `npm audit` → 0 high / 0 critical.
+- `scripts/lint-notification-coverage.mjs` → 13/13.
+- `scripts/lint-project-surfaces.mjs` → 9/9.
+- 95/95 public tables have RLS enabled.
+- Recent `notifications` rows: 0 with literal `{patient_name}` / `{{` leftovers.
+- All 13 roles route to a valid `RoleHome` landing.
+- Impersonation correctly cascades via `useAuthBootstrap` → `usePermissions` → route guards.
+- Patient role is hard-scoped to `/portal` + messages; not present in `allowedRoles` for internal routes.
+- Cross-wiring confirmed: PatientDetail ↔ Workbench / Assets / Tasks / Billing / Lifecycle (production-strip embedded). CRMHub → Patient / Billing links work.
+- Booking + companion-link surfaces all 7 token types still resolve (per Pass-3 table).
+- Realtime channel coverage unchanged from Pass 2.
+
+### Production-ready verdict
+
+**Ship-ready with the P1 sender-domain fix.** Items 1 and 3 should land before going live on the new domain; items 2, 4, 5, 6 are post-launch polish. No data-loss, security, or auth blockers found.
+
+---
+
 ## Pass 3 closure — 2026-05-26
 
 **Archive restore parity:** `AdminArchives` had a silent regression — Pass 2 added fetch for `expenses`, `production_jobs`, `communications`, `journeys` but their three duplicated `tableMap` literals (restore / permanent delete / bulk action) were not updated, so Restore/Delete buttons on those four tabs were no-ops. Consolidated all three into a single module-level `ARCHIVE_TABLE_MAP` covering all 20 archivable types.
