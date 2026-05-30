@@ -69,6 +69,9 @@ Deno.serve(async (req) => {
     const { data: globalSettings } = await admin.from('booking_link_settings').select('*').eq('id', true).maybeSingle();
     const { data: providerSettings } = await admin.from('provider_booking_settings')
       .select('*').eq('user_id', link.provider_user_id).maybeSingle();
+    // Look up provider profile timezone as the middle fallback.
+    const { data: providerProfile } = await admin.from('profiles')
+      .select('timezone').eq('user_id', link.provider_user_id).maybeSingle();
     const settings: any = { ...(globalSettings || {}), ...(providerSettings || {}) };
     const slot_minutes = settings?.slot_minutes ?? 30;
     const day_start = settings?.day_start_minute ?? 540;
@@ -76,7 +79,12 @@ Deno.serve(async (req) => {
     const lead = settings?.lead_time_minutes ?? 60;
     const horizon = settings?.horizon_days ?? 21;
     const weekdays: number[] = settings?.weekdays ?? [1,2,3,4,5,6];
-    const timezone: string = settings?.timezone || 'Asia/Kolkata';
+    // Resolution order: provider_booking_settings.timezone -> provider profile -> global -> default.
+    const timezone: string =
+      (providerSettings as any)?.timezone
+      || (providerProfile as any)?.timezone
+      || (globalSettings as any)?.timezone
+      || 'Asia/Kolkata';
 
     // Compute weekday (1=Mon..7=Sun) and minute-of-day in the clinic's local
     // timezone, not in the edge-runtime's UTC clock. Without this the slot
@@ -98,13 +106,28 @@ Deno.serve(async (req) => {
     const startTs = range_start ? new Date(range_start) : new Date(Date.now() + lead * 60_000);
     const endTs = range_end ? new Date(range_end) : new Date(Date.now() + horizon * 86_400_000);
 
+    // Compute date bounds in the clinic's local timezone so an IST-evening
+    // request doesn't silently drop today's existing appointments (a UTC
+    // .toISOString().slice(0,10) would shift the date backward).
+    const localDateStr = (d: Date): string => {
+      const f = new Intl.DateTimeFormat('en-CA', {
+        timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
+      }).formatToParts(d);
+      const get = (t: string) => f.find(p => p.type === t)?.value || '';
+      return `${get('year')}-${get('month')}-${get('day')}`;
+    };
+
     // Existing busy windows
     const { data: appts } = await admin.from('appointments')
       .select('appointment_date, start_time, duration_minutes, status')
       .eq('provider_id', link.provider_user_id)
-      .gte('appointment_date', startTs.toISOString().slice(0,10))
-      .lte('appointment_date', endTs.toISOString().slice(0,10))
-      .in('status', ['pending','pending_confirmation','confirmed','in_progress']);
+      .gte('appointment_date', localDateStr(startTs))
+      .lte('appointment_date', localDateStr(endTs))
+      // Include every status that represents a real time slot already taken.
+      // Staff-created appointments default to 'scheduled'; check-ins move to
+      // 'checked_in'. Excluding these previously caused busy slots to keep
+      // appearing as available in companion / public booking links.
+      .in('status', ['pending','pending_confirmation','scheduled','confirmed','checked_in','in_progress']);
 
     const { data: blocks } = await admin.from('availability_blocks')
       .select('starts_at, ends_at')
