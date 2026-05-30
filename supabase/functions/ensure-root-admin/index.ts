@@ -8,7 +8,9 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-const ROOT_EMAIL = 'inkd@kdx.8shield.net';
+// Configurable via secret. Falls back to the original hardcoded address only if
+// the secret is not set, so existing deployments keep working during the rollout.
+const ROOT_EMAIL = (Deno.env.get('ROOT_ADMIN_EMAIL') ?? 'inkd@kdx.8shield.net').trim().toLowerCase();
 // Password is only used when CREATING the user for the first time.
 // If the user already exists, this value is never read or applied
 // (we never update existing users — that would invalidate sessions).
