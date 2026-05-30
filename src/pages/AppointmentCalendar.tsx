@@ -9,7 +9,9 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Calendar, Clock, Plus, ChevronLeft, ChevronRight, Search, User, UserCheck, PlayCircle, CheckCircle } from 'lucide-react';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -30,6 +32,9 @@ import BlackoutsManager from '@/components/booking/BlackoutsManager';
 import AppointmentChangeRequestsPanel from '@/components/appointments/AppointmentChangeRequestsPanel';
 import SlaChip from '@/components/appointments/SlaChip';
 import ChangeRequestBadge from '@/components/appointments/ChangeRequestBadge';
+import WeekTimeGrid from '@/components/appointments/WeekTimeGrid';
+import AppointmentDetailDialog from '@/components/appointments/AppointmentDetailDialog';
+import ConfirmRescheduleDialog, { type ReschedulePayload } from '@/components/appointments/ConfirmRescheduleDialog';
 
 interface Appointment {
   id: string;
