@@ -335,21 +335,24 @@ export default function AppointmentCalendar() {
   // Keep mobile day chip in sync with current navigation
   useEffect(() => { setMobileDayIdx(0); }, [currentDate, viewMode]);
 
-  const rescheduleAppointment = async (id: string, newDateIso: string) => {
+  const rescheduleAppointment = async (id: string, newDateIso: string, newTime?: string) => {
     const appt = appointments.find(a => a.id === id);
-    if (!appt || appt.appointment_date === newDateIso) return;
+    if (!appt) return;
+    const targetTime = newTime || appt.start_time;
+    if (appt.appointment_date === newDateIso && appt.start_time === targetTime) return;
     if (!canEditAppt) { toast.error('You do not have permission to reschedule'); return; }
     const oldDate = appt.appointment_date;
+    const oldTime = appt.start_time;
 
     // Optimistic update
-    setAppointments(prev => prev.map(a => a.id === id ? { ...a, appointment_date: newDateIso } : a));
+    setAppointments(prev => prev.map(a => a.id === id ? { ...a, appointment_date: newDateIso, start_time: targetTime } : a));
 
     const { error } = await supabase.from('appointments')
-      .update({ appointment_date: newDateIso, updated_at: new Date().toISOString() })
+      .update({ appointment_date: newDateIso, start_time: targetTime, updated_at: new Date().toISOString() })
       .eq('id', id);
 
     if (error) {
-      setAppointments(prev => prev.map(a => a.id === id ? { ...a, appointment_date: oldDate } : a));
+      setAppointments(prev => prev.map(a => a.id === id ? { ...a, appointment_date: oldDate, start_time: oldTime } : a));
       toast.error('Failed to reschedule');
       return;
     }
@@ -360,7 +363,7 @@ export default function AppointmentCalendar() {
         entity_id: id,
         patient_id: appt.patient_id,
         action: 'rescheduled',
-        reason: `Rescheduled via drag from ${oldDate} to ${newDateIso}`,
+        reason: `Rescheduled from ${oldDate} ${oldTime} to ${newDateIso} ${targetTime}`,
         old_value: oldDate,
         new_value: newDateIso,
         recipients: [appt.provider_id].filter(Boolean) as string[],
@@ -376,23 +379,39 @@ export default function AppointmentCalendar() {
           patient_name: getPatientName(appt.patient_id),
           old_date: oldDate,
           new_date: newDateIso,
-          time: appt.start_time,
+          time: targetTime,
         },
         link: '/patient-portal',
         patientId: appt.patient_id,
       });
     } catch { /* non-blocking */ }
 
-    toast.success(`Moved to ${format(parseISO(newDateIso), 'dd/MM/yyyy')}`, {
+    toast.success(`Moved to ${format(parseISO(newDateIso), 'dd/MM/yyyy')} ${targetTime.slice(0,5)}`, {
       action: {
         label: 'Undo',
         onClick: async () => {
-          setAppointments(prev => prev.map(a => a.id === id ? { ...a, appointment_date: oldDate } : a));
+          setAppointments(prev => prev.map(a => a.id === id ? { ...a, appointment_date: oldDate, start_time: oldTime } : a));
           await supabase.from('appointments')
-            .update({ appointment_date: oldDate, updated_at: new Date().toISOString() })
+            .update({ appointment_date: oldDate, start_time: oldTime, updated_at: new Date().toISOString() })
             .eq('id', id);
         },
       },
+    });
+  };
+
+  // Drop handler invoked by WeekTimeGrid; surfaces a confirmation alert
+  // before persisting the move so accidental drags don't disrupt schedules.
+  const handleGridDrop = (id: string, newDate: string, newTime: string) => {
+    const appt = appointments.find(a => a.id === id);
+    if (!appt) return;
+    if (appt.appointment_date === newDate && appt.start_time?.slice(0, 5) === newTime) return;
+    setReschedulePayload({
+      apptId: id,
+      patientName: getPatientName(appt.patient_id),
+      oldDate: appt.appointment_date,
+      oldTime: appt.start_time,
+      newDate,
+      newTime,
     });
   };
 
