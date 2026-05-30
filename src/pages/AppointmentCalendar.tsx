@@ -78,6 +78,7 @@ export default function AppointmentCalendar() {
   const canEditAppt = can('appointments', 'edit') || isAdmin || isDoctor;
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const isMobile = useIsMobile();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [patients, setPatients] = useState<{ id: string; patient_name: string }[]>([]);
   const [profiles, setProfiles] = useState<Record<string, string>>({});
@@ -326,6 +327,13 @@ export default function AppointmentCalendar() {
   // (week view) to move it to that date while preserving its time.
   const [draggingApptId, setDraggingApptId] = useState<string | null>(null);
   const [dropTargetDate, setDropTargetDate] = useState<string | null>(null);
+
+  // Time-grid interaction state (Week/Day view).
+  const [detailAppt, setDetailAppt] = useState<Appointment | null>(null);
+  const [reschedulePayload, setReschedulePayload] = useState<ReschedulePayload | null>(null);
+  const [mobileDayIdx, setMobileDayIdx] = useState(0);
+  // Keep mobile day chip in sync with current navigation
+  useEffect(() => { setMobileDayIdx(0); }, [currentDate, viewMode]);
 
   const rescheduleAppointment = async (id: string, newDateIso: string) => {
     const appt = appointments.find(a => a.id === id);
