@@ -70,19 +70,23 @@ export default function AppointmentChangeRequestsPanel({ onChange, patientId }: 
 
   const load = async () => {
     setLoading(true);
-    let q = supabase
+    const baseSelect =
+      'id, appointment_id, request_type, proposed_start, proposed_end, counter_start, counter_end, reason, status, requester_kind, created_at, appointment:appointments!inner(appointment_date, start_time, duration_minutes, patient_id, provider_id)';
+    const builder: any = supabase
       .from('appointment_change_requests')
-      .select(
-        'id, appointment_id, request_type, proposed_start, proposed_end, counter_start, counter_end, reason, status, requester_kind, created_at, appointment:appointments!inner(appointment_date, start_time, duration_minutes, patient_id, provider_id)',
-      )
+      .select(baseSelect)
       .in('status', ['pending', 'counter_proposed'])
       .order('created_at', { ascending: false })
       .limit(100);
-    if (patientId) {
-      q = q.eq('appointments.patient_id' as any, patientId);
-    }
-    const { data } = await q;
+    const finalBuilder = patientId ? builder.eq('appointments.patient_id', patientId) : builder;
+    const { data } = await finalBuilder;
     const list = (data as any[]) || [];
+    if (patientId) {
+      // Defensive client-side filter in case the embedded filter is dropped.
+      for (let i = list.length - 1; i >= 0; i--) {
+        if (list[i]?.appointment?.patient_id !== patientId) list.splice(i, 1);
+      }
+    }
     // Batch patient names
     const patientIds = Array.from(new Set(list.map((r) => r.appointment?.patient_id).filter(Boolean)));
     let nameMap = new Map<string, string>();
