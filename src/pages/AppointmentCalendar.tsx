@@ -434,14 +434,18 @@ export default function AppointmentCalendar() {
             <Search className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
             <Input className="pl-8 h-8 w-48 text-xs" placeholder="Search patients..." value={search} onChange={e => setSearch(e.target.value)} />
           </div>
-          <Select value={viewMode} onValueChange={(v: 'day' | 'week' | 'month') => setViewMode(v)}>
-            <SelectTrigger className="w-24 h-8 text-xs"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="day">Day</SelectItem>
-              <SelectItem value="week">Week</SelectItem>
-              <SelectItem value="month">Month</SelectItem>
-            </SelectContent>
-          </Select>
+          <ToggleGroup
+            type="single"
+            value={viewMode}
+            onValueChange={(v) => { if (v) setViewMode(v as 'day' | 'week' | 'month'); }}
+            size="sm"
+            variant="outline"
+            className="h-8"
+          >
+            <ToggleGroupItem value="day" className="h-8 px-3 text-xs">Day</ToggleGroupItem>
+            <ToggleGroupItem value="week" className="h-8 px-3 text-xs">Week</ToggleGroupItem>
+            <ToggleGroupItem value="month" className="h-8 px-3 text-xs">Month</ToggleGroupItem>
+          </ToggleGroup>
           <ExportMenu
             title="Appointments"
             rows={filteredAppointments.map(a => ({ ...a, patient_name: getPatientName(a.patient_id) }))}
