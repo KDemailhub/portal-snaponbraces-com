@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { Calendar, Clock, Plus, ChevronLeft, ChevronRight, Search, User, UserCheck, PlayCircle, CheckCircle } from 'lucide-react';
+import { Calendar, Clock, Plus, ChevronLeft, ChevronRight, Search, UserCheck, PlayCircle, CheckCircle } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -30,8 +30,6 @@ import { Link2 } from 'lucide-react';
 import BookingRequestsPanel from '@/components/booking/BookingRequestsPanel';
 import BlackoutsManager from '@/components/booking/BlackoutsManager';
 import AppointmentChangeRequestsPanel from '@/components/appointments/AppointmentChangeRequestsPanel';
-import SlaChip from '@/components/appointments/SlaChip';
-import ChangeRequestBadge from '@/components/appointments/ChangeRequestBadge';
 import WeekTimeGrid from '@/components/appointments/WeekTimeGrid';
 import AppointmentDetailDialog from '@/components/appointments/AppointmentDetailDialog';
 import ConfirmRescheduleDialog, { type ReschedulePayload } from '@/components/appointments/ConfirmRescheduleDialog';
@@ -323,10 +321,8 @@ export default function AppointmentCalendar() {
 
   const getPatientName = (id: string) => patients.find(p => p.id === id)?.patient_name || 'Unknown';
 
-  // Drag-to-reschedule: drag an appointment card onto another day column
-  // (week view) to move it to that date while preserving its time.
-  const [draggingApptId, setDraggingApptId] = useState<string | null>(null);
-  const [dropTargetDate, setDropTargetDate] = useState<string | null>(null);
+  // Drag-to-reschedule is handled inside WeekTimeGrid; the parent only
+  // surfaces the confirmation dialog via reschedulePayload below.
 
   // Time-grid interaction state (Week/Day view).
   const [detailAppt, setDetailAppt] = useState<Appointment | null>(null);
