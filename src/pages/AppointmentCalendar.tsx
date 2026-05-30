@@ -598,6 +598,16 @@ export default function AppointmentCalendar() {
             canEdit={canEditAppt}
             onApptClick={(a) => setDetailAppt(a as Appointment)}
             onDropReschedule={handleGridDrop}
+            onCellDoubleClick={canCreateAppt ? (dateIso, hhmm) => {
+              // Prefill the existing "New Appointment" dialog with the clicked slot.
+              // Patient/provider selectors remain editable so this is a default,
+              // not a lock.
+              setFormDate(dateIso);
+              setFormStartTime(hhmm);
+              setFormPatientId('');
+              setFormPatientSearch('');
+              setDialogOpen(true);
+            } : undefined}
             mobileSelectedDay={isMobile && viewMode === 'week' ? weekDays[mobileDayIdx] : null}
           />
         </div>
