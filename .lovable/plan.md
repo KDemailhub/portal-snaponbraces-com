@@ -1,82 +1,87 @@
-# Asset Access Policy — Finish Wiring + Production Readiness Sweep
+## Goal
 
-## A. Audit findings (what's actually wired vs. what's missing)
+1. Companion link shows the patient's real upcoming/next appointment and any pending change request the patient submitted.
+2. Appointment module behaves like a real calendar (hour-rows, scroll, click-to-open details, confirmed drag-reschedule), with `[Day | Week | Month]` segmented toggle, fully mobile-friendly.
+3. Pending booking/change requests get badges on the navigation pane (Sidebar + BottomNav).
+4. All wiring across patient detail, change-request flow, booking-link flow, and notifications stays consistent.
 
-**Already in place**
-- `asset_access_policies` table + `get_asset_access_policy` RPC + `useAssetPolicy` cache hook.
-- Admin Settings → "Asset access policies" card editing per-role flags.
-- `WatermarkedImage` overlay driven by global `branding_settings`.
-- `FilePreviewModal` accepts `allowDownload` and disables right-click/drag, hides download/copy/open buttons.
-- `case-files` RLS helper now resolves access via `assets` / `case_requests` (last migration).
+---
 
-**Gaps blocking the feature from being honored**
-1. **Policy bypassed in most viewers.** `PatientDetail.tsx` (line 1945), `PlanEditor`, and other call sites mount `<FilePreviewModal />` without `allowDownload`, so it defaults to `true`. Only `GlobalAssets` and the public viewers wire it.
-2. **No per-asset ownership comparison.** `GlobalAssets` computes a single `downloadAllowed = isAdmin || policy.download_own || policy.download_others`. The policy distinguishes own vs others, but we never compare `asset.uploaded_by === user.id` to decide which flag applies — a user with `download_own=true, download_others=false` can still download everyone's files.
-3. **`view_own` / `view_others` not enforced anywhere.** Asset lists rely entirely on RLS (patient scope). A user with `view_others=false` still sees other uploaders' files inside the same project.
-4. **`force_watermark_on_download` is dead config.** `FilePreviewModal.downloadWithWatermark` only watermarks when `branding.watermark_text` is set; it never reads the policy flag. So toggling "Force watermark" in admin does nothing.
-5. **Per-user overrides UI missing.** `AssetAccessPoliciesCard` comment says overrides "will be edited from Team Management in a follow-up" — never landed. Overrides can only be inserted by raw SQL today.
-6. **Ownership column reliability.** `assets.uploaded_by` exists but legacy plan-section / case-attachment synthetic rows in `GlobalAssets` may not carry it; need a single resolver.
+## Findings (root causes)
 
-## B. Changes
+- **Companion "Next appointment" is always empty** — `get_patient_portal()` calls `patient_portal_summary(p_id)` passing the *patient_id* as the `_user_id` argument. The summary RPC then looks for `user_assignments WHERE user_id = <patient_uuid>` and returns empty arrays. It also never emits `next_appointment` / `upcoming_appointments`, which the React portal expects.
+- **Pending companion change-requests** from `/p/:token` insert into `appointment_change_requests` with `requester_kind='patient_companion'`. Staff see them on `/appointments` via `AppointmentChangeRequestsPanel`, but:
+  - PatientDetail → Appointments tab does not surface them.
+  - The companion portal never reads them back, so the patient sees no "Request pending" state.
+- **Calendar week view** is a 7-column stack of cards with no hour rail or scroll, no detail modal — clicking a card jumps to patient page. Drag-reschedule fires with no confirmation. View switcher is a `<Select>` dropdown. Cramped at 390px.
+- **Sidebar `/appointments` entry has no badge**, even though staff need to see pending booking requests + pending change requests at a glance.
 
-### B1. Single source of truth for per-asset access
-Add a small helper `src/lib/asset-access.ts`:
-```ts
-resolveAssetAccess(asset, currentUserId, policy, isAdmin) =>
-  { canView, canDownload, mustWatermark }
-```
-Rules:
-- Admin → `{true,true,false}`.
-- Owner (`asset.uploaded_by === currentUserId`) → uses `view_own` / `download_own`.
-- Non-owner → uses `view_others` / `download_others`.
-- `mustWatermark = !isAdmin && (policy.force_watermark_on_download || !isOwner)`.
+---
 
-### B2. Wire every FilePreviewModal mount
-- `PatientDetail`, `PlanEditor`, `CaseFilesPanel`, `Inventory`, any other `FilePreviewModal` mount: pass `allowDownload` from the resolver (against the currently-previewed file). Audit via `rg "FilePreviewModal"`.
-- Extend `FilePreviewModal` to also accept `forceWatermarkDownload?: boolean` and use it inside `downloadWithWatermark` so watermark applies even when `branding.watermark_text` is empty (fallback to org name or "CONFIDENTIAL").
+## Changes
 
-### B3. Per-asset gating in `GlobalAssets`
-- Drop the global `downloadAllowed` flag. Compute per-row in the grid/list and when opening the preview.
-- Filter the list: hide rows where `canView === false` (non-admin, non-owner, `view_others=false`).
-- Visually mark "view-only" rows (small lock icon, no download button).
+### A. Companion portal data (fixes the screenshot)
 
-### B4. Enforce `force_watermark_on_download`
-- `FilePreviewModal` reads the resolved `mustWatermark` and forces the canvas watermark path; if no watermark text is configured, fall back to `branding.org_name` then "CONFIDENTIAL — {date}".
-- `WatermarkedImage` overlay continues to render whenever text exists; no change.
+1. Replace `get_patient_portal` so it builds its own payload from `patient_id` (no reuse of `patient_portal_summary`). Include:
+   - `next_appointment` — single soonest non-cancelled/rejected appt with `appointment_date >= today`.
+   - `upcoming_appointments` — next ~5 future appointments.
+   - `past_appointments` — last ~5.
+   - `pending_change_requests` — open `appointment_change_requests` for this patient (so the portal can show "Reschedule requested — awaiting clinic").
+   - Keep existing keys (records, branding, sections, patient, allow_self_booking, plus aligner/photos that the portal already reads via its other RPC).
+2. `PatientPortalPublic.tsx`: render a "Your request is pending review" banner inside the Next-appointment card when `pending_change_requests` is non-empty, with the proposed time + status.
+3. Add realtime subscription in the portal on `appointment_change_requests` filtered by `patient_id` so the banner updates without refresh (the existing `appointments` subscription stays).
 
-### B5. Per-user override editor
-- Add an "Asset access" subsection to the user drawer in `TeamManagement.tsx`: same 5 toggles, with a "Use role default" reset. Writes to `asset_access_policies` with `scope='user', scope_id=user.id`. Calls `clearAssetPolicyCache()` on save.
+### B. Patient Detail integration
 
-### B6. Ownership column hygiene
-- Confirm `assets.uploaded_by` is populated on every insert path (`patients.ts`, `treatment-plans.ts`, ai-capture, voice ingest, case-conversion). Add a backfill migration: `UPDATE assets SET uploaded_by = COALESCE(uploaded_by, (SELECT user_id FROM patients WHERE id = assets.case_id))` for null rows.
-- For synthetic `section-*` / `case-*` rows in `GlobalAssets`, set `uploaded_by` from the source row (`plan_sections.created_by`, `case_requests.user_id`).
+4. In PatientDetail → Appointments tab, render `<AppointmentChangeRequestsPanel patientId={…}>` at the top so coordinators see companion requests in the patient context, not just the global page.
+5. Extend `AppointmentChangeRequestsPanel` to accept an optional `patientId` prop and filter by it.
 
-### B7. No DB / RLS changes
-Storage RLS already grants read to anyone with patient scope (correct — view_own/view_others is a UX/product policy, not a security boundary). Documented in code comment so a future dev doesn't try to tighten storage RLS and break legitimate previews.
+### C. Appointment calendar rebuild (`src/pages/AppointmentCalendar.tsx`)
 
-## C. Production-readiness sweep (focused, not boil-the-ocean)
+6. Replace the view-mode `Select` with a segmented toggle: `[Day][Week][Month]` (shadcn `ToggleGroup`). Mobile shows the same toggle full-width.
+7. **Week view** becomes a time-grid:
+   - Left hour rail (08:00–20:00, 30-min rows), scrollable `max-h-[70vh] overflow-y-auto`.
+   - 7 day columns on desktop; on `< sm` collapse to a swipeable single-day pager with day chips above (Mon Tue Wed…) — uses the same data, just changes which column is visible.
+   - Appointments render as positioned blocks (top = start_time offset, height = duration).
+8. **Day view**: full-width single column with the same hour rail.
+9. **Month view**: keep grid, enlarge cells on mobile, tap-to-drill into Day.
+10. Click on any appointment block → opens new `AppointmentDetailDialog` with: patient (link), provider, date/time, duration, type, room, status, notes, change-request history, and action buttons (Edit, Reschedule, Cancel with reason, Check-in, Confirm/Reject, Start/Complete — gated by `canEditAppt` + status).
+11. **Drag-to-reschedule**:
+    - Works on week-view day columns and (new) time rows (snap to 30 min).
+    - On drop, show a confirmation `AlertDialog`: "Move {patient} from {old date+time} to {new date+time}?" with Cancel / Confirm. Only on Confirm do we PATCH + notify. Keep optimistic UI with rollback on cancel/error. Undo toast stays.
+12. Touch support: enable `pointer` events for the drag handle so it works on mobile (long-press to start drag, otherwise tap = open details).
+13. Keep realtime + filters + waiting-room + pending-requests cards; just relocate above/below the grid as needed.
 
-Limit the audit to surfaces touched by this and the last two waves:
+### D. Navigation badges
 
-1. **Asset URL pipeline** — confirm `useResolvedAssetUrl` / `getAssetUrl` cache invalidation on re-upload; add a `?v=updated_at` cache buster on `asset.updated_at` change.
-2. **Realtime** — ensure `assets` table is in the `supabase_realtime` publication so deletes/updates propagate to grids.
-3. **Notification template coverage** — re-run `node scripts/lint-notification-coverage.mjs`.
-4. **Surface mutation lint** — re-run `node scripts/lint-project-surfaces.mjs` after edits.
-5. **Route audit** — quick sweep that every entry in `nav-catalogue.ts` resolves under `ProtectedRoute` for at least one non-admin role; record gaps in `docs/wiring-report.md`.
-6. **Bundle hygiene** — verify `GlobalAssets` keeps virtualization/limit (already at 60 + load more).
-7. **Demo data sanity** — confirm `[DEMO]` flag still cleans up via existing teardown.
+14. Extend `useNavCounts` with:
+    - `apptPendingConfirmation` — `appointments` rows with `status='pending_confirmation'` not deleted.
+    - `apptChangeRequestsPending` — `appointment_change_requests` rows with `status='pending'`.
+    - `bookingRequestsPending` — `booking_requests` rows with `status='pending'`.
+    Sum these as `apptInboxCount`.
+15. Sidebar: add `badge: apptInboxCount`, tone `warning` to the Appointments link. Same on BottomNav if it shows Appointments.
+16. Realtime: extend the existing `nav-counts` channel to invalidate these queries on writes to `appointments`, `appointment_change_requests`, `booking_requests`.
 
-Anything broader than this (full module-by-module audit, perf profiling, accessibility pass) needs its own scoped pass — I'll flag candidates in the wiring report rather than silently expanding scope.
+### E. Cross-module consistency
 
-## D. Out of scope
-- New backend tables, new buckets, new edge functions.
-- Changing storage RLS (already correct after last migration).
-- Reworking branding/watermark visual style.
-- A full RBAC re-audit beyond the asset surface.
+17. When a companion change-request is approved/rejected (`appointment-change-decide`), the existing event already updates the appointment + emits notifications — verify it triggers the new portal pending banner to clear (it will, via the new realtime subscription).
+18. Confirm booking-request approval (`booking-request-decide`) inserts `pending_confirmation` appointment — already true; nav badge will now reflect it.
+19. Re-run security linter; new RPC keeps `SECURITY DEFINER` + `SET search_path` and only `EXECUTE` to `anon, authenticated`.
 
-## E. Verification
-- Log in as `user` role with `view_others=false`: only sees own uploads in `/assets` and inside project detail. Project preview modal shows lock icon, no download button.
-- Same user with `download_own=true`, `force_watermark=true`: own image downloads with a watermark stamped on the canvas even if global watermark text is empty.
-- Admin: unchanged, full access.
-- Re-upload an asset to same path: thumbnail refreshes without manual reload (cache buster).
-- Lint scripts pass; wiring report updated.
+---
+
+## Technical details
+
+- New migration: `CREATE OR REPLACE FUNCTION public.get_patient_portal(_token uuid, _pin text)` returning self-contained JSON; drops dependency on `patient_portal_summary` for this code path. Keeps `patient_portal_summary` untouched for authenticated patient app.
+- New component: `src/components/appointments/AppointmentDetailDialog.tsx`.
+- New component: `src/components/appointments/ConfirmRescheduleDialog.tsx` (alert dialog).
+- New component: `src/components/appointments/WeekTimeGrid.tsx` (renders hour rail + day columns + positioned blocks; handles drop targets per row).
+- Modify: `src/pages/AppointmentCalendar.tsx`, `src/pages/PatientPortalPublic.tsx`, `src/pages/PatientDetail.tsx`, `src/components/appointments/AppointmentChangeRequestsPanel.tsx`, `src/hooks/useNavCounts.tsx`, `src/components/Sidebar.tsx`, `src/components/BottomNav.tsx`.
+- Mobile: use `useIsMobile()` hook to switch week view between 7-col grid and single-day swipeable pager; `ToggleGroup` is touch-friendly by default.
+- RLS: `appointment_change_requests` already readable to staff with `can_access_patient`; companion read of own pending requests uses the same `SECURITY DEFINER` RPC, no policy changes needed.
+
+## Out of scope
+
+- Email config (deferred per earlier instruction).
+- Rewriting `patient_portal_summary` (separate concern — used by authenticated patient app).
+- Recurring appointments / multi-resource view.
