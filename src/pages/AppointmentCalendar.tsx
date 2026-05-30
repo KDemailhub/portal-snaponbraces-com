@@ -851,6 +851,25 @@ export default function AppointmentCalendar() {
         }}
       />
 
+      <AppointmentDetailDialog
+        appt={detailAppt}
+        patientName={detailAppt ? getPatientName(detailAppt.patient_id) : ''}
+        canEdit={canEditAppt}
+        onClose={() => setDetailAppt(null)}
+        onUpdateStatus={(id, status) => updateStatus(id, status)}
+        onCheckIn={(a) => openCheckInDialog(a as Appointment)}
+        onCancel={(id) => setCancelTarget(id)}
+      />
+
+      <ConfirmRescheduleDialog
+        payload={reschedulePayload}
+        onCancel={() => setReschedulePayload(null)}
+        onConfirm={async (p) => {
+          setReschedulePayload(null);
+          await rescheduleAppointment(p.apptId, p.newDate, p.newTime);
+        }}
+      />
+
       {/* Legacy BookingLinkDialog removed in favour of ShareBookingLinkDialog (booking_links). */}
       <ShareBookingLinkDialog
         open={shareV2Open}
