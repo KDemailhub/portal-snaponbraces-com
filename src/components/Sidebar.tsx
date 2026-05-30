@@ -31,7 +31,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
   const location = useLocation();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const { data: pendingCaptureCount = 0 } = usePendingCaptureCount();
-  const { messagesUnread, notificationsUnread, casesPending, inboxAllUnread } = useNavCounts();
+  const { messagesUnread, notificationsUnread, casesPending, inboxAllUnread, apptInboxCount } = useNavCounts();
   const { can, loading: permsLoading } = usePermissions();
   const [isCasesExpanded, setIsCasesExpanded] = useState(false);
   const [isBillingExpanded, setIsBillingExpanded] = useState(location.pathname.startsWith('/billing'));
@@ -182,7 +182,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
 
   // Schedule
   const scheduleLinks = [
-    { to: '/appointments', icon: Calendar, label: 'Appointments', show: !isPatient && gate(isAdmin || isCoordinator || isReceptionist || isDentist, 'clinical') },
+    { to: '/appointments', icon: Calendar, label: 'Appointments', show: !isPatient && gate(isAdmin || isCoordinator || isReceptionist || isDentist, 'clinical'), badge: apptInboxCount, badgeTone: 'warning' as const },
   ];
 
   // Clinical
