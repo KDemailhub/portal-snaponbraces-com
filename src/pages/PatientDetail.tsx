@@ -91,6 +91,7 @@ import { recordRecentView } from '@/hooks/useRecentlyViewed';
 import ProductionStatusStrip from '@/components/ProductionStatusStrip';
 import CreateInvoiceFromPlanButton from '@/components/billing/CreateInvoiceFromPlanButton';
 import SendToProductionDialog from '@/components/production/SendToProductionDialog';
+import AppointmentChangeRequestsPanel from '@/components/appointments/AppointmentChangeRequestsPanel';
 const LifecycleTimeline = lazy(() => import('@/components/LifecycleTimeline'));
 
 interface Phase {
@@ -2185,6 +2186,9 @@ function PatientAppointmentsTab({ patientId, userId, profiles, navigate }: { pat
           <Plus className="w-3 h-3" /> New Appointment
         </Button>
       </div>
+
+      {/* Pending change requests (incl. companion-link submissions) scoped to this patient */}
+      <AppointmentChangeRequestsPanel patientId={patientId} onChange={loadAppts} />
 
       {showNewAppt && (
         <Card className="border-primary/20 bg-primary/5 p-4 space-y-3">
