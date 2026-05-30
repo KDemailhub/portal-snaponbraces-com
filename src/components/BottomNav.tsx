@@ -59,7 +59,7 @@ function BottomNavMobile() {
   const location = useLocation();
   const { user } = useAuth();
   const { isPatient, isReceptionist, isProduction } = useRole();
-  const { casesPending, notificationsUnread, messagesUnread } = useNavCounts();
+  const { casesPending, notificationsUnread, messagesUnread, apptInboxCount } = useNavCounts();
   const [newSheetOpen, setNewSheetOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
 
@@ -87,6 +87,7 @@ function BottomNavMobile() {
     if (id === 'cases') return casesPending;
     if (id === 'messages') return messagesUnread;
     if (id === 'notifications') return notificationsUnread;
+    if (id === 'appointments') return apptInboxCount;
     return 0;
   };
 
