@@ -1,3 +1,21 @@
+    // Convert a clinic-local "YYYY-MM-DD HH:MM" pair to a real UTC instant
+    // using the configured timezone. Without this, existing appointments
+    // stored as plain "09:00" would be misinterpreted as UTC and silently
+    // fail to block the corresponding local-time slots.
+    const tzOffsetMin = (d: Date): number => {
+      const part = new Intl.DateTimeFormat('en-US', {
+        timeZone: timezone, timeZoneName: 'shortOffset',
+      }).formatToParts(d).find(p => p.type === 'timeZoneName')?.value || 'GMT+0';
+      const m = part.match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/);
+      if (!m) return 0;
+      return (m[1] === '+' ? 1 : -1) * (parseInt(m[2], 10) * 60 + parseInt(m[3] || '0', 10));
+    };
+    const localApptToUtc = (dateStr: string, timeStr: string): number => {
+      const [y, mo, d] = dateStr.split('-').map(Number);
+      const [hh, mm] = (timeStr || '00:00').split(':').map(Number);
+      const guess = Date.UTC(y, (mo || 1) - 1, d || 1, hh || 0, mm || 0);
+      return guess - tzOffsetMin(new Date(guess)) * 60_000;
+    };
 /**
  * booking-link-resolve — public (verify_jwt=false). Token-gated.
  * POST { token, pin?, range_start?, range_end? } -> { provider, slots[], settings, valid }
@@ -102,7 +120,7 @@ Deno.serve(async (req) => {
 
     const busy: Array<[number, number]> = [];
     for (const a of appts || []) {
-      const t = new Date(`${(a as any).appointment_date}T${(a as any).start_time}`).getTime();
+      const t = localApptToUtc((a as any).appointment_date, (a as any).start_time);
       busy.push([t, t + ((a as any).duration_minutes || slot_minutes) * 60_000]);
     }
     for (const b of [...(blocks || []), ...(personal || [])]) {
