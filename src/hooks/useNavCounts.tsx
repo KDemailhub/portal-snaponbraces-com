@@ -26,6 +26,7 @@ export interface NavCounts {
   casesPending: number;
   inboxAllUnread: number;
   nextActionsCount: number;
+  apptInboxCount: number;
 }
 
 export function useNavCounts(): NavCounts {
@@ -103,6 +104,33 @@ export function useNavCounts(): NavCounts {
     },
   });
 
+  // Appointments inbox count: pending_confirmation appointments + open
+  // change-requests + open booking-requests. Drives the sidebar badge so
+  // staff see at a glance that the appointments module needs attention.
+  const { data: apptInboxCount = 0 } = useQuery({
+    queryKey: ['nav-counts', 'appt-inbox'],
+    enabled: !!user,
+    staleTime: 30_000,
+    queryFn: async () => {
+      const [appts, changes, bookings] = await Promise.all([
+        supabase
+          .from('appointments')
+          .select('id', { count: 'exact', head: true })
+          .eq('status', 'pending_confirmation')
+          .eq('is_deleted', false),
+        supabase
+          .from('appointment_change_requests')
+          .select('id', { count: 'exact', head: true })
+          .in('status', ['pending', 'counter_proposed']),
+        supabase
+          .from('booking_requests')
+          .select('id', { count: 'exact', head: true })
+          .eq('status', 'pending'),
+      ]);
+      return (appts.count || 0) + (changes.count || 0) + (bookings.count || 0);
+    },
+  });
+
   const { data: nextActionsCount = 0 } = useQuery({
     queryKey: ['nav-counts', 'next-actions', user?.id],
     enabled: !!user,
@@ -134,6 +162,15 @@ export function useNavCounts(): NavCounts {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'journey_steps' }, () => {
         qc.invalidateQueries({ queryKey: ['nav-counts', 'next-actions', user.id] });
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'appointments' }, () => {
+        qc.invalidateQueries({ queryKey: ['nav-counts', 'appt-inbox'] });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'appointment_change_requests' }, () => {
+        qc.invalidateQueries({ queryKey: ['nav-counts', 'appt-inbox'] });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'booking_requests' }, () => {
+        qc.invalidateQueries({ queryKey: ['nav-counts', 'appt-inbox'] });
+      })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -154,5 +191,6 @@ export function useNavCounts(): NavCounts {
     casesPending,
     inboxAllUnread,
     nextActionsCount,
+    apptInboxCount,
   };
 }
