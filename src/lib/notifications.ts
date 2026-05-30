@@ -130,7 +130,7 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
 
     const applyPlaceholders = (text: string) => {
       let result = text;
-      Object.entries(placeholders).forEach(([key, value]) => {
+      Object.entries(resolvedPlaceholders).forEach(([key, value]) => {
         const v = value ?? '';
         // Support both {{key}} and {key} placeholder styles.
         result = result.replace(new RegExp(`{{${key}}}`, 'g'), v);
