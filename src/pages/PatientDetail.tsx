@@ -91,6 +91,7 @@ import { recordRecentView } from '@/hooks/useRecentlyViewed';
 import ProductionStatusStrip from '@/components/ProductionStatusStrip';
 import CreateInvoiceFromPlanButton from '@/components/billing/CreateInvoiceFromPlanButton';
 import SendToProductionDialog from '@/components/production/SendToProductionDialog';
+import AppointmentChangeRequestsPanel from '@/components/appointments/AppointmentChangeRequestsPanel';
 const LifecycleTimeline = lazy(() => import('@/components/LifecycleTimeline'));
 
 interface Phase {
