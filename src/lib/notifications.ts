@@ -130,11 +130,19 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
     const applyPlaceholders = (text: string) => {
       let result = text;
       Object.entries(placeholders).forEach(([key, value]) => {
-        const regex = new RegExp(`{{${key}}}`, 'g');
-        result = result.replace(regex, value || '');
+        const v = value ?? '';
+        // Support both {{key}} and {key} placeholder styles.
+        result = result.replace(new RegExp(`{{${key}}}`, 'g'), v);
+        result = result.replace(new RegExp(`(?<!\\{)\\{${key}\\}(?!\\})`, 'g'), v);
       });
-      // Strip any unresolved placeholders so output is clean
-      return result.replace(/\{\{[a-z_]+\}\}/gi, '').trim();
+      // Strip any unresolved placeholders so users never see raw tokens.
+      return result
+        .replace(/\{\{[a-z_]+\}\}/gi, '')
+        .replace(/\{[a-z_]+\}/gi, '')
+        .replace(/\s{2,}/g, ' ')
+        .replace(/\s+([—:·,.])/g, '$1')
+        .replace(/([—:·,.])\s*$/g, '')
+        .trim();
     };
 
     const recipientIds: string[] = [];
