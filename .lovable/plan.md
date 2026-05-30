@@ -1,62 +1,123 @@
-## Root cause
 
-The Notification Center is showing literal `{patient_name}`, `{date_time}`, `{doctor_name}`, `{author}`, `{snippet}` text because of a mismatch between three layers:
+# Full Application Production-Readiness Audit
 
-1. **DB templates** — two rows in `notification_templates` use **single-brace** placeholders:
-   - `appointment_created` → title `Appointment booked — {patient_name}`, body `{patient_name} on {date_time} with {doctor_name}`
-   - `new_remark` → title `New remark — {patient_name}`, body `{author}: {snippet}`
-2. **Interpolator** (`src/lib/notifications.ts → applyPlaceholders`) only replaces **`{{double-brace}}`** keys. Single-brace placeholders pass through untouched, then get inserted into `notifications.title`/`body` as-is.
-3. **Caller payloads** in `AppointmentCalendar.tsx`, `PatientDetail.tsx`, `UserDashboard.tsx` send keys like `patient_name, date, time, type, user_name, remark_text` — none of which match `date_time`, `doctor_name`, `author`, `snippet` even if braces were fixed.
+Goal: systematically walk every module, sub-module, preset, role, and integration to confirm production readiness — or surface exactly what blocks it and how to fix it. Output is a single consolidated report in `docs/production-readiness-report.md` (updated) plus a prioritized fix backlog. No feature behavior changes during audit; only fixes for confirmed bugs/gaps get scheduled as follow-ups.
 
-The rest of the catalog (15+ templates in `NotificationSettings.tsx` seed) is already double-brace and works correctly. RLS on `notifications` is already per-user (`user_id = auth.uid()`), so visibility/role scoping is intact — this is purely a rendering bug.
+## Audit Method (per area)
 
-## Fix
+For each area I will check:
+1. **Wiring** — routes mounted, nav entry exists, RBAC gate correct, links from related modules work both ways.
+2. **Data path** — RLS + GRANTs, query keys, realtime subscriptions, no N+1, query cap respected.
+3. **UX** — empty state, loading, error, mobile viewport, keyboard nav, dead buttons.
+4. **Events** — notifications/emails/audit/state-change fire with correct placeholders and recipients.
+5. **Permissions** — each role sees only what it should; impersonation parity.
+6. **Logs** — edge function recent errors, console errors on the route.
 
-### 1. Harden the interpolator (single-file edit)
-`src/lib/notifications.ts → applyPlaceholders`:
-- Replace both `{{key}}` and `{key}` forms for every placeholder passed in.
-- Final cleanup pass strips any leftover `{{…}}` **and** `{…}` tokens so users never see raw placeholders again, even if a future template/caller drifts.
-- Keep behavior identical when all placeholders resolve — pure addition, no regression risk for the 15 working templates.
+Findings classified: ✅ ready · ⚠️ minor (ship-ok) · ❌ blocker.
 
-### 2. Normalize the two broken DB templates (migration)
-Update `notification_templates` rows in place so they match what callers actually send:
+## Scope — Every Area
+
+**Core platform**
+- Auth (email+password, Google, reset, invite, impersonation, expiry)
+- RBAC: 13 roles × permissions matrix, role_permissions seeding, user_permission_overrides, has_permission RPC parity with usePermissions
+- User & team management, assignments (clinic/doctor/lab/company/patient), company-first scoping
+- Settings, presets (14 tag presets, expense items, request types, templates)
+- Audit logs, archives, data quality, exports, share audit, health, automation, critical transitions
+
+**Clinical / Project spine** (patient_id = project id)
+- Patient/Project detail, clinical notes, findings, procedures, consents (incl. OTP), treatment plans, phases, journeys, journey steps
+- AI clinical parser (Gemini), voice intake, ai-capture-review
+- Aligner module + confirm token + lots
+- Case submission, case requests, submitted cases, case conversion → production
+- Plan editor, share links (public plan/phase/journey views), journey view
+
+**Production / Dispatch / Inventory**
+- Production module (List + Kanban + Stage Strip + Execution Lifecycle)
+- Production job entry, work order detail, dispatch dashboard
+- Universal device lots, vendor orders, vendor performance
+- Inventory module
+
+**Appointments**
+- Calendar, public booking v1/v2, booking-link generate/resolve, booking-request submit/decide
+- Companion link: request, mint, counter-respond, change-request loop (approve/reject/leave/propose-new)
+- Timezone handling end-to-end, kiosk check-in, reminders
+
+**Communications**
+- Global hub + plan-scoped chat (dual chat)
+- Notifications (templates, placeholders {{...}} and {...}, fallback body, patient-name enrichment), notification settings, inbox, inbox/all, inbox/next, get_my_inbox RPC
+- Emails: domain `info.inkd.snaponbraces.com`, queue, process-email-queue cron, auth-email-hook, send-transactional-email, suppression/unsubscribe
+- Event dispatcher, event triggers, proactive nudge, action center
+
+**CRM / Network / Graph**
+- CRM Hub, Case Graph, Case Network, Global Network, Graph Index, relational nav, entity_links
+
+**Knowledge / AI / Tools**
+- Knowledge base (kb-ingest, kb-query), admin knowledge base, build-admin-handbook
+- Tools library + tool viewer + get-tool-asset
+- Voice (transcribe-audio, extract-clinical-from-voice, extract-case-from-voice)
+- Classify-intent, intent registry/chips, command center, command hub, quick captures, FAB registry
+
+**Assets / Media**
+- Global assets, asset policy (view/download/watermark), get-signed-asset, get-companion-asset-url, auto-tag-image, media utils
+
+**Financial**
+- Billing (view-only default, print engine, credit tracking), invoices, expenses, receipts, financial dashboard, patient ledger, money/lot financials
+
+**Kanban / Workflow**
+- Global Kanban, doctor-specific filtering, SLA tracking, kanban-transfer, workflow lanes
+
+**Dashboards & Role homes**
+- Dashboard, ClientDashboard, DoctorDashboard, UserDashboard, ProductionDashboard, DispatchDashboard, FinancialDashboard, Analytics, RoleHome
+
+**Admin surfaces**
+- AdminActivate, AdminArchives, AdminAutomation, AdminCriticalTransitions, AdminDataQuality, AdminExports, AdminHealth, AdminKnowledgeBase, AdminPermissionsMatrix, AdminRolePermissions, AdminShareAudit, AdminVisualGuides, agent-pulse-monitor
+
+**Cross-cutting**
+- Chip navigation, recently viewed, open tabs, document title, module accent, view projection, connection status, realtime patient
+- Project surface registry, route resolver, route target hint, query keys, query cap, prefetch
+- Lint scripts (notification coverage, project surfaces)
+
+## Technical Method
 
 ```text
-appointment_created
-  title: 'Appointment booked — {{patient_name}}'
-  body : '{{date}} {{time}} · {{type}}'
-
-new_remark
-  title: 'New remark — {{patient_name}}'
-  body : '{{user_name}}: {{remark_text}}'
+1. Static sweep
+   - rg for: TODO/FIXME, "coming soon", dead onClick, unused routes, orphaned components
+   - lint-notification-coverage.mjs + lint-project-surfaces.mjs
+   - supabase--linter for DB warnings
+   - dependency_scan for vuln high/critical
+2. DB sweep (read-only)
+   - All public tables: RLS enabled? GRANTs present? policies sane?
+   - role_permissions row counts per role vs PERMISSION_RESOURCES registry
+   - notification_templates: every eventType used in code has a row
+   - cron.job: process-email-queue active
+   - email_send_log recent failures
+3. Edge function sweep
+   - List functions, last 24h logs per function for errors
+   - Confirm verify_jwt setting matches usage
+4. Runtime sweep per role
+   - Impersonate each of 13 roles → walk each top-level nav → screenshot first paint, check console errors
+   - Booking link end-to-end (public + companion)
+   - Notification + email roundtrip on appointment_created
+5. Produce report
+   - Per-area row: status, evidence, blockers, fix
+   - Top-10 blockers prioritized
+   - Quick-win list (≤30 min fixes)
 ```
 
-Also scan the full table once and convert any other single-brace template to double-brace (defensive `regexp_replace` for `\{([a-z_]+)\}` → `{{\1}}`) so this class of bug cannot recur from old seeds.
+## Deliverables
 
-### 3. Backfill existing visible notifications (migration)
-Strip leftover `{…}` tokens from rows already in `notifications`:
+1. **`docs/production-readiness-report.md`** — full matrix, per-area findings, evidence links (file:line, log refs, query results).
+2. **Prioritized blocker list** at top of report (P0 ship-blockers, P1 should-fix, P2 polish).
+3. **Task tracker entries** created for every P0/P1 so we can execute fixes in follow-up build turns.
+4. No code/schema changes in this pass — pure audit. Fixes happen in follow-up turns scoped to the blockers you approve.
 
-```sql
-UPDATE notifications
-SET title = regexp_replace(title, '\s*\{[a-z_]+\}\s*', '', 'g'),
-    body  = regexp_replace(coalesce(body,''), '\s*\{[a-z_]+\}\s*', '', 'g')
-WHERE title ~ '\{[a-z_]+\}' OR body ~ '\{[a-z_]+\}';
-```
+## Time / Cost Note
 
-Cleans the 4 visible rows in the screenshot immediately; no destructive change since the literal placeholder text carries zero information.
+This is a large sweep. To stay efficient I will spawn parallel sub-agents per area cluster (Auth/RBAC, Clinical, Production, Appointments, Communications, CRM, Knowledge/AI, Assets, Financial, Admin, Cross-cutting) and merge their findings. Expect the audit pass to take 1 long turn; fixes follow in separate, approved turns.
 
-### 4. Verification sweep (no code change)
-- `rg "\\{[a-z_]+\\}"` across `supabase/functions/_shared/transactional-email-templates/` → confirm React-Email JSX expressions are not affected (they're `{patient_name}` JS interpolations, not string placeholders — different code path, untouched by the SQL).
-- Confirm `RLS notifications_select` is `auth.uid() = user_id` (already true per schema dump).
-- Run existing vitest suite — only `applyPlaceholders` changed; add no new tests required to keep scope tight, but the function remains pure and trivially correct.
+## What I need from you
 
-## Out of scope
-
-- No new templates, no UI changes, no email-template edits.
-- No changes to `CommunicationHub`, `useActionCenter`, `notify()`, audit pipeline, or per-user notification preferences.
-- No changes to RLS or role-permission tables — visibility is already correct.
-
-## Files touched
-
-- `src/lib/notifications.ts` (single function body)
-- New migration: normalize 2 `notification_templates` rows + defensive table-wide brace normalization + one-shot `notifications` backfill
+Confirm:
+- (a) **Scope of fixes in this turn**: audit-only and report (recommended), OR audit + auto-fix P0 blockers in same turn.
+- (b) **Anything to explicitly skip** (e.g., don't touch billing, don't change RLS without review).
+- (c) **Anything to add** beyond the list above.
