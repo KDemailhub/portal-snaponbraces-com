@@ -275,9 +275,9 @@ const App = () => (
                       <Route path="profile" element={<Profile />} />
                       <Route path="billing" element={
                         <ProtectedRoute
-                          allowedRoles={['admin', 'accounts', 'sales', 'coordinator', 'customer_agent', 'lab', 'clinic', 'doctor', 'user']}
+                          allowedRoles={['admin', 'accounts', 'sales', 'coordinator', 'customer_agent', 'receptionist', 'lab', 'clinic', 'doctor', 'user']}
                           moduleAccess={{
-                            accounts: 'full', sales: 'read', coordinator: 'read', customer_agent: 'read',
+                            accounts: 'full', sales: 'read', coordinator: 'read', customer_agent: 'read', receptionist: 'read',
                             lab: 'read', clinic: 'read', doctor: 'read', user: 'read',
                           }}
                         >
@@ -291,9 +291,9 @@ const App = () => (
                       } />
                       <Route path="billing/:invoiceId" element={
                         <ProtectedRoute
-                          allowedRoles={['admin', 'accounts', 'sales', 'coordinator', 'customer_agent', 'lab', 'clinic', 'doctor', 'user']}
+                          allowedRoles={['admin', 'accounts', 'sales', 'coordinator', 'customer_agent', 'receptionist', 'lab', 'clinic', 'doctor', 'user']}
                           moduleAccess={{
-                            accounts: 'full', sales: 'read', coordinator: 'read', customer_agent: 'read',
+                            accounts: 'full', sales: 'read', coordinator: 'read', customer_agent: 'read', receptionist: 'read',
                             lab: 'read', clinic: 'read', doctor: 'read', user: 'read',
                           }}
                         >
