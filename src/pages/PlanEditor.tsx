@@ -30,7 +30,7 @@ import { closeTab } from '@/hooks/useOpenTabs';
 import { ArrowLeft, Save, Upload, Eye, Trash2, FileText, Image, Pencil, ChevronDown, ChevronRight, Mic, Video, Plus, MousePointerClick, FlaskConical, Scan, Undo2, BookTemplate, Library, Sparkles, Loader2 } from 'lucide-react';
 import { logAction } from '@/lib/audit';
 import SnaponLogo from '@/components/SnaponLogo';
-import { parseIPRCSV, parseToothMovementCSV, parseCombinedCSV, readFileAsText, readFileAsTextUTF8, detectExtractions, countStages, IPRData, ToothMovementData } from '@/lib/csv-parser';
+import { parseIPRCSV, parseToothMovementCSV, parseCombinedCSV, readFileAsText, readFileAsTextUTF8, detectExtractions, countStages, IPRData, ToothMovementData, ToothMarkers, markersFromExtractions } from '@/lib/csv-parser';
 import IPRQuadrantDiagram, { getAllContactKeys } from '@/components/clinical/IPRQuadrantDiagram';
 import ToothMovementChart from '@/components/ToothMovementChart';
 import AudioRecorder from '@/components/AudioRecorder';
@@ -1365,6 +1365,15 @@ export default function PlanEditor() {
                       editable={iprSelectMode}
                       selectedContacts={selectedIPRContacts}
                       onContactToggle={handleContactToggle}
+                      extractions={(iprSections[activeIprIndex]?.data_json as any)?.extractions}
+                      toothMarkers={(iprSections[activeIprIndex]?.data_json as any)?.toothMarkers}
+                      onToothMarkersChange={(next: ToothMarkers) => {
+                        const updated = [...iprSections];
+                        const section = { ...updated[activeIprIndex] };
+                        section.data_json = { ...(section.data_json || {}), toothMarkers: next };
+                        updated[activeIprIndex] = section;
+                        setIprSections(updated);
+                      }}
                     />
                     <div className="border-t border-border/30 pt-3 space-y-3">
                       <div className="flex items-center justify-between">
