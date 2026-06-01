@@ -1,116 +1,104 @@
-## Goal
-Three independent changes:
-1. Seed the USD Services sheet (deduped) as case-request services, replacing the two old overlapping lab procedure rows.
-2. Add a per-tooth marker layer (extraction = black, button = blue, complex movement = magenta, attachment = grey, 70% alpha) on the orthodontic Plan IPR strip — set manually in the Plan editor, rendered on share/portal views.
-3. Audit the procedure/fee catalog so seeded items don't repeat or conflict.
 
-Clinic-side procedures (clinical SOAP / treatment plan procedure picker) stay exactly as they are — only the lab `Service`/`request_type`/`procedure` rows are touched.
+# Production-Readiness & Cost-Optimization Plan
+
+Goal: keep the app fast, stable, and cheap on Lovable Cloud (Supabase + edge functions + Lovable AI) without changing product behavior. Work is grouped by what actually drives your bill: **AI tokens, edge invocations, DB egress/CPU, realtime, storage**.
 
 ---
 
-## 1. Seed Case-Request Services (deduped, USD)
+## 1. Lovable AI cost guardrails (biggest spend risk)
 
-**Source**: `Services (1).xlsx`, 25 rows. After dedup and removing `$0` / `edukD` / blank rows:
+Today ~10 functions call `LOVABLE_API_KEY` (clinical parser, voice extract, KB ingest/query, classify-intent, auto-tag-image, pulse monitor, capture review, admin handbook, ai-clinical-notes).
 
-| Name | USD |
-|---|---|
-| Single arch Aligner Plan | 100 |
-| Both Arches Aligner Plan | 150 |
-| Refinement | 25 |
-| Reboot | 50 |
-| Orthodontic Cephalometric and Photographic Analysis | 15 |
-| Orthodontic Model Analysis | 15 |
-| Orthodontic Diagnosis Package (Ceph + Photo + Model) | 30 |
-| Orthodontic Diagnosis Package + 3D simulation | 45 |
-| Orthodontic Appliance Design A (IDB / VTO / Positioners) | 90 |
-| Orthodontic Appliance Design B (Twin Block) | 75 |
-| Orthodontic Appliance Design C (Bonded palatal / expander / lingual arch — per arch) | 30 |
-| Make Aligner 0.6 + 0.75 mm (2 trays) | 17 |
-| Make 0.75 mm tray / model PET | 14 |
-| Make Aligner 0.5 + 0.6 + 0.75 mm (3 trays) | 20 |
-| Make Aligner copolymer / layered (1 aligner) | 17.5 |
-| Self Ligating Brackets (6-6) | 30 |
-| Zr design | 25.5 |
-| Zr design Premium Plus | 37 |
-| DMLS | 17 |
-| PFT Titanium bridge design | 29 |
-| Veneers | 28 |
-| Case Discussion (free) | 0 — kept because it's a real billable line at $0 |
+- **Model tiering**: default everything to `google/gemini-2.5-flash-lite` (cheapest). Reserve `gemini-2.5-pro` / `gpt-5` only for the clinical PDF parser and KB ingest where quality matters. Add a single `pickModel(intent)` helper in `supabase/functions/_shared/`.
+- **Per-user + per-day token cap**: new `ai_usage` table (user_id, day, tokens, cost_cents). Every AI edge function increments it and refuses calls past a configurable daily cap (default 50k tokens/user/day, admin-overridable).
+- **Prompt hygiene**: cap input size (truncate transcripts/PDFs > 30k chars), strip base64 images before logging, drop few-shot examples that aren't moving accuracy.
+- **Response caching**: hash(prompt+model) → `ai_cache` table with 7-day TTL for deterministic calls (classify-intent, auto-tag-image, KB query for identical questions).
+- **Kill the pulse monitor cron** if it's running more than every 15 min; switch to on-demand or hourly.
 
-`edukD` ($0) is treated as a typo and skipped per your choice.
-
-**Where they're written**: `presets` table.
-- Current state already has these under `category = 'Service'` (23 rows).
-- The Case Submission UI only reads `category = 'request_type'` (2 rows today).
-- Action: re-categorise the 23 `Service` rows to `category = 'request_type'`, fix the 3 DMLS duplicates, drop `edukD`, and add any missing rows so the full deduped list above exists exactly once.
-- Currency stays USD (default already).
-
-**Replace overlapping lab procedures**: the two seeded rows `Clear Aligners - Full Treatment` ($3500) and `Aligner Refinement` ($450) overlap with the new services. They will be soft-deleted (`is_deleted = true`) so demo data/plan-line jsonb still resolves but they no longer show in new pickers.
-
-The clinic clinical-procedure picker (used in SOAP/Treatment Plan) reads procedures from a separate code path and is **not** affected.
+Expected impact: 60–80% reduction in AI spend.
 
 ---
 
-## 2. Tooth Markers on Plan IPR Strip
+## 2. Edge-function invocation reduction
 
-**Target component**: `src/components/clinical/LinearIPRDiagram.tsx` — already renders the exact strip in the screenshot.
+- **Audit cron jobs**: list all `pg_cron` schedules, kill anything sub-minute, batch hourly jobs.
+- **Debounce client triggers**: `event-dispatcher`, `agent-pulse-monitor`, `ai-capture-review` should never fire on every keystroke. Add 2s client-side debounce + server-side idempotency key dedup (5-min window).
+- **Consolidate health-check**: one `/health` ping per minute max, not per page load.
+- **Realtime channels**: `useRealtimePatient` subscribes to 10 tables per patient. Consolidate by switching low-frequency tables (clinical_findings, clinical_notes, procedure_records) to react-query polling on focus only, keep realtime for chat/appointments/jobs/invoices.
 
-**Marker model** (new prop):
-```ts
-type ToothMarker = 'extraction' | 'button' | 'complex' | 'attachment';
-markers?: Record<string /*tooth FDI*/, ToothMarker[]>;
-```
-Legend colours (70% alpha background, white text):
-- extraction / missing → black (`hsl(0 0% 0% / 0.7)`)
-- button → blue (`hsl(217 91% 50% / 0.7)`)
-- complex movement → magenta (`hsl(320 80% 50% / 0.7)`)
-- attachment → grey (`hsl(0 0% 50% / 0.7)`)
-
-When a tooth has 2+ markers, the column header pill splits into vertical color bands.
-
-The existing extraction handling (greyed cell + ×) stays for IPR pair suppression, but the tooth-number header itself now picks up the marker pill.
-
-**Editor UI** — `src/pages/PlanEditor.tsx` (IPR section):
-- Add a small "Tooth Markers" toolbar above each LinearIPRDiagram instance: click a tooth, choose marker chip (Extraction / Button / Complex / Attachment / Clear). Multi-select supported.
-- Markers persist on the IPR section row as `data_json.markers` (no schema change — `plan_sections.data_json` is jsonb).
-- Extraction markers stay synced with the auto-detected `extractions` from the CSV (auto-fill on parse, user can add more).
-
-**Share / public view** — `src/pages/ReportView.tsx`, `src/pages/JourneyView.tsx`, `src/pages/PatientPortalPublic.tsx`:
-- Pass `section.data_json.markers` through to `LinearIPRDiagram`.
-- Read-only; no editing on public surfaces.
-
-**Legend**: render the marker legend inline under the strip when any marker is present (matches existing IPR legend style).
+Expected impact: 40–60% reduction in function invocations.
 
 ---
 
-## 3. Procedure / Fee Catalog Audit
+## 3. Database CPU & egress
 
-Pass over `presets` to remove conflicts introduced by past seed migrations:
-- Drop duplicate `work_order` rows (Crown/Bridge, Denture, Implant Guide, Model Trimming, Nightguard/TMJ, Retainer, Splint, Standard Aligner all appear twice).
-- Collapse 3× `DMLS` Service rows into 1.
-- Remove `edukD` ($0 placeholder).
-- Soft-delete the two old `Clear Aligners - Full Treatment` / `Aligner Refinement` procedures (covered by item 1 above).
-- No changes to `category = 'procedure'` rows used by the clinic clinical module.
+- **Enforce `capped()` everywhere**: `src/lib/query-cap.ts` already exists. Add ESLint rule + a CI script (`scripts/lint-uncapped-queries.mjs`) that fails build on `.from(...).select(...)` without `.limit()` or `capped()`.
+- **Add missing indexes** (verified via `supabase--linter`): patient_id FKs on `phases`, `clinical_findings`, `procedure_records`, `invoices`, `production_jobs`, `appointments`, `tasks`, `shipments`, `patient_notes`. Composite `(patient_id, created_at desc)` for timeline queries.
+- **Materialized views** for heavy aggregates: dashboard counts, vendor performance, financial dashboard — refresh every 5 min via cron instead of recomputing per page load.
+- **Drop unused columns/tables** flagged in `docs/production-readiness-report.md`.
+- **RLS perf**: replace any `auth.uid()` in WHERE with `(select auth.uid())` — Postgres caches the subselect once per query.
+- **Connection pooling**: confirm pgbouncer transaction mode is on (default in Lovable Cloud). Verify via `supabase--db_health`.
 
-A short post-migration `SELECT name, category, count(*)` check is included in the migration summary so you can verify no duplicate `(name, category)` pair remains.
+Expected impact: lower DB compute tier viable longer; ~50% less egress.
 
 ---
 
-## Technical Details
+## 4. Frontend perf (free wins, no infra cost)
 
-**Migration** (single file):
-- `UPDATE presets SET category='request_type' WHERE category='Service' AND is_deleted=false;`
-- `DELETE FROM presets WHERE name='edukD';`
-- Dedup via `DELETE … WHERE id NOT IN (SELECT MIN(id) GROUP BY lower(name), category);` for `Service` (now `request_type`) and `work_order`.
-- `INSERT … ON CONFLICT DO NOTHING` for any missing rows from the canonical list.
-- `UPDATE presets SET is_deleted=true WHERE name IN ('Clear Aligners - Full Treatment','Aligner Refinement') AND category='procedure';`
-- No schema changes; no GRANT needed.
+- **Route-level code splitting**: convert pages in `src/App.tsx` to `React.lazy()` — currently most pages bundled eagerly.
+- **React Query defaults**: `staleTime: 30s`, `gcTime: 5min`, `refetchOnWindowFocus: false` globally; opt-in per query that needs freshness.
+- **Image pipeline**: add `vite-imagetools`, serve AVIF/WebP, lazy-load below-fold images, set explicit width/height to fix CLS.
+- **Prefetch** (`src/lib/prefetch.ts`) already exists — wire to row hover on list pages.
+- **Bundle audit**: run `vite build --report`, remove dupes (likely lodash + date-fns full imports).
 
-**Code changes**:
-- `src/components/clinical/LinearIPRDiagram.tsx`: accept `markers` prop, render colored 70%-alpha pill behind the tooth number `<th>`, extend legend.
-- `src/pages/PlanEditor.tsx`: marker toolbar + persistence into `data_json.markers`.
-- `src/pages/ReportView.tsx`, `JourneyView.tsx`, `PatientPortalPublic.tsx`: forward `markers` to `LinearIPRDiagram`.
-- No new dependencies, no new tables, no edge-function changes.
+---
 
-**Out of scope** (untouched): clinical SOAP procedures, treatment-plan procedure templates, billing tax/discount rows, item/work_order/fee category rows beyond dedup.
+## 5. Storage cost
 
+- **Image compression at upload**: client-side resize > 2000px → 2000px, JPEG q80, before upload. Saves 70%+ on patient photos.
+- **Lifecycle rules**: auto-delete `temp/`, `voice-recordings/` after 30 days via daily cron.
+- **Signed-URL caching**: `useAssetUrl` should cache URLs for their full TTL, not refetch.
+
+---
+
+## 6. Observability & alerting (so you catch a leak before the bill)
+
+- **Daily cost digest email** to `inkd@kdx.8shield.net`: AI tokens used, top 5 functions by invocation, top 5 tables by row count growth, storage size delta. Built as a cron'd edge function using existing Resend setup.
+- **`ai_usage` dashboard page** in `/admin/health`: per-user/per-day token chart.
+- **Slow-query log review**: weekly check via `supabase--db_health`.
+- **Sentry or PostHog** for frontend errors (optional, free tier).
+
+---
+
+## 7. Production readiness checklist
+
+- Verify all RLS policies (`supabase--linter` + manual review of `user_roles`, `patients`, `invoices`).
+- Confirm `verify_jwt` settings on every edge function (public ones: booking, share-link, unsubscribe; rest require auth).
+- Backups: Lovable Cloud auto-snapshots daily — confirm retention in Backend settings.
+- Custom domain `portal.snaponbraces.in` SSL cert auto-renews — verify.
+- Rate-limit helper (`_shared/rate-limit.ts`) is already wired — audit which sensitive functions use it (`create-user`, `manage-user`, `send-consent-otp`, all AI functions should).
+- Error boundaries on every top-level route.
+- `robots.txt` + sitemap if SEO matters for marketing pages.
+
+---
+
+## Execution order (when you switch to build mode)
+
+1. **Phase A — Cost guardrails (1 session)**: `ai_usage` table + cap, model-tiering helper, kill aggressive crons, add `ai_cache`.
+2. **Phase B — DB hardening (1 session)**: indexes migration, ESLint rule for uncapped queries, materialized views for dashboards.
+3. **Phase C — Frontend perf (1 session)**: route splitting, React Query defaults, image pipeline.
+4. **Phase D — Observability (1 session)**: daily cost digest email, admin AI usage dashboard.
+5. **Phase E — Polish**: storage compression, lifecycle rules, error boundaries, final linter pass.
+
+Each phase is independently shippable. After Phase A alone you should see a noticeable drop in Cloud usage.
+
+---
+
+## Technical notes
+
+- Lovable Cloud compute is sized in **Backend → Advanced settings**; don't upgrade until Phase A+B are done — most slowness is query/code, not compute.
+- `LOVABLE_API_KEY` is auto-managed; never expose to client.
+- Realtime quota: Lovable Cloud counts concurrent connections + messages — consolidating channels directly reduces this.
+- `supabase--cloud_status` and `supabase--db_health` are the diagnostic tools to run before/after each phase.
+
+Tell me which phase you want to start with (recommend **A**), or "all" to proceed sequentially.
