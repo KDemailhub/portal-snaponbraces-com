@@ -146,7 +146,8 @@ const ArchTable: React.FC<{
   arch: 'maxilla' | 'mandible'; teeth: string[]; iprData: IPRData; label: string; reverseStages?: boolean;
   editable?: boolean; selectedContacts?: Set<string>; onContactToggle?: (key: string, e: React.MouseEvent) => void;
   extractedSet?: Set<string>;
-}> = ({ arch, teeth, iprData, label, reverseStages, editable, selectedContacts, onContactToggle, extractedSet }) => {
+  markers?: ToothMarkerMap;
+}> = ({ arch, teeth, iprData, label, reverseStages, editable, selectedContacts, onContactToggle, extractedSet, markers }) => {
   const steps = iprData[arch]?.steps || [];
 
   const contacts = useMemo(() => {
@@ -185,7 +186,9 @@ const ArchTable: React.FC<{
               <th className="sticky left-0 bg-card z-10 w-[60px] print:static" />
               {teeth.map((t, i) => (
                 <React.Fragment key={t}>
-                  <th className={`text-center px-0 font-semibold ${extractedSet?.has(t) ? 'text-destructive line-through decoration-destructive/60' : 'text-foreground'} ${i === 8 ? 'border-l-2 border-primary/30' : ''}`} title={extractedSet?.has(t) ? `Tooth ${t} — extracted` : undefined}>{t}</th>
+                  <th className={`text-center px-0 font-semibold ${i === 8 ? 'border-l-2 border-primary/30' : ''}`}>
+                    <ToothMarkerPill tooth={t} markers={markers?.[t]} extracted={extractedSet?.has(t)} />
+                  </th>
                   {i < teeth.length - 1 && <th className={`${i === midlineContactIdx ? 'border-l-2 border-r-2 border-primary/20' : ''}`} />}
                 </React.Fragment>
               ))}
