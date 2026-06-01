@@ -1,6 +1,17 @@
 import React, { useMemo, useCallback, useRef } from 'react';
 import { IPRData } from '@/lib/csv-parser';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+
+export type ToothAnnotationType = 'extraction' | 'complex' | 'button' | 'attachment';
+export type ToothAnnotations = Partial<Record<string, ToothAnnotationType>>; // key = `${arch}:${tooth}`
+
+export const TOOTH_ANNOTATION_META: Record<ToothAnnotationType, { label: string; cell: string; swatch: string }> = {
+  extraction: { label: 'Missing / Extraction', cell: 'bg-black/60 text-white', swatch: 'bg-black' },
+  complex:    { label: 'Complex Movement',     cell: 'bg-fuchsia-500/40 text-foreground', swatch: 'bg-fuchsia-500' },
+  button:     { label: 'Button',               cell: 'bg-blue-500/40 text-foreground',    swatch: 'bg-blue-500' },
+  attachment: { label: 'Attachment',           cell: 'bg-gray-400/45 text-foreground',    swatch: 'bg-gray-400' },
+};
 
 interface IPRQuadrantDiagramProps {
   iprData: IPRData;
@@ -9,6 +20,10 @@ interface IPRQuadrantDiagramProps {
   onContactToggle?: (contactKey: string, event: React.MouseEvent) => void;
   /** FDI tooth numbers detected as extracted — IPR adjacent to these is hidden. */
   extractions?: { maxilla: string[]; mandible: string[] };
+  /** Per-tooth visual annotations keyed `${arch}:${tooth}`. */
+  toothAnnotations?: ToothAnnotations;
+  /** Called when user picks (or clears) an annotation in editable mode. */
+  onToothAnnotate?: (arch: 'maxilla' | 'mandible', tooth: string, type: ToothAnnotationType | null) => void;
 }
 
 const UPPER_TEETH = ['18','17','16','15','14','13','12','11','21','22','23','24','25','26','27','28'];
@@ -91,7 +106,9 @@ const ArchTable: React.FC<{
   arch: 'maxilla' | 'mandible'; teeth: string[]; iprData: IPRData; label: string; reverseStages?: boolean;
   editable?: boolean; selectedContacts?: Set<string>; onContactToggle?: (key: string, e: React.MouseEvent) => void;
   extractedSet?: Set<string>;
-}> = ({ arch, teeth, iprData, label, reverseStages, editable, selectedContacts, onContactToggle, extractedSet }) => {
+  toothAnnotations?: ToothAnnotations;
+  onToothAnnotate?: (arch: 'maxilla' | 'mandible', tooth: string, type: ToothAnnotationType | null) => void;
+}> = ({ arch, teeth, iprData, label, reverseStages, editable, selectedContacts, onContactToggle, extractedSet, toothAnnotations, onToothAnnotate }) => {
   const steps = iprData[arch]?.steps || [];
 
   const contacts = useMemo(() => {
@@ -116,8 +133,6 @@ const ArchTable: React.FC<{
     return result;
   }, [steps, contacts, iprData, arch, teeth, reverseStages]);
 
-  if (rows.length === 0) return null;
-
   const midlineContactIdx = 7;
 
   return (
@@ -130,13 +145,33 @@ const ArchTable: React.FC<{
               <th className="sticky left-0 bg-card z-10 w-[60px] print:static" />
               {teeth.map((t, i) => (
                 <React.Fragment key={t}>
-                  <th className={`text-center px-0 font-semibold ${extractedSet?.has(t) ? 'text-destructive line-through decoration-destructive/60' : 'text-foreground'} ${i === 8 ? 'border-l-2 border-primary/30' : ''}`} title={extractedSet?.has(t) ? `Tooth ${t} — extracted` : undefined}>{t}</th>
+                  <th className={`text-center px-0 font-semibold ${i === 8 ? 'border-l-2 border-primary/30' : ''}`}>
+                    <ToothHeaderCell
+                      arch={arch}
+                      tooth={t}
+                      isExtractedCsv={!!extractedSet?.has(t)}
+                      annotation={toothAnnotations?.[`${arch}:${t}`]}
+                      editable={editable}
+                      onAnnotate={onToothAnnotate}
+                    />
+                  </th>
                   {i < teeth.length - 1 && <th className={`${i === midlineContactIdx ? 'border-l-2 border-r-2 border-primary/20' : ''}`} />}
                 </React.Fragment>
               ))}
             </tr>
           </thead>
           <tbody>
+            {rows.length === 0 && (
+              <tr className="border-t border-border/20">
+                <td className="sticky left-0 bg-card z-10 py-1 px-1.5 text-muted-foreground/60 italic text-[9px]">no IPR</td>
+                {teeth.map((t, i) => (
+                  <React.Fragment key={t}>
+                    <td className={`${i === 8 ? 'border-l-2 border-primary/30' : ''}`} />
+                    {i < teeth.length - 1 && <td className={`${i === midlineContactIdx ? 'border-l-2 border-r-2 border-primary/20' : ''}`} />}
+                  </React.Fragment>
+                ))}
+              </tr>
+            )}
             {rows.map((row, rowIdx) => (
               <tr key={rowIdx} className="border-t border-border/20 hover:bg-muted/20 transition-colors">
                 <td className="sticky left-0 bg-card z-10 py-0.5 px-1.5 text-muted-foreground font-medium whitespace-nowrap text-[9px]">{row.label}</td>
@@ -166,6 +201,67 @@ const ArchTable: React.FC<{
         </table>
       </div>
     </div>
+  );
+};
+
+// === Per-tooth header cell with annotation overlay + picker ===
+const ToothHeaderCell: React.FC<{
+  arch: 'maxilla' | 'mandible';
+  tooth: string;
+  isExtractedCsv: boolean;
+  annotation?: ToothAnnotationType;
+  editable?: boolean;
+  onAnnotate?: (arch: 'maxilla' | 'mandible', tooth: string, type: ToothAnnotationType | null) => void;
+}> = ({ arch, tooth, isExtractedCsv, annotation, editable, onAnnotate }) => {
+  const meta = annotation ? TOOTH_ANNOTATION_META[annotation] : null;
+  const baseTextClass = isExtractedCsv && !annotation
+    ? 'text-destructive line-through decoration-destructive/60'
+    : 'text-foreground';
+  const cellOverlay = meta ? meta.cell : '';
+
+  const inner = (
+    <span
+      className={`inline-flex items-center justify-center min-w-[20px] h-[16px] px-1 rounded-sm transition-colors ${baseTextClass} ${cellOverlay} ${editable ? 'cursor-pointer hover:ring-1 hover:ring-primary/40' : ''}`}
+      title={meta ? `${tooth} — ${meta.label}` : (isExtractedCsv ? `Tooth ${tooth} — extracted` : tooth)}
+    >
+      {tooth}
+    </span>
+  );
+
+  if (!editable || !onAnnotate) return inner;
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>{inner}</PopoverTrigger>
+      <PopoverContent className="w-44 p-1.5" align="center">
+        <div className="text-[10px] text-muted-foreground px-1 pb-1 font-medium">Tooth {tooth}</div>
+        <div className="flex flex-col gap-0.5">
+          {(Object.keys(TOOTH_ANNOTATION_META) as ToothAnnotationType[]).map(key => {
+            const m = TOOTH_ANNOTATION_META[key];
+            const active = annotation === key;
+            return (
+              <button
+                key={key}
+                onClick={() => onAnnotate(arch, tooth, active ? null : key)}
+                className={`flex items-center gap-2 px-2 py-1 rounded text-[11px] text-left hover:bg-accent ${active ? 'bg-accent' : ''}`}
+              >
+                <span className={`w-3 h-3 rounded-sm ${m.swatch}`} />
+                <span className="flex-1">{m.label}</span>
+                {active && <span className="text-[9px] text-muted-foreground">✓</span>}
+              </button>
+            );
+          })}
+          {annotation && (
+            <button
+              onClick={() => onAnnotate(arch, tooth, null)}
+              className="px-2 py-1 mt-1 border-t text-[10px] text-muted-foreground hover:text-destructive text-left"
+            >
+              Clear annotation
+            </button>
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 };
 
@@ -235,20 +331,16 @@ const IPRQuadrantDiagram: React.FC<IPRQuadrantDiagramProps> = ({ iprData, editab
   const isMobile = useIsMobile();
   const upperExtracted = useMemo(() => new Set<string>(extractions?.maxilla ?? []), [extractions]);
   const lowerExtracted = useMemo(() => new Set<string>(extractions?.mandible ?? []), [extractions]);
+  return null as any;
+};
 
-  const hasAnyData = useMemo(() => {
-    for (const arch of ['maxilla', 'mandible'] as const) {
-      const steps = iprData[arch]?.steps || [];
-      for (const step of steps) {
-        if (Object.values(step.values).some(v => v && v > 0)) return true;
-      }
-    }
-    return false;
-  }, [iprData]);
-
-  if (!hasAnyData) {
-    return <p className="text-sm text-muted-foreground">No IPR data available</p>;
-  }
+// Re-declare the component with annotations support (cleaner than weaving through earlier).
+const IPRQuadrantDiagramImpl: React.FC<IPRQuadrantDiagramProps> = ({
+  iprData, editable, selectedContacts, onContactToggle, extractions, toothAnnotations, onToothAnnotate,
+}) => {
+  const isMobile = useIsMobile();
+  const upperExtracted = useMemo(() => new Set<string>(extractions?.maxilla ?? []), [extractions]);
+  const lowerExtracted = useMemo(() => new Set<string>(extractions?.mandible ?? []), [extractions]);
 
   if (isMobile) {
     return (
@@ -267,17 +359,24 @@ const IPRQuadrantDiagram: React.FC<IPRQuadrantDiagramProps> = ({ iprData, editab
 
   return (
     <div className="space-y-4">
-      <ArchTable arch="maxilla" teeth={UPPER_TEETH} iprData={iprData} label="Upper Arch (Maxilla)" reverseStages editable={editable} selectedContacts={selectedContacts} onContactToggle={onContactToggle} extractedSet={upperExtracted} />
-      <ArchTable arch="mandible" teeth={LOWER_TEETH} iprData={iprData} label="Lower Arch (Mandible)" editable={editable} selectedContacts={selectedContacts} onContactToggle={onContactToggle} extractedSet={lowerExtracted} />
+      <ArchTable arch="maxilla" teeth={UPPER_TEETH} iprData={iprData} label="Upper Arch (Maxilla)" reverseStages editable={editable} selectedContacts={selectedContacts} onContactToggle={onContactToggle} extractedSet={upperExtracted} toothAnnotations={toothAnnotations} onToothAnnotate={onToothAnnotate} />
+      <ArchTable arch="mandible" teeth={LOWER_TEETH} iprData={iprData} label="Lower Arch (Mandible)" editable={editable} selectedContacts={selectedContacts} onContactToggle={onContactToggle} extractedSet={lowerExtracted} toothAnnotations={toothAnnotations} onToothAnnotate={onToothAnnotate} />
       <div className="flex flex-wrap items-center gap-3 text-[10px] text-muted-foreground pt-1">
         <div className="flex items-center gap-1"><div className="w-2.5 h-2.5 rounded-sm bg-ipr-low" /><span>≤0.1mm</span></div>
         <div className="flex items-center gap-1"><div className="w-2.5 h-2.5 rounded-sm bg-ipr-medium" /><span>≤0.3mm</span></div>
         <div className="flex items-center gap-1"><div className="w-2.5 h-2.5 rounded-sm bg-ipr-high" /><span>&gt;0.3mm</span></div>
         <span className="text-muted-foreground/60">0.1→ = one surface</span>
+        <span className="mx-1 text-muted-foreground/40">|</span>
+        {(Object.keys(TOOTH_ANNOTATION_META) as ToothAnnotationType[]).map(k => (
+          <div key={k} className="flex items-center gap-1">
+            <div className={`w-2.5 h-2.5 rounded-sm ${TOOTH_ANNOTATION_META[k].swatch}`} />
+            <span>{TOOTH_ANNOTATION_META[k].label}</span>
+          </div>
+        ))}
         {editable && <span className="text-primary font-medium ml-2">Click contacts to select • Ctrl+click for multi • Shift+click for range</span>}
       </div>
     </div>
   );
 };
 
-export default IPRQuadrantDiagram;
+export default IPRQuadrantDiagramImpl;
