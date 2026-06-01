@@ -1,3 +1,5 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.95.0";
+import { preCheckCap, recordUsage, pickModel } from "../_shared/ai-gateway.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -23,6 +25,14 @@ Deno.serve(async (req) => {
         status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+    const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+    const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const admin = createClient(SUPABASE_URL, SERVICE_KEY);
+    const userRes = await admin.auth.getUser(auth.replace("Bearer ", ""));
+    const userId = userRes.data.user?.id ?? null;
+    const capped = await preCheckCap(admin, userId, corsHeaders);
+    if (capped) return capped;
+
     const { image_url, image_base64, mime_type } = await req.json();
     if (!image_url && !image_base64) {
       return new Response(JSON.stringify({ error: "image_url or image_base64 required" }), {
@@ -37,11 +47,12 @@ Deno.serve(async (req) => {
       ? { type: "image_url", image_url: { url: `data:${mime_type || "image/jpeg"};base64,${image_base64}` } }
       : { type: "image_url", image_url: { url: image_url } };
 
+    const model = pickModel("image");
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
+        model,
         messages: [
           {
             role: "system",
@@ -81,6 +92,7 @@ Deno.serve(async (req) => {
     }
 
     const data = await response.json();
+    recordUsage(admin, { userId, functionName: "auto-tag-image", model, responseJson: data });
     const toolCall = data.choices?.[0]?.message?.tool_calls?.[0];
     let tag = "Other";
     if (toolCall?.function?.arguments) {

@@ -10,6 +10,7 @@
  */
 // deno-lint-ignore-file no-explicit-any
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { preCheckCap, recordUsage, pickModel } from '../_shared/ai-gateway.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -38,7 +39,8 @@ function chunkText(text: string, size = 800): string[] {
   return out;
 }
 
-async function callLovableAI(messages: any[]): Promise<any> {
+const KB_MODEL = pickModel('kb_ingest');
+async function callLovableAI(messages: any[], adminClient: any, userId: string | null): Promise<any> {
   const res = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
     method: 'POST',
     headers: {
@@ -46,7 +48,7 @@ async function callLovableAI(messages: any[]): Promise<any> {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      model: 'google/gemini-2.5-flash',
+      model: KB_MODEL,
       messages,
       response_format: { type: 'json_object' },
     }),
@@ -56,6 +58,7 @@ async function callLovableAI(messages: any[]): Promise<any> {
     throw new Error(`AI gateway ${res.status}: ${t.slice(0, 300)}`);
   }
   const data = await res.json();
+  recordUsage(adminClient, { userId, functionName: 'kb-ingest', model: KB_MODEL, responseJson: data });
   const content = data.choices?.[0]?.message?.content ?? '{}';
   try { return JSON.parse(content); } catch { return { summary: content, tags: [], extracted_text: '' }; }
 }
@@ -84,6 +87,8 @@ Deno.serve(async (req) => {
     }
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
+    const capped = await preCheckCap(admin, userRes.user.id, corsHeaders);
+    if (capped) return capped;
     const body = (await req.json()) as IngestRequest;
 
     // 1. Create or fetch the kb_documents row
@@ -114,7 +119,7 @@ Deno.serve(async (req) => {
       const aiOut = await callLovableAI([
         { role: 'system', content: 'You are a careful document reader. Output JSON: {"extracted_text": string, "summary": string, "tags": string[]}. Tags must be lowercase, max 8.' },
         { role: 'user', content: `Read this asset and extract its text faithfully. URL: ${body.file_url}` },
-      ]);
+      ], admin, userRes.user.id);
       rawText = aiOut.extracted_text || '';
       await admin.from('kb_documents').update({ summary: aiOut.summary ?? null }).eq('id', docId);
       if (Array.isArray(aiOut.tags)) {
@@ -128,7 +133,7 @@ Deno.serve(async (req) => {
       const aiOut = await callLovableAI([
         { role: 'system', content: 'Output JSON: {"summary": string, "tags": string[]}. Tags lowercase, max 8.' },
         { role: 'user', content: rawText.slice(0, 12000) },
-      ]);
+      ], admin, userRes.user.id);
       await admin.from('kb_documents').update({ summary: aiOut.summary ?? null }).eq('id', docId);
       if (Array.isArray(aiOut.tags)) {
         const rows = aiOut.tags.slice(0, 10).map((t: string) => ({

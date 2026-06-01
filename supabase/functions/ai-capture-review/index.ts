@@ -11,6 +11,7 @@
  */
 // deno-lint-ignore-file no-explicit-any
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { preCheckCap, recordUsage, pickModel } from '../_shared/ai-gateway.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -120,12 +121,13 @@ const TOOL = {
   },
 } as const;
 
-async function callLovable(messages: any[]): Promise<any> {
+const MODEL = pickModel('chat');
+async function callLovable(messages: any[], adminClient: any, userId: string | null): Promise<any> {
   const res = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
     method: 'POST',
     headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      model: 'google/gemini-3-flash-preview',
+      model: MODEL,
       messages,
       tools: [TOOL],
       tool_choice: { type: 'function', function: { name: 'propose_capture_destinations' } },
@@ -138,6 +140,7 @@ async function callLovable(messages: any[]): Promise<any> {
     throw new Response(JSON.stringify({ error: `AI gateway ${res.status}: ${t.slice(0, 200)}` }), { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
   }
   const data = await res.json();
+  recordUsage(adminClient, { userId, functionName: 'ai-capture-review', model: MODEL, responseJson: data });
   const tc = data.choices?.[0]?.message?.tool_calls?.[0];
   if (!tc?.function?.arguments) throw new Response(JSON.stringify({ error: 'No structured output' }), { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
   try { return JSON.parse(tc.function.arguments); } catch { throw new Response(JSON.stringify({ error: 'Bad JSON from model' }), { status: 502, headers: corsHeaders }); }
@@ -158,6 +161,8 @@ Deno.serve(async (req) => {
     if (!captureId) return new Response(JSON.stringify({ error: 'capture_id required' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
+    const capped = await preCheckCap(admin, userRes.user.id, corsHeaders);
+    if (capped) return capped;
     const { data: cap, error: capErr } = await admin
       .from('quick_captures')
       .select('id, body_text, teeth, labels, suggested_patient_id, captured_at, event_name, quick_capture_attachments(file_url, file_name, file_type)')
@@ -192,7 +197,7 @@ Deno.serve(async (req) => {
     const proposal = await callLovable([
       { role: 'system', content: SYSTEM },
       { role: 'user', content: userPrompt },
-    ]);
+    ], admin, userRes.user.id);
 
     return new Response(JSON.stringify({ capture_id: captureId, proposal }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
