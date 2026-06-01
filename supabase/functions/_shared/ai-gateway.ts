@@ -237,3 +237,58 @@ export function aiErrorResponse(result: AiCallResult, corsHeaders: Record<string
     { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
   );
 }
+
+/**
+ * Lightweight cap pre-check for functions that use custom payloads
+ * (tools, vision, streaming) and can't use callAi() directly.
+ * Returns null if allowed, or a 429 Response if capped.
+ */
+export async function preCheckCap(
+  adminClient: SupabaseClient,
+  userId: string | null,
+  corsHeaders: Record<string, string>,
+): Promise<Response | null> {
+  try {
+    const { data: cap } = await adminClient.rpc('check_ai_usage_cap', { _user_id: userId });
+    const c = cap as { allowed?: boolean; used_tokens?: number; cap?: number } | null;
+    if (c && c.allowed === false) {
+      return new Response(
+        JSON.stringify({
+          error: `Daily AI token cap reached (${c.used_tokens}/${c.cap}). Try again tomorrow or contact an admin.`,
+          capped: true,
+        }),
+        { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+      );
+    }
+  } catch (e) {
+    console.warn('[ai-gateway] preCheckCap failed (fail-open):', e);
+  }
+  return null;
+}
+
+/**
+ * Record AI token usage from a gateway response.
+ * Call this after a successful fetch to the Lovable AI Gateway with the parsed JSON.
+ * Non-blocking; logs warnings on failure.
+ */
+export function recordUsage(
+  adminClient: SupabaseClient,
+  params: { userId: string | null; functionName: string; model: string; responseJson: { usage?: { prompt_tokens?: number; completion_tokens?: number } } },
+): void {
+  const inTok = params.responseJson?.usage?.prompt_tokens ?? 0;
+  const outTok = params.responseJson?.usage?.completion_tokens ?? 0;
+  const costCents = estimateCostCents(params.model, inTok, outTok);
+  adminClient.rpc('record_ai_usage', {
+    _user_id: params.userId,
+    _function_name: params.functionName,
+    _model: params.model,
+    _input_tokens: inTok,
+    _output_tokens: outTok,
+    _cost_cents: costCents,
+  }).then(({ error }: { error: unknown }) => {
+    if (error) console.warn('[ai-gateway] record_ai_usage failed:', error);
+  });
+}
+
+/** Picks a cheaper model for an intent — exported for direct fetch users. */
+export { pickModel as pickModelForIntent };
