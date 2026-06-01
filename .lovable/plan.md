@@ -1,71 +1,104 @@
-# Switch from Lovable Emails → Resend (full replacement)
 
-## ⚠️ You must do these THREE things yourself first
+# Production-Readiness & Cost-Optimization Plan
 
-I cannot proceed with the code switch until these are done — they require actions only you can take.
-
-### 1. Rotate the exposed Resend API key
-You pasted `re_JXm7yyBB_K5xFKGk5BcrTHrAMFEHY7jGr` in chat. It must be considered leaked.
-- Go to Resend → API Keys → **delete** that key
-- Create a new key (Full Access, or Sending Access only)
-- Do **NOT** paste it in chat. I'll open a secure secret form to capture it as `RESEND_API_KEY` (backend-only, NOT `VITE_RESEND_API_KEY` — that would leak it to every browser).
-
-### 2. Remove the NS delegation at your domain registrar
-Right now `info.inkd.snaponbraces.com` is delegated to Lovable's nameservers (`ns3.lovable.cloud`, `ns4.lovable.cloud`). **Resend cannot verify the domain until those NS records are removed.**
-- Log in to your DNS provider for `inkd.snaponbraces.com`
-- Delete the two `NS` records on `info` pointing to `ns3.lovable.cloud` / `ns4.lovable.cloud`
-- Wait for propagation (can be a few hours, up to 72h)
-- Then in Resend → Domains → add `info.inkd.snaponbraces.com` and add the SPF, DKIM, and (optional) DMARC TXT/CNAME records they show you, at your DNS provider
-
-### 3. Fix Vercel environment variables
-Vars you pasted point to a different Supabase project (`fjakzrbtkyccbcnaylmy`) — that is **not** this app's backend. Set these on Vercel instead (from this project's `.env`):
-
-```text
-VITE_SUPABASE_URL=https://fsxwknptnclujqbqtuyy.supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZzeHdrbnB0bmNsdWpxYnF0dXl5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk0NjA3MDcsImV4cCI6MjA5NTAzNjcwN30.F38bRJwx4ibU4OQmPPFI1QPL3aIyK7-AJ-M8i9c5VIo
-VITE_SUPABASE_PROJECT_ID=fsxwknptnclujqbqtuyy
-```
-Remove `VITE_RESEND_API_KEY` from Vercel entirely — the Resend key never goes in the frontend.
+Goal: keep the app fast, stable, and cheap on Lovable Cloud (Supabase + edge functions + Lovable AI) without changing product behavior. Work is grouped by what actually drives your bill: **AI tokens, edge invocations, DB egress/CPU, realtime, storage**.
 
 ---
 
-## What I'll implement once #1–#3 are done
+## 1. Lovable AI cost guardrails (biggest spend risk)
 
-### A. Backend rewire (replace Lovable Emails sender)
-- Rewrite `supabase/functions/send-transactional-email/index.ts` to call Resend's API (`https://api.resend.com/emails`) using `RESEND_API_KEY` from edge env, From: `Snap-on Braces Portal <notify@info.inkd.snaponbraces.com>`.
-- Keep the existing **template registry** (`_shared/transactional-email-templates/registry.ts`) and React Email rendering — so all 25+ event templates keep working with zero call-site changes.
-- Keep the existing **suppression** + **unsubscribe token** logic (writes to `suppressed_emails`, `email_unsubscribe_tokens`) and append the unsubscribe footer manually (Resend has no built-in equivalent).
-- Drop the pgmq enqueue path; send directly with retry-on-429/5xx (3 tries, exp backoff). This removes the need for `process-email-queue` cron.
-- Rewrite `supabase/functions/auth-email-hook/index.ts` to also send via Resend (so password reset / magic link / signup emails all flow through your domain).
-- Redeploy both edge functions.
+Today ~10 functions call `LOVABLE_API_KEY` (clinical parser, voice extract, KB ingest/query, classify-intent, auto-tag-image, pulse monitor, capture review, admin handbook, ai-clinical-notes).
 
-### B. Trigger coverage = same as today
-"Replace all" means every existing notification trigger continues to fire. Your app already routes 25+ events through `sendNotification()` in `src/lib/notifications.ts` (case submitted, plan published, invoice created, payment recorded, appointment requested/confirmed/rescheduled/cancelled, aligner change, dispatch shipped, low stock, vendor order updates, etc.). All of these will start flowing through Resend automatically — no client code changes.
+- **Model tiering**: default everything to `google/gemini-2.5-flash-lite` (cheapest). Reserve `gemini-2.5-pro` / `gpt-5` only for the clinical PDF parser and KB ingest where quality matters. Add a single `pickModel(intent)` helper in `supabase/functions/_shared/`.
+- **Per-user + per-day token cap**: new `ai_usage` table (user_id, day, tokens, cost_cents). Every AI edge function increments it and refuses calls past a configurable daily cap (default 50k tokens/user/day, admin-overridable).
+- **Prompt hygiene**: cap input size (truncate transcripts/PDFs > 30k chars), strip base64 images before logging, drop few-shot examples that aren't moving accuracy.
+- **Response caching**: hash(prompt+model) → `ai_cache` table with 7-day TTL for deterministic calls (classify-intent, auto-tag-image, KB query for identical questions).
+- **Kill the pulse monitor cron** if it's running more than every 15 min; switch to on-demand or hourly.
 
-### C. Cleanup
-- Remove Lovable Emails–specific bits no longer needed: `process-email-queue` function, the pgmq cron job, and the `email_queue_service_role_key` vault secret.
-- Keep `email_send_log`, `suppressed_emails`, `email_unsubscribe_tokens` tables (still used for audit/suppression/unsubscribe).
-- Keep `handle-email-unsubscribe` and `handle-email-suppression` functions (now fed by Resend webhooks — see D).
-
-### D. Resend webhooks (optional but recommended)
-In Resend → Webhooks, add an endpoint pointing to `https://fsxwknptnclujqbqtuyy.supabase.co/functions/v1/handle-email-suppression` for `email.bounced` and `email.complained` events, so bounced/complained addresses are auto-suppressed.
+Expected impact: 60–80% reduction in AI spend.
 
 ---
 
-## Technical details
+## 2. Edge-function invocation reduction
 
-- **Domain header difference:** Resend rejects sends if the From domain isn't verified. The verified domain must be exactly `info.inkd.snaponbraces.com`; From will be `notify@info.inkd.snaponbraces.com`.
-- **Secret name:** `RESEND_API_KEY` (no `VITE_` prefix) — stored once via Lovable Cloud secrets, automatically available to all edge functions.
-- **Why not `npm:resend`?** Edge functions use Deno; the official SDK works via `npm:` but a direct `fetch` to `https://api.resend.com/emails` is simpler, smaller, and avoids version pinning. I'll use `fetch`.
-- **Idempotency:** Resend supports `Idempotency-Key` header — I'll forward the existing `idempotencyKey` from each invoke call so retries don't double-send.
+- **Audit cron jobs**: list all `pg_cron` schedules, kill anything sub-minute, batch hourly jobs.
+- **Debounce client triggers**: `event-dispatcher`, `agent-pulse-monitor`, `ai-capture-review` should never fire on every keystroke. Add 2s client-side debounce + server-side idempotency key dedup (5-min window).
+- **Consolidate health-check**: one `/health` ping per minute max, not per page load.
+- **Realtime channels**: `useRealtimePatient` subscribes to 10 tables per patient. Consolidate by switching low-frequency tables (clinical_findings, clinical_notes, procedure_records) to react-query polling on focus only, keep realtime for chat/appointments/jobs/invoices.
+
+Expected impact: 40–60% reduction in function invocations.
 
 ---
 
-## Open question for you
+## 3. Database CPU & egress
 
-Auth emails (signup confirmation, password reset, magic link) currently use the Supabase Auth Email Hook → Lovable Emails. After the switch, do you want them to:
+- **Enforce `capped()` everywhere**: `src/lib/query-cap.ts` already exists. Add ESLint rule + a CI script (`scripts/lint-uncapped-queries.mjs`) that fails build on `.from(...).select(...)` without `.limit()` or `capped()`.
+- **Add missing indexes** (verified via `supabase--linter`): patient_id FKs on `phases`, `clinical_findings`, `procedure_records`, `invoices`, `production_jobs`, `appointments`, `tasks`, `shipments`, `patient_notes`. Composite `(patient_id, created_at desc)` for timeline queries.
+- **Materialized views** for heavy aggregates: dashboard counts, vendor performance, financial dashboard — refresh every 5 min via cron instead of recomputing per page load.
+- **Drop unused columns/tables** flagged in `docs/production-readiness-report.md`.
+- **RLS perf**: replace any `auth.uid()` in WHERE with `(select auth.uid())` — Postgres caches the subselect once per query.
+- **Connection pooling**: confirm pgbouncer transaction mode is on (default in Lovable Cloud). Verify via `supabase--db_health`.
 
-- **(a) Also go through Resend** via the rewritten `auth-email-hook` (recommended — branded, on your domain), or
-- **(b) Fall back to default Supabase auth emails** (works immediately, but generic look, sender will be `noreply@mail.app.supabase.io`)?
+Expected impact: lower DB compute tier viable longer; ~50% less egress.
 
-Default is (a) unless you say otherwise.
+---
+
+## 4. Frontend perf (free wins, no infra cost)
+
+- **Route-level code splitting**: convert pages in `src/App.tsx` to `React.lazy()` — currently most pages bundled eagerly.
+- **React Query defaults**: `staleTime: 30s`, `gcTime: 5min`, `refetchOnWindowFocus: false` globally; opt-in per query that needs freshness.
+- **Image pipeline**: add `vite-imagetools`, serve AVIF/WebP, lazy-load below-fold images, set explicit width/height to fix CLS.
+- **Prefetch** (`src/lib/prefetch.ts`) already exists — wire to row hover on list pages.
+- **Bundle audit**: run `vite build --report`, remove dupes (likely lodash + date-fns full imports).
+
+---
+
+## 5. Storage cost
+
+- **Image compression at upload**: client-side resize > 2000px → 2000px, JPEG q80, before upload. Saves 70%+ on patient photos.
+- **Lifecycle rules**: auto-delete `temp/`, `voice-recordings/` after 30 days via daily cron.
+- **Signed-URL caching**: `useAssetUrl` should cache URLs for their full TTL, not refetch.
+
+---
+
+## 6. Observability & alerting (so you catch a leak before the bill)
+
+- **Daily cost digest email** to `inkd@kdx.8shield.net`: AI tokens used, top 5 functions by invocation, top 5 tables by row count growth, storage size delta. Built as a cron'd edge function using existing Resend setup.
+- **`ai_usage` dashboard page** in `/admin/health`: per-user/per-day token chart.
+- **Slow-query log review**: weekly check via `supabase--db_health`.
+- **Sentry or PostHog** for frontend errors (optional, free tier).
+
+---
+
+## 7. Production readiness checklist
+
+- Verify all RLS policies (`supabase--linter` + manual review of `user_roles`, `patients`, `invoices`).
+- Confirm `verify_jwt` settings on every edge function (public ones: booking, share-link, unsubscribe; rest require auth).
+- Backups: Lovable Cloud auto-snapshots daily — confirm retention in Backend settings.
+- Custom domain `portal.snaponbraces.in` SSL cert auto-renews — verify.
+- Rate-limit helper (`_shared/rate-limit.ts`) is already wired — audit which sensitive functions use it (`create-user`, `manage-user`, `send-consent-otp`, all AI functions should).
+- Error boundaries on every top-level route.
+- `robots.txt` + sitemap if SEO matters for marketing pages.
+
+---
+
+## Execution order (when you switch to build mode)
+
+1. **Phase A — Cost guardrails (1 session)**: `ai_usage` table + cap, model-tiering helper, kill aggressive crons, add `ai_cache`.
+2. **Phase B — DB hardening (1 session)**: indexes migration, ESLint rule for uncapped queries, materialized views for dashboards.
+3. **Phase C — Frontend perf (1 session)**: route splitting, React Query defaults, image pipeline.
+4. **Phase D — Observability (1 session)**: daily cost digest email, admin AI usage dashboard.
+5. **Phase E — Polish**: storage compression, lifecycle rules, error boundaries, final linter pass.
+
+Each phase is independently shippable. After Phase A alone you should see a noticeable drop in Cloud usage.
+
+---
+
+## Technical notes
+
+- Lovable Cloud compute is sized in **Backend → Advanced settings**; don't upgrade until Phase A+B are done — most slowness is query/code, not compute.
+- `LOVABLE_API_KEY` is auto-managed; never expose to client.
+- Realtime quota: Lovable Cloud counts concurrent connections + messages — consolidating channels directly reduces this.
+- `supabase--cloud_status` and `supabase--db_health` are the diagnostic tools to run before/after each phase.
+
+Tell me which phase you want to start with (recommend **A**), or "all" to proceed sequentially.
