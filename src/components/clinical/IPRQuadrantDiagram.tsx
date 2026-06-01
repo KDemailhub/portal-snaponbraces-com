@@ -116,9 +116,18 @@ const ArchTable: React.FC<{
     return result;
   }, [steps, contacts, iprData, arch, teeth, reverseStages]);
 
-  if (rows.length === 0) return null;
-
   const midlineContactIdx = 7;
+
+  if (rows.length === 0) {
+    return (
+      <div className="space-y-1">
+        <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider px-1">{label}</div>
+        <div className="rounded-md border border-dashed border-border/50 px-3 py-2 text-[11px] text-muted-foreground italic">
+          No IPR required for this arch.
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-1">
@@ -200,7 +209,16 @@ const ArchMobile: React.FC<{
     return result;
   }, [steps, contacts, iprData, arch, teeth]);
 
-  if (rows.length === 0) return null;
+  if (rows.length === 0) {
+    return (
+      <div className="space-y-2">
+        <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{label}</div>
+        <div className="rounded-md border border-dashed border-border/50 px-3 py-2 text-xs text-muted-foreground italic">
+          No IPR required for this arch.
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-2">
