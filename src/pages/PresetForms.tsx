@@ -335,14 +335,24 @@ export default function PresetForms() {
       (ppData || []).forEach((p: any) => { ppMap[p.name] = p.id; });
 
       // 3. Request Types (linked to WO + Plan Preset)
-      const requestTypes = [
-        { name: 'Standard Aligner', category: 'request_type', ...base, fee_usd: 15000, unit: woMap['Standard Aligner'] || null, description: ppMap['Orthodontic Plan'] || null },
-        { name: 'Crown & Bridge', category: 'request_type', ...base, fee_usd: 8000, unit: woMap['Crown / Bridge'] || null, description: ppMap['Crown & Bridge Plan'] || null },
-        { name: 'Implant', category: 'request_type', ...base, fee_usd: 25000, unit: woMap['Implant Guide'] || null, description: ppMap['Implant Plan'] || null },
-        { name: 'Surgical', category: 'request_type', ...base, fee_usd: 20000, unit: woMap['Surgical Guide'] || null, description: ppMap['Surgical Plan'] || null },
-        { name: 'Retainer', category: 'request_type', ...base, fee_usd: 5000, unit: woMap['Retainer'] || null, description: ppMap['Orthodontic Plan'] || null },
-        { name: 'Splint / Night Guard', category: 'request_type', ...base, fee_usd: 6000, unit: woMap['Splint'] || null, description: ppMap['Dental Lab Work Plan'] || null },
-      ];
+      // Use canonical case-request services catalogue (USD).
+      // Pre-wire a few links by name for the common services that map to seeded WOs/plans.
+      const LINK_HINTS: Record<string, { wo?: string; plan?: string }> = {
+        'Single arch Aligner Plan':       { wo: 'Standard Aligner', plan: 'Orthodontic Plan' },
+        'Both Arches Aligner Plan':       { wo: 'Standard Aligner', plan: 'Orthodontic Plan' },
+        'Refinement':                     { wo: 'Standard Aligner', plan: 'Orthodontic Plan' },
+        'Reboot':                         { wo: 'Standard Aligner', plan: 'Orthodontic Plan' },
+        'Veneers':                        { wo: 'Veneer',           plan: 'Crown & Bridge Plan' },
+        'Self Ligating Brackets (6-6)':   { wo: 'Standard Aligner', plan: 'Orthodontic Plan' },
+      };
+      const requestTypes = CASE_REQUEST_SERVICES.map(s => {
+        const hint = LINK_HINTS[s.name] || {};
+        return {
+          name: s.name, category: 'request_type', ...base, fee_usd: s.fee_usd,
+          unit: hint.wo ? (woMap[hint.wo] || null) : null,
+          description: hint.plan ? (ppMap[hint.plan] || null) : null,
+        };
+      });
 
       await supabase.from('presets').insert(requestTypes as any);
 
