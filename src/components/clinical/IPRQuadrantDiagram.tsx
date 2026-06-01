@@ -266,8 +266,12 @@ const ArchMobile: React.FC<{
 
 const IPRQuadrantDiagram: React.FC<IPRQuadrantDiagramProps> = ({ iprData, editable, selectedContacts, onContactToggle, extractions }) => {
   const isMobile = useIsMobile();
-  const upperExtracted = useMemo(() => new Set<string>(extractions?.maxilla ?? []), [extractions]);
-  const lowerExtracted = useMemo(() => new Set<string>(extractions?.mandible ?? []), [extractions]);
+  // Fall back to extractions embedded in iprData (PlanEditor stores them on data_json
+  // via withExtractions) so every caller — ReportView, JourneyView, PatientDetail —
+  // gets the black-box treatment without having to thread the prop explicitly.
+  const effectiveExtractions = extractions ?? (iprData as any)?.extractions;
+  const upperExtracted = useMemo(() => new Set<string>(effectiveExtractions?.maxilla ?? []), [effectiveExtractions]);
+  const lowerExtracted = useMemo(() => new Set<string>(effectiveExtractions?.mandible ?? []), [effectiveExtractions]);
 
   const hasAnyData = useMemo(() => {
     for (const arch of ['maxilla', 'mandible'] as const) {
