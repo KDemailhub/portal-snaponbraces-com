@@ -933,8 +933,15 @@ export default function PresetForms() {
           <TabsContent value="request_type">
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Request Types</CardTitle>
-                <p className="text-xs text-muted-foreground">Define request types that users select when submitting cases. Each links to work order form(s) and a plan preset.</p>
+                <div className="flex items-start justify-between gap-2 flex-wrap">
+                  <div>
+                    <CardTitle className="text-base">Services (Case-Request Catalogue)</CardTitle>
+                    <p className="text-xs text-muted-foreground">Services users pick when submitting cases. Fees in USD. Use <strong>Sync from catalogue</strong> to replace the list with the {CASE_REQUEST_SERVICES.length}-row master catalogue.</p>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={syncServicesFromCatalogue} disabled={syncing} className="text-xs gap-1 shrink-0">
+                    {syncing ? '⏳ Syncing…' : '🔄 Sync Services from Catalogue'}
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-2 gap-3">
