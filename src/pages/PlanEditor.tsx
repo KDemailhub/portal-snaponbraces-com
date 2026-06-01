@@ -974,15 +974,12 @@ export default function PlanEditor() {
         if (!data.manualExtractions[arch].includes(fdi)) data.manualExtractions[arch].push(fdi);
       }
       if (clearedExtraction) {
+        const wasManual = data.manualExtractions[arch].includes(fdi);
         data.manualExtractions[arch] = data.manualExtractions[arch].filter(t => t !== fdi);
-        // Only remove from extractions if it was a manual extraction (don't strip auto-detected ones).
-        // We re-check: if not in manualExtractions anymore AND not also auto-detected, drop it.
-        // We can't easily distinguish auto vs manual after the fact, so the convention is:
-        //   extractions = manualExtractions ∪ autoDetected. Auto-detected were added by parser
-        //   before any manual mark existed, so they stay if they weren't ours.
-        // Simplest safe rule: remove from extractions only if it's not in manualExtractions
-        // and was added via this handler (i.e. it WAS in manualExtractions, so drop it).
-        data.extractions[arch] = data.extractions[arch].filter(t => t !== fdi);
+        // Only remove from extractions if this tooth was added manually — auto-detected ones stay.
+        if (wasManual) {
+          data.extractions[arch] = data.extractions[arch].filter(t => t !== fdi);
+        }
       }
 
       section.data_json = data;
