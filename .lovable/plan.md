@@ -1,66 +1,86 @@
-## 1. Case-Request Services — replace catalog from `Services.xlsx`
+## Goal
 
-**Scope**: only the **"Services" (request_type) tab** in Preset Forms. Clinic Procedures (CDT) catalog, ICD-10, taxes, discounts, and clinical fees stay untouched.
+On the IPR diagram, let the user click tooth numbers (single or bulk) and assign a marker from a legend palette. Markers persist with the plan section and render in every place the diagram is shown (PlanEditor, ReportView, JourneyView, PatientDetail). The CSV-derived missing/extracted detection still seeds the default state, but the user can override and add new marker types.
 
-**Source list** (parsed from `Services-3.xlsx`, USD, cleaned):
+## Marker model
 
-| # | Service | USD |
-|---|---|---|
-| 1 | Single arch Aligner Plan | 100 |
-| 2 | Both Arches Aligner Plan | 150 |
-| 3 | Refinement | 25 |
-| 4 | Reboot | 50 |
-| 5 | Orthodontic Cephalometric and Photographic Analysis | 15 |
-| 6 | Orthodontic Model Analysis | 15 |
-| 7 | Orthodontic Diagnosis Package (Ceph + Photo + Model, free provisional plan) | 30 |
-| 8 | Orthodontic Diagnosis Package / 3D simulation (incl. case discussion) | 45 |
-| 9 | Orthodontic Appliance Design A (IDB trays, VTO positioners, dual arch) | 90 |
-| 10 | Orthodontic Appliance Design B (Twin Block / similar) | 75 |
-| 11 | Orthodontic Appliance Design C (palatal arches / expanders / nance / lingual arch / single-arch splints, per arch) | 30 |
-| 12 | Make Aligner 0.6 + 0.75 mm / model / 2 trays | 17 |
-| 13 | Make Aligner 0.5 + 0.6 + 0.75 mm / model / 3 trays | 20 |
-| 14 | Make 0.75 mm tray / model PET | 14 |
-| 15 | Make Aligner copolymer / layered — 1 aligner / model | 17.5 |
-| 16 | Self Ligating Brackets (6–6) | 30 |
-| 17 | Zr design | 25.5 |
-| 18 | Zr design Premium Plus | 37 |
-| 19 | DMLS | 17 |
-| 20 | PFT Titanium bridge design | 29 |
-| 21 | Veneers | 28 |
-| 22 | Case Discussion | 15 |
+```ts
+type ToothMarker = 'missing' | 'attachment' | 'button' | 'complex';
 
-**Cleanup applied**: deduped 3× "DMLS" → 1, dropped empty/`NaN` row, dropped the typo row `edukD` (0), used Services‑3 prices (latest upload — "Case Discussion" 15, "Diagnosis Package / 3D simulation" 45). If you want any of those preserved exactly as in the sheet, flag it after the plan.
+interface ToothMarkers {
+  maxilla: Record<string, ToothMarker>;   // "14" -> "missing"
+  mandible: Record<string, ToothMarker>;
+}
+```
 
-**Behaviour**:
-- A new seed action **"Sync Case-Request Services from catalogue"** on the Services tab will: delete all existing `category = 'request_type'` presets for the current user, then insert the 22 rows above with `fee_usd` in USD. Linked Work Order / Plan Preset on each row is preserved by name where it still exists (Aligner Plans → Standard Aligner WO + Orthodontic Plan, Veneers → Veneer WO, etc.); rest left unlinked and can be wired in the UI.
-- Auto-seed (the existing `seedAllPresets` flow on first run) is updated to use this same list instead of the current 6 hard-coded request types.
-- No change to `category = 'fee' | 'item' | 'tax' | 'discount' | 'procedure'` rows.
+Legend palette (semantic tokens added to `index.css` / `tailwind.config.ts`):
 
-## 2. Procedures vs Fees — repetition audit
+- `missing`     — black (`--tooth-missing`)   shown as filled black box with white ✕
+- `attachment`  — grey  (`--tooth-attachment`)
+- `button`      — blue  (`--tooth-button`)    (matches user's reference screenshot)
+- `complex`     — magenta (`--tooth-complex`)
 
-One-shot audit pass over current `presets` rows for the user, surfacing pairs that look like duplicates across categories (e.g. **"Splint / Night Guard"** lives as both a `request_type` and a fee/item, **"Implant Guide"** as both WO and item, **"Veneer / Veneers"**, **"Nightguard / TMJ Splint"**). Output a small **"Catalogue conflicts"** card at the top of Preset Forms listing each conflict with a one-click "keep this / archive that" action. No automatic deletion — you decide. Clinic Procedures (CDT) catalog is excluded from the audit per your instruction.
+All chips/cells use 70% opacity on the tooth-number background so the look stays light, with full-opacity text and a thin ring on hover/selected.
 
-## 3. IPR diagram — always render both arches + clear missing-tooth markers
+## UX flow on the IPR diagram
 
-Currently `ArchTable` / `ArchMobile` `return null` when an arch has zero IPR steps, so the upper arch disappears entirely (your screenshot). Fix:
+1. `IPRQuadrantDiagram` gains a new `editable` sub-mode "tooth select" alongside the existing "contact select". The existing `Select & Assign Stages` button stays; a new sibling button `Mark Teeth` toggles tooth-select mode.
+2. In tooth-select mode:
+   - Tooth-number cells become clickable. Click toggles selection (Ctrl = multi, Shift = range within the arch row).
+   - A floating toolbar appears below the diagram with 4 legend swatches (`Missing`, `Attachment`, `Button`, `Complex`) and a `Clear` swatch. Clicking a swatch assigns that marker to all selected teeth, then clears the selection.
+   - Each tooth cell renders its current marker as a 70%-opacity rounded square behind the number (black ✕ for missing, coloured fill otherwise).
+3. Read-only mode (ReportView / JourneyView / PatientDetail / share view) just renders the markers — no toolbar, no click.
+4. CSV-derived extractions (`detectExtractions`) are merged in as defaults only when `toothMarkers` for that tooth is unset, so existing plans keep working and the 14/24/34/44 case in the reference screenshot still shows as black.
 
-- **Always render both arches** (Upper Arch (Maxilla) + Lower Arch (Mandible)) whenever the IPR section exists, even if one arch has no IPR values. Empty arch shows the tooth header row + a single muted line **"No IPR planned for this arch"**.
-- **Missing / extracted teeth** (from `extractions.maxilla` / `extractions.mandible`, auto-detected from the combined CSV — e.g. 14, 24, 34, 44 in your case):
-  - Header cell renders the tooth number inside a **filled black box with white "✕"** instead of the current line-through text. Tooltip: `Tooth 14 — missing/extracted`.
-  - Contact cells touching a missing tooth render the same small black `✕` chip (already partially done as faded "×", upgraded to a clear black box for parity with the header).
-- Legend gets a fourth chip: **▮ ✕ missing / extracted**.
-- Mobile card view gets the same treatment (header strip + per-row gap marker).
+## Contact rendering rules
 
-Files touched: `src/components/clinical/IPRQuadrantDiagram.tsx` only (presentation). No CSV-parser or data-model change — `extractions` already flows through.
+- Any contact cell adjacent to a tooth marked `missing` continues to render the black ✕ gap (existing behaviour).
+- `attachment` / `button` / `complex` markers do NOT remove IPR contacts — they are tooth-level annotations only.
 
-## Technical notes
+## Persistence
 
-- New preset seed lives next to the existing `seedAllPresets` in `src/pages/PresetForms.tsx`; pulled into a small helper `seedRequestTypeServices(uid, woMap, ppMap)` so it can run on first-time seed *and* via the "Sync from catalogue" button.
-- Conflict audit is a pure client-side computation over the already-loaded `presets` list — no schema change, no migration.
-- IPR diagram change is render-only; the empty-arch branch wraps the existing table with an empty `<tbody>` fallback so column widths stay aligned.
+`plan_sections.data_json` for IPR sections is extended with an optional `toothMarkers` field. PlanEditor:
 
-## Out of scope (confirm if needed)
+- Loads `toothMarkers` from `data_json` into local state when switching IPR tabs.
+- Writes `{ ...iprData, toothMarkers }` back on save (existing `deletePlanSections` + `insertPlanSections` flow in `src/services/treatment-plans.ts` — no schema migration needed because `data_json` is `jsonb`).
 
-- Currency: kept as `fee_usd` (matches the column the rest of the app reads). If you want a separate INR column, flag it.
-- Clinic Procedures (CDT) catalog, ICD-10 list, taxes, discounts — untouched.
-- Existing user-edited request types whose names don't match the 22 above will be **deleted** on sync, as you asked. Approve to proceed, or say "merge instead" and I'll keep extras.
+Auto-detected extractions are still computed at upload time and saved as initial `toothMarkers` (`missing`) so the diagram works without manual setup for OnyxCeph CSVs.
+
+## Files to change
+
+1. `src/components/clinical/IPRQuadrantDiagram.tsx`
+   - Accept new props: `toothMarkers`, `onToothMarkersChange`, internal `mode: 'contact' | 'tooth'`.
+   - Refactor tooth-header rendering into a `ToothCell` that handles marker colour, 70% opacity, click + selection.
+   - Add bottom legend palette (read in editable mode only) with 4 swatches + `Clear`.
+   - Update both desktop `ArchTable` and mobile `ArchMobile` paths.
+   - Keep existing `getAllContactKeys` export and contact-selection API untouched.
+
+2. `src/pages/PlanEditor.tsx`
+   - New state: `toothMarkers` per IPR section, `toothSelectMode`, `selectedTeeth`.
+   - Pass `toothMarkers`, `onToothMarkersChange`, `extractions` (auto-detected from paired movement section if present) into `IPRQuadrantDiagram`.
+   - Render the new `Mark Teeth` button next to `Select & Assign Stages` (mutually exclusive — picking one cancels the other).
+   - Persist `toothMarkers` inside `data_json` when saving the section.
+
+3. `src/pages/ReportView.tsx`, `src/pages/JourneyView.tsx`, `src/pages/PatientDetail.tsx`
+   - Pass `toothMarkers={section.data_json.toothMarkers}` and derive `extractions` from it so the read-only diagram shows the same colours.
+
+4. `src/index.css` + `tailwind.config.ts`
+   - Add four HSL tokens (`--tooth-missing`, `--tooth-attachment`, `--tooth-button`, `--tooth-complex`) and tailwind colour aliases. No raw hex in components.
+
+5. `src/lib/csv-parser.ts`
+   - Tiny helper `extractionsFromMarkers(markers): { maxilla: string[]; mandible: string[] }` so existing extraction-aware consumers (movement chart, contact-gap logic) get a single source of truth when `toothMarkers` is present.
+
+## Out of scope
+
+- No DB migration (uses existing `jsonb`).
+- No changes to `ToothMovementChart` colouring (it already hides extracted teeth via `extractions`).
+- No changes to case-request / clinic procedures / fee logic.
+- No changes to the contact-selection / Assign-Stage flow other than making the two modes mutually exclusive.
+
+## QA checklist
+
+- Upload the user's CSV (14/24/34/44 extracted) → all four render as black ✕ boxes automatically; lower-arch contacts 43–45 still show IPR correctly.
+- Toggle `Mark Teeth`, multi-select 16 + 26, choose `Attachment` → both teeth show grey 70%-opacity backgrounds; save plan; reload; markers persist.
+- Mark 36 as `Missing` manually → contact 35–36 and 36–37 collapse to black ✕ gaps.
+- Open the same plan in ReportView / JourneyView / PatientPortal share view → identical marker rendering, no toolbar.
+- Mobile view: tooth chips render markers; toolbar wraps; no overflow.
