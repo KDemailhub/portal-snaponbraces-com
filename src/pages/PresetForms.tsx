@@ -19,6 +19,7 @@ import { toast } from 'sonner';
 import { Plus, Trash2, GripVertical, ChevronDown, HelpCircle, Mail, Eye, Send, Save, Search } from 'lucide-react';
 import ToothChartSelector, { ToothSelection } from '@/components/ToothChartSelector';
 import ItemSpecEditor from '@/components/preset/ItemSpecEditor';
+import { syncCaseRequestServices, detectPresetConflicts, CASE_REQUEST_SERVICES } from '@/lib/case-request-services';
 
 interface PresetField {
   id: string;
@@ -148,6 +149,7 @@ export default function PresetForms() {
   const [showFormPreview, setShowFormPreview] = useState(false);
   const [previewToothData, setPreviewToothData] = useState<ToothSelection[]>([]);
   const [seeding, setSeeding] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [editingLinkId, setEditingLinkId] = useState<string | null>(null);
   const [editLinkWo, setEditLinkWo] = useState('');
   const [editLinkPlan, setEditLinkPlan] = useState('');
