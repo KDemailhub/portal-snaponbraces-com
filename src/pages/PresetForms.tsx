@@ -19,7 +19,6 @@ import { toast } from 'sonner';
 import { Plus, Trash2, GripVertical, ChevronDown, HelpCircle, Mail, Eye, Send, Save, Search } from 'lucide-react';
 import ToothChartSelector, { ToothSelection } from '@/components/ToothChartSelector';
 import ItemSpecEditor from '@/components/preset/ItemSpecEditor';
-import { syncCaseRequestServices, detectPresetConflicts, CASE_REQUEST_SERVICES } from '@/lib/case-request-services';
 
 interface PresetField {
   id: string;
@@ -149,7 +148,6 @@ export default function PresetForms() {
   const [showFormPreview, setShowFormPreview] = useState(false);
   const [previewToothData, setPreviewToothData] = useState<ToothSelection[]>([]);
   const [seeding, setSeeding] = useState(false);
-  const [syncing, setSyncing] = useState(false);
   const [editingLinkId, setEditingLinkId] = useState<string | null>(null);
   const [editLinkWo, setEditLinkWo] = useState('');
   const [editLinkPlan, setEditLinkPlan] = useState('');
@@ -335,24 +333,14 @@ export default function PresetForms() {
       (ppData || []).forEach((p: any) => { ppMap[p.name] = p.id; });
 
       // 3. Request Types (linked to WO + Plan Preset)
-      // Use canonical case-request services catalogue (USD).
-      // Pre-wire a few links by name for the common services that map to seeded WOs/plans.
-      const LINK_HINTS: Record<string, { wo?: string; plan?: string }> = {
-        'Single arch Aligner Plan':       { wo: 'Standard Aligner', plan: 'Orthodontic Plan' },
-        'Both Arches Aligner Plan':       { wo: 'Standard Aligner', plan: 'Orthodontic Plan' },
-        'Refinement':                     { wo: 'Standard Aligner', plan: 'Orthodontic Plan' },
-        'Reboot':                         { wo: 'Standard Aligner', plan: 'Orthodontic Plan' },
-        'Veneers':                        { wo: 'Veneer',           plan: 'Crown & Bridge Plan' },
-        'Self Ligating Brackets (6-6)':   { wo: 'Standard Aligner', plan: 'Orthodontic Plan' },
-      };
-      const requestTypes = CASE_REQUEST_SERVICES.map(s => {
-        const hint = LINK_HINTS[s.name] || {};
-        return {
-          name: s.name, category: 'request_type', ...base, fee_usd: s.fee_usd,
-          unit: hint.wo ? (woMap[hint.wo] || null) : null,
-          description: hint.plan ? (ppMap[hint.plan] || null) : null,
-        };
-      });
+      const requestTypes = [
+        { name: 'Standard Aligner', category: 'request_type', ...base, fee_usd: 15000, unit: woMap['Standard Aligner'] || null, description: ppMap['Orthodontic Plan'] || null },
+        { name: 'Crown & Bridge', category: 'request_type', ...base, fee_usd: 8000, unit: woMap['Crown / Bridge'] || null, description: ppMap['Crown & Bridge Plan'] || null },
+        { name: 'Implant', category: 'request_type', ...base, fee_usd: 25000, unit: woMap['Implant Guide'] || null, description: ppMap['Implant Plan'] || null },
+        { name: 'Surgical', category: 'request_type', ...base, fee_usd: 20000, unit: woMap['Surgical Guide'] || null, description: ppMap['Surgical Plan'] || null },
+        { name: 'Retainer', category: 'request_type', ...base, fee_usd: 5000, unit: woMap['Retainer'] || null, description: ppMap['Orthodontic Plan'] || null },
+        { name: 'Splint / Night Guard', category: 'request_type', ...base, fee_usd: 6000, unit: woMap['Splint'] || null, description: ppMap['Dental Lab Work Plan'] || null },
+      ];
 
       await supabase.from('presets').insert(requestTypes as any);
 
@@ -423,22 +411,6 @@ export default function PresetForms() {
     setPresets(prev => prev.map(p => p.id === presetId ? { ...p, unit: woId && woId !== '__none__' ? woId : undefined, description: planId && planId !== '__none__' ? planId : undefined } : p));
     setEditingLinkId(null);
     toast.success('Links updated');
-  };
-
-  /** Replace the request_type list with the canonical case-request services catalogue. */
-  const syncServicesFromCatalogue = async () => {
-    if (!user) return;
-    if (!confirm(`This will replace your current Services list with ${CASE_REQUEST_SERVICES.length} canonical entries from the catalogue (USD). Existing links to Work Orders / Plan Presets are kept where the name matches. Continue?`)) return;
-    setSyncing(true);
-    try {
-      const { inserted, deleted } = await syncCaseRequestServices(user.id);
-      const { data: allData } = await supabase.from('presets').select('*').order('name');
-      setPresets((allData || []).map((d: any) => ({ ...d, fields: (d.fields as any as PresetField[]) || [] })));
-      toast.success(`Services synced — added ${inserted}, removed ${deleted}.`);
-    } catch (err: any) {
-      toast.error('Sync failed: ' + (err.message || 'Unknown error'));
-    }
-    setSyncing(false);
   };
 
   const resetForm = () => {
@@ -634,32 +606,6 @@ export default function PresetForms() {
     <div className="min-h-screen bg-background">
       <Header title="Preset Forms" />
       <main className="container mx-auto px-4 py-6 max-w-5xl">
-        {(() => {
-          const conflicts = detectPresetConflicts(presets as any);
-          if (conflicts.length === 0) return null;
-          return (
-            <Card className="mb-4 border-amber-300 bg-amber-50/60 dark:bg-amber-950/20 dark:border-amber-800">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm flex items-center gap-2">⚠️ Catalogue conflicts ({conflicts.length})</CardTitle>
-                <p className="text-xs text-muted-foreground">These names appear in more than one of Services / Fees / Items / Work Orders. Review to avoid double-billing or duplicated form selections. Clinic Procedures (CDT) are excluded.</p>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                {conflicts.map(g => (
-                  <div key={g.key} className="text-xs border border-amber-200 dark:border-amber-800/50 rounded-md p-2 bg-background/60">
-                    <div className="font-medium mb-1">{g.display}</div>
-                    <div className="flex flex-wrap gap-1">
-                      {g.items.map(i => (
-                        <Badge key={i.id} variant="outline" className="text-[10px] font-normal">
-                          {i.category}{typeof i.fee_usd === 'number' && i.fee_usd > 0 ? ` · $${i.fee_usd}` : ''}{i.unit_price ? ` · $${i.unit_price}` : ''}
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          );
-        })()}
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="flex flex-wrap h-auto gap-1 mb-6">
             <TabsTrigger value="request_type" className="text-xs">Services</TabsTrigger>
@@ -959,15 +905,8 @@ export default function PresetForms() {
           <TabsContent value="request_type">
             <Card>
               <CardHeader>
-                <div className="flex items-start justify-between gap-2 flex-wrap">
-                  <div>
-                    <CardTitle className="text-base">Services (Case-Request Catalogue)</CardTitle>
-                    <p className="text-xs text-muted-foreground">Services users pick when submitting cases. Fees in USD. Use <strong>Sync from catalogue</strong> to replace the list with the {CASE_REQUEST_SERVICES.length}-row master catalogue.</p>
-                  </div>
-                  <Button size="sm" variant="outline" onClick={syncServicesFromCatalogue} disabled={syncing} className="text-xs gap-1 shrink-0">
-                    {syncing ? '⏳ Syncing…' : '🔄 Sync Services from Catalogue'}
-                  </Button>
-                </div>
+                <CardTitle className="text-base">Request Types</CardTitle>
+                <p className="text-xs text-muted-foreground">Define request types that users select when submitting cases. Each links to work order form(s) and a plan preset.</p>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-2 gap-3">
