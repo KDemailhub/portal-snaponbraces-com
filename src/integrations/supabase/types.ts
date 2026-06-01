@@ -109,6 +109,117 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_cache: {
+        Row: {
+          cache_key: string
+          created_at: string
+          expires_at: string
+          hit_count: number
+          last_hit_at: string | null
+          model: string
+          response: Json
+          tokens: number
+        }
+        Insert: {
+          cache_key: string
+          created_at?: string
+          expires_at?: string
+          hit_count?: number
+          last_hit_at?: string | null
+          model: string
+          response: Json
+          tokens?: number
+        }
+        Update: {
+          cache_key?: string
+          created_at?: string
+          expires_at?: string
+          hit_count?: number
+          last_hit_at?: string | null
+          model?: string
+          response?: Json
+          tokens?: number
+        }
+        Relationships: []
+      }
+      ai_usage: {
+        Row: {
+          call_count: number
+          cost_cents: number
+          created_at: string
+          day: string
+          function_name: string
+          id: string
+          input_tokens: number
+          model: string
+          output_tokens: number
+          total_tokens: number
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          call_count?: number
+          cost_cents?: number
+          created_at?: string
+          day?: string
+          function_name: string
+          id?: string
+          input_tokens?: number
+          model: string
+          output_tokens?: number
+          total_tokens?: number
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          call_count?: number
+          cost_cents?: number
+          created_at?: string
+          day?: string
+          function_name?: string
+          id?: string
+          input_tokens?: number
+          model?: string
+          output_tokens?: number
+          total_tokens?: number
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      ai_usage_caps: {
+        Row: {
+          created_at: string
+          daily_cost_cents_cap: number | null
+          daily_token_cap: number
+          enabled: boolean
+          id: string
+          notes: string | null
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          daily_cost_cents_cap?: number | null
+          daily_token_cap?: number
+          enabled?: boolean
+          id?: string
+          notes?: string | null
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          daily_cost_cents_cap?: number | null
+          daily_token_cap?: number
+          enabled?: boolean
+          id?: string
+          notes?: string | null
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       aligner_changes: {
         Row: {
           aligner_number: number
@@ -5119,6 +5230,7 @@ export type Database = {
         Args: { p_reason?: string; p_vendor_order_id: string }
         Returns: Json
       }
+      check_ai_usage_cap: { Args: { _user_id: string }; Returns: Json }
       check_edge_rate_limit: {
         Args: {
           _bucket: string
@@ -5322,6 +5434,7 @@ export type Database = {
         Args: { _batch_size?: number; _treatment_id: string }
         Returns: number
       }
+      prune_ai_cache: { Args: never; Returns: number }
       read_email_batch: {
         Args: { batch_size: number; queue_name: string; vt: number }
         Returns: {
@@ -5331,6 +5444,17 @@ export type Database = {
         }[]
       }
       realtime_can_read_topic: { Args: { _topic: string }; Returns: boolean }
+      record_ai_usage: {
+        Args: {
+          _cost_cents?: number
+          _function_name: string
+          _input_tokens: number
+          _model: string
+          _output_tokens: number
+          _user_id: string
+        }
+        Returns: Json
+      }
       request_production_from_report: {
         Args: {
           _device_type?: string

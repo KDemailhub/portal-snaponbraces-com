@@ -1,0 +1,76 @@
+#!/usr/bin/env node
+/**
+ * Phase B guardrail — fail the build when any Supabase `.from(...).select(...)`
+ * chain is missing a `.limit(...)`, `.maybeSingle()`, `.single()`, `.range()`,
+ * or a `capped(...)` wrapper.
+ *
+ * Why: Supabase silently caps queries at 1000 rows. An unbounded list query
+ * on a growing table balloons egress and DB CPU. The `capped()` helper in
+ * src/lib/query-cap.ts enforces a 200-row default.
+ *
+ * Run:  node scripts/lint-uncapped-queries.mjs
+ */
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+
+const ROOT = process.cwd();
+const SRC = join(ROOT, 'src');
+const ALLOW_FILES = new Set([
+  'src/lib/query-cap.ts',
+  'src/integrations/supabase/client.ts',
+  'src/integrations/supabase/types.ts',
+]);
+
+function walk(dir, acc = []) {
+  for (const name of readdirSync(dir)) {
+    const full = join(dir, name);
+    const st = statSync(full);
+    if (st.isDirectory()) walk(full, acc);
+    else if (/\.(ts|tsx)$/.test(name)) acc.push(full);
+  }
+  return acc;
+}
+
+const violations = [];
+
+for (const file of walk(SRC)) {
+  const rel = relative(ROOT, file).replace(/\\/g, '/');
+  if (ALLOW_FILES.has(rel)) continue;
+  const src = readFileSync(file, 'utf8');
+  if (!src.includes('.from(')) continue;
+
+  // Match `.from('table').select(...)` chains that span up to ~1200 chars,
+  // then check whether the same chain contains a guard before terminating in
+  // `;`, `await`, return, or another statement.
+  const re = /\.from\(\s*['"`][^'"`]+['"`]\s*\)[\s\S]{0,1500}?\.select\(([\s\S]*?)\)([\s\S]{0,1500}?)(?=;|\n\s*\}|\n\s*const |\n\s*let |\n\s*return |\n\s*await |$)/g;
+  let m;
+  while ((m = re.exec(src))) {
+    const tail = m[2] || '';
+    const fullChain = m[0];
+    const hasGuard =
+      /\.limit\s*\(/.test(tail) ||
+      /\.maybeSingle\s*\(/.test(tail) ||
+      /\.single\s*\(/.test(tail) ||
+      /\.range\s*\(/.test(tail) ||
+      /\.count\s*:\s*['"]exact['"]/.test(tail) ||
+      /head\s*:\s*true/.test(fullChain);
+    // also accept if the whole expression is wrapped in capped(...)
+    const wrappedInCapped = /capped\s*\(/.test(src.slice(Math.max(0, m.index - 50), m.index + fullChain.length + 5));
+    if (!hasGuard && !wrappedInCapped) {
+      const line = src.slice(0, m.index).split('\n').length;
+      violations.push({ file: rel, line, snippet: fullChain.slice(0, 200).replace(/\s+/g, ' ') });
+    }
+  }
+}
+
+if (violations.length) {
+  console.error('\n[lint-uncapped-queries] Found', violations.length, 'unbounded .select() calls:\n');
+  for (const v of violations.slice(0, 40)) {
+    console.error(`  ${v.file}:${v.line}  ${v.snippet}…`);
+  }
+  if (violations.length > 40) console.error(`  …and ${violations.length - 40} more`);
+  console.error('\nFix: add .limit(N), .maybeSingle(), .single(), .range(), or wrap with capped() from src/lib/query-cap.ts.\n');
+  process.exit(1);
+}
+
+console.log('[lint-uncapped-queries] OK — every .select() call is bounded.');

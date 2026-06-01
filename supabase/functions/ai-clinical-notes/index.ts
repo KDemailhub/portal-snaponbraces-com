@@ -1,3 +1,5 @@
+import { createClient } from 'npm:@supabase/supabase-js@2';
+import { callAi, aiErrorResponse } from '../_shared/ai-gateway.ts';
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -15,8 +17,16 @@ Deno.serve(async (req) => {
       });
     }
     const { subjective, objective, assessment, plan_text, transcription } = await req.json();
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
+
+    // Resolve user for per-user cap accounting.
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
+    const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+    const adminClient = createClient(supabaseUrl, serviceKey);
+    const userClient = createClient(supabaseUrl, Deno.env.get('SUPABASE_ANON_KEY')!, {
+      global: { headers: { Authorization: auth } },
+    });
+    const { data: userData } = await userClient.auth.getUser();
+    const userId = userData?.user?.id ?? null;
 
     const inputText = transcription || [
       subjective && `Subjective: ${subjective}`,
@@ -45,38 +55,18 @@ Only include subjective/objective if processing a raw transcription. For structu
 icd10_codes must always be an array of plain strings (code only, no objects).
 Always respond with valid JSON only, no markdown.`;
 
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: inputText },
-        ],
-      }),
+    const result = await callAi({
+      adminClient, userId,
+      functionName: 'ai-clinical-notes',
+      intent: 'clinical',
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: inputText },
+      ],
     });
 
-    if (!response.ok) {
-      const status = response.status;
-      if (status === 429) {
-        return new Response(JSON.stringify({ error: "Rate limited. Please try again later." }), {
-          status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      if (status === 402) {
-        return new Response(JSON.stringify({ error: "AI credits exhausted." }), {
-          status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      throw new Error(`AI gateway error: ${status}`);
-    }
-
-    const result = await response.json();
-    const content = result.choices?.[0]?.message?.content || "";
+    if (!result.ok) return aiErrorResponse(result, corsHeaders);
+    const content = result.content;
 
     // Parse JSON from content (strip markdown fences if present)
     let parsed;
