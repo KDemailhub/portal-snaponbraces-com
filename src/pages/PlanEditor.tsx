@@ -30,7 +30,7 @@ import { closeTab } from '@/hooks/useOpenTabs';
 import { ArrowLeft, Save, Upload, Eye, Trash2, FileText, Image, Pencil, ChevronDown, ChevronRight, Mic, Video, Plus, MousePointerClick, FlaskConical, Scan, Undo2, BookTemplate, Library, Sparkles, Loader2 } from 'lucide-react';
 import { logAction } from '@/lib/audit';
 import SnaponLogo from '@/components/SnaponLogo';
-import { parseIPRCSV, parseToothMovementCSV, parseCombinedCSV, readFileAsText, readFileAsTextUTF8, detectExtractions, countStages, IPRData, ToothMovementData } from '@/lib/csv-parser';
+import { parseIPRCSV, parseToothMovementCSV, parseCombinedCSV, readFileAsText, readFileAsTextUTF8, detectExtractions, countStages, IPRData, ToothMovementData, ToothMark } from '@/lib/csv-parser';
 import IPRQuadrantDiagram, { getAllContactKeys } from '@/components/clinical/IPRQuadrantDiagram';
 import ToothMovementChart from '@/components/ToothMovementChart';
 import AudioRecorder from '@/components/AudioRecorder';
@@ -143,6 +143,7 @@ export default function PlanEditor() {
   const [selectedIPRContacts, setSelectedIPRContacts] = useState<Set<string>>(new Set());
   const [assignStageName, setAssignStageName] = useState('');
   const lastSelectedContact = useRef<string | null>(null);
+  const [activeMarkType, setActiveMarkType] = useState<ToothMark | null>(null);
 
   // Plan presets for selector
   const [planPresets, setPlanPresets] = useState<{ id: string; name: string; fields: any[] }[]>([]);
@@ -944,6 +945,49 @@ export default function PlanEditor() {
     toast.success(`Stage "${assignStageName.trim()}" assigned to ${selectedIPRContacts.size} contact(s)`);
   }, [assignStageName, selectedIPRContacts, iprSections, activeIprIndex]);
 
+  // Apply / clear a tooth mark on the active IPR section.
+  // When the mark is "extraction" we also keep data_json.extractions in sync (so the IPR
+  // diagram hides adjacent contacts), but tracked separately from auto-detected extractions
+  // via manualExtractions so we never clobber the auto-detected set on clear.
+  const handleToothMarkChange = useCallback((arch: 'maxilla' | 'mandible', fdi: string, next: ToothMark | null) => {
+    if (!iprSections[activeIprIndex]) return;
+    setIprSections(prev => {
+      const updated = [...prev];
+      const section = { ...updated[activeIprIndex] };
+      const data = JSON.parse(JSON.stringify(section.data_json || {})) as IPRData;
+      if (!data.toothMarks) data.toothMarks = { maxilla: {}, mandible: {} };
+      if (!data.toothMarks[arch]) data.toothMarks[arch] = {};
+      const prevMark = data.toothMarks[arch][fdi];
+
+      if (next) data.toothMarks[arch][fdi] = next;
+      else delete data.toothMarks[arch][fdi];
+
+      // Keep extractions in sync with manual extraction marks
+      if (!data.extractions) data.extractions = { maxilla: [], mandible: [] };
+      if (!data.manualExtractions) data.manualExtractions = { maxilla: [], mandible: [] };
+
+      const becameExtraction = next === 'extraction' && prevMark !== 'extraction';
+      const clearedExtraction = prevMark === 'extraction' && next !== 'extraction';
+
+      if (becameExtraction) {
+        if (!data.extractions[arch].includes(fdi)) data.extractions[arch].push(fdi);
+        if (!data.manualExtractions[arch].includes(fdi)) data.manualExtractions[arch].push(fdi);
+      }
+      if (clearedExtraction) {
+        const wasManual = data.manualExtractions[arch].includes(fdi);
+        data.manualExtractions[arch] = data.manualExtractions[arch].filter(t => t !== fdi);
+        // Only remove from extractions if this tooth was added manually — auto-detected ones stay.
+        if (wasManual) {
+          data.extractions[arch] = data.extractions[arch].filter(t => t !== fdi);
+        }
+      }
+
+      section.data_json = data;
+      updated[activeIprIndex] = section;
+      return updated;
+    });
+  }, [iprSections, activeIprIndex]);
+
   // Remove IPR stage
   const removeIPRStage = (stageIndex: number) => {
     if (!iprSections[activeIprIndex]) return;
@@ -1365,6 +1409,10 @@ export default function PlanEditor() {
                       editable={iprSelectMode}
                       selectedContacts={selectedIPRContacts}
                       onContactToggle={handleContactToggle}
+                      extractions={(activeIpr as any)?.extractions}
+                      toothMarks={(activeIpr as any)?.toothMarks}
+                      activeMarkType={iprSelectMode ? activeMarkType : null}
+                      onToothMarkChange={iprSelectMode ? handleToothMarkChange : undefined}
                     />
                     <div className="border-t border-border/30 pt-3 space-y-3">
                       <div className="flex items-center justify-between">
@@ -1380,6 +1428,7 @@ export default function PlanEditor() {
                             if (iprSelectMode) {
                               setSelectedIPRContacts(new Set());
                               setAssignStageName('');
+                              setActiveMarkType(null);
                             }
                           }}
                         >
@@ -1403,6 +1452,34 @@ export default function PlanEditor() {
                         <div className="p-3 rounded-lg bg-primary/5 border border-primary/20 space-y-2">
                           <p className="text-[11px] text-muted-foreground">
                             <strong>Click</strong> contacts to select • <strong>Ctrl+Click</strong> for multiple • <strong>Shift+Click</strong> for range
+                          </p>
+                          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                            <span className="text-[10px] font-medium text-muted-foreground mr-1">Mark teeth:</span>
+                            {([
+                              { key: 'extraction' as ToothMark, label: 'Extraction', cls: 'bg-tooth-mark-extraction/70 text-white' },
+                              { key: 'button' as ToothMark, label: 'Button', cls: 'bg-tooth-mark-button/70 text-white' },
+                              { key: 'complex' as ToothMark, label: 'Complex', cls: 'bg-tooth-mark-complex/70 text-white' },
+                              { key: 'attachment' as ToothMark, label: 'Attachment', cls: 'bg-tooth-mark-attachment/70 text-white' },
+                            ]).map(m => (
+                              <button
+                                key={m.key}
+                                type="button"
+                                onClick={() => setActiveMarkType(activeMarkType === m.key ? null : m.key)}
+                                className={`text-[10px] px-2 py-0.5 rounded-md transition-all ${m.cls} ${activeMarkType === m.key ? 'ring-2 ring-primary ring-offset-1 ring-offset-background' : 'opacity-70 hover:opacity-100'}`}
+                              >
+                                {m.label}
+                              </button>
+                            ))}
+                            <button
+                              type="button"
+                              onClick={() => setActiveMarkType(null)}
+                              className={`text-[10px] px-2 py-0.5 rounded-md border transition-all ${activeMarkType === null ? 'bg-muted border-primary/40' : 'bg-transparent border-border hover:bg-muted'}`}
+                            >
+                              None / Eraser
+                            </button>
+                          </div>
+                          <p className="text-[10px] text-muted-foreground">
+                            With a mark selected, click a tooth number to apply or clear. With "None" selected, clicking a marked tooth erases it.
                           </p>
                           {selectedIPRContacts.size > 0 && (
                             <div className="flex flex-wrap gap-1 mb-2">
