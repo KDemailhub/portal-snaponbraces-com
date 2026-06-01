@@ -175,7 +175,7 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
         {activeTab === 'ipr' && planSections.filter(s => s.section_type === 'ipr').map((sec, idx) => (
           <div key={idx} className="space-y-2">
             {sec.caption && <p className="text-sm font-medium">{sec.caption}</p>}
-            <IPRQuadrantDiagram iprData={sec.data_json as IPRData} extractions={(sec.data_json as any)?.extractions} toothMarks={(sec.data_json as any)?.toothMarks} />
+            <IPRQuadrantDiagram iprData={sec.data_json as IPRData} />
           </div>
         ))}
 

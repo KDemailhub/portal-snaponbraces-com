@@ -57,12 +57,6 @@
     --ipr-medium: 38 92% 50%;
     --ipr-high: 0 72% 51%;
 
-    /* Tooth marks (orthodontic plan) — applied at 70% opacity on tooth numbers */
-    --tooth-mark-extraction: 0 0% 0%;
-    --tooth-mark-button: 220 90% 55%;
-    --tooth-mark-complex: 300 80% 50%;
-    --tooth-mark-attachment: 220 8% 50%;
-
     /* Module accents — subtle home-hue per functional area (light) */
     --mod-clinical: 187 65% 38%;
     --mod-billing: 142 55% 38%;

@@ -14,19 +14,6 @@ export interface IPRData {
     headers: string[];
     steps: IPRStepData[];
   };
-  /** User-applied tooth marks (extraction/button/complex/attachment) per FDI number. */
-  toothMarks?: ToothMarks;
-  /** FDI numbers extracted (auto-detected from movement CSV or manually marked). */
-  extractions?: { maxilla: string[]; mandible: string[] };
-  /** FDI numbers that the user manually flagged as extraction (used to keep auto-detected vs manual separate). */
-  manualExtractions?: { maxilla: string[]; mandible: string[] };
-}
-
-export type ToothMark = 'extraction' | 'button' | 'complex' | 'attachment';
-
-export interface ToothMarks {
-  maxilla: Record<string, ToothMark>;
-  mandible: Record<string, ToothMark>;
 }
 
 export interface ToothMovementData {

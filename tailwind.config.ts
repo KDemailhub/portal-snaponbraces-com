@@ -64,12 +64,6 @@ export default {
           medium: "hsl(var(--ipr-medium))",
           high: "hsl(var(--ipr-high))",
         },
-        "tooth-mark": {
-          extraction: "hsl(var(--tooth-mark-extraction))",
-          button: "hsl(var(--tooth-mark-button))",
-          complex: "hsl(var(--tooth-mark-complex))",
-          attachment: "hsl(var(--tooth-mark-attachment))",
-        },
         sidebar: {
           DEFAULT: "hsl(var(--sidebar-background))",
           foreground: "hsl(var(--sidebar-foreground))",
