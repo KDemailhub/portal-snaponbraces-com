@@ -2,6 +2,59 @@ import React, { useMemo, useCallback, useRef } from 'react';
 import { IPRData } from '@/lib/csv-parser';
 import { useIsMobile } from '@/hooks/use-mobile';
 
+/**
+ * Per-tooth marker layer rendered on top of tooth-number headers.
+ * Legend (always 70% alpha so the number stays legible):
+ *   extraction → black, button → blue, complex → magenta, attachment → grey
+ * A tooth can carry multiple markers; the pill splits vertically.
+ */
+export type ToothMarker = 'extraction' | 'button' | 'complex' | 'attachment';
+export type ToothMarkerMap = Record<string, ToothMarker[]>;
+
+export const MARKER_COLOR: Record<ToothMarker, string> = {
+  extraction: 'hsl(0 0% 0% / 0.7)',
+  button: 'hsl(217 91% 50% / 0.7)',
+  complex: 'hsl(320 80% 50% / 0.7)',
+  attachment: 'hsl(0 0% 50% / 0.7)',
+};
+
+export const MARKER_LABEL: Record<ToothMarker, string> = {
+  extraction: 'Extraction / Missing',
+  button: 'Button',
+  complex: 'Complex movement',
+  attachment: 'Attachment',
+};
+
+/** Render the marker pill behind a tooth number. Supports multi-marker stripes. */
+const ToothMarkerPill: React.FC<{ tooth: string; markers?: ToothMarker[]; extracted?: boolean }> = ({ tooth, markers, extracted }) => {
+  const list = useMemo(() => {
+    const m = new Set<ToothMarker>(markers || []);
+    if (extracted) m.add('extraction');
+    return Array.from(m);
+  }, [markers, extracted]);
+  if (list.length === 0) {
+    return <span className={extracted ? 'text-destructive line-through decoration-destructive/60' : ''}>{tooth}</span>;
+  }
+  // Stripe background so multi-marker teeth show all colours.
+  const stops: string[] = [];
+  const step = 100 / list.length;
+  list.forEach((m, i) => {
+    stops.push(`${MARKER_COLOR[m]} ${i * step}%`);
+    stops.push(`${MARKER_COLOR[m]} ${(i + 1) * step}%`);
+  });
+  const bg = `linear-gradient(180deg, ${stops.join(',')})`;
+  const title = list.map(m => MARKER_LABEL[m]).join(' • ');
+  return (
+    <span
+      title={title}
+      className="inline-flex items-center justify-center rounded-sm px-1 min-w-[18px] text-white font-bold"
+      style={{ background: bg, lineHeight: 1.1 }}
+    >
+      {tooth}
+    </span>
+  );
+};
+
 interface IPRQuadrantDiagramProps {
   iprData: IPRData;
   editable?: boolean;
@@ -9,6 +62,8 @@ interface IPRQuadrantDiagramProps {
   onContactToggle?: (contactKey: string, event: React.MouseEvent) => void;
   /** FDI tooth numbers detected as extracted — IPR adjacent to these is hidden. */
   extractions?: { maxilla: string[]; mandible: string[] };
+  /** Per-tooth markers (button / attachment / complex / extraction). */
+  markers?: ToothMarkerMap;
 }
 
 const UPPER_TEETH = ['18','17','16','15','14','13','12','11','21','22','23','24','25','26','27','28'];
