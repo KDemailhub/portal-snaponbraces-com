@@ -289,10 +289,26 @@ const ArchMobile: React.FC<{
   );
 };
 
-const IPRQuadrantDiagram: React.FC<IPRQuadrantDiagramProps> = ({ iprData, editable, selectedContacts, onContactToggle, extractions }) => {
+const IPRQuadrantDiagram: React.FC<IPRQuadrantDiagramProps> = ({ iprData, editable, selectedContacts, onContactToggle, extractions, markers }) => {
   const isMobile = useIsMobile();
   const upperExtracted = useMemo(() => new Set<string>(extractions?.maxilla ?? []), [extractions]);
   const lowerExtracted = useMemo(() => new Set<string>(extractions?.mandible ?? []), [extractions]);
+
+  const hasMarkers = useMemo(() => {
+    if (!markers) return false;
+    return Object.values(markers).some(arr => arr && arr.length > 0);
+  }, [markers]);
+
+  const markerLegend = (
+    <>
+      {(['extraction','button','complex','attachment'] as ToothMarker[]).map(m => (
+        <div key={m} className="flex items-center gap-1">
+          <div className="w-2.5 h-2.5 rounded-sm" style={{ background: MARKER_COLOR[m] }} />
+          <span>{MARKER_LABEL[m]}</span>
+        </div>
+      ))}
+    </>
+  );
 
   const hasAnyData = useMemo(() => {
     for (const arch of ['maxilla', 'mandible'] as const) {
@@ -311,22 +327,28 @@ const IPRQuadrantDiagram: React.FC<IPRQuadrantDiagramProps> = ({ iprData, editab
   if (isMobile) {
     return (
       <div className="space-y-4">
-        <ArchMobile arch="maxilla" teeth={UPPER_TEETH} iprData={iprData} label="Upper Arch" editable={editable} selectedContacts={selectedContacts} onContactToggle={onContactToggle} extractedSet={upperExtracted} />
-        <ArchMobile arch="mandible" teeth={LOWER_TEETH} iprData={iprData} label="Lower Arch" editable={editable} selectedContacts={selectedContacts} onContactToggle={onContactToggle} extractedSet={lowerExtracted} />
+        <ArchMobile arch="maxilla" teeth={UPPER_TEETH} iprData={iprData} label="Upper Arch" editable={editable} selectedContacts={selectedContacts} onContactToggle={onContactToggle} extractedSet={upperExtracted} markers={markers} />
+        <ArchMobile arch="mandible" teeth={LOWER_TEETH} iprData={iprData} label="Lower Arch" editable={editable} selectedContacts={selectedContacts} onContactToggle={onContactToggle} extractedSet={lowerExtracted} markers={markers} />
         <div className="flex items-center gap-3 text-[10px] text-muted-foreground pt-1">
           <div className="flex items-center gap-1"><div className="w-2.5 h-2.5 rounded-full bg-ipr-low" /><span>≤0.1</span></div>
           <div className="flex items-center gap-1"><div className="w-2.5 h-2.5 rounded-full bg-ipr-medium" /><span>≤0.3</span></div>
           <div className="flex items-center gap-1"><div className="w-2.5 h-2.5 rounded-full bg-ipr-high" /><span>&gt;0.3</span></div>
           {editable && <span className="text-primary font-medium ml-2">Click contacts to select • Ctrl+click for multi • Shift+click for range</span>}
         </div>
+        {(hasMarkers || upperExtracted.size + lowerExtracted.size > 0) && (
+          <div className="flex flex-wrap items-center gap-3 text-[10px] text-muted-foreground pt-1 border-t border-border/30">
+            <span className="font-medium">Tooth markers:</span>
+            {markerLegend}
+          </div>
+        )}
       </div>
     );
   }
 
   return (
     <div className="space-y-4">
-      <ArchTable arch="maxilla" teeth={UPPER_TEETH} iprData={iprData} label="Upper Arch (Maxilla)" reverseStages editable={editable} selectedContacts={selectedContacts} onContactToggle={onContactToggle} extractedSet={upperExtracted} />
-      <ArchTable arch="mandible" teeth={LOWER_TEETH} iprData={iprData} label="Lower Arch (Mandible)" editable={editable} selectedContacts={selectedContacts} onContactToggle={onContactToggle} extractedSet={lowerExtracted} />
+      <ArchTable arch="maxilla" teeth={UPPER_TEETH} iprData={iprData} label="Upper Arch (Maxilla)" reverseStages editable={editable} selectedContacts={selectedContacts} onContactToggle={onContactToggle} extractedSet={upperExtracted} markers={markers} />
+      <ArchTable arch="mandible" teeth={LOWER_TEETH} iprData={iprData} label="Lower Arch (Mandible)" editable={editable} selectedContacts={selectedContacts} onContactToggle={onContactToggle} extractedSet={lowerExtracted} markers={markers} />
       <div className="flex flex-wrap items-center gap-3 text-[10px] text-muted-foreground pt-1">
         <div className="flex items-center gap-1"><div className="w-2.5 h-2.5 rounded-sm bg-ipr-low" /><span>≤0.1mm</span></div>
         <div className="flex items-center gap-1"><div className="w-2.5 h-2.5 rounded-sm bg-ipr-medium" /><span>≤0.3mm</span></div>
@@ -334,6 +356,12 @@ const IPRQuadrantDiagram: React.FC<IPRQuadrantDiagramProps> = ({ iprData, editab
         <span className="text-muted-foreground/60">0.1→ = one surface</span>
         {editable && <span className="text-primary font-medium ml-2">Click contacts to select • Ctrl+click for multi • Shift+click for range</span>}
       </div>
+      {(hasMarkers || upperExtracted.size + lowerExtracted.size > 0) && (
+        <div className="flex flex-wrap items-center gap-3 text-[10px] text-muted-foreground pt-1 border-t border-border/30">
+          <span className="font-medium">Tooth markers:</span>
+          {markerLegend}
+        </div>
+      )}
     </div>
   );
 };
