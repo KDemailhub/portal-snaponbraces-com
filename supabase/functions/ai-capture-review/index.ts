@@ -161,6 +161,8 @@ Deno.serve(async (req) => {
     if (!captureId) return new Response(JSON.stringify({ error: 'capture_id required' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
+    const capped = await preCheckCap(admin, userRes.user.id, corsHeaders);
+    if (capped) return capped;
     const { data: cap, error: capErr } = await admin
       .from('quick_captures')
       .select('id, body_text, teeth, labels, suggested_patient_id, captured_at, event_name, quick_capture_attachments(file_url, file_name, file_type)')
@@ -195,7 +197,7 @@ Deno.serve(async (req) => {
     const proposal = await callLovable([
       { role: 'system', content: SYSTEM },
       { role: 'user', content: userPrompt },
-    ]);
+    ], admin, userRes.user.id);
 
     return new Response(JSON.stringify({ capture_id: captureId, proposal }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
