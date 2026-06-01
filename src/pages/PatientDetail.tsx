@@ -1269,7 +1269,16 @@ export default function PatientDetail() {
                                   {iprSecs.map((sec) => {
                               const iprData = sec.data_json as IPRData;
                               if (!iprData) return null;
-                              return <Card key={sec.id} className="p-4 space-y-3"><h4 className="text-sm font-semibold">{sec.caption || 'IPR'}</h4><IPRQuadrantDiagram iprData={iprData} /></Card>;
+                              return (
+                                <Card key={sec.id} className="p-4 space-y-3">
+                                  <h4 className="text-sm font-semibold">{sec.caption || 'IPR'}</h4>
+                                  <IPRQuadrantDiagram
+                                    iprData={iprData}
+                                    extractions={(sec.data_json as any)?.extractions}
+                                    toothMarkers={(sec.data_json as any)?.toothMarkers}
+                                  />
+                                </Card>
+                              );
                             })}
                                   {movSecs.map((sec) => <Card key={sec.id} className="p-4 space-y-3"><h4 className="text-sm font-semibold">{sec.caption || 'Tooth Movement'}</h4><ToothMovementChart data={sec.data_json as ToothMovementData} /></Card>)}
                                   {modelSecs.map((sec) =>
