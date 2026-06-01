@@ -1,3 +1,5 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.95.0";
+import { preCheckCap, recordUsage, pickModel } from "../_shared/ai-gateway.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -119,6 +121,14 @@ Deno.serve(async (req) => {
         status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+    const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+    const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const admin = createClient(SUPABASE_URL, SERVICE_KEY);
+    const userRes = await admin.auth.getUser(auth.replace("Bearer ", ""));
+    const userId = userRes.data.user?.id ?? null;
+    const capped = await preCheckCap(admin, userId, corsHeaders);
+    if (capped) return capped;
+
     const { transcript, known_procedures, mode, ledger_context, existing_procedures } = await req.json();
     if (!transcript || typeof transcript !== "string") {
       return new Response(JSON.stringify({ error: "transcript required" }), {
@@ -177,11 +187,12 @@ Return ONLY via the tool call.`;
       ? `Patient's recent ledger (last 30d, for context only — do NOT echo back):\n${ledger_context}\n\nTranscript:\n${transcript}`
       : `Transcript:\n${transcript}`;
 
+    const model = pickModel("clinical");
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
+        model,
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: userMsg },
@@ -208,6 +219,7 @@ Return ONLY via the tool call.`;
     }
 
     const data = await response.json();
+    recordUsage(admin, { userId, functionName: "extract-clinical-from-voice", model, responseJson: data });
     const toolCall = data.choices?.[0]?.message?.tool_calls?.[0];
     let extracted: Record<string, unknown> = {};
     if (toolCall?.function?.arguments) {

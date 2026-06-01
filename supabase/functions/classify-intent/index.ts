@@ -4,6 +4,8 @@
  * Cost-controlled: Flash model only, single request, no streaming.
  */
 import { corsHeaders } from "https://esm.sh/@supabase/supabase-js@2.95.0/cors";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.95.0";
+import { preCheckCap, recordUsage, pickModel } from "../_shared/ai-gateway.ts";
 
 const INTENTS = [
   "add_patient",
@@ -44,6 +46,14 @@ Deno.serve(async (req) => {
         status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
+    const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+    const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const admin = createClient(SUPABASE_URL, SERVICE_KEY);
+    const userRes = await admin.auth.getUser(auth.replace("Bearer ", ""));
+    const userId = userRes.data.user?.id ?? null;
+    const capped = await preCheckCap(admin, userId, corsHeaders);
+    if (capped) return capped;
+
     const { utterance, role, report_mode } = await req.json();
     if (!utterance || typeof utterance !== "string") {
       return new Response(JSON.stringify({ error: "utterance required" }), {
@@ -70,6 +80,7 @@ ${REPORT_SCHEMA}`;
       ? `${baseSystem}\n\nReport mode: ALWAYS return intent=report_build with a complete entities.spec {entity, title, columns, group_by?, aggregate?, aggregate_field?, date_from?, date_to?, filters?, chart, limit}.`
       : baseSystem;
 
+    const model = pickModel("classify");
     const resp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -77,7 +88,7 @@ ${REPORT_SCHEMA}`;
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
+        model,
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: utterance },
@@ -133,6 +144,7 @@ ${REPORT_SCHEMA}`;
     }
 
     const data = await resp.json();
+    recordUsage(admin, { userId, functionName: "classify-intent", model, responseJson: data });
     const toolCall = data.choices?.[0]?.message?.tool_calls?.[0];
     const args = toolCall?.function?.arguments;
     const parsed = args ? JSON.parse(args) : { intent: "unknown", entities: {}, missing_fields: [], confidence: 0 };

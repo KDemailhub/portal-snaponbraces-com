@@ -10,6 +10,7 @@
  */
 // deno-lint-ignore-file no-explicit-any
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+import { preCheckCap, recordUsage, pickModel } from '../_shared/ai-gateway.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -51,6 +52,9 @@ Deno.serve(async (req) => {
         status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
+    const admin = createClient(SUPABASE_URL, SERVICE_ROLE);
+    const capped = await preCheckCap(admin, userRes.user.id, corsHeaders);
+    if (capped) return capped;
 
     const { question, limit = 5, module_tag } = (await req.json()) as QueryRequest;
     if (!question || question.trim().length < 3) {
@@ -120,11 +124,12 @@ Deno.serve(async (req) => {
       .join('\n\n');
 
     // 3. Ask the LLM to answer using ONLY this context
+    const model = pickModel('kb_query');
     const aiRes = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${LOVABLE_API_KEY}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: 'google/gemini-2.5-flash',
+        model,
         messages: [
           { role: 'system', content: 'You answer strictly from the provided CONTEXT. If the context does not cover the question, reply exactly: "Not available in the knowledge base." Always cite sources as [n] markers.' },
           { role: 'user', content: `QUESTION: ${question}\n\nCONTEXT:\n${contextBlock}` },
@@ -133,6 +138,7 @@ Deno.serve(async (req) => {
     });
     if (!aiRes.ok) throw new Error(`AI gateway ${aiRes.status}`);
     const aiJson = await aiRes.json();
+    recordUsage(admin, { userId: userRes.user.id, functionName: 'kb-query', model, responseJson: aiJson });
     const answer = aiJson.choices?.[0]?.message?.content ?? 'Not available in the knowledge base.';
 
     return new Response(JSON.stringify({
