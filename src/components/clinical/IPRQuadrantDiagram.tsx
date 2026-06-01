@@ -131,9 +131,11 @@ const ArchTable: React.FC<{
                 <React.Fragment key={t}>
                   <th className={`text-center px-0 font-semibold ${i === 8 ? 'border-l-2 border-primary/30' : ''}`} title={extractedSet?.has(t) ? `Tooth ${t} — missing / extracted` : undefined}>
                     {extractedSet?.has(t) ? (
-                      <span className="inline-flex flex-col items-center leading-none">
-                        <span className="text-[9px] text-muted-foreground/60 line-through">{t}</span>
-                        <span className="inline-flex items-center justify-center min-w-[16px] h-[14px] mt-0.5 rounded-sm bg-foreground text-background text-[10px] font-bold">✕</span>
+                      <span
+                        className="inline-flex items-center justify-center min-w-[22px] h-[16px] px-1 rounded-sm bg-foreground text-background text-[10px] font-bold tracking-tight"
+                        aria-label={`Tooth ${t} missing or extracted`}
+                      >
+                        {t}
                       </span>
                     ) : (
                       <span className="text-foreground">{t}</span>
