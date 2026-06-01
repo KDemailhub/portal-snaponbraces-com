@@ -232,7 +232,8 @@ const ArchMobile: React.FC<{
   arch: 'maxilla' | 'mandible'; teeth: string[]; iprData: IPRData; label: string;
   editable?: boolean; selectedContacts?: Set<string>; onContactToggle?: (key: string, e: React.MouseEvent) => void;
   extractedSet?: Set<string>;
-}> = ({ arch, teeth, iprData, label, editable, selectedContacts, onContactToggle, extractedSet }) => {
+  markers?: ToothMarkerMap;
+}> = ({ arch, teeth, iprData, label, editable, selectedContacts, onContactToggle, extractedSet, markers }) => {
   const steps = iprData[arch]?.steps || [];
 
   const contacts = useMemo(() => {
@@ -274,7 +275,14 @@ const ArchMobile: React.FC<{
                 onClick={editable && onContactToggle ? (e) => onContactToggle(c.contactKey, e) : undefined}
               >
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-sm font-semibold text-foreground">{c.pair}</span>
+                  <span className="font-mono text-sm font-semibold text-foreground inline-flex gap-1">
+                    {c.pair.split('|').map((tt, ti) => (
+                      <React.Fragment key={ti}>
+                        {ti > 0 && <span className="text-muted-foreground">|</span>}
+                        <ToothMarkerPill tooth={tt} markers={markers?.[tt]} extracted={extractedSet?.has(tt)} />
+                      </React.Fragment>
+                    ))}
+                  </span>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-medium">{formatValue(c.value)}<span className="text-muted-foreground text-xs">mm</span></span>
