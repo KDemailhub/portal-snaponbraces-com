@@ -1,104 +1,86 @@
+## Goal
 
-# Production-Readiness & Cost-Optimization Plan
+On the IPR diagram, let the user click tooth numbers (single or bulk) and assign a marker from a legend palette. Markers persist with the plan section and render in every place the diagram is shown (PlanEditor, ReportView, JourneyView, PatientDetail). The CSV-derived missing/extracted detection still seeds the default state, but the user can override and add new marker types.
 
-Goal: keep the app fast, stable, and cheap on Lovable Cloud (Supabase + edge functions + Lovable AI) without changing product behavior. Work is grouped by what actually drives your bill: **AI tokens, edge invocations, DB egress/CPU, realtime, storage**.
+## Marker model
 
----
+```ts
+type ToothMarker = 'missing' | 'attachment' | 'button' | 'complex';
 
-## 1. Lovable AI cost guardrails (biggest spend risk)
+interface ToothMarkers {
+  maxilla: Record<string, ToothMarker>;   // "14" -> "missing"
+  mandible: Record<string, ToothMarker>;
+}
+```
 
-Today ~10 functions call `LOVABLE_API_KEY` (clinical parser, voice extract, KB ingest/query, classify-intent, auto-tag-image, pulse monitor, capture review, admin handbook, ai-clinical-notes).
+Legend palette (semantic tokens added to `index.css` / `tailwind.config.ts`):
 
-- **Model tiering**: default everything to `google/gemini-2.5-flash-lite` (cheapest). Reserve `gemini-2.5-pro` / `gpt-5` only for the clinical PDF parser and KB ingest where quality matters. Add a single `pickModel(intent)` helper in `supabase/functions/_shared/`.
-- **Per-user + per-day token cap**: new `ai_usage` table (user_id, day, tokens, cost_cents). Every AI edge function increments it and refuses calls past a configurable daily cap (default 50k tokens/user/day, admin-overridable).
-- **Prompt hygiene**: cap input size (truncate transcripts/PDFs > 30k chars), strip base64 images before logging, drop few-shot examples that aren't moving accuracy.
-- **Response caching**: hash(prompt+model) → `ai_cache` table with 7-day TTL for deterministic calls (classify-intent, auto-tag-image, KB query for identical questions).
-- **Kill the pulse monitor cron** if it's running more than every 15 min; switch to on-demand or hourly.
+- `missing`     — black (`--tooth-missing`)   shown as filled black box with white ✕
+- `attachment`  — grey  (`--tooth-attachment`)
+- `button`      — blue  (`--tooth-button`)    (matches user's reference screenshot)
+- `complex`     — magenta (`--tooth-complex`)
 
-Expected impact: 60–80% reduction in AI spend.
+All chips/cells use 70% opacity on the tooth-number background so the look stays light, with full-opacity text and a thin ring on hover/selected.
 
----
+## UX flow on the IPR diagram
 
-## 2. Edge-function invocation reduction
+1. `IPRQuadrantDiagram` gains a new `editable` sub-mode "tooth select" alongside the existing "contact select". The existing `Select & Assign Stages` button stays; a new sibling button `Mark Teeth` toggles tooth-select mode.
+2. In tooth-select mode:
+   - Tooth-number cells become clickable. Click toggles selection (Ctrl = multi, Shift = range within the arch row).
+   - A floating toolbar appears below the diagram with 4 legend swatches (`Missing`, `Attachment`, `Button`, `Complex`) and a `Clear` swatch. Clicking a swatch assigns that marker to all selected teeth, then clears the selection.
+   - Each tooth cell renders its current marker as a 70%-opacity rounded square behind the number (black ✕ for missing, coloured fill otherwise).
+3. Read-only mode (ReportView / JourneyView / PatientDetail / share view) just renders the markers — no toolbar, no click.
+4. CSV-derived extractions (`detectExtractions`) are merged in as defaults only when `toothMarkers` for that tooth is unset, so existing plans keep working and the 14/24/34/44 case in the reference screenshot still shows as black.
 
-- **Audit cron jobs**: list all `pg_cron` schedules, kill anything sub-minute, batch hourly jobs.
-- **Debounce client triggers**: `event-dispatcher`, `agent-pulse-monitor`, `ai-capture-review` should never fire on every keystroke. Add 2s client-side debounce + server-side idempotency key dedup (5-min window).
-- **Consolidate health-check**: one `/health` ping per minute max, not per page load.
-- **Realtime channels**: `useRealtimePatient` subscribes to 10 tables per patient. Consolidate by switching low-frequency tables (clinical_findings, clinical_notes, procedure_records) to react-query polling on focus only, keep realtime for chat/appointments/jobs/invoices.
+## Contact rendering rules
 
-Expected impact: 40–60% reduction in function invocations.
+- Any contact cell adjacent to a tooth marked `missing` continues to render the black ✕ gap (existing behaviour).
+- `attachment` / `button` / `complex` markers do NOT remove IPR contacts — they are tooth-level annotations only.
 
----
+## Persistence
 
-## 3. Database CPU & egress
+`plan_sections.data_json` for IPR sections is extended with an optional `toothMarkers` field. PlanEditor:
 
-- **Enforce `capped()` everywhere**: `src/lib/query-cap.ts` already exists. Add ESLint rule + a CI script (`scripts/lint-uncapped-queries.mjs`) that fails build on `.from(...).select(...)` without `.limit()` or `capped()`.
-- **Add missing indexes** (verified via `supabase--linter`): patient_id FKs on `phases`, `clinical_findings`, `procedure_records`, `invoices`, `production_jobs`, `appointments`, `tasks`, `shipments`, `patient_notes`. Composite `(patient_id, created_at desc)` for timeline queries.
-- **Materialized views** for heavy aggregates: dashboard counts, vendor performance, financial dashboard — refresh every 5 min via cron instead of recomputing per page load.
-- **Drop unused columns/tables** flagged in `docs/production-readiness-report.md`.
-- **RLS perf**: replace any `auth.uid()` in WHERE with `(select auth.uid())` — Postgres caches the subselect once per query.
-- **Connection pooling**: confirm pgbouncer transaction mode is on (default in Lovable Cloud). Verify via `supabase--db_health`.
+- Loads `toothMarkers` from `data_json` into local state when switching IPR tabs.
+- Writes `{ ...iprData, toothMarkers }` back on save (existing `deletePlanSections` + `insertPlanSections` flow in `src/services/treatment-plans.ts` — no schema migration needed because `data_json` is `jsonb`).
 
-Expected impact: lower DB compute tier viable longer; ~50% less egress.
+Auto-detected extractions are still computed at upload time and saved as initial `toothMarkers` (`missing`) so the diagram works without manual setup for OnyxCeph CSVs.
 
----
+## Files to change
 
-## 4. Frontend perf (free wins, no infra cost)
+1. `src/components/clinical/IPRQuadrantDiagram.tsx`
+   - Accept new props: `toothMarkers`, `onToothMarkersChange`, internal `mode: 'contact' | 'tooth'`.
+   - Refactor tooth-header rendering into a `ToothCell` that handles marker colour, 70% opacity, click + selection.
+   - Add bottom legend palette (read in editable mode only) with 4 swatches + `Clear`.
+   - Update both desktop `ArchTable` and mobile `ArchMobile` paths.
+   - Keep existing `getAllContactKeys` export and contact-selection API untouched.
 
-- **Route-level code splitting**: convert pages in `src/App.tsx` to `React.lazy()` — currently most pages bundled eagerly.
-- **React Query defaults**: `staleTime: 30s`, `gcTime: 5min`, `refetchOnWindowFocus: false` globally; opt-in per query that needs freshness.
-- **Image pipeline**: add `vite-imagetools`, serve AVIF/WebP, lazy-load below-fold images, set explicit width/height to fix CLS.
-- **Prefetch** (`src/lib/prefetch.ts`) already exists — wire to row hover on list pages.
-- **Bundle audit**: run `vite build --report`, remove dupes (likely lodash + date-fns full imports).
+2. `src/pages/PlanEditor.tsx`
+   - New state: `toothMarkers` per IPR section, `toothSelectMode`, `selectedTeeth`.
+   - Pass `toothMarkers`, `onToothMarkersChange`, `extractions` (auto-detected from paired movement section if present) into `IPRQuadrantDiagram`.
+   - Render the new `Mark Teeth` button next to `Select & Assign Stages` (mutually exclusive — picking one cancels the other).
+   - Persist `toothMarkers` inside `data_json` when saving the section.
 
----
+3. `src/pages/ReportView.tsx`, `src/pages/JourneyView.tsx`, `src/pages/PatientDetail.tsx`
+   - Pass `toothMarkers={section.data_json.toothMarkers}` and derive `extractions` from it so the read-only diagram shows the same colours.
 
-## 5. Storage cost
+4. `src/index.css` + `tailwind.config.ts`
+   - Add four HSL tokens (`--tooth-missing`, `--tooth-attachment`, `--tooth-button`, `--tooth-complex`) and tailwind colour aliases. No raw hex in components.
 
-- **Image compression at upload**: client-side resize > 2000px → 2000px, JPEG q80, before upload. Saves 70%+ on patient photos.
-- **Lifecycle rules**: auto-delete `temp/`, `voice-recordings/` after 30 days via daily cron.
-- **Signed-URL caching**: `useAssetUrl` should cache URLs for their full TTL, not refetch.
+5. `src/lib/csv-parser.ts`
+   - Tiny helper `extractionsFromMarkers(markers): { maxilla: string[]; mandible: string[] }` so existing extraction-aware consumers (movement chart, contact-gap logic) get a single source of truth when `toothMarkers` is present.
 
----
+## Out of scope
 
-## 6. Observability & alerting (so you catch a leak before the bill)
+- No DB migration (uses existing `jsonb`).
+- No changes to `ToothMovementChart` colouring (it already hides extracted teeth via `extractions`).
+- No changes to case-request / clinic procedures / fee logic.
+- No changes to the contact-selection / Assign-Stage flow other than making the two modes mutually exclusive.
 
-- **Daily cost digest email** to `inkd@kdx.8shield.net`: AI tokens used, top 5 functions by invocation, top 5 tables by row count growth, storage size delta. Built as a cron'd edge function using existing Resend setup.
-- **`ai_usage` dashboard page** in `/admin/health`: per-user/per-day token chart.
-- **Slow-query log review**: weekly check via `supabase--db_health`.
-- **Sentry or PostHog** for frontend errors (optional, free tier).
+## QA checklist
 
----
-
-## 7. Production readiness checklist
-
-- Verify all RLS policies (`supabase--linter` + manual review of `user_roles`, `patients`, `invoices`).
-- Confirm `verify_jwt` settings on every edge function (public ones: booking, share-link, unsubscribe; rest require auth).
-- Backups: Lovable Cloud auto-snapshots daily — confirm retention in Backend settings.
-- Custom domain `portal.snaponbraces.in` SSL cert auto-renews — verify.
-- Rate-limit helper (`_shared/rate-limit.ts`) is already wired — audit which sensitive functions use it (`create-user`, `manage-user`, `send-consent-otp`, all AI functions should).
-- Error boundaries on every top-level route.
-- `robots.txt` + sitemap if SEO matters for marketing pages.
-
----
-
-## Execution order (when you switch to build mode)
-
-1. **Phase A — Cost guardrails (1 session)**: `ai_usage` table + cap, model-tiering helper, kill aggressive crons, add `ai_cache`.
-2. **Phase B — DB hardening (1 session)**: indexes migration, ESLint rule for uncapped queries, materialized views for dashboards.
-3. **Phase C — Frontend perf (1 session)**: route splitting, React Query defaults, image pipeline.
-4. **Phase D — Observability (1 session)**: daily cost digest email, admin AI usage dashboard.
-5. **Phase E — Polish**: storage compression, lifecycle rules, error boundaries, final linter pass.
-
-Each phase is independently shippable. After Phase A alone you should see a noticeable drop in Cloud usage.
-
----
-
-## Technical notes
-
-- Lovable Cloud compute is sized in **Backend → Advanced settings**; don't upgrade until Phase A+B are done — most slowness is query/code, not compute.
-- `LOVABLE_API_KEY` is auto-managed; never expose to client.
-- Realtime quota: Lovable Cloud counts concurrent connections + messages — consolidating channels directly reduces this.
-- `supabase--cloud_status` and `supabase--db_health` are the diagnostic tools to run before/after each phase.
-
-Tell me which phase you want to start with (recommend **A**), or "all" to proceed sequentially.
+- Upload the user's CSV (14/24/34/44 extracted) → all four render as black ✕ boxes automatically; lower-arch contacts 43–45 still show IPR correctly.
+- Toggle `Mark Teeth`, multi-select 16 + 26, choose `Attachment` → both teeth show grey 70%-opacity backgrounds; save plan; reload; markers persist.
+- Mark 36 as `Missing` manually → contact 35–36 and 36–37 collapse to black ✕ gaps.
+- Open the same plan in ReportView / JourneyView / PatientPortal share view → identical marker rendering, no toolbar.
+- Mobile view: tooth chips render markers; toolbar wraps; no overflow.

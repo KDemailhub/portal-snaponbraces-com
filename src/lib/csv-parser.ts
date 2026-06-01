@@ -76,6 +76,58 @@ export function isExtracted(extractions: { maxilla: string[]; mandible: string[]
   return extractions.maxilla.includes(tooth) || extractions.mandible.includes(tooth);
 }
 
+// ---------------------------------------------------------------------------
+// Tooth markers — user-editable per-tooth annotations on the IPR diagram.
+//
+// "missing" is the canonical replacement for the auto-detected extraction
+// set and drives contact-gap rendering. The other markers ("attachment",
+// "button", "complex") are purely visual tooth-level annotations and do
+// NOT collapse adjacent IPR contacts.
+// ---------------------------------------------------------------------------
+
+export type ToothMarker = 'missing' | 'attachment' | 'button' | 'complex';
+
+export interface ToothMarkers {
+  maxilla: Record<string, ToothMarker>;
+  mandible: Record<string, ToothMarker>;
+}
+
+export const EMPTY_TOOTH_MARKERS: ToothMarkers = { maxilla: {}, mandible: {} };
+
+/** Extract the missing/extracted set from a markers map for downstream
+ *  consumers that still expect the legacy { maxilla, mandible } shape. */
+export function extractionsFromMarkers(markers?: ToothMarkers | null): { maxilla: string[]; mandible: string[] } {
+  const out = { maxilla: [] as string[], mandible: [] as string[] };
+  if (!markers) return out;
+  (['maxilla', 'mandible'] as const).forEach((arch) => {
+    Object.entries(markers[arch] || {}).forEach(([tooth, m]) => {
+      if (m === 'missing') out[arch].push(tooth);
+    });
+  });
+  return out;
+}
+
+/** Seed an initial markers map from CSV-detected extractions. */
+export function markersFromExtractions(extractions?: { maxilla: string[]; mandible: string[] }): ToothMarkers {
+  const out: ToothMarkers = { maxilla: {}, mandible: {} };
+  if (!extractions) return out;
+  extractions.maxilla?.forEach((t) => (out.maxilla[t] = 'missing'));
+  extractions.mandible?.forEach((t) => (out.mandible[t] = 'missing'));
+  return out;
+}
+
+/** Merge auto-detected extractions into an existing markers map without
+ *  overwriting user-assigned markers. */
+export function mergeMarkers(base: ToothMarkers | undefined, extractions: { maxilla: string[]; mandible: string[] } | undefined): ToothMarkers {
+  const out: ToothMarkers = {
+    maxilla: { ...(base?.maxilla ?? {}) },
+    mandible: { ...(base?.mandible ?? {}) },
+  };
+  extractions?.maxilla?.forEach((t) => { if (!out.maxilla[t]) out.maxilla[t] = 'missing'; });
+  extractions?.mandible?.forEach((t) => { if (!out.mandible[t]) out.mandible[t] = 'missing'; });
+  return out;
+}
+
 function cleanText(text: string): string {
   // Remove BOM, null bytes, extra spaces between chars (UTF-16 artifact)
   return text
