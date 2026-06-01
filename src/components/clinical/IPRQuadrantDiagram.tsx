@@ -116,9 +116,8 @@ const ArchTable: React.FC<{
     return result;
   }, [steps, contacts, iprData, arch, teeth, reverseStages]);
 
-  if (rows.length === 0) return null;
-
   const midlineContactIdx = 7;
+  const isEmptyArch = rows.length === 0;
 
   return (
     <div className="space-y-1">
@@ -137,6 +136,13 @@ const ArchTable: React.FC<{
             </tr>
           </thead>
           <tbody>
+            {isEmptyArch && (
+              <tr>
+                <td colSpan={teeth.length * 2} className="py-2 px-3 text-[10px] text-muted-foreground italic text-center">
+                  No IPR planned for this arch
+                </td>
+              </tr>
+            )}
             {rows.map((row, rowIdx) => (
               <tr key={rowIdx} className="border-t border-border/20 hover:bg-muted/20 transition-colors">
                 <td className="sticky left-0 bg-card z-10 py-0.5 px-1.5 text-muted-foreground font-medium whitespace-nowrap text-[9px]">{row.label}</td>
