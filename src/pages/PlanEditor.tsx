@@ -1409,6 +1409,10 @@ export default function PlanEditor() {
                       editable={iprSelectMode}
                       selectedContacts={selectedIPRContacts}
                       onContactToggle={handleContactToggle}
+                      extractions={(activeIpr as any)?.extractions}
+                      toothMarks={(activeIpr as any)?.toothMarks}
+                      activeMarkType={iprSelectMode ? activeMarkType : null}
+                      onToothMarkChange={iprSelectMode ? handleToothMarkChange : undefined}
                     />
                     <div className="border-t border-border/30 pt-3 space-y-3">
                       <div className="flex items-center justify-between">
