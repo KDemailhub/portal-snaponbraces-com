@@ -31,7 +31,7 @@ import { ArrowLeft, Save, Upload, Eye, Trash2, FileText, Image, Pencil, ChevronD
 import { logAction } from '@/lib/audit';
 import SnaponLogo from '@/components/SnaponLogo';
 import { parseIPRCSV, parseToothMovementCSV, parseCombinedCSV, readFileAsText, readFileAsTextUTF8, detectExtractions, countStages, IPRData, ToothMovementData } from '@/lib/csv-parser';
-import IPRQuadrantDiagram, { getAllContactKeys } from '@/components/clinical/IPRQuadrantDiagram';
+import IPRQuadrantDiagram, { getAllContactKeys, ToothAnnotationType, ToothAnnotations } from '@/components/clinical/IPRQuadrantDiagram';
 import ToothMovementChart from '@/components/ToothMovementChart';
 import AudioRecorder from '@/components/AudioRecorder';
 import { resolveMediaUrl, isTemporaryUrl, ensureMediaKey, getStableStoragePath, syncMediaToAssets, softDeleteRemovedMedia } from '@/lib/media-utils';
@@ -1365,6 +1365,19 @@ export default function PlanEditor() {
                       editable={iprSelectMode}
                       selectedContacts={selectedIPRContacts}
                       onContactToggle={handleContactToggle}
+                      toothAnnotations={(iprSections[activeIprIndex]?.data_json as any)?.toothAnnotations}
+                      onToothAnnotate={(arch, tooth, type) => {
+                        const updated = [...iprSections];
+                        const section = { ...updated[activeIprIndex] };
+                        const data: any = JSON.parse(JSON.stringify(section.data_json || {}));
+                        const ann: ToothAnnotations = { ...(data.toothAnnotations || {}) };
+                        const k = `${arch}:${tooth}`;
+                        if (type) ann[k] = type; else delete ann[k];
+                        data.toothAnnotations = ann;
+                        section.data_json = data;
+                        updated[activeIprIndex] = section;
+                        setIprSections(updated);
+                      }}
                     />
                     <div className="border-t border-border/30 pt-3 space-y-3">
                       <div className="flex items-center justify-between">
