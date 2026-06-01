@@ -129,7 +129,16 @@ const ArchTable: React.FC<{
               <th className="sticky left-0 bg-card z-10 w-[60px] print:static" />
               {teeth.map((t, i) => (
                 <React.Fragment key={t}>
-                  <th className={`text-center px-0 font-semibold ${extractedSet?.has(t) ? 'text-destructive line-through decoration-destructive/60' : 'text-foreground'} ${i === 8 ? 'border-l-2 border-primary/30' : ''}`} title={extractedSet?.has(t) ? `Tooth ${t} — extracted` : undefined}>{t}</th>
+                  <th className={`text-center px-0 font-semibold ${i === 8 ? 'border-l-2 border-primary/30' : ''}`} title={extractedSet?.has(t) ? `Tooth ${t} — missing / extracted` : undefined}>
+                    {extractedSet?.has(t) ? (
+                      <span className="inline-flex flex-col items-center leading-none">
+                        <span className="text-[9px] text-muted-foreground/60 line-through">{t}</span>
+                        <span className="inline-flex items-center justify-center min-w-[16px] h-[14px] mt-0.5 rounded-sm bg-foreground text-background text-[10px] font-bold">✕</span>
+                      </span>
+                    ) : (
+                      <span className="text-foreground">{t}</span>
+                    )}
+                  </th>
                   {i < teeth.length - 1 && <th className={`${i === midlineContactIdx ? 'border-l-2 border-r-2 border-primary/20' : ''}`} />}
                 </React.Fragment>
               ))}
@@ -152,7 +161,7 @@ const ArchTable: React.FC<{
                     {i < teeth.length - 1 && (
                       <td className={`text-center py-0.5 px-0 ${i === midlineContactIdx ? 'border-l-2 border-r-2 border-primary/20' : ''}`}>
                         {(contacts[i] as any).isGap ? (
-                          <span className="text-destructive/60 text-[9px]" title="Extraction gap">×</span>
+                          <span className="inline-flex items-center justify-center min-w-[16px] h-[12px] rounded-sm bg-foreground text-background text-[8px] font-bold" title="Missing / extracted tooth — no IPR">✕</span>
                         ) : row.values[i].combined > 0 ? (
                           <div
                             className={`inline-flex items-center justify-center min-w-[26px] h-[16px] rounded-sm text-[8px] font-bold ${getIPRColorClass(row.values[i].combined)} ${editable ? 'cursor-pointer ring-offset-1' : ''} ${selectedContacts?.has(`${arch}:${contacts[i].left}-${contacts[i].right}`) ? 'ring-2 ring-primary ring-offset-background' : ''}`}
