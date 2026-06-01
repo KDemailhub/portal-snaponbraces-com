@@ -1428,6 +1428,7 @@ export default function PlanEditor() {
                             if (iprSelectMode) {
                               setSelectedIPRContacts(new Set());
                               setAssignStageName('');
+                              setActiveMarkType(null);
                             }
                           }}
                         >
@@ -1451,6 +1452,34 @@ export default function PlanEditor() {
                         <div className="p-3 rounded-lg bg-primary/5 border border-primary/20 space-y-2">
                           <p className="text-[11px] text-muted-foreground">
                             <strong>Click</strong> contacts to select • <strong>Ctrl+Click</strong> for multiple • <strong>Shift+Click</strong> for range
+                          </p>
+                          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                            <span className="text-[10px] font-medium text-muted-foreground mr-1">Mark teeth:</span>
+                            {([
+                              { key: 'extraction' as ToothMark, label: 'Extraction', cls: 'bg-tooth-mark-extraction/70 text-white' },
+                              { key: 'button' as ToothMark, label: 'Button', cls: 'bg-tooth-mark-button/70 text-white' },
+                              { key: 'complex' as ToothMark, label: 'Complex', cls: 'bg-tooth-mark-complex/70 text-white' },
+                              { key: 'attachment' as ToothMark, label: 'Attachment', cls: 'bg-tooth-mark-attachment/70 text-white' },
+                            ]).map(m => (
+                              <button
+                                key={m.key}
+                                type="button"
+                                onClick={() => setActiveMarkType(activeMarkType === m.key ? null : m.key)}
+                                className={`text-[10px] px-2 py-0.5 rounded-md transition-all ${m.cls} ${activeMarkType === m.key ? 'ring-2 ring-primary ring-offset-1 ring-offset-background' : 'opacity-70 hover:opacity-100'}`}
+                              >
+                                {m.label}
+                              </button>
+                            ))}
+                            <button
+                              type="button"
+                              onClick={() => setActiveMarkType(null)}
+                              className={`text-[10px] px-2 py-0.5 rounded-md border transition-all ${activeMarkType === null ? 'bg-muted border-primary/40' : 'bg-transparent border-border hover:bg-muted'}`}
+                            >
+                              None / Eraser
+                            </button>
+                          </div>
+                          <p className="text-[10px] text-muted-foreground">
+                            With a mark selected, click a tooth number to apply or clear. With "None" selected, clicking a marked tooth erases it.
                           </p>
                           {selectedIPRContacts.size > 0 && (
                             <div className="flex flex-wrap gap-1 mb-2">
