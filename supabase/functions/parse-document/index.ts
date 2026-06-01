@@ -1,5 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders } from 'npm:@supabase/supabase-js/cors'
+import { preCheckCap, recordUsage, pickModel } from '../_shared/ai-gateway.ts'
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -13,6 +14,14 @@ Deno.serve(async (req) => {
         status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       })
     }
+    const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
+    const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+    const admin = createClient(SUPABASE_URL, SERVICE_KEY)
+    const userRes = await admin.auth.getUser(auth.replace('Bearer ', ''))
+    const userId = userRes.data.user?.id ?? null
+    const capped = await preCheckCap(admin, userId, corsHeaders)
+    if (capped) return capped
+
     const { fileUrl, context } = await req.json()
     if (!fileUrl) {
       return new Response(JSON.stringify({ error: 'fileUrl is required' }), {
@@ -43,15 +52,16 @@ Extract and return a JSON object with these fields:
 
 Return ONLY valid JSON, no markdown.`
 
-    // Call Lovable AI (Gemini 2.5 Flash)
-    const aiResponse = await fetch('https://api.lovable.dev/v1/chat/completions', {
+    // Parser intent → highest quality model (gemini-2.5-pro)
+    const model = pickModel('parser')
+    const aiResponse = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${lovableApiKey}`,
       },
       body: JSON.stringify({
-        model: 'google/gemini-2.5-flash',
+        model,
         messages: [
           {
             role: 'user',
@@ -76,6 +86,7 @@ Return ONLY valid JSON, no markdown.`
     }
 
     const aiData = await aiResponse.json()
+    recordUsage(admin, { userId, functionName: 'parse-document', model, responseJson: aiData })
     const content = aiData.choices?.[0]?.message?.content || ''
 
     // Try to parse JSON from the response
