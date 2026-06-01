@@ -37,9 +37,9 @@ const EMAIL_TEMPLATES: Record<string, React.ComponentType<any>> = {
 
 // Configuration
 const SITE_NAME = "Snap-on Braces Portal"
-const SENDER_DOMAIN = "notify.portal.snaponbraces.in"
-const ROOT_DOMAIN = "portal.snaponbraces.in"
-const FROM_DOMAIN = "portal.snaponbraces.in" // Domain shown in From address (may be root or sender subdomain)
+const ROOT_DOMAIN = "inkd.snaponbraces.com"
+const FROM_ADDRESS = `${SITE_NAME} <notify@info.inkd.snaponbraces.com>`
+const RESEND_API_URL = 'https://api.resend.com/emails'
 
 // Sample data for preview mode ONLY (not used in actual email sending).
 // URLs are baked in at scaffold time from the project's real data.
