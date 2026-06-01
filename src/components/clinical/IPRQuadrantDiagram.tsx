@@ -1,5 +1,5 @@
 import React, { useMemo, useCallback, useRef } from 'react';
-import { IPRData } from '@/lib/csv-parser';
+import { IPRData, ToothMark, ToothMarks } from '@/lib/csv-parser';
 import { useIsMobile } from '@/hooks/use-mobile';
 
 interface IPRQuadrantDiagramProps {
@@ -9,10 +9,36 @@ interface IPRQuadrantDiagramProps {
   onContactToggle?: (contactKey: string, event: React.MouseEvent) => void;
   /** FDI tooth numbers detected as extracted — IPR adjacent to these is hidden. */
   extractions?: { maxilla: string[]; mandible: string[] };
+  /** Tooth marks (rendered as colored boxes on tooth numbers). */
+  toothMarks?: ToothMarks;
+  /** Currently selected mark "pen" — when set, clicking a tooth number applies/clears the mark. */
+  activeMarkType?: ToothMark | null;
+  onToothMarkChange?: (arch: 'maxilla' | 'mandible', fdi: string, next: ToothMark | null) => void;
 }
 
 const UPPER_TEETH = ['18','17','16','15','14','13','12','11','21','22','23','24','25','26','27','28'];
 const LOWER_TEETH = ['48','47','46','45','44','43','42','41','31','32','33','34','35','36','37','38'];
+
+const TOOTH_MARK_BG: Record<ToothMark, string> = {
+  extraction: 'bg-tooth-mark-extraction/70 text-white',
+  button: 'bg-tooth-mark-button/70 text-white',
+  complex: 'bg-tooth-mark-complex/70 text-white',
+  attachment: 'bg-tooth-mark-attachment/70 text-white',
+};
+
+const TOOTH_MARK_SWATCH: Record<ToothMark, string> = {
+  extraction: 'bg-tooth-mark-extraction/70',
+  button: 'bg-tooth-mark-button/70',
+  complex: 'bg-tooth-mark-complex/70',
+  attachment: 'bg-tooth-mark-attachment/70',
+};
+
+const TOOTH_MARK_LABEL: Record<ToothMark, string> = {
+  extraction: 'Extraction / Missing',
+  button: 'Button',
+  complex: 'Complex movement',
+  attachment: 'Attachment',
+};
 
 function getIPRColorClass(value: number): string {
   if (value <= 0) return '';
