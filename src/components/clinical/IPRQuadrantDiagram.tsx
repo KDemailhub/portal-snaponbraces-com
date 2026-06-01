@@ -131,9 +131,11 @@ const ArchTable: React.FC<{
                 <React.Fragment key={t}>
                   <th className={`text-center px-0 font-semibold ${i === 8 ? 'border-l-2 border-primary/30' : ''}`} title={extractedSet?.has(t) ? `Tooth ${t} — missing / extracted` : undefined}>
                     {extractedSet?.has(t) ? (
-                      <span className="inline-flex flex-col items-center leading-none">
-                        <span className="text-[9px] text-muted-foreground/60 line-through">{t}</span>
-                        <span className="inline-flex items-center justify-center min-w-[16px] h-[14px] mt-0.5 rounded-sm bg-foreground text-background text-[10px] font-bold">✕</span>
+                      <span
+                        className="inline-flex items-center justify-center min-w-[22px] h-[16px] px-1 rounded-sm bg-foreground text-background text-[10px] font-bold tracking-tight"
+                        aria-label={`Tooth ${t} missing or extracted`}
+                      >
+                        {t}
                       </span>
                     ) : (
                       <span className="text-foreground">{t}</span>
@@ -266,8 +268,12 @@ const ArchMobile: React.FC<{
 
 const IPRQuadrantDiagram: React.FC<IPRQuadrantDiagramProps> = ({ iprData, editable, selectedContacts, onContactToggle, extractions }) => {
   const isMobile = useIsMobile();
-  const upperExtracted = useMemo(() => new Set<string>(extractions?.maxilla ?? []), [extractions]);
-  const lowerExtracted = useMemo(() => new Set<string>(extractions?.mandible ?? []), [extractions]);
+  // Fall back to extractions embedded in iprData (PlanEditor stores them on data_json
+  // via withExtractions) so every caller — ReportView, JourneyView, PatientDetail —
+  // gets the black-box treatment without having to thread the prop explicitly.
+  const effectiveExtractions = extractions ?? (iprData as any)?.extractions;
+  const upperExtracted = useMemo(() => new Set<string>(effectiveExtractions?.maxilla ?? []), [effectiveExtractions]);
+  const lowerExtracted = useMemo(() => new Set<string>(effectiveExtractions?.mandible ?? []), [effectiveExtractions]);
 
   const hasAnyData = useMemo(() => {
     for (const arch of ['maxilla', 'mandible'] as const) {
