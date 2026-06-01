@@ -425,6 +425,22 @@ export default function PresetForms() {
     toast.success('Links updated');
   };
 
+  /** Replace the request_type list with the canonical case-request services catalogue. */
+  const syncServicesFromCatalogue = async () => {
+    if (!user) return;
+    if (!confirm(`This will replace your current Services list with ${CASE_REQUEST_SERVICES.length} canonical entries from the catalogue (USD). Existing links to Work Orders / Plan Presets are kept where the name matches. Continue?`)) return;
+    setSyncing(true);
+    try {
+      const { inserted, deleted } = await syncCaseRequestServices(user.id);
+      const { data: allData } = await supabase.from('presets').select('*').order('name');
+      setPresets((allData || []).map((d: any) => ({ ...d, fields: (d.fields as any as PresetField[]) || [] })));
+      toast.success(`Services synced — added ${inserted}, removed ${deleted}.`);
+    } catch (err: any) {
+      toast.error('Sync failed: ' + (err.message || 'Unknown error'));
+    }
+    setSyncing(false);
+  };
+
   const resetForm = () => {
     setNewName(''); setNewFee(''); setNewDescription(''); setNewUnitPrice('');
     setNewUnit(''); setNewDiscountValue(''); setNewTaxRate(''); setNewFields([]);
