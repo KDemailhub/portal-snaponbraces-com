@@ -289,6 +289,3 @@ export function recordUsage(
     if (error) console.warn('[ai-gateway] record_ai_usage failed:', error);
   });
 }
-
-/** Picks a cheaper model for an intent — exported for direct fetch users. */
-export { pickModel as pickModelForIntent };
