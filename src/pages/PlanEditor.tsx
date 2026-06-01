@@ -30,7 +30,7 @@ import { closeTab } from '@/hooks/useOpenTabs';
 import { ArrowLeft, Save, Upload, Eye, Trash2, FileText, Image, Pencil, ChevronDown, ChevronRight, Mic, Video, Plus, MousePointerClick, FlaskConical, Scan, Undo2, BookTemplate, Library, Sparkles, Loader2 } from 'lucide-react';
 import { logAction } from '@/lib/audit';
 import SnaponLogo from '@/components/SnaponLogo';
-import { parseIPRCSV, parseToothMovementCSV, parseCombinedCSV, readFileAsText, readFileAsTextUTF8, detectExtractions, countStages, IPRData, ToothMovementData } from '@/lib/csv-parser';
+import { parseIPRCSV, parseToothMovementCSV, parseCombinedCSV, readFileAsText, readFileAsTextUTF8, detectExtractions, countStages, IPRData, ToothMovementData, ToothMark } from '@/lib/csv-parser';
 import IPRQuadrantDiagram, { getAllContactKeys } from '@/components/clinical/IPRQuadrantDiagram';
 import ToothMovementChart from '@/components/ToothMovementChart';
 import AudioRecorder from '@/components/AudioRecorder';
@@ -143,6 +143,7 @@ export default function PlanEditor() {
   const [selectedIPRContacts, setSelectedIPRContacts] = useState<Set<string>>(new Set());
   const [assignStageName, setAssignStageName] = useState('');
   const lastSelectedContact = useRef<string | null>(null);
+  const [activeMarkType, setActiveMarkType] = useState<ToothMark | null>(null);
 
   // Plan presets for selector
   const [planPresets, setPlanPresets] = useState<{ id: string; name: string; fields: any[] }[]>([]);
