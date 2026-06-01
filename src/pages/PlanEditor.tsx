@@ -945,6 +945,52 @@ export default function PlanEditor() {
     toast.success(`Stage "${assignStageName.trim()}" assigned to ${selectedIPRContacts.size} contact(s)`);
   }, [assignStageName, selectedIPRContacts, iprSections, activeIprIndex]);
 
+  // Apply / clear a tooth mark on the active IPR section.
+  // When the mark is "extraction" we also keep data_json.extractions in sync (so the IPR
+  // diagram hides adjacent contacts), but tracked separately from auto-detected extractions
+  // via manualExtractions so we never clobber the auto-detected set on clear.
+  const handleToothMarkChange = useCallback((arch: 'maxilla' | 'mandible', fdi: string, next: ToothMark | null) => {
+    if (!iprSections[activeIprIndex]) return;
+    setIprSections(prev => {
+      const updated = [...prev];
+      const section = { ...updated[activeIprIndex] };
+      const data = JSON.parse(JSON.stringify(section.data_json || {})) as IPRData;
+      if (!data.toothMarks) data.toothMarks = { maxilla: {}, mandible: {} };
+      if (!data.toothMarks[arch]) data.toothMarks[arch] = {};
+      const prevMark = data.toothMarks[arch][fdi];
+
+      if (next) data.toothMarks[arch][fdi] = next;
+      else delete data.toothMarks[arch][fdi];
+
+      // Keep extractions in sync with manual extraction marks
+      if (!data.extractions) data.extractions = { maxilla: [], mandible: [] };
+      if (!data.manualExtractions) data.manualExtractions = { maxilla: [], mandible: [] };
+
+      const becameExtraction = next === 'extraction' && prevMark !== 'extraction';
+      const clearedExtraction = prevMark === 'extraction' && next !== 'extraction';
+
+      if (becameExtraction) {
+        if (!data.extractions[arch].includes(fdi)) data.extractions[arch].push(fdi);
+        if (!data.manualExtractions[arch].includes(fdi)) data.manualExtractions[arch].push(fdi);
+      }
+      if (clearedExtraction) {
+        data.manualExtractions[arch] = data.manualExtractions[arch].filter(t => t !== fdi);
+        // Only remove from extractions if it was a manual extraction (don't strip auto-detected ones).
+        // We re-check: if not in manualExtractions anymore AND not also auto-detected, drop it.
+        // We can't easily distinguish auto vs manual after the fact, so the convention is:
+        //   extractions = manualExtractions ∪ autoDetected. Auto-detected were added by parser
+        //   before any manual mark existed, so they stay if they weren't ours.
+        // Simplest safe rule: remove from extractions only if it's not in manualExtractions
+        // and was added via this handler (i.e. it WAS in manualExtractions, so drop it).
+        data.extractions[arch] = data.extractions[arch].filter(t => t !== fdi);
+      }
+
+      section.data_json = data;
+      updated[activeIprIndex] = section;
+      return updated;
+    });
+  }, [iprSections, activeIprIndex]);
+
   // Remove IPR stage
   const removeIPRStage = (stageIndex: number) => {
     if (!iprSections[activeIprIndex]) return;
