@@ -229,7 +229,10 @@ const ArchMobile: React.FC<{
   arch: 'maxilla' | 'mandible'; teeth: string[]; iprData: IPRData; label: string;
   editable?: boolean; selectedContacts?: Set<string>; onContactToggle?: (key: string, e: React.MouseEvent) => void;
   extractedSet?: Set<string>;
-}> = ({ arch, teeth, iprData, label, editable, selectedContacts, onContactToggle, extractedSet }) => {
+  marksForArch?: Record<string, ToothMark>;
+  activeMarkType?: ToothMark | null;
+  onToothMarkChange?: (arch: 'maxilla' | 'mandible', fdi: string, next: ToothMark | null) => void;
+}> = ({ arch, teeth, iprData, label, editable, selectedContacts, onContactToggle, extractedSet, marksForArch, activeMarkType, onToothMarkChange }) => {
   const steps = iprData[arch]?.steps || [];
 
   const contacts = useMemo(() => {
@@ -255,11 +258,33 @@ const ArchMobile: React.FC<{
     return result;
   }, [steps, contacts, iprData, arch, teeth]);
 
-  if (rows.length === 0) return null;
+  const handleToothClick = (t: string) => {
+    if (!editable || !onToothMarkChange) return;
+    const current = marksForArch?.[t];
+    if (!activeMarkType) {
+      if (current) onToothMarkChange(arch, t, null);
+      return;
+    }
+    onToothMarkChange(arch, t, current === activeMarkType ? null : activeMarkType);
+  };
 
   return (
     <div className="space-y-2">
       <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{label}</div>
+      {/* Tooth-number strip — always rendered so the user can mark teeth even with no IPR */}
+      <div className="flex flex-wrap gap-1 px-1 py-1 rounded-md bg-muted/20 border border-border/30">
+        {teeth.map((t) => (
+          <span
+            key={t}
+            className={`inline-flex items-center justify-center min-w-[22px] h-[20px] rounded-sm px-1 text-[10px] font-semibold ${marksForArch?.[t] ? TOOTH_MARK_BG[marksForArch[t]] : (extractedSet?.has(t) ? 'text-destructive line-through decoration-destructive/60' : 'text-foreground')} ${editable && onToothMarkChange ? 'cursor-pointer hover:ring-1 hover:ring-primary/40' : ''}`}
+            title={marksForArch?.[t] ? `Tooth ${t} — ${TOOTH_MARK_LABEL[marksForArch[t]]}` : `Tooth ${t}`}
+            onClick={editable && onToothMarkChange ? () => handleToothClick(t) : undefined}
+          >{t}</span>
+        ))}
+      </div>
+      {rows.length === 0 && (
+        <p className="text-[10px] text-muted-foreground/60 px-1">No IPR for this arch{editable ? ' — tooth numbers above can still be marked' : ''}</p>
+      )}
       {rows.map((row, rowIdx) => (
         <div key={rowIdx} className="rounded-lg border border-border/50 overflow-hidden">
           <div className="bg-muted/30 px-3 py-1.5 text-[11px] font-medium text-muted-foreground">{row.label}</div>
