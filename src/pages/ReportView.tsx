@@ -158,7 +158,13 @@ export default function ReportView() {
             {iprSections.map((section, idx) => (
               <Card key={idx} className="print:shadow-none print:border">
                 <CardHeader><CardTitle className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-primary" />{section.caption || `IPR ${iprSections.length > 1 ? `(${idx + 1})` : ''}`}</CardTitle></CardHeader>
-                <CardContent><IPRQuadrantDiagram iprData={section.data_json as IPRData} /></CardContent>
+                <CardContent>
+                  <IPRQuadrantDiagram
+                    iprData={section.data_json as IPRData}
+                    extractions={(section.data_json as any)?.extractions}
+                    markers={(section.data_json as any)?.markers}
+                  />
+                </CardContent>
               </Card>
             ))}
           </div>
