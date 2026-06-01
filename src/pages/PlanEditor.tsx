@@ -32,6 +32,7 @@ import { logAction } from '@/lib/audit';
 import SnaponLogo from '@/components/SnaponLogo';
 import { parseIPRCSV, parseToothMovementCSV, parseCombinedCSV, readFileAsText, readFileAsTextUTF8, detectExtractions, countStages, IPRData, ToothMovementData } from '@/lib/csv-parser';
 import IPRQuadrantDiagram, { getAllContactKeys } from '@/components/clinical/IPRQuadrantDiagram';
+import ToothMarkerEditor from '@/components/clinical/ToothMarkerEditor';
 import ToothMovementChart from '@/components/ToothMovementChart';
 import AudioRecorder from '@/components/AudioRecorder';
 import { resolveMediaUrl, isTemporaryUrl, ensureMediaKey, getStableStoragePath, syncMediaToAssets, softDeleteRemovedMedia } from '@/lib/media-utils';
@@ -1365,6 +1366,15 @@ export default function PlanEditor() {
                       editable={iprSelectMode}
                       selectedContacts={selectedIPRContacts}
                       onContactToggle={handleContactToggle}
+                      extractions={(iprSections[activeIprIndex]?.data_json as any)?.extractions}
+                      markers={(iprSections[activeIprIndex]?.data_json as any)?.markers || {}}
+                    />
+                    <ToothMarkerEditor
+                      value={(iprSections[activeIprIndex]?.data_json as any)?.markers || {}}
+                      autoExtractions={(iprSections[activeIprIndex]?.data_json as any)?.extractions}
+                      onChange={(next) => {
+                        setIprSections(prev => prev.map((s, i) => i === activeIprIndex ? { ...s, data_json: { ...(s.data_json || {}), markers: next } } : s));
+                      }}
                     />
                     <div className="border-t border-border/30 pt-3 space-y-3">
                       <div className="flex items-center justify-between">
