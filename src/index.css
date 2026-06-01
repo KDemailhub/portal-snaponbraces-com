@@ -57,6 +57,19 @@
     --ipr-medium: 38 92% 50%;
     --ipr-high: 0 72% 51%;
 
+    /* Tooth-level marker palette (IPR diagram + future tooth charts).
+       Background usage stays at 70% opacity for visual ease — chips
+       apply this via /70 utilities. Text/foreground tokens give legible
+       contrast on the filled chip. */
+    --tooth-missing: 0 0% 8%;
+    --tooth-missing-foreground: 0 0% 100%;
+    --tooth-attachment: 220 8% 55%;
+    --tooth-attachment-foreground: 0 0% 100%;
+    --tooth-button: 215 85% 55%;
+    --tooth-button-foreground: 0 0% 100%;
+    --tooth-complex: 310 75% 50%;
+    --tooth-complex-foreground: 0 0% 100%;
+
     /* Module accents — subtle home-hue per functional area (light) */
     --mod-clinical: 187 65% 38%;
     --mod-billing: 142 55% 38%;
