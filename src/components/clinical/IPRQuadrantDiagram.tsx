@@ -215,11 +215,29 @@ const ArchMobile: React.FC<{
     return result;
   }, [steps, contacts, iprData, arch, teeth]);
 
-  if (rows.length === 0) return null;
+  const extractedList = useMemo(
+    () => teeth.filter(t => extractedSet?.has(t)),
+    [teeth, extractedSet],
+  );
 
   return (
     <div className="space-y-2">
       <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{label}</div>
+      {extractedList.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1 text-[10px] text-muted-foreground">
+          <span>Missing:</span>
+          {extractedList.map(t => (
+            <span key={t} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-foreground text-background font-mono text-[10px]">
+              {t}<span className="font-bold">✕</span>
+            </span>
+          ))}
+        </div>
+      )}
+      {rows.length === 0 && (
+        <div className="rounded-lg border border-dashed border-border/60 px-3 py-2 text-[11px] text-muted-foreground italic">
+          No IPR planned for this arch
+        </div>
+      )}
       {rows.map((row, rowIdx) => (
         <div key={rowIdx} className="rounded-lg border border-border/50 overflow-hidden">
           <div className="bg-muted/30 px-3 py-1.5 text-[11px] font-medium text-muted-foreground">{row.label}</div>
@@ -261,7 +279,8 @@ const IPRQuadrantDiagram: React.FC<IPRQuadrantDiagramProps> = ({ iprData, editab
     return false;
   }, [iprData]);
 
-  if (!hasAnyData) {
+  const hasExtractions = (extractions?.maxilla?.length ?? 0) + (extractions?.mandible?.length ?? 0) > 0;
+  if (!hasAnyData && !hasExtractions) {
     return <p className="text-sm text-muted-foreground">No IPR data available</p>;
   }
 
@@ -274,6 +293,7 @@ const IPRQuadrantDiagram: React.FC<IPRQuadrantDiagramProps> = ({ iprData, editab
           <div className="flex items-center gap-1"><div className="w-2.5 h-2.5 rounded-full bg-ipr-low" /><span>≤0.1</span></div>
           <div className="flex items-center gap-1"><div className="w-2.5 h-2.5 rounded-full bg-ipr-medium" /><span>≤0.3</span></div>
           <div className="flex items-center gap-1"><div className="w-2.5 h-2.5 rounded-full bg-ipr-high" /><span>&gt;0.3</span></div>
+          <div className="flex items-center gap-1"><span className="inline-flex items-center justify-center w-3 h-3 rounded-sm bg-foreground text-background text-[8px] font-bold">✕</span><span>missing/extracted</span></div>
           {editable && <span className="text-primary font-medium ml-2">Click contacts to select • Ctrl+click for multi • Shift+click for range</span>}
         </div>
       </div>
@@ -288,6 +308,7 @@ const IPRQuadrantDiagram: React.FC<IPRQuadrantDiagramProps> = ({ iprData, editab
         <div className="flex items-center gap-1"><div className="w-2.5 h-2.5 rounded-sm bg-ipr-low" /><span>≤0.1mm</span></div>
         <div className="flex items-center gap-1"><div className="w-2.5 h-2.5 rounded-sm bg-ipr-medium" /><span>≤0.3mm</span></div>
         <div className="flex items-center gap-1"><div className="w-2.5 h-2.5 rounded-sm bg-ipr-high" /><span>&gt;0.3mm</span></div>
+        <div className="flex items-center gap-1"><span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-sm bg-foreground text-background text-[9px] font-bold">✕</span><span>missing/extracted</span></div>
         <span className="text-muted-foreground/60">0.1→ = one surface</span>
         {editable && <span className="text-primary font-medium ml-2">Click contacts to select • Ctrl+click for multi • Shift+click for range</span>}
       </div>
