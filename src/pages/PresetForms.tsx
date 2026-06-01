@@ -634,6 +634,32 @@ export default function PresetForms() {
     <div className="min-h-screen bg-background">
       <Header title="Preset Forms" />
       <main className="container mx-auto px-4 py-6 max-w-5xl">
+        {(() => {
+          const conflicts = detectPresetConflicts(presets as any);
+          if (conflicts.length === 0) return null;
+          return (
+            <Card className="mb-4 border-amber-300 bg-amber-50/60 dark:bg-amber-950/20 dark:border-amber-800">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2">⚠️ Catalogue conflicts ({conflicts.length})</CardTitle>
+                <p className="text-xs text-muted-foreground">These names appear in more than one of Services / Fees / Items / Work Orders. Review to avoid double-billing or duplicated form selections. Clinic Procedures (CDT) are excluded.</p>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                {conflicts.map(g => (
+                  <div key={g.key} className="text-xs border border-amber-200 dark:border-amber-800/50 rounded-md p-2 bg-background/60">
+                    <div className="font-medium mb-1">{g.display}</div>
+                    <div className="flex flex-wrap gap-1">
+                      {g.items.map(i => (
+                        <Badge key={i.id} variant="outline" className="text-[10px] font-normal">
+                          {i.category}{typeof i.fee_usd === 'number' && i.fee_usd > 0 ? ` · $${i.fee_usd}` : ''}{i.unit_price ? ` · $${i.unit_price}` : ''}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          );
+        })()}
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="flex flex-wrap h-auto gap-1 mb-6">
             <TabsTrigger value="request_type" className="text-xs">Services</TabsTrigger>
