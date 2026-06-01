@@ -64,16 +64,6 @@ export default {
           medium: "hsl(var(--ipr-medium))",
           high: "hsl(var(--ipr-high))",
         },
-        tooth: {
-          missing: "hsl(var(--tooth-missing))",
-          "missing-foreground": "hsl(var(--tooth-missing-foreground))",
-          attachment: "hsl(var(--tooth-attachment))",
-          "attachment-foreground": "hsl(var(--tooth-attachment-foreground))",
-          button: "hsl(var(--tooth-button))",
-          "button-foreground": "hsl(var(--tooth-button-foreground))",
-          complex: "hsl(var(--tooth-complex))",
-          "complex-foreground": "hsl(var(--tooth-complex-foreground))",
-        },
         sidebar: {
           DEFAULT: "hsl(var(--sidebar-background))",
           foreground: "hsl(var(--sidebar-foreground))",
