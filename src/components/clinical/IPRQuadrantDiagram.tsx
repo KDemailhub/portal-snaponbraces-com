@@ -117,7 +117,10 @@ const ArchTable: React.FC<{
   arch: 'maxilla' | 'mandible'; teeth: string[]; iprData: IPRData; label: string; reverseStages?: boolean;
   editable?: boolean; selectedContacts?: Set<string>; onContactToggle?: (key: string, e: React.MouseEvent) => void;
   extractedSet?: Set<string>;
-}> = ({ arch, teeth, iprData, label, reverseStages, editable, selectedContacts, onContactToggle, extractedSet }) => {
+  marksForArch?: Record<string, ToothMark>;
+  activeMarkType?: ToothMark | null;
+  onToothMarkChange?: (arch: 'maxilla' | 'mandible', fdi: string, next: ToothMark | null) => void;
+}> = ({ arch, teeth, iprData, label, reverseStages, editable, selectedContacts, onContactToggle, extractedSet, marksForArch, activeMarkType, onToothMarkChange }) => {
   const steps = iprData[arch]?.steps || [];
 
   const contacts = useMemo(() => {
@@ -142,9 +145,22 @@ const ArchTable: React.FC<{
     return result;
   }, [steps, contacts, iprData, arch, teeth, reverseStages]);
 
-  if (rows.length === 0) return null;
+  const hasMarks = !!(marksForArch && Object.keys(marksForArch).length > 0);
+  // Always render at least the header row so the user can mark teeth even if the arch has no IPR.
+  // (Previously this returned null when rows.length === 0, hiding the arch entirely.)
 
   const midlineContactIdx = 7;
+
+  const handleToothClick = (t: string) => {
+    if (!editable || !onToothMarkChange) return;
+    const current = marksForArch?.[t];
+    if (!activeMarkType) {
+      // No pen selected — clicking a marked tooth clears its mark.
+      if (current) onToothMarkChange(arch, t, null);
+      return;
+    }
+    onToothMarkChange(arch, t, current === activeMarkType ? null : activeMarkType);
+  };
 
   return (
     <div className="space-y-1">
@@ -156,13 +172,26 @@ const ArchTable: React.FC<{
               <th className="sticky left-0 bg-card z-10 w-[60px] print:static" />
               {teeth.map((t, i) => (
                 <React.Fragment key={t}>
-                  <th className={`text-center px-0 font-semibold ${extractedSet?.has(t) ? 'text-destructive line-through decoration-destructive/60' : 'text-foreground'} ${i === 8 ? 'border-l-2 border-primary/30' : ''}`} title={extractedSet?.has(t) ? `Tooth ${t} — extracted` : undefined}>{t}</th>
+                  <th className={`text-center px-0 font-semibold ${i === 8 ? 'border-l-2 border-primary/30' : ''}`}>
+                    <span
+                      className={`inline-flex items-center justify-center min-w-[20px] h-[18px] rounded-sm px-1 transition-colors ${marksForArch?.[t] ? TOOTH_MARK_BG[marksForArch[t]] : (extractedSet?.has(t) ? 'text-destructive line-through decoration-destructive/60' : 'text-foreground')} ${editable && onToothMarkChange ? 'cursor-pointer hover:ring-1 hover:ring-primary/40' : ''}`}
+                      title={marksForArch?.[t] ? `Tooth ${t} — ${TOOTH_MARK_LABEL[marksForArch[t]]}` : (extractedSet?.has(t) ? `Tooth ${t} — extracted` : `Tooth ${t}`)}
+                      onClick={editable && onToothMarkChange ? () => handleToothClick(t) : undefined}
+                    >{t}</span>
+                  </th>
                   {i < teeth.length - 1 && <th className={`${i === midlineContactIdx ? 'border-l-2 border-r-2 border-primary/20' : ''}`} />}
                 </React.Fragment>
               ))}
             </tr>
           </thead>
           <tbody>
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={teeth.length * 2} className="text-center text-[10px] text-muted-foreground/60 py-1.5">
+                  No IPR for this arch{editable ? ' — tooth numbers above can still be marked' : ''}
+                </td>
+              </tr>
+            )}
             {rows.map((row, rowIdx) => (
               <tr key={rowIdx} className="border-t border-border/20 hover:bg-muted/20 transition-colors">
                 <td className="sticky left-0 bg-card z-10 py-0.5 px-1.5 text-muted-foreground font-medium whitespace-nowrap text-[9px]">{row.label}</td>
