@@ -327,14 +327,6 @@ const ArchMobile: React.FC<{
   );
 };
 
-const IPRQuadrantDiagram: React.FC<IPRQuadrantDiagramProps> = ({ iprData, editable, selectedContacts, onContactToggle, extractions }) => {
-  const isMobile = useIsMobile();
-  const upperExtracted = useMemo(() => new Set<string>(extractions?.maxilla ?? []), [extractions]);
-  const lowerExtracted = useMemo(() => new Set<string>(extractions?.mandible ?? []), [extractions]);
-  return null as any;
-};
-
-// Re-declare the component with annotations support (cleaner than weaving through earlier).
 const IPRQuadrantDiagramImpl: React.FC<IPRQuadrantDiagramProps> = ({
   iprData, editable, selectedContacts, onContactToggle, extractions, toothAnnotations, onToothAnnotate,
 }) => {
