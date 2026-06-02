@@ -213,6 +213,7 @@ const ToothHeaderCell: React.FC<{
   editable?: boolean;
   onAnnotate?: (arch: 'maxilla' | 'mandible', tooth: string, type: ToothAnnotationType | null) => void;
 }> = ({ arch, tooth, isExtractedCsv, annotation, editable, onAnnotate }) => {
+  const isMobile = useIsMobile();
   const meta = annotation ? TOOTH_ANNOTATION_META[annotation] : null;
   const baseTextClass = isExtractedCsv && !annotation
     ? 'text-destructive line-through decoration-destructive/60'
@@ -221,7 +222,7 @@ const ToothHeaderCell: React.FC<{
 
   const inner = (
     <span
-      className={`inline-flex items-center justify-center min-w-[20px] h-[16px] px-1 rounded-sm transition-colors ${baseTextClass} ${cellOverlay} ${editable ? 'cursor-pointer hover:ring-1 hover:ring-primary/40' : ''}`}
+      className={`inline-flex items-center justify-center min-w-[32px] min-h-[32px] sm:min-w-[20px] sm:min-h-[16px] px-1 rounded-sm transition-colors touch-manipulation ${baseTextClass} ${cellOverlay} ${editable ? 'cursor-pointer hover:ring-1 hover:ring-primary/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary' : ''}`}
       title={meta ? `${tooth} — ${meta.label}` : (isExtractedCsv ? `Tooth ${tooth} — extracted` : tooth)}
     >
       {tooth}
@@ -233,7 +234,12 @@ const ToothHeaderCell: React.FC<{
   return (
     <Popover>
       <PopoverTrigger asChild>{inner}</PopoverTrigger>
-      <PopoverContent className="w-44 p-1.5" align="center">
+      <PopoverContent
+        className="w-56 max-w-[calc(100vw-2rem)] p-1.5"
+        align="center"
+        side="bottom"
+        collisionPadding={8}
+      >
         <div className="text-[10px] text-muted-foreground px-1 pb-1 font-medium">Tooth {tooth}</div>
         <div className="flex flex-col gap-0.5">
           {(Object.keys(TOOTH_ANNOTATION_META) as ToothAnnotationType[]).map(key => {
@@ -243,7 +249,7 @@ const ToothHeaderCell: React.FC<{
               <button
                 key={key}
                 onClick={() => onAnnotate(arch, tooth, active ? null : key)}
-                className={`flex items-center gap-2 px-2 py-1 rounded text-[11px] text-left hover:bg-accent ${active ? 'bg-accent' : ''}`}
+                className={`flex items-center gap-2 px-2 rounded text-left hover:bg-accent touch-manipulation ${isMobile ? 'py-2.5 text-[13px]' : 'py-1 text-[11px]'} ${active ? 'bg-accent' : ''}`}
               >
                 <span className={`w-3 h-3 rounded-sm ${m.swatch}`} />
                 <span className="flex-1">{m.label}</span>
@@ -254,7 +260,7 @@ const ToothHeaderCell: React.FC<{
           {annotation && (
             <button
               onClick={() => onAnnotate(arch, tooth, null)}
-              className="px-2 py-1 mt-1 border-t text-[10px] text-muted-foreground hover:text-destructive text-left"
+              className={`px-2 mt-1 border-t text-muted-foreground hover:text-destructive text-left touch-manipulation ${isMobile ? 'py-2 text-[12px]' : 'py-1 text-[10px]'}`}
             >
               Clear annotation
             </button>
