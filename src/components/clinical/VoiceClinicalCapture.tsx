@@ -1,7 +1,13 @@
 import { useState, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Mic, Square, Loader2, Sparkles, CheckCircle2 } from 'lucide-react';
+import { Mic, Square, Loader2, Sparkles, CheckCircle2, Save, Trash2 } from 'lucide-react';
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
+} from '@/components/ui/dialog';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
@@ -37,9 +43,18 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
   const [seconds, setSeconds] = useState(0);
   const [lastSummary, setLastSummary] = useState<string | null>(null);
   const [lastTranscript, setLastTranscript] = useState<string | null>(null);
-  const [showTranscript, setShowTranscript] = useState(false);
   const [proposal, setProposal] = useState<ClinicalProposal | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+
+  // Voice-note review dialog (transcript-first, AI optional, audio optional)
+  const [noteDialogOpen, setNoteDialogOpen] = useState(false);
+  const [transcriptDraft, setTranscriptDraft] = useState('');
+  const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [saveAudio, setSaveAudio] = useState<'save' | 'discard'>('discard');
+  const [savingNote, setSavingNote] = useState(false);
+  const [aiAnalyzing, setAiAnalyzing] = useState(false);
+
   const recorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const stream = useRef<MediaStream | null>(null);
@@ -76,6 +91,10 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
     setProcessing(true);
     try {
       const blob = new Blob(chunks.current, { type: 'audio/webm' });
+      setAudioBlob(blob);
+      const localUrl = URL.createObjectURL(blob);
+      setAudioUrl((prev) => { if (prev) URL.revokeObjectURL(prev); return localUrl; });
+
       const buffer = await blob.arrayBuffer();
       const bytes = new Uint8Array(buffer);
       let binary = '';
@@ -84,15 +103,99 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
       }
       const base64 = btoa(binary);
 
-      // 1) transcribe
+      // Transcribe only — no AI extraction unless the user clicks "AI Analyze".
       const { data: tData, error: tErr } = await supabase.functions.invoke('transcribe-audio', {
         body: { audio_base64: base64, mime_type: 'audio/webm' },
       });
       if (tErr) throw tErr;
       const transcript = tData?.transcription || '';
       if (!transcript) { toast.error('No speech detected'); return; }
+      setLastTranscript(transcript);
+      setTranscriptDraft(transcript);
+      setSaveAudio('discard');
+      setNoteDialogOpen(true);
+    } catch (e: any) {
+      console.error(e);
+      toast.error(e?.message || 'Failed to process voice note');
+    } finally {
+      setProcessing(false);
+    }
+  };
 
-      // 2) load presets + recent ledger context + EXISTING procedures (for execution matching)
+  /** Upload current audio blob to case-files and insert an `assets` row. Returns the new asset id + storage path. */
+  const uploadAudioAsset = async (noteIdForName: string): Promise<{ assetId: string; path: string } | null> => {
+    if (!audioBlob || !user) return null;
+    const ts = new Date();
+    const stamp = `${ts.getFullYear()}${String(ts.getMonth() + 1).padStart(2, '0')}${String(ts.getDate()).padStart(2, '0')}-${String(ts.getHours()).padStart(2, '0')}${String(ts.getMinutes()).padStart(2, '0')}${String(ts.getSeconds()).padStart(2, '0')}`;
+    const path = `audio/${patientId}/${stamp}-${noteIdForName.slice(0, 8)}.webm`;
+    const { error: upErr } = await supabase.storage.from('case-files').upload(path, audioBlob, {
+      contentType: 'audio/webm',
+      upsert: false,
+    });
+    if (upErr) { toast.error(`Audio upload failed: ${upErr.message}`); return null; }
+    const { data: asset, error: aErr } = await supabase.from('assets').insert({
+      case_id: patientId,
+      file_url: path,
+      file_type: 'audio/webm',
+      file_size: audioBlob.size,
+      category: 'Audio',
+      original_name: `voice-${stamp}.webm`,
+      tags: ['clinical-voice', 'reconciliation'],
+      uploaded_by: user.id,
+      related_id: noteIdForName,
+    } as never).select('id').single();
+    if (aErr || !asset) {
+      toast.error(`Audio asset record failed: ${aErr?.message || 'unknown'}`);
+      return null;
+    }
+    return { assetId: (asset as any).id, path };
+  };
+
+  const saveNote = async () => {
+    if (!user) return;
+    const body = transcriptDraft.trim();
+    if (!body) { toast.error('Transcript is empty'); return; }
+    setSavingNote(true);
+    try {
+      const providerId = effectiveUserId || user.id;
+      // 1) Create the ledger entry first so we have an id for the asset's related_id.
+      const { data: note, error: nErr } = await supabase.from('patient_notes').insert({
+        patient_id: patientId,
+        author_id: providerId,
+        source: 'voice',
+        body,
+        tags: {},
+      } as never).select('id').single();
+      if (nErr || !note) throw new Error(nErr?.message || 'Note insert failed');
+      const noteId = (note as any).id as string;
+
+      // 2) Optionally persist audio + back-link it into the note's tags.
+      if (saveAudio === 'save' && audioBlob) {
+        const up = await uploadAudioAsset(noteId);
+        if (up) {
+          await supabase.from('patient_notes').update({
+            tags: { audio_asset_id: up.assetId, audio_path: up.path },
+          } as never).eq('id', noteId);
+        }
+      }
+
+      toast.success(saveAudio === 'save' ? 'Voice note + audio saved' : 'Voice note saved');
+      setLastSummary(body.length > 80 ? body.slice(0, 80) + '…' : body);
+      setNoteDialogOpen(false);
+      onApplied?.();
+    } catch (e: any) {
+      toast.error(e?.message || 'Save failed');
+    } finally {
+      setSavingNote(false);
+    }
+  };
+
+  const runAiAnalyze = async () => {
+    if (!user) return;
+    const transcript = transcriptDraft.trim();
+    if (!transcript) { toast.error('Transcript is empty'); return; }
+    setAiAnalyzing(true);
+    try {
       const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
       const [{ data: presets }, { data: recentNotes }, { data: existingProcs }] = await Promise.all([
         supabase.from('presets').select('name').eq('type', 'fee').limit(50),
@@ -116,7 +219,6 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
         teeth: p.tooth_numbers || [],
       }));
 
-      // 3) one extractor call returns BOTH clinical proposal AND execution updates
       const { data: eData, error: eErr } = await supabase.functions.invoke('extract-clinical-from-voice', {
         body: {
           transcript,
@@ -131,7 +233,6 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
         execution?: { updates?: { match: string; status: 'in_progress' | 'completed'; completed_teeth?: string[]; materials_used?: string[]; notes?: string }[] };
       };
 
-      // 4) match execution updates back to actual procedure_records ids
       const execUpdates: ExecutionUpdate[] = [];
       const rawUpdates = extracted.execution?.updates || [];
       for (const u of rawUpdates) {
@@ -157,15 +258,14 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
         execution_updates: execUpdates.length ? execUpdates : undefined,
       };
       setProposal(proposalShape);
-      setLastSummary(extracted.summary || 'Voice captured — review below');
-      setLastTranscript(transcript);
+      setNoteDialogOpen(false);
       setDialogOpen(true);
       onExtracted?.({ ...extracted, execution_updates: execUpdates }, [], transcript);
     } catch (e: any) {
       console.error(e);
-      toast.error(e?.message || 'Failed to process voice note');
+      toast.error(e?.message || 'AI analysis failed');
     } finally {
-      setProcessing(false);
+      setAiAnalyzing(false);
     }
   };
 
@@ -173,6 +273,7 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
   const ss = String(seconds % 60).padStart(2, '0');
 
   return (
+    <>
     <Card className="p-2.5 bg-gradient-to-br from-primary/5 to-accent/5 border-primary/20">
       <div className="flex items-center gap-2.5">
         <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
@@ -188,12 +289,12 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-xs font-medium">
-            {processing ? 'Transcribing & extracting…' : recording ? `Recording  ${mm}:${ss}` : 'Voice-to-clinical'}
+            {processing ? 'Transcribing…' : recording ? `Recording  ${mm}:${ss}` : 'Voice note (optional)'}
           </p>
           <p className="text-[10px] text-muted-foreground truncate">
             {recording
-              ? 'Speak: findings, plan, or "16 composite done", "28 extracted"'
-              : lastSummary || 'One recorder for findings · plan · execution. AI proposes, you approve.'}
+              ? 'Speak freely — transcript goes to the reconciliation ledger.'
+              : lastSummary || 'Record → edit transcript → save to ledger. AI analysis is opt-in.'}
           </p>
         </div>
         {!recording ? (
@@ -206,14 +307,14 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
           </Button>
         )}
       </div>
-      {lastTranscript && (
+      {lastTranscript && !noteDialogOpen && (
         <div className="mt-2 border-t border-border/50 pt-1.5 flex items-center justify-between gap-2">
           <button
             type="button"
             className="text-[10px] text-muted-foreground hover:text-foreground underline-offset-2 hover:underline"
-            onClick={() => setShowTranscript((v) => !v)}
+            onClick={() => { setTranscriptDraft(lastTranscript); setNoteDialogOpen(true); }}
           >
-            {showTranscript ? 'Hide transcript' : 'Show verbatim transcript'}
+            Re-open last transcript
           </button>
           {proposal && (
             <button
@@ -226,11 +327,67 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
           )}
         </div>
       )}
-      {showTranscript && lastTranscript && (
-        <p className="mt-1 max-h-32 overflow-y-auto whitespace-pre-wrap text-[11px] leading-snug text-muted-foreground bg-background/60 rounded p-2 border border-border/40">
-          {lastTranscript}
-        </p>
-      )}
+    </Card>
+
+    {/* Voice-note review dialog — transcript first; AI + audio are opt-in */}
+    <Dialog open={noteDialogOpen} onOpenChange={(o) => !savingNote && !aiAnalyzing && setNoteDialogOpen(o)}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-base"><Mic className="h-4 w-4 text-primary" /> Review voice note</DialogTitle>
+          <DialogDescription className="text-xs">
+            Edit the transcript, decide whether to keep the audio, then save to the reconciliation ledger.
+            AI analysis is optional — it only runs when you click <span className="font-medium">AI Analyze</span>.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <Label className="text-[11px]">Transcript</Label>
+            <Textarea
+              rows={6}
+              value={transcriptDraft}
+              onChange={(e) => setTranscriptDraft(e.target.value)}
+              className="text-xs"
+              placeholder="Edit transcript before saving…"
+            />
+          </div>
+
+          {audioUrl && (
+            <div className="space-y-1">
+              <Label className="text-[11px]">Audio</Label>
+              <audio src={audioUrl} controls className="w-full h-9" />
+              <RadioGroup
+                value={saveAudio}
+                onValueChange={(v) => setSaveAudio(v as 'save' | 'discard')}
+                className="flex gap-3 pt-1"
+              >
+                <label className="flex items-center gap-1.5 text-[11px] cursor-pointer">
+                  <RadioGroupItem value="discard" id="audio-discard" /> Discard audio
+                </label>
+                <label className="flex items-center gap-1.5 text-[11px] cursor-pointer">
+                  <RadioGroupItem value="save" id="audio-save" /> Save audio to assets &amp; ledger
+                </label>
+              </RadioGroup>
+            </div>
+          )}
+        </div>
+
+        <DialogFooter className="flex-col sm:flex-row gap-2 sm:gap-2">
+          <Button variant="ghost" size="sm" onClick={() => setNoteDialogOpen(false)} disabled={savingNote || aiAnalyzing} className="gap-1">
+            <Trash2 className="h-3.5 w-3.5" /> Discard note
+          </Button>
+          <Button variant="secondary" size="sm" onClick={runAiAnalyze} disabled={savingNote || aiAnalyzing || !transcriptDraft.trim()} className="gap-1">
+            {aiAnalyzing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+            {aiAnalyzing ? 'Analyzing…' : 'AI Analyze (opt-in)'}
+          </Button>
+          <Button size="sm" onClick={saveNote} disabled={savingNote || aiAnalyzing || !transcriptDraft.trim()} className="gap-1">
+            {savingNote ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+            Save note
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
       {proposal && (
         <ClinicalProposalDialog
           open={dialogOpen}
@@ -242,7 +399,7 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
           onApplied={() => onApplied?.()}
         />
       )}
-    </Card>
+    </>
   );
 }
 
