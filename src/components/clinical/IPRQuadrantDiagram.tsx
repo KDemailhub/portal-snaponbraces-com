@@ -276,7 +276,9 @@ const ArchMobile: React.FC<{
   arch: 'maxilla' | 'mandible'; teeth: string[]; iprData: IPRData; label: string;
   editable?: boolean; selectedContacts?: Set<string>; onContactToggle?: (key: string, e: React.MouseEvent) => void;
   extractedSet?: Set<string>;
-}> = ({ arch, teeth, iprData, label, editable, selectedContacts, onContactToggle, extractedSet }) => {
+  toothAnnotations?: ToothAnnotations;
+  onToothAnnotate?: (arch: 'maxilla' | 'mandible', tooth: string, type: ToothAnnotationType | null) => void;
+}> = ({ arch, teeth, iprData, label, editable, selectedContacts, onContactToggle, extractedSet, toothAnnotations, onToothAnnotate }) => {
   const steps = iprData[arch]?.steps || [];
 
   const contacts = useMemo(() => {
@@ -302,11 +304,29 @@ const ArchMobile: React.FC<{
     return result;
   }, [steps, contacts, iprData, arch, teeth]);
 
-  if (rows.length === 0) return null;
-
   return (
     <div className="space-y-2">
       <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{label}</div>
+      {/* Tooth-number strip — always shown so annotations (extraction / button / etc.) stay reachable on mobile, even when an arch has no IPR. */}
+      <div className="rounded-lg border border-border/50 bg-card/40 px-2 py-1.5">
+        <div className="grid grid-cols-8 gap-1">
+          {teeth.map(t => (
+            <div key={t} className="flex items-center justify-center">
+              <ToothHeaderCell
+                arch={arch}
+                tooth={t}
+                isExtractedCsv={!!extractedSet?.has(t)}
+                annotation={toothAnnotations?.[`${arch}:${t}`]}
+                editable={editable}
+                onAnnotate={onToothAnnotate}
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+      {rows.length === 0 && (
+        <div className="text-[11px] text-muted-foreground/70 italic px-2">no IPR for this arch</div>
+      )}
       {rows.map((row, rowIdx) => (
         <div key={rowIdx} className="rounded-lg border border-border/50 overflow-hidden">
           <div className="bg-muted/30 px-3 py-1.5 text-[11px] font-medium text-muted-foreground">{row.label}</div>
