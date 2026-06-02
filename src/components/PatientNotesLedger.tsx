@@ -348,3 +348,18 @@ export default function PatientNotesLedger({ patientId, embedded = false }: Prop
     </div>
   );
 }
+
+/** Inline audio player for ledger rows that have an attached audio asset. */
+function LedgerAudioPlayer({ path }: { path: string | null }) {
+  const url = useAssetUrl(path || undefined);
+  if (!path) return null;
+  if (!url) {
+    return <p className="text-[10px] text-muted-foreground italic">Loading audio…</p>;
+  }
+  return (
+    <div className="flex items-center gap-2 pt-0.5">
+      <Mic className="w-3 h-3 text-rose-500 shrink-0" />
+      <audio src={url} controls className="h-7 max-w-full" />
+    </div>
+  );
+}
