@@ -17,6 +17,11 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/co
 import { BottomDockPanel } from '@/components/ui/bottom-dock-panel';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useRegisterFab } from '@/hooks/useFabRegistry';
+import ClinicalToothChart, { type ClinicalChartTab } from './ClinicalToothChart';
+import { useAuth } from '@/hooks/useAuth';
+import { useEffectiveUser } from '@/hooks/useEffectiveUser';
+import { useInvalidateClinical } from '@/hooks/useClinicalData';
+import { toast } from 'sonner';
 
 const UPPER_TEETH = ['18','17','16','15','14','13','12','11','21','22','23','24','25','26','27','28'];
 const LOWER_TEETH = ['48','47','46','45','44','43','42','41','31','32','33','34','35','36','37','38'];
@@ -38,6 +43,9 @@ interface ClinicalWorkflowPanelProps {
 
 export default function ClinicalWorkflowPanel({ patientId, patientName, doctorName, patientAge }: ClinicalWorkflowPanelProps) {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const { effectiveUserId } = useEffectiveUser();
+  const invalidateClinical = useInvalidateClinical();
   const [findings, setFindings] = useState<Finding[]>([]);
   const [selectedFindingIds, setSelectedFindingIds] = useState<string[]>([]);
   const [autoShowPlanForm, setAutoShowPlanForm] = useState(false);
@@ -59,7 +67,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
   const loadCounts = useCallback(async () => {
     const reqId = ++patientReqRef.current;
     const [procRes, consentRes, notesRes] = await Promise.all([
-      supabase.from('procedure_records').select('tooth_numbers, status, procedure_name, procedure_code')
+      supabase.from('procedure_records').select('id, tooth_numbers, status, procedure_name, procedure_code')
         .eq('patient_id', patientId).eq('is_deleted', false),
       supabase.from('patient_consents').select('status')
         .eq('patient_id', patientId).eq('is_deleted', false),
@@ -81,7 +89,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
   // Granular reload helpers — called from child events without re-fetching everything.
   const loadProcedures = useCallback(() => {
     const reqId = ++patientReqRef.current;
-    supabase.from('procedure_records').select('tooth_numbers, status, procedure_name, procedure_code')
+    supabase.from('procedure_records').select('id, tooth_numbers, status, procedure_name, procedure_code')
       .eq('patient_id', patientId).eq('is_deleted', false)
       .then(({ data }) => {
         if (reqId !== patientReqRef.current) return;
@@ -482,7 +490,62 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
                   <PanelRightOpen className="w-3 h-3" /> Open workflow
                 </Button>
               </div>
-              <DentalChart />
+              <ClinicalToothChart
+                findings={findings as any}
+                procedures={procedures}
+                selectedTeeth={selectedTeeth}
+                onSelectedTeethChange={setSelectedTeeth}
+                activeTab={(activeTab as ClinicalChartTab) || 'findings'}
+                showDeciduous={showDeciduous}
+                onShowDeciduousChange={setShowDeciduous}
+                onOpenFullForm={(tab, teeth) => {
+                  setSelectedTeeth(teeth);
+                  setActiveTab(tab);
+                  setWorkflowOpen(true);
+                }}
+                onQuickAction={async (tab, payload) => {
+                  if (!user) { toast.error('Sign in to make changes'); return; }
+                  const providerId = effectiveUserId || user.id;
+                  if (payload.kind === 'add_finding') {
+                    const { error } = await supabase.from('clinical_findings').insert({
+                      patient_id: patientId,
+                      provider_id: providerId,
+                      tooth_numbers: payload.teeth,
+                      finding_description: payload.description,
+                      icd10_codes: [{ code: payload.code, description: payload.description }],
+                      severity: payload.severity,
+                      status: 'active',
+                      created_by: providerId,
+                    });
+                    if (error) { toast.error('Failed to add finding'); return; }
+                    toast.success(`Finding added (${payload.teeth.length} tooth)`);
+                    invalidateClinical(patientId);
+                    setFindingsReloadSignal((k) => k + 1);
+                  } else if (payload.kind === 'add_procedure') {
+                    const { error } = await supabase.from('procedure_records').insert({
+                      patient_id: patientId,
+                      procedure_name: payload.name,
+                      procedure_code: payload.code,
+                      tooth_numbers: payload.teeth,
+                      status: 'planned',
+                      notes: 'Added from tooth chart',
+                    } as any);
+                    if (error) { toast.error('Failed to add procedure'); return; }
+                    toast.success(`Procedure planned (${payload.teeth.length} tooth)`);
+                    loadProcedures();
+                  } else if (payload.kind === 'advance_procedure') {
+                    const patch: any = { status: payload.nextStatus };
+                    if (payload.nextStatus === 'completed') {
+                      patch.completed_at = new Date().toISOString();
+                      patch.completed_by = providerId;
+                    }
+                    const { error } = await supabase.from('procedure_records').update(patch).eq('id', payload.procedureId);
+                    if (error) { toast.error('Failed to update procedure'); return; }
+                    toast.success(payload.nextStatus === 'completed' ? 'Procedure completed' : 'Procedure started');
+                    loadProcedures();
+                  }
+                }}
+              />
             </div>
 
             {/* Reconciliation Ledger.

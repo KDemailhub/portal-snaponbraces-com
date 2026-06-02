@@ -1,104 +1,130 @@
 
-# Production-Readiness & Cost-Optimization Plan
+## Goal
 
-Goal: keep the app fast, stable, and cheap on Lovable Cloud (Supabase + edge functions + Lovable AI) without changing product behavior. Work is grouped by what actually drives your bill: **AI tokens, edge invocations, DB egress/CPU, realtime, storage**.
+1. Preserve the IPR "click tooth-number → popover menu" interaction and make it work cleanly on mobile.
+2. Bring the same pattern to the **Clinical Workflow** chart so a clinician sees the current state of every tooth (findings + planned + executed treatments) at a glance, and clicks any tooth to capture more — with the popover content adapting to the active tab (Findings / Plan / Execution).
+3. Wire the colour scheme to **user-extensible presets** so any clinician-added finding code or chargeable service appears in the popover with its own colour.
+4. Make sure the chart stays in sync across every clinical surface and connected module.
 
----
+## Part 1 — Mobile-friendly tooth popover (preserve IPR behaviour)
 
-## 1. Lovable AI cost guardrails (biggest spend risk)
+Edit `src/components/clinical/IPRQuadrantDiagram.tsx` (`ToothHeaderCell` only — no API change):
 
-Today ~10 functions call `LOVABLE_API_KEY` (clinical parser, voice extract, KB ingest/query, classify-intent, auto-tag-image, pulse monitor, capture review, admin handbook, ai-clinical-notes).
+- Tap target ≥ 32×32, `touch-manipulation`, focus ring visible.
+- `PopoverContent` gets `side="bottom" align="center" collisionPadding={8}` and `w-56 max-w-[calc(100vw-2rem)]` so it never overflows on a 360px screen.
+- On mobile (via `useIsMobile`) rows render as 40-px full-width buttons with the colour swatch on the left; current selection shows a check on the right.
+- Same component, same callers (`PlanEditor`, `JourneyView`, `ReportView`, `PatientDetail`) — zero prop changes.
 
-- **Model tiering**: default everything to `google/gemini-2.5-flash-lite` (cheapest). Reserve `gemini-2.5-pro` / `gpt-5` only for the clinical PDF parser and KB ingest where quality matters. Add a single `pickModel(intent)` helper in `supabase/functions/_shared/`.
-- **Per-user + per-day token cap**: new `ai_usage` table (user_id, day, tokens, cost_cents). Every AI edge function increments it and refuses calls past a configurable daily cap (default 50k tokens/user/day, admin-overridable).
-- **Prompt hygiene**: cap input size (truncate transcripts/PDFs > 30k chars), strip base64 images before logging, drop few-shot examples that aren't moving accuracy.
-- **Response caching**: hash(prompt+model) → `ai_cache` table with 7-day TTL for deterministic calls (classify-intent, auto-tag-image, KB query for identical questions).
-- **Kill the pulse monitor cron** if it's running more than every 15 min; switch to on-demand or hourly.
+## Part 2 — Unified Clinical Tooth Chart
 
-Expected impact: 60–80% reduction in AI spend.
+New shared component `src/components/clinical/ClinicalToothChart.tsx`, built on the existing `PalmerToothPicker` so geometry, arch curves, deciduous toggle, Shift-range, and Full-Upper / Full-Lower buttons are reused, not reinvented.
 
----
+### Always-on overlay (the "current situation" legend)
 
-## 2. Edge-function invocation reduction
+Each tooth is rendered as layered visual derived from data already loaded in `ClinicalWorkflowPanel` (`findings`, `procedures`) plus the preset catalogue — no new tables.
 
-- **Audit cron jobs**: list all `pg_cron` schedules, kill anything sub-minute, batch hourly jobs.
-- **Debounce client triggers**: `event-dispatcher`, `agent-pulse-monitor`, `ai-capture-review` should never fire on every keystroke. Add 2s client-side debounce + server-side idempotency key dedup (5-min window).
-- **Consolidate health-check**: one `/health` ping per minute max, not per page load.
-- **Realtime channels**: `useRealtimePatient` subscribes to 10 tables per patient. Consolidate by switching low-frequency tables (clinical_findings, clinical_notes, procedure_records) to react-query polling on focus only, keep realtime for chat/appointments/jobs/invoices.
+```text
+ ┌──────────┐   border  = severity of worst active finding
+ │ 16       │   fill    = colour of dominant procedure / finding preset
+ │ ● ◐ ▲    │   glyphs  = per-category markers (ortho annotations, etc.)
+ └──────────┘
+```
 
-Expected impact: 40–60% reduction in function invocations.
+| Layer | Encoding | Meaning |
+|---|---|---|
+| Border colour | semantic red / amber / slate | Finding severity (severe / moderate / mild) |
+| Fill — solid | preset colour | Procedure **completed** |
+| Fill — dotted (stroke-dasharray) | preset colour | Procedure **planned / in-progress** |
+| Diagonal hatch overlay | warning | Reconciliation conflict (finding ↔ plan ↔ execution disagree) |
+| Glyph ● black | dot | Missing / extraction |
+| Glyph ◐ magenta | half-circle | Complex movement (ortho) |
+| Glyph ▲ grey | triangle | Attachment / button (ortho) |
 
----
+Conflict hatch reuses the existing `src/lib/conflict-resolver.ts` output.
 
-## 3. Database CPU & egress
+### Click behaviour (tab-aware)
 
-- **Enforce `capped()` everywhere**: `src/lib/query-cap.ts` already exists. Add ESLint rule + a CI script (`scripts/lint-uncapped-queries.mjs`) that fails build on `.from(...).select(...)` without `.limit()` or `capped()`.
-- **Add missing indexes** (verified via `supabase--linter`): patient_id FKs on `phases`, `clinical_findings`, `procedure_records`, `invoices`, `production_jobs`, `appointments`, `tasks`, `shipments`, `patient_notes`. Composite `(patient_id, created_at desc)` for timeline queries.
-- **Materialized views** for heavy aggregates: dashboard counts, vendor performance, financial dashboard — refresh every 5 min via cron instead of recomputing per page load.
-- **Drop unused columns/tables** flagged in `docs/production-readiness-report.md`.
-- **RLS perf**: replace any `auth.uid()` in WHERE with `(select auth.uid())` — Postgres caches the subselect once per query.
-- **Connection pooling**: confirm pgbouncer transaction mode is on (default in Lovable Cloud). Verify via `supabase--db_health`.
+The chart accepts the current workflow tab (`findings | plan | execution`).
 
-Expected impact: lower DB compute tier viable longer; ~50% less egress.
+- **Tap a tooth body** → toggles it in the shared `selectedTeeth` set already wired in `ClinicalWorkflowPanel`.
+- **Tap the small number chip above the tooth** → opens a Radix `Popover` (same pattern as IPR), scoped to the active tab.
 
----
+Popover content per tab:
 
-## 4. Frontend perf (free wins, no infra cost)
+- **Findings tab** — searchable list of ICD-10 codes from `clinical_codes` (the existing `useClinicalCodes` hook), plus a "Common findings" pinned section. Each row carries the preset colour swatch. Picking one creates a new finding for the selected teeth with that severity, and the tooth immediately repaints. "Open full form" focuses `ClinicalFindingsPanel` with teeth pre-filled.
+- **Plan tab** — searchable list of `presets` where `type = 'service'` (already loaded for case requests) plus any procedure presets. Picking one adds a dotted-fill procedure record in `planned` state and links it to the current treatment plan option.
+- **Execution tab** — list of `planned`/`in_progress` procedures touching that tooth; tap to advance status (planned → in_progress → completed) and the fill flips from dotted to solid in place.
+- Always available: "Select arch", "Select quadrant (UR/UL/LR/LL)", "Annotate (missing / complex / button / attachment)", "Clear annotations".
 
-- **Route-level code splitting**: convert pages in `src/App.tsx` to `React.lazy()` — currently most pages bundled eagerly.
-- **React Query defaults**: `staleTime: 30s`, `gcTime: 5min`, `refetchOnWindowFocus: false` globally; opt-in per query that needs freshness.
-- **Image pipeline**: add `vite-imagetools`, serve AVIF/WebP, lazy-load below-fold images, set explicit width/height to fix CLS.
-- **Prefetch** (`src/lib/prefetch.ts`) already exists — wire to row hover on list pages.
-- **Bundle audit**: run `vite build --report`, remove dupes (likely lodash + date-fns full imports).
+Shift-click range and the existing tooltip-on-hover history (per-tooth findings + procedures + timestamps from `toothInfoMap`) stay exactly as today.
 
----
+### Arch / quadrant chips (especially helpful on mobile)
 
-## 5. Storage cost
+Row above the chart: `UR | UL | LR | LL | Upper | Lower | Full mouth | Clear`. Each writes to the same `selectedTeeth` state.
 
-- **Image compression at upload**: client-side resize > 2000px → 2000px, JPEG q80, before upload. Saves 70%+ on patient photos.
-- **Lifecycle rules**: auto-delete `temp/`, `voice-recordings/` after 30 days via daily cron.
-- **Signed-URL caching**: `useAssetUrl` should cache URLs for their full TTL, not refetch.
+### Sticky multi-select across tabs
 
----
+Selecting teeth in Findings and switching to Plan keeps the selection, so the same teeth can immediately receive a procedure assignment.
 
-## 6. Observability & alerting (so you catch a leak before the bill)
+## Part 3 — Colour mapping via presets (user-extensible)
 
-- **Daily cost digest email** to `inkd@kdx.8shield.net`: AI tokens used, top 5 functions by invocation, top 5 tables by row count growth, storage size delta. Built as a cron'd edge function using existing Resend setup.
-- **`ai_usage` dashboard page** in `/admin/health`: per-user/per-day token chart.
-- **Slow-query log review**: weekly check via `supabase--db_health`.
-- **Sentry or PostHog** for frontend errors (optional, free tier).
+The colour of each finding/service tile is **not hard-coded**. New small helper:
 
----
+`src/lib/clinical-color-map.ts`
 
-## 7. Production readiness checklist
+- Derives a stable colour per ICD-10 code and per service preset (`presets` row id).
+- If a preset row already has a `color` (or `meta_json.color`) the helper uses it verbatim; otherwise it hashes the code/id to a curated HSL palette so new entries are immediately distinguishable.
+- Surfaced via a `useClinicalColorMap()` hook so the chart, the popover swatches, the per-tooth tooltip, and the legend strip all share one source of truth.
+- A tiny "Edit colour" affordance in the popover (admin/clinic-owner only, gated by existing permissions) writes `meta_json.color` back to the preset so the choice persists for the whole clinic.
 
-- Verify all RLS policies (`supabase--linter` + manual review of `user_roles`, `patients`, `invoices`).
-- Confirm `verify_jwt` settings on every edge function (public ones: booking, share-link, unsubscribe; rest require auth).
-- Backups: Lovable Cloud auto-snapshots daily — confirm retention in Backend settings.
-- Custom domain `portal.snaponbraces.in` SSL cert auto-renews — verify.
-- Rate-limit helper (`_shared/rate-limit.ts`) is already wired — audit which sensitive functions use it (`create-user`, `manage-user`, `send-consent-otp`, all AI functions should).
-- Error boundaries on every top-level route.
-- `robots.txt` + sitemap if SEO matters for marketing pages.
+This means: any finding code or chargeable service the clinic adds via Preset Management automatically becomes a clickable, colour-coded option on the tooth — no developer change required.
 
----
+## Part 4 — Wiring across clinical & connected modules
 
-## Execution order (when you switch to build mode)
+`src/components/clinical/ClinicalWorkflowPanel.tsx`:
+- Replace the inline tooth grid with `<ClinicalToothChart … activeTab={activeTab} selectedTeeth={selectedTeeth} onSelectedTeethChange={setSelectedTeeth} />`.
+- Pass already-loaded `findings`, `procedures`, and the conflict set.
+- Existing per-tab panels (`ClinicalFindingsPanel`, `TreatmentPlanOptionsPanel`, `ProcedureExecutionInline`) keep their `externalSelectedTeeth` contract — no change needed for them.
 
-1. **Phase A — Cost guardrails (1 session)**: `ai_usage` table + cap, model-tiering helper, kill aggressive crons, add `ai_cache`.
-2. **Phase B — DB hardening (1 session)**: indexes migration, ESLint rule for uncapped queries, materialized views for dashboards.
-3. **Phase C — Frontend perf (1 session)**: route splitting, React Query defaults, image pipeline.
-4. **Phase D — Observability (1 session)**: daily cost digest email, admin AI usage dashboard.
-5. **Phase E — Polish**: storage compression, lifecycle rules, error boundaries, final linter pass.
+Other surfaces wired to the same `ClinicalToothChart` in **read-only** mode (so the visual language is identical everywhere a clinician looks at a project):
+- `src/pages/PatientDetail.tsx` — overview tab tooth strip.
+- `src/pages/JourneyView.tsx` — patient journey snapshot.
+- `src/pages/ReportView.tsx` — exported plan/journey reports.
+- `src/pages/PatientPortal.tsx` & `PatientPortalPublic.tsx` — show fill (planned/done) without popover.
+- `src/components/quick-capture/ClinicalProposalDialog.tsx` & `AICaptureReviewDialog.tsx` — picker uses the same chart so AI-suggested teeth show in the same colours as eventual saved entries.
+- `src/lib/case-pdf.ts` — render the chart into the PDF via the read-only mode.
 
-Each phase is independently shippable. After Phase A alone you should see a noticeable drop in Cloud usage.
+Connected modules (no logic change, only consistency):
+- Case-request items in `case-submission/CaseItemEditor.tsx` already use `ToothChartSelector`; the colour map for service presets becomes shared, so a tooth selected for a "Crown" item lights up the same colour in the clinical chart later.
+- Billing / invoice line items derived from procedure_records inherit the same colour for the per-line dot used in the print engine — purely a styling pass-through.
 
----
+Barrel: add `ClinicalToothChart` to `src/components/clinical/tooth/index.ts`.
 
-## Technical notes
+## What stays exactly the same
 
-- Lovable Cloud compute is sized in **Backend → Advanced settings**; don't upgrade until Phase A+B are done — most slowness is query/code, not compute.
-- `LOVABLE_API_KEY` is auto-managed; never expose to client.
-- Realtime quota: Lovable Cloud counts concurrent connections + messages — consolidating channels directly reduces this.
-- `supabase--cloud_status` and `supabase--db_health` are the diagnostic tools to run before/after each phase.
+- Orthodontic plan IPR diagram (combined CSV parser, per-tooth annotations, "no IPR" placeholder row, popover menu) — only the popover's responsive sizing changes.
+- Hover tooltips, reconciliation ledger drawer, per-tab forms, audit/history popovers.
+- All existing tooth annotations (Missing/Extraction, Complex Movement, Button, Attachment) with the same colours and the same `data_json.toothAnnotations` storage.
 
-Tell me which phase you want to start with (recommend **A**), or "all" to proceed sequentially.
+## Out of scope (call out)
+
+- New DB columns or migrations — none needed; `presets.meta_json` already exists for the optional colour override.
+- Drag-to-lasso selection on the SVG — quadrant chips + shift-range cover the common case; can be added later.
+- Per-user colour preferences (vs. per-clinic) — defer.
+
+## Files touched
+
+- `src/components/clinical/IPRQuadrantDiagram.tsx` — mobile-friendly popover only.
+- `src/components/clinical/ClinicalToothChart.tsx` — **new**, wraps `PalmerToothPicker`, adds the legend/popover layer.
+- `src/lib/clinical-color-map.ts` + `src/hooks/useClinicalColorMap.ts` — **new** shared colour source.
+- `src/components/clinical/ClinicalWorkflowPanel.tsx` — swap inline grid for `ClinicalToothChart`, pass `activeTab`.
+- `src/components/clinical/tooth/index.ts` — export new component.
+- Read-only consumers: `PatientDetail.tsx`, `JourneyView.tsx`, `ReportView.tsx`, `PatientPortal.tsx`, `PatientPortalPublic.tsx`, `quick-capture/ClinicalProposalDialog.tsx`, `quick-capture/AICaptureReviewDialog.tsx`, `lib/case-pdf.ts` — all swap to `ClinicalToothChart readOnly`.
+
+## Acceptance checks
+
+- IPR tooth-number popover opens and is fully usable at 360×800.
+- In Clinical Workflow, switching tabs changes the popover content but keeps the selected teeth.
+- Adding a new ICD-10 code or a new service preset immediately makes it pickable on the tooth, with its own colour.
+- Marking a procedure complete in Execution tab flips the tooth fill from dotted to solid without a reload.
+- Same patient viewed from PatientDetail, JourneyView, Report, and Portal shows identical tooth colours.

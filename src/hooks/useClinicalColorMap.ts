@@ -1,0 +1,37 @@
+/**
+ * useClinicalColorMap — single React Query hook that loads service / procedure
+ * presets and exposes a stable colour map for the Clinical Tooth Chart and
+ * its popovers. Cached for 5 minutes; one query no matter how many panels
+ * subscribe.
+ */
+import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { buildPresetColorMap, makeColorMap, type ClinicalColorMap } from '@/lib/clinical-color-map';
+
+export function useClinicalColorMap(): {
+  map: ClinicalColorMap;
+  presets: Array<{ id: string; name: string; code: string | null; type: string; category: string | null; fee_usd: number | null; unit_price: number | null; mappings: any }>;
+  isLoading: boolean;
+} {
+  const { data, isLoading } = useQuery({
+    queryKey: ['clinical', 'presets', 'service-and-procedure'],
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('presets')
+        .select('id, name, code, type, category, fee_usd, unit_price, mappings')
+        .in('type', ['service', 'procedure', 'fee'])
+        .eq('active', true)
+        .eq('is_deleted', false)
+        .order('name');
+      if (error) throw error;
+      return data || [];
+    },
+  });
+
+  const presets = data || [];
+  const map = useMemo(() => makeColorMap(buildPresetColorMap(presets)), [presets]);
+
+  return { map, presets, isLoading };
+}

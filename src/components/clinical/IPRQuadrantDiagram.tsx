@@ -213,6 +213,7 @@ const ToothHeaderCell: React.FC<{
   editable?: boolean;
   onAnnotate?: (arch: 'maxilla' | 'mandible', tooth: string, type: ToothAnnotationType | null) => void;
 }> = ({ arch, tooth, isExtractedCsv, annotation, editable, onAnnotate }) => {
+  const isMobile = useIsMobile();
   const meta = annotation ? TOOTH_ANNOTATION_META[annotation] : null;
   const baseTextClass = isExtractedCsv && !annotation
     ? 'text-destructive line-through decoration-destructive/60'
@@ -221,7 +222,7 @@ const ToothHeaderCell: React.FC<{
 
   const inner = (
     <span
-      className={`inline-flex items-center justify-center min-w-[20px] h-[16px] px-1 rounded-sm transition-colors ${baseTextClass} ${cellOverlay} ${editable ? 'cursor-pointer hover:ring-1 hover:ring-primary/40' : ''}`}
+      className={`inline-flex items-center justify-center min-w-[32px] min-h-[32px] sm:min-w-[20px] sm:min-h-[16px] px-1 rounded-sm transition-colors touch-manipulation ${baseTextClass} ${cellOverlay} ${editable ? 'cursor-pointer hover:ring-1 hover:ring-primary/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary' : ''}`}
       title={meta ? `${tooth} — ${meta.label}` : (isExtractedCsv ? `Tooth ${tooth} — extracted` : tooth)}
     >
       {tooth}
@@ -233,7 +234,12 @@ const ToothHeaderCell: React.FC<{
   return (
     <Popover>
       <PopoverTrigger asChild>{inner}</PopoverTrigger>
-      <PopoverContent className="w-44 p-1.5" align="center">
+      <PopoverContent
+        className="w-56 max-w-[calc(100vw-2rem)] p-1.5"
+        align="center"
+        side="bottom"
+        collisionPadding={8}
+      >
         <div className="text-[10px] text-muted-foreground px-1 pb-1 font-medium">Tooth {tooth}</div>
         <div className="flex flex-col gap-0.5">
           {(Object.keys(TOOTH_ANNOTATION_META) as ToothAnnotationType[]).map(key => {
@@ -243,7 +249,7 @@ const ToothHeaderCell: React.FC<{
               <button
                 key={key}
                 onClick={() => onAnnotate(arch, tooth, active ? null : key)}
-                className={`flex items-center gap-2 px-2 py-1 rounded text-[11px] text-left hover:bg-accent ${active ? 'bg-accent' : ''}`}
+                className={`flex items-center gap-2 px-2 rounded text-left hover:bg-accent touch-manipulation ${isMobile ? 'py-2.5 text-[13px]' : 'py-1 text-[11px]'} ${active ? 'bg-accent' : ''}`}
               >
                 <span className={`w-3 h-3 rounded-sm ${m.swatch}`} />
                 <span className="flex-1">{m.label}</span>
@@ -254,7 +260,7 @@ const ToothHeaderCell: React.FC<{
           {annotation && (
             <button
               onClick={() => onAnnotate(arch, tooth, null)}
-              className="px-2 py-1 mt-1 border-t text-[10px] text-muted-foreground hover:text-destructive text-left"
+              className={`px-2 mt-1 border-t text-muted-foreground hover:text-destructive text-left touch-manipulation ${isMobile ? 'py-2 text-[12px]' : 'py-1 text-[10px]'}`}
             >
               Clear annotation
             </button>
@@ -270,7 +276,9 @@ const ArchMobile: React.FC<{
   arch: 'maxilla' | 'mandible'; teeth: string[]; iprData: IPRData; label: string;
   editable?: boolean; selectedContacts?: Set<string>; onContactToggle?: (key: string, e: React.MouseEvent) => void;
   extractedSet?: Set<string>;
-}> = ({ arch, teeth, iprData, label, editable, selectedContacts, onContactToggle, extractedSet }) => {
+  toothAnnotations?: ToothAnnotations;
+  onToothAnnotate?: (arch: 'maxilla' | 'mandible', tooth: string, type: ToothAnnotationType | null) => void;
+}> = ({ arch, teeth, iprData, label, editable, selectedContacts, onContactToggle, extractedSet, toothAnnotations, onToothAnnotate }) => {
   const steps = iprData[arch]?.steps || [];
 
   const contacts = useMemo(() => {
@@ -296,11 +304,29 @@ const ArchMobile: React.FC<{
     return result;
   }, [steps, contacts, iprData, arch, teeth]);
 
-  if (rows.length === 0) return null;
-
   return (
     <div className="space-y-2">
       <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{label}</div>
+      {/* Tooth-number strip — always shown so annotations (extraction / button / etc.) stay reachable on mobile, even when an arch has no IPR. */}
+      <div className="rounded-lg border border-border/50 bg-card/40 px-2 py-1.5">
+        <div className="grid grid-cols-8 gap-1">
+          {teeth.map(t => (
+            <div key={t} className="flex items-center justify-center">
+              <ToothHeaderCell
+                arch={arch}
+                tooth={t}
+                isExtractedCsv={!!extractedSet?.has(t)}
+                annotation={toothAnnotations?.[`${arch}:${t}`]}
+                editable={editable}
+                onAnnotate={onToothAnnotate}
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+      {rows.length === 0 && (
+        <div className="text-[11px] text-muted-foreground/70 italic px-2">no IPR for this arch</div>
+      )}
       {rows.map((row, rowIdx) => (
         <div key={rowIdx} className="rounded-lg border border-border/50 overflow-hidden">
           <div className="bg-muted/30 px-3 py-1.5 text-[11px] font-medium text-muted-foreground">{row.label}</div>
@@ -337,8 +363,8 @@ const IPRQuadrantDiagramImpl: React.FC<IPRQuadrantDiagramProps> = ({
   if (isMobile) {
     return (
       <div className="space-y-4">
-        <ArchMobile arch="maxilla" teeth={UPPER_TEETH} iprData={iprData} label="Upper Arch" editable={editable} selectedContacts={selectedContacts} onContactToggle={onContactToggle} extractedSet={upperExtracted} />
-        <ArchMobile arch="mandible" teeth={LOWER_TEETH} iprData={iprData} label="Lower Arch" editable={editable} selectedContacts={selectedContacts} onContactToggle={onContactToggle} extractedSet={lowerExtracted} />
+        <ArchMobile arch="maxilla" teeth={UPPER_TEETH} iprData={iprData} label="Upper Arch" editable={editable} selectedContacts={selectedContacts} onContactToggle={onContactToggle} extractedSet={upperExtracted} toothAnnotations={toothAnnotations} onToothAnnotate={onToothAnnotate} />
+        <ArchMobile arch="mandible" teeth={LOWER_TEETH} iprData={iprData} label="Lower Arch" editable={editable} selectedContacts={selectedContacts} onContactToggle={onContactToggle} extractedSet={lowerExtracted} toothAnnotations={toothAnnotations} onToothAnnotate={onToothAnnotate} />
         <div className="flex items-center gap-3 text-[10px] text-muted-foreground pt-1">
           <div className="flex items-center gap-1"><div className="w-2.5 h-2.5 rounded-full bg-ipr-low" /><span>≤0.1</span></div>
           <div className="flex items-center gap-1"><div className="w-2.5 h-2.5 rounded-full bg-ipr-medium" /><span>≤0.3</span></div>

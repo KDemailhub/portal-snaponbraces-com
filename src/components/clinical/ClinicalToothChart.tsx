@@ -1,0 +1,556 @@
+/**
+ * ClinicalToothChart — the unified, tab-aware tooth chart used inside the
+ * Clinical Workflow panel.
+ *
+ * Visual language (per-tooth):
+ *   - Border colour  = severity of worst active finding (red / amber / slate)
+ *   - Fill (solid)   = colour of dominant COMPLETED procedure
+ *   - Fill (dotted)  = colour of dominant PLANNED / IN-PROGRESS procedure
+ *   - Hatch overlay  = reconciliation conflict (finding ↔ plan ↔ execution)
+ *   - Selection ring = currently in the working selection set
+ *
+ * Interactions:
+ *   - Tap tooth body          → toggles tooth in `selectedTeeth`.
+ *   - Shift+click             → range select within the same arch.
+ *   - Tap the small "⋯" chip  → opens a tab-aware Popover for that tooth
+ *                                (Findings / Plan / Execution shortcuts).
+ *   - Hover                   → existing per-tooth ledger tooltip
+ *                                (rendered by the parent panel via children).
+ *
+ * The chart is presentation-only. It receives `findings` and `procedures`
+ * already loaded by the parent (`ClinicalWorkflowPanel`) and emits intent
+ * callbacks; it does not write to the DB directly.
+ */
+import React, { useMemo, useCallback, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Input } from '@/components/ui/input';
+import { MoreHorizontal, Search } from 'lucide-react';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { useClinicalCodes } from '@/hooks/useClinicalData';
+import { useClinicalColorMap } from '@/hooks/useClinicalColorMap';
+import { tint } from '@/lib/clinical-color-map';
+
+export type ClinicalChartTab = 'findings' | 'plans' | 'execution';
+
+export interface ChartFinding {
+  id: string;
+  tooth_numbers: string[];
+  finding_description: string | null;
+  icd10_codes: any;
+  severity: string;
+  status: string;
+}
+
+export interface ChartProcedure {
+  id: string;
+  tooth_numbers: string[] | null;
+  procedure_name: string;
+  procedure_code: string | null;
+  status: string | null;
+}
+
+const UPPER_TEETH = ['18','17','16','15','14','13','12','11','21','22','23','24','25','26','27','28'];
+const LOWER_TEETH = ['48','47','46','45','44','43','42','41','31','32','33','34','35','36','37','38'];
+const UPPER_DECIDUOUS = ['55','54','53','52','51','61','62','63','64','65'];
+const LOWER_DECIDUOUS = ['85','84','83','82','81','71','72','73','74','75'];
+const ALL_ARCHES = [UPPER_TEETH, LOWER_TEETH, UPPER_DECIDUOUS, LOWER_DECIDUOUS];
+
+const QUADRANTS = {
+  UR: UPPER_TEETH.slice(0, 8),
+  UL: UPPER_TEETH.slice(8),
+  LR: LOWER_TEETH.slice(0, 8),
+  LL: LOWER_TEETH.slice(8),
+};
+
+interface ClinicalToothChartProps {
+  findings: ChartFinding[];
+  procedures: ChartProcedure[];
+  selectedTeeth: string[];
+  onSelectedTeethChange: (next: string[]) => void;
+  activeTab: ClinicalChartTab;
+  /** Optional: teeth in conflict (finding/plan/execution disagree) — render hatch overlay. */
+  conflictTeeth?: Set<string>;
+  /** Open the full form for the active tab with the current selection pre-filled. */
+  onOpenFullForm?: (tab: ClinicalChartTab, teeth: string[]) => void;
+  /** Quick-create from popover; parent decides what to do (insert finding / plan / advance status). */
+  onQuickAction?: (
+    tab: ClinicalChartTab,
+    payload:
+      | { kind: 'add_finding'; teeth: string[]; codeId: string; code: string; description: string; severity: 'mild' | 'moderate' | 'severe' }
+      | { kind: 'add_procedure'; teeth: string[]; presetId: string; name: string; code: string | null }
+      | { kind: 'advance_procedure'; procedureId: string; nextStatus: 'in_progress' | 'completed' },
+  ) => void | Promise<void>;
+  /** When true, the chart is read-only (no popovers, no selection writes). */
+  readOnly?: boolean;
+  showDeciduous?: boolean;
+  onShowDeciduousChange?: (v: boolean) => void;
+}
+
+interface ToothState {
+  findings: ChartFinding[];
+  planned: ChartProcedure[];
+  inProgress: ChartProcedure[];
+  completed: ChartProcedure[];
+}
+
+const SEVERITY_RANK: Record<string, number> = { severe: 3, moderate: 2, mild: 1 };
+const SEVERITY_BORDER: Record<string, string> = {
+  severe: 'hsl(0, 75%, 50%)',
+  moderate: 'hsl(35, 90%, 50%)',
+  mild: 'hsl(210, 15%, 55%)',
+};
+
+function findArch(tooth: string): string[] | null {
+  for (const arch of ALL_ARCHES) if (arch.includes(tooth)) return arch;
+  return null;
+}
+
+const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
+  findings,
+  procedures,
+  selectedTeeth,
+  onSelectedTeethChange,
+  activeTab,
+  conflictTeeth,
+  onOpenFullForm,
+  onQuickAction,
+  readOnly,
+  showDeciduous,
+  onShowDeciduousChange,
+}) => {
+  const isMobile = useIsMobile();
+  const [lastClicked, setLastClicked] = useState<string | null>(null);
+  const [openTooth, setOpenTooth] = useState<string | null>(null);
+
+  const { map: colorMap, presets } = useClinicalColorMap();
+  const { data: clinicalCodes = [] } = useClinicalCodes(!readOnly);
+
+  // Build per-tooth state aggregate from already-loaded findings/procedures.
+  const stateByTooth = useMemo(() => {
+    const m = new Map<string, ToothState>();
+    const ensure = (t: string) => {
+      let s = m.get(t);
+      if (!s) { s = { findings: [], planned: [], inProgress: [], completed: [] }; m.set(t, s); }
+      return s;
+    };
+    findings.forEach((f) => {
+      if (f.status !== 'active') return;
+      (f.tooth_numbers || []).forEach((t) => ensure(t).findings.push(f));
+    });
+    procedures.forEach((p) => {
+      (p.tooth_numbers || []).forEach((t) => {
+        const s = ensure(t);
+        if (p.status === 'completed') s.completed.push(p);
+        else if (p.status === 'in_progress') s.inProgress.push(p);
+        else s.planned.push(p);
+      });
+    });
+    return m;
+  }, [findings, procedures]);
+
+  const toggleTooth = useCallback((tooth: string, e: React.MouseEvent) => {
+    if (readOnly) return;
+    if (e.shiftKey && lastClicked) {
+      const a = findArch(lastClicked); const b = findArch(tooth);
+      if (a && b && a === b) {
+        const si = a.indexOf(lastClicked); const ei = a.indexOf(tooth);
+        const [from, to] = si < ei ? [si, ei] : [ei, si];
+        const range = a.slice(from, to + 1);
+        onSelectedTeethChange(Array.from(new Set([...selectedTeeth, ...range])));
+        setLastClicked(tooth);
+        return;
+      }
+    }
+    onSelectedTeethChange(
+      selectedTeeth.includes(tooth) ? selectedTeeth.filter((t) => t !== tooth) : [...selectedTeeth, tooth],
+    );
+    setLastClicked(tooth);
+  }, [readOnly, lastClicked, selectedTeeth, onSelectedTeethChange]);
+
+  const addTeeth = (teeth: string[]) => {
+    onSelectedTeethChange(Array.from(new Set([...selectedTeeth, ...teeth])));
+  };
+
+  // Service / procedure presets list (catalogue for Plan tab popover)
+  const servicePresets = useMemo(
+    () => presets.filter((p) => p.type === 'service' || p.type === 'procedure'),
+    [presets],
+  );
+
+  const renderTooth = (tooth: string, size: 'sm' | 'md' = 'md') => {
+    const st = stateByTooth.get(tooth);
+    const isSelected = selectedTeeth.includes(tooth);
+    const conflict = conflictTeeth?.has(tooth);
+
+    // Pick the dominant procedure for colour.
+    const completed = st?.completed[0];
+    const planned = st?.inProgress[0] || st?.planned[0];
+    const dominant = completed || planned;
+    const fillColor = dominant
+      ? colorMap.forCode(dominant.procedure_code) !== 'hsl(var(--muted-foreground))'
+        ? colorMap.forCode(dominant.procedure_code)
+        : colorMap.forName(dominant.procedure_name)
+      : null;
+
+    // Pick worst finding severity for border.
+    const worstSeverity = st?.findings.reduce<string | null>((acc, f) => {
+      if (!acc) return f.severity;
+      return (SEVERITY_RANK[f.severity] || 0) > (SEVERITY_RANK[acc] || 0) ? f.severity : acc;
+    }, null) || null;
+
+    const borderColor = worstSeverity ? SEVERITY_BORDER[worstSeverity] : undefined;
+    const isDotted = !completed && !!planned; // planned/in-progress only → dotted
+
+    const dimensions = size === 'sm' ? 'w-6 h-7' : 'w-9 h-10';
+    const fontSize = size === 'sm' ? 'text-[8px]' : 'text-[10px]';
+
+    const style: React.CSSProperties = {
+      borderColor: isSelected ? 'hsl(var(--primary))' : (borderColor || 'hsl(var(--border))'),
+      borderWidth: isSelected ? 2.5 : worstSeverity ? 2 : 1.5,
+      borderStyle: isDotted ? 'dashed' : 'solid',
+      backgroundColor: fillColor ? tint(fillColor, completed ? 0.45 : 0.18) : undefined,
+      color: fillColor && completed ? 'white' : undefined,
+    };
+
+    const toothBody = (
+      <button
+        type="button"
+        onClick={(e) => toggleTooth(tooth, e)}
+        className={`relative ${dimensions} ${fontSize} rounded border font-mono transition-all touch-manipulation flex items-center justify-center ${isSelected ? 'ring-2 ring-primary/40' : ''} ${readOnly ? 'cursor-default' : 'cursor-pointer hover:scale-105'}`}
+        style={style}
+        aria-label={`Tooth ${tooth}`}
+      >
+        {/* Conflict hatch overlay */}
+        {conflict && (
+          <span
+            aria-hidden
+            className="absolute inset-0 rounded pointer-events-none opacity-50"
+            style={{
+              backgroundImage:
+                'repeating-linear-gradient(45deg, hsl(var(--warning, 35 92% 50%)) 0 2px, transparent 2px 5px)',
+            }}
+          />
+        )}
+        <span className="relative">{tooth}</span>
+      </button>
+    );
+
+    const hasLedger = !!st && (st.findings.length || st.planned.length || st.inProgress.length || st.completed.length);
+    const triggerWithTooltip = hasLedger ? (
+      <Tooltip>
+        <TooltipTrigger asChild>{toothBody}</TooltipTrigger>
+        <TooltipContent side="top" className="max-w-xs text-[10px] space-y-1 max-h-48 overflow-y-auto">
+          {st!.findings.map((f) => (
+            <div key={`f-${f.id}`}>
+              <span className="font-medium text-amber-600">Finding:</span>{' '}
+              {f.finding_description || (Array.isArray(f.icd10_codes) ? f.icd10_codes.map((c: any) => typeof c === 'string' ? c : c?.code).filter(Boolean).join(', ') : '')}{' '}
+              <Badge variant="outline" className="ml-1 text-[8px]">{f.severity}</Badge>
+            </div>
+          ))}
+          {[...st!.completed, ...st!.inProgress, ...st!.planned].map((p) => (
+            <div key={`p-${p.id}`}>
+              <span className="font-medium text-blue-600">{p.status === 'completed' ? 'Done' : p.status === 'in_progress' ? 'In progress' : 'Planned'}:</span>{' '}
+              {p.procedure_name}
+            </div>
+          ))}
+        </TooltipContent>
+      </Tooltip>
+    ) : toothBody;
+
+    if (readOnly) return triggerWithTooltip;
+
+    return (
+      <div key={tooth} className="relative inline-flex flex-col items-center gap-0.5">
+        {triggerWithTooltip}
+        <Popover open={openTooth === tooth} onOpenChange={(o) => setOpenTooth(o ? tooth : null)}>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              aria-label={`Open menu for tooth ${tooth}`}
+              className="inline-flex items-center justify-center h-4 min-w-[20px] rounded-sm border border-border/60 bg-card/80 text-muted-foreground hover:text-foreground hover:bg-accent touch-manipulation"
+            >
+              <MoreHorizontal className="w-3 h-3" />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent
+            side="bottom"
+            align="center"
+            collisionPadding={8}
+            className="w-72 max-w-[calc(100vw-2rem)] p-2"
+          >
+            <ToothPopoverBody
+              tooth={tooth}
+              activeTab={activeTab}
+              state={stateByTooth.get(tooth)}
+              selectedTeeth={selectedTeeth.includes(tooth) ? selectedTeeth : [tooth]}
+              clinicalCodes={clinicalCodes}
+              servicePresets={servicePresets}
+              colorMap={colorMap}
+              isMobile={isMobile}
+              addTeeth={addTeeth}
+              setLastClicked={setLastClicked}
+              onAction={(payload) => {
+                onQuickAction?.(activeTab, payload as any);
+                setOpenTooth(null);
+              }}
+              onOpenFullForm={() => {
+                onOpenFullForm?.(activeTab, selectedTeeth.includes(tooth) ? selectedTeeth : [tooth]);
+                setOpenTooth(null);
+              }}
+            />
+          </PopoverContent>
+        </Popover>
+      </div>
+    );
+  };
+
+  const renderQuadrant = (teeth: string[], align: 'right' | 'left', size: 'sm' | 'md') => (
+    <div className={`flex gap-1 flex-1 min-w-0 ${align === 'right' ? 'justify-end' : 'justify-start'}`}>
+      {teeth.map((t) => renderTooth(t, size))}
+    </div>
+  );
+
+  const tabLabel = activeTab === 'findings' ? 'Findings' : activeTab === 'plans' ? 'Plan' : 'Execution';
+
+  return (
+    <div className="space-y-2">
+      {/* Arch / quadrant chips */}
+      {!readOnly && (
+        <div className="flex items-center flex-wrap gap-1">
+          <Badge variant="outline" className="text-[10px] font-normal">
+            Active: <span className="ml-1 font-semibold">{tabLabel}</span>
+          </Badge>
+          {(['UR', 'UL', 'LR', 'LL'] as const).map((q) => (
+            <Button key={q} size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => addTeeth(QUADRANTS[q])}>
+              {q}
+            </Button>
+          ))}
+          <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => addTeeth(UPPER_TEETH)}>Upper</Button>
+          <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => addTeeth(LOWER_TEETH)}>Lower</Button>
+          <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => addTeeth([...UPPER_TEETH, ...LOWER_TEETH])}>Full mouth</Button>
+          {selectedTeeth.length > 0 && (
+            <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px]" onClick={() => onSelectedTeethChange([])}>
+              Clear ({selectedTeeth.length})
+            </Button>
+          )}
+          {onShowDeciduousChange && (
+            <label className="ml-auto flex items-center gap-1 text-[10px] text-muted-foreground cursor-pointer">
+              <input
+                type="checkbox"
+                checked={!!showDeciduous}
+                onChange={(e) => onShowDeciduousChange(e.target.checked)}
+                className="h-3 w-3"
+              />
+              Deciduous
+            </label>
+          )}
+        </div>
+      )}
+
+      {/* Permanent dentition */}
+      <div className="space-y-1">
+        <div className="flex justify-between text-[8px] uppercase tracking-wider text-muted-foreground px-1">
+          <span>Upper Right (Q1)</span><span>Upper Left (Q2)</span>
+        </div>
+        <div className="flex items-stretch gap-1">
+          {renderQuadrant(UPPER_TEETH.slice(0, 8), 'right', 'md')}
+          <span className="w-px bg-primary/40 mx-1 self-stretch" aria-hidden />
+          {renderQuadrant(UPPER_TEETH.slice(8), 'left', 'md')}
+        </div>
+        <div className="border-t border-dashed border-border/40 my-1" />
+        <div className="flex items-stretch gap-1">
+          {renderQuadrant(LOWER_TEETH.slice(0, 8), 'right', 'md')}
+          <span className="w-px bg-primary/40 mx-1 self-stretch" aria-hidden />
+          {renderQuadrant(LOWER_TEETH.slice(8), 'left', 'md')}
+        </div>
+        <div className="flex justify-between text-[8px] uppercase tracking-wider text-muted-foreground px-1">
+          <span>Lower Right (Q4)</span><span>Lower Left (Q3)</span>
+        </div>
+      </div>
+
+      {showDeciduous && (
+        <div className="space-y-1 mt-2 pt-2 border-t border-border/30">
+          <p className="text-[8px] text-muted-foreground text-center font-medium">DECIDUOUS</p>
+          <div className="flex items-stretch gap-1">
+            {renderQuadrant(UPPER_DECIDUOUS.slice(0, 5), 'right', 'sm')}
+            <span className="w-px bg-primary/40 mx-1 self-stretch" aria-hidden />
+            {renderQuadrant(UPPER_DECIDUOUS.slice(5), 'left', 'sm')}
+          </div>
+          <div className="border-t border-dashed border-border/40 my-1" />
+          <div className="flex items-stretch gap-1">
+            {renderQuadrant(LOWER_DECIDUOUS.slice(0, 5), 'right', 'sm')}
+            <span className="w-px bg-primary/40 mx-1 self-stretch" aria-hidden />
+            {renderQuadrant(LOWER_DECIDUOUS.slice(5), 'left', 'sm')}
+          </div>
+        </div>
+      )}
+
+      {/* Legend */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px] text-muted-foreground pt-1 border-t border-border/30">
+        <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded border-2" style={{ borderColor: SEVERITY_BORDER.severe }} /> Severe</span>
+        <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded border-2" style={{ borderColor: SEVERITY_BORDER.moderate }} /> Moderate</span>
+        <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded border-2" style={{ borderColor: SEVERITY_BORDER.mild }} /> Mild</span>
+        <span className="mx-1 opacity-50">|</span>
+        <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded border border-dashed" style={{ borderColor: 'hsl(var(--primary))' }} /> Planned (dotted)</span>
+        <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded" style={{ backgroundColor: 'hsl(var(--primary) / 0.45)' }} /> Completed (solid)</span>
+        <span className="flex items-center gap-1">
+          <span
+            className="w-2.5 h-2.5 rounded"
+            style={{ backgroundImage: 'repeating-linear-gradient(45deg, hsl(var(--warning, 35 92% 50%)) 0 2px, transparent 2px 5px)' }}
+          /> Conflict
+        </span>
+      </div>
+
+      {selectedTeeth.length > 0 && (
+        <div className="flex gap-1 flex-wrap">
+          {selectedTeeth.map((t) => <Badge key={t} variant="secondary" className="text-[9px]">🦷 {t}</Badge>)}
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ---------- Popover body (tab-aware) ----------
+
+const ToothPopoverBody: React.FC<{
+  tooth: string;
+  activeTab: ClinicalChartTab;
+  state?: ToothState;
+  selectedTeeth: string[];
+  clinicalCodes: Array<{ id: string; code: string; description: string; is_common: boolean }>;
+  servicePresets: Array<{ id: string; name: string; code: string | null; fee_usd: number | null; unit_price: number | null }>;
+  colorMap: ReturnType<typeof useClinicalColorMap>['map'];
+  isMobile: boolean;
+  addTeeth: (teeth: string[]) => void;
+  setLastClicked: (t: string) => void;
+  onAction: (payload: any) => void;
+  onOpenFullForm: () => void;
+}> = ({ tooth, activeTab, state, selectedTeeth, clinicalCodes, servicePresets, colorMap, isMobile, onAction, onOpenFullForm }) => {
+  const [query, setQuery] = useState('');
+  const rowCls = `flex items-center gap-2 px-2 rounded text-left hover:bg-accent w-full touch-manipulation ${isMobile ? 'py-2.5 text-[12px]' : 'py-1.5 text-[11px]'}`;
+
+  const teethLabel = selectedTeeth.length > 1
+    ? `${selectedTeeth.length} teeth (${selectedTeeth.slice(0, 3).join(', ')}${selectedTeeth.length > 3 ? '…' : ''})`
+    : `Tooth ${tooth}`;
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between pb-1 border-b">
+        <div className="text-[11px] font-semibold">{teethLabel}</div>
+        <Badge variant="outline" className="text-[9px]">{activeTab === 'plans' ? 'Plan' : activeTab === 'execution' ? 'Execution' : 'Findings'}</Badge>
+      </div>
+
+      {activeTab === 'findings' && (
+        <>
+          <div className="relative">
+            <Search className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search ICD-10…"
+              className="h-7 pl-7 text-[11px]"
+            />
+          </div>
+          <div className="max-h-56 overflow-y-auto -mx-1">
+            {(query.length >= 2
+              ? clinicalCodes.filter((c) => c.code.toLowerCase().includes(query.toLowerCase()) || c.description.toLowerCase().includes(query.toLowerCase())).slice(0, 12)
+              : clinicalCodes.filter((c) => c.is_common).slice(0, 10)
+            ).map((c) => (
+              <button
+                key={c.id}
+                className={rowCls}
+                onClick={() => onAction({ kind: 'add_finding', teeth: selectedTeeth, codeId: c.id, code: c.code, description: c.description, severity: 'moderate' })}
+              >
+                <span className="w-3 h-3 rounded-sm shrink-0" style={{ backgroundColor: colorMap.forCode(c.code) }} />
+                <span className="font-mono text-[10px] text-muted-foreground shrink-0">{c.code}</span>
+                <span className="flex-1 truncate">{c.description}</span>
+              </button>
+            ))}
+            {clinicalCodes.length === 0 && (
+              <div className="text-[10px] text-muted-foreground px-2 py-2 italic">No codes catalogued yet.</div>
+            )}
+          </div>
+          <button className={`${rowCls} border-t mt-1 text-primary`} onClick={onOpenFullForm}>
+            Open full Findings form…
+          </button>
+        </>
+      )}
+
+      {activeTab === 'plans' && (
+        <>
+          <div className="relative">
+            <Search className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search services / procedures…"
+              className="h-7 pl-7 text-[11px]"
+            />
+          </div>
+          <div className="max-h-56 overflow-y-auto -mx-1">
+            {(query.length >= 1
+              ? servicePresets.filter((p) => p.name.toLowerCase().includes(query.toLowerCase()) || (p.code || '').toLowerCase().includes(query.toLowerCase())).slice(0, 20)
+              : servicePresets.slice(0, 20)
+            ).map((p) => (
+              <button
+                key={p.id}
+                className={rowCls}
+                onClick={() => onAction({ kind: 'add_procedure', teeth: selectedTeeth, presetId: p.id, name: p.name, code: p.code })}
+              >
+                <span className="w-3 h-3 rounded-sm shrink-0" style={{ backgroundColor: colorMap.forPresetId(p.id) }} />
+                <span className="flex-1 truncate">{p.name}</span>
+                {(p.fee_usd ?? p.unit_price) != null && (
+                  <span className="text-[9px] text-muted-foreground shrink-0">${Number(p.fee_usd ?? p.unit_price).toFixed(0)}</span>
+                )}
+              </button>
+            ))}
+            {servicePresets.length === 0 && (
+              <div className="text-[10px] text-muted-foreground px-2 py-2 italic">No services configured. Add them in Preset Management.</div>
+            )}
+          </div>
+          <button className={`${rowCls} border-t mt-1 text-primary`} onClick={onOpenFullForm}>
+            Open full Plan form…
+          </button>
+        </>
+      )}
+
+      {activeTab === 'execution' && (
+        <>
+          <div className="text-[10px] text-muted-foreground px-1">Procedures on this tooth</div>
+          <div className="max-h-56 overflow-y-auto -mx-1">
+            {[...(state?.planned || []), ...(state?.inProgress || [])].map((p) => (
+              <div key={p.id} className="flex items-center gap-1 px-1.5 py-1">
+                <span className="w-3 h-3 rounded-sm shrink-0" style={{ backgroundColor: colorMap.forName(p.procedure_name) }} />
+                <span className="flex-1 truncate text-[11px]">{p.procedure_name}</span>
+                {p.status !== 'in_progress' && (
+                  <Button size="sm" variant="outline" className="h-6 text-[9px] px-1.5" onClick={() => onAction({ kind: 'advance_procedure', procedureId: p.id, nextStatus: 'in_progress' })}>
+                    Start
+                  </Button>
+                )}
+                <Button size="sm" className="h-6 text-[9px] px-1.5" onClick={() => onAction({ kind: 'advance_procedure', procedureId: p.id, nextStatus: 'completed' })}>
+                  Done
+                </Button>
+              </div>
+            ))}
+            {(!state?.planned?.length && !state?.inProgress?.length) && (
+              <div className="text-[10px] text-muted-foreground px-2 py-2 italic">No planned procedures on this tooth.</div>
+            )}
+            {state?.completed?.length ? (
+              <div className="text-[10px] text-muted-foreground px-2 pt-2 border-t mt-1">
+                Completed: {state.completed.map((p) => p.procedure_name).join(', ')}
+              </div>
+            ) : null}
+          </div>
+          <button className={`${rowCls} border-t mt-1 text-primary`} onClick={onOpenFullForm}>
+            Open full Execution view…
+          </button>
+        </>
+      )}
+    </div>
+  );
+};
+
+export default ClinicalToothChart;

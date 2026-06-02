@@ -21,3 +21,5 @@ export { default as PalmerToothGrid } from '@/components/clinical/PalmerToothGri
 export { default as PalmerToothPicker } from '@/components/clinical/PalmerToothPicker';
 export { default as IPRQuadrantDiagram } from '@/components/clinical/IPRQuadrantDiagram';
 export { default as LinearIPRDiagram } from '@/components/clinical/LinearIPRDiagram';
+export { default as ClinicalToothChart } from '@/components/clinical/ClinicalToothChart';
+export type { ClinicalChartTab } from '@/components/clinical/ClinicalToothChart';
