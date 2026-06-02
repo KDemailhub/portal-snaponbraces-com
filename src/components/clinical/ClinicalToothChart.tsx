@@ -27,7 +27,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Input } from '@/components/ui/input';
-import { MoreHorizontal, Search, Stethoscope, ClipboardList, Syringe } from 'lucide-react';
+import { Search, Stethoscope, ClipboardList, Syringe } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useClinicalCodes } from '@/hooks/useClinicalData';
 import { useClinicalColorMap } from '@/hooks/useClinicalColorMap';
