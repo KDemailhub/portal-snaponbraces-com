@@ -180,6 +180,7 @@ function hexToHsl(hex: string): string {
 
 export default function PresetForms() {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [presets, setPresets] = useState<PresetRecord[]>([]);
   const [activeTab, setActiveTab] = useState(() => localStorage.getItem('presetForms.activeTab') || 'request_type');
   const [tabSearch, setTabSearch] = useState<Record<string, string>>(() => {
@@ -212,6 +213,7 @@ export default function PresetForms() {
   const [newCode, setNewCode] = useState('');
   const [newSubcategory, setNewSubcategory] = useState('');
   const [newCatCategory, setNewCatCategory] = useState(''); // dental specialty / chapter
+  const [newColor, setNewColor] = useState<string>(''); // hex; empty = auto-hash
 
   // Email templates state
   const [emailTemplates, setEmailTemplates] = useState<EmailTemplate[]>([]);
