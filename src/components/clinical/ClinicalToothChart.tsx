@@ -27,7 +27,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Input } from '@/components/ui/input';
-import { MoreHorizontal, Search } from 'lucide-react';
+import { Search, Stethoscope, ClipboardList, Syringe } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useClinicalCodes } from '@/hooks/useClinicalData';
 import { useClinicalColorMap } from '@/hooks/useClinicalColorMap';
@@ -123,7 +123,7 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
 }) => {
   const isMobile = useIsMobile();
   const [lastClicked, setLastClicked] = useState<string | null>(null);
-  const [openTooth, setOpenTooth] = useState<string | null>(null);
+  const [actionMenuOpen, setActionMenuOpen] = useState(false);
 
   const { map: colorMap, presets } = useClinicalColorMap();
   const { data: clinicalCodes = [] } = useClinicalCodes(!readOnly);
@@ -204,8 +204,10 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
     const borderColor = worstSeverity ? SEVERITY_BORDER[worstSeverity] : undefined;
     const isDotted = !completed && !!planned; // planned/in-progress only → dotted
 
-    const dimensions = size === 'sm' ? 'w-6 h-7' : 'w-9 h-10';
-    const fontSize = size === 'sm' ? 'text-[8px]' : 'text-[10px]';
+    const dimensions = size === 'sm'
+      ? 'w-6 h-7'
+      : (isMobile ? 'w-10 h-11' : 'w-9 h-10');
+    const fontSize = size === 'sm' ? 'text-[8px]' : (isMobile ? 'text-[11px]' : 'text-[10px]');
 
     const style: React.CSSProperties = {
       borderColor: isSelected ? 'hsl(var(--primary))' : (borderColor || 'hsl(var(--border))'),
@@ -260,63 +262,79 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
       </Tooltip>
     ) : toothBody;
 
-    if (readOnly) return triggerWithTooltip;
-
-    return (
-      <div key={tooth} className="relative inline-flex flex-col items-center gap-0.5">
-        {triggerWithTooltip}
-        <Popover open={openTooth === tooth} onOpenChange={(o) => setOpenTooth(o ? tooth : null)}>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              aria-label={`Open menu for tooth ${tooth}`}
-              className="inline-flex items-center justify-center h-4 min-w-[20px] rounded-sm border border-border/60 bg-card/80 text-muted-foreground hover:text-foreground hover:bg-accent touch-manipulation"
-            >
-              <MoreHorizontal className="w-3 h-3" />
-            </button>
-          </PopoverTrigger>
-          <PopoverContent
-            side="bottom"
-            align="center"
-            collisionPadding={8}
-            className="w-72 max-w-[calc(100vw-2rem)] p-2"
-          >
-            <ToothPopoverBody
-              tooth={tooth}
-              activeTab={activeTab}
-              state={stateByTooth.get(tooth)}
-              selectedTeeth={selectedTeeth.includes(tooth) ? selectedTeeth : [tooth]}
-              clinicalCodes={clinicalCodes}
-              servicePresets={servicePresets}
-              colorMap={colorMap}
-              isMobile={isMobile}
-              addTeeth={addTeeth}
-              setLastClicked={setLastClicked}
-              onAction={(payload) => {
-                onQuickAction?.(activeTab, payload as any);
-                setOpenTooth(null);
-              }}
-              onOpenFullForm={() => {
-                onOpenFullForm?.(activeTab, selectedTeeth.includes(tooth) ? selectedTeeth : [tooth]);
-                setOpenTooth(null);
-              }}
-            />
-          </PopoverContent>
-        </Popover>
-      </div>
-    );
+    // No per-tooth menu chip anymore — actions live in the sticky action bar
+    // above the chart. Hover/long-press still shows ledger via the tooltip.
+    return <div key={tooth} className="inline-flex">{triggerWithTooltip}</div>;
   };
 
   const renderQuadrant = (teeth: string[], align: 'right' | 'left', size: 'sm' | 'md') => (
-    <div className={`flex gap-1 flex-1 min-w-0 ${align === 'right' ? 'justify-end' : 'justify-start'}`}>
+    <div className={`flex gap-1 flex-1 min-w-0 flex-wrap ${align === 'right' ? 'justify-end sm:justify-end' : 'justify-start sm:justify-start'}`}>
       {teeth.map((t) => renderTooth(t, size))}
     </div>
   );
 
   const tabLabel = activeTab === 'findings' ? 'Findings' : activeTab === 'plans' ? 'Plan' : 'Execution';
+  const tabIcon =
+    activeTab === 'findings' ? <Stethoscope className="w-3 h-3" /> :
+    activeTab === 'plans' ? <ClipboardList className="w-3 h-3" /> :
+    <Syringe className="w-3 h-3" />;
+  const actionLabel =
+    activeTab === 'findings' ? 'Add finding' :
+    activeTab === 'plans' ? 'Add to plan' :
+    'Mark progress';
 
   return (
     <div className="space-y-2">
+      {/* Sticky action bar — appears when teeth are selected */}
+      {!readOnly && selectedTeeth.length > 0 && (
+        <div className="sticky top-0 z-10 -mx-3 px-3 py-1.5 bg-card/95 backdrop-blur border-b border-border/60 flex items-center flex-wrap gap-1.5">
+          <Badge variant="secondary" className="text-[10px] gap-1">
+            🦷 {selectedTeeth.length} tooth{selectedTeeth.length === 1 ? '' : 'h'}
+          </Badge>
+          <span className="text-[10px] text-muted-foreground hidden sm:inline truncate max-w-[140px]">
+            {selectedTeeth.slice(0, 6).join(', ')}{selectedTeeth.length > 6 ? '…' : ''}
+          </span>
+          <Popover open={actionMenuOpen} onOpenChange={setActionMenuOpen}>
+            <PopoverTrigger asChild>
+              <Button size="sm" className="h-7 gap-1 text-[11px] ml-auto">
+                {tabIcon}
+                {actionLabel}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent
+              side="bottom"
+              align="end"
+              collisionPadding={12}
+              className={`p-2 ${isMobile ? 'w-[calc(100vw-1.5rem)]' : 'w-80'}`}
+            >
+              <ToothPopoverBody
+                tooth={selectedTeeth[0]}
+                activeTab={activeTab}
+                state={stateByTooth.get(selectedTeeth[0])}
+                selectedTeeth={selectedTeeth}
+                clinicalCodes={clinicalCodes}
+                servicePresets={servicePresets}
+                colorMap={colorMap}
+                isMobile={isMobile}
+                addTeeth={addTeeth}
+                setLastClicked={setLastClicked}
+                onAction={(payload) => {
+                  onQuickAction?.(activeTab, payload as any);
+                  setActionMenuOpen(false);
+                }}
+                onOpenFullForm={() => {
+                  onOpenFullForm?.(activeTab, selectedTeeth);
+                  setActionMenuOpen(false);
+                }}
+              />
+            </PopoverContent>
+          </Popover>
+          <Button size="sm" variant="ghost" className="h-7 text-[10px] px-2" onClick={() => onSelectedTeethChange([])}>
+            Clear
+          </Button>
+        </div>
+      )}
+
       {/* Arch / quadrant chips */}
       {!readOnly && (
         <div className="flex items-center flex-wrap gap-1">
@@ -331,11 +349,6 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
           <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => addTeeth(UPPER_TEETH)}>Upper</Button>
           <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => addTeeth(LOWER_TEETH)}>Lower</Button>
           <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => addTeeth([...UPPER_TEETH, ...LOWER_TEETH])}>Full mouth</Button>
-          {selectedTeeth.length > 0 && (
-            <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px]" onClick={() => onSelectedTeethChange([])}>
-              Clear ({selectedTeeth.length})
-            </Button>
-          )}
           {onShowDeciduousChange && (
             <label className="ml-auto flex items-center gap-1 text-[10px] text-muted-foreground cursor-pointer">
               <input
@@ -355,15 +368,17 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
         <div className="flex justify-between text-[8px] uppercase tracking-wider text-muted-foreground px-1">
           <span>Upper Right (Q1)</span><span>Upper Left (Q2)</span>
         </div>
-        <div className="flex items-stretch gap-1">
+        <div className="flex flex-col sm:flex-row items-stretch gap-1">
           {renderQuadrant(UPPER_TEETH.slice(0, 8), 'right', 'md')}
-          <span className="w-px bg-primary/40 mx-1 self-stretch" aria-hidden />
+          <span className="hidden sm:block w-px bg-primary/40 mx-1 self-stretch" aria-hidden />
+          <span className="sm:hidden h-px bg-primary/40 my-0.5 self-stretch" aria-hidden />
           {renderQuadrant(UPPER_TEETH.slice(8), 'left', 'md')}
         </div>
         <div className="border-t border-dashed border-border/40 my-1" />
-        <div className="flex items-stretch gap-1">
+        <div className="flex flex-col sm:flex-row items-stretch gap-1">
           {renderQuadrant(LOWER_TEETH.slice(0, 8), 'right', 'md')}
-          <span className="w-px bg-primary/40 mx-1 self-stretch" aria-hidden />
+          <span className="hidden sm:block w-px bg-primary/40 mx-1 self-stretch" aria-hidden />
+          <span className="sm:hidden h-px bg-primary/40 my-0.5 self-stretch" aria-hidden />
           {renderQuadrant(LOWER_TEETH.slice(8), 'left', 'md')}
         </div>
         <div className="flex justify-between text-[8px] uppercase tracking-wider text-muted-foreground px-1">
@@ -374,15 +389,17 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
       {showDeciduous && (
         <div className="space-y-1 mt-2 pt-2 border-t border-border/30">
           <p className="text-[8px] text-muted-foreground text-center font-medium">DECIDUOUS</p>
-          <div className="flex items-stretch gap-1">
+          <div className="flex flex-col sm:flex-row items-stretch gap-1">
             {renderQuadrant(UPPER_DECIDUOUS.slice(0, 5), 'right', 'sm')}
-            <span className="w-px bg-primary/40 mx-1 self-stretch" aria-hidden />
+            <span className="hidden sm:block w-px bg-primary/40 mx-1 self-stretch" aria-hidden />
+            <span className="sm:hidden h-px bg-primary/40 my-0.5 self-stretch" aria-hidden />
             {renderQuadrant(UPPER_DECIDUOUS.slice(5), 'left', 'sm')}
           </div>
           <div className="border-t border-dashed border-border/40 my-1" />
-          <div className="flex items-stretch gap-1">
+          <div className="flex flex-col sm:flex-row items-stretch gap-1">
             {renderQuadrant(LOWER_DECIDUOUS.slice(0, 5), 'right', 'sm')}
-            <span className="w-px bg-primary/40 mx-1 self-stretch" aria-hidden />
+            <span className="hidden sm:block w-px bg-primary/40 mx-1 self-stretch" aria-hidden />
+            <span className="sm:hidden h-px bg-primary/40 my-0.5 self-stretch" aria-hidden />
             {renderQuadrant(LOWER_DECIDUOUS.slice(5), 'left', 'sm')}
           </div>
         </div>

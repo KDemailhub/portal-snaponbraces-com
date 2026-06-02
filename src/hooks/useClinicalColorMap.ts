@@ -21,7 +21,7 @@ export function useClinicalColorMap(): {
       const { data, error } = await supabase
         .from('presets')
         .select('id, name, code, type, category, fee_usd, unit_price, mappings')
-        .in('type', ['service', 'procedure', 'fee'])
+        .or('type.in.(service,procedure,fee,item,icd10),category.in.(fee,item,request_type,procedure,icd10)')
         .eq('active', true)
         .eq('is_deleted', false)
         .order('name');

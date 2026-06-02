@@ -19,6 +19,8 @@ import { toast } from 'sonner';
 import { Plus, Trash2, GripVertical, ChevronDown, HelpCircle, Mail, Eye, Send, Save, Search } from 'lucide-react';
 import ToothChartSelector, { ToothSelection } from '@/components/ToothChartSelector';
 import ItemSpecEditor from '@/components/preset/ItemSpecEditor';
+import { useQueryClient } from '@tanstack/react-query';
+import { colorForKey } from '@/lib/clinical-color-map';
 
 interface PresetField {
   id: string;
@@ -49,6 +51,7 @@ interface PresetRecord {
   fields?: PresetField[];
   applies_to?: any;
   subcategory?: string;
+  mappings?: any;
 }
 
 interface EmailTemplate {
@@ -134,8 +137,50 @@ const TRIGGER_EVENTS = [
 // Tabs that map to `presets.type` (cross-cutting catalogs) vs `category` (legacy form types).
 const TYPE_TABS = new Set(['procedure', 'icd10']);
 
+/** Tabs where a colour is meaningful (drives the Clinical Tooth Chart legend). */
+const COLOR_TABS = new Set(['procedure', 'icd10', 'fee', 'item', 'request_type']);
+
+/** Curated swatch palette — mirrors clinical-color-map.PALETTE so legend stays consistent. */
+const COLOR_SWATCHES = [
+  'hsl(210, 80%, 55%)','hsl(150, 55%, 45%)','hsl(280, 60%, 60%)','hsl(30, 85%, 55%)',
+  'hsl(345, 75%, 58%)','hsl(190, 70%, 45%)','hsl(50, 85%, 50%)','hsl(260, 55%, 60%)',
+  'hsl(120, 45%, 45%)','hsl(15, 80%, 55%)','hsl(330, 55%, 55%)','hsl(170, 60%, 40%)',
+];
+
+/** Convert an HSL string to a #rrggbb hex value for the native <input type="color">. */
+function hslToHex(hsl: string): string {
+  const m = /hsla?\(\s*([-\d.]+)[,\s]+([-\d.]+)%[,\s]+([-\d.]+)%/i.exec(hsl);
+  if (!m) return '#888888';
+  const h = parseFloat(m[1]) / 360, s = parseFloat(m[2]) / 100, l = parseFloat(m[3]) / 100;
+  const k = (n: number) => (n + h * 12) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = (n: number) => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))));
+  return '#' + [f(0), f(8), f(4)].map((v) => v.toString(16).padStart(2, '0')).join('');
+}
+
+function hexToHsl(hex: string): string {
+  const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  if (!m) return 'hsl(0, 0%, 50%)';
+  const r = parseInt(m[1], 16) / 255, g = parseInt(m[2], 16) / 255, b = parseInt(m[3], 16) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  let h = 0, s = 0;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+      case g: h = (b - r) / d + 2; break;
+      case b: h = (r - g) / d + 4; break;
+    }
+    h *= 60;
+  }
+  return `hsl(${Math.round(h)}, ${Math.round(s * 100)}%, ${Math.round(l * 100)}%)`;
+}
+
 export default function PresetForms() {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [presets, setPresets] = useState<PresetRecord[]>([]);
   const [activeTab, setActiveTab] = useState(() => localStorage.getItem('presetForms.activeTab') || 'request_type');
   const [tabSearch, setTabSearch] = useState<Record<string, string>>(() => {
@@ -168,6 +213,7 @@ export default function PresetForms() {
   const [newCode, setNewCode] = useState('');
   const [newSubcategory, setNewSubcategory] = useState('');
   const [newCatCategory, setNewCatCategory] = useState(''); // dental specialty / chapter
+  const [newColor, setNewColor] = useState<string>(''); // hex; empty = auto-hash
 
   // Email templates state
   const [emailTemplates, setEmailTemplates] = useState<EmailTemplate[]>([]);
@@ -416,7 +462,7 @@ export default function PresetForms() {
   const resetForm = () => {
     setNewName(''); setNewFee(''); setNewDescription(''); setNewUnitPrice('');
     setNewUnit(''); setNewDiscountValue(''); setNewTaxRate(''); setNewFields([]);
-    setNewCode(''); setNewSubcategory(''); setNewCatCategory('');
+    setNewCode(''); setNewSubcategory(''); setNewCatCategory(''); setNewColor('');
     setEditingPresetId(null);
   };
 
@@ -433,6 +479,7 @@ export default function PresetForms() {
     setNewCode((p as any).code || '');
     setNewSubcategory(p.subcategory || '');
     setNewCatCategory(p.category || '');
+    setNewColor(p.mappings && typeof p.mappings.color === 'string' ? p.mappings.color : '');
     if (p.discount_type) setNewDiscountType(p.discount_type);
     // For catalog rows, the active tab is type-driven (procedure / icd10)
     setActiveTab(TYPE_TABS.has(p.type) ? p.type : p.category);
@@ -487,11 +534,20 @@ export default function PresetForms() {
       payload.description = newDescription && newDescription !== '__none__' ? newDescription : null;
     }
 
+    // Colour: persist into `mappings.color` for clinically-relevant preset tabs.
+    if (COLOR_TABS.has(activeTab) && newColor) {
+      const existing = editingPresetId
+        ? (presets.find((p) => p.id === editingPresetId)?.mappings) || {}
+        : {};
+      payload.mappings = { ...(typeof existing === 'object' ? existing : {}), color: newColor };
+    }
+
     if (editingPresetId) {
       const { error } = await supabase.from('presets').update(payload).eq('id', editingPresetId);
       if (!error) {
         setPresets(prev => prev.map(p => p.id === editingPresetId ? { ...p, ...payload, fields: payload.fields || p.fields } : p));
         resetForm();
+        queryClient.invalidateQueries({ queryKey: ['clinical', 'presets', 'service-and-procedure'] });
         toast.success('Preset updated');
       } else {
         toast.error('Failed to update');
@@ -501,6 +557,7 @@ export default function PresetForms() {
       if (!error && data) {
         setPresets(prev => [...prev, { ...data, fields: (data.fields as any) || [] } as PresetRecord]);
         resetForm();
+        queryClient.invalidateQueries({ queryKey: ['clinical', 'presets', 'service-and-procedure'] });
         toast.success('Preset added');
       }
     }
@@ -526,6 +583,77 @@ export default function PresetForms() {
 
   const removeField = (idx: number) => {
     setNewFields(prev => prev.filter((_, i) => i !== idx));
+  };
+
+  /** Detect another preset (any clinically-coloured type) that already uses
+   *  `color`. Used to warn on collisions when authoring a new colour. */
+  const colorCollisionName = (color: string): string | null => {
+    if (!color) return null;
+    const target = color.toLowerCase();
+    const hit = presets.find((p) => {
+      if (p.id === editingPresetId) return false;
+      const c = p.mappings && typeof p.mappings.color === 'string' ? p.mappings.color : null;
+      return c && c.toLowerCase() === target;
+    });
+    return hit?.name || null;
+  };
+
+  /** Inline Colour picker — rendered into each clinically-coloured preset form. */
+  const ColourField = () => {
+    if (!COLOR_TABS.has(activeTab)) return null;
+    const effective = newColor || colorForKey(editingPresetId || newName || 'preview');
+    const hex = hslToHex(effective);
+    const collidesWith = colorCollisionName(newColor);
+    return (
+      <div className="space-y-1.5 p-2 rounded-md border border-dashed border-border/60 bg-muted/20">
+        <div className="flex items-center justify-between">
+          <Label className="text-xs">Chart Colour</Label>
+          {newColor && (
+            <button
+              type="button"
+              onClick={() => setNewColor('')}
+              className="text-[10px] text-muted-foreground hover:text-foreground underline"
+            >
+              Use auto colour
+            </button>
+          )}
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <span
+            className="inline-block w-6 h-6 rounded border border-border"
+            style={{ backgroundColor: effective }}
+            aria-hidden
+          />
+          <input
+            type="color"
+            value={hex}
+            onChange={(e) => setNewColor(hexToHsl(e.target.value))}
+            className="h-7 w-10 rounded cursor-pointer border border-border"
+            aria-label="Pick colour"
+          />
+          <div className="flex gap-1 flex-wrap">
+            {COLOR_SWATCHES.map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setNewColor(c)}
+                aria-label={`Pick ${c}`}
+                className={`w-5 h-5 rounded border ${newColor === c ? 'ring-2 ring-primary border-primary' : 'border-border/60'}`}
+                style={{ backgroundColor: c }}
+              />
+            ))}
+          </div>
+          <span className="text-[9px] text-muted-foreground font-mono ml-auto">
+            {newColor ? 'custom' : 'auto-hash'}
+          </span>
+        </div>
+        {collidesWith && (
+          <p className="text-[10px] text-amber-600 dark:text-amber-400">
+            ⚠ Same colour as <strong>{collidesWith}</strong>
+          </p>
+        )}
+      </div>
+    );
   };
 
   // Email template handlers
@@ -645,6 +773,7 @@ export default function PresetForms() {
                   <Button onClick={addPreset} size="sm" className="gap-1"><Plus className="w-3 h-3" /> {editingPresetId ? 'Update Procedure' : 'Add Procedure'}</Button>
                   {editingPresetId && <Button variant="ghost" size="sm" onClick={resetForm} className="text-xs">Cancel Edit</Button>}
                 </div>
+                <ColourField />
               </CardContent>
             </Card>
           </TabsContent>
@@ -672,6 +801,7 @@ export default function PresetForms() {
                   <Button onClick={addPreset} size="sm" className="gap-1"><Plus className="w-3 h-3" /> {editingPresetId ? 'Update Diagnosis' : 'Add Diagnosis'}</Button>
                   {editingPresetId && <Button variant="ghost" size="sm" onClick={resetForm} className="text-xs">Cancel Edit</Button>}
                 </div>
+                <ColourField />
               </CardContent>
             </Card>
           </TabsContent>
@@ -943,6 +1073,7 @@ export default function PresetForms() {
 
                 <Button onClick={addPreset} size="sm" className="gap-1"><Plus className="w-3 h-3" /> {editingPresetId ? 'Update Request Type' : 'Add Request Type'}</Button>
                 {editingPresetId && <Button variant="ghost" size="sm" onClick={resetForm} className="text-xs">Cancel Edit</Button>}
+                <ColourField />
               </CardContent>
             </Card>
           </TabsContent>
@@ -963,6 +1094,7 @@ export default function PresetForms() {
                     <div className="space-y-1"><Label className="text-xs">Description</Label><Input value={newDescription} onChange={e => setNewDescription(e.target.value)} /></div>
                   </div>
                   <Button onClick={addPreset} size="sm"><Plus className="w-3 h-3 mr-1" /> Add</Button>
+                  <ColourField />
                 </CardContent>
               </Card>
             </TabsContent>

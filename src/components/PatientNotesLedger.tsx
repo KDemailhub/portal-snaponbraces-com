@@ -259,7 +259,11 @@ export default function PatientNotesLedger({ patientId, embedded = false }: Prop
         <div className="space-y-2">
           {filtered.map((n) => {
             const meta = SOURCE_META[n.source] || SOURCE_META.manual;
-            const tags = Array.isArray(n.tags) ? n.tags : [];
+            const tagArr = Array.isArray(n.tags) ? n.tags : [];
+            const tagObj = (!Array.isArray(n.tags) && n.tags && typeof n.tags === 'object') ? n.tags as Record<string, unknown> : null;
+            const teeth: string[] = tagObj && Array.isArray(tagObj.teeth) ? (tagObj.teeth as unknown[]).map(String) : [];
+            const codes: string[] = tagObj && Array.isArray(tagObj.codes) ? (tagObj.codes as unknown[]).map(String) : [];
+            const severity: string | null = tagObj && typeof tagObj.severity === 'string' ? (tagObj.severity as string) : null;
             const canDelete = isAdmin || n.author_id === user?.id;
             const authorName = n.author_id ? (authors[n.author_id] || 'Unknown') : 'System';
             const isMine = n.author_id === user?.id;
@@ -270,7 +274,13 @@ export default function PatientNotesLedger({ patientId, embedded = false }: Prop
                     <Badge className={`text-[9px] gap-1 ${meta.color}`}>
                       <meta.Icon className="w-2.5 h-2.5" /> {meta.label}
                     </Badge>
-                    {tags.map((t: any, i: number) => (
+                    {severity && (
+                      <Badge variant="outline" className="text-[9px] capitalize">{severity}</Badge>
+                    )}
+                    {codes.map((c, i) => (
+                      <Badge key={`c${i}`} variant="secondary" className="text-[9px] font-mono">{c}</Badge>
+                    ))}
+                    {tagArr.map((t: any, i: number) => (
                       <Badge key={i} variant="outline" className="text-[9px]">
                         {typeof t === 'string' ? t : (t?.label ?? JSON.stringify(t))}
                       </Badge>
@@ -284,6 +294,19 @@ export default function PatientNotesLedger({ patientId, embedded = false }: Prop
                   )}
                 </div>
                 <p className="text-xs whitespace-pre-wrap leading-relaxed">{n.body}</p>
+                {teeth.length > 0 && (
+                  <div className="flex flex-wrap gap-1 pt-0.5">
+                    {teeth.map((t) => (
+                      <span
+                        key={t}
+                        className="inline-flex items-center justify-center min-w-[26px] px-1 h-5 rounded border border-border bg-muted/40 text-[10px] font-mono"
+                        title={`Tooth ${t}`}
+                      >
+                        {t}
+                      </span>
+                    ))}
+                  </div>
+                )}
                 <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
                   <span className="flex items-center gap-1">
                     <User className="w-2.5 h-2.5" />
