@@ -106,13 +106,23 @@ export function useClinicalCodes(enabled = true) {
     enabled,
     staleTime: 5 * 60_000,
     queryFn: async () => {
+      // ICD-10 codes are now sourced from the unified `presets` table
+      // (type='icd10'). The legacy `clinical_codes` table is empty and
+      // retained only for backwards compatibility — see seed migrations.
       const { data, error } = await supabase
-        .from('clinical_codes')
-        .select('id, code, description, is_common')
-        .eq('category', 'icd10')
+        .from('presets')
+        .select('id, code, description, name, mappings')
+        .eq('type', 'icd10')
+        .eq('active', true)
+        .eq('is_deleted', false)
         .order('code');
       if (error) throw error;
-      return data || [];
+      return (data || []).map((p: any) => ({
+        id: p.id,
+        code: p.code as string,
+        description: (p.description ?? p.name ?? '') as string,
+        is_common: !!(p.mappings && p.mappings.is_common),
+      }));
     },
   });
 }
