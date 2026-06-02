@@ -466,24 +466,49 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
         </span>
       </div>
 
-      {/* Family colour legend — derived from seeded presets so chart stays in sync */}
+      {/* In-use legend — only colours actually painted on this chart right now */}
       {(() => {
-        const families = new Map<string, string>();
-        presets.forEach((p: any) => {
-          const fam = p?.mappings?.family;
-          const col = p?.mappings?.color;
-          if (fam && col && !families.has(fam)) families.set(fam, col);
+        const findingsInUse = new Map<string, string>();
+        const procsInUse = new Map<string, string>();
+        stateByTooth.forEach((s) => {
+          s.findings.forEach((f) => {
+            const codeArr = Array.isArray(f.icd10_codes) ? f.icd10_codes : [];
+            const code = codeArr.map((c: any) => (typeof c === 'string' ? c : c?.code)).find(Boolean) as string | undefined;
+            const label = code || f.finding_description || 'Finding';
+            const col = code ? colorMap.forCode(code) : colorMap.forName(f.finding_description || '');
+            findingsInUse.set(label, col);
+          });
+          [...s.completed, ...s.inProgress, ...s.planned].forEach((p) => {
+            const label = p.procedure_name;
+            const col = p.procedure_code ? colorMap.forCode(p.procedure_code) : colorMap.forName(p.procedure_name);
+            procsInUse.set(label, col);
+          });
         });
-        if (families.size === 0) return null;
+        if (findingsInUse.size === 0 && procsInUse.size === 0) return null;
         return (
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[9px] text-muted-foreground">
-            <span className="font-medium text-foreground/70">Categories:</span>
-            {Array.from(families.entries()).map(([fam, col]) => (
-              <span key={fam} className="flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded" style={{ backgroundColor: col }} />
-                {fam}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px] text-muted-foreground">
+            {findingsInUse.size > 0 && (
+              <span className="flex items-center gap-1 flex-wrap">
+                <span className="font-medium text-foreground/70">Findings:</span>
+                {Array.from(findingsInUse.entries()).slice(0, 8).map(([label, col]) => (
+                  <span key={`f-${label}`} className="inline-flex items-center gap-1">
+                    <span className="w-2.5 h-2.5 rounded" style={{ backgroundColor: col }} />
+                    <span className="truncate max-w-[120px]">{label}</span>
+                  </span>
+                ))}
               </span>
-            ))}
+            )}
+            {procsInUse.size > 0 && (
+              <span className="flex items-center gap-1 flex-wrap">
+                <span className="font-medium text-foreground/70">Procedures:</span>
+                {Array.from(procsInUse.entries()).slice(0, 8).map(([label, col]) => (
+                  <span key={`p-${label}`} className="inline-flex items-center gap-1">
+                    <span className="w-2.5 h-2.5 rounded" style={{ backgroundColor: col }} />
+                    <span className="truncate max-w-[120px]">{label}</span>
+                  </span>
+                ))}
+              </span>
+            )}
           </div>
         );
       })()}
