@@ -19,6 +19,8 @@ import { toast } from 'sonner';
 import { Plus, Trash2, GripVertical, ChevronDown, HelpCircle, Mail, Eye, Send, Save, Search } from 'lucide-react';
 import ToothChartSelector, { ToothSelection } from '@/components/ToothChartSelector';
 import ItemSpecEditor from '@/components/preset/ItemSpecEditor';
+import { useQueryClient } from '@tanstack/react-query';
+import { colorForKey } from '@/lib/clinical-color-map';
 
 interface PresetField {
   id: string;
@@ -49,6 +51,7 @@ interface PresetRecord {
   fields?: PresetField[];
   applies_to?: any;
   subcategory?: string;
+  mappings?: any;
 }
 
 interface EmailTemplate {
@@ -133,6 +136,47 @@ const TRIGGER_EVENTS = [
 
 // Tabs that map to `presets.type` (cross-cutting catalogs) vs `category` (legacy form types).
 const TYPE_TABS = new Set(['procedure', 'icd10']);
+
+/** Tabs where a colour is meaningful (drives the Clinical Tooth Chart legend). */
+const COLOR_TABS = new Set(['procedure', 'icd10', 'fee', 'item', 'request_type']);
+
+/** Curated swatch palette — mirrors clinical-color-map.PALETTE so legend stays consistent. */
+const COLOR_SWATCHES = [
+  'hsl(210, 80%, 55%)','hsl(150, 55%, 45%)','hsl(280, 60%, 60%)','hsl(30, 85%, 55%)',
+  'hsl(345, 75%, 58%)','hsl(190, 70%, 45%)','hsl(50, 85%, 50%)','hsl(260, 55%, 60%)',
+  'hsl(120, 45%, 45%)','hsl(15, 80%, 55%)','hsl(330, 55%, 55%)','hsl(170, 60%, 40%)',
+];
+
+/** Convert an HSL string to a #rrggbb hex value for the native <input type="color">. */
+function hslToHex(hsl: string): string {
+  const m = /hsla?\(\s*([-\d.]+)[,\s]+([-\d.]+)%[,\s]+([-\d.]+)%/i.exec(hsl);
+  if (!m) return '#888888';
+  const h = parseFloat(m[1]) / 360, s = parseFloat(m[2]) / 100, l = parseFloat(m[3]) / 100;
+  const k = (n: number) => (n + h * 12) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = (n: number) => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))));
+  return '#' + [f(0), f(8), f(4)].map((v) => v.toString(16).padStart(2, '0')).join('');
+}
+
+function hexToHsl(hex: string): string {
+  const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  if (!m) return 'hsl(0, 0%, 50%)';
+  const r = parseInt(m[1], 16) / 255, g = parseInt(m[2], 16) / 255, b = parseInt(m[3], 16) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  let h = 0, s = 0;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+      case g: h = (b - r) / d + 2; break;
+      case b: h = (r - g) / d + 4; break;
+    }
+    h *= 60;
+  }
+  return `hsl(${Math.round(h)}, ${Math.round(s * 100)}%, ${Math.round(l * 100)}%)`;
+}
 
 export default function PresetForms() {
   const { user } = useAuth();
