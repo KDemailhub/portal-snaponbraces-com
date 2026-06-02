@@ -585,6 +585,77 @@ export default function PresetForms() {
     setNewFields(prev => prev.filter((_, i) => i !== idx));
   };
 
+  /** Detect another preset (any clinically-coloured type) that already uses
+   *  `color`. Used to warn on collisions when authoring a new colour. */
+  const colorCollisionName = (color: string): string | null => {
+    if (!color) return null;
+    const target = color.toLowerCase();
+    const hit = presets.find((p) => {
+      if (p.id === editingPresetId) return false;
+      const c = p.mappings && typeof p.mappings.color === 'string' ? p.mappings.color : null;
+      return c && c.toLowerCase() === target;
+    });
+    return hit?.name || null;
+  };
+
+  /** Inline Colour picker — rendered into each clinically-coloured preset form. */
+  const ColourField = () => {
+    if (!COLOR_TABS.has(activeTab)) return null;
+    const effective = newColor || colorForKey(editingPresetId || newName || 'preview');
+    const hex = hslToHex(effective);
+    const collidesWith = colorCollisionName(newColor);
+    return (
+      <div className="space-y-1.5 p-2 rounded-md border border-dashed border-border/60 bg-muted/20">
+        <div className="flex items-center justify-between">
+          <Label className="text-xs">Chart Colour</Label>
+          {newColor && (
+            <button
+              type="button"
+              onClick={() => setNewColor('')}
+              className="text-[10px] text-muted-foreground hover:text-foreground underline"
+            >
+              Use auto colour
+            </button>
+          )}
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <span
+            className="inline-block w-6 h-6 rounded border border-border"
+            style={{ backgroundColor: effective }}
+            aria-hidden
+          />
+          <input
+            type="color"
+            value={hex}
+            onChange={(e) => setNewColor(hexToHsl(e.target.value))}
+            className="h-7 w-10 rounded cursor-pointer border border-border"
+            aria-label="Pick colour"
+          />
+          <div className="flex gap-1 flex-wrap">
+            {COLOR_SWATCHES.map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setNewColor(c)}
+                aria-label={`Pick ${c}`}
+                className={`w-5 h-5 rounded border ${newColor === c ? 'ring-2 ring-primary border-primary' : 'border-border/60'}`}
+                style={{ backgroundColor: c }}
+              />
+            ))}
+          </div>
+          <span className="text-[9px] text-muted-foreground font-mono ml-auto">
+            {newColor ? 'custom' : 'auto-hash'}
+          </span>
+        </div>
+        {collidesWith && (
+          <p className="text-[10px] text-amber-600 dark:text-amber-400">
+            ⚠ Same colour as <strong>{collidesWith}</strong>
+          </p>
+        )}
+      </div>
+    );
+  };
+
   // Email template handlers
   const selectEmailTemplate = (t: EmailTemplate) => {
     setSelectedTemplate(t);
