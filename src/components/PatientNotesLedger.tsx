@@ -23,10 +23,11 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { ScrollText, Plus, Trash2, Stethoscope, ClipboardList, FileSignature, Receipt, CreditCard, Pencil, ArrowRight, User } from 'lucide-react';
+import { ScrollText, Plus, Trash2, Stethoscope, ClipboardList, FileSignature, Receipt, CreditCard, Pencil, ArrowRight, User, Mic } from 'lucide-react';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { useAssetUrl } from '@/hooks/useAssetUrl';
 
 interface PatientNote {
   id: string;
@@ -47,6 +48,8 @@ const SOURCE_META: Record<string, { label: string; color: string; Icon: typeof S
   consent:   { label: 'Consent',   color: 'bg-purple-500/15 text-purple-700 dark:text-purple-300',  Icon: FileSignature },
   invoice:   { label: 'Invoice',   color: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300', Icon: Receipt },
   receipt:   { label: 'Receipt',   color: 'bg-teal-500/15 text-teal-700 dark:text-teal-300',        Icon: CreditCard },
+  voice:     { label: 'Voice',     color: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',        Icon: Mic },
+  'ai-voice':{ label: 'AI Voice',  color: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',        Icon: Mic },
 };
 
 type DateFilter = 'today' | '7d' | 'all';
@@ -264,6 +267,8 @@ export default function PatientNotesLedger({ patientId, embedded = false }: Prop
             const teeth: string[] = tagObj && Array.isArray(tagObj.teeth) ? (tagObj.teeth as unknown[]).map(String) : [];
             const codes: string[] = tagObj && Array.isArray(tagObj.codes) ? (tagObj.codes as unknown[]).map(String) : [];
             const severity: string | null = tagObj && typeof tagObj.severity === 'string' ? (tagObj.severity as string) : null;
+            const audioPath: string | null = tagObj && typeof tagObj.audio_path === 'string' ? (tagObj.audio_path as string) : null;
+            const audioAssetId: string | null = tagObj && typeof tagObj.audio_asset_id === 'string' ? (tagObj.audio_asset_id as string) : null;
             const canDelete = isAdmin || n.author_id === user?.id;
             const authorName = n.author_id ? (authors[n.author_id] || 'Unknown') : 'System';
             const isMine = n.author_id === user?.id;
@@ -307,6 +312,9 @@ export default function PatientNotesLedger({ patientId, embedded = false }: Prop
                     ))}
                   </div>
                 )}
+                {(audioPath || audioAssetId) && (
+                  <LedgerAudioPlayer path={audioPath} />
+                )}
                 <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
                   <span className="flex items-center gap-1">
                     <User className="w-2.5 h-2.5" />
@@ -337,6 +345,21 @@ export default function PatientNotesLedger({ patientId, embedded = false }: Prop
         destructive
         onConfirm={doDeleteNote}
       />
+    </div>
+  );
+}
+
+/** Inline audio player for ledger rows that have an attached audio asset. */
+function LedgerAudioPlayer({ path }: { path: string | null }) {
+  const url = useAssetUrl(path || undefined);
+  if (!path) return null;
+  if (!url) {
+    return <p className="text-[10px] text-muted-foreground italic">Loading audio…</p>;
+  }
+  return (
+    <div className="flex items-center gap-2 pt-0.5">
+      <Mic className="w-3 h-3 text-rose-500 shrink-0" />
+      <audio src={url} controls className="h-7 max-w-full" />
     </div>
   );
 }

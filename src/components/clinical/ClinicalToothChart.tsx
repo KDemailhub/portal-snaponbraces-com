@@ -189,10 +189,10 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
     const completed = st?.completed[0];
     const planned = st?.inProgress[0] || st?.planned[0];
     const dominant = completed || planned;
-    const fillColor = dominant
-      ? colorMap.forCode(dominant.procedure_code) !== 'hsl(var(--muted-foreground))'
-        ? colorMap.forCode(dominant.procedure_code)
-        : colorMap.forName(dominant.procedure_name)
+    const procColor = dominant
+      ? (dominant.procedure_code
+          ? colorMap.forCode(dominant.procedure_code)
+          : colorMap.forName(dominant.procedure_name))
       : null;
 
     // Pick worst finding severity for border.
@@ -201,8 +201,45 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
       return (SEVERITY_RANK[f.severity] || 0) > (SEVERITY_RANK[acc] || 0) ? f.severity : acc;
     }, null) || null;
 
-    const borderColor = worstSeverity ? SEVERITY_BORDER[worstSeverity] : undefined;
+    // Worst finding → its colour (used as fill fallback when there is no procedure).
+    const worstFinding = st?.findings[0];
+    const findingColor = worstFinding
+      ? (() => {
+          const codeArr = Array.isArray(worstFinding.icd10_codes) ? worstFinding.icd10_codes : [];
+          const firstCode = codeArr
+            .map((c: any) => (typeof c === 'string' ? c : c?.code))
+            .find(Boolean) as string | undefined;
+          return firstCode
+            ? colorMap.forCode(firstCode)
+            : colorMap.forName(worstFinding.finding_description || '');
+        })()
+      : null;
+
+    // Fill priority: completed proc (solid) > planned proc (medium) > finding (soft).
+    const fillColor = procColor || findingColor;
+    const fillAlpha = completed ? 0.5 : planned ? 0.22 : findingColor ? 0.18 : 0;
+
+    // Border priority: severity colour > planned/in-progress procedure colour > default.
+    const borderColor = worstSeverity
+      ? SEVERITY_BORDER[worstSeverity]
+      : (procColor || undefined);
     const isDotted = !completed && !!planned; // planned/in-progress only → dotted
+
+    // Count of extra entries for the overflow dot row.
+    const totalEntries = (st?.findings.length || 0) + (st?.planned.length || 0) + (st?.inProgress.length || 0) + (st?.completed.length || 0);
+    const extras: { color: string; key: string }[] = [];
+    if (st) {
+      [...st.completed, ...st.inProgress, ...st.planned].slice(1, 4).forEach((p, i) => {
+        extras.push({ key: `p${p.id}-${i}`, color: p.procedure_code ? colorMap.forCode(p.procedure_code) : colorMap.forName(p.procedure_name) });
+      });
+      st.findings.slice(worstFinding ? 1 : 0, 3).forEach((f, i) => {
+        const codeArr = Array.isArray(f.icd10_codes) ? f.icd10_codes : [];
+        const firstCode = codeArr.map((c: any) => (typeof c === 'string' ? c : c?.code)).find(Boolean) as string | undefined;
+        extras.push({ key: `f${f.id}-${i}`, color: firstCode ? colorMap.forCode(firstCode) : colorMap.forName(f.finding_description || '') });
+      });
+    }
+    const extraDots = extras.slice(0, 3);
+    const overflow = totalEntries - 1 - extraDots.length; // -1 for dominant already shown via fill
 
     const dimensions = size === 'sm'
       ? 'w-6 h-7'
@@ -211,9 +248,9 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
 
     const style: React.CSSProperties = {
       borderColor: isSelected ? 'hsl(var(--primary))' : (borderColor || 'hsl(var(--border))'),
-      borderWidth: isSelected ? 2.5 : worstSeverity ? 2 : 1.5,
+      borderWidth: isSelected ? 2.5 : (worstSeverity || procColor) ? 2 : 1.5,
       borderStyle: isDotted ? 'dashed' : 'solid',
-      backgroundColor: fillColor ? tint(fillColor, completed ? 0.45 : 0.18) : undefined,
+      backgroundColor: fillColor && fillAlpha > 0 ? tint(fillColor, fillAlpha) : undefined,
       color: fillColor && completed ? 'white' : undefined,
     };
 
@@ -221,7 +258,7 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
       <button
         type="button"
         onClick={(e) => toggleTooth(tooth, e)}
-        className={`relative ${dimensions} ${fontSize} rounded border font-mono transition-all touch-manipulation flex items-center justify-center ${isSelected ? 'ring-2 ring-primary/40' : ''} ${readOnly ? 'cursor-default' : 'cursor-pointer hover:scale-105'}`}
+        className={`relative ${dimensions} ${fontSize} rounded border font-mono transition-all touch-manipulation flex flex-col items-center justify-center ${isSelected ? 'ring-2 ring-primary/40' : ''} ${readOnly ? 'cursor-default' : 'cursor-pointer hover:scale-105'}`}
         style={style}
         aria-label={`Tooth ${tooth}`}
       >
@@ -237,6 +274,14 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
           />
         )}
         <span className="relative">{tooth}</span>
+        {extraDots.length > 0 && (
+          <span className="relative flex items-center gap-[2px] mt-[1px]" aria-hidden>
+            {extraDots.map((d) => (
+              <span key={d.key} className="w-[4px] h-[4px] rounded-full" style={{ backgroundColor: d.color }} />
+            ))}
+            {overflow > 0 && <span className="text-[7px] leading-none opacity-70">+{overflow}</span>}
+          </span>
+        )}
       </button>
     );
 
@@ -421,24 +466,49 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
         </span>
       </div>
 
-      {/* Family colour legend — derived from seeded presets so chart stays in sync */}
+      {/* In-use legend — only colours actually painted on this chart right now */}
       {(() => {
-        const families = new Map<string, string>();
-        presets.forEach((p: any) => {
-          const fam = p?.mappings?.family;
-          const col = p?.mappings?.color;
-          if (fam && col && !families.has(fam)) families.set(fam, col);
+        const findingsInUse = new Map<string, string>();
+        const procsInUse = new Map<string, string>();
+        stateByTooth.forEach((s) => {
+          s.findings.forEach((f) => {
+            const codeArr = Array.isArray(f.icd10_codes) ? f.icd10_codes : [];
+            const code = codeArr.map((c: any) => (typeof c === 'string' ? c : c?.code)).find(Boolean) as string | undefined;
+            const label = code || f.finding_description || 'Finding';
+            const col = code ? colorMap.forCode(code) : colorMap.forName(f.finding_description || '');
+            findingsInUse.set(label, col);
+          });
+          [...s.completed, ...s.inProgress, ...s.planned].forEach((p) => {
+            const label = p.procedure_name;
+            const col = p.procedure_code ? colorMap.forCode(p.procedure_code) : colorMap.forName(p.procedure_name);
+            procsInUse.set(label, col);
+          });
         });
-        if (families.size === 0) return null;
+        if (findingsInUse.size === 0 && procsInUse.size === 0) return null;
         return (
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[9px] text-muted-foreground">
-            <span className="font-medium text-foreground/70">Categories:</span>
-            {Array.from(families.entries()).map(([fam, col]) => (
-              <span key={fam} className="flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded" style={{ backgroundColor: col }} />
-                {fam}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px] text-muted-foreground">
+            {findingsInUse.size > 0 && (
+              <span className="flex items-center gap-1 flex-wrap">
+                <span className="font-medium text-foreground/70">Findings:</span>
+                {Array.from(findingsInUse.entries()).slice(0, 8).map(([label, col]) => (
+                  <span key={`f-${label}`} className="inline-flex items-center gap-1">
+                    <span className="w-2.5 h-2.5 rounded" style={{ backgroundColor: col }} />
+                    <span className="truncate max-w-[120px]">{label}</span>
+                  </span>
+                ))}
               </span>
-            ))}
+            )}
+            {procsInUse.size > 0 && (
+              <span className="flex items-center gap-1 flex-wrap">
+                <span className="font-medium text-foreground/70">Procedures:</span>
+                {Array.from(procsInUse.entries()).slice(0, 8).map(([label, col]) => (
+                  <span key={`p-${label}`} className="inline-flex items-center gap-1">
+                    <span className="w-2.5 h-2.5 rounded" style={{ backgroundColor: col }} />
+                    <span className="truncate max-w-[120px]">{label}</span>
+                  </span>
+                ))}
+              </span>
+            )}
           </div>
         );
       })()}

@@ -1,82 +1,113 @@
+
 ## Goal
 
-Seed a complete, production-ready catalog of dental ICD-10 findings and CDT procedure presets (with fees + legend colours), and audit/repair wiring across the clinical, billing, and chart modules so the new data flows end-to-end with no gaps.
+Three connected fixes, scoped so nothing else regresses:
 
-## Scope
+1. Tooth chart actually **shows** the finding / procedure colors (currently silent).
+2. Execution (and findings + plans) can be edited **without voice / without AI**.
+3. Voice = pure **speech-to-text** by default. AI extraction is an explicit opt-in. The raw audio can be **Saved** (→ `assets` + Reconciliation Ledger row for that date) or **Discarded**.
 
-### 1. Seed dental ICD-10 findings (~70 codes)
+No new tables. No schema-breaking changes. Reuses `assets`, `case-files` bucket, `patient_notes`.
 
-Insert into `presets` as `type='icd10'`, `category='icd10'`, `applicable_modules=['clinical']`, with `mappings.color` set per family and `mappings.is_common=true` for the top 20.
+---
 
-Families & legend colour theme:
+## 1. Tooth chart — make colors visible
 
+File: `src/components/clinical/ClinicalToothChart.tsx`
+
+Current bug: `fillColor` is set **only** when a dominant procedure exists, so teeth that only have findings render with no fill at all. Border colors require a severity. Many seeded ICD-10 / procedure rows resolve to a color via the hash palette but it's never painted.
+
+Changes (presentation only):
+
+- `renderTooth` chooses fill source in this order:
+  1. Dominant completed procedure → solid tint (`alpha 0.5`).
+  2. Dominant planned / in-progress procedure → dashed border + medium tint (`alpha 0.22`).
+  3. Worst finding (when no procedure) → soft tint of the finding's color (`alpha 0.18`) using `colorMap.forCode(icd10)` with `forName(finding_description)` fallback.
+- Border:
+  - Severity color when a finding exists (unchanged).
+  - Otherwise the dominant procedure color (so a planned crown shows a blue ring, not a gray one).
+- Add **two micro-dots** under the tooth number when more than one finding/procedure stacks on the tooth — colored swatches for each extra entry, capped at 3 dots + `+N`. No popover triggers, purely visual; keeps clutter from returning.
+- Legend below the chart already exists — extend it to show only colors that are *currently in use on the visible chart* (derive from `stateByTooth`), grouped into "Findings" / "Procedures". Empty state hidden.
+- Ensure HSL strings flow through `tint()` correctly — already do.
+
+No DB or hook changes needed; `useClinicalColorMap` already returns finding + procedure presets.
+
+---
+
+## 2. Voice capture = transcript-first, AI optional, audio optional
+
+File: `src/components/clinical/VoiceClinicalCapture.tsx` (replace AI-on-stop behavior).
+
+New flow after `Stop`:
+
+1. Always run `transcribe-audio` (cheap, needed for any text outcome).
+2. Open a single **"Voice note"** dialog with three sections:
+   - **Transcript** (editable textarea, pre-filled).
+   - **Save to** selector: `Ledger entry (default)` · `Attach to finding…` · `Attach to plan…` · `Attach to procedure (execution)…`. The "Attach to…" options lazy-load the patient's recent rows so the user can pick which entity the note belongs to.
+   - **Audio**: inline `<audio>` preview + radio `Save audio to assets` / `Discard`.
+3. Footer buttons:
+   - **Save note** (primary) — writes one `patient_notes` row, source `voice`, body = edited transcript, `tags.audio_asset_id` set if the user chose Save. Also updates the chosen finding/procedure's `notes` when "Attach to…" was used.
+   - **AI Analyze** (secondary, lucide `Sparkles`) — only then call `extract-clinical-from-voice` and hand off to the existing `ClinicalProposalDialog`. This is the *only* path that consumes Gemini tokens.
+   - **Discard**.
+
+This way the default path costs 0 LLM tokens and matches the user's "voice → text into ledger" requirement.
+
+Audio asset persistence (only when user picks "Save audio"):
+
+- Upload blob to `case-files` bucket at `audio/${patientId}/${noteId}.webm`.
+- Insert `assets` row: `case_id = patientId`, `category = 'Audio'`, `file_type = 'audio/webm'`, `original_name = 'voice-YYYYMMDD-HHmm.webm'`, `tags = ['clinical-voice','reconciliation']`, `related_id = note.id`.
+- Store `{ audio_asset_id, audio_url }` inside the `patient_notes.tags` JSON so the ledger can render a play button without a join.
+
+Reuses existing RLS — `can_access_patient` already governs both tables.
+
+Delete the now-redundant `ProcedureExecutionVoice.tsx` import comment guard; the unified capture replaces it. Existing inline manual flow stays untouched.
+
+---
+
+## 3. Execution (and findings/plan) — manual is already present, make it the default
+
+File: `src/components/clinical/ProcedureExecutionInline.tsx` is already the manual editor (Play / Complete / billing). No changes needed there.
+
+In `ClinicalWorkflowPanel.tsx`:
+
+- The header chip "Voice-to-Clinical" stays but is **collapsed by default** (just the mic button + label). User must click it to open the recorder. Removes the perception that voice is the only path.
+- Inside the Execution tab, keep the existing manual buttons. Selecting teeth on the chart and using the action bar's "Mark progress" popover already calls `onQuickAction('execution', { kind: 'advance_procedure' })` — verify it advances `planned → in_progress → completed` without needing voice. Add a tiny inline "Note" field to the popover (optional) so the user can attach a short manual reconciliation note without going through the dialog.
+
+---
+
+## 4. Reconciliation ledger — show audio + tooth chips
+
+File: `src/components/PatientNotesLedger.tsx` (already renders tooth chips).
+
+- When a row's `tags.audio_asset_id` is set, render an `🎙 Play` button that opens an inline `<audio>` via `useAssetUrl(audio_asset_id)` (existing hook).
+- Group by date is already date-bucketed; the saved audio appears in the same date bucket as its transcript note — satisfies "audio should appear in reconciliation ledger for that date".
+
+---
+
+## 5. Assets page surfacing
+
+File: `src/pages/GlobalAssets.tsx` already lists rows from `assets`. Because the new audio rows carry `category='Audio'` and `tags=['clinical-voice']`, they show up automatically. Add `'Audio'` to the category filter chip list if it isn't there. Add an inline `<audio controls>` preview when `file_type` starts with `audio/`.
+
+---
+
+## Technical notes
+
+- Token use: only the secondary **AI Analyze** button hits `extract-clinical-from-voice`. `transcribe-audio` is unchanged (Whisper-cheap) and is the one call needed for any text outcome.
+- Reuses existing `case-files` bucket; no new storage bucket, no migration.
+- Color logic is fully client-side and deterministic; the same key always resolves to the same HSL, so chart, legend, ledger chip, and Preset editor stay in sync.
+- Mobile preserved — chart selection action bar and 2-row arch layout untouched.
+- No changes to RLS, edge functions, or shared services beyond the two component files and the ledger renderer.
+
+---
+
+## Files to edit
+
+```text
+src/components/clinical/ClinicalToothChart.tsx       (fill/border + legend in-use)
+src/components/clinical/VoiceClinicalCapture.tsx     (transcript-first dialog, optional AI, audio save)
+src/components/clinical/ClinicalWorkflowPanel.tsx    (collapse voice card by default; small popover note field)
+src/components/PatientNotesLedger.tsx                (audio play chip)
+src/pages/GlobalAssets.tsx                           (audio preview + category chip)
 ```
-Caries (K02.*)             → hsl(15, 80%, 55%)   vermilion
-Pulp/periapical (K04.*)    → hsl(345, 75%, 58%)  rose
-Gingivitis (K05.0-1)       → hsl(50, 85%, 50%)   amber
-Periodontitis (K05.2-6)    → hsl(280, 60%, 60%)  purple
-Tooth loss / edentulism    → hsl(210, 10%, 40%)  slate
-Anomalies (K00.*)          → hsl(190, 70%, 45%)  teal
-Eruption/impaction (K01.*) → hsl(260, 55%, 60%)  indigo
-Malocclusion (M26.*)       → hsl(330, 55%, 55%)  magenta
-TMJ disorders (M26.6*)     → hsl(170, 60%, 40%)  emerald
-Trauma/fracture (S02.5*)   → hsl(0, 0%, 10%)     near-black
-Wear/erosion (K03.*)       → hsl(30, 50%, 45%)   bronze
-Soft-tissue (K12-K13)      → hsl(120, 45%, 45%)  forest
-```
 
-Includes: K02.51/52/53/61/62, K04.0/1/2/4/5/6/7, K05.00/10/20-22/30-32, K08.1/4/89, K00.0/1/2/6, K01.0/1, M26.211/212/220/221/4, M26.601-609, K03.0/1/2/6/81, K12.0/30, S02.5XXA, etc.
-
-### 2. Seed dental CDT procedures (~80 codes with fees)
-
-Insert as `type='procedure'`, `category='procedure'`, `applicable_modules=['clinical','financial']`, with `unit_price` (default INR fees, editable later), `mappings.color` per family, and `mappings.icd10` linking common findings:
-
-```
-Diagnostic D0xxx           → hsl(210, 80%, 55%)  blue
-Preventive D1xxx           → hsl(150, 55%, 45%)  green
-Restorative D2xxx          → hsl(30, 85%, 55%)   orange
-Endodontics D3xxx          → hsl(345, 75%, 58%)  rose
-Periodontics D4xxx         → hsl(280, 60%, 60%)  purple
-Prosth-removable D5xxx     → hsl(260, 55%, 60%)  indigo
-Implants D6xxx             → hsl(190, 70%, 45%)  teal
-Prosth-fixed D6xxx (crown) → hsl(170, 60%, 40%)  emerald
-Oral surgery D7xxx         → hsl(0, 0%, 10%)     black (extractions)
-Orthodontics D8xxx         → hsl(330, 55%, 55%)  magenta
-Adjunctive D9xxx           → hsl(120, 45%, 45%)  forest
-```
-
-Includes consults, exams, X-rays/CBCT, scaling, fluoride, sealants, amalgam/composite restorations (1-4 surfaces), inlays/onlays, RCT (anterior/premolar/molar/re-RCT), apicoectomy, SRP, flap surgery, gingivectomy, dentures (complete/partial), implants & abutments, crowns (PFM/zirconia/emax), bridges, extractions (simple/surgical/wisdom), aligners/braces, IPR, retainers, nightguards.
-
-### 3. Wiring audit & fixes
-
-| Surface | Check / fix |
-|---|---|
-| `useClinicalColorMap` query filter | Confirm it returns rows for the new `type='icd10'` and `type='procedure'` (it already covers both). Add `category='icd10'` to the OR so legacy filters match. |
-| `ICD10Picker` | Already reads from `presets` kind='icd10' — verify the common-set fallback shows the seeded 20. |
-| `ClinicalToothChart` legend | Render legend chips for all seeded colour families (group by family label, not per code) so the chart legend stays readable. |
-| `PresetForms` editor | Confirm colour picker shows seeded `mappings.color`. No code change expected. |
-| `PatientNotesLedger` chips | Verify code badge tints use the same map. |
-| `TreatmentPlanOptionsPanel` | Procedure dropdown should source from new `type='procedure'` rows and auto-fill `unit_price` as the line fee. |
-| `Billing` autofill | Confirm `getDefaultFee()` / `presetToInvoiceLine()` resolves seeded fees. |
-| `clinical_codes` table | Legacy table — if any panel still reads from it instead of `presets`, switch it to the unified source (no data migration needed; the seed lives in `presets`). |
-
-### 4. Production-readiness sweep (read-only audit, report only)
-
-- Run `supabase--linter` and the project lint scripts (`lint-notification-coverage`, `lint-project-surfaces`, `lint-uncapped-queries`).
-- Spot-check RLS on `presets` (insert/select for clinical users).
-- Verify realtime channels still subscribe after seed (no schema change, so safe).
-- Report any findings inline; fix only direct wiring breaks introduced by the new presets. Larger refactors will be listed as follow-ups, not silently changed.
-
-## Technical Notes
-
-- Seed runs as a single `INSERT … ON CONFLICT (code) WHERE type IN ('icd10','procedure') DO NOTHING` via the insert tool. If no unique index on `code` exists for those types, the seed pre-checks with `NOT EXISTS` per row to stay idempotent.
-- All inserts set `company_id = NULL` (global presets) and `active = true`.
-- Fees use INR (matching project locale); admin can override per-company later in Preset Forms.
-- No schema migration is required — `mappings jsonb` already stores `color`, `icd10`, `is_common`.
-- No client code rewrites needed beyond the small adjustments listed in §3.
-
-## Deliverables
-
-1. One insert call seeding ~70 ICD-10 + ~80 procedure presets.
-2. Minor edits to `useClinicalColorMap`, `ClinicalToothChart` legend, and any panel still reading `clinical_codes`.
-3. Short production-readiness report appended to chat (no doc file changes unless asked).
+No DB migrations, no edge function changes, no new dependencies.
