@@ -773,6 +773,7 @@ export default function PresetForms() {
                   <Button onClick={addPreset} size="sm" className="gap-1"><Plus className="w-3 h-3" /> {editingPresetId ? 'Update Procedure' : 'Add Procedure'}</Button>
                   {editingPresetId && <Button variant="ghost" size="sm" onClick={resetForm} className="text-xs">Cancel Edit</Button>}
                 </div>
+                <ColourField />
               </CardContent>
             </Card>
           </TabsContent>
@@ -800,6 +801,7 @@ export default function PresetForms() {
                   <Button onClick={addPreset} size="sm" className="gap-1"><Plus className="w-3 h-3" /> {editingPresetId ? 'Update Diagnosis' : 'Add Diagnosis'}</Button>
                   {editingPresetId && <Button variant="ghost" size="sm" onClick={resetForm} className="text-xs">Cancel Edit</Button>}
                 </div>
+                <ColourField />
               </CardContent>
             </Card>
           </TabsContent>
