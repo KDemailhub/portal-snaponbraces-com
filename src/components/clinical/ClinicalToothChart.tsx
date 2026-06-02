@@ -421,6 +421,28 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
         </span>
       </div>
 
+      {/* Family colour legend — derived from seeded presets so chart stays in sync */}
+      {(() => {
+        const families = new Map<string, string>();
+        presets.forEach((p: any) => {
+          const fam = p?.mappings?.family;
+          const col = p?.mappings?.color;
+          if (fam && col && !families.has(fam)) families.set(fam, col);
+        });
+        if (families.size === 0) return null;
+        return (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[9px] text-muted-foreground">
+            <span className="font-medium text-foreground/70">Categories:</span>
+            {Array.from(families.entries()).map(([fam, col]) => (
+              <span key={fam} className="flex items-center gap-1">
+                <span className="w-2.5 h-2.5 rounded" style={{ backgroundColor: col }} />
+                {fam}
+              </span>
+            ))}
+          </div>
+        );
+      })()}
+
       {selectedTeeth.length > 0 && (
         <div className="flex gap-1 flex-wrap">
           {selectedTeeth.map((t) => <Badge key={t} variant="secondary" className="text-[9px]">🦷 {t}</Badge>)}
