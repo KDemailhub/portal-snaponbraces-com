@@ -462,7 +462,7 @@ export default function PresetForms() {
   const resetForm = () => {
     setNewName(''); setNewFee(''); setNewDescription(''); setNewUnitPrice('');
     setNewUnit(''); setNewDiscountValue(''); setNewTaxRate(''); setNewFields([]);
-    setNewCode(''); setNewSubcategory(''); setNewCatCategory('');
+    setNewCode(''); setNewSubcategory(''); setNewCatCategory(''); setNewColor('');
     setEditingPresetId(null);
   };
 
@@ -479,6 +479,7 @@ export default function PresetForms() {
     setNewCode((p as any).code || '');
     setNewSubcategory(p.subcategory || '');
     setNewCatCategory(p.category || '');
+    setNewColor(p.mappings && typeof p.mappings.color === 'string' ? p.mappings.color : '');
     if (p.discount_type) setNewDiscountType(p.discount_type);
     // For catalog rows, the active tab is type-driven (procedure / icd10)
     setActiveTab(TYPE_TABS.has(p.type) ? p.type : p.category);
@@ -533,11 +534,20 @@ export default function PresetForms() {
       payload.description = newDescription && newDescription !== '__none__' ? newDescription : null;
     }
 
+    // Colour: persist into `mappings.color` for clinically-relevant preset tabs.
+    if (COLOR_TABS.has(activeTab) && newColor) {
+      const existing = editingPresetId
+        ? (presets.find((p) => p.id === editingPresetId)?.mappings) || {}
+        : {};
+      payload.mappings = { ...(typeof existing === 'object' ? existing : {}), color: newColor };
+    }
+
     if (editingPresetId) {
       const { error } = await supabase.from('presets').update(payload).eq('id', editingPresetId);
       if (!error) {
         setPresets(prev => prev.map(p => p.id === editingPresetId ? { ...p, ...payload, fields: payload.fields || p.fields } : p));
         resetForm();
+        queryClient.invalidateQueries({ queryKey: ['clinical', 'presets', 'service-and-procedure'] });
         toast.success('Preset updated');
       } else {
         toast.error('Failed to update');
@@ -547,6 +557,7 @@ export default function PresetForms() {
       if (!error && data) {
         setPresets(prev => [...prev, { ...data, fields: (data.fields as any) || [] } as PresetRecord]);
         resetForm();
+        queryClient.invalidateQueries({ queryKey: ['clinical', 'presets', 'service-and-procedure'] });
         toast.success('Preset added');
       }
     }
