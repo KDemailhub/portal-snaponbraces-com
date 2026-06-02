@@ -1,73 +1,82 @@
-## Goals
+## Goal
 
-Four targeted fixes to the Clinical Workflow chart + presets so the new layered chart stops feeling cluttered, works on mobile, exposes per-tooth context in the ledger, and gets a proper colour field on presets.
+Seed a complete, production-ready catalog of dental ICD-10 findings and CDT procedure presets (with fees + legend colours), and audit/repair wiring across the clinical, billing, and chart modules so the new data flows end-to-end with no gaps.
 
----
+## Scope
 
-### 1. Ledger entries show teeth numbers
+### 1. Seed dental ICD-10 findings (~70 codes)
 
-**Problem.** Ledger rows like "Finding · jhgfjh" don't say which teeth the finding was filed against, so reconciliation is blind.
+Insert into `presets` as `type='icd10'`, `category='icd10'`, `applicable_modules=['clinical']`, with `mappings.color` set per family and `mappings.is_common=true` for the top 20.
 
-**Fix.**
-- DB-side: update the trigger that writes to `patient_notes` from `clinical_findings` / `procedure_records` so the inserted row carries `tags.tooth_numbers` (array) and appends `" · teeth: 21, 22, 23"` to `body` when teeth exist. Migration only touches the trigger function — no schema change.
-- UI-side: `PatientNotesLedger.tsx` reads `tags.tooth_numbers` and, when present, renders small Palmer chips (`#21`, `#22`, …) under the body. Falls back gracefully when older rows have no tags.
-- Same chips also rendered in the embedded reconciliation strip under the chart.
+Families & legend colour theme:
 
-### 2. Mobile-compatible dental chart
+```
+Caries (K02.*)             → hsl(15, 80%, 55%)   vermilion
+Pulp/periapical (K04.*)    → hsl(345, 75%, 58%)  rose
+Gingivitis (K05.0-1)       → hsl(50, 85%, 50%)   amber
+Periodontitis (K05.2-6)    → hsl(280, 60%, 60%)  purple
+Tooth loss / edentulism    → hsl(210, 10%, 40%)  slate
+Anomalies (K00.*)          → hsl(190, 70%, 45%)  teal
+Eruption/impaction (K01.*) → hsl(260, 55%, 60%)  indigo
+Malocclusion (M26.*)       → hsl(330, 55%, 55%)  magenta
+TMJ disorders (M26.6*)     → hsl(170, 60%, 40%)  emerald
+Trauma/fracture (S02.5*)   → hsl(0, 0%, 10%)     near-black
+Wear/erosion (K03.*)       → hsl(30, 50%, 45%)   bronze
+Soft-tissue (K12-K13)      → hsl(120, 45%, 45%)  forest
+```
 
-**Problem.** At 390 px the 16-tooth row overflows; the "⋯" trigger is too small for thumbs; quadrant chips wrap awkwardly.
+Includes: K02.51/52/53/61/62, K04.0/1/2/4/5/6/7, K05.00/10/20-22/30-32, K08.1/4/89, K00.0/1/2/6, K01.0/1, M26.211/212/220/221/4, M26.601-609, K03.0/1/2/6/81, K12.0/30, S02.5XXA, etc.
 
-**Fix in `ClinicalToothChart.tsx`** (visual only, no API change):
-- Switch each arch to a **2-row layout on mobile** (right quadrant on row 1, left quadrant on row 2, midline shown as a heading divider). Desktop keeps the single-row split.
-- Increase tooth body to `w-10 h-11` on mobile, `touch-manipulation`, drop the per-tooth "⋯" chip on mobile entirely (see #3).
-- Quadrant/arch chips collapse into a `Sheet` triggered by a single "Select…" pill on mobile.
-- Popover uses `side="bottom"`, `collisionPadding={12}`, `w-[calc(100vw-1.5rem)]` on mobile.
-- Legend wraps to two rows with `gap-y-1`.
+### 2. Seed dental CDT procedures (~80 codes with fees)
 
-### 3. Remove the per-tooth "⋯" clutter — reuse the existing tab pattern
+Insert as `type='procedure'`, `category='procedure'`, `applicable_modules=['clinical','financial']`, with `unit_price` (default INR fees, editable later), `mappings.color` per family, and `mappings.icd10` linking common findings:
 
-**Problem.** Every one of 32 teeth shows a "⋯" trigger; the chart looks like a stack of ellipses.
+```
+Diagnostic D0xxx           → hsl(210, 80%, 55%)  blue
+Preventive D1xxx           → hsl(150, 55%, 45%)  green
+Restorative D2xxx          → hsl(30, 85%, 55%)   orange
+Endodontics D3xxx          → hsl(345, 75%, 58%)  rose
+Periodontics D4xxx         → hsl(280, 60%, 60%)  purple
+Prosth-removable D5xxx     → hsl(260, 55%, 60%)  indigo
+Implants D6xxx             → hsl(190, 70%, 45%)  teal
+Prosth-fixed D6xxx (crown) → hsl(170, 60%, 40%)  emerald
+Oral surgery D7xxx         → hsl(0, 0%, 10%)     black (extractions)
+Orthodontics D8xxx         → hsl(330, 55%, 55%)  magenta
+Adjunctive D9xxx           → hsl(120, 45%, 45%)  forest
+```
 
-**Fix.**
-- Drop the always-visible "⋯" chip entirely.
-- **Single tap on a tooth** = toggle into `selectedTeeth` (as today).
-- **Long-press (mobile) / right-click or `⋯` button in the chart header (desktop)** opens the tab-aware popover for the currently selected teeth (multi-tooth aware). One menu, not 32.
-- Add a sticky **action bar** above the chart that appears whenever `selectedTeeth.length > 0`:
-  ```
-  3 teeth selected   [Add finding] [Add to plan] [Mark done] [Clear]
-  ```
-  Buttons are gated by the active sub-tab (Findings / Plans / Execution) just like the old toggle behaviour — restores the familiar muscle memory.
-- Per-tooth context is still available via hover tooltip (unchanged) and via the action bar after selecting it.
+Includes consults, exams, X-rays/CBCT, scaling, fluoride, sealants, amalgam/composite restorations (1-4 surfaces), inlays/onlays, RCT (anterior/premolar/molar/re-RCT), apicoectomy, SRP, flap surgery, gingivectomy, dentures (complete/partial), implants & abutments, crowns (PFM/zirconia/emax), bridges, extractions (simple/surgical/wisdom), aligners/braces, IPR, retainers, nightguards.
 
-### 4. Colour field on presets + end-to-end wiring
+### 3. Wiring audit & fixes
 
-**Problem.** `clinical-color-map.ts` already reads `presets.mappings.color`, but Preset Forms UI has no field to set it, so colour is always hash-derived and the user can't fix collisions.
+| Surface | Check / fix |
+|---|---|
+| `useClinicalColorMap` query filter | Confirm it returns rows for the new `type='icd10'` and `type='procedure'` (it already covers both). Add `category='icd10'` to the OR so legacy filters match. |
+| `ICD10Picker` | Already reads from `presets` kind='icd10' — verify the common-set fallback shows the seeded 20. |
+| `ClinicalToothChart` legend | Render legend chips for all seeded colour families (group by family label, not per code) so the chart legend stays readable. |
+| `PresetForms` editor | Confirm colour picker shows seeded `mappings.color`. No code change expected. |
+| `PatientNotesLedger` chips | Verify code badge tints use the same map. |
+| `TreatmentPlanOptionsPanel` | Procedure dropdown should source from new `type='procedure'` rows and auto-fill `unit_price` as the line fee. |
+| `Billing` autofill | Confirm `getDefaultFee()` / `presetToInvoiceLine()` resolves seeded fees. |
+| `clinical_codes` table | Legacy table — if any panel still reads from it instead of `presets`, switch it to the unified source (no data migration needed; the seed lives in `presets`). |
 
-**Fix.**
-- `src/pages/PresetForms.tsx`: for presets of type `service`, `procedure`, `fee` (and the relevant clinical preset categories), add a **Colour** picker in the preset editor (native `<input type="color">` + 12-swatch shortcut from the palette in `clinical-color-map.ts`). Saves to `mappings.color` as HSL string. Validates that HSL string is well-formed.
-- `useClinicalColorMap` already invalidates on `presets` changes via React Query; add an explicit `queryClient.invalidateQueries(['clinical','presets','service-and-procedure'])` on preset save so chart updates instantly.
-- Surface the same colour in:
-  - `ClinicalToothChart` (already)
-  - `ClinicalFindingsPanel` and `TreatmentPlanOptionsPanel` chip swatches (small dot left of preset name in pickers) — read from the shared hook.
-  - Billing line-item chip in invoices when a preset id is present (read-only dot, no logic change).
-- Conflict-detection note: when two presets resolve to the same colour (override or hash collision), `PresetForms` shows an inline "⚠ Same colour as: X" hint so the user can pick a different swatch.
+### 4. Production-readiness sweep (read-only audit, report only)
 
----
+- Run `supabase--linter` and the project lint scripts (`lint-notification-coverage`, `lint-project-surfaces`, `lint-uncapped-queries`).
+- Spot-check RLS on `presets` (insert/select for clinical users).
+- Verify realtime channels still subscribe after seed (no schema change, so safe).
+- Report any findings inline; fix only direct wiring breaks introduced by the new presets. Larger refactors will be listed as follow-ups, not silently changed.
 
-## Files
+## Technical Notes
 
-- `supabase/migrations/<timestamp>_ledger_tooth_numbers.sql` — trigger update only.
-- `src/components/PatientNotesLedger.tsx` — render tooth chips from `tags.tooth_numbers`.
-- `src/components/clinical/ClinicalToothChart.tsx` — mobile layout, remove per-tooth "⋯", add sticky action bar, long-press handler.
-- `src/components/clinical/ClinicalWorkflowPanel.tsx` — pass `onQuickAction` and `activeTab` through to the action bar; remove legacy in-panel grid (dead code after refactor).
-- `src/pages/PresetForms.tsx` — Colour field + swatch picker + duplicate-colour hint.
-- `src/components/clinical/ClinicalFindingsPanel.tsx`, `TreatmentPlanOptionsPanel.tsx` — small colour dot in preset/option chips (read-only).
-- No changes to `clinical-color-map.ts`, `useClinicalColorMap.ts` (already support overrides).
+- Seed runs as a single `INSERT … ON CONFLICT (code) WHERE type IN ('icd10','procedure') DO NOTHING` via the insert tool. If no unique index on `code` exists for those types, the seed pre-checks with `NOT EXISTS` per row to stay idempotent.
+- All inserts set `company_id = NULL` (global presets) and `active = true`.
+- Fees use INR (matching project locale); admin can override per-company later in Preset Forms.
+- No schema migration is required — `mappings jsonb` already stores `color`, `icd10`, `is_common`.
+- No client code rewrites needed beyond the small adjustments listed in §3.
 
-## Out of scope
+## Deliverables
 
-- Lasso/drag selection on the chart.
-- Per-user colour preferences.
-- Backfilling old `patient_notes` rows with tooth numbers (only new rows get them; historical entries remain as-is).
-
-Proceed?
+1. One insert call seeding ~70 ICD-10 + ~80 procedure presets.
+2. Minor edits to `useClinicalColorMap`, `ClinicalToothChart` legend, and any panel still reading `clinical_codes`.
+3. Short production-readiness report appended to chat (no doc file changes unless asked).
