@@ -490,7 +490,62 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
                   <PanelRightOpen className="w-3 h-3" /> Open workflow
                 </Button>
               </div>
-              <DentalChart />
+              <ClinicalToothChart
+                findings={findings as any}
+                procedures={procedures}
+                selectedTeeth={selectedTeeth}
+                onSelectedTeethChange={setSelectedTeeth}
+                activeTab={(activeTab as ClinicalChartTab) || 'findings'}
+                showDeciduous={showDeciduous}
+                onShowDeciduousChange={setShowDeciduous}
+                onOpenFullForm={(tab, teeth) => {
+                  setSelectedTeeth(teeth);
+                  setActiveTab(tab);
+                  setWorkflowOpen(true);
+                }}
+                onQuickAction={async (tab, payload) => {
+                  if (!user) { toast.error('Sign in to make changes'); return; }
+                  const providerId = effectiveUserId || user.id;
+                  if (payload.kind === 'add_finding') {
+                    const { error } = await supabase.from('clinical_findings').insert({
+                      patient_id: patientId,
+                      provider_id: providerId,
+                      tooth_numbers: payload.teeth,
+                      finding_description: payload.description,
+                      icd10_codes: [{ code: payload.code, description: payload.description }],
+                      severity: payload.severity,
+                      status: 'active',
+                      created_by: providerId,
+                    });
+                    if (error) { toast.error('Failed to add finding'); return; }
+                    toast.success(`Finding added (${payload.teeth.length} tooth)`);
+                    invalidateClinical(patientId);
+                    setFindingsReloadSignal((k) => k + 1);
+                  } else if (payload.kind === 'add_procedure') {
+                    const { error } = await supabase.from('procedure_records').insert({
+                      patient_id: patientId,
+                      procedure_name: payload.name,
+                      procedure_code: payload.code,
+                      tooth_numbers: payload.teeth,
+                      status: 'planned',
+                      notes: 'Added from tooth chart',
+                    } as any);
+                    if (error) { toast.error('Failed to add procedure'); return; }
+                    toast.success(`Procedure planned (${payload.teeth.length} tooth)`);
+                    loadProcedures();
+                  } else if (payload.kind === 'advance_procedure') {
+                    const patch: any = { status: payload.nextStatus };
+                    if (payload.nextStatus === 'completed') {
+                      patch.completed_at = new Date().toISOString();
+                      patch.completed_by = providerId;
+                    }
+                    const { error } = await supabase.from('procedure_records').update(patch).eq('id', payload.procedureId);
+                    if (error) { toast.error('Failed to update procedure'); return; }
+                    toast.success(payload.nextStatus === 'completed' ? 'Procedure completed' : 'Procedure started');
+                    loadProcedures();
+                  }
+                }}
+              />
             </div>
 
             {/* Reconciliation Ledger.
