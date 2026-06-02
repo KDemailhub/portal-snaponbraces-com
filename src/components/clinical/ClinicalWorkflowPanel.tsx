@@ -67,7 +67,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
   const loadCounts = useCallback(async () => {
     const reqId = ++patientReqRef.current;
     const [procRes, consentRes, notesRes] = await Promise.all([
-      supabase.from('procedure_records').select('tooth_numbers, status, procedure_name, procedure_code')
+      supabase.from('procedure_records').select('id, tooth_numbers, status, procedure_name, procedure_code')
         .eq('patient_id', patientId).eq('is_deleted', false),
       supabase.from('patient_consents').select('status')
         .eq('patient_id', patientId).eq('is_deleted', false),
@@ -89,7 +89,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
   // Granular reload helpers — called from child events without re-fetching everything.
   const loadProcedures = useCallback(() => {
     const reqId = ++patientReqRef.current;
-    supabase.from('procedure_records').select('tooth_numbers, status, procedure_name, procedure_code')
+    supabase.from('procedure_records').select('id, tooth_numbers, status, procedure_name, procedure_code')
       .eq('patient_id', patientId).eq('is_deleted', false)
       .then(({ data }) => {
         if (reqId !== patientReqRef.current) return;
