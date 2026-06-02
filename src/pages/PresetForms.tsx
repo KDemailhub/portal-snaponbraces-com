@@ -1073,6 +1073,7 @@ export default function PresetForms() {
 
                 <Button onClick={addPreset} size="sm" className="gap-1"><Plus className="w-3 h-3" /> {editingPresetId ? 'Update Request Type' : 'Add Request Type'}</Button>
                 {editingPresetId && <Button variant="ghost" size="sm" onClick={resetForm} className="text-xs">Cancel Edit</Button>}
+                <ColourField />
               </CardContent>
             </Card>
           </TabsContent>
@@ -1093,6 +1094,7 @@ export default function PresetForms() {
                     <div className="space-y-1"><Label className="text-xs">Description</Label><Input value={newDescription} onChange={e => setNewDescription(e.target.value)} /></div>
                   </div>
                   <Button onClick={addPreset} size="sm"><Plus className="w-3 h-3 mr-1" /> Add</Button>
+                  <ColourField />
                 </CardContent>
               </Card>
             </TabsContent>
