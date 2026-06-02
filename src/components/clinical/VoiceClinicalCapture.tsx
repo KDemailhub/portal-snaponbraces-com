@@ -7,7 +7,6 @@ import {
 } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
@@ -356,18 +355,28 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
             <div className="space-y-1">
               <Label className="text-[11px]">Audio</Label>
               <audio src={audioUrl} controls className="w-full h-9" />
-              <RadioGroup
-                value={saveAudio}
-                onValueChange={(v) => setSaveAudio(v as 'save' | 'discard')}
-                className="flex gap-3 pt-1"
-              >
+              <div className="flex gap-3 pt-1">
                 <label className="flex items-center gap-1.5 text-[11px] cursor-pointer">
-                  <RadioGroupItem value="discard" id="audio-discard" /> Discard audio
+                  <input
+                    type="radio"
+                    name="audio-save-mode"
+                    checked={saveAudio === 'discard'}
+                    onChange={() => setSaveAudio('discard')}
+                    className="h-3.5 w-3.5"
+                  />
+                  Discard audio
                 </label>
                 <label className="flex items-center gap-1.5 text-[11px] cursor-pointer">
-                  <RadioGroupItem value="save" id="audio-save" /> Save audio to assets &amp; ledger
+                  <input
+                    type="radio"
+                    name="audio-save-mode"
+                    checked={saveAudio === 'save'}
+                    onChange={() => setSaveAudio('save')}
+                    className="h-3.5 w-3.5"
+                  />
+                  Save audio to assets &amp; ledger
                 </label>
-              </RadioGroup>
+              </div>
             </div>
           )}
         </div>
