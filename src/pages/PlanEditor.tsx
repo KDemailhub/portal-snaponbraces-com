@@ -1119,7 +1119,7 @@ export default function PlanEditor() {
     </CollapsibleTrigger>
   );
 
-  const totalSections = feasibilitySections.length + iprSections.length + movementSections.length + imageSections.length + videoSections.length + audioSections.length + modelSections.length + cephSections.length + toothChartSections.length;
+  const totalSections = feasibilitySections.length + iprSections.length + movementSections.length + imageSections.length + videoSections.length + audioSections.length + modelSections.length + cephSections.length + toothChartSections.length + tableSections.length;
 
   const addToothChart = () => {
     setToothChartSections(prev => [...prev, { section_type: 'tooth_chart', data_json: { teeth: [], notes: '' }, file_url: null, caption: `Tooth Chart ${prev.length + 1}`, sort_order: prev.length }]);
