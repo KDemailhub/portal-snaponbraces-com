@@ -347,6 +347,19 @@ export default function ReportView() {
           </div>
         )}
 
+        {tableSections.length > 0 && (
+          <div id="tables" className="scroll-mt-20 space-y-6">
+            {tableSections.map((section, idx) => (
+              <Card key={idx} className="print:shadow-none print:border">
+                <CardHeader><CardTitle className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-primary" />{section.caption || `Table ${idx + 1}`}</CardTitle></CardHeader>
+                <CardContent>
+                  <TableSectionView data={section.data_json} />
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
+
         {remarks.length > 0 && (
           <div id="remarks" className="scroll-mt-20">
             <Card className="print:shadow-none print:border">
