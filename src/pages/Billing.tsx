@@ -715,7 +715,7 @@ export default function Billing() {
         {forceView && isAdmin && !isLocked && (
           <div className="flex items-center gap-2 p-3 mb-4 rounded-lg bg-muted border text-sm">
             <span className="text-muted-foreground">Viewing in read-only mode.</span>
-            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setForceView(false)}>Switch to Edit</Button>
+            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => { setForceView(false); if (invoiceId) navigate(`/billing/${invoiceId}?edit=true`, { replace: true }); }}>Switch to Edit</Button>
           </div>
         )}
 
