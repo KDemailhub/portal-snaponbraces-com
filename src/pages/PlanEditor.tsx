@@ -1116,14 +1116,14 @@ export default function PlanEditor() {
           </div>
           <div className="flex items-center gap-2">
             {!isEditing && !isNew && (
-              <Button variant="outline" size="sm" onClick={() => setIsEditing(true)}>
+              <Button variant="outline" size="sm" onClick={() => { setIsEditing(true); if (id) navigate(`/plan/${id}?edit=1`, { replace: true }); }}>
                 <Pencil className="w-3 h-3 mr-1" /> Edit
               </Button>
             )}
             {isEditing && (
               <>
                 {!isNew && (
-                  <Button variant="ghost" size="sm" onClick={() => { setIsEditing(false); if (id) loadPlan(id); }}>
+                  <Button variant="ghost" size="sm" onClick={() => { setIsEditing(false); if (id) { navigate(`/plan/${id}`, { replace: true }); loadPlan(id); } }}>
                     Cancel
                   </Button>
                 )}

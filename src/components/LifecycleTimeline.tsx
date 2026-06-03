@@ -59,6 +59,12 @@ const EVENT_TONE: Record<string, string> = {
   'clinical_finding': 'bg-pink-500/15 text-pink-700 dark:text-pink-300',
 };
 
+const COMPLETION_SUFFIXES = ['completed', 'paid', 'delivered', 'approved', 'signed', 'converted'];
+function isCompletion(ev: DomainEventRow) {
+  const last = ev.event_type.split('.').pop() || '';
+  return COMPLETION_SUFFIXES.includes(last);
+}
+
 const STAGE_LABELS: Record<string, string> = {
   queued: 'queued',
   in_progress: 'in production',
@@ -182,7 +188,10 @@ export default function LifecycleTimeline({ patientId, auditLogs = [] }: { patie
     return [...fromEvents, ...fromAudit].sort((a, b) => +new Date(b.at) - +new Date(a.at));
   }, [events, auditLogs, patientId]);
 
-  const CLINICAL_AGGS = new Set(['clinical_finding', 'aligner_treatment', 'treatment_plan', 'consent']);
+  const CLINICAL_AGGS = new Set([
+    'clinical_finding', 'aligner_treatment', 'treatment_plan',
+    'treatment_plan_option', 'procedure_record', 'consent',
+  ]);
   const filtered = merged.filter((m) => {
     if (lane === 'all') return true;
     if (lane === 'system') return m.kind === 'event';
@@ -246,17 +255,18 @@ export default function LifecycleTimeline({ patientId, auditLogs = [] }: { patie
           const Icon = m.kind === 'audit' ? UserCog : iconFor(m.raw as DomainEventRow);
           const jumpTo = m.jumpTo;
           const ev = m.raw as DomainEventRow;
+          const completed = m.kind === 'event' && isCompletion(ev);
           return (
             <div key={m.id} className="flex items-start gap-3 py-2 pl-1">
-              <div className="w-6 h-6 rounded-full bg-background border-2 border-primary shrink-0 mt-0.5 ring-2 ring-background z-10 flex items-center justify-center">
-                <Icon className="w-3 h-3 text-primary" />
+              <div className={`w-6 h-6 rounded-full bg-background border-2 shrink-0 mt-0.5 ring-2 ring-background z-10 flex items-center justify-center ${completed ? 'border-green-500' : 'border-primary'}`}>
+                <Icon className={`w-3 h-3 ${completed ? 'text-green-600' : 'text-primary'}`} />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-sm font-medium">{m.title}</span>
                   <Badge variant="secondary" className={`text-[9px] ${tone}`}>{m.agg}</Badge>
-                  {m.kind === 'event' && ev.status && ev.status !== 'processed' && (
-                    <Badge variant="outline" className="text-[9px]">{ev.status}</Badge>
+                  {m.kind === 'event' && ev.status === 'failed' && (
+                    <Badge variant="outline" className="text-[9px] border-destructive text-destructive">failed</Badge>
                   )}
                   {jumpTo && (
                     <Button asChild size="sm" variant="ghost" className="h-5 px-1.5 text-[10px] gap-0.5">
