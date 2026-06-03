@@ -1359,33 +1359,61 @@ export default function CaseSubmission() {
                 </Button>
               </div>
               {(files.length > 0 || existingAttachments.length > 0) && (
-                <div className="space-y-1 mt-2">
-                  {existingAttachments.map((f, i) => (
-                    <div key={`existing-${i}`} className="flex items-center gap-2 p-2 rounded-lg bg-muted/30 text-sm cursor-pointer" onClick={() => setPreviewFile(f)}>
-                      {getFileIcon(f.type)}
-                      <span className="flex-1 truncate text-xs">{f.name}</span>
-                      <span className="text-[10px] text-muted-foreground">{formatSize(f.size)}</span>
-                      <TagSelector
-                        popover
-                        selectedTags={fileTags.get(-(i + 1)) || []}
-                        onChange={tags => setFileTags(prev => new Map(prev).set(-(i + 1), tags))}
-                      />
-                      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={e => { e.stopPropagation(); setExistingAttachments(prev => prev.filter((_, j) => j !== i)); }}><X className="w-3 h-3" /></Button>
-                    </div>
-                  ))}
-                  {files.map((f, i) => (
-                    <div key={`new-${i}`} className="flex items-center gap-2 p-2 rounded-lg bg-accent/30 text-sm">
-                      {getFileIcon(f.type)}
-                      <span className="flex-1 truncate text-xs">{f.name}</span>
-                      <span className="text-[10px] text-muted-foreground">{formatSize(f.size)}</span>
-                      <TagSelector
-                        popover
-                        selectedTags={fileTags.get(i) || []}
-                        onChange={tags => setFileTags(prev => new Map(prev).set(i, tags))}
-                      />
-                      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setFiles(prev => prev.filter((_, j) => j !== i))}><X className="w-3 h-3" /></Button>
-                    </div>
-                  ))}
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 mt-2">
+                  {existingAttachments.map((f, i) => {
+                    const isImg = (f.type || '').startsWith('image');
+                    return (
+                      <div key={`existing-${i}`} className="relative group border rounded-lg overflow-hidden bg-muted/20">
+                        <div className="h-20 w-full bg-muted/30 flex items-center justify-center cursor-pointer" onClick={() => setPreviewFile(f)}>
+                          {isImg ? <img src={f.url} alt={f.name} className="w-full h-full object-cover" loading="lazy" /> : getFileIcon(f.type)}
+                        </div>
+                        <div className="p-1.5 space-y-1">
+                          <p className="text-[10px] font-medium truncate" title={f.name}>{f.name}</p>
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-[9px] text-muted-foreground">{formatSize(f.size)}</span>
+                            <TagSelector
+                              popover
+                              selectedTags={fileTags.get(-(i + 1)) || []}
+                              onChange={tags => setFileTags(prev => new Map(prev).set(-(i + 1), tags))}
+                            />
+                          </div>
+                        </div>
+                        <Button variant="destructive" size="icon" className="h-5 w-5 absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={e => {
+                          e.stopPropagation();
+                          const removed = existingAttachments[i];
+                          setExistingAttachments(prev => prev.filter((_, j) => j !== i));
+                          undoToast({ message: `Removed ${removed.name}`, onUndo: () => setExistingAttachments(prev => { const next = [...prev]; next.splice(i, 0, removed); return next; }) });
+                        }}><X className="w-3 h-3" /></Button>
+                      </div>
+                    );
+                  })}
+                  {files.map((f, i) => {
+                    const isImg = (f.type || '').startsWith('image');
+                    const objUrl = isImg ? URL.createObjectURL(f) : null;
+                    return (
+                      <div key={`new-${i}`} className="relative group border rounded-lg overflow-hidden bg-accent/20">
+                        <div className="h-20 w-full bg-muted/30 flex items-center justify-center">
+                          {objUrl ? <img src={objUrl} alt={f.name} className="w-full h-full object-cover" /> : getFileIcon(f.type)}
+                        </div>
+                        <div className="p-1.5 space-y-1">
+                          <p className="text-[10px] font-medium truncate" title={f.name}>{f.name}</p>
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-[9px] text-muted-foreground">{formatSize(f.size)}</span>
+                            <TagSelector
+                              popover
+                              selectedTags={fileTags.get(i) || []}
+                              onChange={tags => setFileTags(prev => new Map(prev).set(i, tags))}
+                            />
+                          </div>
+                        </div>
+                        <Button variant="destructive" size="icon" className="h-5 w-5 absolute top-1 right-1 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => {
+                          const removed = files[i];
+                          setFiles(prev => prev.filter((_, j) => j !== i));
+                          undoToast({ message: `Removed ${removed.name}`, onUndo: () => setFiles(prev => { const next = [...prev]; next.splice(i, 0, removed); return next; }) });
+                        }}><X className="w-3 h-3" /></Button>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
