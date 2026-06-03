@@ -44,6 +44,11 @@ import SuggestReferencesButton from '@/components/knowledge/SuggestReferencesBut
 import { sanitizeSvg } from '@/lib/sanitize';
 import PalmerToothPicker from '@/components/clinical/PalmerToothPicker';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
+import RichTextEditor from '@/components/RichTextEditor';
+import RichTextView from '@/components/RichTextView';
+import HtmlDocFrame from '@/components/HtmlDocFrame';
+import PdfEmbed from '@/components/PdfEmbed';
+import TableSectionEditor, { emptyTableData } from '@/components/TableSectionEditor';
 
 interface SectionItem {
   id?: string;
@@ -116,6 +121,7 @@ export default function PlanEditor() {
   const [modelSections, setModelSections] = useState<SectionItem[]>([]);
   const [cephSections, setCephSections] = useState<SectionItem[]>([]);
   const [toothChartSections, setToothChartSections] = useState<SectionItem[]>([]);
+  const [tableSections, setTableSections] = useState<SectionItem[]>([]);
 
   // Active indices
   const [activeIprIndex, setActiveIprIndex] = useState(0);
@@ -124,7 +130,7 @@ export default function PlanEditor() {
   // Collapsible state
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     info: true, feasibility: true, ipr: true, movement: true,
-    images: false, videos: false, audio: false, model: false, ceph: false, tooth_chart: false,
+    images: false, videos: false, audio: false, model: false, ceph: false, tooth_chart: false, tables: false,
   });
 
   // Editing section name
@@ -230,7 +236,7 @@ export default function PlanEditor() {
     // Clear existing sections
     setIprSections([]); setMovementSections([]); setImageSections([]);
     setVideoSections([]); setAudioSections([]); setFeasibilitySections([]);
-    setModelSections([]); setCephSections([]);
+    setModelSections([]); setCephSections([]); setTableSections([]);
     setSelectedPresetId(presetId);
     applyPresetSections(preset.fields || []);
     toast.success(`Loaded preset: ${preset.name}`);
@@ -248,6 +254,7 @@ export default function PlanEditor() {
         case 'audio': item.section_type = 'audio'; setAudioSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, audio: true })); break;
         case 'model_analysis': item.section_type = 'model_analysis'; setModelSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, model: true })); break;
         case 'cephalometric': item.section_type = 'cephalometric'; setCephSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, ceph: true })); break;
+        case 'table': item.section_type = 'table'; setTableSections(prev => [...prev, { ...item, data_json: emptyTableData(), sort_order: prev.length }]); setOpenSections(p => ({ ...p, tables: true })); break;
       }
     });
   };
@@ -298,7 +305,7 @@ export default function PlanEditor() {
     if (sections) {
       const ipr: SectionItem[] = [], mov: SectionItem[] = [], img: SectionItem[] = [],
         vid: SectionItem[] = [], aud: SectionItem[] = [], feas: SectionItem[] = [],
-        model: SectionItem[] = [], ceph: SectionItem[] = [], tooth: SectionItem[] = [];
+        model: SectionItem[] = [], ceph: SectionItem[] = [], tooth: SectionItem[] = [], tbl: SectionItem[] = [];
 
       sections.forEach(s => {
         // Resolve media URL from storage_path if file_url is missing/blob
@@ -314,12 +321,14 @@ export default function PlanEditor() {
           case 'model_analysis': model.push(item); break;
           case 'cephalometric': ceph.push(item); break;
           case 'tooth_chart': tooth.push(item); break;
+          case 'table': tbl.push(item); break;
         }
       });
 
       setIprSections(ipr); setMovementSections(mov); setImageSections(img);
       setVideoSections(vid); setAudioSections(aud); setFeasibilitySections(feas);
       setModelSections(model); setCephSections(ceph); setToothChartSections(tooth);
+      setTableSections(tbl);
 
       setOpenSections(prev => ({
         ...prev,
@@ -332,6 +341,7 @@ export default function PlanEditor() {
         model: model.length > 0,
         ceph: ceph.length > 0,
         tooth_chart: tooth.length > 0,
+        tables: tbl.length > 0,
       }));
     }
   };
@@ -367,6 +377,7 @@ export default function PlanEditor() {
         ...modelSections.map((s, i) => ({ ...s, sort_order: 350 + i })),
         ...cephSections.map((s, i) => ({ ...s, sort_order: 400 + i })),
         ...toothChartSections.map((s, i) => ({ ...s, sort_order: 450 + i })),
+        ...tableSections.map((s, i) => ({ ...s, sort_order: 500 + i })),
       ];
 
       if (!currentPlanId) throw new Error('Failed to save plan.');
@@ -480,6 +491,7 @@ export default function PlanEditor() {
       ...audioSections.map(s => ({ label: s.caption || 'Audio', type: 'audio' as const, required: false })),
       ...modelSections.map(s => ({ label: s.caption || 'Model Analysis', type: 'model_analysis' as const, required: false })),
       ...cephSections.map(s => ({ label: s.caption || 'Cephalometric', type: 'cephalometric' as const, required: false })),
+      ...tableSections.map(s => ({ label: s.caption || 'Table', type: 'table' as const, required: false })),
     ].map(f => ({ ...f, id: crypto.randomUUID() }));
 
     if (sectionTypes.length === 0) {
@@ -786,6 +798,11 @@ export default function PlanEditor() {
     const file = e.target.files?.[0]; if (!file) return;
     try {
       const content = await readFileAsTextUTF8(file);
+      // Cap raw embed at 500 KB so we don't blow up jsonb storage.
+      const MAX = 500 * 1024;
+      const htmlDoc = content.length > MAX ? null : content;
+      if (content.length > MAX) toast.warning('HTML is large — embedding fallback only. Tracing/tables still parsed.');
+      else setCephSections(prev => prev.map((s, i) => i === idx ? { ...s, data_json: { ...s.data_json, htmlDoc } } : s));
       // Extract SVG from HTML
       const svgMatch = content.match(/<svg[\s\S]*?<\/svg>/i);
       if (svgMatch) {
@@ -848,6 +865,7 @@ export default function PlanEditor() {
       case 'model_analysis': setModelSections(prev => prev.filter((_, i) => i !== index)); break;
       case 'cephalometric': setCephSections(prev => prev.filter((_, i) => i !== index)); break;
       case 'tooth_chart': setToothChartSections(prev => prev.filter((_, i) => i !== index)); break;
+      case 'table': setTableSections(prev => prev.filter((_, i) => i !== index)); break;
     }
     toast.success('Section removed');
   }, []);
@@ -864,6 +882,7 @@ export default function PlanEditor() {
       case 'model_analysis': setModelSections(updater); break;
       case 'cephalometric': setCephSections(updater); break;
       case 'tooth_chart': setToothChartSections(updater); break;
+      case 'table': setTableSections(updater); break;
     }
   };
 
@@ -1101,7 +1120,7 @@ export default function PlanEditor() {
     </CollapsibleTrigger>
   );
 
-  const totalSections = feasibilitySections.length + iprSections.length + movementSections.length + imageSections.length + videoSections.length + audioSections.length + modelSections.length + cephSections.length + toothChartSections.length;
+  const totalSections = feasibilitySections.length + iprSections.length + movementSections.length + imageSections.length + videoSections.length + audioSections.length + modelSections.length + cephSections.length + toothChartSections.length + tableSections.length;
 
   const addToothChart = () => {
     setToothChartSections(prev => [...prev, { section_type: 'tooth_chart', data_json: { teeth: [], notes: '' }, file_url: null, caption: `Tooth Chart ${prev.length + 1}`, sort_order: prev.length }]);
@@ -1255,7 +1274,13 @@ export default function PlanEditor() {
                       />
                     )}
                   </div>
-                  <Textarea value={notes} onChange={e => setNotes(e.target.value)} placeholder="Treatment plan notes..." rows={3} disabled={!isEditing} />
+                  {isEditing ? (
+                    <RichTextEditor value={notes} onChange={setNotes} placeholder="Treatment plan notes..." minHeight="90px" />
+                  ) : notes ? (
+                    <div className="rounded-md border border-input bg-background px-3 py-2"><RichTextView html={notes} /></div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground italic">No notes</p>
+                  )}
                 </div>
               </CardContent>
             </CollapsibleContent>
@@ -1278,7 +1303,16 @@ export default function PlanEditor() {
                   return (
                     <div key={idx} className="p-4 rounded-lg border border-border/50 space-y-4">
                       <div className="flex items-center justify-between">
-                        <span className="text-sm font-semibold">{fs.caption || 'Feasibility Report'}</span>
+                        {isEditing ? (
+                          <Input
+                            value={fs.caption || ''}
+                            onChange={e => updateSectionCaption('feasibility', idx, e.target.value)}
+                            placeholder="Feasibility Report"
+                            className="h-7 text-sm font-semibold max-w-xs"
+                          />
+                        ) : (
+                          <span className="text-sm font-semibold">{fs.caption || 'Feasibility Report'}</span>
+                        )}
                         <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('feasibility', idx)}><Trash2 className="w-3 h-3" /></Button>
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -1330,7 +1364,11 @@ export default function PlanEditor() {
                       </div>
                       <div className="space-y-1">
                         <Label className="text-[10px] text-muted-foreground">Notes</Label>
-                        <Textarea value={data.notes || ''} onChange={e => updateFeasibilityField(idx, 'notes', e.target.value)} className="text-xs min-h-[60px]" placeholder="Additional notes..." />
+                        {isEditing ? (
+                          <RichTextEditor value={data.notes || ''} onChange={v => updateFeasibilityField(idx, 'notes', v)} placeholder="Additional notes..." minHeight="60px" />
+                        ) : data.notes ? (
+                          <div className="rounded-md border border-input bg-background px-3 py-2"><RichTextView html={data.notes} /></div>
+                        ) : null}
                       </div>
                       <PlanAlignerCTA
                         planId={planId}
@@ -1491,20 +1529,59 @@ export default function PlanEditor() {
         <Collapsible open={openSections.model}>
           <Card>
             <SectionHeader sectionKey="model" icon={<FlaskConical className="w-4 h-4 text-chart-4" />} title="Model Analysis" count={modelSections.length}>
-              <Button variant="outline" size="sm" className="h-7 text-[10px]" onClick={e => { e.stopPropagation(); addEmptyModelAnalysis(); }}>
-                <Plus className="w-3 h-3 mr-1" /> Add
-              </Button>
+              <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
+                <label className="cursor-pointer">
+                  <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />PDF</Badge>
+                  <input
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    className="hidden"
+                    onChange={e => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const blobUrl = URL.createObjectURL(file);
+                      setModelSections(prev => [...prev, {
+                        section_type: 'model_analysis',
+                        data_json: { embedded_pdf: true },
+                        file_url: blobUrl,
+                        file,
+                        caption: file.name.replace(/\.pdf$/i, '') || 'Model Analysis',
+                        sort_order: prev.length,
+                      }]);
+                      setOpenSections(p => ({ ...p, model: true }));
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+                <Button variant="outline" size="sm" className="h-7 text-[10px]" onClick={() => addEmptyModelAnalysis()}>
+                  <Plus className="w-3 h-3 mr-1" /> Add
+                </Button>
+              </div>
             </SectionHeader>
             <CollapsibleContent>
               <CardContent className="pt-0 space-y-4">
                 {modelSections.map((ms, idx) => {
                   const data = ms.data_json || {};
+                  const isPdf = !!ms.file_url && (data.embedded_pdf || /\.pdf(\?|$)/i.test(ms.file_url));
                   return (
                     <div key={idx} className="p-4 rounded-lg border border-border/50 space-y-4">
                       <div className="flex items-center justify-between">
-                        <span className="text-sm font-semibold">{ms.caption || 'Model Analysis'}</span>
+                        {isEditing ? (
+                          <Input
+                            value={ms.caption || ''}
+                            onChange={e => updateSectionCaption('model_analysis', idx, e.target.value)}
+                            placeholder="Model Analysis"
+                            className="h-7 text-sm font-semibold max-w-xs"
+                          />
+                        ) : (
+                          <span className="text-sm font-semibold">{ms.caption || 'Model Analysis'}</span>
+                        )}
                         <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('model_analysis', idx)}><Trash2 className="w-3 h-3" /></Button>
                       </div>
+                      {isPdf && (
+                        <PdfEmbed src={ms.file_url} title={ms.caption || 'Model Analysis'} height={640} />
+                      )}
+                      {!isPdf && (<>
                       {/* Discrepancy table */}
                       <div className="overflow-x-auto">
                         <table className="w-full text-xs border-collapse">
@@ -1546,11 +1623,12 @@ export default function PlanEditor() {
                           </div>
                         </div>
                       </div>
+                      </>)}
                     </div>
                   );
                 })}
                 {modelSections.length === 0 && (
-                  <p className="text-sm text-muted-foreground text-center py-4">Add model analysis data manually or via PDF upload</p>
+                  <p className="text-sm text-muted-foreground text-center py-4">Upload a PDF to embed it as-is, or click Add for manual entry</p>
                 )}
               </CardContent>
             </CollapsibleContent>
@@ -1586,6 +1664,14 @@ export default function PlanEditor() {
                       {data.cephSvg && (
                         <div className="flex justify-center border border-border/30 rounded-lg p-2 bg-card max-h-64 overflow-auto">
                           <div dangerouslySetInnerHTML={{ __html: sanitizeSvg(data.cephSvg) }} className="max-w-full [&_svg]:max-w-full [&_svg]:h-auto" />
+                        </div>
+                      )}
+
+                      {/* Full-document HTML embed (when an HTML report file was uploaded) */}
+                      {data.htmlDoc && (
+                        <div>
+                          <p className="text-[10px] text-muted-foreground mb-1">Uploaded report (rendered as-is)</p>
+                          <HtmlDocFrame html={data.htmlDoc} maxHeight={900} />
                         </div>
                       )}
 
@@ -1843,6 +1929,59 @@ export default function PlanEditor() {
           </Card>
         </Collapsible>
 
+        {/* Tables */}
+        <Collapsible open={openSections.tables}>
+          <Card>
+            <SectionHeader sectionKey="tables" icon={<span className="w-4 h-4 rounded-sm bg-chart-1 flex items-center justify-center text-[8px] text-primary-foreground font-bold">T</span>} title="Tables" count={tableSections.length}>
+              {isEditing && (
+                <Button variant="outline" size="sm" className="h-7 text-[10px]" onClick={e => {
+                  e.stopPropagation();
+                  setTableSections(prev => [...prev, {
+                    section_type: 'table',
+                    data_json: emptyTableData(),
+                    file_url: null,
+                    caption: `Table ${prev.length + 1}`,
+                    sort_order: prev.length,
+                  }]);
+                  setOpenSections(p => ({ ...p, tables: true }));
+                }}>
+                  <Plus className="w-3 h-3 mr-1" /> Add
+                </Button>
+              )}
+            </SectionHeader>
+            <CollapsibleContent>
+              <CardContent className="pt-0 space-y-4">
+                {tableSections.map((ts, idx) => (
+                  <div key={idx} className="p-4 rounded-lg border border-border/50 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <Input
+                        value={ts.caption || ''}
+                        onChange={e => updateSectionCaption('table', idx, e.target.value)}
+                        placeholder={`Table ${idx + 1}`}
+                        className="h-7 text-sm font-semibold max-w-xs"
+                        disabled={!isEditing}
+                      />
+                      {isEditing && (
+                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('table', idx)}>
+                          <Trash2 className="w-3 h-3" />
+                        </Button>
+                      )}
+                    </div>
+                    <TableSectionEditor
+                      data={ts.data_json}
+                      onChange={(next) => setTableSections(prev => prev.map((s, i) => i === idx ? { ...s, data_json: next } : s))}
+                      disabled={!isEditing}
+                    />
+                  </div>
+                ))}
+                {tableSections.length === 0 && (
+                  <p className="text-xs text-muted-foreground text-center py-4">No tables yet. Click "Add" to create a named rows/columns grid.</p>
+                )}
+              </CardContent>
+            </CollapsibleContent>
+          </Card>
+        </Collapsible>
+
 
         {/* Summary footer */}
         {totalSections > 0 && (
@@ -1856,6 +1995,7 @@ export default function PlanEditor() {
             {imageSections.length > 0 && <Badge variant="secondary">✓ {imageSections.length} Images</Badge>}
             {videoSections.length > 0 && <Badge variant="secondary">✓ {videoSections.length} Videos</Badge>}
             {audioSections.length > 0 && <Badge variant="secondary">✓ {audioSections.length} Audio</Badge>}
+            {tableSections.length > 0 && <Badge variant="secondary">✓ {tableSections.length} Tables</Badge>}
           </div>
         )}
       </main>

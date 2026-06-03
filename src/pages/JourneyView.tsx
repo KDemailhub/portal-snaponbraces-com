@@ -19,6 +19,11 @@ import HipaaShareAdvisory from '@/components/HipaaShareAdvisory';
 import UnpublishedNotice from '@/components/UnpublishedNotice';
 import WatermarkedImage, { primeBrandingCache } from '@/components/WatermarkedImage';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import RichTextView from '@/components/RichTextView';
+import HtmlDocFrame from '@/components/HtmlDocFrame';
+import PdfEmbed from '@/components/PdfEmbed';
+import TableSectionView from '@/components/TableSectionView';
+import { sanitizeSvg } from '@/lib/sanitize';
 
 interface PatientInfo { patient_name: string; patient_id_label: string | null; }
 interface PhaseInfo { id: string; phase_name: string; phase_order: number; }
@@ -28,7 +33,8 @@ interface RemarkInfo { plan_id: string; remark_text: string; created_at: string;
 
 const TAB_LABELS: Record<string, string> = {
   feasibility: 'Feasibility', ipr: 'IPR', movement: 'Movement',
-  images: 'Images', video: 'Video', audio: 'Audio', tooth_chart: 'Tooth Chart', remarks: 'Remarks',
+  images: 'Images', video: 'Video', audio: 'Audio', tooth_chart: 'Tooth Chart',
+  model: 'Model Analysis', ceph: 'Cephalometric', tables: 'Tables', remarks: 'Remarks',
 };
 
 export default function JourneyView({ shareType }: { shareType?: 'journey' | 'phase' } = {}) {
@@ -125,6 +131,9 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
     if (planSections.some(s => s.section_type === 'video')) tabs.push('video');
     if (planSections.some(s => s.section_type === 'audio')) tabs.push('audio');
     if (planSections.some(s => s.section_type === 'tooth_chart')) tabs.push('tooth_chart');
+    if (planSections.some(s => s.section_type === 'model_analysis')) tabs.push('model');
+    if (planSections.some(s => s.section_type === 'cephalometric')) tabs.push('ceph');
+    if (planSections.some(s => s.section_type === 'table')) tabs.push('tables');
     if (planRemarks.length > 0) tabs.push('remarks');
     return tabs;
   };
@@ -246,11 +255,48 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
             {planRemarks.map((r, i) => (
               <div key={i} className="flex gap-2 text-sm">
                 <span className="text-xs text-muted-foreground shrink-0">{formatDateTime(r.created_at)}</span>
-                <p>{r.remark_text}</p>
+                <RichTextView html={r.remark_text} className="text-sm" />
               </div>
             ))}
           </div>
         )}
+
+        {activeTab === 'model' && planSections.filter(s => s.section_type === 'model_analysis').map((sec, idx) => {
+          const isPdf = !!sec.file_url && (sec.data_json?.embedded_pdf || /\.pdf(\?|$)/i.test(sec.file_url));
+          return (
+            <div key={idx} className="space-y-2">
+              {sec.caption && <p className="text-sm font-medium">{sec.caption}</p>}
+              {isPdf ? (
+                <PdfEmbed src={sec.file_url} title={sec.caption || 'Model Analysis'} height={560} />
+              ) : sec.data_json?.discrepancies ? (
+                <div className="overflow-x-auto rounded-lg border border-border/50">
+                  <table className="min-w-full text-xs border-collapse">
+                    <thead><tr className="bg-muted/40"><th className="text-left p-1.5">Description</th><th className="text-center p-1.5">Norm</th><th className="text-center p-1.5">Value</th><th className="text-center p-1.5">Diff</th></tr></thead>
+                    <tbody>
+                      {sec.data_json.discrepancies.map((d: any, i: number) => (
+                        <tr key={i} className="border-t border-border/30"><td className="p-1.5">{d.description}</td><td className="p-1.5 text-center text-muted-foreground">{d.norm || '—'}</td><td className="p-1.5 text-center font-medium">{d.value || '—'}</td><td className="p-1.5 text-center">{d.diff || '—'}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
+
+        {activeTab === 'ceph' && planSections.filter(s => s.section_type === 'cephalometric').map((sec, idx) => (
+          <div key={idx} className="space-y-3">
+            {sec.caption && <p className="text-sm font-medium">{sec.caption}</p>}
+            {sec.data_json?.cephSvg && (
+              <div className="flex justify-center border border-border/30 rounded-lg p-2 bg-card max-h-72 overflow-auto" dangerouslySetInnerHTML={{ __html: sanitizeSvg(sec.data_json.cephSvg) }} />
+            )}
+            {sec.data_json?.htmlDoc && <HtmlDocFrame html={sec.data_json.htmlDoc} maxHeight={900} />}
+          </div>
+        ))}
+
+        {activeTab === 'tables' && planSections.filter(s => s.section_type === 'table').map((sec, idx) => (
+          <TableSectionView key={idx} data={sec.data_json} caption={sec.caption} />
+        ))}
       </div>
     );
   };

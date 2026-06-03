@@ -19,6 +19,10 @@ import UnpublishedNotice from '@/components/UnpublishedNotice';
 import WatermarkedImage, { primeBrandingCache } from '@/components/WatermarkedImage';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { sanitizeSvg } from '@/lib/sanitize';
+import RichTextView from '@/components/RichTextView';
+import HtmlDocFrame from '@/components/HtmlDocFrame';
+import PdfEmbed from '@/components/PdfEmbed';
+import TableSectionView from '@/components/TableSectionView';
 
 interface PatientInfo { patient_name: string; patient_id_label: string | null; }
 interface PlanData { plan_name: string; plan_date: string | null; notes: string | null; }
@@ -82,6 +86,7 @@ export default function ReportView() {
   const audioSections = sections.filter(s => s.section_type === 'audio');
   const modelSections = sections.filter(s => s.section_type === 'model_analysis');
   const cephSections = sections.filter(s => s.section_type === 'cephalometric');
+  const tableSections = sections.filter(s => s.section_type === 'table');
 
   const navItems = [
     ...(feasibilitySections.length > 0 ? [{ id: 'feasibility', label: 'Feasibility' }] : []),
@@ -92,6 +97,7 @@ export default function ReportView() {
     ...(imageSections.length > 0 ? [{ id: 'images', label: 'Images' }] : []),
     ...(videoSections.length > 0 ? [{ id: 'video', label: 'Video' }] : []),
     ...(audioSections.length > 0 ? [{ id: 'audio', label: 'Audio' }] : []),
+    ...(tableSections.length > 0 ? [{ id: 'tables', label: 'Tables' }] : []),
     ...(remarks.length > 0 ? [{ id: 'remarks', label: 'Remarks' }] : []),
   ];
 
@@ -138,7 +144,11 @@ export default function ReportView() {
           <div className="flex items-center gap-3 mt-1 text-primary-foreground/80">
             {planData.plan_date && <span className="text-sm">{formatDate(planData.plan_date)}</span>}
           </div>
-          {planData.notes && <p className="mt-2 text-sm text-primary-foreground/80">{planData.notes}</p>}
+          {planData.notes && (
+            <div className="mt-2 text-sm text-primary-foreground/80">
+              <RichTextView html={planData.notes} className="[&_*]:text-primary-foreground/80 [&_a]:text-primary-foreground" />
+            </div>
+          )}
         </div>
       </header>
 
@@ -177,10 +187,16 @@ export default function ReportView() {
 
         {modelSections.length > 0 && (
           <div id="model" className="scroll-mt-20 space-y-6">
-            {modelSections.map((section, idx) => (
+            {modelSections.map((section, idx) => {
+              const isPdf = !!section.file_url && (section.data_json?.embedded_pdf || /\.pdf(\?|$)/i.test(section.file_url));
+              return (
               <Card key={idx} className="print:shadow-none print:border">
                 <CardHeader><CardTitle className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-primary" />{section.caption || 'Model Analysis'}</CardTitle></CardHeader>
                 <CardContent>
+                  {isPdf && (
+                    <PdfEmbed src={section.file_url} title={section.caption || 'Model Analysis'} height={700} allowDownload={allowDownload} />
+                  )}
+                  {!isPdf && (<>
                   {section.data_json?.discrepancies && (
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm border-collapse">
@@ -211,9 +227,11 @@ export default function ReportView() {
                       <div><span className="text-muted-foreground">Overall Ratio:</span> <span className="font-medium">{section.data_json.overallRatio?.value}</span> <span className="text-muted-foreground text-xs">(norm: {section.data_json.overallRatio?.norm})</span></div>
                     </div>
                   )}
+                  </>)}
                 </CardContent>
               </Card>
-            ))}
+            );
+          })}
           </div>
         )}
 
@@ -225,6 +243,9 @@ export default function ReportView() {
                 <CardContent className="space-y-4">
                   {section.data_json?.cephSvg && (
                     <div className="flex justify-center" dangerouslySetInnerHTML={{ __html: sanitizeSvg(section.data_json.cephSvg) }} />
+                  )}
+                  {section.data_json?.htmlDoc && (
+                    <HtmlDocFrame html={section.data_json.htmlDoc} maxHeight={1100} />
                   )}
                   {['skeletal', 'dental', 'softTissue'].map(category => {
                     const items = section.data_json?.[category];
@@ -326,6 +347,19 @@ export default function ReportView() {
           </div>
         )}
 
+        {tableSections.length > 0 && (
+          <div id="tables" className="scroll-mt-20 space-y-6">
+            {tableSections.map((section, idx) => (
+              <Card key={idx} className="print:shadow-none print:border">
+                <CardHeader><CardTitle className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-primary" />{section.caption || `Table ${idx + 1}`}</CardTitle></CardHeader>
+                <CardContent>
+                  <TableSectionView data={section.data_json} />
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
+
         {remarks.length > 0 && (
           <div id="remarks" className="scroll-mt-20">
             <Card className="print:shadow-none print:border">
@@ -334,7 +368,7 @@ export default function ReportView() {
                 {remarks.map((r, i) => (
                   <div key={i} className="flex items-start gap-3 text-sm">
                     <span className="text-xs text-muted-foreground shrink-0 mt-0.5">{formatDateTime(r.created_at)}</span>
-                    <p>{r.remark_text}</p>
+                    <RichTextView html={r.remark_text} className="text-sm" />
                   </div>
                 ))}
               </CardContent>
