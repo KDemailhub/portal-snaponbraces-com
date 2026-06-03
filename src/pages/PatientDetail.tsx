@@ -1688,69 +1688,24 @@ export default function PatientDetail() {
           {/* ===== TAB: LIFECYCLE (Events / Activity / Clinical merged) ===== */}
           <TabsContent value="lifecycle" className="space-y-4">
             <h2 className="text-lg font-bold flex items-center gap-2"><Activity className="w-5 h-5" /> Lifecycle</h2>
-            <Tabs defaultValue="events" className="w-full">
+            <Tabs defaultValue="timeline" className="w-full">
               <TabsList className="w-full sm:w-auto">
-                <TabsTrigger value="events" className="text-xs">Events</TabsTrigger>
-                <TabsTrigger value="activity" className="text-xs">Activity</TabsTrigger>
-                <TabsTrigger value="clinical" className="text-xs">Clinical</TabsTrigger>
+                <TabsTrigger value="timeline" className="text-xs">Timeline</TabsTrigger>
+                <TabsTrigger value="snapshot" className="text-xs">Snapshot</TabsTrigger>
               </TabsList>
 
-              <TabsContent value="events" className="mt-4 space-y-2">
+              <TabsContent value="timeline" className="mt-4 space-y-2">
                 <p className="text-xs text-muted-foreground">
-                  Cross-module events for this project: plans, production stages, dispatch, invoices, appointments and more.
+                  Unified narrative for this project — system events and user actions merged, filter by lane.
                 </p>
                 {patient && (
                   <Suspense fallback={<Skeleton className="h-32" />}>
-                    <LifecycleTimeline patientId={patient.id} />
+                    <LifecycleTimeline patientId={patient.id} auditLogs={auditLogs} />
                   </Suspense>
                 )}
               </TabsContent>
 
-              <TabsContent value="activity" className="mt-4">
-                {auditLogs.length === 0 ?
-                  <Card className="p-8 text-center">
-                    <Clock className="w-10 h-10 mx-auto text-muted-foreground/40 mb-3" />
-                    <p className="text-muted-foreground text-sm">No activity recorded for this case yet.</p>
-                  </Card> :
-                  <div className="relative">
-                    <div className="absolute left-4 top-0 bottom-0 w-px bg-border" />
-                    <div className="space-y-0">
-                      {auditLogs.map((log, i) => {
-                        const prevLog = auditLogs[i - 1];
-                        const thisDate = formatDate(log.created_at);
-                        const prevDate = prevLog ? format(new Date(prevLog.created_at), 'MMM d, yyyy') : '';
-                        const showDateSep = thisDate !== prevDate;
-                        const iconColor = log.action.includes('Delete') || log.action.includes('Reject') ? 'bg-destructive' :
-                          log.action.includes('Accept') || log.action.includes('Complete') || log.action.includes('Paid') ? 'bg-green-500' :
-                            log.action.includes('Submit') || log.action.includes('Create') ? 'bg-blue-500' : 'bg-muted-foreground';
-                        return (
-                          <div key={log.id}>
-                            {showDateSep &&
-                              <div className="ml-10 py-2">
-                                <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider bg-background px-2">{thisDate}</span>
-                              </div>
-                            }
-                            <div className="flex items-start gap-3 py-2 pl-1">
-                              <div className={`w-3 h-3 rounded-full ${iconColor} shrink-0 mt-1 ring-2 ring-background z-10 ml-[6px]`} />
-                              <div className="flex-1 min-w-0">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="text-sm font-medium">{log.action}</span>
-                                  <Badge variant="outline" className="text-[9px]">{log.target_name}</Badge>
-                                </div>
-                                {log.details && <p className="text-xs text-muted-foreground mt-0.5">{log.details}</p>}
-                                <p className="text-[10px] text-muted-foreground/60 mt-0.5">
-                                  {log.user_name} · {formatDateTime(log.created_at)}
-                                </p>
-                              </div>
-                            </div>
-                          </div>);
-                      })}
-                    </div>
-                  </div>
-                }
-              </TabsContent>
-
-              <TabsContent value="clinical" className="mt-4">
+              <TabsContent value="snapshot" className="mt-4">
                 <Suspense fallback={<div className="text-sm text-muted-foreground py-8 text-center animate-pulse">Loading clinical snapshot…</div>}>
                   <ClinicalExecutionDashboard patientId={id!} />
                 </Suspense>
