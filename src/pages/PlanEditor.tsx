@@ -1528,20 +1528,59 @@ export default function PlanEditor() {
         <Collapsible open={openSections.model}>
           <Card>
             <SectionHeader sectionKey="model" icon={<FlaskConical className="w-4 h-4 text-chart-4" />} title="Model Analysis" count={modelSections.length}>
-              <Button variant="outline" size="sm" className="h-7 text-[10px]" onClick={e => { e.stopPropagation(); addEmptyModelAnalysis(); }}>
-                <Plus className="w-3 h-3 mr-1" /> Add
-              </Button>
+              <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
+                <label className="cursor-pointer">
+                  <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />PDF</Badge>
+                  <input
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    className="hidden"
+                    onChange={e => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const blobUrl = URL.createObjectURL(file);
+                      setModelSections(prev => [...prev, {
+                        section_type: 'model_analysis',
+                        data_json: { embedded_pdf: true },
+                        file_url: blobUrl,
+                        file,
+                        caption: file.name.replace(/\.pdf$/i, '') || 'Model Analysis',
+                        sort_order: prev.length,
+                      }]);
+                      setOpenSections(p => ({ ...p, model: true }));
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+                <Button variant="outline" size="sm" className="h-7 text-[10px]" onClick={() => addEmptyModelAnalysis()}>
+                  <Plus className="w-3 h-3 mr-1" /> Add
+                </Button>
+              </div>
             </SectionHeader>
             <CollapsibleContent>
               <CardContent className="pt-0 space-y-4">
                 {modelSections.map((ms, idx) => {
                   const data = ms.data_json || {};
+                  const isPdf = !!ms.file_url && (data.embedded_pdf || /\.pdf(\?|$)/i.test(ms.file_url));
                   return (
                     <div key={idx} className="p-4 rounded-lg border border-border/50 space-y-4">
                       <div className="flex items-center justify-between">
-                        <span className="text-sm font-semibold">{ms.caption || 'Model Analysis'}</span>
+                        {isEditing ? (
+                          <Input
+                            value={ms.caption || ''}
+                            onChange={e => updateSectionCaption('model_analysis', idx, e.target.value)}
+                            placeholder="Model Analysis"
+                            className="h-7 text-sm font-semibold max-w-xs"
+                          />
+                        ) : (
+                          <span className="text-sm font-semibold">{ms.caption || 'Model Analysis'}</span>
+                        )}
                         <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('model_analysis', idx)}><Trash2 className="w-3 h-3" /></Button>
                       </div>
+                      {isPdf && (
+                        <PdfEmbed src={ms.file_url} title={ms.caption || 'Model Analysis'} height={640} />
+                      )}
+                      {!isPdf && (<>
                       {/* Discrepancy table */}
                       <div className="overflow-x-auto">
                         <table className="w-full text-xs border-collapse">
@@ -1583,11 +1622,12 @@ export default function PlanEditor() {
                           </div>
                         </div>
                       </div>
+                      </>)}
                     </div>
                   );
                 })}
                 {modelSections.length === 0 && (
-                  <p className="text-sm text-muted-foreground text-center py-4">Add model analysis data manually or via PDF upload</p>
+                  <p className="text-sm text-muted-foreground text-center py-4">Upload a PDF to embed it as-is, or click Add for manual entry</p>
                 )}
               </CardContent>
             </CollapsibleContent>
