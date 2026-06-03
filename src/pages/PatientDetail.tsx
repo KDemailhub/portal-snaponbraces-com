@@ -709,7 +709,7 @@ export default function PatientDetail() {
             </div>
           </Card>
         </div>
-        {data.notes && <p className="text-xs text-muted-foreground italic mt-2">{data.notes}</p>}
+        {data.notes && <div className="text-xs text-muted-foreground mt-2"><RichTextView html={data.notes} /></div>}
       </Card>);
 
   };
