@@ -388,11 +388,11 @@ export default function Messages() {
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">Message</Label>
-                <Textarea value={newMsgContent} onChange={e => setNewMsgContent(e.target.value)} rows={3} className="text-xs" placeholder="Type your message..." />
+                <RichTextEditor value={newMsgContent} onChange={setNewMsgContent} minHeight="90px" placeholder="Type your message..." />
               </div>
             </div>
             <DialogFooter>
-              <Button size="sm" onClick={sendDirectMessage} disabled={sending || !newMsgSubject.trim() || !newMsgContent.trim() || newMsgRecipients.length === 0}>
+              <Button size="sm" onClick={sendDirectMessage} disabled={sending || !newMsgSubject.trim() || !newMsgContent.replace(/<[^>]*>/g, '').trim() || newMsgRecipients.length === 0}>
                 {sending ? 'Sending...' : 'Send'}
               </Button>
             </DialogFooter>
