@@ -1,5 +1,6 @@
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import RichTextView from '@/components/RichTextView';
 
 interface FeasibilityData {
   complexity?: string;
@@ -111,8 +112,8 @@ export default function FeasibilityCard({ data, caption }: FeasibilityCardProps)
       </div>
 
       {d.notes && (
-        <div className="p-3 bg-muted/40 rounded-lg text-sm text-muted-foreground italic">
-          {d.notes}
+        <div className="p-3 bg-muted/40 rounded-lg text-sm text-muted-foreground">
+          <RichTextView html={d.notes} />
         </div>
       )}
     </Card>
