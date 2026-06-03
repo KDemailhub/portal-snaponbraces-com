@@ -1928,6 +1928,59 @@ export default function PlanEditor() {
           </Card>
         </Collapsible>
 
+        {/* Tables */}
+        <Collapsible open={openSections.tables}>
+          <Card>
+            <SectionHeader sectionKey="tables" icon={<span className="w-4 h-4 rounded-sm bg-chart-1 flex items-center justify-center text-[8px] text-primary-foreground font-bold">T</span>} title="Tables" count={tableSections.length}>
+              {isEditing && (
+                <Button variant="outline" size="sm" className="h-7 text-[10px]" onClick={e => {
+                  e.stopPropagation();
+                  setTableSections(prev => [...prev, {
+                    section_type: 'table',
+                    data_json: emptyTableData(),
+                    file_url: null,
+                    caption: `Table ${prev.length + 1}`,
+                    sort_order: prev.length,
+                  }]);
+                  setOpenSections(p => ({ ...p, tables: true }));
+                }}>
+                  <Plus className="w-3 h-3 mr-1" /> Add
+                </Button>
+              )}
+            </SectionHeader>
+            <CollapsibleContent>
+              <CardContent className="pt-0 space-y-4">
+                {tableSections.map((ts, idx) => (
+                  <div key={idx} className="p-4 rounded-lg border border-border/50 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <Input
+                        value={ts.caption || ''}
+                        onChange={e => updateSectionCaption('table', idx, e.target.value)}
+                        placeholder={`Table ${idx + 1}`}
+                        className="h-7 text-sm font-semibold max-w-xs"
+                        disabled={!isEditing}
+                      />
+                      {isEditing && (
+                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('table', idx)}>
+                          <Trash2 className="w-3 h-3" />
+                        </Button>
+                      )}
+                    </div>
+                    <TableSectionEditor
+                      data={ts.data_json}
+                      onChange={(next) => setTableSections(prev => prev.map((s, i) => i === idx ? { ...s, data_json: next } : s))}
+                      disabled={!isEditing}
+                    />
+                  </div>
+                ))}
+                {tableSections.length === 0 && (
+                  <p className="text-xs text-muted-foreground text-center py-4">No tables yet. Click "Add" to create a named rows/columns grid.</p>
+                )}
+              </CardContent>
+            </CollapsibleContent>
+          </Card>
+        </Collapsible>
+
 
         {/* Summary footer */}
         {totalSections > 0 && (
@@ -1941,6 +1994,7 @@ export default function PlanEditor() {
             {imageSections.length > 0 && <Badge variant="secondary">✓ {imageSections.length} Images</Badge>}
             {videoSections.length > 0 && <Badge variant="secondary">✓ {videoSections.length} Videos</Badge>}
             {audioSections.length > 0 && <Badge variant="secondary">✓ {audioSections.length} Audio</Badge>}
+            {tableSections.length > 0 && <Badge variant="secondary">✓ {tableSections.length} Tables</Badge>}
           </div>
         )}
       </main>
