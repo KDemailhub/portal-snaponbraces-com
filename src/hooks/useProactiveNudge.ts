@@ -54,8 +54,11 @@ export function useProactiveNudge(roleScope?: string): { nudge: Nudge | null; ch
 
     fetchTop();
 
+    // Unique channel name per hook instance — Supabase dedupes by name and
+    // would otherwise silently drop the second subscriber if mounted twice.
+    const channelName = `agent_alerts_nudge_${Math.random().toString(36).slice(2, 10)}`;
     const channel = supabase
-      .channel('agent_alerts_nudge')
+      .channel(channelName)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'agent_alerts' }, () => fetchTop())
       .subscribe();
 
