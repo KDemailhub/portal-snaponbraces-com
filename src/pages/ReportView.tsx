@@ -244,8 +244,13 @@ export default function ReportView() {
                   {section.data_json?.cephSvg && (
                     <div className="flex justify-center" dangerouslySetInnerHTML={{ __html: sanitizeSvg(section.data_json.cephSvg) }} />
                   )}
-                  {section.data_json?.htmlDoc && (
-                    <HtmlDocFrame html={section.data_json.htmlDoc} maxHeight={1100} />
+                  {(section.data_json?.htmlDoc || section.file_url) && (
+                    <HtmlDocFrame
+                      html={section.data_json?.htmlDoc}
+                      src={section.data_json?.htmlDoc ? undefined : section.file_url}
+                      downloadName={section.caption ? `${section.caption}.html` : 'cephalometric.html'}
+                      maxHeight={1100}
+                    />
                   )}
                   {['skeletal', 'dental', 'softTissue'].map(category => {
                     const items = section.data_json?.[category];
