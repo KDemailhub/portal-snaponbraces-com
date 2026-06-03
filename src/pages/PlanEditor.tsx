@@ -49,6 +49,7 @@ import RichTextView from '@/components/RichTextView';
 import HtmlDocFrame from '@/components/HtmlDocFrame';
 import PdfEmbed from '@/components/PdfEmbed';
 import TableSectionEditor, { emptyTableData } from '@/components/TableSectionEditor';
+import { undoToast } from '@/lib/undo-toast';
 
 interface SectionItem {
   id?: string;
@@ -843,32 +844,38 @@ export default function PlanEditor() {
   };
 
   const removeSection = useCallback((type: string, index: number) => {
-    switch (type) {
-      case 'ipr':
-        setIprSections(prev => {
-          const next = prev.filter((_, i) => i !== index);
-          setActiveIprIndex(ai => Math.min(ai, Math.max(0, next.length - 1)));
-          return next;
-        });
-        break;
-      case 'movement':
-        setMovementSections(prev => {
-          const next = prev.filter((_, i) => i !== index);
-          setActiveMovementIndex(ai => Math.min(ai, Math.max(0, next.length - 1)));
-          return next;
-        });
-        break;
-      case 'image': setImageSections(prev => prev.filter((_, i) => i !== index)); break;
-      case 'video': setVideoSections(prev => prev.filter((_, i) => i !== index)); break;
-      case 'audio': setAudioSections(prev => prev.filter((_, i) => i !== index)); break;
-      case 'feasibility': setFeasibilitySections(prev => prev.filter((_, i) => i !== index)); break;
-      case 'model_analysis': setModelSections(prev => prev.filter((_, i) => i !== index)); break;
-      case 'cephalometric': setCephSections(prev => prev.filter((_, i) => i !== index)); break;
-      case 'tooth_chart': setToothChartSections(prev => prev.filter((_, i) => i !== index)); break;
-      case 'table': setTableSections(prev => prev.filter((_, i) => i !== index)); break;
-    }
-    toast.success('Section removed');
-  }, []);
+    const setterMap: Record<string, [any[], (u: (p: any[]) => any[]) => void]> = {
+      ipr: [iprSections, setIprSections as any],
+      movement: [movementSections, setMovementSections as any],
+      image: [imageSections, setImageSections as any],
+      video: [videoSections, setVideoSections as any],
+      audio: [audioSections, setAudioSections as any],
+      feasibility: [feasibilitySections, setFeasibilitySections as any],
+      model_analysis: [modelSections, setModelSections as any],
+      cephalometric: [cephSections, setCephSections as any],
+      tooth_chart: [toothChartSections, setToothChartSections as any],
+      table: [tableSections, setTableSections as any],
+    };
+    const entry = setterMap[type];
+    if (!entry) return;
+    const [list, setter] = entry;
+    const removed = list[index];
+    if (removed === undefined) return;
+    setter(prev => {
+      const next = prev.filter((_, i) => i !== index);
+      if (type === 'ipr') setActiveIprIndex(ai => Math.min(ai, Math.max(0, next.length - 1)));
+      if (type === 'movement') setActiveMovementIndex(ai => Math.min(ai, Math.max(0, next.length - 1)));
+      return next;
+    });
+    undoToast({
+      message: 'Section removed',
+      onUndo: () => setter(prev => {
+        const next = [...prev];
+        next.splice(Math.min(index, next.length), 0, removed);
+        return next;
+      }),
+    });
+  }, [iprSections, movementSections, imageSections, videoSections, audioSections, feasibilitySections, modelSections, cephSections, toothChartSections, tableSections]);
 
   const updateSectionCaption = (type: string, index: number, caption: string) => {
     const updater = (prev: SectionItem[]) => prev.map((s, i) => i === index ? { ...s, caption } : s);

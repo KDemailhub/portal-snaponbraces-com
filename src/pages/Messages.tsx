@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
+import RichTextEditor from '@/components/RichTextEditor';
 import { useRelationalNav } from '@/hooks/useRelationalNav';
 import { formatDistanceToNow } from 'date-fns';
 import { MessageSquare, Search, Plus, X } from 'lucide-react';
@@ -192,7 +193,8 @@ export default function Messages() {
   };
 
   const sendDirectMessage = async () => {
-    if (!newMsgSubject.trim() || !newMsgContent.trim() || newMsgRecipients.length === 0 || !user) return;
+    const plain = newMsgContent.replace(/<[^>]*>/g, '').trim();
+    if (!newMsgSubject.trim() || !plain || newMsgRecipients.length === 0 || !user) return;
     setSending(true);
     try {
       await supabase.from('communications').insert({
@@ -296,7 +298,7 @@ export default function Messages() {
                           {conv.unread_count > 0 && <span className="bg-destructive text-destructive-foreground text-[9px] rounded-full px-1.5 shrink-0">{conv.unread_count}</span>}
                         </div>
                         {conv.subject && <p className="text-[10px] text-muted-foreground truncate">📌 {conv.subject}</p>}
-                        <p className={`text-xs truncate mt-0.5 ${conv.unread ? 'text-foreground' : 'text-muted-foreground'}`}>{conv.last_message}</p>
+                        <p className={`text-xs truncate mt-0.5 ${conv.unread ? 'text-foreground' : 'text-muted-foreground'}`}>{conv.last_message.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()}</p>
                       </div>
                       <span className="text-[10px] text-muted-foreground shrink-0 ml-2">
                         {formatDistanceToNow(new Date(conv.last_at), { addSuffix: true })}
@@ -386,11 +388,11 @@ export default function Messages() {
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">Message</Label>
-                <Textarea value={newMsgContent} onChange={e => setNewMsgContent(e.target.value)} rows={3} className="text-xs" placeholder="Type your message..." />
+                <RichTextEditor value={newMsgContent} onChange={setNewMsgContent} minHeight="90px" placeholder="Type your message..." />
               </div>
             </div>
             <DialogFooter>
-              <Button size="sm" onClick={sendDirectMessage} disabled={sending || !newMsgSubject.trim() || !newMsgContent.trim() || newMsgRecipients.length === 0}>
+              <Button size="sm" onClick={sendDirectMessage} disabled={sending || !newMsgSubject.trim() || !newMsgContent.replace(/<[^>]*>/g, '').trim() || newMsgRecipients.length === 0}>
                 {sending ? 'Sending...' : 'Send'}
               </Button>
             </DialogFooter>
