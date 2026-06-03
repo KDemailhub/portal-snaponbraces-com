@@ -86,3 +86,18 @@ export async function updateProductionJob(id: string, updates: Record<string, un
   });
   return { saved: true as const };
 }
+
+export async function createProductionJob(payload: Record<string, unknown>, opts?: { patientId?: string | null }) {
+  const { data, error } = await supabase
+    .from('production_jobs')
+    .insert(payload as never)
+    .select('id')
+    .single();
+  if (error) return { saved: false as const, error: error.message };
+  await emit('job.created', 'production_job', (data as { id: string }).id, opts?.patientId ?? null, {
+    job_type: payload.job_type,
+    current_stage: payload.current_stage,
+    case_request_id: payload.case_request_id,
+  });
+  return { saved: true as const, data };
+}
