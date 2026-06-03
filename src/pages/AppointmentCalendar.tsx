@@ -113,15 +113,20 @@ export default function AppointmentCalendar() {
 
   useEffect(() => { loadData(); }, [currentDate, viewMode]);
 
-  // Realtime subscription for live updates
+  // Realtime subscription for live updates — debounced to collapse bursts.
   useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
     const channel = supabase
       .channel('appointments-realtime')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'appointments' }, () => {
-        loadData();
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => loadData(), 500);
       })
       .subscribe();
-    return () => { supabase.removeChannel(channel); };
+    return () => {
+      if (timer) clearTimeout(timer);
+      supabase.removeChannel(channel);
+    };
   }, [currentDate, viewMode]);
 
   const loadData = async () => {

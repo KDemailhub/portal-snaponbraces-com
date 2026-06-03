@@ -8,12 +8,20 @@
  * here without touching the page.
  */
 import { supabase } from '@/integrations/supabase/client';
+import type { Database } from '@/integrations/supabase/types';
 
-export const createPatient = (payload: any) =>
-  supabase.from('patients').insert(payload as any).select().single();
+type Tables = Database['public']['Tables'];
+type PatientInsert = Tables['patients']['Insert'];
+type PatientUpdate = Tables['patients']['Update'];
+type CommunicationInsert = Tables['communications']['Insert'];
+type TaskInsert = Tables['tasks']['Insert'];
+type AppointmentInsert = Tables['appointments']['Insert'];
 
-export const updatePatient = (id: string, payload: any) =>
-  supabase.from('patients').update(payload as any).eq('id', id);
+export const createPatient = (payload: PatientInsert) =>
+  supabase.from('patients').insert(payload).select().single();
+
+export const updatePatient = (id: string, payload: PatientUpdate) =>
+  supabase.from('patients').update(payload).eq('id', id);
 
 export const insertPhase = (payload: { patient_id: string; phase_name: string; phase_order: number }) =>
   supabase.from('phases').insert(payload).select().single();
@@ -36,8 +44,8 @@ export const updateTreatmentPlanStatus = (planId: string, status: string) =>
 export const insertPlanRemark = (payload: { plan_id: string; user_id: string; remark_text: string }) =>
   supabase.from('plan_remarks').insert(payload).select().single();
 
-export const insertCommunication = (payload: any) =>
-  supabase.from('communications').insert(payload as any);
+export const insertCommunication = (payload: CommunicationInsert) =>
+  supabase.from('communications').insert(payload);
 
 export const updateAllAssetsViewableForCase = (caseId: string, is_viewable: boolean) =>
   supabase.from('assets').update({ is_viewable }).eq('case_id', caseId);
@@ -51,8 +59,8 @@ export const updateAssetViewable = (assetId: string, is_viewable: boolean) =>
 export const updateAssetDownloadable = (assetId: string, is_downloadable: boolean) =>
   supabase.from('assets').update({ is_downloadable }).eq('id', assetId);
 
-export const insertTask = (payload: any) =>
-  supabase.from('tasks').insert(payload as any).select().single();
+export const insertTask = (payload: TaskInsert) =>
+  supabase.from('tasks').insert(payload).select().single();
 
 export const updateTaskStatus = (taskId: string, status: string) =>
   supabase.from('tasks').update({ status }).eq('id', taskId);
@@ -60,8 +68,8 @@ export const updateTaskStatus = (taskId: string, status: string) =>
 export const deleteTask = (taskId: string) =>
   supabase.from('tasks').delete().eq('id', taskId);
 
-export const insertAppointment = (payload: any) =>
-  supabase.from('appointments').insert(payload as any);
+export const insertAppointment = (payload: AppointmentInsert) =>
+  supabase.from('appointments').insert(payload);
 
 export const updateAppointmentStatus = (apptId: string, status: string) =>
   supabase.from('appointments').update({ status }).eq('id', apptId);
