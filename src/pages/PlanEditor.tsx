@@ -797,6 +797,11 @@ export default function PlanEditor() {
     const file = e.target.files?.[0]; if (!file) return;
     try {
       const content = await readFileAsTextUTF8(file);
+      // Cap raw embed at 500 KB so we don't blow up jsonb storage.
+      const MAX = 500 * 1024;
+      const htmlDoc = content.length > MAX ? null : content;
+      if (content.length > MAX) toast.warning('HTML is large — embedding fallback only. Tracing/tables still parsed.');
+      else setCephSections(prev => prev.map((s, i) => i === idx ? { ...s, data_json: { ...s.data_json, htmlDoc } } : s));
       // Extract SVG from HTML
       const svgMatch = content.match(/<svg[\s\S]*?<\/svg>/i);
       if (svgMatch) {
@@ -1618,6 +1623,14 @@ export default function PlanEditor() {
                       {data.cephSvg && (
                         <div className="flex justify-center border border-border/30 rounded-lg p-2 bg-card max-h-64 overflow-auto">
                           <div dangerouslySetInnerHTML={{ __html: sanitizeSvg(data.cephSvg) }} className="max-w-full [&_svg]:max-w-full [&_svg]:h-auto" />
+                        </div>
+                      )}
+
+                      {/* Full-document HTML embed (when an HTML report file was uploaded) */}
+                      {data.htmlDoc && (
+                        <div>
+                          <p className="text-[10px] text-muted-foreground mb-1">Uploaded report (rendered as-is)</p>
+                          <HtmlDocFrame html={data.htmlDoc} maxHeight={900} />
                         </div>
                       )}
 
