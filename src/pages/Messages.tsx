@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
+import RichTextEditor from '@/components/RichTextEditor';
 import { useRelationalNav } from '@/hooks/useRelationalNav';
 import { formatDistanceToNow } from 'date-fns';
 import { MessageSquare, Search, Plus, X } from 'lucide-react';
@@ -192,7 +193,8 @@ export default function Messages() {
   };
 
   const sendDirectMessage = async () => {
-    if (!newMsgSubject.trim() || !newMsgContent.trim() || newMsgRecipients.length === 0 || !user) return;
+    const plain = newMsgContent.replace(/<[^>]*>/g, '').trim();
+    if (!newMsgSubject.trim() || !plain || newMsgRecipients.length === 0 || !user) return;
     setSending(true);
     try {
       await supabase.from('communications').insert({
