@@ -1,68 +1,70 @@
-## Root causes of what you're seeing
+## Root cause of the "inKD blue circle" in Cephalometric
 
-1. **"Bucket not found" PDF + "inKD" placeholder cephalometric in the shared journey link**
-   `supabase/functions/get-shared-report/index.ts` only signs storage URLs for `image / video / audio` (see `MEDIA_SECTION_TYPES`). PDF (`model_analysis`) and HTML (`cephalometric`) sections are returned with their raw, unsigned storage paths, so the public viewer hits storage with no token and gets back the `{"statusCode":"404","error":"Bucket not found"}` JSON — which `PdfEmbed` then renders as the PDF body, and `HtmlDocFrame` falls back to the inKD logo card.
-
-2. **Plan subtitle shows `<ol><li><p><strong>Cephalometric raw…`**
-   `JourneyView` (shared link) prints `plan.notes` directly. Notes are now rich-text HTML, so the tags leak into the subtitle. Same risk wherever a notes preview is shown.
-
-3. **Quick-add naming is too clinical.** "Model Analysis" and "Cephalometric" are really just "PDF document" and "HTML document" slots — keep the clinical labels as defaults but expose them as generic doc types so any plan can drop a PDF or an HTML report in.
+`get-shared-report` now signs `cephalometric` file URLs (good), but `JourneyView` only renders HTML when `sec.data_json.htmlDoc` is present — it never reads `sec.file_url`. So when the upload only sets `file_url` (the common case), the section renders **nothing**, and what's left visible is the branding watermark/logo (`branding_settings.logo_url` = the inKD round logo) bleeding through the empty content box.
 
 ## Plan
 
-### A. Shared link rendering (production blocker)
+### A. Shared-link HTML rendering (the actual blocker)
 
-- Add `pdf` and `html` handling to `get-shared-report`:
-  - Extend signing to also cover `model_analysis` and `cephalometric` (and the new `pdf_doc` / `html_doc` types). Use the same `resolveMediaUrlFromSection` path so storage_path / file_url / media_key fallbacks all work.
-  - For HTML sections, return both a signed URL and (when small) inlined sanitized HTML so mobile renders inline without a second network call.
-- `HtmlDocFrame`: if `src` returns non-HTML/4xx, show the friendly "Open / Download" fallback instead of the inKD logo card.
-- `PdfEmbed`: detect when `<object>` resolves to a JSON/error body and swap to the "Open / Download" fallback automatically.
+1. Extend `HtmlDocFrame` to accept either `html` (inline) **or** `src` (signed URL). When `src` is supplied, use `iframe src=` + same sandbox. Fallback card ("Open / Download") if the URL is not HTML or 4xx (mirror the `PdfEmbed` probe).
+2. In `JourneyView`, render order for `cephalometric` / `html_doc`:
+   - `data_json.htmlDoc` → inline
+   - else `file_url` → `<HtmlDocFrame src=...>`
+   - else `data_json.cephSvg` → existing SVG path
+   - else friendly "No content" + download link.
+3. In `get-shared-report`, when the section type is `cephalometric` / `html_doc` and the resolved file is `< 200 KB`, fetch the bytes server-side and stuff them into `data_json.htmlDoc` so mobile renders without a second hop. Larger files just keep the signed URL.
+4. Make sure `PatientDetail` mini-preview uses the same fallback chain so the in-app preview matches the shared view.
 
-### B. Plan subtitle / notes hygiene
+### B. Messages: attachments with cross-module dedup
 
-- Strip HTML tags from notes before they're shown as a one-line subtitle (`JourneyView` plan header, `PatientDetail` mini-preview, share-link list rows). Keep full WYSIWYG rendering inside the section body via `RichTextView`.
-- Add a tiny `htmlToPlainPreview(html, max=120)` helper in `src/lib/format.ts` and reuse it everywhere a notes preview is rendered.
+1. Add an `Attach` button to the Messages composer (`src/pages/Messages.tsx`) and `PatientPortalPublic` composer with two sources:
+   - **Upload new** → upload to `case-files/messages/{patient_id|global}/{yyyy-mm}/{sha256}.{ext}` and INSERT into `assets` with `related_id = 'message:<communication_id>'`, `tags = ['message', sender_role, ...]`, `case_id = patient_id || null`.
+   - **Pick from library** → asset picker dialog (existing `GlobalAssets` query, scoped by `can_access_patient`) — selecting an asset just references its id, **no new row, no re-upload**.
+2. **Dedup rule**: before upload, compute `sha256` of the file. If an `assets` row already exists with the same `file_url` hash suffix (or `tags` contains `sha:<hash>`), reuse that asset id instead of inserting a new one. Tag the existing asset with the additional `related_id` via a child `asset_links` join (new table) so the same physical file can appear under message X, plan Y, and patient Z without duplication.
+3. Persist attachment refs on the message: write `communications.attachments = [{ asset_id, name, mime, size }]`. Render inline (image thumb / audio / video / file chip with `useAssetUrl` signed URL).
+4. New tiny table `asset_links(asset_id, related_id, created_at, created_by)` with `(asset_id, related_id)` unique. Replaces ad-hoc duplication; `assets.related_id` stays as the primary owner. Add `GRANT` block per the public-schema rule.
+5. Surfaces that already list assets (`GlobalAssets`, patient timeline, CRM hub, plan section gallery) read both `assets.related_id` and `asset_links.related_id` via a small RPC `get_assets_for(related_id)` so a message attachment shows up in patient/CRM/global without duplication.
 
-### C. Quick Add → "PDF Section" and "HTML Section"
+### C. Undo coverage pass
 
-- In `PresetForms` quick-add palette and `PlanEditor` "Add section" menu, add two generic types: **PDF document** and **HTML document**. Keep `model_analysis` / `cephalometric` as preset labels that map to those generic types (no DB migration needed — they're already the same rendering path).
-- Both types share: caption, upload, replace, delete, undo, and share-link rendering.
+- Already wired: plan section remove, plan delete, remark delete.
+- Wire `undoToast` to:
+  - Delete message (soft `is_deleted=true` then commit after 5 s).
+  - Detach attachment from message (remove from `communications.attachments` + `asset_links`).
+  - Bulk paste-into-table (snapshot prior `TableSectionData` via `useUndoStack`).
+  - Delete plan-section caption / replace media (snapshot old `data_json`).
 
-### D. Tables: paste tabular data
+### D. Production-readiness sweep (no code changes unless a bug surfaces)
 
-- In `TableSectionEditor`, add a "Paste from clipboard" button + a `onPaste` handler on the grid that:
-  - Parses TSV (Excel/Sheets default) and CSV.
-  - Expands rows/cols to fit, fills cells, optionally promotes first row to column headers.
-- Also add "Copy table" to read the grid back out as TSV (round-trip with Excel).
+- `tsc --noEmit`, `vitest run`, `scripts/lint-uncapped-queries.mjs`, `scripts/lint-notification-coverage.mjs`, `scripts/lint-project-surfaces.mjs` — fix any new violations.
+- `supabase--linter` for RLS / search_path warnings.
+- Verify `get-shared-report` returns signed URLs for all 4 doc types; smoke-check Liam Hayes journey link.
+- Check perf: lazy-load `RichTextEditor` (TipTap), `PdfEmbed`, `HtmlDocFrame` via `React.lazy` on shared view; memoise `FeasibilityCard`, `TableSectionView`, plan section rows.
+- Redundancy: remove the now-duplicate `BookingLinkDialog` (legacy) referenced from comments — already disconnected, just delete the file.
+- Confirm `share-utils` `SHARE_BASE_URL` matches the published custom domain (`inkd.snaponbraces.com`); env override path is intact.
 
-### E. Messages: media attachments tagged to assets
+### E. Email-domain readiness for `info.inkd.snaponbraces.com`
 
-- In `Messages` composer and `PatientPortalPublic` composer:
-  - Add an "Attach" button → upload to `case-files` bucket under `messages/{patient_id}/{message_id}/…` AND insert a row into `assets` with `related_id = message:{message_id}`, `tags = ['message', role, …]`.
-  - Render attachments inline (image thumb / audio / video / file chip with download).
-  - Asset rows are picked up by existing CRM/Assets/Patient timelines automatically because they're written to the shared `assets` table.
-- Same `assets` row makes the file discoverable from Global Assets, Patient Detail, and any role surface that already lists assets — no per-module wiring needed.
+Goal: in a future workspace, connecting that subdomain for transactional + auth emails should be a one-step config change. Prep:
 
-### F. Performance pass (keep app snappy)
+1. Centralise sender config: add `EMAIL_FROM` / `EMAIL_REPLY_TO` constants read from `Deno.env` in every `_shared/email-templates/*` and `send-transactional-email`, defaulting to `noreply@inkd.snaponbraces.com` until the new workspace overrides.
+2. Audit `supabase/functions/auth-email-hook`, `send-transactional-email`, `process-email-queue`, `handle-email-suppression`, `handle-email-unsubscribe` — every `from:` string must come from the env constant, not be hard-coded.
+3. Add `docs/email-domain-handover.md` covering: required DNS records (MX, SPF, DKIM, DMARC, Return-Path CNAME) for `info.inkd.snaponbraces.com`, where to set `EMAIL_FROM` / `RESEND_API_KEY` / `RESEND_WEBHOOK_SECRET`, how to point auth hook URL, how to verify with `preview-transactional-email`.
+4. Confirm `email_domain--get_project_custom_domain` + `setup_email_infra` path will work cleanly — no blockers in current code.
 
-- Add `React.memo` to heavy list rows (`FeasibilityCard`, `TableSectionView`, plan section cards).
-- Lazy-load `RichTextEditor` (TipTap) via `React.lazy` — it's only needed when editing, not when viewing.
-- Lazy-load `PdfEmbed` and `HtmlDocFrame` on the shared view.
-- Confirm `react-query` cache TTLs on `JourneyView` (already 30s; verify no duplicate invalidations on every render).
+### F. Verification
 
-### G. Verification
-
-- `tsc --noEmit` + vitest.
-- Browser preview the shared link `inkd.snaponbraces.com/journey/<token>` for the Liam Hayes case in the screenshots — confirm: plan subtitle is plain text, PDF renders or falls back cleanly, HTML renders inline, paste-into-table works, message with attachment shows up in patient timeline.
+- Manual: open Liam Hayes shared journey → Cephalometric renders inline; Model Analysis PDF renders or shows the clean fallback; subtitle plain text.
+- Manual: from Messages, attach a new file → it appears under patient timeline & global assets exactly once; pick same file from library in a different message → second message references the same asset row (no duplicate).
+- Automated: `tsc --noEmit`, `vitest run`, the 3 lint scripts, `supabase--linter`.
 
 ## Technical notes
 
-- No DB migration required; section types `pdf_doc` / `html_doc` already exist in the union, and `model_analysis` / `cephalometric` keep working unchanged.
-- Edge function change is additive — old shared links keep working.
-- All new uploads go through the existing `case-files` bucket + `assets` table, so RLS, audit, and global-asset listing are inherited.
-- Undo hook (`useUndoStack`) already in place — wire it for paste-table and attachment-delete.
+- New table `asset_links` is additive; existing `assets.related_id` queries keep working unchanged.
+- HTML inlining in `get-shared-report` is size-capped (200 KB) to keep payloads light; larger files fall back to the signed `src` path.
+- Email env constants are introduced as defaults — switching workspace just overrides the env var, no code changes needed.
 
-## Out of scope (call out, do later if you want)
+## Out of scope
 
-- Universal cross-module 3-step undo button (hook exists; not wiring to every page in this pass).
-- Migrating existing rich-text notes to add inline plain-text shadow column (preview helper handles it at read time instead).
+- Migrating historical message attachments into `asset_links` retroactively (only new attachments use the new join; the existing `assets.related_id = 'message:*'` rows keep working).
+- Building a full-blown DAM with folders/tags UI for the library picker — picker reuses existing `GlobalAssets` list.

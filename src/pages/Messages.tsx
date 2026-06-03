@@ -17,6 +17,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import RichTextEditor from '@/components/RichTextEditor';
+import MessageAttachmentsBar from '@/components/messages/MessageAttachmentsBar';
+import { MessageAttachment, linkAssetToMessage } from '@/lib/message-attachments';
 import { useRelationalNav } from '@/hooks/useRelationalNav';
 import { formatDistanceToNow } from 'date-fns';
 import { MessageSquare, Search, Plus, X } from 'lucide-react';
@@ -60,6 +62,7 @@ export default function Messages() {
   const [newMsgOpen, setNewMsgOpen] = useState(false);
   const [newMsgSubject, setNewMsgSubject] = useState('');
   const [newMsgContent, setNewMsgContent] = useState('');
+  const [newMsgAttachments, setNewMsgAttachments] = useState<MessageAttachment[]>([]);
   const [newMsgRecipients, setNewMsgRecipients] = useState<ProfileItem[]>([]);
   const [allProfiles, setAllProfiles] = useState<ProfileItem[]>([]);
   const [recipientSearch, setRecipientSearch] = useState('');
@@ -194,18 +197,22 @@ export default function Messages() {
 
   const sendDirectMessage = async () => {
     const plain = newMsgContent.replace(/<[^>]*>/g, '').trim();
-    if (!newMsgSubject.trim() || !plain || newMsgRecipients.length === 0 || !user) return;
+    if (!newMsgSubject.trim() || (!plain && newMsgAttachments.length === 0) || newMsgRecipients.length === 0 || !user) return;
     setSending(true);
     try {
-      await supabase.from('communications').insert({
+      const { data: inserted } = await supabase.from('communications').insert({
         case_id: null, sender_id: user.id, content: newMsgContent.trim(),
         type: 'external', subject: newMsgSubject.trim(),
         recipient_ids: newMsgRecipients.map(r => r.user_id) as any,
         related_type: 'direct', related_id: null,
-      });
+        attachments: newMsgAttachments as any,
+      }).select('id').single();
+      if (inserted?.id) {
+        await Promise.all(newMsgAttachments.map(a => linkAssetToMessage(a.asset_id, inserted.id)));
+      }
       toast.success('Message sent');
       setNewMsgOpen(false); setNewMsgSubject(''); setNewMsgContent('');
-      setNewMsgRecipients([]); setRecipientSearch('');
+      setNewMsgRecipients([]); setRecipientSearch(''); setNewMsgAttachments([]);
       fetchConversations();
     } catch { toast.error('Failed to send'); }
     finally { setSending(false); }
@@ -390,9 +397,10 @@ export default function Messages() {
                 <Label className="text-xs">Message</Label>
                 <RichTextEditor value={newMsgContent} onChange={setNewMsgContent} minHeight="90px" placeholder="Type your message..." />
               </div>
+              <MessageAttachmentsBar caseId={null} tags={['direct']} value={newMsgAttachments} onChange={setNewMsgAttachments} disabled={sending} />
             </div>
             <DialogFooter>
-              <Button size="sm" onClick={sendDirectMessage} disabled={sending || !newMsgSubject.trim() || !newMsgContent.replace(/<[^>]*>/g, '').trim() || newMsgRecipients.length === 0}>
+              <Button size="sm" onClick={sendDirectMessage} disabled={sending || !newMsgSubject.trim() || (!newMsgContent.replace(/<[^>]*>/g, '').trim() && newMsgAttachments.length === 0) || newMsgRecipients.length === 0}>
                 {sending ? 'Sending...' : 'Send'}
               </Button>
             </DialogFooter>
