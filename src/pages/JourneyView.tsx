@@ -245,7 +245,11 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
             <div key={idx} className="space-y-2">
               {sec.caption && <p className="text-sm font-medium">{sec.caption}</p>}
               <PalmerToothPicker selected={new Set(teeth)} onChange={() => {}} readOnly />
-              {sec.data_json?.notes && <p className="text-xs text-muted-foreground p-2 bg-muted/40 rounded">{sec.data_json.notes}</p>}
+              {sec.data_json?.notes && (
+                <div className="text-xs text-muted-foreground p-2 bg-muted/40 rounded">
+                  <RichTextView html={sec.data_json.notes} />
+                </div>
+              )}
             </div>
           );
         })}
