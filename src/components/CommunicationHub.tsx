@@ -143,27 +143,21 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
 
   const uploadFiles = async (): Promise<Attachment[]> => {
     const attachments: Attachment[] = [];
+    // Use the shared message-attachment helper so identical files dedupe
+    // (sha-256 tag) across messages/modules and produce a single assets row.
+    const { uploadMessageAttachment } = await import('@/lib/message-attachments');
     for (const file of pendingFiles) {
-      const path = `${user!.id}/communications/${caseId}/${Date.now()}_${file.name}`;
-      const { error } = await supabase.storage.from('case-files').upload(path, file);
-      if (!error) {
-        const { data: urlData } = supabase.storage.from('case-files').getPublicUrl(path);
-        const att: Attachment = { name: file.name, url: urlData.publicUrl, type: file.type, size: file.size };
-        attachments.push(att);
-
-        // Also create an asset record so it shows in the Assets tab
-        await supabase.from('assets').insert({
-          case_id: caseId,
-          file_url: urlData.publicUrl,
-          file_type: file.type,
-          original_name: file.name,
-          file_size: file.size,
-          category: file.type.startsWith('image') ? 'Photo' : file.type.startsWith('video') ? 'Video' : 'Document',
-          is_viewable: false,
-          is_downloadable: false,
-          related_id: relatedId || null
-        });
-      }
+      try {
+        const att = await uploadMessageAttachment(file, { caseId: caseId || null, tags: ['communication'] });
+        const { data: signed } = await supabase.storage.from('case-files').createSignedUrl(att.storage_path, 60 * 60 * 24);
+        attachments.push({
+          name: att.name,
+          url: signed?.signedUrl || att.storage_path,
+          type: att.mime,
+          size: att.size,
+          asset_id: att.asset_id as any,
+        } as any);
+      } catch (e) { console.warn('attach failed', e); }
     }
     return attachments;
   };
