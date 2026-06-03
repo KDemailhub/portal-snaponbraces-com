@@ -44,6 +44,11 @@ import SuggestReferencesButton from '@/components/knowledge/SuggestReferencesBut
 import { sanitizeSvg } from '@/lib/sanitize';
 import PalmerToothPicker from '@/components/clinical/PalmerToothPicker';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
+import RichTextEditor from '@/components/RichTextEditor';
+import RichTextView from '@/components/RichTextView';
+import HtmlDocFrame from '@/components/HtmlDocFrame';
+import PdfEmbed from '@/components/PdfEmbed';
+import TableSectionEditor, { emptyTableData } from '@/components/TableSectionEditor';
 
 interface SectionItem {
   id?: string;
@@ -116,6 +121,7 @@ export default function PlanEditor() {
   const [modelSections, setModelSections] = useState<SectionItem[]>([]);
   const [cephSections, setCephSections] = useState<SectionItem[]>([]);
   const [toothChartSections, setToothChartSections] = useState<SectionItem[]>([]);
+  const [tableSections, setTableSections] = useState<SectionItem[]>([]);
 
   // Active indices
   const [activeIprIndex, setActiveIprIndex] = useState(0);
@@ -124,7 +130,7 @@ export default function PlanEditor() {
   // Collapsible state
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     info: true, feasibility: true, ipr: true, movement: true,
-    images: false, videos: false, audio: false, model: false, ceph: false, tooth_chart: false,
+    images: false, videos: false, audio: false, model: false, ceph: false, tooth_chart: false, tables: false,
   });
 
   // Editing section name
@@ -248,6 +254,7 @@ export default function PlanEditor() {
         case 'audio': item.section_type = 'audio'; setAudioSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, audio: true })); break;
         case 'model_analysis': item.section_type = 'model_analysis'; setModelSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, model: true })); break;
         case 'cephalometric': item.section_type = 'cephalometric'; setCephSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, ceph: true })); break;
+        case 'table': item.section_type = 'table'; setTableSections(prev => [...prev, { ...item, data_json: emptyTableData(), sort_order: prev.length }]); setOpenSections(p => ({ ...p, tables: true })); break;
       }
     });
   };
@@ -298,7 +305,7 @@ export default function PlanEditor() {
     if (sections) {
       const ipr: SectionItem[] = [], mov: SectionItem[] = [], img: SectionItem[] = [],
         vid: SectionItem[] = [], aud: SectionItem[] = [], feas: SectionItem[] = [],
-        model: SectionItem[] = [], ceph: SectionItem[] = [], tooth: SectionItem[] = [];
+        model: SectionItem[] = [], ceph: SectionItem[] = [], tooth: SectionItem[] = [], tbl: SectionItem[] = [];
 
       sections.forEach(s => {
         // Resolve media URL from storage_path if file_url is missing/blob
@@ -314,12 +321,14 @@ export default function PlanEditor() {
           case 'model_analysis': model.push(item); break;
           case 'cephalometric': ceph.push(item); break;
           case 'tooth_chart': tooth.push(item); break;
+          case 'table': tbl.push(item); break;
         }
       });
 
       setIprSections(ipr); setMovementSections(mov); setImageSections(img);
       setVideoSections(vid); setAudioSections(aud); setFeasibilitySections(feas);
       setModelSections(model); setCephSections(ceph); setToothChartSections(tooth);
+      setTableSections(tbl);
 
       setOpenSections(prev => ({
         ...prev,
@@ -332,6 +341,7 @@ export default function PlanEditor() {
         model: model.length > 0,
         ceph: ceph.length > 0,
         tooth_chart: tooth.length > 0,
+        tables: tbl.length > 0,
       }));
     }
   };
@@ -367,6 +377,7 @@ export default function PlanEditor() {
         ...modelSections.map((s, i) => ({ ...s, sort_order: 350 + i })),
         ...cephSections.map((s, i) => ({ ...s, sort_order: 400 + i })),
         ...toothChartSections.map((s, i) => ({ ...s, sort_order: 450 + i })),
+        ...tableSections.map((s, i) => ({ ...s, sort_order: 500 + i })),
       ];
 
       if (!currentPlanId) throw new Error('Failed to save plan.');
@@ -848,6 +859,7 @@ export default function PlanEditor() {
       case 'model_analysis': setModelSections(prev => prev.filter((_, i) => i !== index)); break;
       case 'cephalometric': setCephSections(prev => prev.filter((_, i) => i !== index)); break;
       case 'tooth_chart': setToothChartSections(prev => prev.filter((_, i) => i !== index)); break;
+      case 'table': setTableSections(prev => prev.filter((_, i) => i !== index)); break;
     }
     toast.success('Section removed');
   }, []);
@@ -864,6 +876,7 @@ export default function PlanEditor() {
       case 'model_analysis': setModelSections(updater); break;
       case 'cephalometric': setCephSections(updater); break;
       case 'tooth_chart': setToothChartSections(updater); break;
+      case 'table': setTableSections(updater); break;
     }
   };
 
