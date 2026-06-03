@@ -14,10 +14,14 @@ export function useRootAdminBoot() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (sessionStorage.getItem(SESSION_KEY)) return;
-    sessionStorage.setItem(SESSION_KEY, '1');
-    // Fire-and-forget; failure here must never block the app.
-    supabase.functions.invoke('ensure-root-admin').catch((e) => {
-      console.warn('[boot] ensure-root-admin failed (non-fatal):', e?.message ?? e);
+    // Only run when an authenticated session exists — the edge function
+    // requires a Bearer token and will 401 for anonymous callers (e.g. /auth).
+    supabase.auth.getSession().then(({ data }) => {
+      if (!data.session) return;
+      sessionStorage.setItem(SESSION_KEY, '1');
+      supabase.functions.invoke('ensure-root-admin').catch((e) => {
+        console.warn('[boot] ensure-root-admin failed (non-fatal):', e?.message ?? e);
+      });
     });
   }, []);
 }
