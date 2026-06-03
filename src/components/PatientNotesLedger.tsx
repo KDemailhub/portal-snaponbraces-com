@@ -23,7 +23,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { ScrollText, Plus, Trash2, Stethoscope, ClipboardList, FileSignature, Receipt, CreditCard, Pencil, ArrowRight, User, Mic } from 'lucide-react';
+import { ScrollText, Plus, Trash2, Stethoscope, ClipboardList, FileSignature, Receipt, CreditCard, Pencil, ArrowRight, User, Mic, ChevronDown, ChevronRight, Clock } from 'lucide-react';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -151,27 +151,74 @@ export default function PatientNotesLedger({ patientId, embedded = false }: Prop
   };
 
   // Source + date filtering happens client-side over the latest fetched window.
-  // Visual dedupe: collapse rows that share (source, source_ref_id, body) so any
-  // legacy duplicate auto-notes (pre unique-index) never show twice in the UI.
   const filtered = useMemo(() => {
     const now = Date.now();
     const cutoff = dateFilter === 'today'
       ? new Date(new Date().setHours(0, 0, 0, 0)).getTime()
       : dateFilter === '7d' ? now - 7 * 24 * 3600_000 : 0;
-    const seen = new Set<string>();
     return notes
       .filter(n => filter === 'all' || n.source === filter)
-      .filter(n => new Date(n.created_at).getTime() >= cutoff)
-      .filter(n => {
-        if (n.source === 'manual' || !n.source_ref_id) return true;
-        const k = `${n.source}|${n.source_ref_id}|${n.body}`;
-        if (seen.has(k)) return false;
-        seen.add(k);
-        return true;
-      });
+      .filter(n => new Date(n.created_at).getTime() >= cutoff);
   }, [notes, filter, dateFilter]);
 
+  // Group same-entity state changes (e.g. procedure planned→in_progress→completed)
+  // into one card with an inner timeline. Solo sources are never grouped.
+  const SOLO_SOURCES = new Set(['manual', 'voice', 'ai-voice']);
+  type LedgerItem =
+    | { kind: 'single'; note: PatientNote }
+    | { kind: 'group'; key: string; source: string; latest: PatientNote; notes: PatientNote[] };
+
+  const items: LedgerItem[] = useMemo(() => {
+    const singles: LedgerItem[] = [];
+    const groupMap = new Map<string, PatientNote[]>();
+    const order: string[] = [];
+    for (const n of filtered) {
+      if (SOLO_SOURCES.has(n.source) || !n.source_ref_id) {
+        singles.push({ kind: 'single', note: n });
+        continue;
+      }
+      const k = `${n.source}|${n.source_ref_id}`;
+      if (!groupMap.has(k)) { groupMap.set(k, []); order.push(k); }
+      groupMap.get(k)!.push(n);
+    }
+    const groups: LedgerItem[] = order.map((k) => {
+      const arr = groupMap.get(k)!.sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at));
+      return { kind: 'group', key: k, source: arr[0].source, latest: arr[0], notes: arr };
+    });
+    return [...singles, ...groups].sort((a, b) => {
+      const ta = a.kind === 'single' ? a.note.created_at : a.latest.created_at;
+      const tb = b.kind === 'single' ? b.note.created_at : b.latest.created_at;
+      return +new Date(tb) - +new Date(ta);
+    });
+  }, [filtered]);
+
   const sources = Array.from(new Set(notes.map(n => n.source)));
+
+  // Per-source card counts (cards, not raw rows) for the chip labels.
+  const cardCountBySource = useMemo(() => {
+    const map: Record<string, number> = {};
+    const allItems: LedgerItem[] = (() => {
+      const singles: LedgerItem[] = [];
+      const groupMap = new Map<string, PatientNote[]>();
+      const order: string[] = [];
+      for (const n of notes) {
+        if (SOLO_SOURCES.has(n.source) || !n.source_ref_id) { singles.push({ kind: 'single', note: n }); continue; }
+        const k = `${n.source}|${n.source_ref_id}`;
+        if (!groupMap.has(k)) { groupMap.set(k, []); order.push(k); }
+        groupMap.get(k)!.push(n);
+      }
+      const groups: LedgerItem[] = order.map((k) => {
+        const arr = groupMap.get(k)!;
+        return { kind: 'group', key: k, source: arr[0].source, latest: arr[0], notes: arr };
+      });
+      return [...singles, ...groups];
+    })();
+    for (const it of allItems) {
+      const s = it.kind === 'single' ? it.note.source : it.source;
+      map[s] = (map[s] || 0) + 1;
+    }
+    return map;
+  }, [notes]);
 
   return (
     <div className="space-y-3">
@@ -238,11 +285,11 @@ export default function PatientNotesLedger({ patientId, embedded = false }: Prop
         {sources.length > 1 && (
           <>
             <Button size="sm" variant={filter === 'all' ? 'default' : 'outline'} className="h-6 text-[10px] px-2" onClick={() => setFilter('all')}>
-              All ({notes.length})
+              All ({items.length})
             </Button>
             {sources.map(s => {
               const meta = SOURCE_META[s] || SOURCE_META.manual;
-              const count = notes.filter(n => n.source === s).length;
+              const count = cardCountBySource[s] || 0;
               return (
                 <Button key={s} size="sm" variant={filter === s ? 'default' : 'outline'} className="h-6 text-[10px] px-2 gap-1" onClick={() => setFilter(s)}>
                   <meta.Icon className="w-3 h-3" /> {meta.label} ({count})
@@ -256,11 +303,22 @@ export default function PatientNotesLedger({ patientId, embedded = false }: Prop
       {/* Stream */}
       {loading ? (
         <p className="text-xs text-muted-foreground animate-pulse">Loading ledger…</p>
-      ) : filtered.length === 0 ? (
+      ) : items.length === 0 ? (
         <Card><CardContent className="p-6 text-center text-xs text-muted-foreground">No entries yet for this filter.</CardContent></Card>
       ) : (
         <div className="space-y-2">
-          {filtered.map((n) => {
+          {items.map((it) => {
+            if (it.kind === 'group') {
+              return (
+                <LedgerGroupCard
+                  key={it.key}
+                  group={it}
+                  authors={authors}
+                  currentUserId={user?.id ?? null}
+                />
+              );
+            }
+            const n = it.note;
             const meta = SOURCE_META[n.source] || SOURCE_META.manual;
             const tagArr = Array.isArray(n.tags) ? n.tags : [];
             const tagObj = (!Array.isArray(n.tags) && n.tags && typeof n.tags === 'object') ? n.tags as Record<string, unknown> : null;
@@ -360,6 +418,112 @@ function LedgerAudioPlayer({ path }: { path: string | null }) {
     <div className="flex items-center gap-2 pt-0.5">
       <Mic className="w-3 h-3 text-rose-500 shrink-0" />
       <audio src={url} controls className="h-7 max-w-full" />
+    </div>
+  );
+}
+
+// ----------------------------------------------------------------------------
+// LedgerGroupCard — renders one card for an entity (e.g. one procedure_record)
+// with an inner vertical timeline of all its state-change rows.
+// ----------------------------------------------------------------------------
+function LedgerGroupCard({
+  group,
+  authors,
+  currentUserId,
+}: {
+  group: { source: string; latest: PatientNote; notes: PatientNote[] };
+  authors: Record<string, string>;
+  currentUserId: string | null;
+}) {
+  const [open, setOpen] = useState(false);
+  const meta = SOURCE_META[group.source] || SOURCE_META.manual;
+  const latest = group.latest;
+  const total = group.notes.length;
+
+  // Pull shared metadata off the latest row (teeth, codes, severity, entity label).
+  const tagObj = (!Array.isArray(latest.tags) && latest.tags && typeof latest.tags === 'object')
+    ? latest.tags as Record<string, unknown> : null;
+  const teeth: string[] = tagObj && Array.isArray(tagObj.teeth) ? (tagObj.teeth as unknown[]).map(String) : [];
+  const codes: string[] = tagObj && Array.isArray(tagObj.codes) ? (tagObj.codes as unknown[]).map(String) : [];
+  const severity: string | null = tagObj && typeof tagObj.severity === 'string' ? (tagObj.severity as string) : null;
+
+  // Derive an entity headline from the latest body, e.g. take the part after a colon.
+  // Falls back to the raw body when no colon is present.
+  const entityLabel = (() => {
+    const m = latest.body.match(/:\s*(.+)$/);
+    return (m ? m[1] : latest.body).slice(0, 80);
+  })();
+
+  // Status badge derived from latest body (e.g. "planned → in_progress").
+  const statusToken = (() => {
+    const m = latest.body.match(/(planned|in_progress|completed|cancelled|paid|overdue|signed|approved|rejected|sent|draft|void)/i);
+    return m ? m[1].toLowerCase() : null;
+  })();
+
+  return (
+    <div className="border rounded-lg bg-card overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="w-full text-left p-3 hover:bg-muted/40 transition"
+      >
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
+            <Badge className={`text-[9px] gap-1 ${meta.color}`}>
+              <meta.Icon className="w-2.5 h-2.5" /> {meta.label}
+            </Badge>
+            {statusToken && (
+              <Badge variant="outline" className="text-[9px] capitalize">{statusToken.replace(/_/g, ' ')}</Badge>
+            )}
+            {severity && <Badge variant="outline" className="text-[9px] capitalize">{severity}</Badge>}
+            {codes.map((c, i) => (
+              <Badge key={`c${i}`} variant="secondary" className="text-[9px] font-mono">{c}</Badge>
+            ))}
+            <Badge variant="secondary" className="text-[9px] gap-1">
+              <Clock className="w-2.5 h-2.5" /> {total} events
+            </Badge>
+          </div>
+          {open ? <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" /> : <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />}
+        </div>
+        <p className="text-xs mt-1.5 font-medium">{entityLabel}</p>
+        {teeth.length > 0 && (
+          <div className="flex flex-wrap gap-1 pt-1.5">
+            {teeth.map((t) => (
+              <span
+                key={t}
+                className="inline-flex items-center justify-center min-w-[26px] px-1 h-5 rounded border border-border bg-muted/40 text-[10px] font-mono"
+                title={`Tooth ${t}`}
+              >
+                {t}
+              </span>
+            ))}
+          </div>
+        )}
+        <p className="text-[10px] text-muted-foreground mt-1.5">
+          Latest {format(new Date(latest.created_at), 'dd/MM/yyyy HH:mm')}
+        </p>
+      </button>
+      {open && (
+        <div className="border-t bg-muted/20 px-3 py-2">
+          <ol className="relative space-y-2 pl-4 before:absolute before:left-1 before:top-1 before:bottom-1 before:w-px before:bg-border">
+            {group.notes.map((n) => {
+              const authorName = n.author_id ? (authors[n.author_id] || 'Unknown') : 'System';
+              const isMine = n.author_id === currentUserId;
+              return (
+                <li key={n.id} className="relative">
+                  <span className="absolute -left-3 top-1 w-2 h-2 rounded-full bg-primary ring-2 ring-background" />
+                  <p className="text-xs whitespace-pre-wrap leading-snug">{n.body}</p>
+                  <p className="text-[10px] text-muted-foreground mt-0.5">
+                    <User className="inline w-2.5 h-2.5 mr-0.5" />
+                    <span className={isMine ? 'font-medium text-foreground' : ''}>{isMine ? 'You' : authorName}</span>
+                    {' · '}{format(new Date(n.created_at), 'dd/MM/yyyy HH:mm')}
+                  </p>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      )}
     </div>
   );
 }
