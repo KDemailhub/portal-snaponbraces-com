@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Paperclip, FolderOpen, X, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { uploadMessageAttachment, MessageAttachment } from '@/lib/message-attachments';
+import { undoToast } from '@/lib/undo-toast';
 import AssetLibraryPicker from './AssetLibraryPicker';
 
 interface Props {
@@ -69,7 +70,15 @@ export default function MessageAttachmentsBar({ caseId, tags, value, onChange, d
           {value.map(att => (
             <div key={att.asset_id} className="flex items-center gap-2 px-2 py-1 rounded-md bg-muted/40 border border-border/50 text-xs">
               <span className="truncate max-w-[14rem]" title={att.name}>{att.name}</span>
-              <button type="button" disabled={disabled} onClick={() => onChange(value.filter(a => a.asset_id !== att.asset_id))} className="text-muted-foreground hover:text-destructive">
+              <button type="button" disabled={disabled} onClick={() => {
+                const idx = value.findIndex(a => a.asset_id === att.asset_id);
+                onChange(value.filter(a => a.asset_id !== att.asset_id));
+                undoToast({ message: `Removed ${att.name}`, onUndo: () => {
+                  const next = [...value.filter(a => a.asset_id !== att.asset_id)];
+                  next.splice(Math.max(0, idx), 0, att);
+                  onChange(next);
+                } });
+              }} className="text-muted-foreground hover:text-destructive">
                 <X className="w-3 h-3" />
               </button>
             </div>
