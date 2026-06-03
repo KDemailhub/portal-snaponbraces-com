@@ -167,14 +167,24 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
     setUploading(true);
     try {
       const attachments = pendingFiles.length > 0 ? await uploadFiles() : [];
-      const { error } = await supabase.from('communications').insert({
+      const { data: inserted, error } = await supabase.from('communications').insert({
         case_id: caseId || null, sender_id: user.id,
         content: newMessage.trim(), type: isInternal ? 'internal' : 'external',
         related_type: relatedType || 'case', related_id: relatedId || caseId || null,
         attachments: attachments as any,
         subject: subject || null,
-      });
+      }).select('id').single();
       if (error) {toast.error('Failed to send message');return;}
+
+      // Link each attached asset to the new message so it appears in
+      // message-scoped asset queries without inserting duplicate asset rows.
+      if (inserted?.id && attachments.length > 0) {
+        const { linkAssetToMessage } = await import('@/lib/message-attachments');
+        await Promise.all(attachments
+          .map((a: any) => a.asset_id)
+          .filter(Boolean)
+          .map((aid: string) => linkAssetToMessage(aid, inserted.id)));
+      }
 
       // Check for @mentions and send notifications
       const mentionRegex = /@(\w[\w\s]*?)(?=\s|$|@)/g;
