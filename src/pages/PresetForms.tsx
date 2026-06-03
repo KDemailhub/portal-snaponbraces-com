@@ -25,7 +25,7 @@ import { colorForKey } from '@/lib/clinical-color-map';
 interface PresetField {
   id: string;
   label: string;
-  type: 'text' | 'textarea' | 'radio' | 'checkbox' | 'dropdown' | 'tooth_chart' | 'ipr_data' | 'tooth_movement' | 'feasibility' | 'images' | 'video' | 'audio' | 'model_analysis' | 'cephalometric' | 'notes';
+  type: 'text' | 'textarea' | 'radio' | 'checkbox' | 'dropdown' | 'tooth_chart' | 'ipr_data' | 'tooth_movement' | 'feasibility' | 'images' | 'video' | 'audio' | 'model_analysis' | 'cephalometric' | 'notes' | 'table' | 'html_doc' | 'pdf_doc';
   options?: string[];
   required: boolean;
   /** Canonical name — links a plan-preset field to a Service/Item preset. */
@@ -987,6 +987,7 @@ export default function PresetForms() {
                       { label: '📐 Model Analysis', type: 'model_analysis' as const },
                       { label: '📏 Cephalometric', type: 'cephalometric' as const },
                       { label: '📝 Notes', type: 'notes' as const },
+                      { label: '🧮 Table', type: 'table' as const },
                     ].map(s => (
                       <Badge key={s.type} variant="outline" className="cursor-pointer hover:bg-accent text-xs py-1 gap-1"
                         onClick={() => addField({ label: s.label.replace(/^[^\s]+ /, ''), type: s.type, required: false })}>
@@ -1018,6 +1019,7 @@ export default function PresetForms() {
                             <SelectItem value="model_analysis">📐 Model Analysis</SelectItem>
                             <SelectItem value="cephalometric">📏 Cephalometric</SelectItem>
                             <SelectItem value="notes">📝 Notes</SelectItem>
+                            <SelectItem value="table">🧮 Table</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
