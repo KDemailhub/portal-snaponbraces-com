@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { SHARE_BASE_URL } from '@/lib/share-utils';
 import { formatDistanceToNow } from 'date-fns';
 import { formatDate } from '@/lib/utils';
@@ -105,32 +105,20 @@ export default function Dashboard() {
     });
   }, []);
 
-  useEffect(() => { if (!scopeLoading) fetchData(); }, [scopeLoading, isAdmin]);
+  // Debounced refetch to collapse N realtime triggers into one trailing call.
+  const refetchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scheduleRefetch = useCallback(() => {
+    if (refetchTimer.current) clearTimeout(refetchTimer.current);
+    refetchTimer.current = setTimeout(() => { fetchData(); }, 500);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  // Real-time subscriptions for dashboard auto-refresh
-  useEffect(() => {
-    if (!user) return;
-    const channel = supabase
-      .channel('dashboard-realtime')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'patients' }, () => fetchData())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'phases' }, () => fetchData())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'treatment_plans' }, () => fetchData())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'case_requests' }, () => fetchData())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'invoices' }, () => fetchData())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'communications' }, () => fetchData())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'plan_remarks' }, () => fetchData())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, () => fetchData())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'audit_logs' }, () => fetchData())
-      .subscribe();
-
-    return () => { supabase.removeChannel(channel); };
-  }, [user]);
-
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     const { data: patientData, error } = await supabase
       .from('patients')
       .select('*')
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .limit(500);
 
     if (error) { toast.error('Failed to load cases'); setLoading(false); return; }
 
@@ -145,7 +133,8 @@ export default function Dashboard() {
         .select('*')
         .in('patient_id', patientIds)
         .eq('is_deleted', false)
-        .order('phase_order');
+        .order('phase_order')
+        .limit(2000);
       setPhases(phaseData || []);
 
       if (phaseData && phaseData.length > 0) {
@@ -155,15 +144,24 @@ export default function Dashboard() {
           .select('*')
           .in('phase_id', phaseIds)
           .eq('is_deleted', false)
-          .order('sort_order');
+          .order('sort_order')
+          .limit(2000);
         setPlans(planData || []);
       }
     }
-    // Fetch KPI data
+    // Fetch KPI data — windowed and bounded to keep payload small.
+    const ninetyDaysAgo = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
     const [{ count: pendingCount }, { data: invoiceData }, { data: caseData }] = await Promise.all([
       supabase.from('case_requests').select('*', { count: 'exact', head: true }).eq('status', 'pending').eq('is_deleted', false),
-      supabase.from('invoices').select('status, balance_due, is_deleted').eq('is_deleted', false),
-      supabase.from('case_requests').select('created_at, status, is_deleted').eq('is_deleted', false).in('status', ['pending', 'accepted', 'in_progress']),
+      supabase.from('invoices').select('status, balance_due, is_deleted')
+        .eq('is_deleted', false)
+        .in('status', ['sent', 'partially_paid'])
+        .limit(500),
+      supabase.from('case_requests').select('created_at, status, is_deleted')
+        .eq('is_deleted', false)
+        .in('status', ['pending', 'accepted', 'in_progress'])
+        .gte('created_at', ninetyDaysAgo)
+        .limit(500),
     ]);
     setPendingCaseCount(pendingCount || 0);
     setOutstandingInvoiceCount((invoiceData || []).filter((i: any) => ['sent', 'partially_paid'].includes(i.status)).length);
@@ -191,7 +189,31 @@ export default function Dashboard() {
     setActivityLogs(combined);
 
     setLoading(false);
-  };
+  }, [isAdmin, effectiveUserId, user, canAccessPatient]);
+
+  useEffect(() => { if (!scopeLoading) fetchData(); }, [scopeLoading, fetchData]);
+
+  // Real-time subscriptions for dashboard auto-refresh — single debounced refetch.
+  useEffect(() => {
+    if (!user) return;
+    const channel = supabase
+      .channel('dashboard-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'patients' }, scheduleRefetch)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'phases' }, scheduleRefetch)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'treatment_plans' }, scheduleRefetch)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'case_requests' }, scheduleRefetch)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'invoices' }, scheduleRefetch)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'communications' }, scheduleRefetch)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'plan_remarks' }, scheduleRefetch)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, scheduleRefetch)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'audit_logs' }, scheduleRefetch)
+      .subscribe();
+
+    return () => {
+      if (refetchTimer.current) clearTimeout(refetchTimer.current);
+      supabase.removeChannel(channel);
+    };
+  }, [user, scheduleRefetch]);
 
   const openDeleteDialog = (patient: PatientRow, permanent: boolean, e: React.MouseEvent) => {
     e.stopPropagation();

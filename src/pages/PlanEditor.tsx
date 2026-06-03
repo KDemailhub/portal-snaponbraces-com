@@ -412,6 +412,14 @@ export default function PlanEditor() {
 
       toast.success('Plan saved!');
 
+      // Strip ?edit=1 from URL so the back-button / bookmarks don't reopen edit mode.
+      if (searchParams.get('edit')) {
+        const next = new URLSearchParams(searchParams);
+        next.delete('edit');
+        setSearchParams(next, { replace: true });
+      }
+      setIsEditing(false);
+
       // Consolidate the "/plan/new" tab into the real plan tab so subsequent
       // edits don't open a duplicate tab — see useOpenTabs.
       if (wasNewPlan && currentPlanId) {
