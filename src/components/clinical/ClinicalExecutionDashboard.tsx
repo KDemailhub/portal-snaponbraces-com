@@ -181,7 +181,7 @@ export default function ClinicalExecutionDashboard({ patientId }: Props) {
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base flex items-center gap-2">
-            <Activity className="w-4 h-4 text-primary" /> Care Pathway
+            <Activity className="w-4 h-4 text-primary" /> Pathway
           </CardTitle>
         </CardHeader>
         <CardContent>
