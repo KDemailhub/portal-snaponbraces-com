@@ -50,7 +50,6 @@ export interface PresetMappings {
   consent_template_id?: string;
   default_consent_required?: boolean;
   lab_service_id?: string;
-  auto_invoice_on?: 'accepted' | 'completed' | 'manual';
 }
 
 export interface PresetRow {
