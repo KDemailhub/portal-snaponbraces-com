@@ -988,6 +988,8 @@ export default function PresetForms() {
                       { label: '📏 Cephalometric', type: 'cephalometric' as const },
                       { label: '📝 Notes', type: 'notes' as const },
                       { label: '🧮 Table', type: 'table' as const },
+                      { label: '📄 PDF Document', type: 'pdf_doc' as const },
+                      { label: '🌐 HTML Document', type: 'html_doc' as const },
                     ].map(s => (
                       <Badge key={s.type} variant="outline" className="cursor-pointer hover:bg-accent text-xs py-1 gap-1"
                         onClick={() => addField({ label: s.label.replace(/^[^\s]+ /, ''), type: s.type, required: false })}>
@@ -1020,6 +1022,8 @@ export default function PresetForms() {
                             <SelectItem value="cephalometric">📏 Cephalometric</SelectItem>
                             <SelectItem value="notes">📝 Notes</SelectItem>
                             <SelectItem value="table">🧮 Table</SelectItem>
+                            <SelectItem value="pdf_doc">📄 PDF Document</SelectItem>
+                            <SelectItem value="html_doc">🌐 HTML Document</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
