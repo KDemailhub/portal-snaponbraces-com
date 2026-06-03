@@ -9,6 +9,9 @@
  */
 import { supabase } from '@/integrations/supabase/client';
 import { logStateChange, StateChangeEntity } from '@/lib/state-change';
+import type { Database } from '@/integrations/supabase/types';
+
+type PublicTable = keyof Database['public']['Tables'];
 
 export type EntityKind =
   | 'production_job'
@@ -20,7 +23,7 @@ export type EntityKind =
   | 'phase'
   | 'aligner_treatment';
 
-const TABLE_BY_KIND: Record<EntityKind, { table: string; statusField: string }> = {
+const TABLE_BY_KIND: Record<EntityKind, { table: PublicTable; statusField: string }> = {
   production_job: { table: 'production_jobs', statusField: 'current_stage' },
   clinical_finding: { table: 'clinical_findings', statusField: 'status' },
   treatment_plan: { table: 'treatment_plans', statusField: 'status' },
@@ -42,7 +45,7 @@ export interface MoveCardInput {
 
 export async function moveCard(input: MoveCardInput) {
   const map = TABLE_BY_KIND[input.kind];
-  const { error } = await (supabase.from(map.table as any) as any)
+  const { error } = await (supabase.from(map.table) as any)
     .update({ [map.statusField]: input.toStatus })
     .eq('id', input.id);
   if (error) throw error;
@@ -59,6 +62,23 @@ export async function moveCard(input: MoveCardInput) {
       new_value: input.toStatus,
     });
   } catch { /* swallow */ }
+
+  // Emit a domain event so the LifecycleTimeline / reactions see the move.
+  try {
+    await supabase.rpc('emit_event' as never, {
+      _event_type: 'kanban.card_moved',
+      _aggregate_type: input.kind,
+      _aggregate_id: input.id,
+      _patient_id: input.patientId ?? null,
+      _payload: {
+        from_status: input.fromStatus,
+        to_status: input.toStatus,
+        reason: input.reason ?? null,
+      } as never,
+    } as never);
+  } catch (e) {
+    console.warn('[kanban-transfer.moveCard] emit failed', e);
+  }
 }
 
 export interface CopyCardInput {

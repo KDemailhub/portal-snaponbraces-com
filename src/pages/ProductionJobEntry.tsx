@@ -138,8 +138,9 @@ export default function ProductionJobEntry() {
     }
 
     if (isEdit) {
-      const { error } = await supabase.from('production_jobs').update(payload).eq('id', id);
-      if (error) {
+      const { updateProductionJob } = await import('@/services/production');
+      const res = await updateProductionJob(id!, payload, { patientId: patientId || null });
+      if (!res.saved) {
         toast.error('Failed to update');
       } else {
         await logAction({
@@ -155,14 +156,15 @@ export default function ProductionJobEntry() {
         navigate('/production');
       }
     } else {
-      const { data, error } = await supabase.from('production_jobs').insert(payload).select('id').single();
-      if (error) {
-        toast.error('Failed to create: ' + error.message);
+      const { createProductionJob } = await import('@/services/production');
+      const res = await createProductionJob(payload, { patientId: patientId || null });
+      if (!res.saved) {
+        toast.error('Failed to create: ' + res.error);
       } else {
         await logAction({
           action: 'Job Created',
           target_type: 'production_job',
-          target_id: data.id,
+          target_id: (res.data as { id: string }).id,
           target_name: form.display_id || 'New Job',
           user_id: user!.id,
           user_name: userName,
