@@ -236,7 +236,7 @@ export default function PlanEditor() {
     // Clear existing sections
     setIprSections([]); setMovementSections([]); setImageSections([]);
     setVideoSections([]); setAudioSections([]); setFeasibilitySections([]);
-    setModelSections([]); setCephSections([]);
+    setModelSections([]); setCephSections([]); setTableSections([]);
     setSelectedPresetId(presetId);
     applyPresetSections(preset.fields || []);
     toast.success(`Loaded preset: ${preset.name}`);
@@ -491,6 +491,7 @@ export default function PlanEditor() {
       ...audioSections.map(s => ({ label: s.caption || 'Audio', type: 'audio' as const, required: false })),
       ...modelSections.map(s => ({ label: s.caption || 'Model Analysis', type: 'model_analysis' as const, required: false })),
       ...cephSections.map(s => ({ label: s.caption || 'Cephalometric', type: 'cephalometric' as const, required: false })),
+      ...tableSections.map(s => ({ label: s.caption || 'Table', type: 'table' as const, required: false })),
     ].map(f => ({ ...f, id: crypto.randomUUID() }));
 
     if (sectionTypes.length === 0) {
