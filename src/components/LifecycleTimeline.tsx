@@ -255,8 +255,8 @@ export default function LifecycleTimeline({ patientId, auditLogs = [] }: { patie
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-sm font-medium">{m.title}</span>
                   <Badge variant="secondary" className={`text-[9px] ${tone}`}>{m.agg}</Badge>
-                  {m.kind === 'event' && ev.status && ev.status !== 'processed' && (
-                    <Badge variant="outline" className="text-[9px]">{ev.status}</Badge>
+                  {m.kind === 'event' && ev.status === 'failed' && (
+                    <Badge variant="outline" className="text-[9px] border-destructive text-destructive">failed</Badge>
                   )}
                   {jumpTo && (
                     <Button asChild size="sm" variant="ghost" className="h-5 px-1.5 text-[10px] gap-0.5">
