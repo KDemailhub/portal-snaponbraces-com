@@ -37,6 +37,10 @@ import {
 } from '@/services/patients';
 import { SignedImage, SignedLink } from '@/components/SignedImage';
 import { SignedVideo, SignedAudio } from '@/components/SignedVideo';
+import RichTextView from '@/components/RichTextView';
+import HtmlDocFrame from '@/components/HtmlDocFrame';
+import PdfEmbed from '@/components/PdfEmbed';
+import TableSectionView from '@/components/TableSectionView';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
