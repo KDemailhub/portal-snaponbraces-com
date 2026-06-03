@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import DOMPurify from 'dompurify';
 import { Button } from '@/components/ui/button';
 import { ExternalLink, Download } from 'lucide-react';
 
@@ -22,35 +21,35 @@ interface Props {
 export default function HtmlDocFrame({ html, src, downloadName, className, maxHeight = 1200 }: Props) {
   const ref = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(420);
-  const [srcMode, setSrcMode] = useState<'inline' | 'src' | 'fallback'>(html ? 'inline' : src ? 'src' : 'fallback');
+  // Prefer a direct URL embed (raw, untouched HTML) when we have one. Only
+  // fall back to inline srcdoc rendering when no URL is available. This
+  // matches user intent: an uploaded HTML report should display as-is.
+  const [srcMode, setSrcMode] = useState<'inline' | 'src' | 'fallback'>(src ? 'src' : html ? 'inline' : 'fallback');
 
   // When only a URL is provided, probe it once: if it's not actually HTML
   // (e.g. storage returns a JSON error body), drop to the "Open / Download"
   // fallback instead of rendering a broken iframe.
   useEffect(() => {
-    if (html || !src) return;
+    if (!src) return;
     let cancelled = false;
     (async () => {
       try {
         const res = await fetch(src, { method: 'GET', headers: { Range: 'bytes=0-511' } });
-        if (!res.ok) { if (!cancelled) setSrcMode('fallback'); return; }
+        if (!res.ok) { if (!cancelled) setSrcMode(html ? 'inline' : 'fallback'); return; }
         const ct = (res.headers.get('content-type') || '').toLowerCase();
         const sample = (await res.text()).slice(0, 256).trimStart().toLowerCase();
         const looksHtml = ct.includes('html') || sample.startsWith('<!doctype') || sample.startsWith('<html') || sample.startsWith('<svg');
-        if (!cancelled) setSrcMode(looksHtml ? 'src' : 'fallback');
-      } catch { if (!cancelled) setSrcMode('fallback'); }
+        if (!cancelled) setSrcMode(looksHtml ? 'src' : (html ? 'inline' : 'fallback'));
+      } catch { if (!cancelled) setSrcMode(html ? 'inline' : 'fallback'); }
     })();
     return () => { cancelled = true; };
   }, [html, src]);
 
-  // Sanitise once per html change. WHOLE_DOCUMENT preserves <html><head><style>.
-  const safeDoc = html ? DOMPurify.sanitize(html, {
-    WHOLE_DOCUMENT: true,
-    USE_PROFILES: { html: true, svg: true, svgFilters: true },
-    FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form'],
-    FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus', 'onblur', 'srcdoc'],
-    ADD_TAGS: ['svg', 'g', 'path', 'circle', 'rect', 'text', 'line', 'polyline', 'polygon', 'ellipse', 'defs', 'use'],
-  }) : '';
+  // Embed the author's HTML verbatim. The sandboxed iframe (no allow-scripts,
+  // no allow-top-navigation) is what isolates the document — running it
+  // through DOMPurify also strips inline <style>, custom layout markup, and
+  // CSS @page rules, which is exactly what users said "parsed weirdly".
+  const safeDoc = html || '';
 
   useEffect(() => {
     const iframe = ref.current;
