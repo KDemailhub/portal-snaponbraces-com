@@ -185,28 +185,9 @@ async function resolveSectionMediaUrls(
     return section;
   }));
   const finalSections = await legacyResolveMediaUrls(supabase, resolved, getPlanId);
-  // Inline small HTML reports (cephalometric / html_doc) so mobile renders
-  // them without a second network call. Cap at 200 KB to keep payloads light.
-  const HTML_INLINE_LIMIT = 200 * 1024;
-  const HTML_TYPES = new Set(["cephalometric", "html_doc"]);
-  await Promise.all(finalSections.map(async (s: any) => {
-    if (!HTML_TYPES.has(s.section_type)) return;
-    if (s?.data_json?.htmlDoc) return;
-    if (!s.file_url || !/^https?:\/\//i.test(s.file_url)) return;
-    try {
-      const head = await fetch(s.file_url, { method: "HEAD" });
-      const size = Number(head.headers.get("content-length") || "0");
-      const ct = (head.headers.get("content-type") || "").toLowerCase();
-      if (!head.ok) return;
-      if (size && size > HTML_INLINE_LIMIT) return;
-      if (!ct.includes("html") && !ct.includes("svg") && ct && !ct.includes("text")) return;
-      const r = await fetch(s.file_url);
-      if (!r.ok) return;
-      const text = await r.text();
-      if (text.length > HTML_INLINE_LIMIT) return;
-      s.data_json = { ...(s.data_json || {}), htmlDoc: text };
-    } catch { /* fall back to client-side src probe */ }
-  }));
+  // HTML reports (cephalometric / html_doc) embed the signed URL directly so
+  // the iframe renders the author's document verbatim — no server-side
+  // parsing, no DOMPurify pass. This avoids layout drift on shared links.
   return finalSections.map((s: any) => {
     const { _resolved, ...rest } = s;
     return rest;
