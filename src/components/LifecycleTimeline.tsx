@@ -3,7 +3,7 @@
  * Reads the latest 100 domain_events for a patient and renders a humanised
  * cross-module timeline (plan, job, invoice, appointment, consent, etc.).
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Card } from '@/components/ui/card';
@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { formatDateTime } from '@/lib/utils';
 import {
   Activity, Loader2, Calendar, ClipboardCheck, Truck, Receipt, AlertTriangle,
-  Stethoscope, Package, FileText, ShoppingCart, Smile, Factory, ArrowUpRight,
+  Stethoscope, Package, FileText, ShoppingCart, Smile, Factory, ArrowUpRight, UserCog,
 } from 'lucide-react';
 
 interface DomainEventRow {
@@ -23,6 +23,29 @@ interface DomainEventRow {
   occurred_at: string;
   status: string;
   payload: Record<string, unknown> | null;
+}
+
+interface AuditRow {
+  id: string;
+  action: string;
+  target_name?: string | null;
+  user_name?: string | null;
+  details?: string | null;
+  created_at: string;
+}
+
+type Lane = 'all' | 'system' | 'user' | 'clinical';
+
+interface MergedItem {
+  id: string;
+  kind: 'event' | 'audit';
+  at: string;
+  title: string;
+  subtitle: string;
+  agg?: string;
+  tone?: string;
+  jumpTo?: string | null;
+  raw: DomainEventRow | AuditRow;
 }
 
 const EVENT_TONE: Record<string, string> = {
@@ -98,9 +121,10 @@ function iconFor(ev: DomainEventRow) {
   return AGGREGATE_ICONS[ev.aggregate_type] || Activity;
 }
 
-export default function LifecycleTimeline({ patientId }: { patientId: string }) {
+export default function LifecycleTimeline({ patientId, auditLogs = [] }: { patientId: string; auditLogs?: AuditRow[] }) {
   const [events, setEvents] = useState<DomainEventRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [lane, setLane] = useState<Lane>('all');
 
   useEffect(() => {
     let cancelled = false;
@@ -120,6 +144,60 @@ export default function LifecycleTimeline({ patientId }: { patientId: string }) 
     return () => { cancelled = true; };
   }, [patientId]);
 
+  const merged: MergedItem[] = useMemo(() => {
+    const fromEvents: MergedItem[] = events.map((ev) => {
+      const jumpTo = ev.aggregate_type === 'aligner_treatment'
+        ? `/patient/${patientId}?tab=aligners`
+        : ev.aggregate_type === 'treatment_plan'
+          ? `/patient/${patientId}?tab=workbench`
+          : ev.aggregate_type === 'production_job'
+            ? `/patient/${patientId}?tab=production`
+            : ev.aggregate_type === 'invoice'
+              ? `/patient/${patientId}?tab=billing`
+              : ev.aggregate_type === 'appointment'
+                ? `/patient/${patientId}?tab=appointments`
+                : null;
+      return {
+        id: `ev_${ev.id}`,
+        kind: 'event',
+        at: ev.occurred_at,
+        title: humanise(ev),
+        subtitle: `${ev.event_type} · ${formatDateTime(ev.occurred_at)}`,
+        agg: ev.aggregate_type,
+        tone: EVENT_TONE[ev.aggregate_type] || 'bg-muted text-muted-foreground',
+        jumpTo,
+        raw: ev,
+      };
+    });
+    const fromAudit: MergedItem[] = (auditLogs || []).map((a) => ({
+      id: `au_${a.id}`,
+      kind: 'audit',
+      at: a.created_at,
+      title: a.action,
+      subtitle: `${a.user_name || 'Unknown'} · ${formatDateTime(a.created_at)}${a.details ? ` — ${a.details}` : ''}`,
+      agg: a.target_name || 'action',
+      tone: 'bg-slate-500/15 text-slate-700 dark:text-slate-300',
+      raw: a,
+    }));
+    return [...fromEvents, ...fromAudit].sort((a, b) => +new Date(b.at) - +new Date(a.at));
+  }, [events, auditLogs, patientId]);
+
+  const CLINICAL_AGGS = new Set(['clinical_finding', 'aligner_treatment', 'treatment_plan', 'consent']);
+  const filtered = merged.filter((m) => {
+    if (lane === 'all') return true;
+    if (lane === 'system') return m.kind === 'event';
+    if (lane === 'user') return m.kind === 'audit';
+    if (lane === 'clinical') return m.agg && CLINICAL_AGGS.has(m.agg);
+    return true;
+  });
+
+  const counts = {
+    all: merged.length,
+    system: merged.filter(m => m.kind === 'event').length,
+    user: merged.filter(m => m.kind === 'audit').length,
+    clinical: merged.filter(m => m.agg && CLINICAL_AGGS.has(m.agg)).length,
+  };
+
   if (loading) {
     return (
       <Card className="p-8 text-center">
@@ -128,46 +206,56 @@ export default function LifecycleTimeline({ patientId }: { patientId: string }) 
     );
   }
 
-  if (events.length === 0) {
+  if (merged.length === 0) {
     return (
       <Card className="p-8 text-center">
         <Activity className="w-10 h-10 mx-auto text-muted-foreground/40 mb-3" />
-        <p className="text-muted-foreground text-sm">No lifecycle events yet for this patient.</p>
+        <p className="text-muted-foreground text-sm">No lifecycle activity yet for this project.</p>
         <p className="text-xs text-muted-foreground/70 mt-1">
-          Cross-module activity (plans, production, billing, appointments) will appear here.
+          Cross-module events and user actions will appear here as the project progresses.
         </p>
       </Card>
     );
   }
 
   return (
-    <div className="relative">
+    <div className="space-y-3">
+      <div className="flex gap-1 flex-wrap">
+        {([
+          ['all', 'All', counts.all],
+          ['system', 'System events', counts.system],
+          ['user', 'User actions', counts.user],
+          ['clinical', 'Clinical', counts.clinical],
+        ] as Array<[Lane, string, number]>).map(([k, label, n]) => (
+          <Button
+            key={k}
+            size="sm"
+            variant={lane === k ? 'default' : 'outline'}
+            className="h-6 text-[10px] px-2"
+            onClick={() => setLane(k)}
+          >
+            {label} ({n})
+          </Button>
+        ))}
+      </div>
+      <div className="relative">
       <div className="absolute left-3 top-0 bottom-0 w-px bg-border" />
       <div className="space-y-0">
-        {events.map((ev) => {
-          const tone = EVENT_TONE[ev.aggregate_type] || 'bg-muted text-muted-foreground';
-          const Icon = iconFor(ev);
-          const jumpTo = ev.aggregate_type === 'aligner_treatment'
-            ? `/patient/${patientId}?tab=aligners`
-            : ev.aggregate_type === 'treatment_plan'
-              ? `/patient/${patientId}?tab=workbench`
-              : ev.aggregate_type === 'production_job'
-                ? `/patient/${patientId}?tab=production`
-                : ev.aggregate_type === 'invoice'
-                  ? `/patient/${patientId}?tab=billing`
-                  : ev.aggregate_type === 'appointment'
-                    ? `/patient/${patientId}?tab=appointments`
-                    : null;
+        {filtered.map((m) => {
+          const tone = m.tone || 'bg-muted text-muted-foreground';
+          const Icon = m.kind === 'audit' ? UserCog : iconFor(m.raw as DomainEventRow);
+          const jumpTo = m.jumpTo;
+          const ev = m.raw as DomainEventRow;
           return (
-            <div key={ev.id} className="flex items-start gap-3 py-2 pl-1">
+            <div key={m.id} className="flex items-start gap-3 py-2 pl-1">
               <div className="w-6 h-6 rounded-full bg-background border-2 border-primary shrink-0 mt-0.5 ring-2 ring-background z-10 flex items-center justify-center">
                 <Icon className="w-3 h-3 text-primary" />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-sm font-medium">{humanise(ev)}</span>
-                  <Badge variant="secondary" className={`text-[9px] ${tone}`}>{ev.aggregate_type}</Badge>
-                  {ev.status !== 'processed' && (
+                  <span className="text-sm font-medium">{m.title}</span>
+                  <Badge variant="secondary" className={`text-[9px] ${tone}`}>{m.agg}</Badge>
+                  {m.kind === 'event' && ev.status && ev.status !== 'processed' && (
                     <Badge variant="outline" className="text-[9px]">{ev.status}</Badge>
                   )}
                   {jumpTo && (
@@ -179,12 +267,13 @@ export default function LifecycleTimeline({ patientId }: { patientId: string }) 
                   )}
                 </div>
                 <p className="text-[10px] text-muted-foreground/60 mt-0.5 font-mono">
-                  {ev.event_type} · {formatDateTime(ev.occurred_at)}
+                  {m.subtitle}
                 </p>
               </div>
             </div>
           );
         })}
+      </div>
       </div>
     </div>
   );
