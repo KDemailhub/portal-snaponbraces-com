@@ -298,7 +298,7 @@ export default function Messages() {
                           {conv.unread_count > 0 && <span className="bg-destructive text-destructive-foreground text-[9px] rounded-full px-1.5 shrink-0">{conv.unread_count}</span>}
                         </div>
                         {conv.subject && <p className="text-[10px] text-muted-foreground truncate">📌 {conv.subject}</p>}
-                        <p className={`text-xs truncate mt-0.5 ${conv.unread ? 'text-foreground' : 'text-muted-foreground'}`}>{conv.last_message}</p>
+                        <p className={`text-xs truncate mt-0.5 ${conv.unread ? 'text-foreground' : 'text-muted-foreground'}`}>{conv.last_message.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()}</p>
                       </div>
                       <span className="text-[10px] text-muted-foreground shrink-0 ml-2">
                         {formatDistanceToNow(new Date(conv.last_at), { addSuffix: true })}
