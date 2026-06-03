@@ -5,6 +5,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import RichTextEditor from '@/components/RichTextEditor';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Calendar, Clock, MapPin, Camera, MessageSquare, Loader2, CheckCircle2, AlertCircle, Download, Languages, TimerReset, ImagePlus, CalendarClock, FileText } from 'lucide-react';
@@ -724,8 +725,8 @@ export default function PatientPortalPublic() {
         {showMessaging && (
         <Card className="p-5 space-y-3">
           <div className="flex items-center gap-2"><MessageSquare className="h-5 w-5 text-primary" /><h2 className="font-semibold">{t.message}</h2></div>
-          <Textarea placeholder="Type your message..." value={message} onChange={e => setMessage(e.target.value)} rows={3} />
-          <Button className="w-full" disabled={!message.trim() || submitting}
+          <RichTextEditor value={message} onChange={setMessage} minHeight="80px" placeholder="Type your message..." compact />
+          <Button className="w-full" disabled={!message.replace(/<[^>]*>/g, '').trim() || submitting}
             onClick={async () => { const ok = await submitAction('message', { text: message.trim() }); if (ok) setMessage(''); }}>
             {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : t.send}
           </Button>
