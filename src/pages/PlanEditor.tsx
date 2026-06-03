@@ -1268,7 +1268,13 @@ export default function PlanEditor() {
                       />
                     )}
                   </div>
-                  <Textarea value={notes} onChange={e => setNotes(e.target.value)} placeholder="Treatment plan notes..." rows={3} disabled={!isEditing} />
+                  {isEditing ? (
+                    <RichTextEditor value={notes} onChange={setNotes} placeholder="Treatment plan notes..." minHeight="90px" />
+                  ) : notes ? (
+                    <div className="rounded-md border border-input bg-background px-3 py-2"><RichTextView html={notes} /></div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground italic">No notes</p>
+                  )}
                 </div>
               </CardContent>
             </CollapsibleContent>
@@ -1291,7 +1297,16 @@ export default function PlanEditor() {
                   return (
                     <div key={idx} className="p-4 rounded-lg border border-border/50 space-y-4">
                       <div className="flex items-center justify-between">
-                        <span className="text-sm font-semibold">{fs.caption || 'Feasibility Report'}</span>
+                        {isEditing ? (
+                          <Input
+                            value={fs.caption || ''}
+                            onChange={e => updateSectionCaption('feasibility', idx, e.target.value)}
+                            placeholder="Feasibility Report"
+                            className="h-7 text-sm font-semibold max-w-xs"
+                          />
+                        ) : (
+                          <span className="text-sm font-semibold">{fs.caption || 'Feasibility Report'}</span>
+                        )}
                         <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('feasibility', idx)}><Trash2 className="w-3 h-3" /></Button>
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -1343,7 +1358,11 @@ export default function PlanEditor() {
                       </div>
                       <div className="space-y-1">
                         <Label className="text-[10px] text-muted-foreground">Notes</Label>
-                        <Textarea value={data.notes || ''} onChange={e => updateFeasibilityField(idx, 'notes', e.target.value)} className="text-xs min-h-[60px]" placeholder="Additional notes..." />
+                        {isEditing ? (
+                          <RichTextEditor value={data.notes || ''} onChange={v => updateFeasibilityField(idx, 'notes', v)} placeholder="Additional notes..." minHeight="60px" />
+                        ) : data.notes ? (
+                          <div className="rounded-md border border-input bg-background px-3 py-2"><RichTextView html={data.notes} /></div>
+                        ) : null}
                       </div>
                       <PlanAlignerCTA
                         planId={planId}
