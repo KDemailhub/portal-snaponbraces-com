@@ -1307,7 +1307,14 @@ export default function PatientDetail() {
                             <Card key={sec.id} className="p-4 space-y-3">
                                       <h4 className="text-sm font-semibold">{sec.caption || 'Cephalometric'}</h4>
                                       {sec.data_json?.cephSvg && <div className="flex justify-center max-h-48 overflow-auto" dangerouslySetInnerHTML={{ __html: sanitizeSvg(sec.data_json.cephSvg) }} />}
-                                      {sec.data_json?.htmlDoc && <HtmlDocFrame html={sec.data_json.htmlDoc} maxHeight={700} />}
+                                      {(sec.data_json?.htmlDoc || (sec as any).file_url) && (
+                                        <HtmlDocFrame
+                                          html={sec.data_json?.htmlDoc}
+                                          src={sec.data_json?.htmlDoc ? undefined : (sec as any).file_url}
+                                          downloadName={sec.caption ? `${sec.caption}.html` : 'cephalometric.html'}
+                                          maxHeight={700}
+                                        />
+                                      )}
                                     </Card>
                             )}
                                   {tableSecs.map((sec) => (
