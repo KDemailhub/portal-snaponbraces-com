@@ -46,6 +46,7 @@ import PatientResolver from '@/components/case-submission/PatientResolver';
 import InlineEntityCreate from '@/components/InlineEntityCreate';
 import { useDraftAutosave } from '@/hooks/useDraftAutosave';
 import { Check, Cloud, CloudOff, Loader2 as Loader2Icon, Sparkles } from 'lucide-react';
+import { undoToast } from '@/lib/undo-toast';
 
 export default function CaseSubmission() {
   const { id } = useParams();
