@@ -295,7 +295,17 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
             {sec.data_json?.cephSvg && (
               <div className="flex justify-center border border-border/30 rounded-lg p-2 bg-card max-h-72 overflow-auto" dangerouslySetInnerHTML={{ __html: sanitizeSvg(sec.data_json.cephSvg) }} />
             )}
-            {sec.data_json?.htmlDoc && <HtmlDocFrame html={sec.data_json.htmlDoc} maxHeight={900} />}
+            {(sec.data_json?.htmlDoc || sec.file_url) && (
+              <HtmlDocFrame
+                html={sec.data_json?.htmlDoc}
+                src={sec.data_json?.htmlDoc ? undefined : sec.file_url}
+                downloadName={sec.caption ? `${sec.caption}.html` : 'cephalometric.html'}
+                maxHeight={900}
+              />
+            )}
+            {!sec.data_json?.htmlDoc && !sec.data_json?.cephSvg && !sec.file_url && (
+              <p className="text-sm text-muted-foreground italic">No cephalometric content uploaded.</p>
+            )}
           </div>
         ))}
 
