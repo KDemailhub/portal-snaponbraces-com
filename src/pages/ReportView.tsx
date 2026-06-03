@@ -19,6 +19,10 @@ import UnpublishedNotice from '@/components/UnpublishedNotice';
 import WatermarkedImage, { primeBrandingCache } from '@/components/WatermarkedImage';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { sanitizeSvg } from '@/lib/sanitize';
+import RichTextView from '@/components/RichTextView';
+import HtmlDocFrame from '@/components/HtmlDocFrame';
+import PdfEmbed from '@/components/PdfEmbed';
+import TableSectionView from '@/components/TableSectionView';
 
 interface PatientInfo { patient_name: string; patient_id_label: string | null; }
 interface PlanData { plan_name: string; plan_date: string | null; notes: string | null; }
@@ -82,6 +86,7 @@ export default function ReportView() {
   const audioSections = sections.filter(s => s.section_type === 'audio');
   const modelSections = sections.filter(s => s.section_type === 'model_analysis');
   const cephSections = sections.filter(s => s.section_type === 'cephalometric');
+  const tableSections = sections.filter(s => s.section_type === 'table');
 
   const navItems = [
     ...(feasibilitySections.length > 0 ? [{ id: 'feasibility', label: 'Feasibility' }] : []),
@@ -92,6 +97,7 @@ export default function ReportView() {
     ...(imageSections.length > 0 ? [{ id: 'images', label: 'Images' }] : []),
     ...(videoSections.length > 0 ? [{ id: 'video', label: 'Video' }] : []),
     ...(audioSections.length > 0 ? [{ id: 'audio', label: 'Audio' }] : []),
+    ...(tableSections.length > 0 ? [{ id: 'tables', label: 'Tables' }] : []),
     ...(remarks.length > 0 ? [{ id: 'remarks', label: 'Remarks' }] : []),
   ];
 
@@ -138,7 +144,11 @@ export default function ReportView() {
           <div className="flex items-center gap-3 mt-1 text-primary-foreground/80">
             {planData.plan_date && <span className="text-sm">{formatDate(planData.plan_date)}</span>}
           </div>
-          {planData.notes && <p className="mt-2 text-sm text-primary-foreground/80">{planData.notes}</p>}
+          {planData.notes && (
+            <div className="mt-2 text-sm text-primary-foreground/80">
+              <RichTextView html={planData.notes} className="[&_*]:text-primary-foreground/80 [&_a]:text-primary-foreground" />
+            </div>
+          )}
         </div>
       </header>
 
