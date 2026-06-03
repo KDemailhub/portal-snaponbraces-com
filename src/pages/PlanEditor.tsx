@@ -49,6 +49,7 @@ import RichTextView from '@/components/RichTextView';
 import HtmlDocFrame from '@/components/HtmlDocFrame';
 import PdfEmbed from '@/components/PdfEmbed';
 import TableSectionEditor, { emptyTableData } from '@/components/TableSectionEditor';
+import { undoToast } from '@/lib/undo-toast';
 
 interface SectionItem {
   id?: string;
