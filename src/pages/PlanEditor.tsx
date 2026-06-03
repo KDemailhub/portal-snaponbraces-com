@@ -83,7 +83,7 @@ const FeasibilityField: React.FC<{
 
 export default function PlanEditor() {
   const { id } = useParams();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const isNew = id === 'new';
   const phaseIdParam = searchParams.get('phaseId');
   const { user } = useAuth();
