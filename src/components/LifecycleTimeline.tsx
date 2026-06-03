@@ -144,14 +144,6 @@ export default function LifecycleTimeline({ patientId, auditLogs = [] }: { patie
     return () => { cancelled = true; };
   }, [patientId]);
 
-  if (loading) {
-    return (
-      <Card className="p-8 text-center">
-        <Loader2 className="w-6 h-6 mx-auto text-muted-foreground/40 animate-spin" />
-      </Card>
-    );
-  }
-
   const merged: MergedItem[] = useMemo(() => {
     const fromEvents: MergedItem[] = events.map((ev) => {
       const jumpTo = ev.aggregate_type === 'aligner_treatment'
@@ -205,6 +197,14 @@ export default function LifecycleTimeline({ patientId, auditLogs = [] }: { patie
     user: merged.filter(m => m.kind === 'audit').length,
     clinical: merged.filter(m => m.agg && CLINICAL_AGGS.has(m.agg)).length,
   };
+
+  if (loading) {
+    return (
+      <Card className="p-8 text-center">
+        <Loader2 className="w-6 h-6 mx-auto text-muted-foreground/40 animate-spin" />
+      </Card>
+    );
+  }
 
   if (merged.length === 0) {
     return (
