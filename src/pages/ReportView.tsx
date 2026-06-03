@@ -187,10 +187,16 @@ export default function ReportView() {
 
         {modelSections.length > 0 && (
           <div id="model" className="scroll-mt-20 space-y-6">
-            {modelSections.map((section, idx) => (
+            {modelSections.map((section, idx) => {
+              const isPdf = !!section.file_url && (section.data_json?.embedded_pdf || /\.pdf(\?|$)/i.test(section.file_url));
+              return (
               <Card key={idx} className="print:shadow-none print:border">
                 <CardHeader><CardTitle className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-primary" />{section.caption || 'Model Analysis'}</CardTitle></CardHeader>
                 <CardContent>
+                  {isPdf && (
+                    <PdfEmbed src={section.file_url} title={section.caption || 'Model Analysis'} height={700} allowDownload={allowDownload} />
+                  )}
+                  {!isPdf && (<>
                   {section.data_json?.discrepancies && (
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm border-collapse">
@@ -221,9 +227,11 @@ export default function ReportView() {
                       <div><span className="text-muted-foreground">Overall Ratio:</span> <span className="font-medium">{section.data_json.overallRatio?.value}</span> <span className="text-muted-foreground text-xs">(norm: {section.data_json.overallRatio?.norm})</span></div>
                     </div>
                   )}
+                  </>)}
                 </CardContent>
               </Card>
-            ))}
+            );
+          })}
           </div>
         )}
 
@@ -235,6 +243,9 @@ export default function ReportView() {
                 <CardContent className="space-y-4">
                   {section.data_json?.cephSvg && (
                     <div className="flex justify-center" dangerouslySetInnerHTML={{ __html: sanitizeSvg(section.data_json.cephSvg) }} />
+                  )}
+                  {section.data_json?.htmlDoc && (
+                    <HtmlDocFrame html={section.data_json.htmlDoc} maxHeight={1100} />
                   )}
                   {['skeletal', 'dental', 'softTissue'].map(category => {
                     const items = section.data_json?.[category];
@@ -344,7 +355,7 @@ export default function ReportView() {
                 {remarks.map((r, i) => (
                   <div key={i} className="flex items-start gap-3 text-sm">
                     <span className="text-xs text-muted-foreground shrink-0 mt-0.5">{formatDateTime(r.created_at)}</span>
-                    <p>{r.remark_text}</p>
+                    <RichTextView html={r.remark_text} className="text-sm" />
                   </div>
                 ))}
               </CardContent>
