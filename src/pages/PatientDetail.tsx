@@ -37,6 +37,10 @@ import {
 } from '@/services/patients';
 import { SignedImage, SignedLink } from '@/components/SignedImage';
 import { SignedVideo, SignedAudio } from '@/components/SignedVideo';
+import RichTextView from '@/components/RichTextView';
+import HtmlDocFrame from '@/components/HtmlDocFrame';
+import PdfEmbed from '@/components/PdfEmbed';
+import TableSectionView from '@/components/TableSectionView';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -1162,6 +1166,7 @@ export default function PatientDetail() {
                     const audSecs = planSections.filter((s) => s.section_type === 'audio');
                     const modelSecs = planSections.filter((s) => s.section_type === 'model_analysis');
                     const cephSecs = planSections.filter((s) => s.section_type === 'cephalometric');
+                    const tableSecs = planSections.filter((s) => s.section_type === 'table');
                     const planFiles = planSections.filter((s) => s.file_url);
 
                     return (
@@ -1175,7 +1180,11 @@ export default function PatientDetail() {
                                     {plan.plan_date && <span className="text-xs text-muted-foreground">{formatDate(plan.plan_date)}</span>}
                                     {activePhase && <Badge variant="outline" className="text-[9px]">Phase: {activePhase.phase_name}</Badge>}
                                   </div>
-                                  {plan.notes && <p className="text-xs text-muted-foreground mt-1">{plan.notes}</p>}
+                                  {plan.notes && (
+                                    <div className="text-xs text-muted-foreground mt-1">
+                                      <RichTextView html={plan.notes} />
+                                    </div>
+                                  )}
                                   {plan.share_token && plan.status === 'published' && (
                                     <div className="flex items-center gap-2 mt-1">
                                       <Badge variant="default" className="text-[9px] gap-1 cursor-pointer" onClick={() => navigate(getInAppShareUrl('report', plan.share_token!))}>
@@ -1275,7 +1284,14 @@ export default function PatientDetail() {
                                   {modelSecs.map((sec) =>
                             <Card key={sec.id} className="p-4 space-y-3">
                                       <h4 className="text-sm font-semibold">{sec.caption || 'Model Analysis'}</h4>
-                                      {sec.data_json?.discrepancies &&
+                                      {(() => {
+                                        const isPdf = !!sec.file_url && (sec.data_json?.embedded_pdf || /\.pdf(\?|$)/i.test(sec.file_url));
+                                        if (isPdf) {
+                                          return <PdfEmbed src={sec.file_url} title={sec.caption || 'Model Analysis'} height={560} />;
+                                        }
+                                        return null;
+                                      })()}
+                                      {!sec.data_json?.embedded_pdf && sec.data_json?.discrepancies &&
                               <div className="overflow-x-auto">
                                           <table className="w-full text-xs border-collapse">
                                             <thead><tr className="border-b border-border"><th className="text-left py-1 px-2">Description</th><th className="text-center py-1 px-2">Norm</th><th className="text-center py-1 px-2">Value</th><th className="text-center py-1 px-2">Diff</th></tr></thead>
@@ -1291,8 +1307,14 @@ export default function PatientDetail() {
                             <Card key={sec.id} className="p-4 space-y-3">
                                       <h4 className="text-sm font-semibold">{sec.caption || 'Cephalometric'}</h4>
                                       {sec.data_json?.cephSvg && <div className="flex justify-center max-h-48 overflow-auto" dangerouslySetInnerHTML={{ __html: sanitizeSvg(sec.data_json.cephSvg) }} />}
+                                      {sec.data_json?.htmlDoc && <HtmlDocFrame html={sec.data_json.htmlDoc} maxHeight={700} />}
                                     </Card>
                             )}
+                                  {tableSecs.map((sec) => (
+                                    <Card key={sec.id} className="p-4 space-y-2">
+                                      <TableSectionView data={sec.data_json} caption={sec.caption} />
+                                    </Card>
+                                  ))}
                                   {imgSecs.length > 0 &&
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                       {imgSecs.map((sec) =>
@@ -1332,7 +1354,7 @@ export default function PatientDetail() {
                                               <span className="font-semibold text-foreground">{r.display_name || 'Unknown'}</span>
                                               <span className="text-muted-foreground/60">{formatDateTime(r.created_at)}</span>
                                             </div>
-                                            <p className="text-foreground/80">{r.remark_text}</p>
+                                            <RichTextView html={r.remark_text} className="text-foreground/80" />
                                           </div>
                                         </div>
                                 )}

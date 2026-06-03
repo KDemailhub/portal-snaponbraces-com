@@ -21,7 +21,17 @@ interface Props {
 export default function RichTextEditor({ value, onChange, placeholder, minHeight = '80px', className, compact, disabled }: Props) {
   const editor = useEditor({
     extensions: [
-      StarterKit.configure({ heading: false, codeBlock: false, blockquote: false, horizontalRule: false }),
+      // StarterKit v3 bundles Underline + Link. Disable them here so our
+      // explicit Underline / Link.configure() extensions own the schema and
+      // we don't get TipTap "Duplicate extension names" warnings.
+      StarterKit.configure({
+        heading: false,
+        codeBlock: false,
+        blockquote: false,
+        horizontalRule: false,
+        underline: false,
+        link: false,
+      } as any),
       Underline,
       Link.configure({ openOnClick: false, HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' } }),
     ],
