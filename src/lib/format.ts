@@ -39,3 +39,28 @@ import { formatBase as _formatBase } from './money';
 export function formatINR(amount: number | string | null | undefined): string {
   return _formatBase(amount);
 }
+
+/**
+ * Strip HTML tags from rich-text content and collapse whitespace, so it can
+ * be shown safely inside list rows / subtitles where only plain text reads
+ * well. Decodes the most common entities. Truncates to `max` chars with an
+ * ellipsis. Returns '' for null/undefined/empty.
+ */
+export function htmlToPlainPreview(html: string | null | undefined, max = 140): string {
+  if (!html) return '';
+  let s = String(html);
+  // Drop tags
+  s = s.replace(/<\s*br\s*\/?\s*>/gi, ' ')
+       .replace(/<\/(p|div|li|h[1-6])>/gi, ' ')
+       .replace(/<[^>]+>/g, '');
+  // Decode a handful of common entities
+  s = s.replace(/&nbsp;/g, ' ')
+       .replace(/&amp;/g, '&')
+       .replace(/&lt;/g, '<')
+       .replace(/&gt;/g, '>')
+       .replace(/&quot;/g, '"')
+       .replace(/&#39;/g, "'");
+  s = s.replace(/\s+/g, ' ').trim();
+  if (s.length <= max) return s;
+  return s.slice(0, max - 1).trimEnd() + '…';
+}

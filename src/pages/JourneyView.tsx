@@ -24,6 +24,7 @@ import HtmlDocFrame from '@/components/HtmlDocFrame';
 import PdfEmbed from '@/components/PdfEmbed';
 import TableSectionView from '@/components/TableSectionView';
 import { sanitizeSvg } from '@/lib/sanitize';
+import { htmlToPlainPreview } from '@/lib/format';
 
 interface PatientInfo { patient_name: string; patient_id_label: string | null; }
 interface PhaseInfo { id: string; phase_name: string; phase_order: number; }
@@ -436,7 +437,11 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
                             </div>
                             <div className="flex items-center gap-2 mt-0.5">
                               {plan.plan_date && <span className="text-[10px] text-muted-foreground">{formatDate(plan.plan_date)}</span>}
-                              {plan.notes && !plan.notes.trim().startsWith('{') && !plan.notes.trim().startsWith('[') && <span className="text-[10px] text-muted-foreground truncate max-w-[200px]">• {plan.notes}</span>}
+                              {(() => {
+                                const preview = htmlToPlainPreview(plan.notes, 120);
+                                if (!preview || preview.startsWith('{') || preview.startsWith('[')) return null;
+                                return <span className="text-[10px] text-muted-foreground truncate max-w-[260px]">• {preview}</span>;
+                              })()}
                             </div>
                           </div>
                         </div>

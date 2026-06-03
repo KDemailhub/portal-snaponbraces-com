@@ -35,7 +35,16 @@ async function logShareView(
   } catch { /* swallow audit failures */ }
 }
 
-const MEDIA_SECTION_TYPES = new Set(["image", "video", "audio"]);
+// Section types whose `file_url` points to a private storage object and
+// therefore needs to be re-signed before being returned to anonymous share
+// viewers. PDFs (model_analysis / pdf_doc) and HTML reports (cephalometric /
+// html_doc) live in the same `case-files` bucket as media, so they go through
+// the exact same signing path.
+const MEDIA_SECTION_TYPES = new Set([
+  "image", "video", "audio",
+  "model_analysis", "cephalometric",
+  "pdf_doc", "html_doc",
+]);
 const SHARE_URL_TTL = 60 * 60 * 6; // 6 h — long enough for a single share-link viewing session
 const PUBLIC_PATH_RE = /\/object\/(?:public|sign)\/case-files\/([^?]+)/i;
 
