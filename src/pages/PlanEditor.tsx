@@ -1439,6 +1439,7 @@ export default function PlanEditor() {
                       editable={iprSelectMode}
                       selectedContacts={selectedIPRContacts}
                       onContactToggle={handleContactToggle}
+                      extractions={(iprSections[activeIprIndex]?.data_json as any)?.extractions}
                       toothAnnotations={(iprSections[activeIprIndex]?.data_json as any)?.toothAnnotations}
                       onToothAnnotate={(arch, tooth, type) => {
                         const updated = [...iprSections];
