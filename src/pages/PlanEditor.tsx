@@ -739,7 +739,9 @@ export default function PlanEditor() {
 
   // AI Parse: Upload image/PDF and use AI to extract clinical content
   const handleAiParse = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]; if (!file) return;
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
     if (!user) return;
     setAiParsing(true);
     try {
