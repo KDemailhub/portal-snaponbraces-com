@@ -94,6 +94,7 @@ import { IPRData, ToothMovementData } from '@/lib/csv-parser';
 import { AssigneeOption, formatAssigneeLabel, loadAssignableProfiles } from '@/lib/assignee-options';
 import { recordRecentView } from '@/hooks/useRecentlyViewed';
 import ProductionStatusStrip from '@/components/ProductionStatusStrip';
+import { ensureBlankIPRSections } from '@/lib/plan-section-normalization';
 import CreateInvoiceFromPlanButton from '@/components/billing/CreateInvoiceFromPlanButton';
 import SendToProductionDialog from '@/components/production/SendToProductionDialog';
 import AppointmentChangeRequestsPanel from '@/components/appointments/AppointmentChangeRequestsPanel';
@@ -452,7 +453,7 @@ export default function PatientDetail() {
     // Unpack the nested plan join
     const planRows = (planJoinData || []) as any[];
     const fetchedPlanData = planRows.map(({ phases: _ph, plan_sections, plan_remarks, ...plan }) => plan);
-    const allSections = planRows.flatMap(p => (p.plan_sections || []) as PlanSection[])
+    const allSections = ensureBlankIPRSections(planRows.flatMap(p => (p.plan_sections || []) as PlanSection[]))
       .sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
     const fetchedRemarkData = planRows.flatMap(p => (p.plan_remarks || []) as any[])
       .sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
