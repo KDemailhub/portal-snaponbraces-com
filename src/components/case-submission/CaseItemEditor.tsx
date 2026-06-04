@@ -175,7 +175,9 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
   };
 
   const renderField = (field: any) => {
+    if (!field || typeof field !== 'object' || !field.label) return null;
     const v = item.parameters?.[field.label];
+    const options = Array.isArray(field.options) ? field.options.map(String) : [];
     if (field.type === 'radio' || field.type === 'dropdown') {
       return (
         <div key={field.id || field.label} className="space-y-1">
@@ -183,19 +185,19 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
           <Select value={v ?? ''} onValueChange={(val) => setParam(field.label, val)} disabled={readOnly}>
             <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select..." /></SelectTrigger>
             <SelectContent>
-              {(field.options || []).map((o: string) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+              {options.map((o: string) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
       );
     }
-    if (field.type === 'checkbox' && Array.isArray(field.options)) {
+    if (field.type === 'checkbox' && options.length > 0) {
       const sel = Array.isArray(v) ? v : [];
       return (
         <div key={field.id || field.label} className="space-y-1">
           <Label className="text-xs">{field.label}</Label>
           <div className="flex flex-wrap gap-2">
-            {field.options.map((o: string) => (
+            {options.map((o: string) => (
               <label key={o} className="flex items-center gap-1 text-xs">
                 <input
                   type="checkbox"
