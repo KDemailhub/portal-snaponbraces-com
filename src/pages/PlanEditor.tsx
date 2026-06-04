@@ -308,7 +308,11 @@ export default function PlanEditor() {
     setNotes(plan.notes || '');
     setPhaseId(plan.phase_id);
     setPlanStatus(plan.status || 'draft');
-    if (plan.status === 'published' || plan.status === 'saved') {
+    // Respect an explicit `?edit=1` in the URL — otherwise saved/published
+    // plans open read-only. Without this guard the Edit button click set
+    // edit=true, then loadPlan() forced it back to false, producing the
+    // "edit button still showing + sections still deletable" glitch.
+    if ((plan.status === 'published' || plan.status === 'saved') && searchParams.get('edit') !== '1') {
       setIsEditing(false);
     }
 
