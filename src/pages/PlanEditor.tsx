@@ -297,13 +297,15 @@ export default function PlanEditor() {
     const upperRaw = data.upperStagesRaw ?? data.upperAlignersCount;
     const lowerRaw = data.lowerStagesRaw ?? data.lowerAlignersCount;
     const nextData: any = { ...data, stageMultiplier: multiplier };
-    if (upperRaw !== undefined && upperRaw !== null && upperRaw !== '') {
+    const upperRawNumber = Number(upperRaw);
+    const lowerRawNumber = Number(lowerRaw);
+    if (Number.isFinite(upperRawNumber)) {
       nextData.upperStagesRaw = upperRaw;
-      nextData.upperAlignersCount = Math.round(Number(upperRaw) * multiplier);
+      nextData.upperAlignersCount = Math.round(upperRawNumber * multiplier);
     }
-    if (lowerRaw !== undefined && lowerRaw !== null && lowerRaw !== '') {
+    if (Number.isFinite(lowerRawNumber)) {
       nextData.lowerStagesRaw = lowerRaw;
-      nextData.lowerAlignersCount = Math.round(Number(lowerRaw) * multiplier);
+      nextData.lowerAlignersCount = Math.round(lowerRawNumber * multiplier);
     }
     return { ...section, data_json: nextData };
   };
@@ -1035,13 +1037,15 @@ export default function PlanEditor() {
       const upperRaw = data.upperStagesRaw ?? data.upperAlignersCount;
       const lowerRaw = data.lowerStagesRaw ?? data.lowerAlignersCount;
       const nextData: any = { ...data, stageMultiplier: multiplier };
-      if (upperRaw !== undefined && upperRaw !== null && upperRaw !== '') {
+      const upperRawNumber = Number(upperRaw);
+      const lowerRawNumber = Number(lowerRaw);
+      if (Number.isFinite(upperRawNumber)) {
         nextData.upperStagesRaw = upperRaw;
-        nextData.upperAlignersCount = Math.round(Number(upperRaw) * multiplier);
+        nextData.upperAlignersCount = Math.round(upperRawNumber * multiplier);
       }
-      if (lowerRaw !== undefined && lowerRaw !== null && lowerRaw !== '') {
+      if (Number.isFinite(lowerRawNumber)) {
         nextData.lowerStagesRaw = lowerRaw;
-        nextData.lowerAlignersCount = Math.round(Number(lowerRaw) * multiplier);
+        nextData.lowerAlignersCount = Math.round(lowerRawNumber * multiplier);
       }
       return { ...s, data_json: nextData };
     }));
