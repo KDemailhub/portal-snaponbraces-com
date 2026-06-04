@@ -1011,27 +1011,6 @@ export default function PlanEditor() {
     }));
   }, []);
 
-  const updateStageMultiplier = useCallback((index: number, multiplier: number) => {
-    setFeasibilitySections(prev => prev.map((s, i) => {
-      if (i !== index) return s;
-      const data = s.data_json || {};
-      const upperRaw = data.upperStagesRaw ?? data.upperAlignersCount;
-      const lowerRaw = data.lowerStagesRaw ?? data.lowerAlignersCount;
-      const nextData: any = { ...data, stageMultiplier: multiplier };
-      const upperRawNumber = Number(upperRaw);
-      const lowerRawNumber = Number(lowerRaw);
-      if (Number.isFinite(upperRawNumber)) {
-        nextData.upperStagesRaw = upperRaw;
-        nextData.upperAlignersCount = Math.round(upperRawNumber * multiplier);
-      }
-      if (Number.isFinite(lowerRawNumber)) {
-        nextData.lowerStagesRaw = lowerRaw;
-        nextData.lowerAlignersCount = Math.round(lowerRawNumber * multiplier);
-      }
-      return { ...s, data_json: nextData };
-    }));
-  }, []);
-
   const addEmptyFeasibility = () => {
     setFeasibilitySections(prev => [...prev, {
       section_type: 'feasibility',
