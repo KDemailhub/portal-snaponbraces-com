@@ -48,6 +48,13 @@ import { useDraftAutosave } from '@/hooks/useDraftAutosave';
 import { Check, Cloud, CloudOff, Loader2 as Loader2Icon, Sparkles } from 'lucide-react';
 import { undoToast } from '@/lib/undo-toast';
 
+const normalizePresetForCaseRequest = (preset: any): Preset => ({
+  ...preset,
+  fields: Array.isArray(preset?.fields) ? preset.fields : [],
+  applicable_modules: Array.isArray(preset?.applicable_modules) ? preset.applicable_modules : [],
+  applies_to: preset?.applies_to && typeof preset.applies_to === 'object' && !Array.isArray(preset.applies_to) ? preset.applies_to : {},
+});
+
 export default function CaseSubmission() {
   const { id } = useParams();
   const { user } = useAuth();
@@ -168,7 +175,7 @@ export default function CaseSubmission() {
   // Effect 1: Load presets and settings entities (run ONCE on mount)
   useEffect(() => {
     supabase.from('presets').select('*').order('name').then(({ data }) => {
-      const p = (data || []) as unknown as Preset[];
+      const p = ((data || []) as any[]).map(normalizePresetForCaseRequest);
       presetsRef.current = p;
       setPresets(p);
       setPresetsReady(true);
