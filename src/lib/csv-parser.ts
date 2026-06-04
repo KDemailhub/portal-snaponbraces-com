@@ -55,20 +55,17 @@ export const LOWER_TEETH_ORDER = ['48','47','46','45','44','43','42','41','31','
  * (0 = Option B) of the same record.
  */
 export function detectExtractions(movement: ToothMovementData): { maxilla: string[]; mandible: string[] } {
-  const out = { maxilla: [] as string[], mandible: [] as string[] };
-  (['maxilla', 'mandible'] as const).forEach((arch) => {
-    const { teeth, parameters } = movement[arch];
-    const paramKeys = Object.keys(parameters);
-    if (!teeth.length || !paramKeys.length) return;
-    teeth.forEach((tooth) => {
-      const allEmpty = paramKeys.every((p) => {
-        const v = parameters[p]?.[tooth];
-        return v === null || v === undefined || v === 0;
-      });
-      if (allEmpty) out[arch].push(tooth);
-    });
-  });
-  return out;
+  // IMPORTANT (clinical correctness):
+  // A tooth with no movement deltas in the CSV does NOT mean it is extracted.
+  // OnyxCeph leaves cells blank when a tooth simply has no planned movement,
+  // or when only baseline values exist. Auto-marking these as "extracted"
+  // wrongly strikes them out red and hides their IPR contacts.
+  //
+  // Extractions are now an explicit user annotation (see toothAnnotations →
+  // 'extraction' in IPRQuadrantDiagram). This function is kept for API
+  // compatibility and returns no auto-detected extractions.
+  void movement;
+  return { maxilla: [], mandible: [] };
 }
 
 export function isExtracted(extractions: { maxilla: string[]; mandible: string[] } | undefined, tooth: string): boolean {
