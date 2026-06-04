@@ -296,29 +296,33 @@ const ParameterChart: React.FC<Props> = ({ items, presets, value, onChange, read
         <div className="flex flex-wrap gap-1 pt-2 border-t border-border/50">
           {Object.entries(value)
             .sort(([a], [b]) => a.localeCompare(b))
-            .map(([tooth, tags]) => (
-              <Badge
-                key={tooth}
-                variant="outline"
-                className="text-[10px] gap-1"
-                style={{ borderColor: paramColor(tags[0]?.itemId || '', tags[0]?.paramKey || '') }}
-              >
-                <span className="font-mono">{tooth}</span>
-                {tags.map((t, i) => {
-                  const item = items.find((it) => it.id === t.itemId);
-                  return (
-                    <span
-                      key={`${t.itemId}-${t.paramKey}-${i}`}
-                      className="px-1 rounded text-white text-[9px] leading-none py-0.5"
-                      style={{ backgroundColor: paramColor(t.itemId, t.paramKey) }}
-                      title={`${item?.name || 'item'} • ${t.paramKey}`}
-                    >
-                      {t.paramKey}
-                    </span>
-                  );
-                })}
-              </Badge>
-            ))}
+            .map(([tooth, tags]) => {
+              const tagList = Array.isArray(tags) ? tags : [];
+              if (tagList.length === 0) return null;
+              return (
+                <Badge
+                  key={tooth}
+                  variant="outline"
+                  className="text-[10px] gap-1"
+                  style={{ borderColor: paramColor(tagList[0]?.itemId || '', tagList[0]?.paramKey || '') }}
+                >
+                  <span className="font-mono">{tooth}</span>
+                  {tagList.map((t, i) => {
+                    const item = items.find((it) => it.id === t.itemId);
+                    return (
+                      <span
+                        key={`${t.itemId}-${t.paramKey}-${i}`}
+                        className="px-1 rounded text-white text-[9px] leading-none py-0.5"
+                        style={{ backgroundColor: paramColor(t.itemId, t.paramKey) }}
+                        title={`${item?.name || 'item'} • ${t.paramKey}`}
+                      >
+                        {t.paramKey}
+                      </span>
+                    );
+                  })}
+                </Badge>
+              );
+            })}
         </div>
       )}
     </div>
