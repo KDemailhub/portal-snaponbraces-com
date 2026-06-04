@@ -379,6 +379,25 @@ export function parseCombinedCSV(content: string): CombinedCSVResult {
     }
   }
 
+  // Ensure both arches always have at least an empty IPR step when movement
+  // teeth are present. Some OnyxCeph exports omit Strip Mesial/Distal rows
+  // entirely; downstream renderers should still show the IPR grid (blank)
+  // rather than a "No IPR data" placeholder.
+  (['maxilla', 'mandible'] as const).forEach((arch) => {
+    const teethForArch = movement[arch].teeth;
+    if (teethForArch.length > 0 && ipr[arch].steps.length === 0) {
+      const headers: string[] = [];
+      const values: Record<string, number | null> = {};
+      teethForArch.forEach((t) => {
+        headers.push(`${t}m`, `${t}d`);
+        values[`${t}m`] = null;
+        values[`${t}d`] = null;
+      });
+      ipr[arch].headers = headers;
+      ipr[arch].steps.push({ step: 'Total', values });
+    }
+  });
+
   return { ipr, movement };
 }
 
