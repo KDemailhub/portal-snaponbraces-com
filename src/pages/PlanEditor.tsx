@@ -30,7 +30,7 @@ import { closeTab } from '@/hooks/useOpenTabs';
 import { ArrowLeft, Save, Upload, Eye, Trash2, FileText, Image, Pencil, ChevronDown, ChevronRight, Mic, Video, Plus, MousePointerClick, FlaskConical, Scan, Undo2, BookTemplate, Library, Sparkles, Loader2 } from 'lucide-react';
 import { logAction } from '@/lib/audit';
 import SnaponLogo from '@/components/SnaponLogo';
-import { parseIPRCSV, parseToothMovementCSV, parseCombinedCSV, readFileAsText, readFileAsTextUTF8, detectExtractions, countStages, IPRData, ToothMovementData } from '@/lib/csv-parser';
+import { parseIPRCSV, parseToothMovementCSV, parseCombinedCSV, readFileAsText, readFileAsTextUTF8, detectExtractions, countStages, createBlankIPRFromMovement, IPRData, ToothMovementData } from '@/lib/csv-parser';
 import IPRQuadrantDiagram, { getAllContactKeys, ToothAnnotationType, ToothAnnotations } from '@/components/clinical/IPRQuadrantDiagram';
 import ToothMovementChart from '@/components/ToothMovementChart';
 import AudioRecorder from '@/components/AudioRecorder';
@@ -325,6 +325,23 @@ export default function PlanEditor() {
           case 'table': tbl.push(item); break;
         }
       });
+
+      if (ipr.length === 0) {
+        const combinedMovement = mov.find((section) => section.caption?.toLowerCase().includes('combined') && section.data_json?.maxilla && section.data_json?.mandible);
+        if (combinedMovement) {
+          const movementData = combinedMovement.data_json as ToothMovementData;
+          const blankIpr = createBlankIPRFromMovement(movementData);
+          if (blankIpr.maxilla.steps.length || blankIpr.mandible.steps.length) {
+            ipr.push({
+              section_type: 'ipr',
+              data_json: { ...blankIpr, extractions: movementData.extractions || detectExtractions(movementData) },
+              file_url: null,
+              caption: 'IPR 1 (combined)',
+              sort_order: 50,
+            });
+          }
+        }
+      }
 
       setIprSections(ipr); setMovementSections(mov); setImageSections(img);
       setVideoSections(vid); setAudioSections(aud); setFeasibilitySections(feas);
