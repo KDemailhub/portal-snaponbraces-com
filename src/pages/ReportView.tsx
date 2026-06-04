@@ -241,7 +241,7 @@ export default function ReportView() {
               <Card key={idx} className="print:shadow-none print:border">
                 <CardHeader><CardTitle className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-primary" />{section.caption || 'Cephalometric Analysis'}</CardTitle></CardHeader>
                 <CardContent className="space-y-4">
-                  {section.data_json?.cephSvg && (
+                  {section.data_json?.cephSvg && !section.data_json?.htmlDoc && !section.file_url && (
                     <div className="flex justify-center" dangerouslySetInnerHTML={{ __html: sanitizeSvg(section.data_json.cephSvg) }} />
                   )}
                   {(section.data_json?.htmlDoc || section.file_url) && (
@@ -252,7 +252,7 @@ export default function ReportView() {
                       maxHeight={1100}
                     />
                   )}
-                  {['skeletal', 'dental', 'softTissue'].map(category => {
+                  {!section.data_json?.htmlDoc && !section.file_url && ['skeletal', 'dental', 'softTissue'].map(category => {
                     const items = section.data_json?.[category];
                     if (!items || items.length === 0) return null;
                     return (

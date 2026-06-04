@@ -799,48 +799,29 @@ export default function PlanEditor() {
     const file = e.target.files?.[0]; if (!file) return;
     try {
       const content = await readFileAsTextUTF8(file);
-      // Cap raw embed at 500 KB so we don't blow up jsonb storage.
-      const MAX = 500 * 1024;
-      const htmlDoc = content.length > MAX ? null : content;
-      if (content.length > MAX) toast.warning('HTML is large — embedding fallback only. Tracing/tables still parsed.');
-      else setCephSections(prev => prev.map((s, i) => i === idx ? { ...s, data_json: { ...s.data_json, htmlDoc } } : s));
-      // Extract SVG from HTML
-      const svgMatch = content.match(/<svg[\s\S]*?<\/svg>/i);
-      if (svgMatch) {
-        setCephSections(prev => prev.map((s, i) => i === idx ? { ...s, data_json: { ...s.data_json, cephSvg: svgMatch[0] } } : s));
-        toast.success('Cephalometric tracing loaded!');
+      // Embed the uploaded HTML report verbatim — no SVG / table parsing.
+      // Cap raw embed at 2 MB so we don't blow up jsonb storage; anything larger
+      // should be uploaded via the file path instead.
+      const MAX = 2 * 1024 * 1024;
+      if (content.length > MAX) {
+        toast.error('HTML file is too large to embed (max 2 MB). Please attach via media instead.');
+        return;
       }
-      // Try to extract tables
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(content, 'text/html');
-      const tables = doc.querySelectorAll('table');
-      if (tables.length > 0) {
-        const categories = ['skeletal', 'dental', 'softTissue'];
-        const extracted: Record<string, any[]> = {};
-        tables.forEach((table, tIdx) => {
-          const rows = table.querySelectorAll('tr');
-          const items: any[] = [];
-          rows.forEach((row, rIdx) => {
-            if (rIdx === 0) return; // skip header
-            const cells = row.querySelectorAll('td, th');
-            if (cells.length >= 3) {
-              items.push({
-                parameter: cells[0]?.textContent?.trim() || '',
-                norm: cells[1]?.textContent?.trim() || '',
-                computed: cells[2]?.textContent?.trim() || '',
-                inference: cells.length > 3 ? cells[3]?.textContent?.trim() || '' : '',
-              });
-            }
-          });
-          if (items.length > 0 && tIdx < categories.length) {
-            extracted[categories[tIdx]] = items;
-          }
-        });
-        if (Object.keys(extracted).length > 0) {
-          setCephSections(prev => prev.map((s, i) => i === idx ? { ...s, data_json: { ...s.data_json, ...extracted } } : s));
-        }
-      }
-    } catch { toast.error('Failed to parse HTML'); }
+      setCephSections(prev => prev.map((s, i) => i === idx ? {
+        ...s,
+        data_json: { ...s.data_json, htmlDoc: content, cephSvg: null, skeletal: [], dental: [], softTissue: [] },
+      } : s));
+      toast.success('HTML report embedded as-is.');
+    } catch (err) {
+      console.error('Ceph HTML upload failed', err);
+      toast.error('Failed to read HTML file');
+    }
+  };
+
+  // Legacy helper retained so the rest of the file (table editors) keeps compiling.
+  const _unusedCephParseRef = async () => {
+    const _categories = ['skeletal', 'dental', 'softTissue'];
+    void _categories;
   };
 
   const removeSection = useCallback((type: string, index: number) => {
@@ -1667,8 +1648,8 @@ export default function PlanEditor() {
                         </div>
                       </div>
 
-                      {/* SVG Preview */}
-                      {data.cephSvg && (
+                      {/* SVG Preview (manual mode only — embedded HTML report renders itself) */}
+                      {data.cephSvg && !data.htmlDoc && (
                         <div className="flex justify-center border border-border/30 rounded-lg p-2 bg-card max-h-64 overflow-auto">
                           <div dangerouslySetInnerHTML={{ __html: sanitizeSvg(data.cephSvg) }} className="max-w-full [&_svg]:max-w-full [&_svg]:h-auto" />
                         </div>
@@ -1682,8 +1663,8 @@ export default function PlanEditor() {
                         </div>
                       )}
 
-                      {/* Analysis tables */}
-                      {(['skeletal', 'dental', 'softTissue'] as const).map(category => {
+                      {/* Analysis tables — hidden when an HTML report is embedded */}
+                      {!data.htmlDoc && (['skeletal', 'dental', 'softTissue'] as const).map(category => {
                         const items = data[category] || [];
                         const label = category === 'softTissue' ? 'Soft Tissue' : category.charAt(0).toUpperCase() + category.slice(1);
                         return (

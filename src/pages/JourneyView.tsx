@@ -292,7 +292,7 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
         {activeTab === 'ceph' && planSections.filter(s => s.section_type === 'cephalometric').map((sec, idx) => (
           <div key={idx} className="space-y-3">
             {sec.caption && <p className="text-sm font-medium">{sec.caption}</p>}
-            {sec.data_json?.cephSvg && (
+            {sec.data_json?.cephSvg && !sec.data_json?.htmlDoc && !sec.file_url && (
               <div className="flex justify-center border border-border/30 rounded-lg p-2 bg-card max-h-72 overflow-auto" dangerouslySetInnerHTML={{ __html: sanitizeSvg(sec.data_json.cephSvg) }} />
             )}
             {(sec.data_json?.htmlDoc || sec.file_url) && (
