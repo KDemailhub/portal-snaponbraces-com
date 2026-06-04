@@ -258,7 +258,7 @@ export default function CaseSubmission() {
           clinic_name: data.clinic_name || '', doctor_name: data.doctor_name || '', lab_name: data.lab_name || '',
           company_name: savedDynamic.company_name || '',
         });
-        setExistingAttachments((data.attachments as unknown as FileAttachment[]) || []);
+        setExistingAttachments(Array.isArray(data.attachments) ? (data.attachments as unknown as FileAttachment[]) : []);
         setSelectedPatientId(data.patient_id || null);
         lastSyncedRequestType.current = data.request_type || '';
         const currentPresets = presetsRef.current;
@@ -300,7 +300,8 @@ export default function CaseSubmission() {
             return;
           }
           // Legacy fallback — synthesize from request_items + work_order_forms
-          const legacyItems = (((data as any).request_items as any[]) || []);
+          const rawLegacyItems = (data as any).request_items;
+          const legacyItems = Array.isArray(rawLegacyItems) ? rawLegacyItems : [];
           const finalItems: CaseItemDraft[] = (() => {
             if (legacyItems.length > 0) {
               return legacyItems.map((it: any, idx: number) => {
@@ -336,7 +337,7 @@ export default function CaseSubmission() {
             const firstItemId = finalItems[0].id;
             const migrated: ToothParamMap = {};
             Object.entries(legacyUnifiedChart as Record<string, { flags?: string[] }>).forEach(([tooth, entry]) => {
-              const flags = entry?.flags || [];
+              const flags = Array.isArray(entry?.flags) ? entry.flags : [];
               migrated[tooth] = flags.map(f => ({ itemId: firstItemId, paramKey: f }));
             });
             setToothParamMap(migrated);
@@ -396,7 +397,8 @@ export default function CaseSubmission() {
   useEffect(() => {
     const teethByItem = new Map<string, string[]>();
     Object.entries(toothParamMap).forEach(([tooth, tags]) => {
-      tags.forEach(tg => {
+      const tagList = Array.isArray(tags) ? tags : [];
+      tagList.forEach(tg => {
         const arr = teethByItem.get(tg.itemId) || [];
         if (!arr.includes(tooth)) arr.push(tooth);
         teethByItem.set(tg.itemId, arr);
