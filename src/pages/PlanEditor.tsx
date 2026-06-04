@@ -107,6 +107,16 @@ export default function PlanEditor() {
   const [planStatus, setPlanStatus] = useState<string>('draft');
   const [confirmUnpublishOpen, setConfirmUnpublishOpen] = useState(false);
 
+  // Keep edit mode in sync with the URL. The Edit button writes `?edit=1`,
+  // Save/Cancel strip it. Without this, navigating between plans or back/
+  // forward leaves `isEditing` stale and the UI looks "glitchy" — the Edit
+  // button is still visible while destructive controls are also active.
+  useEffect(() => {
+    const wantEdit = isNew || searchParams.get('edit') === '1';
+    setIsEditing(wantEdit);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, searchParams]);
+
   // Plan info
   const [planName, setPlanName] = useState('Treatment Plan');
   const [planDate, setPlanDate] = useState(new Date().toISOString().split('T')[0]);
@@ -298,7 +308,11 @@ export default function PlanEditor() {
     setNotes(plan.notes || '');
     setPhaseId(plan.phase_id);
     setPlanStatus(plan.status || 'draft');
-    if (plan.status === 'published' || plan.status === 'saved') {
+    // Respect an explicit `?edit=1` in the URL — otherwise saved/published
+    // plans open read-only. Without this guard the Edit button click set
+    // edit=true, then loadPlan() forced it back to false, producing the
+    // "edit button still showing + sections still deletable" glitch.
+    if ((plan.status === 'published' || plan.status === 'saved') && searchParams.get('edit') !== '1') {
       setIsEditing(false);
     }
 
@@ -542,7 +556,11 @@ export default function PlanEditor() {
   };
 
   const handleIPRUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]; if (!file) return;
+    const file = e.target.files?.[0];
+    // Always reset so selecting the same file again re-fires onChange (browsers
+    // skip the event when the value is unchanged).
+    e.target.value = '';
+    if (!file) return;
     try {
       let content: string;
       try { content = await readFileAsText(file); if (!content.includes('Maxilla') && !content.includes('maxilla') && !content.includes('Step')) content = await readFileAsTextUTF8(file); } catch { content = await readFileAsTextUTF8(file); }
@@ -555,7 +573,9 @@ export default function PlanEditor() {
   };
 
   const handleMovementUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]; if (!file) return;
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
     try {
       let content: string;
       try { content = await readFileAsText(file); if (!content.includes('Maxilla') && !content.includes('maxilla') && !content.includes('Tooth')) content = await readFileAsTextUTF8(file); } catch { content = await readFileAsTextUTF8(file); }
@@ -568,16 +588,18 @@ export default function PlanEditor() {
   };
 
   const handleCombinedCSVUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]; if (!file) return;
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
     try {
       let content: string;
       try { content = await readFileAsText(file); if (!content.includes('Maxilla') && !content.includes('maxilla')) content = await readFileAsTextUTF8(file); } catch { content = await readFileAsTextUTF8(file); }
       const { ipr, movement } = parseCombinedCSV(content);
-      // Orthodontic correctness — detect extracted teeth and store them on
-      // every section's data_json so every renderer (IPR diagrams, movement
-      // chart, feasibility) respects the gap.
-      const extractions = detectExtractions(movement);
-      movement.extractions = extractions;
+      // Extractions are an explicit user annotation (see IPR diagram tooth
+      // popover). We no longer auto-derive them from blank movement cells —
+      // that misclassified teeth like 47/48/37 (no planned movement) as
+      // missing and struck them out in red.
+      const extractions = { maxilla: [] as string[], mandible: [] as string[] };
       const hasIPR = ['maxilla', 'mandible'].some(arch =>
         ipr[arch as 'maxilla' | 'mandible']?.steps?.some(s => Object.values(s.values).some(v => v && v > 0))
       );
@@ -638,19 +660,24 @@ export default function PlanEditor() {
   };
 
   const handleVideoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]; if (!file) return;
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
     setVideoSections(prev => [...prev, { section_type: 'video', data_json: null, file_url: URL.createObjectURL(file), caption: `Video ${prev.length + 1}`, sort_order: prev.length, file }]);
     setOpenSections(prev => ({ ...prev, videos: true }));
   };
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files; if (!files) return;
+    const files = e.target.files;
+    const inputEl = e.target;
+    if (!files) { inputEl.value = ''; return; }
     const newImages: SectionItem[] = [];
     for (let i = 0; i < files.length; i++) {
       newImages.push({ section_type: 'image', data_json: null, file_url: URL.createObjectURL(files[i]), caption: `Image ${imageSections.length + newImages.length + 1}`, sort_order: imageSections.length + newImages.length, file: files[i] });
     }
     setImageSections(prev => [...prev, ...newImages]);
     setOpenSections(prev => ({ ...prev, images: true }));
+    inputEl.value = '';
   };
 
   const handleAudioRecorded = (blob: Blob, transcription: string) => {
@@ -669,12 +696,16 @@ export default function PlanEditor() {
   };
 
   const handleAudioFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]; if (!file) return;
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
     setAudioSections(prev => [...prev, { section_type: 'audio', data_json: null, file_url: URL.createObjectURL(file), caption: `Audio ${prev.length + 1}`, sort_order: prev.length, file }]);
   };
 
   const handlePdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]; if (!file) return;
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
     setUploadingPdf(true);
     try {
       const formData = new FormData();
@@ -708,7 +739,9 @@ export default function PlanEditor() {
 
   // AI Parse: Upload image/PDF and use AI to extract clinical content
   const handleAiParse = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]; if (!file) return;
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
     if (!user) return;
     setAiParsing(true);
     try {
@@ -821,7 +854,9 @@ export default function PlanEditor() {
 
   // Ceph SVG upload via HTML file
   const handleCephHtmlUpload = async (e: React.ChangeEvent<HTMLInputElement>, idx: number) => {
-    const file = e.target.files?.[0]; if (!file) return;
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
     try {
       const content = await readFileAsTextUTF8(file);
       // Embed the uploaded HTML report verbatim — no SVG / table parsing.
@@ -850,6 +885,10 @@ export default function PlanEditor() {
   };
 
   const removeSection = useCallback((type: string, index: number) => {
+    if (!isEditing) {
+      toast.error('Click "Edit" to make changes.');
+      return;
+    }
     const setterMap: Record<string, [any[], (u: (p: any[]) => any[]) => void]> = {
       ipr: [iprSections, setIprSections as any],
       movement: [movementSections, setMovementSections as any],
@@ -881,7 +920,7 @@ export default function PlanEditor() {
         return next;
       }),
     });
-  }, [iprSections, movementSections, imageSections, videoSections, audioSections, feasibilitySections, modelSections, cephSections, toothChartSections, tableSections]);
+  }, [isEditing, iprSections, movementSections, imageSections, videoSections, audioSections, feasibilitySections, modelSections, cephSections, toothChartSections, tableSections]);
 
   const updateSectionCaption = (type: string, index: number, caption: string) => {
     const updater = (prev: SectionItem[]) => prev.map((s, i) => i === index ? { ...s, caption } : s);
@@ -1107,12 +1146,16 @@ export default function PlanEditor() {
         <Button size="sm" variant={index === activeIndex ? 'default' : 'outline'} onClick={() => setActive(index)} className="gap-1">
           <span className="text-xs">{name}</span>
         </Button>
-        <button type="button" className="p-1 rounded hover:bg-accent transition-colors" title="Rename section" onClick={e => { e.stopPropagation(); startEditName(key, name); }}>
-          <Pencil className="w-3.5 h-3.5 text-muted-foreground hover:text-foreground" />
-        </button>
-        <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-destructive/60 hover:text-destructive hover:bg-destructive/10" onClick={(e) => { e.stopPropagation(); removeSection(type, index); }}>
-          <Trash2 className="w-3 h-3" />
-        </Button>
+        {isEditing && (
+          <>
+            <button type="button" className="p-1 rounded hover:bg-accent transition-colors" title="Rename section" onClick={e => { e.stopPropagation(); startEditName(key, name); }}>
+              <Pencil className="w-3.5 h-3.5 text-muted-foreground hover:text-foreground" />
+            </button>
+            <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-destructive/60 hover:text-destructive hover:bg-destructive/10" onClick={(e) => { e.stopPropagation(); removeSection(type, index); }}>
+              <Trash2 className="w-3 h-3" />
+            </Button>
+          </>
+        )}
       </div>
     );
   };
@@ -1326,7 +1369,7 @@ export default function PlanEditor() {
                         ) : (
                           <span className="text-sm font-semibold">{fs.caption || 'Feasibility Report'}</span>
                         )}
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('feasibility', idx)}><Trash2 className="w-3 h-3" /></Button>
+                        {isEditing && <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('feasibility', idx)}><Trash2 className="w-3 h-3" /></Button>}
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                         <FeasibilityField label="Complexity" field="complexity" value={data.complexity} onChange={onChange} type="select" options={['Mild', 'Moderate', 'Severe']} />
@@ -1571,7 +1614,7 @@ export default function PlanEditor() {
                         ) : (
                           <span className="text-sm font-semibold">{ms.caption || 'Model Analysis'}</span>
                         )}
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('model_analysis', idx)}><Trash2 className="w-3 h-3" /></Button>
+                        {isEditing && <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('model_analysis', idx)}><Trash2 className="w-3 h-3" /></Button>}
                       </div>
                       {isPdf && (
                         <PdfEmbed src={ms.file_url} title={ms.caption || 'Model Analysis'} height={640} />
@@ -1651,7 +1694,7 @@ export default function PlanEditor() {
                             <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />HTML</Badge>
                             <input type="file" accept=".html,.htm" className="hidden" onChange={e => handleCephHtmlUpload(e, idx)} />
                           </label>
-                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('cephalometric', idx)}><Trash2 className="w-3 h-3" /></Button>
+                          {isEditing && <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('cephalometric', idx)}><Trash2 className="w-3 h-3" /></Button>}
                         </div>
                       </div>
 
@@ -1739,7 +1782,7 @@ export default function PlanEditor() {
                     {imageSections.map((img, i) => (
                       <div key={i} className="relative group">
                         {img.file_url && <SignedImage src={img.file_url} alt={img.caption || ''} className="w-full rounded-lg border border-border object-cover aspect-square" />}
-                        <Button variant="destructive" size="icon" className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => removeSection('image', i)}><Trash2 className="w-3 h-3" /></Button>
+                        {isEditing && <Button variant="destructive" size="icon" className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => removeSection('image', i)}><Trash2 className="w-3 h-3" /></Button>}
                         <Input value={img.caption} onChange={e => updateSectionCaption('image', i, e.target.value)} placeholder="Caption" className="text-xs h-7 mt-1" />
                       </div>
                     ))}
@@ -1795,7 +1838,7 @@ export default function PlanEditor() {
                           <Pencil className="w-3 h-3 opacity-40 hover:opacity-100 cursor-pointer" onClick={() => startEditName(`video-${i}`, v.caption || `Video ${i + 1}`)} />
                         </span>
                       )}
-                      <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('video', i)}><Trash2 className="w-3 h-3" /></Button>
+                      {isEditing && <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('video', i)}><Trash2 className="w-3 h-3" /></Button>}
                     </div>
                     {v.file_url && <SignedVideo src={v.file_url} controls className="w-full rounded-lg border border-border" />}
                   </div>
@@ -1852,7 +1895,7 @@ export default function PlanEditor() {
                           <Pencil className="w-3 h-3 opacity-40 hover:opacity-100 cursor-pointer" onClick={() => startEditName(`audio-${i}`, a.caption || `Audio ${i + 1}`)} />
                         </span>
                       )}
-                      <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('audio', i)}><Trash2 className="w-3 h-3" /></Button>
+                      {isEditing && <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('audio', i)}><Trash2 className="w-3 h-3" /></Button>}
                     </div>
                     {a.file_url && <audio src={a.file_url} controls className="w-full" />}
                     {a.data_json?.transcription && (
