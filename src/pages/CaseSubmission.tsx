@@ -48,6 +48,13 @@ import { useDraftAutosave } from '@/hooks/useDraftAutosave';
 import { Check, Cloud, CloudOff, Loader2 as Loader2Icon, Sparkles } from 'lucide-react';
 import { undoToast } from '@/lib/undo-toast';
 
+const normalizePresetForCaseRequest = (preset: any): Preset => ({
+  ...preset,
+  fields: Array.isArray(preset?.fields) ? preset.fields : [],
+  applicable_modules: Array.isArray(preset?.applicable_modules) ? preset.applicable_modules : [],
+  applies_to: preset?.applies_to && typeof preset.applies_to === 'object' && !Array.isArray(preset.applies_to) ? preset.applies_to : {},
+});
+
 export default function CaseSubmission() {
   const { id } = useParams();
   const { user } = useAuth();
@@ -168,7 +175,7 @@ export default function CaseSubmission() {
   // Effect 1: Load presets and settings entities (run ONCE on mount)
   useEffect(() => {
     supabase.from('presets').select('*').order('name').then(({ data }) => {
-      const p = (data || []) as unknown as Preset[];
+      const p = ((data || []) as any[]).map(normalizePresetForCaseRequest);
       presetsRef.current = p;
       setPresets(p);
       setPresetsReady(true);
@@ -251,7 +258,7 @@ export default function CaseSubmission() {
           clinic_name: data.clinic_name || '', doctor_name: data.doctor_name || '', lab_name: data.lab_name || '',
           company_name: savedDynamic.company_name || '',
         });
-        setExistingAttachments((data.attachments as unknown as FileAttachment[]) || []);
+        setExistingAttachments(Array.isArray(data.attachments) ? (data.attachments as unknown as FileAttachment[]) : []);
         setSelectedPatientId(data.patient_id || null);
         lastSyncedRequestType.current = data.request_type || '';
         const currentPresets = presetsRef.current;
@@ -293,7 +300,8 @@ export default function CaseSubmission() {
             return;
           }
           // Legacy fallback — synthesize from request_items + work_order_forms
-          const legacyItems = (((data as any).request_items as any[]) || []);
+          const rawLegacyItems = (data as any).request_items;
+          const legacyItems = Array.isArray(rawLegacyItems) ? rawLegacyItems : [];
           const finalItems: CaseItemDraft[] = (() => {
             if (legacyItems.length > 0) {
               return legacyItems.map((it: any, idx: number) => {
@@ -329,7 +337,7 @@ export default function CaseSubmission() {
             const firstItemId = finalItems[0].id;
             const migrated: ToothParamMap = {};
             Object.entries(legacyUnifiedChart as Record<string, { flags?: string[] }>).forEach(([tooth, entry]) => {
-              const flags = entry?.flags || [];
+              const flags = Array.isArray(entry?.flags) ? entry.flags : [];
               migrated[tooth] = flags.map(f => ({ itemId: firstItemId, paramKey: f }));
             });
             setToothParamMap(migrated);
@@ -389,7 +397,8 @@ export default function CaseSubmission() {
   useEffect(() => {
     const teethByItem = new Map<string, string[]>();
     Object.entries(toothParamMap).forEach(([tooth, tags]) => {
-      tags.forEach(tg => {
+      const tagList = Array.isArray(tags) ? tags : [];
+      tagList.forEach(tg => {
         const arr = teethByItem.get(tg.itemId) || [];
         if (!arr.includes(tooth)) arr.push(tooth);
         teethByItem.set(tg.itemId, arr);
@@ -660,7 +669,8 @@ export default function CaseSubmission() {
           // downstream conversion (1 item → 1 phase → 1 plan) keeps working.
           const itemTeeth = new Map<string, Set<string>>();
           Object.entries(toothParamMap).forEach(([tooth, tags]) => {
-            tags.forEach(t => {
+            const tagList = Array.isArray(tags) ? tags : [];
+            tagList.forEach(t => {
               if (!itemTeeth.has(t.itemId)) itemTeeth.set(t.itemId, new Set());
               itemTeeth.get(t.itemId)!.add(tooth);
             });

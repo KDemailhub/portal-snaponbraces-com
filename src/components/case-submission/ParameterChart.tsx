@@ -114,11 +114,12 @@ const ParameterChart: React.FC<Props> = ({ items, presets, value, onChange, read
   const assignedMap = useMemo(() => {
     const map = new Map<string, { color: string; label?: string; faded?: boolean }>();
     Object.entries(value || {}).forEach(([tooth, tags]) => {
-      const own = tags.find((t) => t.itemId === activeItemId);
+      const tagList = Array.isArray(tags) ? tags : [];
+      const own = tagList.find((t) => t.itemId === activeItemId);
       if (own) {
         map.set(tooth, { color: paramColor(own.itemId, own.paramKey), label: own.paramKey });
-      } else if (showAllServices && tags[0]) {
-        map.set(tooth, { color: paramColor(tags[0].itemId, tags[0].paramKey), label: tags[0].paramKey, faded: true });
+      } else if (showAllServices && tagList[0]) {
+        map.set(tooth, { color: paramColor(tagList[0].itemId, tagList[0].paramKey), label: tagList[0].paramKey, faded: true });
       }
     });
     return map;
@@ -131,7 +132,7 @@ const ParameterChart: React.FC<Props> = ({ items, presets, value, onChange, read
     if (!picked.size || !activeItem || !activeParam) return;
     const next: ToothParamMap = { ...value };
     picked.forEach((tooth) => {
-      const existing = next[tooth] || [];
+      const existing = Array.isArray(next[tooth]) ? next[tooth] : [];
       const has = existing.some((t) => t.itemId === activeItem.id && t.paramKey === activeParam);
       next[tooth] = has ? existing : [...existing, { itemId: activeItem.id, paramKey: activeParam }];
     });
@@ -143,7 +144,8 @@ const ParameterChart: React.FC<Props> = ({ items, presets, value, onChange, read
     if (!picked.size || !activeItem || !activeParam) return;
     const next: ToothParamMap = { ...value };
     picked.forEach((tooth) => {
-      const remaining = (next[tooth] || []).filter(
+      const existing = Array.isArray(next[tooth]) ? next[tooth] : [];
+      const remaining = existing.filter(
         (t) => !(t.itemId === activeItem.id && t.paramKey === activeParam),
       );
       if (remaining.length === 0) delete next[tooth];
@@ -162,7 +164,8 @@ const ParameterChart: React.FC<Props> = ({ items, presets, value, onChange, read
   const counts = useMemo(() => {
     const c = new Map<string, number>();
     Object.values(value || {}).forEach((tags) => {
-      tags.forEach((t) => {
+      const tagList = Array.isArray(tags) ? tags : [];
+      tagList.forEach((t) => {
         const k = `${t.itemId}::${t.paramKey}`;
         c.set(k, (c.get(k) || 0) + 1);
       });
@@ -293,29 +296,33 @@ const ParameterChart: React.FC<Props> = ({ items, presets, value, onChange, read
         <div className="flex flex-wrap gap-1 pt-2 border-t border-border/50">
           {Object.entries(value)
             .sort(([a], [b]) => a.localeCompare(b))
-            .map(([tooth, tags]) => (
-              <Badge
-                key={tooth}
-                variant="outline"
-                className="text-[10px] gap-1"
-                style={{ borderColor: paramColor(tags[0]?.itemId || '', tags[0]?.paramKey || '') }}
-              >
-                <span className="font-mono">{tooth}</span>
-                {tags.map((t, i) => {
-                  const item = items.find((it) => it.id === t.itemId);
-                  return (
-                    <span
-                      key={`${t.itemId}-${t.paramKey}-${i}`}
-                      className="px-1 rounded text-white text-[9px] leading-none py-0.5"
-                      style={{ backgroundColor: paramColor(t.itemId, t.paramKey) }}
-                      title={`${item?.name || 'item'} • ${t.paramKey}`}
-                    >
-                      {t.paramKey}
-                    </span>
-                  );
-                })}
-              </Badge>
-            ))}
+            .map(([tooth, tags]) => {
+              const tagList = Array.isArray(tags) ? tags : [];
+              if (tagList.length === 0) return null;
+              return (
+                <Badge
+                  key={tooth}
+                  variant="outline"
+                  className="text-[10px] gap-1"
+                  style={{ borderColor: paramColor(tagList[0]?.itemId || '', tagList[0]?.paramKey || '') }}
+                >
+                  <span className="font-mono">{tooth}</span>
+                  {tagList.map((t, i) => {
+                    const item = items.find((it) => it.id === t.itemId);
+                    return (
+                      <span
+                        key={`${t.itemId}-${t.paramKey}-${i}`}
+                        className="px-1 rounded text-white text-[9px] leading-none py-0.5"
+                        style={{ backgroundColor: paramColor(t.itemId, t.paramKey) }}
+                        title={`${item?.name || 'item'} • ${t.paramKey}`}
+                      >
+                        {t.paramKey}
+                      </span>
+                    );
+                  })}
+                </Badge>
+              );
+            })}
         </div>
       )}
     </div>
