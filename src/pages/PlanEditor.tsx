@@ -1780,17 +1780,17 @@ export default function PlanEditor() {
         <Collapsible open={openSections.images}>
           <Card>
             <SectionHeader sectionKey="images" icon={<Image className="w-4 h-4 text-chart-4" />} title="Images" count={imageSections.length}>
-              <div className="flex gap-1">
-                <label className="cursor-pointer">
-                  <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />Upload</Badge>
-                  <input type="file" accept="image/*" multiple className="hidden" onChange={handleImageUpload} />
-                </label>
-                {isEditing && (
+              {isEditing && (
+                <div className="flex gap-1">
+                  <label className="cursor-pointer">
+                    <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />Upload</Badge>
+                    <input type="file" accept="image/*" multiple className="hidden" onChange={handleImageUpload} />
+                  </label>
                   <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent" onClick={e => { e.stopPropagation(); setAssetPickerTarget('image'); setAssetPickerOpen(true); }}>
                     <Library className="w-3 h-3 mr-1" />Library
                   </Badge>
-                )}
-              </div>
+                </div>
+              )}
             </SectionHeader>
             <CollapsibleContent>
               <CardContent className="pt-0">
@@ -1800,23 +1800,25 @@ export default function PlanEditor() {
                       <div key={i} className="relative group">
                         {img.file_url && <SignedImage src={img.file_url} alt={img.caption || ''} className="w-full rounded-lg border border-border object-cover aspect-square" />}
                         {isEditing && <Button variant="destructive" size="icon" className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => removeSection('image', i)}><Trash2 className="w-3 h-3" /></Button>}
-                        <Input value={img.caption} onChange={e => updateSectionCaption('image', i, e.target.value)} placeholder="Caption" className="text-xs h-7 mt-1" />
+                        <Input readOnly={!isEditing} value={img.caption} onChange={e => updateSectionCaption('image', i, e.target.value)} placeholder="Caption" className="text-xs h-7 mt-1" />
                       </div>
                     ))}
                   </div>
                 ) : (
                   <div className="flex flex-col items-center gap-2 p-6 rounded-lg border border-dashed border-border">
                     <Image className="w-6 h-6 text-muted-foreground" />
-                    <span className="text-xs text-muted-foreground">Upload images or pick from library</span>
-                    <div className="flex gap-2">
-                      <label className="cursor-pointer">
-                        <Button variant="outline" size="sm" className="text-xs" asChild><span><Upload className="w-3 h-3 mr-1" />Upload</span></Button>
-                        <input type="file" accept="image/*" multiple className="hidden" onChange={handleImageUpload} />
-                      </label>
-                      <Button variant="outline" size="sm" className="text-xs" onClick={() => { setAssetPickerTarget('image'); setAssetPickerOpen(true); }}>
-                        <Library className="w-3 h-3 mr-1" />Library
-                      </Button>
-                    </div>
+                    <span className="text-xs text-muted-foreground">{isEditing ? 'Upload images or pick from library' : 'No images'}</span>
+                    {isEditing && (
+                      <div className="flex gap-2">
+                        <label className="cursor-pointer">
+                          <Button variant="outline" size="sm" className="text-xs" asChild><span><Upload className="w-3 h-3 mr-1" />Upload</span></Button>
+                          <input type="file" accept="image/*" multiple className="hidden" onChange={handleImageUpload} />
+                        </label>
+                        <Button variant="outline" size="sm" className="text-xs" onClick={() => { setAssetPickerTarget('image'); setAssetPickerOpen(true); }}>
+                          <Library className="w-3 h-3 mr-1" />Library
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 )}
               </CardContent>
