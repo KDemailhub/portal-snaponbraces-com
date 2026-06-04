@@ -20,35 +20,15 @@ interface Props {
  */
 export default function HtmlDocFrame({ html, src, downloadName, className, maxHeight = 1200 }: Props) {
   const ref = useRef<HTMLIFrameElement>(null);
-  const [height, setHeight] = useState(420);
-  // Prefer a direct URL embed (raw, untouched HTML) when we have one. Only
-  // fall back to inline srcdoc rendering when no URL is available. This
-  // matches user intent: an uploaded HTML report should display as-is.
-  const [srcMode, setSrcMode] = useState<'inline' | 'src' | 'fallback'>(src ? 'src' : html ? 'inline' : 'fallback');
+  const [height, setHeight] = useState(800);
+  // Prefer a direct URL embed (raw, untouched HTML) when we have one. The
+  // iframe sandbox below is what isolates the document — no pre-flight fetch
+  // probe (those fail on CORS/Range and dropped users into a broken-looking
+  // fallback card even when the HTML was perfectly valid).
+  const initialMode: 'inline' | 'src' | 'fallback' = src ? 'src' : html ? 'inline' : 'fallback';
+  const [srcMode, setSrcMode] = useState<'inline' | 'src' | 'fallback'>(initialMode);
+  useEffect(() => { setSrcMode(src ? 'src' : html ? 'inline' : 'fallback'); }, [src, html]);
 
-  // When only a URL is provided, probe it once: if it's not actually HTML
-  // (e.g. storage returns a JSON error body), drop to the "Open / Download"
-  // fallback instead of rendering a broken iframe.
-  useEffect(() => {
-    if (!src) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch(src, { method: 'GET', headers: { Range: 'bytes=0-511' } });
-        if (!res.ok) { if (!cancelled) setSrcMode(html ? 'inline' : 'fallback'); return; }
-        const ct = (res.headers.get('content-type') || '').toLowerCase();
-        const sample = (await res.text()).slice(0, 256).trimStart().toLowerCase();
-        const looksHtml = ct.includes('html') || sample.startsWith('<!doctype') || sample.startsWith('<html') || sample.startsWith('<svg');
-        if (!cancelled) setSrcMode(looksHtml ? 'src' : (html ? 'inline' : 'fallback'));
-      } catch { if (!cancelled) setSrcMode(html ? 'inline' : 'fallback'); }
-    })();
-    return () => { cancelled = true; };
-  }, [html, src]);
-
-  // Embed the author's HTML verbatim. The sandboxed iframe (no allow-scripts,
-  // no allow-top-navigation) is what isolates the document — running it
-  // through DOMPurify also strips inline <style>, custom layout markup, and
-  // CSS @page rules, which is exactly what users said "parsed weirdly".
   const safeDoc = html || '';
 
   useEffect(() => {
@@ -60,7 +40,7 @@ export default function HtmlDocFrame({ html, src, downloadName, className, maxHe
         if (!doc) return;
         const h = Math.min(maxHeight, Math.max(240, doc.documentElement.scrollHeight + 16));
         setHeight(h);
-      } catch { /* cross-origin guard */ }
+      } catch { /* cross-origin: keep default min-height */ }
     };
     if (srcMode !== 'src' && srcMode !== 'inline') return;
     iframe.addEventListener('load', resize);
@@ -82,13 +62,21 @@ export default function HtmlDocFrame({ html, src, downloadName, className, maxHe
   }
 
   return (
-    <iframe
-      ref={ref}
-      title="Embedded report"
-      {...(srcMode === 'inline' ? { srcDoc: safeDoc } : { src: src! })}
-      sandbox="allow-same-origin"
-      className={className}
-      style={{ width: '100%', height, border: '1px solid hsl(var(--border))', borderRadius: 8, background: '#fff' }}
-    />
+    <div className={className}>
+      <iframe
+        ref={ref}
+        title="Embedded report"
+        {...(srcMode === 'inline' ? { srcDoc: safeDoc } : { src: src! })}
+        sandbox="allow-same-origin"
+        onError={() => { if (src) setSrcMode('fallback'); }}
+        style={{ width: '100%', height, border: '1px solid hsl(var(--border))', borderRadius: 8, background: '#fff' }}
+      />
+      {srcMode === 'src' && src && (
+        <div className="mt-2 flex gap-2 flex-wrap">
+          <Button asChild variant="outline" size="sm"><a href={src} target="_blank" rel="noreferrer"><ExternalLink className="w-3.5 h-3.5 mr-1.5" /> Open in new tab</a></Button>
+          <Button asChild variant="ghost" size="sm"><a href={src} download={downloadName || 'report.html'}><Download className="w-3.5 h-3.5 mr-1.5" /> Download</a></Button>
+        </div>
+      )}
+    </div>
   );
 }

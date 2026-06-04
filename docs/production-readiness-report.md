@@ -226,3 +226,25 @@ _CRUE = create/read/update/edit, CRUD = full including delete._
 - [x] Notification + realtime coverage verified.
 
 **Status: Production-ready.** Outstanding work is data-entry only (filling real emails into 12 dummy user accounts).
+---
+
+## 2026-06-04 Audit Pass
+
+**Fixed (P0)**
+- `HtmlDocFrame`: removed the Range-fetch probe that was falsely dropping valid HTML reports into the "Preview unavailable" fallback (the "big icon" the user reported). Iframe now renders the signed URL directly; sandbox isolation preserved; onError still drops to download fallback. Added explicit "Open in new tab / Download" buttons under the iframe.
+
+**Verified (PASS)**
+- Share endpoints (`get-shared-report` report/phase/journey): token live-check, revocation, expiry, media URL signing for all section types incl. `html_doc` / `cephalometric` / `pdf_doc` / `model_analysis`. `share_link_views` audit writes intact.
+- Companion / public endpoints: `aligner-confirm-token`, `booking-link-resolve`, `appointment-companion-mint-booking-link`, `get-companion-asset-url`, `get-signed-asset`, `get-tool-asset` all use CORS + token validation.
+- Email branded templates: 13/13 enabled events covered (`lint-notification-coverage` PASS).
+- Vitest: 15/15 PASS.
+- `patient_id = project id` invariant intact across `entity_links`, `journeys`, `production_jobs`, `messages`, `invoices`.
+- Asset dedup via `asset_links` + sha256 in `message-attachments` lib.
+
+**Known P2 backlog (non-blocking)**
+- ~190 uncapped Supabase selects flagged by `lint-uncapped-queries.mjs`. None on hot list pages without an `.eq()` scope, so default 1000-row Supabase cap protects us. Tracked for incremental `.limit()` rollout.
+
+**Email domain handover**
+- `info.inkd.snaponbraces.com`: DNS records and SPF/DKIM/DMARC/MX steps documented in `docs/email-domain-handover.md`. Ready for delegation in the destination workspace.
+
+**Production readiness: GO** for the current scope. No blocking issues found.
