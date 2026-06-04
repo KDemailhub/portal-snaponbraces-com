@@ -101,7 +101,7 @@ export async function listPresets(opts: ListPresetsOptions = {}): Promise<Preset
   if (opts.limit) q = q.limit(opts.limit);
   const { data, error } = await q;
   if (error) throw error;
-  return (data ?? []) as unknown as PresetRow[];
+  return ((data ?? []) as any[]).map(normalizePresetRow) as unknown as PresetRow[];
 }
 
 /** Look up one preset by its code (CDT, ICD-10). Returns null if missing. */
@@ -110,7 +110,7 @@ export async function getPresetByCode(code: string, kind?: PresetKind): Promise<
   if (kind) q = q.eq('type', kind);
   const { data, error } = await q.maybeSingle();
   if (error) throw error;
-  return (data as unknown as PresetRow) ?? null;
+  return data ? (normalizePresetRow(data as any) as unknown as PresetRow) : null;
 }
 
 /** Get fee for a procedure code (used by plan/proposal autofill). */
