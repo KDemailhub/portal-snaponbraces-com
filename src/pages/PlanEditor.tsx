@@ -1830,17 +1830,17 @@ export default function PlanEditor() {
         <Collapsible open={openSections.videos}>
           <Card>
             <SectionHeader sectionKey="videos" icon={<Video className="w-4 h-4 text-chart-5" />} title="Videos" count={videoSections.length}>
-              <div className="flex gap-1">
-                <label className="cursor-pointer">
-                  <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />Upload</Badge>
-                  <input type="file" accept="video/*" className="hidden" onChange={handleVideoUpload} />
-                </label>
-                {isEditing && (
+              {isEditing && (
+                <div className="flex gap-1">
+                  <label className="cursor-pointer">
+                    <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />Upload</Badge>
+                    <input type="file" accept="video/*" className="hidden" onChange={handleVideoUpload} />
+                  </label>
                   <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent" onClick={e => { e.stopPropagation(); setAssetPickerTarget('video'); setAssetPickerOpen(true); }}>
                     <Library className="w-3 h-3 mr-1" />Library
                   </Badge>
-                )}
-              </div>
+                </div>
+              )}
             </SectionHeader>
             <CollapsibleContent>
               <CardContent className="pt-0 space-y-3">
@@ -1854,7 +1854,7 @@ export default function PlanEditor() {
                       ) : (
                         <span className="text-sm font-medium flex items-center gap-1">
                           {v.caption || `Video ${i + 1}`}
-                          <Pencil className="w-3 h-3 opacity-40 hover:opacity-100 cursor-pointer" onClick={() => startEditName(`video-${i}`, v.caption || `Video ${i + 1}`)} />
+                          {isEditing && <Pencil className="w-3 h-3 opacity-40 hover:opacity-100 cursor-pointer" onClick={() => startEditName(`video-${i}`, v.caption || `Video ${i + 1}`)} />}
                         </span>
                       )}
                       {isEditing && <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('video', i)}><Trash2 className="w-3 h-3" /></Button>}
@@ -1865,16 +1865,18 @@ export default function PlanEditor() {
                 {videoSections.length === 0 && (
                   <div className="flex flex-col items-center gap-2 p-6 rounded-lg border border-dashed border-border">
                     <Video className="w-6 h-6 text-muted-foreground" />
-                    <span className="text-xs text-muted-foreground">Upload video or pick from library</span>
-                    <div className="flex gap-2">
-                      <label className="cursor-pointer">
-                        <Button variant="outline" size="sm" className="text-xs" asChild><span><Upload className="w-3 h-3 mr-1" />Upload</span></Button>
-                        <input type="file" accept="video/*" className="hidden" onChange={handleVideoUpload} />
-                      </label>
-                      <Button variant="outline" size="sm" className="text-xs" onClick={() => { setAssetPickerTarget('video'); setAssetPickerOpen(true); }}>
-                        <Library className="w-3 h-3 mr-1" />Library
-                      </Button>
-                    </div>
+                    <span className="text-xs text-muted-foreground">{isEditing ? 'Upload video or pick from library' : 'No videos'}</span>
+                    {isEditing && (
+                      <div className="flex gap-2">
+                        <label className="cursor-pointer">
+                          <Button variant="outline" size="sm" className="text-xs" asChild><span><Upload className="w-3 h-3 mr-1" />Upload</span></Button>
+                          <input type="file" accept="video/*" className="hidden" onChange={handleVideoUpload} />
+                        </label>
+                        <Button variant="outline" size="sm" className="text-xs" onClick={() => { setAssetPickerTarget('video'); setAssetPickerOpen(true); }}>
+                          <Library className="w-3 h-3 mr-1" />Library
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 )}
               </CardContent>
