@@ -669,7 +669,8 @@ export default function CaseSubmission() {
           // downstream conversion (1 item → 1 phase → 1 plan) keeps working.
           const itemTeeth = new Map<string, Set<string>>();
           Object.entries(toothParamMap).forEach(([tooth, tags]) => {
-            tags.forEach(t => {
+            const tagList = Array.isArray(tags) ? tags : [];
+            tagList.forEach(t => {
               if (!itemTeeth.has(t.itemId)) itemTeeth.set(t.itemId, new Set());
               itemTeeth.get(t.itemId)!.add(tooth);
             });
