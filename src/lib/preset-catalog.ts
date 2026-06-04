@@ -83,6 +83,19 @@ export interface ListPresetsOptions {
   limit?: number;
 }
 
+/**
+ * Normalize JSONB columns whose shape varies in the DB. Some `presets.fields`
+ * rows are stored as objects (legacy/manual seeds) instead of arrays, which
+ * would crash any consumer calling `.forEach` on them. Coerce to `[]` so the
+ * shape is consistent everywhere downstream.
+ */
+function normalizePresetRow(row: any): any {
+  if (!row) return row;
+  if (!Array.isArray(row.fields)) row.fields = [];
+  if (!Array.isArray(row.applicable_modules)) row.applicable_modules = [];
+  return row;
+}
+
 /** Fetch presets filtered by kind / module / search. */
 export async function listPresets(opts: ListPresetsOptions = {}): Promise<PresetRow[]> {
   let q = supabase.from('presets').select('*');
