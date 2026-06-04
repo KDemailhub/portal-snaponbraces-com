@@ -110,9 +110,12 @@ export default function CaseSubmission() {
   const buildItemFromPreset = (preset: Preset, sortOrder = 0): CaseItemDraft => {
     const spec = getItemSpec(preset);
     const defaultParams: Record<string, any> = {};
-    ((preset as any).fields as any[] | undefined)?.forEach((f: any) => {
-      if (f.default !== undefined) defaultParams[f.label] = f.default;
-    });
+    const rawFields = (preset as any)?.fields;
+    if (Array.isArray(rawFields)) {
+      rawFields.forEach((f: any) => {
+        if (f && f.default !== undefined && f.label) defaultParams[f.label] = f.default;
+      });
+    }
     return {
       id: `it-${itemIdCounter.current++}-${Date.now()}`,
       presetId: preset.id,
