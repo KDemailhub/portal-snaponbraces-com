@@ -414,8 +414,15 @@ export function withExtractions(result: CombinedCSVResult): CombinedCSVResult & 
  * when the CSV did not include a Strip Mesial/Distal block.
  */
 export function countStages(ipr: IPRData): { upper: number; lower: number } {
+  const countPopulatedSteps = (steps: IPRStepData[] | undefined) => {
+    const populated = (steps || []).filter((step) =>
+      Object.values(step.values || {}).some((value) => typeof value === 'number' && value > 0),
+    );
+    return populated.length;
+  };
+
   return {
-    upper: ipr.maxilla.steps.length,
-    lower: ipr.mandible.steps.length,
+    upper: countPopulatedSteps(ipr.maxilla.steps),
+    lower: countPopulatedSteps(ipr.mandible.steps),
   };
 }
