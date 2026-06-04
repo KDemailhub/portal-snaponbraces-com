@@ -107,6 +107,16 @@ export default function PlanEditor() {
   const [planStatus, setPlanStatus] = useState<string>('draft');
   const [confirmUnpublishOpen, setConfirmUnpublishOpen] = useState(false);
 
+  // Keep edit mode in sync with the URL. The Edit button writes `?edit=1`,
+  // Save/Cancel strip it. Without this, navigating between plans or back/
+  // forward leaves `isEditing` stale and the UI looks "glitchy" — the Edit
+  // button is still visible while destructive controls are also active.
+  useEffect(() => {
+    const wantEdit = isNew || searchParams.get('edit') === '1';
+    setIsEditing(wantEdit);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, searchParams]);
+
   // Plan info
   const [planName, setPlanName] = useState('Treatment Plan');
   const [planDate, setPlanDate] = useState(new Date().toISOString().split('T')[0]);
