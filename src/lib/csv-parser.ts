@@ -275,6 +275,28 @@ export interface CombinedCSVResult {
   movement: ToothMovementData;
 }
 
+export function createBlankIPRFromMovement(movement: ToothMovementData): IPRData {
+  const blank: IPRData = {
+    maxilla: { headers: [], steps: [] },
+    mandible: { headers: [], steps: [] },
+  };
+
+  (['maxilla', 'mandible'] as const).forEach((arch) => {
+    const teethForArch = movement[arch]?.teeth || [];
+    if (teethForArch.length === 0) return;
+    const headers: string[] = [];
+    const values: Record<string, number | null> = {};
+    teethForArch.forEach((t) => {
+      headers.push(`${t}m`, `${t}d`);
+      values[`${t}m`] = null;
+      values[`${t}d`] = null;
+    });
+    blank[arch] = { headers, steps: [{ step: 'Total', values }] };
+  });
+
+  return blank;
+}
+
 // Normalize parameter names from combined CSV to match ToothMovementChart expectations
 function normalizeParamName(name: string): string {
   const map: Record<string, string> = {
@@ -386,15 +408,8 @@ export function parseCombinedCSV(content: string): CombinedCSVResult {
   (['maxilla', 'mandible'] as const).forEach((arch) => {
     const teethForArch = movement[arch].teeth;
     if (teethForArch.length > 0 && ipr[arch].steps.length === 0) {
-      const headers: string[] = [];
-      const values: Record<string, number | null> = {};
-      teethForArch.forEach((t) => {
-        headers.push(`${t}m`, `${t}d`);
-        values[`${t}m`] = null;
-        values[`${t}d`] = null;
-      });
-      ipr[arch].headers = headers;
-      ipr[arch].steps.push({ step: 'Total', values });
+      const blank = createBlankIPRFromMovement(movement);
+      ipr[arch] = blank[arch];
     }
   });
 
@@ -414,8 +429,15 @@ export function withExtractions(result: CombinedCSVResult): CombinedCSVResult & 
  * when the CSV did not include a Strip Mesial/Distal block.
  */
 export function countStages(ipr: IPRData): { upper: number; lower: number } {
+  const countPopulatedSteps = (steps: IPRStepData[] | undefined) => {
+    const populated = (steps || []).filter((step) =>
+      Object.values(step.values || {}).some((value) => typeof value === 'number' && value > 0),
+    );
+    return populated.length;
+  };
+
   return {
-    upper: ipr.maxilla.steps.length,
-    lower: ipr.mandible.steps.length,
+    upper: countPopulatedSteps(ipr.maxilla.steps),
+    lower: countPopulatedSteps(ipr.mandible.steps),
   };
 }

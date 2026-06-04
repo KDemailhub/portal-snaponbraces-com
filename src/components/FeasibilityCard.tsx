@@ -24,13 +24,13 @@ interface FeasibilityCardProps {
 }
 
 const ValueCell = ({ value, type }: { value?: string | number; type?: 'status' | 'yesno' | 'number' }) => {
-  if (!value) return <span className="text-muted-foreground">—</span>;
+  if (value === undefined || value === null || value === '') return <span className="text-muted-foreground">—</span>;
   const str = String(value).toUpperCase();
 
   let colorClass = 'text-foreground font-semibold';
   if (type === 'status') {
-    if (str.includes('FEASIBLE') || str.includes('YES')) colorClass = 'text-green-600 dark:text-green-400 font-semibold';
-    else if (str.includes('NO') || str.includes('NOT')) colorClass = 'text-red-500 dark:text-red-400 font-semibold';
+    if (str.includes('NOT') || str.includes('NO')) colorClass = 'text-red-500 dark:text-red-400 font-semibold';
+    else if (str.includes('FEASIBLE') || str.includes('YES')) colorClass = 'text-green-600 dark:text-green-400 font-semibold';
   } else if (type === 'yesno') {
     if (str === 'YES') colorClass = 'text-green-600 dark:text-green-400 font-semibold';
     else if (str === 'NO') colorClass = 'text-red-500 dark:text-red-400 font-semibold';

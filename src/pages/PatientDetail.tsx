@@ -83,6 +83,7 @@ const RequestProductionFromReport = lazy(() => import('@/components/lots/Request
 const ClinicalExecutionDashboard = lazy(() => import('@/components/clinical/ClinicalExecutionDashboard'));
 import { formatDistanceToNow } from 'date-fns';
 import SnaponLogo from '@/components/SnaponLogo';
+import FeasibilityCard from '@/components/FeasibilityCard';
 import { logAction } from '@/lib/audit';
 import IPRQuadrantDiagram from '@/components/clinical/IPRQuadrantDiagram';
 import ToothMovementChart from '@/components/ToothMovementChart';
@@ -93,6 +94,7 @@ import { IPRData, ToothMovementData } from '@/lib/csv-parser';
 import { AssigneeOption, formatAssigneeLabel, loadAssignableProfiles } from '@/lib/assignee-options';
 import { recordRecentView } from '@/hooks/useRecentlyViewed';
 import ProductionStatusStrip from '@/components/ProductionStatusStrip';
+import { ensureBlankIPRSections } from '@/lib/plan-section-normalization';
 import CreateInvoiceFromPlanButton from '@/components/billing/CreateInvoiceFromPlanButton';
 import SendToProductionDialog from '@/components/production/SendToProductionDialog';
 import AppointmentChangeRequestsPanel from '@/components/appointments/AppointmentChangeRequestsPanel';
@@ -451,7 +453,7 @@ export default function PatientDetail() {
     // Unpack the nested plan join
     const planRows = (planJoinData || []) as any[];
     const fetchedPlanData = planRows.map(({ phases: _ph, plan_sections, plan_remarks, ...plan }) => plan);
-    const allSections = planRows.flatMap(p => (p.plan_sections || []) as PlanSection[])
+    const allSections = ensureBlankIPRSections(planRows.flatMap(p => (p.plan_sections || []) as PlanSection[]))
       .sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
     const fetchedRemarkData = planRows.flatMap(p => (p.plan_remarks || []) as any[])
       .sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
@@ -670,47 +672,7 @@ export default function PatientDetail() {
 
   const renderFeasibilityCard = (data: any, caption: string | null) => {
     if (!data) return null;
-    return (
-      <Card className="p-4 space-y-3">
-        <h4 className="text-sm font-semibold">{caption || 'Feasibility Report'}</h4>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          {data.complexity &&
-          <div className="p-2 rounded-lg bg-muted/50 space-y-0.5">
-              <span className="text-muted-foreground block">Complexity</span>
-              <Badge variant="outline" className="text-xs">{data.complexity}</Badge>
-            </div>
-          }
-          {data.extractionType &&
-          <div className="p-2 rounded-lg bg-muted/50 space-y-0.5">
-              <span className="text-muted-foreground block">Extraction</span>
-              <span className="font-semibold">{data.extractionType}</span>
-            </div>
-          }
-        </div>
-        <div className="grid grid-cols-2 gap-3 text-xs">
-          <Card className="p-3 space-y-2">
-            <h5 className="font-semibold text-xs text-muted-foreground uppercase">Upper Arch</h5>
-            <div className="space-y-1">
-              {data.upperArch && <div className="flex justify-between"><span>Feasibility:</span><span className={`font-semibold ${data.upperArch === 'FEASIBLE' ? 'text-green-600' : 'text-destructive'}`}>{data.upperArch}</span></div>}
-              {data.upperAlignersCount && <div className="flex justify-between"><span>Stages:</span><span className="font-semibold">{data.upperAlignersCount}</span></div>}
-              {data.upperOvercorrectionStages && <div className="flex justify-between"><span>O/C Stages:</span><span className="font-semibold">{data.upperOvercorrectionStages}</span></div>}
-              {data.iprUpper && <div className="flex justify-between"><span>IPR:</span><span className="font-semibold">{data.iprUpper}</span></div>}
-              {data.attachmentUpper && <div className="flex justify-between"><span>Attachments:</span><span className="font-semibold">{data.attachmentUpper}</span></div>}
-            </div>
-          </Card>
-          <Card className="p-3 space-y-2">
-            <h5 className="font-semibold text-xs text-muted-foreground uppercase">Lower Arch</h5>
-            <div className="space-y-1">
-              {data.lowerArch && <div className="flex justify-between"><span>Feasibility:</span><span className={`font-semibold ${data.lowerArch === 'FEASIBLE' ? 'text-green-600' : 'text-destructive'}`}>{data.lowerArch}</span></div>}
-              {data.lowerAlignersCount && <div className="flex justify-between"><span>Stages:</span><span className="font-semibold">{data.lowerAlignersCount}</span></div>}
-              {data.lowerOvercorrectionStages && <div className="flex justify-between"><span>O/C Stages:</span><span className="font-semibold">{data.lowerOvercorrectionStages}</span></div>}
-              {data.iprLower && <div className="flex justify-between"><span>IPR:</span><span className="font-semibold">{data.iprLower}</span></div>}
-              {data.attachmentLower && <div className="flex justify-between"><span>Attachments:</span><span className="font-semibold">{data.attachmentLower}</span></div>}
-            </div>
-          </Card>
-        </div>
-        {data.notes && <div className="text-xs text-muted-foreground mt-2"><RichTextView html={data.notes} /></div>}
-      </Card>);
+    return <FeasibilityCard data={data} caption={caption} />;
 
   };
 
@@ -1278,7 +1240,7 @@ export default function PatientDetail() {
                                   {iprSecs.map((sec) => {
                               const iprData = sec.data_json as IPRData;
                               if (!iprData) return null;
-                              return <Card key={sec.id} className="p-4 space-y-3"><h4 className="text-sm font-semibold">{sec.caption || 'IPR'}</h4><IPRQuadrantDiagram iprData={iprData} toothAnnotations={(sec.data_json as any)?.toothAnnotations} /></Card>;
+                              return <Card key={sec.id} className="p-4 space-y-3"><h4 className="text-sm font-semibold">{sec.caption || 'IPR'}</h4><IPRQuadrantDiagram iprData={iprData} extractions={(sec.data_json as any)?.extractions} toothAnnotations={(sec.data_json as any)?.toothAnnotations} /></Card>;
                             })}
                                   {movSecs.map((sec) => <Card key={sec.id} className="p-4 space-y-3"><h4 className="text-sm font-semibold">{sec.caption || 'Tooth Movement'}</h4><ToothMovementChart data={sec.data_json as ToothMovementData} /></Card>)}
                                   {modelSecs.map((sec) =>

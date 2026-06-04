@@ -23,6 +23,7 @@ import RichTextView from '@/components/RichTextView';
 import HtmlDocFrame from '@/components/HtmlDocFrame';
 import PdfEmbed from '@/components/PdfEmbed';
 import TableSectionView from '@/components/TableSectionView';
+import { ensureBlankIPRSections } from '@/lib/plan-section-normalization';
 
 interface PatientInfo { patient_name: string; patient_id_label: string | null; }
 interface PlanData { plan_name: string; plan_date: string | null; notes: string | null; }
@@ -64,7 +65,7 @@ export default function ReportView() {
       if (data.error) { setError(data.error); setLoading(false); return; }
       setPatientInfo(data.patient || null);
       setPlanData(data.plan);
-      setSections(data.sections || []);
+      setSections(ensureBlankIPRSections(data.sections || []));
       setRemarks(data.remarks || []);
       if (data.branding) { setBranding(data.branding); primeBrandingCache(data.branding); }
       else {
@@ -168,7 +169,7 @@ export default function ReportView() {
             {iprSections.map((section, idx) => (
               <Card key={idx} className="print:shadow-none print:border">
                 <CardHeader><CardTitle className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-primary" />{section.caption || `IPR ${iprSections.length > 1 ? `(${idx + 1})` : ''}`}</CardTitle></CardHeader>
-                <CardContent><IPRQuadrantDiagram iprData={section.data_json as IPRData} toothAnnotations={(section.data_json as any)?.toothAnnotations} /></CardContent>
+                <CardContent><IPRQuadrantDiagram iprData={section.data_json as IPRData} extractions={(section.data_json as any)?.extractions} toothAnnotations={(section.data_json as any)?.toothAnnotations} /></CardContent>
               </Card>
             ))}
           </div>

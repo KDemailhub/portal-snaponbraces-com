@@ -25,6 +25,7 @@ import PdfEmbed from '@/components/PdfEmbed';
 import TableSectionView from '@/components/TableSectionView';
 import { sanitizeSvg } from '@/lib/sanitize';
 import { htmlToPlainPreview } from '@/lib/format';
+import { ensureBlankIPRSections } from '@/lib/plan-section-normalization';
 
 interface PatientInfo { patient_name: string; patient_id_label: string | null; }
 interface PhaseInfo { id: string; phase_name: string; phase_order: number; }
@@ -88,7 +89,7 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
       setOpenPhases(new Set((data.phases || []).map((p: any) => p.id)));
       setPlans(data.plans || []);
       setOpenPlans(new Set((data.plans || []).map((p: any) => p.id)));
-      setSections(data.sections || []);
+      setSections(ensureBlankIPRSections(data.sections || []));
       setRemarks(data.remarks || []);
       if (data.branding) { setBranding(data.branding); primeBrandingCache(data.branding); }
       else {
@@ -185,7 +186,7 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
         {activeTab === 'ipr' && planSections.filter(s => s.section_type === 'ipr').map((sec, idx) => (
           <div key={idx} className="space-y-2">
             {sec.caption && <p className="text-sm font-medium">{sec.caption}</p>}
-            <IPRQuadrantDiagram iprData={sec.data_json as IPRData} toothAnnotations={(sec.data_json as any)?.toothAnnotations} />
+            <IPRQuadrantDiagram iprData={sec.data_json as IPRData} extractions={(sec.data_json as any)?.extractions} toothAnnotations={(sec.data_json as any)?.toothAnnotations} />
           </div>
         ))}
 

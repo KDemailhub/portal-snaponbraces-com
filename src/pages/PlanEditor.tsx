@@ -30,7 +30,7 @@ import { closeTab } from '@/hooks/useOpenTabs';
 import { ArrowLeft, Save, Upload, Eye, Trash2, FileText, Image, Pencil, ChevronDown, ChevronRight, Mic, Video, Plus, MousePointerClick, FlaskConical, Scan, Undo2, BookTemplate, Library, Sparkles, Loader2 } from 'lucide-react';
 import { logAction } from '@/lib/audit';
 import SnaponLogo from '@/components/SnaponLogo';
-import { parseIPRCSV, parseToothMovementCSV, parseCombinedCSV, readFileAsText, readFileAsTextUTF8, detectExtractions, countStages, IPRData, ToothMovementData } from '@/lib/csv-parser';
+import { parseIPRCSV, parseToothMovementCSV, parseCombinedCSV, readFileAsText, readFileAsTextUTF8, detectExtractions, countStages, createBlankIPRFromMovement, IPRData, ToothMovementData } from '@/lib/csv-parser';
 import IPRQuadrantDiagram, { getAllContactKeys, ToothAnnotationType, ToothAnnotations } from '@/components/clinical/IPRQuadrantDiagram';
 import ToothMovementChart from '@/components/ToothMovementChart';
 import AudioRecorder from '@/components/AudioRecorder';
@@ -289,6 +289,27 @@ export default function PlanEditor() {
     return { url: urlData.publicUrl, storage_path: storagePath };
   };
 
+  const normalizeFeasibilityForSave = (section: SectionItem): SectionItem => {
+    const data = section.data_json || {};
+    const multiplier = Number(data.stageMultiplier ?? 1) || 1;
+    if (!Number.isFinite(multiplier) || multiplier === 1) return section;
+
+    const upperRaw = data.upperStagesRaw ?? data.upperAlignersCount;
+    const lowerRaw = data.lowerStagesRaw ?? data.lowerAlignersCount;
+    const nextData: any = { ...data, stageMultiplier: multiplier };
+    const upperRawNumber = Number(upperRaw);
+    const lowerRawNumber = Number(lowerRaw);
+    if (Number.isFinite(upperRawNumber)) {
+      nextData.upperStagesRaw = upperRaw;
+      nextData.upperAlignersCount = Math.round(upperRawNumber * multiplier);
+    }
+    if (Number.isFinite(lowerRawNumber)) {
+      nextData.lowerStagesRaw = lowerRaw;
+      nextData.lowerAlignersCount = Math.round(lowerRawNumber * multiplier);
+    }
+    return { ...section, data_json: nextData };
+  };
+
   const loadPlan = async (planId: string) => {
     const { data: plan } = await supabase.from('treatment_plans').select('*').eq('id', planId).single();
     if (!plan) { toast.error('Plan not found'); navigate('/'); return; }
@@ -325,6 +346,30 @@ export default function PlanEditor() {
           case 'table': tbl.push(item); break;
         }
       });
+
+      const hasSavedIPRGrid = ipr.some(section =>
+        (section.data_json?.maxilla?.steps?.length || 0) > 0 || (section.data_json?.mandible?.steps?.length || 0) > 0,
+      );
+      if (!hasSavedIPRGrid) {
+        const movementWithTeeth = mov.find((section) =>
+          (section.data_json?.maxilla?.teeth?.length || 0) > 0 || (section.data_json?.mandible?.teeth?.length || 0) > 0,
+        );
+        if (movementWithTeeth) {
+          const movementData = movementWithTeeth.data_json as ToothMovementData;
+          const blankIpr = createBlankIPRFromMovement(movementData);
+          if (blankIpr.maxilla.steps.length || blankIpr.mandible.steps.length) {
+            const fallbackIpr = {
+              section_type: 'ipr',
+              data_json: { ...blankIpr, extractions: movementData.extractions || detectExtractions(movementData) },
+              file_url: null,
+              caption: 'IPR 1 (combined)',
+              sort_order: 50,
+            };
+            if (ipr.length > 0) ipr[0] = { ...ipr[0], ...fallbackIpr };
+            else ipr.push(fallbackIpr);
+          }
+        }
+      }
 
       setIprSections(ipr); setMovementSections(mov); setImageSections(img);
       setVideoSections(vid); setAudioSections(aud); setFeasibilitySections(feas);
@@ -369,7 +414,7 @@ export default function PlanEditor() {
       }
 
       const allSections: SectionItem[] = [
-        ...feasibilitySections.map((s, i) => ({ ...s, sort_order: i })),
+        ...feasibilitySections.map((s, i) => ({ ...normalizeFeasibilityForSave(s), sort_order: i })),
         ...iprSections.map((s, i) => ({ ...s, sort_order: 50 + i })),
         ...movementSections.map((s, i) => ({ ...s, sort_order: 100 + i })),
         ...imageSections.map((s, i) => ({ ...s, sort_order: 150 + i })),
@@ -557,10 +602,16 @@ export default function PlanEditor() {
       const hasIPR = ['maxilla', 'mandible'].some(arch =>
         ipr[arch as 'maxilla' | 'mandible']?.steps?.some(s => Object.values(s.values).some(v => v && v > 0))
       );
+      const hasIPRGrid = ['maxilla', 'mandible'].some(arch => {
+        const key = arch as 'maxilla' | 'mandible';
+        return ipr[key]?.steps?.length > 0 || movement[key]?.teeth?.length > 0;
+      });
+      const hasUpperIPR = ipr.maxilla.steps.some(s => Object.values(s.values).some(v => v && v > 0));
+      const hasLowerIPR = ipr.mandible.steps.some(s => Object.values(s.values).some(v => v && v > 0));
       const hasMovement = ['maxilla', 'mandible'].some(arch =>
         Object.keys(movement[arch as 'maxilla' | 'mandible'].parameters).length > 0
       );
-      if (hasIPR) {
+      if (hasIPRGrid) {
         setIprSections(prev => [...prev, { section_type: 'ipr', data_json: { ...ipr, extractions }, file_url: null, caption: `IPR ${prev.length + 1} (combined)`, sort_order: prev.length }]);
         setActiveIprIndex(iprSections.length);
         setOpenSections(prev => ({ ...prev, ipr: true }));
@@ -586,7 +637,7 @@ export default function PlanEditor() {
                 upperAlignersCount: stages.upper, lowerAlignersCount: stages.lower,
                 upperOvercorrectionStages: '', lowerOvercorrectionStages: '',
                 upperArch: stages.upper > 0 ? 'FEASIBLE' : '', lowerArch: stages.lower > 0 ? 'FEASIBLE' : '',
-                iprUpper: hasIPR ? 'YES' : '', iprLower: hasIPR ? 'YES' : '',
+                iprUpper: hasUpperIPR ? 'YES' : 'NO', iprLower: hasLowerIPR ? 'YES' : 'NO',
                 attachmentUpper: '', attachmentLower: '',
                 extractions,
                 notes: '',
@@ -608,7 +659,7 @@ export default function PlanEditor() {
         });
         setOpenSections(prev => ({ ...prev, feasibility: true }));
       }
-      toast.success(`Combined CSV parsed! ${hasIPR ? 'IPR' : ''}${hasIPR && hasMovement ? ' + ' : ''}${hasMovement ? 'Movement' : ''} loaded${extractions.maxilla.length + extractions.mandible.length > 0 ? ` · extractions: ${[...extractions.maxilla, ...extractions.mandible].join(', ')}` : ''}.`);
+      toast.success(`Combined CSV parsed! ${hasIPRGrid ? 'IPR grid' : ''}${hasIPRGrid && hasMovement ? ' + ' : ''}${hasMovement ? 'Movement' : ''} loaded${!hasIPR && hasIPRGrid ? ' · no IPR values' : ''}${extractions.maxilla.length + extractions.mandible.length > 0 ? ` · extractions: ${[...extractions.maxilla, ...extractions.mandible].join(', ')}` : ''}.`);
     } catch { toast.error('Failed to parse combined CSV'); }
   };
 
@@ -986,6 +1037,27 @@ export default function PlanEditor() {
     }));
   }, []);
 
+  const updateStageMultiplier = useCallback((index: number, multiplier: number) => {
+    setFeasibilitySections(prev => prev.map((s, i) => {
+      if (i !== index) return s;
+      const data = s.data_json || {};
+      const upperRaw = data.upperStagesRaw ?? data.upperAlignersCount;
+      const lowerRaw = data.lowerStagesRaw ?? data.lowerAlignersCount;
+      const nextData: any = { ...data, stageMultiplier: multiplier };
+      const upperRawNumber = Number(upperRaw);
+      const lowerRawNumber = Number(lowerRaw);
+      if (Number.isFinite(upperRawNumber)) {
+        nextData.upperStagesRaw = upperRaw;
+        nextData.upperAlignersCount = Math.round(upperRawNumber * multiplier);
+      }
+      if (Number.isFinite(lowerRawNumber)) {
+        nextData.lowerStagesRaw = lowerRaw;
+        nextData.lowerAlignersCount = Math.round(lowerRawNumber * multiplier);
+      }
+      return { ...s, data_json: nextData };
+    }));
+  }, []);
+
   const addEmptyFeasibility = () => {
     setFeasibilitySections(prev => [...prev, {
       section_type: 'feasibility',
@@ -1313,9 +1385,7 @@ export default function PlanEditor() {
                             value={data.stageMultiplier ?? 1}
                             onChange={e => {
                               const m = Math.max(0.1, parseFloat(e.target.value) || 1);
-                              updateFeasibilityField(idx, 'stageMultiplier', String(m));
-                              if (data.upperStagesRaw) updateFeasibilityField(idx, 'upperAlignersCount', String(Math.round(Number(data.upperStagesRaw) * m)));
-                              if (data.lowerStagesRaw) updateFeasibilityField(idx, 'lowerAlignersCount', String(Math.round(Number(data.lowerStagesRaw) * m)));
+                              updateStageMultiplier(idx, m);
                             }}
                             className="h-8 text-xs"
                           />
@@ -1399,6 +1469,7 @@ export default function PlanEditor() {
                       editable={iprSelectMode}
                       selectedContacts={selectedIPRContacts}
                       onContactToggle={handleContactToggle}
+                      extractions={(iprSections[activeIprIndex]?.data_json as any)?.extractions}
                       toothAnnotations={(iprSections[activeIprIndex]?.data_json as any)?.toothAnnotations}
                       onToothAnnotate={(arch, tooth, type) => {
                         const updated = [...iprSections];
