@@ -348,9 +348,11 @@ export default function PlanEditor() {
       });
 
       if (ipr.length === 0) {
-        const combinedMovement = mov.find((section) => section.caption?.toLowerCase().includes('combined') && section.data_json?.maxilla && section.data_json?.mandible);
-        if (combinedMovement) {
-          const movementData = combinedMovement.data_json as ToothMovementData;
+        const movementWithTeeth = mov.find((section) =>
+          (section.data_json?.maxilla?.teeth?.length || 0) > 0 || (section.data_json?.mandible?.teeth?.length || 0) > 0,
+        );
+        if (movementWithTeeth) {
+          const movementData = movementWithTeeth.data_json as ToothMovementData;
           const blankIpr = createBlankIPRFromMovement(movementData);
           if (blankIpr.maxilla.steps.length || blankIpr.mandible.steps.length) {
             ipr.push({
