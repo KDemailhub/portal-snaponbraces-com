@@ -557,10 +557,16 @@ export default function PlanEditor() {
       const hasIPR = ['maxilla', 'mandible'].some(arch =>
         ipr[arch as 'maxilla' | 'mandible']?.steps?.some(s => Object.values(s.values).some(v => v && v > 0))
       );
+      const hasIPRGrid = ['maxilla', 'mandible'].some(arch => {
+        const key = arch as 'maxilla' | 'mandible';
+        return ipr[key]?.steps?.length > 0 || movement[key]?.teeth?.length > 0;
+      });
+      const hasUpperIPR = ipr.maxilla.steps.some(s => Object.values(s.values).some(v => v && v > 0));
+      const hasLowerIPR = ipr.mandible.steps.some(s => Object.values(s.values).some(v => v && v > 0));
       const hasMovement = ['maxilla', 'mandible'].some(arch =>
         Object.keys(movement[arch as 'maxilla' | 'mandible'].parameters).length > 0
       );
-      if (hasIPR) {
+      if (hasIPRGrid) {
         setIprSections(prev => [...prev, { section_type: 'ipr', data_json: { ...ipr, extractions }, file_url: null, caption: `IPR ${prev.length + 1} (combined)`, sort_order: prev.length }]);
         setActiveIprIndex(iprSections.length);
         setOpenSections(prev => ({ ...prev, ipr: true }));
@@ -586,7 +592,7 @@ export default function PlanEditor() {
                 upperAlignersCount: stages.upper, lowerAlignersCount: stages.lower,
                 upperOvercorrectionStages: '', lowerOvercorrectionStages: '',
                 upperArch: stages.upper > 0 ? 'FEASIBLE' : '', lowerArch: stages.lower > 0 ? 'FEASIBLE' : '',
-                iprUpper: hasIPR ? 'YES' : '', iprLower: hasIPR ? 'YES' : '',
+                iprUpper: hasUpperIPR ? 'YES' : 'NO', iprLower: hasLowerIPR ? 'YES' : 'NO',
                 attachmentUpper: '', attachmentLower: '',
                 extractions,
                 notes: '',
@@ -608,7 +614,7 @@ export default function PlanEditor() {
         });
         setOpenSections(prev => ({ ...prev, feasibility: true }));
       }
-      toast.success(`Combined CSV parsed! ${hasIPR ? 'IPR' : ''}${hasIPR && hasMovement ? ' + ' : ''}${hasMovement ? 'Movement' : ''} loaded${extractions.maxilla.length + extractions.mandible.length > 0 ? ` · extractions: ${[...extractions.maxilla, ...extractions.mandible].join(', ')}` : ''}.`);
+      toast.success(`Combined CSV parsed! ${hasIPRGrid ? 'IPR grid' : ''}${hasIPRGrid && hasMovement ? ' + ' : ''}${hasMovement ? 'Movement' : ''} loaded${!hasIPR && hasIPRGrid ? ' · no IPR values' : ''}${extractions.maxilla.length + extractions.mandible.length > 0 ? ` · extractions: ${[...extractions.maxilla, ...extractions.mandible].join(', ')}` : ''}.`);
     } catch { toast.error('Failed to parse combined CSV'); }
   };
 
