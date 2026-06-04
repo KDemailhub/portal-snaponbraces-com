@@ -821,19 +821,7 @@ export default function PlanEditor() {
   // Legacy helper retained so the rest of the file (table editors) keeps compiling.
   const _unusedCephParseRef = async () => {
     const _categories = ['skeletal', 'dental', 'softTissue'];
-                inference: cells.length > 3 ? cells[3]?.textContent?.trim() || '' : '',
-              });
-            }
-          });
-          if (items.length > 0 && tIdx < categories.length) {
-            extracted[categories[tIdx]] = items;
-          }
-        });
-        if (Object.keys(extracted).length > 0) {
-          setCephSections(prev => prev.map((s, i) => i === idx ? { ...s, data_json: { ...s.data_json, ...extracted } } : s));
-        }
-      }
-    } catch { toast.error('Failed to parse HTML'); }
+    void _categories;
   };
 
   const removeSection = useCallback((type: string, index: number) => {
