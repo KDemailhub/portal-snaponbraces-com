@@ -660,19 +660,24 @@ export default function PlanEditor() {
   };
 
   const handleVideoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]; if (!file) return;
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
     setVideoSections(prev => [...prev, { section_type: 'video', data_json: null, file_url: URL.createObjectURL(file), caption: `Video ${prev.length + 1}`, sort_order: prev.length, file }]);
     setOpenSections(prev => ({ ...prev, videos: true }));
   };
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files; if (!files) return;
+    const files = e.target.files;
+    const inputEl = e.target;
+    if (!files) { inputEl.value = ''; return; }
     const newImages: SectionItem[] = [];
     for (let i = 0; i < files.length; i++) {
       newImages.push({ section_type: 'image', data_json: null, file_url: URL.createObjectURL(files[i]), caption: `Image ${imageSections.length + newImages.length + 1}`, sort_order: imageSections.length + newImages.length, file: files[i] });
     }
     setImageSections(prev => [...prev, ...newImages]);
     setOpenSections(prev => ({ ...prev, images: true }));
+    inputEl.value = '';
   };
 
   const handleAudioRecorded = (blob: Blob, transcription: string) => {
@@ -691,12 +696,16 @@ export default function PlanEditor() {
   };
 
   const handleAudioFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]; if (!file) return;
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
     setAudioSections(prev => [...prev, { section_type: 'audio', data_json: null, file_url: URL.createObjectURL(file), caption: `Audio ${prev.length + 1}`, sort_order: prev.length, file }]);
   };
 
   const handlePdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]; if (!file) return;
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
     setUploadingPdf(true);
     try {
       const formData = new FormData();
