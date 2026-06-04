@@ -2,3 +2,17 @@ project_id = "fsxwknptnclujqbqtuyy"
 
 [functions.process-email-queue]
 verify_jwt = true
+
+# Public unauthenticated endpoints — gateway must NOT require a JWT.
+# Each function still validates the caller context in code.
+[functions.booking-link-resolve]
+verify_jwt = false
+
+[functions.booking-request-submit]
+verify_jwt = false
+
+[functions.aligner-confirm-token]
+verify_jwt = false
+
+[functions.get-shared-report]
+verify_jwt = false
