@@ -393,7 +393,7 @@ export default function PlanEditor() {
       }
 
       const allSections: SectionItem[] = [
-        ...feasibilitySections.map((s, i) => ({ ...normalizeFeasibilityForSave(s), sort_order: i })),
+       ...feasibilitySections.map((s, i) => ({ ...s, sort_order: i })),
         ...iprSections.map((s, i) => ({ ...s, sort_order: 50 + i })),
         ...movementSections.map((s, i) => ({ ...s, sort_order: 100 + i })),
         ...imageSections.map((s, i) => ({ ...s, sort_order: 150 + i })),
