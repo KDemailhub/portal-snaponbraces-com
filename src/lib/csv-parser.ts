@@ -218,19 +218,29 @@ export function getContactIPR(
     // For left side (21-28, 31-38), mesial is toward midline
     // Contact between adjacent teeth: mesial surface of the more-distal tooth + distal surface of the more-mesial tooth
     
-    const aKey = `${toothA}m`; // mesial of tooth A (the more distal tooth)
-    const bKey = `${toothB}d`; // distal of tooth B (the more mesial tooth)
-    
-    // For the midline contact (11-21, 41-31): it's 11m + 21m or 41m + 31m
+    // Midline pairs (11–21 and 41–31): both sides face each other with their
+    // mesial surfaces — `Xm + Ym`.
+    // Right of midline (teeth 18→11 / 48→41): toothA is the more-distal tooth,
+    // so its mesial faces toothB's distal — `Am + Bd`.
+    // Left of midline (teeth 21→28 / 31→38): traversal flips — toothA is the
+    // more-mesial tooth, so its distal faces toothB's mesial — `Ad + Bm`.
+    // Without this branch all left-arch contacts silently render as 0.
     let valA: number | null = null;
     let valB: number | null = null;
 
-    if ((toothA === '11' && toothB === '21') || (toothA === '41' && toothB === '31')) {
+    const isMidline = (toothA === '11' && toothB === '21') || (toothA === '41' && toothB === '31');
+    const leftOfMidline = (arch === 'maxilla' && toothA.startsWith('2')) ||
+                          (arch === 'mandible' && toothA.startsWith('3'));
+
+    if (isMidline) {
       valA = step.values[`${toothA}m`] ?? null;
       valB = step.values[`${toothB}m`] ?? null;
+    } else if (leftOfMidline) {
+      valA = step.values[`${toothA}d`] ?? null;
+      valB = step.values[`${toothB}m`] ?? null;
     } else {
-      valA = step.values[aKey] ?? null;
-      valB = step.values[bKey] ?? null;
+      valA = step.values[`${toothA}m`] ?? null;
+      valB = step.values[`${toothB}d`] ?? null;
     }
     
     const combined = (valA || 0) + (valB || 0);
