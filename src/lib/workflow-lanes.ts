@@ -25,7 +25,7 @@ export interface WorkflowLane {
   view: { module: PermModule; action: PermAction };
   /** Permission required to drag cards (state mutation). */
   edit: { module: PermModule; action: PermAction };
-  table: 'production_jobs' | 'clinical_findings' | 'invoices' | 'appointments';
+  table: 'production_jobs' | 'clinical_findings' | 'invoices' | 'appointments' | 'shipments';
   statusField: string;
   columns: LaneColumn[];
 }
