@@ -347,7 +347,10 @@ export default function PlanEditor() {
         }
       });
 
-      if (ipr.length === 0) {
+      const hasSavedIPRGrid = ipr.some(section =>
+        (section.data_json?.maxilla?.steps?.length || 0) > 0 || (section.data_json?.mandible?.steps?.length || 0) > 0,
+      );
+      if (!hasSavedIPRGrid) {
         const movementWithTeeth = mov.find((section) =>
           (section.data_json?.maxilla?.teeth?.length || 0) > 0 || (section.data_json?.mandible?.teeth?.length || 0) > 0,
         );
@@ -355,13 +358,15 @@ export default function PlanEditor() {
           const movementData = movementWithTeeth.data_json as ToothMovementData;
           const blankIpr = createBlankIPRFromMovement(movementData);
           if (blankIpr.maxilla.steps.length || blankIpr.mandible.steps.length) {
-            ipr.push({
+            const fallbackIpr = {
               section_type: 'ipr',
               data_json: { ...blankIpr, extractions: movementData.extractions || detectExtractions(movementData) },
               file_url: null,
               caption: 'IPR 1 (combined)',
               sort_order: 50,
-            });
+            };
+            if (ipr.length > 0) ipr[0] = { ...ipr[0], ...fallbackIpr };
+            else ipr.push(fallbackIpr);
           }
         }
       }
