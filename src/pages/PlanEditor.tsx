@@ -289,27 +289,6 @@ export default function PlanEditor() {
     return { url: urlData.publicUrl, storage_path: storagePath };
   };
 
-  const normalizeFeasibilityForSave = (section: SectionItem): SectionItem => {
-    const data = section.data_json || {};
-    const multiplier = Number(data.stageMultiplier ?? 1) || 1;
-    if (!Number.isFinite(multiplier) || multiplier === 1) return section;
-
-    const upperRaw = data.upperStagesRaw ?? data.upperAlignersCount;
-    const lowerRaw = data.lowerStagesRaw ?? data.lowerAlignersCount;
-    const nextData: any = { ...data, stageMultiplier: multiplier };
-    const upperRawNumber = Number(upperRaw);
-    const lowerRawNumber = Number(lowerRaw);
-    if (Number.isFinite(upperRawNumber)) {
-      nextData.upperStagesRaw = upperRaw;
-      nextData.upperAlignersCount = Math.round(upperRawNumber * multiplier);
-    }
-    if (Number.isFinite(lowerRawNumber)) {
-      nextData.lowerStagesRaw = lowerRaw;
-      nextData.lowerAlignersCount = Math.round(lowerRawNumber * multiplier);
-    }
-    return { ...section, data_json: nextData };
-  };
-
   const loadPlan = async (planId: string) => {
     const { data: plan } = await supabase.from('treatment_plans').select('*').eq('id', planId).single();
     if (!plan) { toast.error('Plan not found'); navigate('/'); return; }
