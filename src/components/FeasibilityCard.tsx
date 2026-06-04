@@ -24,7 +24,7 @@ interface FeasibilityCardProps {
 }
 
 const ValueCell = ({ value, type }: { value?: string | number; type?: 'status' | 'yesno' | 'number' }) => {
-  if (!value) return <span className="text-muted-foreground">—</span>;
+  if (value === undefined || value === null || value === '') return <span className="text-muted-foreground">—</span>;
   const str = String(value).toUpperCase();
 
   let colorClass = 'text-foreground font-semibold';
