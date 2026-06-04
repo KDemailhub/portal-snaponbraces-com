@@ -556,7 +556,11 @@ export default function PlanEditor() {
   };
 
   const handleIPRUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]; if (!file) return;
+    const file = e.target.files?.[0];
+    // Always reset so selecting the same file again re-fires onChange (browsers
+    // skip the event when the value is unchanged).
+    e.target.value = '';
+    if (!file) return;
     try {
       let content: string;
       try { content = await readFileAsText(file); if (!content.includes('Maxilla') && !content.includes('maxilla') && !content.includes('Step')) content = await readFileAsTextUTF8(file); } catch { content = await readFileAsTextUTF8(file); }
@@ -569,7 +573,9 @@ export default function PlanEditor() {
   };
 
   const handleMovementUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]; if (!file) return;
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
     try {
       let content: string;
       try { content = await readFileAsText(file); if (!content.includes('Maxilla') && !content.includes('maxilla') && !content.includes('Tooth')) content = await readFileAsTextUTF8(file); } catch { content = await readFileAsTextUTF8(file); }
@@ -582,16 +588,18 @@ export default function PlanEditor() {
   };
 
   const handleCombinedCSVUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]; if (!file) return;
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
     try {
       let content: string;
       try { content = await readFileAsText(file); if (!content.includes('Maxilla') && !content.includes('maxilla')) content = await readFileAsTextUTF8(file); } catch { content = await readFileAsTextUTF8(file); }
       const { ipr, movement } = parseCombinedCSV(content);
-      // Orthodontic correctness — detect extracted teeth and store them on
-      // every section's data_json so every renderer (IPR diagrams, movement
-      // chart, feasibility) respects the gap.
-      const extractions = detectExtractions(movement);
-      movement.extractions = extractions;
+      // Extractions are an explicit user annotation (see IPR diagram tooth
+      // popover). We no longer auto-derive them from blank movement cells —
+      // that misclassified teeth like 47/48/37 (no planned movement) as
+      // missing and struck them out in red.
+      const extractions = { maxilla: [] as string[], mandible: [] as string[] };
       const hasIPR = ['maxilla', 'mandible'].some(arch =>
         ipr[arch as 'maxilla' | 'mandible']?.steps?.some(s => Object.values(s.values).some(v => v && v > 0))
       );
