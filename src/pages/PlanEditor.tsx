@@ -1025,6 +1025,7 @@ export default function PlanEditor() {
 
   // Remove IPR stage
   const removeIPRStage = (stageIndex: number) => {
+    if (!isEditing) { toast.error('Click "Edit" to make changes.'); return; }
     if (!iprSections[activeIprIndex]) return;
     const updated = [...iprSections];
     const section = { ...updated[activeIprIndex] };
