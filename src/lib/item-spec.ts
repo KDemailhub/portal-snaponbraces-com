@@ -60,7 +60,8 @@ const DEFAULT_TABS = ['clinical', 'attachments'];
 
 /** Read a spec off a preset, applying safe defaults so callers never crash. */
 export function getItemSpec(preset: Preset | null | undefined): ItemSpec {
-  const ap = (preset as any)?.applies_to ?? {};
+  const rawAp = (preset as any)?.applies_to;
+  const ap = rawAp && typeof rawAp === 'object' && !Array.isArray(rawAp) ? rawAp : {};
   const subcategory = (preset as any)?.subcategory || ap.subcategory || 'Other services';
   const tabs = Array.isArray(ap.param_tabs) && ap.param_tabs.length > 0 ? ap.param_tabs.map(String) : DEFAULT_TABS;
   const qty = (ap.qty_rule && typeof ap.qty_rule === 'object') ? ap.qty_rule : { kind: 'manual' };
@@ -105,9 +106,11 @@ export function deriveQty(spec: ItemSpec, archScope: string | null, toothCount: 
 
 /** Filter preset.fields by tab name; treats missing `tab` as the first tab. */
 export function getFieldsForTab(preset: Preset | null | undefined, tab: string, allTabs: string[]): any[] {
-  const fields = ((preset as any)?.fields as any[] | undefined) || [];
-  const fallbackTab = allTabs[0];
+  const rawFields = (preset as any)?.fields;
+  const fields = Array.isArray(rawFields) ? rawFields : [];
+  const fallbackTab = Array.isArray(allTabs) ? allTabs[0] : undefined;
   return fields.filter((f) => {
+    if (!f || typeof f !== 'object') return false;
     const t = (f.tab || fallbackTab || 'clinical').toString().toLowerCase();
     return t === tab.toLowerCase();
   });
