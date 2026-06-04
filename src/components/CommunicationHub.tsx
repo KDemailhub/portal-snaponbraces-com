@@ -79,7 +79,8 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
   const REACTION_EMOJIS = ['👍', '✅', '❓', '🔄'];
 
   useEffect(() => {
-    supabase.from('profiles_public').select('user_id, display_name').then(({ data }) => setMentionProfiles(data || []));
+    // Cap at 200 — mention list is for autocomplete only, not a directory.
+    supabase.from('profiles_public').select('user_id, display_name').limit(200).then(({ data }) => setMentionProfiles(data || []));
     fetchMessages();
     const channel = supabase.
     channel(`comms-${caseId}-${relatedType || 'all'}-${relatedId || 'all'}`).

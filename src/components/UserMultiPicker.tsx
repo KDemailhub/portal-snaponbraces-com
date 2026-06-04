@@ -37,10 +37,13 @@ export default function UserMultiPicker({ value, onChange }: Props) {
 
   useEffect(() => {
     (async () => {
+      // Cap full-table scans at 500 — picker is for selection, not directory
+      // listing. Above 500 users this UX is broken regardless and needs a
+      // dedicated server-side search.
       const [{ data: profiles }, { data: roles }, { data: assigns }] = await Promise.all([
-        supabase.from('profiles_public').select('user_id, display_name'),
-        supabase.from('user_roles').select('user_id, role'),
-        supabase.from('user_assignments').select('user_id, assignment_type, assignment_value'),
+        supabase.from('profiles_public').select('user_id, display_name').limit(500),
+        supabase.from('user_roles').select('user_id, role').limit(500),
+        supabase.from('user_assignments').select('user_id, assignment_type, assignment_value').limit(500),
       ]);
       const roleMap = new Map<string, string>();
       (roles || []).forEach((r: any) => { if (!roleMap.has(r.user_id)) roleMap.set(r.user_id, r.role); });

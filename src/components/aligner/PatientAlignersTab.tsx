@@ -58,7 +58,9 @@ export default function PatientAlignersTab({ patientId, patientName, canManage, 
       }).join(' · ');
       const { error } = await supabase.from('patient_companion_records').insert({
         patient_id: patientId,
-        title: `Aligner update — ${new Date().toLocaleDateString()}`,
+        // Pin to DD/MM/YYYY policy (en-GB) — `toLocaleDateString()` without a
+        // locale leaks M/D/YYYY on en-US browsers.
+        title: `Aligner update — ${new Date().toLocaleDateString('en-GB')}`,
         description: summary,
         shared_by: user.id,
       });

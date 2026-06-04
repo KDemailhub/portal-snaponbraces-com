@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
+import { toast } from 'sonner';
 
 interface AuthContextType {
   user: User | null;
@@ -19,10 +20,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
       setSession(session);
       setUser(session?.user ?? null);
       setLoading(false);
+
+      // Pre-registration gate for all sign-ins (covers Google OAuth redirect
+      // callback, which the button-side check in Auth.tsx never reaches). If
+      // the signed-in user has no profile row, force-sign-out. Deferred to a
+      // separate task to avoid deadlocking the Supabase auth callback.
+      if (event === 'SIGNED_IN' && session?.user) {
+        const userId = session.user.id;
+        setTimeout(async () => {
+          try {
+            const { data: profile } = await supabase
+              .from('profiles')
+              .select('user_id')
+              .eq('user_id', userId)
+              .maybeSingle();
+            if (!profile) {
+              await supabase.auth.signOut();
+              toast.error('Account not registered. Please contact your administrator.');
+            }
+          } catch {
+            // Fail-open: if the check itself errors, keep the session. Profile
+            // RLS misconfig should not lock out legitimate users.
+          }
+        }, 0);
+      }
     });
 
     supabase.auth.getSession().then(({ data: { session } }) => {

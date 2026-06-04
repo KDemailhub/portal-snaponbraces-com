@@ -99,6 +99,16 @@ Deno.serve(async (req) => {
         })
         .eq('id', request_id);
       if (error) return json({ error: error.message }, 400);
+      // Notify patient that staff has counter-proposed a new slot.
+      try {
+        await admin.rpc('emit_event', {
+          _event_type: 'appointment.change_counter_proposed',
+          _aggregate_type: 'appointment',
+          _aggregate_id: appt.id,
+          _patient_id: appt.patient_id,
+          _payload: { request_id, counter_start: proposed_start, counter_end: proposed_end },
+        } as any);
+      } catch { /* ignore */ }
       return json({ ok: true });
     }
 

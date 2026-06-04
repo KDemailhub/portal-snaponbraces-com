@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.100.1";
+import { checkRateLimit, rateLimitResponse } from "../_shared/rate-limit.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -232,6 +233,18 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
+
+    // Public unauthenticated endpoint — rate-limit by hashed IP to prevent
+    // share-token enumeration / scraping. Two buckets: per-IP burst limit and
+    // per-token slower limit.
+    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
+      || req.headers.get("cf-connecting-ip") || "unknown";
+    const ipHash = await hashIp(ip);
+    const ipRl = await checkRateLimit(supabase, null, `share:ip:${ipHash}`, 60, 60);
+    if (!ipRl.ok) return rateLimitResponse(ipRl, corsHeaders);
+    const tokenRl = await checkRateLimit(supabase, null, `share:tok:${token.slice(0, 24)}`, 200, 3600);
+    if (!tokenRl.ok) return rateLimitResponse(tokenRl, corsHeaders);
+
     const branding = await loadBranding(supabase);
 
     if (type === "report") {

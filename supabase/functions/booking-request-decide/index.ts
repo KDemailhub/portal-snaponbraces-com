@@ -97,6 +97,25 @@ Deno.serve(async (req) => {
     }).eq('id', request_id);
     if (uerr) return json({ error: uerr.message }, 400);
 
+    // Notify the original requester. Best-effort — never block the decision.
+    try {
+      await admin.rpc('emit_event', {
+        _event_type: decision === 'approved' ? 'booking.approved' : 'booking.rejected',
+        _aggregate_type: 'booking_request',
+        _aggregate_id: request_id,
+        _patient_id: patient_id || link.patient_id || null,
+        _payload: {
+          request_id,
+          appointment_id,
+          decision,
+          decision_note: decision_note || null,
+          requester_email: br.requester_email || null,
+          requester_phone: br.requester_phone || null,
+          requester_name: br.requester_name || null,
+        },
+      } as any);
+    } catch { /* ignore */ }
+
     return json({ ok: true, appointment_id });
   } catch (e) {
     return json({ error: (e as Error).message }, 500);

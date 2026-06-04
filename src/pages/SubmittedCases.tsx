@@ -84,6 +84,20 @@ export default function SubmittedCases() {
       setLoading(false);
     };
     if (!scopeLoading) fetchCases();
+
+    // Realtime: keep the list fresh when other staff accept / reject / convert
+    // cases. Without this, the page stays stale until manual reload — staff
+    // routinely work the same case from different screens.
+    if (scopeLoading) return;
+    const channel = supabase
+      .channel('submitted-cases-list')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'case_requests' },
+        () => { fetchCases(); }
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
   }, [user, isAdmin, scopeLoading, canAccessPatient]);
 
   const filtered = useMemo(() => {
