@@ -1688,9 +1688,11 @@ export default function PlanEditor() {
         <Collapsible open={openSections.ceph}>
           <Card>
             <SectionHeader sectionKey="ceph" icon={<Scan className="w-4 h-4 text-chart-5" />} title="Cephalometric Analysis" count={cephSections.length}>
-              <Button variant="outline" size="sm" className="h-7 text-[10px]" onClick={e => { e.stopPropagation(); addEmptyCephalometric(); }}>
-                <Plus className="w-3 h-3 mr-1" /> Add
-              </Button>
+              {isEditing && (
+                <Button variant="outline" size="sm" className="h-7 text-[10px]" onClick={e => { e.stopPropagation(); addEmptyCephalometric(); }}>
+                  <Plus className="w-3 h-3 mr-1" /> Add
+                </Button>
+              )}
             </SectionHeader>
             <CollapsibleContent>
               <CardContent className="pt-0 space-y-4">
@@ -1701,10 +1703,12 @@ export default function PlanEditor() {
                       <div className="flex items-center justify-between">
                         <span className="text-sm font-semibold">{cs.caption || 'Cephalometric Analysis'}</span>
                         <div className="flex items-center gap-1">
-                          <label className="cursor-pointer">
-                            <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />HTML</Badge>
-                            <input type="file" accept=".html,.htm" className="hidden" onChange={e => handleCephHtmlUpload(e, idx)} />
-                          </label>
+                          {isEditing && (
+                            <label className="cursor-pointer">
+                              <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />HTML</Badge>
+                              <input type="file" accept=".html,.htm" className="hidden" onChange={e => handleCephHtmlUpload(e, idx)} />
+                            </label>
+                          )}
                           {isEditing && <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('cephalometric', idx)}><Trash2 className="w-3 h-3" /></Button>}
                         </div>
                       </div>
