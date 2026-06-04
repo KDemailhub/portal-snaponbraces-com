@@ -131,7 +131,8 @@ export async function convertCaseToProject(
     }));
   } else {
     // Legacy fallback: derive from case_requests.request_items jsonb
-    const legacy = (((caseReq as any).request_items as any[]) || []);
+    const rawLegacy = (caseReq as any).request_items;
+    const legacy = Array.isArray(rawLegacy) ? rawLegacy : [];
     if (legacy.length > 0) {
       workItems = legacy.map((it: any, idx: number) => ({
         rowId: null,
@@ -236,7 +237,8 @@ export async function convertCaseToProject(
 
       // ── Auto-copy tooth tags into IPR / restorative / movement sections of the plan preset ──
       if (planPreset && wi.toothSelection.length > 0) {
-        const planFields = ((planPreset as any).fields as any[] | undefined) || [];
+        const rawPlanFields = (planPreset as any).fields;
+        const planFields = Array.isArray(rawPlanFields) ? rawPlanFields : [];
         const sectionInserts: any[] = [];
         let sortIdx = 0;
         for (const f of planFields) {
@@ -298,7 +300,8 @@ export async function convertCaseToProject(
     };
     const byFlag = new Map<string, string[]>();
     Object.entries(unified).forEach(([tooth, entry]) => {
-      (entry?.flags || []).forEach((f) => {
+      const flags = Array.isArray(entry?.flags) ? entry.flags : [];
+      flags.forEach((f) => {
         const arr = byFlag.get(f) || [];
         arr.push(tooth);
         byFlag.set(f, arr);
