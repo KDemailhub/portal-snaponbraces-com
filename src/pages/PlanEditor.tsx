@@ -974,6 +974,7 @@ export default function PlanEditor() {
 
   // Assign selected contacts to a stage
   const assignSelectedToStage = useCallback(() => {
+    if (!isEditing) { toast.error('Click "Edit" to make changes.'); return; }
     if (!assignStageName.trim() || selectedIPRContacts.size === 0 || !iprSections[activeIprIndex]) return;
 
     const updated = [...iprSections];
@@ -1021,10 +1022,11 @@ export default function PlanEditor() {
     setAssignStageName('');
     setIprSelectMode(false);
     toast.success(`Stage "${assignStageName.trim()}" assigned to ${selectedIPRContacts.size} contact(s)`);
-  }, [assignStageName, selectedIPRContacts, iprSections, activeIprIndex]);
+  }, [assignStageName, selectedIPRContacts, iprSections, activeIprIndex, isEditing]);
 
   // Remove IPR stage
   const removeIPRStage = (stageIndex: number) => {
+    if (!isEditing) { toast.error('Click "Edit" to make changes.'); return; }
     if (!iprSections[activeIprIndex]) return;
     const updated = [...iprSections];
     const section = { ...updated[activeIprIndex] };
@@ -1429,10 +1431,12 @@ export default function PlanEditor() {
         <Collapsible open={openSections.ipr}>
           <Card>
             <SectionHeader sectionKey="ipr" icon={<span className="w-4 h-4 rounded-full bg-chart-1 flex items-center justify-center text-[8px] text-primary-foreground font-bold">I</span>} title="IPR Data" count={iprSections.length}>
-              <label className="cursor-pointer">
-                <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />CSV</Badge>
-                <input type="file" accept=".csv,.txt" className="hidden" onChange={handleIPRUpload} />
-              </label>
+              {isEditing && (
+                <label className="cursor-pointer">
+                  <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />CSV</Badge>
+                  <input type="file" accept=".csv,.txt" className="hidden" onChange={handleIPRUpload} />
+                </label>
+              )}
             </SectionHeader>
             <CollapsibleContent>
               <CardContent className="pt-0 space-y-4">
@@ -1445,12 +1449,13 @@ export default function PlanEditor() {
                   <>
                     <IPRQuadrantDiagram
                       iprData={activeIpr}
-                      editable={iprSelectMode}
+                      editable={isEditing && iprSelectMode}
                       selectedContacts={selectedIPRContacts}
                       onContactToggle={handleContactToggle}
                       extractions={(iprSections[activeIprIndex]?.data_json as any)?.extractions}
                       toothAnnotations={(iprSections[activeIprIndex]?.data_json as any)?.toothAnnotations}
                       onToothAnnotate={(arch, tooth, type) => {
+                        if (!isEditing) { toast.error('Click "Edit" to make changes.'); return; }
                         const updated = [...iprSections];
                         const section = { ...updated[activeIprIndex] };
                         const data: any = JSON.parse(JSON.stringify(section.data_json || {}));
@@ -1468,27 +1473,29 @@ export default function PlanEditor() {
                         <span className="text-xs font-medium text-muted-foreground">
                           Stages: {(activeIpr.maxilla?.steps || activeIpr.mandible?.steps || []).filter(s => s.step.toLowerCase() !== 'total').length}
                         </span>
-                        <Button
-                          size="sm"
-                          variant={iprSelectMode ? 'default' : 'outline'}
-                          className="h-7 text-[10px] gap-1"
-                          onClick={() => {
-                            setIprSelectMode(!iprSelectMode);
-                            if (iprSelectMode) {
-                              setSelectedIPRContacts(new Set());
-                              setAssignStageName('');
-                            }
-                          }}
-                        >
-                          <MousePointerClick className="w-3 h-3" />
-                          {iprSelectMode ? 'Cancel Selection' : 'Select & Assign Stages'}
-                        </Button>
+                        {isEditing && (
+                          <Button
+                            size="sm"
+                            variant={iprSelectMode ? 'default' : 'outline'}
+                            className="h-7 text-[10px] gap-1"
+                            onClick={() => {
+                              setIprSelectMode(!iprSelectMode);
+                              if (iprSelectMode) {
+                                setSelectedIPRContacts(new Set());
+                                setAssignStageName('');
+                              }
+                            }}
+                          >
+                            <MousePointerClick className="w-3 h-3" />
+                            {iprSelectMode ? 'Cancel Selection' : 'Select & Assign Stages'}
+                          </Button>
+                        )}
                       </div>
                       <div className="flex flex-wrap gap-1">
                         {(activeIpr.maxilla?.steps || activeIpr.mandible?.steps || []).map((step, si) => (
                           <Badge key={si} variant={step.step.toLowerCase() === 'total' ? 'secondary' : 'outline'} className="gap-1 pr-1 text-[10px]">
                             {step.step}
-                            {step.step.toLowerCase() !== 'total' && (
+                            {isEditing && step.step.toLowerCase() !== 'total' && (
                               <button onClick={() => removeIPRStage(si)} className="ml-0.5 hover:text-destructive">
                                 <Trash2 className="w-2.5 h-2.5" />
                               </button>
@@ -1542,10 +1549,12 @@ export default function PlanEditor() {
         <Collapsible open={openSections.movement}>
           <Card>
             <SectionHeader sectionKey="movement" icon={<span className="w-4 h-4 rounded-full bg-chart-3 flex items-center justify-center text-[8px] text-primary-foreground font-bold">M</span>} title="Tooth Movement" count={movementSections.length}>
-              <label className="cursor-pointer">
-                <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />CSV</Badge>
-                <input type="file" accept=".csv,.txt" className="hidden" onChange={handleMovementUpload} />
-              </label>
+              {isEditing && (
+                <label className="cursor-pointer">
+                  <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />CSV</Badge>
+                  <input type="file" accept=".csv,.txt" className="hidden" onChange={handleMovementUpload} />
+                </label>
+              )}
             </SectionHeader>
             <CollapsibleContent>
               <CardContent className="pt-0 space-y-4">
@@ -1567,34 +1576,36 @@ export default function PlanEditor() {
         <Collapsible open={openSections.model}>
           <Card>
             <SectionHeader sectionKey="model" icon={<FlaskConical className="w-4 h-4 text-chart-4" />} title="Model Analysis" count={modelSections.length}>
-              <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
-                <label className="cursor-pointer">
-                  <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />PDF</Badge>
-                  <input
-                    type="file"
-                    accept="application/pdf,.pdf"
-                    className="hidden"
-                    onChange={e => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      const blobUrl = URL.createObjectURL(file);
-                      setModelSections(prev => [...prev, {
-                        section_type: 'model_analysis',
-                        data_json: { embedded_pdf: true },
-                        file_url: blobUrl,
-                        file,
-                        caption: file.name.replace(/\.pdf$/i, '') || 'Model Analysis',
-                        sort_order: prev.length,
-                      }]);
-                      setOpenSections(p => ({ ...p, model: true }));
-                      e.target.value = '';
-                    }}
-                  />
-                </label>
-                <Button variant="outline" size="sm" className="h-7 text-[10px]" onClick={() => addEmptyModelAnalysis()}>
-                  <Plus className="w-3 h-3 mr-1" /> Add
-                </Button>
-              </div>
+              {isEditing && (
+                <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
+                  <label className="cursor-pointer">
+                    <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />PDF</Badge>
+                    <input
+                      type="file"
+                      accept="application/pdf,.pdf"
+                      className="hidden"
+                      onChange={e => {
+                        const file = e.target.files?.[0];
+                        if (!file) { e.target.value = ''; return; }
+                        const blobUrl = URL.createObjectURL(file);
+                        setModelSections(prev => [...prev, {
+                          section_type: 'model_analysis',
+                          data_json: { embedded_pdf: true },
+                          file_url: blobUrl,
+                          file,
+                          caption: file.name.replace(/\.pdf$/i, '') || 'Model Analysis',
+                          sort_order: prev.length,
+                        }]);
+                        setOpenSections(p => ({ ...p, model: true }));
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                  <Button variant="outline" size="sm" className="h-7 text-[10px]" onClick={() => addEmptyModelAnalysis()}>
+                    <Plus className="w-3 h-3 mr-1" /> Add
+                  </Button>
+                </div>
+              )}
             </SectionHeader>
             <CollapsibleContent>
               <CardContent className="pt-0 space-y-4">
@@ -1677,9 +1688,11 @@ export default function PlanEditor() {
         <Collapsible open={openSections.ceph}>
           <Card>
             <SectionHeader sectionKey="ceph" icon={<Scan className="w-4 h-4 text-chart-5" />} title="Cephalometric Analysis" count={cephSections.length}>
-              <Button variant="outline" size="sm" className="h-7 text-[10px]" onClick={e => { e.stopPropagation(); addEmptyCephalometric(); }}>
-                <Plus className="w-3 h-3 mr-1" /> Add
-              </Button>
+              {isEditing && (
+                <Button variant="outline" size="sm" className="h-7 text-[10px]" onClick={e => { e.stopPropagation(); addEmptyCephalometric(); }}>
+                  <Plus className="w-3 h-3 mr-1" /> Add
+                </Button>
+              )}
             </SectionHeader>
             <CollapsibleContent>
               <CardContent className="pt-0 space-y-4">
@@ -1690,10 +1703,12 @@ export default function PlanEditor() {
                       <div className="flex items-center justify-between">
                         <span className="text-sm font-semibold">{cs.caption || 'Cephalometric Analysis'}</span>
                         <div className="flex items-center gap-1">
-                          <label className="cursor-pointer">
-                            <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />HTML</Badge>
-                            <input type="file" accept=".html,.htm" className="hidden" onChange={e => handleCephHtmlUpload(e, idx)} />
-                          </label>
+                          {isEditing && (
+                            <label className="cursor-pointer">
+                              <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />HTML</Badge>
+                              <input type="file" accept=".html,.htm" className="hidden" onChange={e => handleCephHtmlUpload(e, idx)} />
+                            </label>
+                          )}
                           {isEditing && <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('cephalometric', idx)}><Trash2 className="w-3 h-3" /></Button>}
                         </div>
                       </div>
@@ -1721,7 +1736,9 @@ export default function PlanEditor() {
                           <div key={category} className="space-y-1">
                             <div className="flex items-center justify-between">
                               <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">{label} Analysis</span>
-                              <Button variant="ghost" size="sm" className="h-5 text-[9px]" onClick={() => addCephRow(idx, category)}><Plus className="w-2.5 h-2.5 mr-0.5" />Row</Button>
+                              {isEditing && (
+                                <Button variant="ghost" size="sm" className="h-5 text-[9px]" onClick={() => addCephRow(idx, category)}><Plus className="w-2.5 h-2.5 mr-0.5" />Row</Button>
+                              )}
                             </div>
                             <div className="overflow-x-auto">
                               <table className="w-full text-xs border-collapse">
@@ -1736,10 +1753,10 @@ export default function PlanEditor() {
                                 <tbody>
                                   {items.map((item: any, ri: number) => (
                                     <tr key={ri} className="border-b border-border/20">
-                                      <td className="py-1 px-2"><Input value={item.parameter || ''} onChange={e => updateCephField(idx, category, ri, 'parameter', e.target.value)} className="h-7 text-xs border-0 p-0 shadow-none" /></td>
-                                      <td className="py-1 px-2"><Input value={item.norm || ''} onChange={e => updateCephField(idx, category, ri, 'norm', e.target.value)} className="h-7 text-xs text-center border-0 p-0 shadow-none" /></td>
-                                      <td className="py-1 px-2"><Input value={item.computed || ''} onChange={e => updateCephField(idx, category, ri, 'computed', e.target.value)} className="h-7 text-xs text-center border-0 p-0 shadow-none" /></td>
-                                      <td className="py-1 px-2"><Input value={item.inference || ''} onChange={e => updateCephField(idx, category, ri, 'inference', e.target.value)} className="h-7 text-xs border-0 p-0 shadow-none" /></td>
+                                      <td className="py-1 px-2"><Input readOnly={!isEditing} value={item.parameter || ''} onChange={e => updateCephField(idx, category, ri, 'parameter', e.target.value)} className="h-7 text-xs border-0 p-0 shadow-none" /></td>
+                                      <td className="py-1 px-2"><Input readOnly={!isEditing} value={item.norm || ''} onChange={e => updateCephField(idx, category, ri, 'norm', e.target.value)} className="h-7 text-xs text-center border-0 p-0 shadow-none" /></td>
+                                      <td className="py-1 px-2"><Input readOnly={!isEditing} value={item.computed || ''} onChange={e => updateCephField(idx, category, ri, 'computed', e.target.value)} className="h-7 text-xs text-center border-0 p-0 shadow-none" /></td>
+                                      <td className="py-1 px-2"><Input readOnly={!isEditing} value={item.inference || ''} onChange={e => updateCephField(idx, category, ri, 'inference', e.target.value)} className="h-7 text-xs border-0 p-0 shadow-none" /></td>
                                     </tr>
                                   ))}
                                 </tbody>
@@ -1763,17 +1780,17 @@ export default function PlanEditor() {
         <Collapsible open={openSections.images}>
           <Card>
             <SectionHeader sectionKey="images" icon={<Image className="w-4 h-4 text-chart-4" />} title="Images" count={imageSections.length}>
-              <div className="flex gap-1">
-                <label className="cursor-pointer">
-                  <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />Upload</Badge>
-                  <input type="file" accept="image/*" multiple className="hidden" onChange={handleImageUpload} />
-                </label>
-                {isEditing && (
+              {isEditing && (
+                <div className="flex gap-1">
+                  <label className="cursor-pointer">
+                    <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />Upload</Badge>
+                    <input type="file" accept="image/*" multiple className="hidden" onChange={handleImageUpload} />
+                  </label>
                   <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent" onClick={e => { e.stopPropagation(); setAssetPickerTarget('image'); setAssetPickerOpen(true); }}>
                     <Library className="w-3 h-3 mr-1" />Library
                   </Badge>
-                )}
-              </div>
+                </div>
+              )}
             </SectionHeader>
             <CollapsibleContent>
               <CardContent className="pt-0">
@@ -1783,23 +1800,25 @@ export default function PlanEditor() {
                       <div key={i} className="relative group">
                         {img.file_url && <SignedImage src={img.file_url} alt={img.caption || ''} className="w-full rounded-lg border border-border object-cover aspect-square" />}
                         {isEditing && <Button variant="destructive" size="icon" className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => removeSection('image', i)}><Trash2 className="w-3 h-3" /></Button>}
-                        <Input value={img.caption} onChange={e => updateSectionCaption('image', i, e.target.value)} placeholder="Caption" className="text-xs h-7 mt-1" />
+                        <Input readOnly={!isEditing} value={img.caption} onChange={e => updateSectionCaption('image', i, e.target.value)} placeholder="Caption" className="text-xs h-7 mt-1" />
                       </div>
                     ))}
                   </div>
                 ) : (
                   <div className="flex flex-col items-center gap-2 p-6 rounded-lg border border-dashed border-border">
                     <Image className="w-6 h-6 text-muted-foreground" />
-                    <span className="text-xs text-muted-foreground">Upload images or pick from library</span>
-                    <div className="flex gap-2">
-                      <label className="cursor-pointer">
-                        <Button variant="outline" size="sm" className="text-xs" asChild><span><Upload className="w-3 h-3 mr-1" />Upload</span></Button>
-                        <input type="file" accept="image/*" multiple className="hidden" onChange={handleImageUpload} />
-                      </label>
-                      <Button variant="outline" size="sm" className="text-xs" onClick={() => { setAssetPickerTarget('image'); setAssetPickerOpen(true); }}>
-                        <Library className="w-3 h-3 mr-1" />Library
-                      </Button>
-                    </div>
+                    <span className="text-xs text-muted-foreground">{isEditing ? 'Upload images or pick from library' : 'No images'}</span>
+                    {isEditing && (
+                      <div className="flex gap-2">
+                        <label className="cursor-pointer">
+                          <Button variant="outline" size="sm" className="text-xs" asChild><span><Upload className="w-3 h-3 mr-1" />Upload</span></Button>
+                          <input type="file" accept="image/*" multiple className="hidden" onChange={handleImageUpload} />
+                        </label>
+                        <Button variant="outline" size="sm" className="text-xs" onClick={() => { setAssetPickerTarget('image'); setAssetPickerOpen(true); }}>
+                          <Library className="w-3 h-3 mr-1" />Library
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 )}
               </CardContent>
@@ -1811,17 +1830,17 @@ export default function PlanEditor() {
         <Collapsible open={openSections.videos}>
           <Card>
             <SectionHeader sectionKey="videos" icon={<Video className="w-4 h-4 text-chart-5" />} title="Videos" count={videoSections.length}>
-              <div className="flex gap-1">
-                <label className="cursor-pointer">
-                  <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />Upload</Badge>
-                  <input type="file" accept="video/*" className="hidden" onChange={handleVideoUpload} />
-                </label>
-                {isEditing && (
+              {isEditing && (
+                <div className="flex gap-1">
+                  <label className="cursor-pointer">
+                    <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />Upload</Badge>
+                    <input type="file" accept="video/*" className="hidden" onChange={handleVideoUpload} />
+                  </label>
                   <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent" onClick={e => { e.stopPropagation(); setAssetPickerTarget('video'); setAssetPickerOpen(true); }}>
                     <Library className="w-3 h-3 mr-1" />Library
                   </Badge>
-                )}
-              </div>
+                </div>
+              )}
             </SectionHeader>
             <CollapsibleContent>
               <CardContent className="pt-0 space-y-3">
@@ -1835,7 +1854,7 @@ export default function PlanEditor() {
                       ) : (
                         <span className="text-sm font-medium flex items-center gap-1">
                           {v.caption || `Video ${i + 1}`}
-                          <Pencil className="w-3 h-3 opacity-40 hover:opacity-100 cursor-pointer" onClick={() => startEditName(`video-${i}`, v.caption || `Video ${i + 1}`)} />
+                          {isEditing && <Pencil className="w-3 h-3 opacity-40 hover:opacity-100 cursor-pointer" onClick={() => startEditName(`video-${i}`, v.caption || `Video ${i + 1}`)} />}
                         </span>
                       )}
                       {isEditing && <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('video', i)}><Trash2 className="w-3 h-3" /></Button>}
@@ -1846,16 +1865,18 @@ export default function PlanEditor() {
                 {videoSections.length === 0 && (
                   <div className="flex flex-col items-center gap-2 p-6 rounded-lg border border-dashed border-border">
                     <Video className="w-6 h-6 text-muted-foreground" />
-                    <span className="text-xs text-muted-foreground">Upload video or pick from library</span>
-                    <div className="flex gap-2">
-                      <label className="cursor-pointer">
-                        <Button variant="outline" size="sm" className="text-xs" asChild><span><Upload className="w-3 h-3 mr-1" />Upload</span></Button>
-                        <input type="file" accept="video/*" className="hidden" onChange={handleVideoUpload} />
-                      </label>
-                      <Button variant="outline" size="sm" className="text-xs" onClick={() => { setAssetPickerTarget('video'); setAssetPickerOpen(true); }}>
-                        <Library className="w-3 h-3 mr-1" />Library
-                      </Button>
-                    </div>
+                    <span className="text-xs text-muted-foreground">{isEditing ? 'Upload video or pick from library' : 'No videos'}</span>
+                    {isEditing && (
+                      <div className="flex gap-2">
+                        <label className="cursor-pointer">
+                          <Button variant="outline" size="sm" className="text-xs" asChild><span><Upload className="w-3 h-3 mr-1" />Upload</span></Button>
+                          <input type="file" accept="video/*" className="hidden" onChange={handleVideoUpload} />
+                        </label>
+                        <Button variant="outline" size="sm" className="text-xs" onClick={() => { setAssetPickerTarget('video'); setAssetPickerOpen(true); }}>
+                          <Library className="w-3 h-3 mr-1" />Library
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 )}
               </CardContent>
@@ -1867,21 +1888,21 @@ export default function PlanEditor() {
         <Collapsible open={openSections.audio}>
           <Card>
             <SectionHeader sectionKey="audio" icon={<Mic className="w-4 h-4 text-chart-2" />} title="Audio Notes" count={audioSections.length}>
-              <div className="flex gap-1">
-                <label className="cursor-pointer">
-                  <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />File</Badge>
-                  <input type="file" accept="audio/*" className="hidden" onChange={handleAudioFileUpload} />
-                </label>
-                {isEditing && (
+              {isEditing && (
+                <div className="flex gap-1">
+                  <label className="cursor-pointer">
+                    <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />File</Badge>
+                    <input type="file" accept="audio/*" className="hidden" onChange={handleAudioFileUpload} />
+                  </label>
                   <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent" onClick={e => { e.stopPropagation(); setAssetPickerTarget('audio'); setAssetPickerOpen(true); }}>
                     <Library className="w-3 h-3 mr-1" />Library
                   </Badge>
-                )}
-              </div>
+                </div>
+              )}
             </SectionHeader>
             <CollapsibleContent>
               <CardContent className="pt-0 space-y-4">
-                <AudioRecorder onRecorded={handleAudioRecorded} />
+                {isEditing && <AudioRecorder onRecorded={handleAudioRecorded} />}
                 {audioSections.map((a, i) => (
                   <div key={i} className="p-3 rounded-lg border border-border/50 space-y-2">
                     <div className="flex items-center justify-between">
@@ -1892,7 +1913,7 @@ export default function PlanEditor() {
                       ) : (
                         <span className="text-sm font-medium flex items-center gap-1">
                           {a.caption || `Audio ${i + 1}`}
-                          <Pencil className="w-3 h-3 opacity-40 hover:opacity-100 cursor-pointer" onClick={() => startEditName(`audio-${i}`, a.caption || `Audio ${i + 1}`)} />
+                          {isEditing && <Pencil className="w-3 h-3 opacity-40 hover:opacity-100 cursor-pointer" onClick={() => startEditName(`audio-${i}`, a.caption || `Audio ${i + 1}`)} />}
                         </span>
                       )}
                       {isEditing && <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('audio', i)}><Trash2 className="w-3 h-3" /></Button>}

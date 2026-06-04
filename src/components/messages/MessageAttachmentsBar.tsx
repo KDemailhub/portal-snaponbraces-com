@@ -62,7 +62,7 @@ export default function MessageAttachmentsBar({ caseId, tags, value, onChange, d
           type="file"
           multiple
           className="hidden"
-          onChange={(e) => onFiles(e.target.files)}
+          onChange={(e) => { onFiles(e.target.files); e.target.value = ''; }}
         />
       </div>
       {value.length > 0 && (

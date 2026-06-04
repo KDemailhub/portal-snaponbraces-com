@@ -706,7 +706,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
                               <Label className="text-xs">Attach photo / scan (optional)</Label>
                               <div className="flex items-center gap-2">
                                 <Input type="file" accept="image/*,.stl,.pdf"
-                                  onChange={(ev) => setActionFile(ev.target.files?.[0] ?? null)} />
+                                  onChange={(ev) => { setActionFile(ev.target.files?.[0] ?? null); ev.target.value = ''; }} />
                                 {actionFile && (
                                   <button type="button" onClick={() => setActionFile(null)}
                                     className="text-muted-foreground hover:text-foreground" aria-label="Remove file">
