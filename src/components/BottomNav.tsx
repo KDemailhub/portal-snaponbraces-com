@@ -149,7 +149,7 @@ function BottomNavMobile() {
             <Button
               variant="outline"
               className="flex flex-col items-center gap-2 h-auto py-4"
-              onClick={() => { setNewSheetOpen(false); navigate('/patient/new'); }}
+              onClick={() => { setNewSheetOpen(false); navigate('/case-submission'); }}
             >
               <LayoutGrid className="h-5 w-5 text-primary" />
               <span className="text-[11px] font-medium">New Project</span>
