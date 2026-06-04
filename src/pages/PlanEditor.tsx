@@ -1549,10 +1549,12 @@ export default function PlanEditor() {
         <Collapsible open={openSections.movement}>
           <Card>
             <SectionHeader sectionKey="movement" icon={<span className="w-4 h-4 rounded-full bg-chart-3 flex items-center justify-center text-[8px] text-primary-foreground font-bold">M</span>} title="Tooth Movement" count={movementSections.length}>
-              <label className="cursor-pointer">
-                <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />CSV</Badge>
-                <input type="file" accept=".csv,.txt" className="hidden" onChange={handleMovementUpload} />
-              </label>
+              {isEditing && (
+                <label className="cursor-pointer">
+                  <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />CSV</Badge>
+                  <input type="file" accept=".csv,.txt" className="hidden" onChange={handleMovementUpload} />
+                </label>
+              )}
             </SectionHeader>
             <CollapsibleContent>
               <CardContent className="pt-0 space-y-4">
