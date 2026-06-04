@@ -22,6 +22,8 @@ import { PlanWithContext } from '@/types';
 import { logAction } from '@/lib/audit';
 import { sendNotification } from '@/lib/notifications';
 import { logStateChange } from '@/lib/state-change';
+import { createInvoice as svcCreateInvoice } from '@/services/billing';
+import { updateCaseStatus as svcUpdateCaseStatus } from '@/services/production';
 import ReasonDialog from '@/components/ReasonDialog';
 import WorkflowKanban from '@/components/WorkflowKanban';
 import { WORKFLOW_LANES, getLane } from '@/lib/workflow-lanes';
@@ -238,7 +240,10 @@ export default function GlobalKanban() {
             const { data: reqPreset } = await supabase.from('presets').select('fee_usd').eq('category', 'request_type').eq('name', caseReqs[0].request_type).single();
             if (reqPreset) fee = reqPreset.fee_usd || 0;
           }
-          await supabase.from('invoices').insert({
+          // Route through the billing service so the duplicate-check, audit
+          // log, and invoice.created domain event all fire. Raw insert here
+          // silently bypassed all three and produced ghost invoices.
+          const res = await svcCreateInvoice({
             patient_id: phaseData.patient_id,
             phase_id: plan.phase_id,
             patient_name: plan.patient_name,
@@ -252,7 +257,8 @@ export default function GlobalKanban() {
             client_details: { name: plan.patient_name, email: '' },
             items: fee > 0 ? [{ description: plan.plan_name, qty: 1, rate: fee, amount: fee }] : [],
           });
-          toast.success('Draft invoice auto-created');
+          if (res.saved) toast.success('Draft invoice auto-created');
+          else if ('conflicts' in res && res.conflicts.length > 0) toast.message('Invoice already exists for this plan');
         }
       } catch { /* silent fail for auto-invoice */ }
     }
@@ -264,9 +270,16 @@ export default function GlobalKanban() {
         const { data: ptData } = await supabase.from('patients').select('user_id, primary_user_id').eq('id', phData.patient_id).single();
         const targetUid = ptData?.primary_user_id || ptData?.user_id;
         if (targetUid && targetUid !== user.id) {
+          // `published` means the plan was shared, not completed — using the
+          // case_completed template here misled patients about lifecycle state.
+          const eventType = newStatus === 'completed'
+            ? 'case_completed'
+            : newStatus === 'published'
+              ? 'case_published'
+              : 'case_on_hold';
           sendNotification({
             userId: targetUid,
-            eventType: newStatus === 'published' ? 'case_completed' : 'case_on_hold',
+            eventType,
             placeholders: { patient_name: plan.patient_name, case_type: plan.plan_name, case_status: newStatus },
             link: `/plan/${plan.id}`,
           });
@@ -278,10 +291,18 @@ export default function GlobalKanban() {
   };
 
   const updateCaseStatus = async (id: string, newStatus: string) => {
-    const { error } = await supabase.from('case_requests').update({ status: newStatus }).eq('id', id);
-    if (!error) {
-      setCaseRequests(prev => prev.map(c => c.id === id ? { ...c, status: newStatus } : c));
+    // Route through the production service so case.status_changed event fires
+    // (drives notifications + audit). Raw insert here previously skipped both.
+    const prev = caseRequests.find((c) => c.id === id);
+    const res = await svcUpdateCaseStatus(id, newStatus, [], {
+      patientId: null,
+      previousStatus: prev?.status ?? null,
+    });
+    if (res.saved) {
+      setCaseRequests((p) => p.map((c) => (c.id === id ? { ...c, status: newStatus } : c)));
       toast.success(`Request ${newStatus.replace('_', ' ')}`);
+    } else {
+      toast.error(res.error || 'Could not update status');
     }
   };
 
