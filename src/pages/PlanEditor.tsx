@@ -1348,7 +1348,7 @@ export default function PlanEditor() {
                         ) : (
                           <span className="text-sm font-semibold">{fs.caption || 'Feasibility Report'}</span>
                         )}
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('feasibility', idx)}><Trash2 className="w-3 h-3" /></Button>
+                        {isEditing && <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('feasibility', idx)}><Trash2 className="w-3 h-3" /></Button>}
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                         <FeasibilityField label="Complexity" field="complexity" value={data.complexity} onChange={onChange} type="select" options={['Mild', 'Moderate', 'Severe']} />
@@ -1593,7 +1593,7 @@ export default function PlanEditor() {
                         ) : (
                           <span className="text-sm font-semibold">{ms.caption || 'Model Analysis'}</span>
                         )}
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('model_analysis', idx)}><Trash2 className="w-3 h-3" /></Button>
+                        {isEditing && <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('model_analysis', idx)}><Trash2 className="w-3 h-3" /></Button>}
                       </div>
                       {isPdf && (
                         <PdfEmbed src={ms.file_url} title={ms.caption || 'Model Analysis'} height={640} />
@@ -1673,7 +1673,7 @@ export default function PlanEditor() {
                             <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />HTML</Badge>
                             <input type="file" accept=".html,.htm" className="hidden" onChange={e => handleCephHtmlUpload(e, idx)} />
                           </label>
-                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('cephalometric', idx)}><Trash2 className="w-3 h-3" /></Button>
+                          {isEditing && <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('cephalometric', idx)}><Trash2 className="w-3 h-3" /></Button>}
                         </div>
                       </div>
 
@@ -1761,7 +1761,7 @@ export default function PlanEditor() {
                     {imageSections.map((img, i) => (
                       <div key={i} className="relative group">
                         {img.file_url && <SignedImage src={img.file_url} alt={img.caption || ''} className="w-full rounded-lg border border-border object-cover aspect-square" />}
-                        <Button variant="destructive" size="icon" className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => removeSection('image', i)}><Trash2 className="w-3 h-3" /></Button>
+                        {isEditing && <Button variant="destructive" size="icon" className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => removeSection('image', i)}><Trash2 className="w-3 h-3" /></Button>}
                         <Input value={img.caption} onChange={e => updateSectionCaption('image', i, e.target.value)} placeholder="Caption" className="text-xs h-7 mt-1" />
                       </div>
                     ))}
@@ -1817,7 +1817,7 @@ export default function PlanEditor() {
                           <Pencil className="w-3 h-3 opacity-40 hover:opacity-100 cursor-pointer" onClick={() => startEditName(`video-${i}`, v.caption || `Video ${i + 1}`)} />
                         </span>
                       )}
-                      <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('video', i)}><Trash2 className="w-3 h-3" /></Button>
+                      {isEditing && <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('video', i)}><Trash2 className="w-3 h-3" /></Button>}
                     </div>
                     {v.file_url && <SignedVideo src={v.file_url} controls className="w-full rounded-lg border border-border" />}
                   </div>
@@ -1874,7 +1874,7 @@ export default function PlanEditor() {
                           <Pencil className="w-3 h-3 opacity-40 hover:opacity-100 cursor-pointer" onClick={() => startEditName(`audio-${i}`, a.caption || `Audio ${i + 1}`)} />
                         </span>
                       )}
-                      <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('audio', i)}><Trash2 className="w-3 h-3" /></Button>
+                      {isEditing && <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('audio', i)}><Trash2 className="w-3 h-3" /></Button>}
                     </div>
                     {a.file_url && <audio src={a.file_url} controls className="w-full" />}
                     {a.data_json?.transcription && (
