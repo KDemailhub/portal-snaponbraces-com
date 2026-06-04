@@ -854,7 +854,9 @@ export default function PlanEditor() {
 
   // Ceph SVG upload via HTML file
   const handleCephHtmlUpload = async (e: React.ChangeEvent<HTMLInputElement>, idx: number) => {
-    const file = e.target.files?.[0]; if (!file) return;
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
     try {
       const content = await readFileAsTextUTF8(file);
       // Embed the uploaded HTML report verbatim — no SVG / table parsing.
