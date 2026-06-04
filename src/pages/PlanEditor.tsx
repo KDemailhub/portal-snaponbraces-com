@@ -992,6 +992,25 @@ export default function PlanEditor() {
     }));
   }, []);
 
+  const updateStageMultiplier = useCallback((index: number, multiplier: number) => {
+    setFeasibilitySections(prev => prev.map((s, i) => {
+      if (i !== index) return s;
+      const data = s.data_json || {};
+      const upperRaw = data.upperStagesRaw ?? data.upperAlignersCount;
+      const lowerRaw = data.lowerStagesRaw ?? data.lowerAlignersCount;
+      const nextData: any = { ...data, stageMultiplier: multiplier };
+      if (upperRaw !== undefined && upperRaw !== null && upperRaw !== '') {
+        nextData.upperStagesRaw = upperRaw;
+        nextData.upperAlignersCount = Math.round(Number(upperRaw) * multiplier);
+      }
+      if (lowerRaw !== undefined && lowerRaw !== null && lowerRaw !== '') {
+        nextData.lowerStagesRaw = lowerRaw;
+        nextData.lowerAlignersCount = Math.round(Number(lowerRaw) * multiplier);
+      }
+      return { ...s, data_json: nextData };
+    }));
+  }, []);
+
   const addEmptyFeasibility = () => {
     setFeasibilitySections(prev => [...prev, {
       section_type: 'feasibility',
@@ -1319,9 +1338,7 @@ export default function PlanEditor() {
                             value={data.stageMultiplier ?? 1}
                             onChange={e => {
                               const m = Math.max(0.1, parseFloat(e.target.value) || 1);
-                              updateFeasibilityField(idx, 'stageMultiplier', String(m));
-                              if (data.upperStagesRaw) updateFeasibilityField(idx, 'upperAlignersCount', String(Math.round(Number(data.upperStagesRaw) * m)));
-                              if (data.lowerStagesRaw) updateFeasibilityField(idx, 'lowerAlignersCount', String(Math.round(Number(data.lowerStagesRaw) * m)));
+                              updateStageMultiplier(idx, m);
                             }}
                             className="h-8 text-xs"
                           />
