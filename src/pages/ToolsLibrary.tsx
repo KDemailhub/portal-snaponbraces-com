@@ -307,7 +307,7 @@ function ToolForm({ tool, onSaved }: { tool: Tool | null; onSaved: () => void })
       )}
       <div>
         <Label>Upload file {tool && '(leave empty to keep current)'}</Label>
-        <Input type="file" onChange={e => setFile(e.target.files?.[0] || null)} accept=".html,.htm,.pdf,.png,.jpg,.jpeg,.svg,.webp,.csv,.txt,.zip" />
+        <Input type="file" onChange={e => { setFile(e.target.files?.[0] || null); e.target.value = ''; }} accept=".html,.htm,.pdf,.png,.jpg,.jpeg,.svg,.webp,.csv,.txt,.zip" />
         <p className="text-xs text-muted-foreground mt-1">Max 20 MB. Apps run inside a sandboxed iframe with no access to your data.</p>
       </div>
 

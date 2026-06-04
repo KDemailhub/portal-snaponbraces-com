@@ -1365,6 +1365,7 @@ export default function CaseSubmission() {
                   <span className="text-xs text-muted-foreground">Drop files or click to upload</span>
                   <input type="file" className="hidden" multiple onChange={e => {
                     if (e.target.files) setFiles(prev => [...prev, ...Array.from(e.target.files!)]);
+                    e.target.value = '';
                   }} />
                 </label>
                 <Button type="button" variant="outline" className="h-24 w-24 flex-col gap-1" onClick={() => setAssetPickerOpen(true)}>

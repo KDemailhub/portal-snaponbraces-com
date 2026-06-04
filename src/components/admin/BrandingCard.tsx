@@ -138,7 +138,7 @@ export default function BrandingCard() {
             )}
             <label className="inline-flex items-center gap-1.5 cursor-pointer">
               <input type="file" accept="image/*" className="hidden"
-                onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); }} />
+                onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) upload(f); }} />
               <Button asChild size="sm" variant="outline" disabled={uploading}>
                 <span>{uploading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Upload className="w-3 h-3" />} <span className="ml-1">Upload</span></span>
               </Button>

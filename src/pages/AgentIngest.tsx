@@ -135,7 +135,7 @@ export default function AgentIngest() {
         <CardContent className="space-y-3">
           <Input placeholder="Title (e.g. Aligner protocol v3)" value={title} onChange={(e) => setTitle(e.target.value)} />
           <Textarea placeholder="Paste notes / manual text here, OR pick a file below" value={rawText} onChange={(e) => setRawText(e.target.value)} rows={6} />
-          <input type="file" accept="application/pdf,image/*,text/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-sm" />
+          <input type="file" accept="application/pdf,image/*,text/*" onChange={(e) => { setFile(e.target.files?.[0] ?? null); e.target.value = ''; }} className="text-sm" />
           <Button onClick={ingest} disabled={busy}>
             {busy ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
             Ingest into brain
