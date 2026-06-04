@@ -864,6 +864,10 @@ export default function PlanEditor() {
   };
 
   const removeSection = useCallback((type: string, index: number) => {
+    if (!isEditing) {
+      toast.error('Click "Edit" to make changes.');
+      return;
+    }
     const setterMap: Record<string, [any[], (u: (p: any[]) => any[]) => void]> = {
       ipr: [iprSections, setIprSections as any],
       movement: [movementSections, setMovementSections as any],
