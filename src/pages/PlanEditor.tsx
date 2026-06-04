@@ -1736,7 +1736,9 @@ export default function PlanEditor() {
                           <div key={category} className="space-y-1">
                             <div className="flex items-center justify-between">
                               <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">{label} Analysis</span>
-                              <Button variant="ghost" size="sm" className="h-5 text-[9px]" onClick={() => addCephRow(idx, category)}><Plus className="w-2.5 h-2.5 mr-0.5" />Row</Button>
+                              {isEditing && (
+                                <Button variant="ghost" size="sm" className="h-5 text-[9px]" onClick={() => addCephRow(idx, category)}><Plus className="w-2.5 h-2.5 mr-0.5" />Row</Button>
+                              )}
                             </div>
                             <div className="overflow-x-auto">
                               <table className="w-full text-xs border-collapse">
@@ -1751,10 +1753,10 @@ export default function PlanEditor() {
                                 <tbody>
                                   {items.map((item: any, ri: number) => (
                                     <tr key={ri} className="border-b border-border/20">
-                                      <td className="py-1 px-2"><Input value={item.parameter || ''} onChange={e => updateCephField(idx, category, ri, 'parameter', e.target.value)} className="h-7 text-xs border-0 p-0 shadow-none" /></td>
-                                      <td className="py-1 px-2"><Input value={item.norm || ''} onChange={e => updateCephField(idx, category, ri, 'norm', e.target.value)} className="h-7 text-xs text-center border-0 p-0 shadow-none" /></td>
-                                      <td className="py-1 px-2"><Input value={item.computed || ''} onChange={e => updateCephField(idx, category, ri, 'computed', e.target.value)} className="h-7 text-xs text-center border-0 p-0 shadow-none" /></td>
-                                      <td className="py-1 px-2"><Input value={item.inference || ''} onChange={e => updateCephField(idx, category, ri, 'inference', e.target.value)} className="h-7 text-xs border-0 p-0 shadow-none" /></td>
+                                      <td className="py-1 px-2"><Input readOnly={!isEditing} value={item.parameter || ''} onChange={e => updateCephField(idx, category, ri, 'parameter', e.target.value)} className="h-7 text-xs border-0 p-0 shadow-none" /></td>
+                                      <td className="py-1 px-2"><Input readOnly={!isEditing} value={item.norm || ''} onChange={e => updateCephField(idx, category, ri, 'norm', e.target.value)} className="h-7 text-xs text-center border-0 p-0 shadow-none" /></td>
+                                      <td className="py-1 px-2"><Input readOnly={!isEditing} value={item.computed || ''} onChange={e => updateCephField(idx, category, ri, 'computed', e.target.value)} className="h-7 text-xs text-center border-0 p-0 shadow-none" /></td>
+                                      <td className="py-1 px-2"><Input readOnly={!isEditing} value={item.inference || ''} onChange={e => updateCephField(idx, category, ri, 'inference', e.target.value)} className="h-7 text-xs border-0 p-0 shadow-none" /></td>
                                     </tr>
                                   ))}
                                 </tbody>
