@@ -1431,10 +1431,12 @@ export default function PlanEditor() {
         <Collapsible open={openSections.ipr}>
           <Card>
             <SectionHeader sectionKey="ipr" icon={<span className="w-4 h-4 rounded-full bg-chart-1 flex items-center justify-center text-[8px] text-primary-foreground font-bold">I</span>} title="IPR Data" count={iprSections.length}>
-              <label className="cursor-pointer">
-                <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />CSV</Badge>
-                <input type="file" accept=".csv,.txt" className="hidden" onChange={handleIPRUpload} />
-              </label>
+              {isEditing && (
+                <label className="cursor-pointer">
+                  <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />CSV</Badge>
+                  <input type="file" accept=".csv,.txt" className="hidden" onChange={handleIPRUpload} />
+                </label>
+              )}
             </SectionHeader>
             <CollapsibleContent>
               <CardContent className="pt-0 space-y-4">
@@ -1447,12 +1449,13 @@ export default function PlanEditor() {
                   <>
                     <IPRQuadrantDiagram
                       iprData={activeIpr}
-                      editable={iprSelectMode}
+                      editable={isEditing && iprSelectMode}
                       selectedContacts={selectedIPRContacts}
                       onContactToggle={handleContactToggle}
                       extractions={(iprSections[activeIprIndex]?.data_json as any)?.extractions}
                       toothAnnotations={(iprSections[activeIprIndex]?.data_json as any)?.toothAnnotations}
                       onToothAnnotate={(arch, tooth, type) => {
+                        if (!isEditing) { toast.error('Click "Edit" to make changes.'); return; }
                         const updated = [...iprSections];
                         const section = { ...updated[activeIprIndex] };
                         const data: any = JSON.parse(JSON.stringify(section.data_json || {}));
@@ -1470,27 +1473,29 @@ export default function PlanEditor() {
                         <span className="text-xs font-medium text-muted-foreground">
                           Stages: {(activeIpr.maxilla?.steps || activeIpr.mandible?.steps || []).filter(s => s.step.toLowerCase() !== 'total').length}
                         </span>
-                        <Button
-                          size="sm"
-                          variant={iprSelectMode ? 'default' : 'outline'}
-                          className="h-7 text-[10px] gap-1"
-                          onClick={() => {
-                            setIprSelectMode(!iprSelectMode);
-                            if (iprSelectMode) {
-                              setSelectedIPRContacts(new Set());
-                              setAssignStageName('');
-                            }
-                          }}
-                        >
-                          <MousePointerClick className="w-3 h-3" />
-                          {iprSelectMode ? 'Cancel Selection' : 'Select & Assign Stages'}
-                        </Button>
+                        {isEditing && (
+                          <Button
+                            size="sm"
+                            variant={iprSelectMode ? 'default' : 'outline'}
+                            className="h-7 text-[10px] gap-1"
+                            onClick={() => {
+                              setIprSelectMode(!iprSelectMode);
+                              if (iprSelectMode) {
+                                setSelectedIPRContacts(new Set());
+                                setAssignStageName('');
+                              }
+                            }}
+                          >
+                            <MousePointerClick className="w-3 h-3" />
+                            {iprSelectMode ? 'Cancel Selection' : 'Select & Assign Stages'}
+                          </Button>
+                        )}
                       </div>
                       <div className="flex flex-wrap gap-1">
                         {(activeIpr.maxilla?.steps || activeIpr.mandible?.steps || []).map((step, si) => (
                           <Badge key={si} variant={step.step.toLowerCase() === 'total' ? 'secondary' : 'outline'} className="gap-1 pr-1 text-[10px]">
                             {step.step}
-                            {step.step.toLowerCase() !== 'total' && (
+                            {isEditing && step.step.toLowerCase() !== 'total' && (
                               <button onClick={() => removeIPRStage(si)} className="ml-0.5 hover:text-destructive">
                                 <Trash2 className="w-2.5 h-2.5" />
                               </button>
