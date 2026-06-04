@@ -127,7 +127,7 @@ const ArchTable: React.FC<{
     const result: { label: string; values: ContactValue[] }[] = [];
     steps.forEach((step, stepIdx) => {
       const vals = contacts.map((c: any) => c.isGap ? { combined: 0, valA: 0, valB: 0 } : getContact(iprData, arch, stepIdx, c.left, c.right, teeth));
-      if (vals.some(v => v.combined > 0)) result.push({ label: step.step, values: vals });
+      result.push({ label: step.step, values: vals });
     });
     if (reverseStages) result.reverse();
     return result;
@@ -299,7 +299,7 @@ const ArchMobile: React.FC<{
         const val = getContact(iprData, arch, stepIdx, c.left, c.right, teeth);
         if (val.combined > 0) activeContacts.push({ pair: `${c.left}|${c.right}`, contactKey: `${arch}:${c.left}-${c.right}`, value: val });
       });
-      if (activeContacts.length > 0) result.push({ label: step.step, contacts: activeContacts });
+      result.push({ label: step.step, contacts: activeContacts });
     });
     return result;
   }, [steps, contacts, iprData, arch, teeth]);
@@ -331,6 +331,9 @@ const ArchMobile: React.FC<{
         <div key={rowIdx} className="rounded-lg border border-border/50 overflow-hidden">
           <div className="bg-muted/30 px-3 py-1.5 text-[11px] font-medium text-muted-foreground">{row.label}</div>
           <div className="divide-y divide-border/30">
+            {row.contacts.length === 0 && (
+              <div className="px-3 py-2 text-[11px] text-muted-foreground/70 italic">No IPR values</div>
+            )}
             {row.contacts.map((c, cIdx) => (
               <div
                 key={cIdx}
