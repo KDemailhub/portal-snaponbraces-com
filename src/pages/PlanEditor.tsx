@@ -1648,8 +1648,8 @@ export default function PlanEditor() {
                         </div>
                       </div>
 
-                      {/* SVG Preview */}
-                      {data.cephSvg && (
+                      {/* SVG Preview (manual mode only — embedded HTML report renders itself) */}
+                      {data.cephSvg && !data.htmlDoc && (
                         <div className="flex justify-center border border-border/30 rounded-lg p-2 bg-card max-h-64 overflow-auto">
                           <div dangerouslySetInnerHTML={{ __html: sanitizeSvg(data.cephSvg) }} className="max-w-full [&_svg]:max-w-full [&_svg]:h-auto" />
                         </div>
@@ -1663,8 +1663,8 @@ export default function PlanEditor() {
                         </div>
                       )}
 
-                      {/* Analysis tables */}
-                      {(['skeletal', 'dental', 'softTissue'] as const).map(category => {
+                      {/* Analysis tables — hidden when an HTML report is embedded */}
+                      {!data.htmlDoc && (['skeletal', 'dental', 'softTissue'] as const).map(category => {
                         const items = data[category] || [];
                         const label = category === 'softTissue' ? 'Soft Tissue' : category.charAt(0).toUpperCase() + category.slice(1);
                         return (
