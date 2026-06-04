@@ -54,12 +54,10 @@ export const WORKFLOW_LANES: WorkflowLane[] = [
     table: 'production_jobs',
     statusField: 'current_stage',
     columns: [
-      { id: 'awaiting_brief', title: 'Awaiting Brief', color: 'bg-muted-foreground' },
-      { id: 'in_design', title: 'In Design', color: 'bg-blue-500' },
-      { id: 'internal_review', title: 'Internal Review', color: 'bg-yellow-500' },
-      { id: 'client_review', title: 'Client Review', color: 'bg-orange-500' },
-      { id: 'design_approved', title: 'Approved', color: 'bg-green-500' },
-      { id: 'production_ready', title: 'Production Ready', color: 'bg-purple-500' },
+      // Aligned with production_jobs.current_stage values used by ProductionDashboard.
+      { id: 'scan_received', title: 'Scan Received', color: 'bg-muted-foreground' },
+      { id: 'design', title: 'In Design', color: 'bg-blue-500' },
+      { id: 'design_approval', title: 'Design Approval', color: 'bg-orange-500' },
     ],
   },
   {
@@ -70,12 +68,14 @@ export const WORKFLOW_LANES: WorkflowLane[] = [
     table: 'production_jobs',
     statusField: 'current_stage',
     columns: [
-      { id: 'queued', title: 'Queued', color: 'bg-muted-foreground' },
-      { id: 'in_progress', title: 'In Progress', color: 'bg-blue-500' },
+      // Aligned with production_jobs.current_stage values used by ProductionDashboard.
+      { id: 'printing', title: 'Printing', color: 'bg-muted-foreground' },
+      { id: 'thermoforming', title: 'Thermoforming', color: 'bg-blue-500' },
+      { id: 'trimming', title: 'Trimming', color: 'bg-indigo-500' },
       { id: 'qc', title: 'QC', color: 'bg-yellow-500' },
-      { id: 'ready_dispatch', title: 'Ready Dispatch', color: 'bg-orange-500' },
-      { id: 'dispatched', title: 'Dispatched', color: 'bg-primary' },
-      { id: 'delivered', title: 'Delivered', color: 'bg-green-500' },
+      { id: 'packing', title: 'Packing', color: 'bg-orange-500' },
+      { id: 'ready_dispatch', title: 'Ready for Dispatch', color: 'bg-primary' },
+      { id: 'dispatched', title: 'Dispatched', color: 'bg-green-500' },
     ],
   },
   {
@@ -83,10 +83,12 @@ export const WORKFLOW_LANES: WorkflowLane[] = [
     label: 'Dispatch',
     view: { module: 'dispatch', action: 'view' },
     edit: { module: 'dispatch', action: 'edit' },
-    table: 'production_jobs',
-    statusField: 'current_stage',
+    // Dispatch operates on the shipments table, NOT production_jobs.current_stage.
+    // Without this the dispatch Kanban silently corrupts production stage values.
+    table: 'shipments',
+    statusField: 'status',
     columns: [
-      { id: 'ready', title: 'Ready', color: 'bg-muted-foreground' },
+      { id: 'pending', title: 'Pending', color: 'bg-muted-foreground' },
       { id: 'packed', title: 'Packed', color: 'bg-blue-500' },
       { id: 'shipped', title: 'Shipped', color: 'bg-primary' },
       { id: 'delivered', title: 'Delivered', color: 'bg-green-500' },
