@@ -289,27 +289,6 @@ export default function PlanEditor() {
     return { url: urlData.publicUrl, storage_path: storagePath };
   };
 
-  const normalizeFeasibilityForSave = (section: SectionItem): SectionItem => {
-    const data = section.data_json || {};
-    const multiplier = Number(data.stageMultiplier ?? 1) || 1;
-    if (!Number.isFinite(multiplier) || multiplier === 1) return section;
-
-    const upperRaw = data.upperStagesRaw ?? data.upperAlignersCount;
-    const lowerRaw = data.lowerStagesRaw ?? data.lowerAlignersCount;
-    const nextData: any = { ...data, stageMultiplier: multiplier };
-    const upperRawNumber = Number(upperRaw);
-    const lowerRawNumber = Number(lowerRaw);
-    if (Number.isFinite(upperRawNumber)) {
-      nextData.upperStagesRaw = upperRaw;
-      nextData.upperAlignersCount = Math.round(upperRawNumber * multiplier);
-    }
-    if (Number.isFinite(lowerRawNumber)) {
-      nextData.lowerStagesRaw = lowerRaw;
-      nextData.lowerAlignersCount = Math.round(lowerRawNumber * multiplier);
-    }
-    return { ...section, data_json: nextData };
-  };
-
   const loadPlan = async (planId: string) => {
     const { data: plan } = await supabase.from('treatment_plans').select('*').eq('id', planId).single();
     if (!plan) { toast.error('Plan not found'); navigate('/'); return; }
@@ -414,7 +393,7 @@ export default function PlanEditor() {
       }
 
       const allSections: SectionItem[] = [
-        ...feasibilitySections.map((s, i) => ({ ...normalizeFeasibilityForSave(s), sort_order: i })),
+       ...feasibilitySections.map((s, i) => ({ ...s, sort_order: i })),
         ...iprSections.map((s, i) => ({ ...s, sort_order: 50 + i })),
         ...movementSections.map((s, i) => ({ ...s, sort_order: 100 + i })),
         ...imageSections.map((s, i) => ({ ...s, sort_order: 150 + i })),
@@ -622,8 +601,7 @@ export default function PlanEditor() {
         setOpenSections(prev => ({ ...prev, movement: true }));
       }
       // Auto-populate / update the active feasibility section with stage counts
-      // detected from the IPR step rows. Stored as upperStagesRaw / lowerStagesRaw
-      // so the admin can apply a multiplier without losing the source value.
+      // detected from the IPR step rows.
       const stages = countStages(ipr);
       if (stages.upper > 0 || stages.lower > 0) {
         setFeasibilitySections(prev => {
@@ -632,8 +610,6 @@ export default function PlanEditor() {
               section_type: 'feasibility',
               data_json: {
                 complexity: '', extractionType: extractions.maxilla.length || extractions.mandible.length ? 'EXTRACTION' : '',
-                upperStagesRaw: stages.upper, lowerStagesRaw: stages.lower,
-                stageMultiplier: 1,
                 upperAlignersCount: stages.upper, lowerAlignersCount: stages.lower,
                 upperOvercorrectionStages: '', lowerOvercorrectionStages: '',
                 upperArch: stages.upper > 0 ? 'FEASIBLE' : '', lowerArch: stages.lower > 0 ? 'FEASIBLE' : '',
@@ -649,10 +625,8 @@ export default function PlanEditor() {
             ...s,
             data_json: {
               ...s.data_json,
-              upperStagesRaw: stages.upper, lowerStagesRaw: stages.lower,
-              stageMultiplier: s.data_json?.stageMultiplier ?? 1,
-              upperAlignersCount: Math.round(stages.upper * (s.data_json?.stageMultiplier ?? 1)),
-              lowerAlignersCount: Math.round(stages.lower * (s.data_json?.stageMultiplier ?? 1)),
+              upperAlignersCount: stages.upper,
+              lowerAlignersCount: stages.lower,
               extractions,
             },
           } : s);
@@ -1037,27 +1011,6 @@ export default function PlanEditor() {
     }));
   }, []);
 
-  const updateStageMultiplier = useCallback((index: number, multiplier: number) => {
-    setFeasibilitySections(prev => prev.map((s, i) => {
-      if (i !== index) return s;
-      const data = s.data_json || {};
-      const upperRaw = data.upperStagesRaw ?? data.upperAlignersCount;
-      const lowerRaw = data.lowerStagesRaw ?? data.lowerAlignersCount;
-      const nextData: any = { ...data, stageMultiplier: multiplier };
-      const upperRawNumber = Number(upperRaw);
-      const lowerRawNumber = Number(lowerRaw);
-      if (Number.isFinite(upperRawNumber)) {
-        nextData.upperStagesRaw = upperRaw;
-        nextData.upperAlignersCount = Math.round(upperRawNumber * multiplier);
-      }
-      if (Number.isFinite(lowerRawNumber)) {
-        nextData.lowerStagesRaw = lowerRaw;
-        nextData.lowerAlignersCount = Math.round(lowerRawNumber * multiplier);
-      }
-      return { ...s, data_json: nextData };
-    }));
-  }, []);
-
   const addEmptyFeasibility = () => {
     setFeasibilitySections(prev => [...prev, {
       section_type: 'feasibility',
@@ -1378,23 +1331,6 @@ export default function PlanEditor() {
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                         <FeasibilityField label="Complexity" field="complexity" value={data.complexity} onChange={onChange} type="select" options={['Mild', 'Moderate', 'Severe']} />
                         <FeasibilityField label="Extraction" field="extractionType" value={data.extractionType} onChange={onChange} type="select" options={['EXTRACTION', 'NON-EXTRACTION']} />
-                        <div className="space-y-1">
-                          <Label className="text-[10px] text-muted-foreground">Stage Multiplier <span className="text-[9px] opacity-60">(admin-only, hidden in report)</span></Label>
-                          <Input
-                            type="number" step="0.1" min="0.1" max="5"
-                            value={data.stageMultiplier ?? 1}
-                            onChange={e => {
-                              const m = Math.max(0.1, parseFloat(e.target.value) || 1);
-                              updateStageMultiplier(idx, m);
-                            }}
-                            className="h-8 text-xs"
-                          />
-                          {(data.upperStagesRaw || data.lowerStagesRaw) && (
-                            <p className="text-[10px] text-muted-foreground">
-                              CSV stages — U:{data.upperStagesRaw || 0} L:{data.lowerStagesRaw || 0}
-                            </p>
-                          )}
-                        </div>
                       </div>
                       <div className="p-3 rounded-md bg-muted/30 space-y-2">
                         <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Upper Arch</span>
