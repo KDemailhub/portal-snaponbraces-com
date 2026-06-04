@@ -1888,21 +1888,21 @@ export default function PlanEditor() {
         <Collapsible open={openSections.audio}>
           <Card>
             <SectionHeader sectionKey="audio" icon={<Mic className="w-4 h-4 text-chart-2" />} title="Audio Notes" count={audioSections.length}>
-              <div className="flex gap-1">
-                <label className="cursor-pointer">
-                  <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />File</Badge>
-                  <input type="file" accept="audio/*" className="hidden" onChange={handleAudioFileUpload} />
-                </label>
-                {isEditing && (
+              {isEditing && (
+                <div className="flex gap-1">
+                  <label className="cursor-pointer">
+                    <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />File</Badge>
+                    <input type="file" accept="audio/*" className="hidden" onChange={handleAudioFileUpload} />
+                  </label>
                   <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent" onClick={e => { e.stopPropagation(); setAssetPickerTarget('audio'); setAssetPickerOpen(true); }}>
                     <Library className="w-3 h-3 mr-1" />Library
                   </Badge>
-                )}
-              </div>
+                </div>
+              )}
             </SectionHeader>
             <CollapsibleContent>
               <CardContent className="pt-0 space-y-4">
-                <AudioRecorder onRecorded={handleAudioRecorded} />
+                {isEditing && <AudioRecorder onRecorded={handleAudioRecorded} />}
                 {audioSections.map((a, i) => (
                   <div key={i} className="p-3 rounded-lg border border-border/50 space-y-2">
                     <div className="flex items-center justify-between">
@@ -1913,7 +1913,7 @@ export default function PlanEditor() {
                       ) : (
                         <span className="text-sm font-medium flex items-center gap-1">
                           {a.caption || `Audio ${i + 1}`}
-                          <Pencil className="w-3 h-3 opacity-40 hover:opacity-100 cursor-pointer" onClick={() => startEditName(`audio-${i}`, a.caption || `Audio ${i + 1}`)} />
+                          {isEditing && <Pencil className="w-3 h-3 opacity-40 hover:opacity-100 cursor-pointer" onClick={() => startEditName(`audio-${i}`, a.caption || `Audio ${i + 1}`)} />}
                         </span>
                       )}
                       {isEditing && <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('audio', i)}><Trash2 className="w-3 h-3" /></Button>}
