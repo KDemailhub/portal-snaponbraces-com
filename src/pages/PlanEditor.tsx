@@ -899,7 +899,7 @@ export default function PlanEditor() {
         return next;
       }),
     });
-  }, [iprSections, movementSections, imageSections, videoSections, audioSections, feasibilitySections, modelSections, cephSections, toothChartSections, tableSections]);
+  }, [isEditing, iprSections, movementSections, imageSections, videoSections, audioSections, feasibilitySections, modelSections, cephSections, toothChartSections, tableSections]);
 
   const updateSectionCaption = (type: string, index: number, caption: string) => {
     const updater = (prev: SectionItem[]) => prev.map((s, i) => i === index ? { ...s, caption } : s);
