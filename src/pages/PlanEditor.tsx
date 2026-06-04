@@ -1576,34 +1576,36 @@ export default function PlanEditor() {
         <Collapsible open={openSections.model}>
           <Card>
             <SectionHeader sectionKey="model" icon={<FlaskConical className="w-4 h-4 text-chart-4" />} title="Model Analysis" count={modelSections.length}>
-              <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
-                <label className="cursor-pointer">
-                  <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />PDF</Badge>
-                  <input
-                    type="file"
-                    accept="application/pdf,.pdf"
-                    className="hidden"
-                    onChange={e => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      const blobUrl = URL.createObjectURL(file);
-                      setModelSections(prev => [...prev, {
-                        section_type: 'model_analysis',
-                        data_json: { embedded_pdf: true },
-                        file_url: blobUrl,
-                        file,
-                        caption: file.name.replace(/\.pdf$/i, '') || 'Model Analysis',
-                        sort_order: prev.length,
-                      }]);
-                      setOpenSections(p => ({ ...p, model: true }));
-                      e.target.value = '';
-                    }}
-                  />
-                </label>
-                <Button variant="outline" size="sm" className="h-7 text-[10px]" onClick={() => addEmptyModelAnalysis()}>
-                  <Plus className="w-3 h-3 mr-1" /> Add
-                </Button>
-              </div>
+              {isEditing && (
+                <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
+                  <label className="cursor-pointer">
+                    <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />PDF</Badge>
+                    <input
+                      type="file"
+                      accept="application/pdf,.pdf"
+                      className="hidden"
+                      onChange={e => {
+                        const file = e.target.files?.[0];
+                        if (!file) { e.target.value = ''; return; }
+                        const blobUrl = URL.createObjectURL(file);
+                        setModelSections(prev => [...prev, {
+                          section_type: 'model_analysis',
+                          data_json: { embedded_pdf: true },
+                          file_url: blobUrl,
+                          file,
+                          caption: file.name.replace(/\.pdf$/i, '') || 'Model Analysis',
+                          sort_order: prev.length,
+                        }]);
+                        setOpenSections(p => ({ ...p, model: true }));
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                  <Button variant="outline" size="sm" className="h-7 text-[10px]" onClick={() => addEmptyModelAnalysis()}>
+                    <Plus className="w-3 h-3 mr-1" /> Add
+                  </Button>
+                </div>
+              )}
             </SectionHeader>
             <CollapsibleContent>
               <CardContent className="pt-0 space-y-4">
