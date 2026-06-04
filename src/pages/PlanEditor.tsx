@@ -601,8 +601,7 @@ export default function PlanEditor() {
         setOpenSections(prev => ({ ...prev, movement: true }));
       }
       // Auto-populate / update the active feasibility section with stage counts
-      // detected from the IPR step rows. Stored as upperStagesRaw / lowerStagesRaw
-      // so the admin can apply a multiplier without losing the source value.
+      // detected from the IPR step rows.
       const stages = countStages(ipr);
       if (stages.upper > 0 || stages.lower > 0) {
         setFeasibilitySections(prev => {
@@ -611,8 +610,6 @@ export default function PlanEditor() {
               section_type: 'feasibility',
               data_json: {
                 complexity: '', extractionType: extractions.maxilla.length || extractions.mandible.length ? 'EXTRACTION' : '',
-                upperStagesRaw: stages.upper, lowerStagesRaw: stages.lower,
-                stageMultiplier: 1,
                 upperAlignersCount: stages.upper, lowerAlignersCount: stages.lower,
                 upperOvercorrectionStages: '', lowerOvercorrectionStages: '',
                 upperArch: stages.upper > 0 ? 'FEASIBLE' : '', lowerArch: stages.lower > 0 ? 'FEASIBLE' : '',
@@ -628,10 +625,8 @@ export default function PlanEditor() {
             ...s,
             data_json: {
               ...s.data_json,
-              upperStagesRaw: stages.upper, lowerStagesRaw: stages.lower,
-              stageMultiplier: s.data_json?.stageMultiplier ?? 1,
-              upperAlignersCount: Math.round(stages.upper * (s.data_json?.stageMultiplier ?? 1)),
-              lowerAlignersCount: Math.round(stages.lower * (s.data_json?.stageMultiplier ?? 1)),
+              upperAlignersCount: stages.upper,
+              lowerAlignersCount: stages.lower,
               extractions,
             },
           } : s);
