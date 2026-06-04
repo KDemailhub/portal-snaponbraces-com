@@ -33,12 +33,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const userId = session.user.id;
         setTimeout(async () => {
           try {
-            const { data: profile } = await supabase
-              .from('profiles')
-              .select('user_id')
-              .eq('user_id', userId)
-              .maybeSingle();
-            if (!profile) {
+            const [{ data: profile }, { data: role }] = await Promise.all([
+              supabase.from('profiles').select('user_id').eq('user_id', userId).maybeSingle(),
+              supabase.from('user_roles').select('user_id').eq('user_id', userId).limit(1).maybeSingle(),
+            ]);
+            // Registered = has a profile row OR an assigned role. Admin
+            // bootstraps only create user_roles, so checking profiles alone
+            // would lock out the root admin.
+            if (!profile && !role) {
               await supabase.auth.signOut();
               toast.error('Account not registered. Please contact your administrator.');
             }
