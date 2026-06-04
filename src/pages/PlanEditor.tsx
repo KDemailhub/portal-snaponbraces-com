@@ -974,6 +974,7 @@ export default function PlanEditor() {
 
   // Assign selected contacts to a stage
   const assignSelectedToStage = useCallback(() => {
+    if (!isEditing) { toast.error('Click "Edit" to make changes.'); return; }
     if (!assignStageName.trim() || selectedIPRContacts.size === 0 || !iprSections[activeIprIndex]) return;
 
     const updated = [...iprSections];
@@ -1021,7 +1022,7 @@ export default function PlanEditor() {
     setAssignStageName('');
     setIprSelectMode(false);
     toast.success(`Stage "${assignStageName.trim()}" assigned to ${selectedIPRContacts.size} contact(s)`);
-  }, [assignStageName, selectedIPRContacts, iprSections, activeIprIndex]);
+  }, [assignStageName, selectedIPRContacts, iprSections, activeIprIndex, isEditing]);
 
   // Remove IPR stage
   const removeIPRStage = (stageIndex: number) => {
