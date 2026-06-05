@@ -217,8 +217,16 @@ export default function AssetLibraryPicker({ open, onOpenChange, caseId, exclude
             </div>
           )}
         </div>
-        <div className="flex justify-end pt-2">
-          <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>Close</Button>
+        <div className="flex items-center justify-between pt-2">
+          <div className="text-[11px] text-muted-foreground">
+            {loading ? 'Loading…' : `${visible.length} shown`}
+          </div>
+          <div className="flex items-center gap-2">
+            {hasMore && !loading && (
+              <Button variant="outline" size="sm" onClick={() => setLimit(l => l + 300)}>Load more</Button>
+            )}
+            <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>Close</Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
