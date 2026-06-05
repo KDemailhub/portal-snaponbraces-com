@@ -4,9 +4,9 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 import { TEMPLATES } from '../_shared/transactional-email-templates/registry.ts'
 
 // Email sender configuration — sends via Lovable Emails.
-// FROM_ADDRESS must use a domain verified for this project (inkd.snaponbraces.com).
+// FROM_ADDRESS must use a domain verified for the workspace (info.inkd.snaponbraces.com — pending verification in target workspace).
 const SITE_NAME = "Snap-on Braces Portal"
-const FROM_ADDRESS = `${SITE_NAME} <notify@inkd.snaponbraces.com>`
+const FROM_ADDRESS = `${SITE_NAME} <notify@info.inkd.snaponbraces.com>`
 const RESEND_API_URL = 'https://api.resend.com/emails'
 const UNSUBSCRIBE_BASE_URL = `${Deno.env.get('SUPABASE_URL')}/functions/v1/handle-email-unsubscribe`
 
