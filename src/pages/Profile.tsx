@@ -177,6 +177,21 @@ export default function Profile() {
     <div className="min-h-screen bg-background">
       <Header title="My Profile" />
       <main className="container mx-auto px-4 py-6 max-w-lg space-y-6">
+        {enrollMfaForced && isAdmin && !mfaEnrolled && (
+          <Card className="border-amber-500/40 bg-amber-500/5">
+            <CardContent className="pt-4 text-sm">
+              <div className="flex items-start gap-2">
+                <ShieldCheck className="w-5 h-5 text-amber-600 mt-0.5 shrink-0" />
+                <div>
+                  <div className="font-medium text-amber-700 dark:text-amber-300">Two-factor authentication required</div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Your administrator has required MFA for admin accounts. Complete enrollment below to continue using the application.
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
         <Card>
           <CardHeader className="items-center">
             <Avatar className="w-16 h-16">
