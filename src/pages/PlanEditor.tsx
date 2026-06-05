@@ -986,10 +986,16 @@ export default function PlanEditor() {
     const section = { ...updated[activeIprIndex] };
     const data = JSON.parse(JSON.stringify(section.data_json)) as IPRData;
 
+    // FDI tooth order (must mirror IPRQuadrantDiagram). Midline is between idx 7 and 8.
+    const UPPER = ['18','17','16','15','14','13','12','11','21','22','23','24','25','26','27','28'];
+    const LOWER = ['48','47','46','45','44','43','42','41','31','32','33','34','35','36','37','38'];
+    const MIDLINE_LEFT_IDX = 7; // contact between idx 7 and 8 is the midline contact
+
     for (const arch of ['maxilla', 'mandible'] as const) {
       if (!data[arch]) continue;
       const totalStep = data[arch].steps?.find(s => s.step.toLowerCase() === 'total');
       if (!totalStep) continue;
+      const teethOrder = arch === 'maxilla' ? UPPER : LOWER;
 
       const newStepValues: Record<string, number | null> = {};
       selectedIPRContacts.forEach(key => {
@@ -997,7 +1003,21 @@ export default function PlanEditor() {
         if (contactArch !== arch) return;
         const teeth = key.split(':')[1].split('-');
         const t1 = teeth[0], t2 = teeth[1];
-        [`${t1}m`, `${t1}d`, `${t2}m`, `${t2}d`].forEach(k => {
+        // Only copy the two surfaces that actually form THIS contact, so adjacent
+        // contacts (which share a surface) don't leak into the new stage.
+        const leftIdx = teethOrder.indexOf(t1);
+        let keyA: string, keyB: string;
+        if (leftIdx === MIDLINE_LEFT_IDX) {
+          // Midline contact: both surfaces are mesial.
+          keyA = `${t1}m`; keyB = `${t2}m`;
+        } else if (leftIdx < MIDLINE_LEFT_IDX) {
+          // Left of midline: mesial of left tooth + distal of right tooth.
+          keyA = `${t1}m`; keyB = `${t2}d`;
+        } else {
+          // Right of midline: distal of left tooth + mesial of right tooth.
+          keyA = `${t1}d`; keyB = `${t2}m`;
+        }
+        [keyA, keyB].forEach(k => {
           if (totalStep.values[k] != null && totalStep.values[k]! > 0) {
             newStepValues[k] = totalStep.values[k];
           }
