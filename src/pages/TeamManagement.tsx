@@ -26,6 +26,7 @@ import UserAssetPolicyDialog from '@/components/admin/UserAssetPolicyDialog';
 import { Lock } from 'lucide-react';
 import type { AppRole } from '@/hooks/useRole';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { COUNTRIES, tzForCountry } from '@/lib/countries';
 
 interface TeamMember {
   user_id: string;
@@ -34,6 +35,8 @@ interface TeamMember {
   password_hint: string | null;
   assignments: { id: string; type: string; value: string; expires_at: string | null; is_primary: boolean }[];
   created_at: string;
+  country?: string | null;
+  timezone?: string | null;
 }
 
 export default function TeamManagement() {
@@ -48,6 +51,8 @@ export default function TeamManagement() {
   const [editingMember, setEditingMember] = useState<TeamMember | null>(null);
   const [editDisplayName, setEditDisplayName] = useState('');
   const [editPasswordHint, setEditPasswordHint] = useState('');
+  const [editCountry, setEditCountry] = useState('');
+  const [editTimezone, setEditTimezone] = useState('Asia/Kolkata');
   const [editSaving, setEditSaving] = useState(false);
 
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
@@ -74,7 +79,7 @@ export default function TeamManagement() {
   };
 
   const fetchTeam = async () => {
-    const { data: profiles } = await supabase.from('profiles').select('user_id, display_name, password_hint, created_at');
+    const { data: profiles } = await supabase.from('profiles').select('user_id, display_name, password_hint, created_at, country, timezone');
     const { data: roles } = await supabase.from('user_roles').select('user_id, role');
     const { data: assignments } = await supabase.from('user_assignments').select('*');
 
@@ -88,6 +93,8 @@ export default function TeamManagement() {
         memberMap[p.user_id] = {
           user_id: p.user_id, display_name: p.display_name || 'Unknown',
           role: (role?.role as AppRole) || 'user', password_hint: p.password_hint,
+          country: (p as any).country || null,
+          timezone: (p as any).timezone || 'Asia/Kolkata',
           assignments: userAssignments, created_at: p.created_at,
         };
       });
@@ -127,13 +134,23 @@ export default function TeamManagement() {
 
   const openEditDialog = (member: TeamMember) => {
     setEditingMember(member); setEditDisplayName(member.display_name);
-    setEditPasswordHint(member.password_hint || ''); setEditDialogOpen(true);
+    setEditPasswordHint(member.password_hint || '');
+    setEditCountry(member.country || '');
+    setEditTimezone(member.timezone || 'Asia/Kolkata');
+    setEditDialogOpen(true);
   };
 
   const handleEditSave = async () => {
     if (!editingMember) return;
     setEditSaving(true);
-    const success = await callManageUser({ action: 'update_user', user_id: editingMember.user_id, display_name: editDisplayName, password_hint: editPasswordHint || null });
+    const success = await callManageUser({
+      action: 'update_user',
+      user_id: editingMember.user_id,
+      display_name: editDisplayName,
+      password_hint: editPasswordHint || null,
+      country: editCountry || null,
+      timezone: editTimezone || null,
+    });
     setEditSaving(false);
     if (success) { toast.success('User updated'); setEditDialogOpen(false); fetchTeam(); }
   };
@@ -267,10 +284,33 @@ export default function TeamManagement() {
 
       <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
         <DialogContent className="sm:max-w-md">
-          <DialogHeader><DialogTitle>Edit User</DialogTitle><DialogDescription>Update display name and password hint for {editingMember?.display_name}</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>Edit User</DialogTitle><DialogDescription>Update profile details for {editingMember?.display_name}</DialogDescription></DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2"><Label>Display Name</Label><Input value={editDisplayName} onChange={e => setEditDisplayName(e.target.value)} /></div>
             <div className="space-y-2"><Label>Password Hint</Label><Input value={editPasswordHint} onChange={e => setEditPasswordHint(e.target.value)} /></div>
+            <div className="space-y-2">
+              <Label>Country</Label>
+              <Select
+                value={editCountry}
+                onValueChange={(v) => {
+                  setEditCountry(v);
+                  const tz = tzForCountry(v);
+                  if (tz) setEditTimezone(tz);
+                }}
+              >
+                <SelectTrigger><SelectValue placeholder="Select country" /></SelectTrigger>
+                <SelectContent className="max-h-72">
+                  {COUNTRIES.map(c => (
+                    <SelectItem key={c.code} value={c.code}>{c.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Timezone</Label>
+              <Input value={editTimezone} onChange={e => setEditTimezone(e.target.value)} placeholder="Asia/Kolkata" />
+              <p className="text-[10px] text-muted-foreground">IANA name. Auto-set from country; override if needed.</p>
+            </div>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setEditDialogOpen(false)}>Cancel</Button>

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { supabase } from '@/integrations/supabase/client';
@@ -14,13 +15,17 @@ import { Save, User, ShieldCheck, Loader2, KeyRound, Mail } from 'lucide-react';
 import MyBookingPreferences from '@/components/booking/MyBookingPreferences';
 import BlackoutsManager from '@/components/booking/BlackoutsManager';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
+import { COUNTRIES, tzForCountry } from '@/lib/countries';
 
 export default function Profile() {
   const { user } = useAuth();
   const { isAdmin } = useRole();
+  const [searchParams] = useSearchParams();
+  const enrollMfaForced = searchParams.get('enroll_mfa') === '1';
   const [displayName, setDisplayName] = useState('');
   const [clinicName, setClinicName] = useState('');
   const [timezone, setTimezone] = useState<string>('Asia/Kolkata');
+  const [country, setCountry] = useState<string>('');
   const [saving, setSaving] = useState(false);
 
   // MFA state
@@ -46,6 +51,7 @@ export default function Profile() {
         setDisplayName(data.display_name || '');
         setClinicName(data.clinic_name || '');
         if ((data as any).timezone) setTimezone((data as any).timezone);
+        if ((data as any).country) setCountry((data as any).country);
       }
     });
 
@@ -60,10 +66,21 @@ export default function Profile() {
     }
   }, [user, isAdmin]);
 
+  // Auto-start enrollment when the admin was redirected here by the MFA gate.
+  useEffect(() => {
+    if (enrollMfaForced && isAdmin && !mfaLoading && !mfaEnrolled && !qrCode && !enrolling) {
+      startMfaEnroll();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enrollMfaForced, isAdmin, mfaLoading, mfaEnrolled]);
+
   const save = async () => {
     if (!user) return;
     setSaving(true);
-    const { error } = await supabase.from('profiles').update({ display_name: displayName, clinic_name: clinicName, timezone }).eq('user_id', user.id);
+    const { error } = await supabase
+      .from('profiles')
+      .update({ display_name: displayName, clinic_name: clinicName, timezone, country: country || null } as never)
+      .eq('user_id', user.id);
     if (!error) toast.success('Profile updated');
     else toast.error('Failed to update profile');
     setSaving(false);
@@ -160,6 +177,21 @@ export default function Profile() {
     <div className="min-h-screen bg-background">
       <Header title="My Profile" />
       <main className="container mx-auto px-4 py-6 max-w-lg space-y-6">
+        {enrollMfaForced && isAdmin && !mfaEnrolled && (
+          <Card className="border-amber-500/40 bg-amber-500/5">
+            <CardContent className="pt-4 text-sm">
+              <div className="flex items-start gap-2">
+                <ShieldCheck className="w-5 h-5 text-amber-600 mt-0.5 shrink-0" />
+                <div>
+                  <div className="font-medium text-amber-700 dark:text-amber-300">Two-factor authentication required</div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Your administrator has required MFA for admin accounts. Complete enrollment below to continue using the application.
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
         <Card>
           <CardHeader className="items-center">
             <Avatar className="w-16 h-16">
@@ -171,6 +203,25 @@ export default function Profile() {
           <CardContent className="space-y-4">
             <div className="space-y-2"><Label>Display Name</Label><Input value={displayName} onChange={e => setDisplayName(e.target.value)} /></div>
             <div className="space-y-2"><Label>Clinic Name</Label><Input value={clinicName} onChange={e => setClinicName(e.target.value)} /></div>
+            <div className="space-y-2">
+              <Label>Country</Label>
+              <Select
+                value={country}
+                onValueChange={(v) => {
+                  setCountry(v);
+                  const tz = tzForCountry(v);
+                  if (tz) setTimezone(tz);
+                }}
+              >
+                <SelectTrigger><SelectValue placeholder="Select your country" /></SelectTrigger>
+                <SelectContent className="max-h-72">
+                  {COUNTRIES.map(c => (
+                    <SelectItem key={c.code} value={c.code}>{c.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-[10px] text-muted-foreground">Selecting a country auto-fills your timezone.</p>
+            </div>
             <div className="space-y-2">
               <Label>Timezone</Label>
               <Select value={timezone} onValueChange={setTimezone}>

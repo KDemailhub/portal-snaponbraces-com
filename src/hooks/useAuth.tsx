@@ -7,7 +7,7 @@ interface AuthContextType {
   user: User | null;
   session: Session | null;
   loading: boolean;
-  signUp: (email: string, password: string, displayName?: string, timezone?: string) => Promise<{ error: any }>;
+  signUp: (email: string, password: string, displayName?: string, timezone?: string, country?: string) => Promise<{ error: any }>;
   signIn: (email: string, password: string) => Promise<{ error: any }>;
   signOut: () => Promise<void>;
 }
@@ -61,7 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => subscription.unsubscribe();
   }, []);
 
-  const signUp = async (email: string, password: string, displayName?: string, timezone?: string) => {
+  const signUp = async (email: string, password: string, displayName?: string, timezone?: string, country?: string) => {
     // Server-side gate re-check: refuse early if signups are disabled, so the user gets
     // a friendly message instead of a generic auth.users trigger error.
     try {
@@ -82,7 +82,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       email,
       password,
       options: {
-        data: { display_name: displayName || email, timezone: timezone || 'Asia/Kolkata' },
+        data: {
+          display_name: displayName || email,
+          timezone: timezone || 'Asia/Kolkata',
+          country: country || null,
+        },
         emailRedirectTo: window.location.origin,
       },
     });

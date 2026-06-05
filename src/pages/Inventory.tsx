@@ -22,6 +22,7 @@ import { Package, Plus, AlertTriangle, ArrowDownCircle, ArrowUpCircle, RefreshCw
 import { ExportMenu } from '@/components/ExportMenu';
 import { EmptyState } from '@/components/ui/empty-state';
 import PageHeader from '@/components/layout/PageHeader';
+import PageQuickFab from '@/components/PageQuickFab';
 
 interface InventoryItem {
   id: string;
@@ -428,6 +429,7 @@ export default function Inventory() {
           <DialogFooter><Button onClick={saveTransaction}>{txForm.transaction_type === 'use' ? 'Record Usage' : 'Record Restock'}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
+      <PageQuickFab id="inventory-add-item" label="Add Item" icon={Plus} onClick={openAdd} disabled={!canEdit} />
     </div>
   );
 }

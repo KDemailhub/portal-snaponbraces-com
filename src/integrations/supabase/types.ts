@@ -3824,6 +3824,7 @@ export type Database = {
       profiles: {
         Row: {
           clinic_name: string | null
+          country: string | null
           created_at: string
           display_name: string | null
           email: string | null
@@ -3833,6 +3834,7 @@ export type Database = {
         }
         Insert: {
           clinic_name?: string | null
+          country?: string | null
           created_at?: string
           display_name?: string | null
           email?: string | null
@@ -3842,6 +3844,7 @@ export type Database = {
         }
         Update: {
           clinic_name?: string | null
+          country?: string | null
           created_at?: string
           display_name?: string | null
           email?: string | null
@@ -4205,6 +4208,7 @@ export type Database = {
           notes: string | null
           phone: string | null
           state: string | null
+          timezone: string | null
         }
         Insert: {
           address?: string | null
@@ -4223,6 +4227,7 @@ export type Database = {
           notes?: string | null
           phone?: string | null
           state?: string | null
+          timezone?: string | null
         }
         Update: {
           address?: string | null
@@ -4241,6 +4246,7 @@ export type Database = {
           notes?: string | null
           phone?: string | null
           state?: string | null
+          timezone?: string | null
         }
         Relationships: []
       }
@@ -5375,6 +5381,7 @@ export type Database = {
           slot_start: string
         }[]
       }
+      get_effective_tz: { Args: { _patient_id: string }; Returns: string }
       get_my_inbox: {
         Args: { _limit?: number }
         Returns: {
