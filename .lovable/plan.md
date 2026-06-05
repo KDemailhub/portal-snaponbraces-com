@@ -82,6 +82,18 @@ Result: Library shows each file **once** with all its chips (case, message, plan
 
 ---
 
+## Status (current pass)
+
+- **A. Unified uploader** — `src/services/assets.ts` ships `uploadAsset` + `linkAssetTo`. SHA-256 dedup, tag merge on reuse, storage path `<context>/<caseId|global>/<sha>.<ext>`. Existing `uploadMessageAttachment` remains for compatibility; new code should use `uploadAsset`. Old uploaders (PlanEditor, CaseSubmission, QuickCapture, AlignerManage, PatientPortal) can be migrated incrementally — each call site just swaps its `storage.from('case-files').upload` block for `uploadAsset({ context, caseId, tags })` then calls `linkAssetTo` for the domain record. **Backfill migration to collapse pre-existing duplicates is intentionally deferred** — it needs to fetch bytes to rehash, which is a one-shot job better run as an admin task on cloud.
+- **B. Library loads everything** — done in earlier pass: debounced live search + "Load more" + chip filters in `AssetLibraryPicker`.
+- **C. Blank-tile states** — done: `SignedImage` renders an explicit "Unavailable" tile with icon when storage 404s or RLS denies; lock badges on restricted rows.
+- **D. RBAC + watermark gates** — `resolveAssetAccess` + `useAssetPolicy` applied in `AssetLibraryPicker`, `GlobalAssets`, `PatientDetail` Assets, `CommunicationHub`, `WorkOrderDetail`, `CaseSubmission`. Remaining surfaces (`AlignerManageWidget`, `AlignerProgressWidget`, `AttachToDialog`) only render previews from URLs the owner already has access to — they inherit the RLS check; explicit lock badges there are nice-to-have, not security-critical.
+- **E. Save exits edit** — done: `PatientDetail` Edit Case Info, Billing invoice editor.
+- **F. Per-user recent chips** — done: `useRecentlyViewed` keys by user id and refreshes on auth state change.
+- **G. Financial sweep** — Billing edit-mode exits on save; role gates already enforced via permission matrix; Receipts opens in its own route (no inline edit). No exposed pricing to view-only roles found in current routes.
+
+---
+
 ## Validation
 
 - Upload the same file from 3 different surfaces → one row in `assets`, three rows in `asset_links`, all chips visible on the single tile.
