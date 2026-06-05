@@ -27,6 +27,7 @@ import { RelationalChip } from '@/components/RelationalChip';
 import { ExportMenu } from '@/components/ExportMenu';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { capped } from '@/lib/query-cap';
+import PageQuickFab from '@/components/PageQuickFab';
 
 type SortOption = 'date_desc' | 'date_asc' | 'amount_asc' | 'amount_desc' | 'name_az' | 'name_za';
 

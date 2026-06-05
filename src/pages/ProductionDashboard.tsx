@@ -17,6 +17,7 @@ import ShipmentsPanel from '@/components/production/ShipmentsPanel';
 import { EmptyState } from '@/components/ui/empty-state';
 import RoleDashboardOverview from '@/components/dashboard/RoleDashboardOverview';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import PageQuickFab from '@/components/PageQuickFab';
 
 interface ProductionJob {
   id: string;

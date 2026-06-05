@@ -22,6 +22,7 @@ import { Package, Plus, AlertTriangle, ArrowDownCircle, ArrowUpCircle, RefreshCw
 import { ExportMenu } from '@/components/ExportMenu';
 import { EmptyState } from '@/components/ui/empty-state';
 import PageHeader from '@/components/layout/PageHeader';
+import PageQuickFab from '@/components/PageQuickFab';
 
 interface InventoryItem {
   id: string;

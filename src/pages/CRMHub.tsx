@@ -27,6 +27,8 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { useRole } from '@/hooks/useRole';
 import { usePermissions } from '@/hooks/usePermissions';
 import InquiryFunnel from '@/components/crm/InquiryFunnel';
+import PageQuickFab from '@/components/PageQuickFab';
+import { Users as UsersIcon } from 'lucide-react';
 
 // Unified entity type for both users and settings_entities
 interface CRMEntity {
