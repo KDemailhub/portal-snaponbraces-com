@@ -2,10 +2,15 @@ import { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Search, Loader2, LayoutGrid, List, FileText, Film, Music } from 'lucide-react';
+import { Search, Loader2, LayoutGrid, List, FileText, Film, Music, Lock } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { MessageAttachment } from '@/lib/message-attachments';
 import { SignedImage } from '@/components/SignedImage';
+import { Badge } from '@/components/ui/badge';
+import { useAuth } from '@/hooks/useAuth';
+import { useRole } from '@/hooks/useRole';
+import { useAssetPolicy } from '@/hooks/useAssetPolicy';
+import { resolveAssetAccess } from '@/lib/asset-access';
 
 interface Props {
   open: boolean;
@@ -18,35 +23,75 @@ interface Props {
 interface AssetRow {
   id: string; file_url: string; file_type: string | null;
   file_size: number | null; original_name: string | null;
+  tags?: string[] | null; case_id?: string | null; uploaded_by?: string | null;
 }
 
-/** Pick an existing asset from the user's accessible library (scoped by RLS). */
+/** Pick an existing asset from the user's accessible library (scoped by RLS).
+ *  - Loads up to 500 most-recent rows (case-scoped first, then any global).
+ *  - Search matches filename AND tags (so "case_request_attachment", "Plan Section",
+ *    "progress" etc. all narrow the list quickly).
+ *  - Per-asset RBAC: rows the user can't view are hidden; rows the user can view
+ *    but not download show a small lock so it's clear what's happening. */
 export default function AssetLibraryPicker({ open, onOpenChange, caseId, excludeAssetIds, onPick }: Props) {
+  const { user } = useAuth();
+  const { isAdmin } = useRole();
+  const { policy } = useAssetPolicy();
   const [loading, setLoading] = useState(false);
   const [rows, setRows] = useState<AssetRow[]>([]);
   const [q, setQ] = useState('');
   const [view, setView] = useState<'grid' | 'list'>('grid');
+  const [chip, setChip] = useState<'all' | 'case' | 'plan' | 'message' | 'progress' | 'image' | 'video' | 'document' | 'audio'>('all');
 
   useEffect(() => {
     if (!open) return;
     setLoading(true);
     (async () => {
-      // Prefer assets attached to this case; fall back to global (no case_id).
-      let query = supabase.from('assets')
-        .select('id, file_url, file_type, file_size, original_name, case_id, created_at')
+      // Load case-scoped first (up to 300) then top up with anything else the
+      // user can reach via RLS (another 300). De-dup by id.
+      const seen = new Set<string>();
+      const merged: AssetRow[] = [];
+      const cols = 'id, file_url, file_type, file_size, original_name, case_id, tags, uploaded_by, created_at';
+      if (caseId) {
+        const { data } = await supabase.from('assets').select(cols)
+          .eq('is_deleted', false).eq('case_id', caseId)
+          .order('created_at', { ascending: false }).limit(300);
+        for (const r of (data || []) as AssetRow[]) if (!seen.has(r.id)) { seen.add(r.id); merged.push(r); }
+      }
+      const { data: more } = await supabase.from('assets').select(cols)
         .eq('is_deleted', false)
-        .order('created_at', { ascending: false })
-        .limit(100);
-      if (caseId) query = query.eq('case_id', caseId);
-      const { data } = await query;
-      setRows((data || []) as AssetRow[]);
+        .order('created_at', { ascending: false }).limit(300);
+      for (const r of (more || []) as AssetRow[]) if (!seen.has(r.id)) { seen.add(r.id); merged.push(r); }
+      setRows(merged);
       setLoading(false);
     })();
   }, [open, caseId]);
 
+  const matchesChip = (r: AssetRow) => {
+    if (chip === 'all') return true;
+    const m = (r.file_type || '').toLowerCase();
+    if (chip === 'image') return m.startsWith('image');
+    if (chip === 'video') return m.startsWith('video');
+    if (chip === 'audio') return m.startsWith('audio');
+    if (chip === 'document') return !m.startsWith('image') && !m.startsWith('video') && !m.startsWith('audio');
+    const t = (r.tags || []).map(x => x.toLowerCase());
+    if (chip === 'case') return t.some(x => x.includes('case'));
+    if (chip === 'plan') return t.some(x => x.includes('plan'));
+    if (chip === 'message') return t.includes('message');
+    if (chip === 'progress') return t.some(x => x.includes('progress'));
+    return true;
+  };
+
   const visible = rows
     .filter(r => !excludeAssetIds?.includes(r.id))
-    .filter(r => !q.trim() || (r.original_name || '').toLowerCase().includes(q.toLowerCase()));
+    .filter(r => resolveAssetAccess({ uploaded_by: r.uploaded_by }, user?.id, policy, isAdmin).canView)
+    .filter(matchesChip)
+    .filter(r => {
+      const needle = q.trim().toLowerCase();
+      if (!needle) return true;
+      if ((r.original_name || '').toLowerCase().includes(needle)) return true;
+      if ((r.tags || []).some(t => t.toLowerCase().includes(needle))) return true;
+      return false;
+    });
 
   const pick = (r: AssetRow) => onPick({
     asset_id: r.id,
@@ -63,6 +108,18 @@ export default function AssetLibraryPicker({ open, onOpenChange, caseId, exclude
     return <FileText className="w-4 h-4" />;
   };
 
+  const chips: Array<{ id: typeof chip; label: string }> = [
+    { id: 'all', label: 'All' },
+    { id: 'case', label: 'Case' },
+    { id: 'plan', label: 'Plan' },
+    { id: 'message', label: 'Message' },
+    { id: 'progress', label: 'Progress' },
+    { id: 'image', label: 'Images' },
+    { id: 'video', label: 'Videos' },
+    { id: 'audio', label: 'Audio' },
+    { id: 'document', label: 'Docs' },
+  ];
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl">
@@ -70,12 +127,22 @@ export default function AssetLibraryPicker({ open, onOpenChange, caseId, exclude
         <div className="flex items-center gap-2">
           <div className="relative flex-1">
             <Search className="w-4 h-4 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <Input value={q} onChange={e => setQ(e.target.value)} placeholder="Search filename…" className="pl-8" />
+            <Input value={q} onChange={e => setQ(e.target.value)} placeholder="Search filename or tag…" className="pl-8" />
           </div>
           <div className="flex items-center border rounded-md overflow-hidden">
             <Button type="button" variant={view === 'grid' ? 'secondary' : 'ghost'} size="sm" className="h-9 rounded-none" onClick={() => setView('grid')}><LayoutGrid className="w-3.5 h-3.5" /></Button>
             <Button type="button" variant={view === 'list' ? 'secondary' : 'ghost'} size="sm" className="h-9 rounded-none" onClick={() => setView('list')}><List className="w-3.5 h-3.5" /></Button>
           </div>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {chips.map(c => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => setChip(c.id)}
+              className={`px-2 py-0.5 rounded-full text-[11px] border ${chip === c.id ? 'bg-primary text-primary-foreground border-primary' : 'bg-muted/40 border-border/40 hover:bg-muted'}`}
+            >{c.label}</button>
+          ))}
         </div>
         <div className="max-h-[50vh] overflow-y-auto">
           {loading && <div className="p-6 text-center text-muted-foreground"><Loader2 className="w-4 h-4 mx-auto animate-spin" /></div>}
@@ -84,13 +151,22 @@ export default function AssetLibraryPicker({ open, onOpenChange, caseId, exclude
             <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 p-1">
               {visible.map(r => {
                 const isImg = (r.file_type || '').startsWith('image');
+                const access = resolveAssetAccess({ uploaded_by: r.uploaded_by }, user?.id, policy, isAdmin);
                 return (
                   <button key={r.id} type="button" onClick={() => pick(r)} className="group border border-border/40 rounded-md overflow-hidden hover:ring-2 hover:ring-primary/50 text-left">
-                    <div className="h-20 bg-muted/30 flex items-center justify-center">
+                    <div className="h-20 bg-muted/30 flex items-center justify-center relative">
                       {isImg ? <SignedImage src={r.file_url} alt={r.original_name || ''} className="w-full h-full object-cover" /> : icon(r.file_type)}
+                      {!access.canDownload && (
+                        <span title="Download restricted" className="absolute top-1 right-1 bg-background/90 rounded-full p-0.5 border border-border/40"><Lock className="w-2.5 h-2.5" /></span>
+                      )}
                     </div>
                     <div className="p-1.5">
                       <p className="text-[10px] font-medium truncate">{r.original_name || 'Untitled'}</p>
+                      {!!r.tags?.length && (
+                        <div className="flex flex-wrap gap-0.5 mt-0.5">
+                          {r.tags!.slice(0, 2).map(t => <Badge key={t} variant="outline" className="text-[8px] px-1 py-0 h-3.5">{t}</Badge>)}
+                        </div>
+                      )}
                     </div>
                   </button>
                 );
@@ -101,12 +177,15 @@ export default function AssetLibraryPicker({ open, onOpenChange, caseId, exclude
             <div className="space-y-1">
               {visible.map(r => {
                 const isImg = (r.file_type || '').startsWith('image');
+                const access = resolveAssetAccess({ uploaded_by: r.uploaded_by }, user?.id, policy, isAdmin);
                 return (
                   <button key={r.id} type="button" onClick={() => pick(r)} className="w-full text-left flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-muted/60 border border-border/40">
                     <div className="w-9 h-9 shrink-0 bg-muted/30 rounded flex items-center justify-center overflow-hidden">
                       {isImg ? <SignedImage src={r.file_url} alt="" className="w-full h-full object-cover" /> : icon(r.file_type)}
                     </div>
                     <span className="truncate text-sm flex-1">{r.original_name || 'Untitled'}</span>
+                    {!!r.tags?.length && <span className="text-[10px] text-muted-foreground truncate max-w-[40%]">{r.tags.slice(0, 3).join(', ')}</span>}
+                    {!access.canDownload && <Lock className="w-3 h-3 text-muted-foreground" />}
                     <span className="text-[10px] text-muted-foreground shrink-0">{r.file_type || ''}</span>
                   </button>
                 );
