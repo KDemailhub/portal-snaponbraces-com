@@ -238,6 +238,7 @@ export default function PatientDetail() {
   const [patient, setPatient] = useState<PatientData | null>(null);
   const [sendToProductionPlan, setSendToProductionPlan] = useState<{ id: string; name: string; phaseId: string | null; isAligner: boolean } | null>(null);
   const [patientName, setPatientName] = useState('');
+  const [editCaseOpen, setEditCaseOpen] = useState(false);
   const [patientIdLabel, setPatientIdLabel] = useState('');
   const [doctorName, setDoctorName] = useState('');
   const [clinicName, setClinicName] = useState('');
