@@ -1,4 +1,5 @@
 import { useState, useRef } from 'react';
+import { uploadAsset, linkAssetTo } from '@/services/assets';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Mic, Square, Loader2, Sparkles, CheckCircle2, Save, Trash2 } from 'lucide-react';

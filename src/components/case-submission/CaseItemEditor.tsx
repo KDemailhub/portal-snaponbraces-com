@@ -1,4 +1,5 @@
 /**
+import { uploadAsset, linkAssetTo } from '@/services/assets';
  * CaseItemEditor — per-item collapsible card driven entirely by an Item Spec.
  *
  * Renders dynamic tabs (Clinical / Technical / Chart / Attachments / …) based

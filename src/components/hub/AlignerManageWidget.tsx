@@ -1,4 +1,5 @@
 /**
+import { uploadAsset, linkAssetTo } from '@/services/assets';
  * AlignerManageWidget — manage one or more active aligner treatments per patient.
  *
  * - Patient name shown prominently in the header.
