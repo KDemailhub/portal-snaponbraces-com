@@ -549,6 +549,7 @@ export default function CaseSubmission() {
     if (!user || isViewMode) return;
     toast.loading(`Uploading ${dropped.length} file${dropped.length > 1 ? 's' : ''}…`, { id: 'drop-upload' });
     const newAttachments: FileAttachment[] = [];
+    const failures: { name: string; reason: string }[] = [];
     for (const file of dropped) {
       try {
         const up = await uploadAsset(file, {
@@ -558,11 +559,17 @@ export default function CaseSubmission() {
           tags: ['case-request', 'drop'],
         });
         newAttachments.push({ name: up.name, url: up.file_url, type: up.mime, size: up.size });
-      } catch (e) { console.error(e); }
+      } catch (e: any) {
+        console.error('[case-request drop upload failed]', file.name, e);
+        failures.push({ name: file.name, reason: e?.message || e?.error || 'Unknown error' });
+      }
     }
     if (newAttachments.length === 0) {
-      toast.error('Upload failed', { id: 'drop-upload' });
+      toast.error(failures[0]?.reason ? `Upload failed: ${failures[0].reason}` : 'Upload failed', { id: 'drop-upload' });
       return;
+    }
+    if (failures.length > 0) {
+      toast.warning(`${failures.length} file${failures.length > 1 ? 's' : ''} failed: ${failures.map(f => `${f.name} (${f.reason})`).join(', ')}`);
     }
     const baseIndex = existingAttachments.length;
     setExistingAttachments(prev => [...prev, ...newAttachments]);
@@ -607,7 +614,8 @@ export default function CaseSubmission() {
           });
           attachments.push({ name: up.name, url: up.file_url, type: up.mime, size: up.size });
         } catch (e: any) {
-          toast.error(`Upload failed: ${file.name}`);
+          console.error('[case-request submit upload failed]', file.name, e);
+          toast.error(`Upload failed: ${file.name} — ${e?.message || e?.error || 'Unknown error'}`);
           setIsSubmitting(false);
           return;
         }
