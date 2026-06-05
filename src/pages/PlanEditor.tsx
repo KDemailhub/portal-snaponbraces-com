@@ -287,16 +287,19 @@ export default function PlanEditor() {
 
     const { data_json, media_key } = ensureMediaKey(section.data_json);
     section.data_json = data_json;
-
-    const storagePath = getStableStoragePath(user.id, currentPlanId, section.section_type, media_key, section.file.name);
-    const { error: uploadErr } = await supabase.storage.from('case-files').upload(storagePath, section.file, { upsert: true });
-
-    if (uploadErr) {
+    void media_key;
+    try {
+      const up = await uploadAsset(section.file, {
+        context: 'plan',
+        caseId: null,
+        folder: `plans/${currentPlanId}/${section.section_type}`,
+        tags: ['plan', `plan:${currentPlanId}`, section.section_type],
+      });
+      await linkAssetTo(up.asset_id, 'plan', currentPlanId);
+      return { url: up.file_url, storage_path: up.storage_path };
+    } catch (e: any) {
       throw new Error(`Failed to upload ${section.caption || section.section_type}. Please try again.`);
     }
-
-    const { data: urlData } = supabase.storage.from('case-files').getPublicUrl(storagePath);
-    return { url: urlData.publicUrl, storage_path: storagePath };
   };
 
   const loadPlan = async (planId: string) => {
@@ -745,12 +748,13 @@ export default function PlanEditor() {
     if (!user) return;
     setAiParsing(true);
     try {
-      // Upload file to storage first
-      const storagePath = `${user.id}/ai-parse/${Date.now()}-${file.name}`;
-      const { error: uploadErr } = await supabase.storage.from('case-files').upload(storagePath, file, { upsert: true });
-      if (uploadErr) throw new Error('Failed to upload file');
-      const { data: urlData } = supabase.storage.from('case-files').getPublicUrl(storagePath);
-      const fileUrl = urlData.publicUrl;
+      const up = await uploadAsset(file, {
+        context: 'plan',
+        caseId: null,
+        folder: `plans/ai-parse/${user.id}`,
+        tags: ['plan', 'ai-parse'],
+      });
+      const fileUrl = up.file_url;
 
       // Call parse-document edge function
       const { data, error } = await supabase.functions.invoke('parse-document', {

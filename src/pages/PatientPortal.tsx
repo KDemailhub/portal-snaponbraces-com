@@ -235,22 +235,14 @@ export default function PatientPortal() {
     if (!file || !user || patients.length === 0) return;
     setUploading(true);
     try {
-      const ext = file.name.split('.').pop() || 'jpg';
-      const path = `${patients[0].id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-      const { error: upErr } = await supabase.storage.from('case-files').upload(path, file, { contentType: file.type });
-      if (upErr) throw upErr;
-      const { data: pub } = supabase.storage.from('case-files').getPublicUrl(path);
-
-      const { error: insErr } = await supabase.from('assets').insert({
-        case_id: patients[0].id,
-        file_url: pub.publicUrl,
-        file_type: file.type,
-        file_size: file.size,
-        original_name: file.name,
-        category: 'Progress Photo',
+      const up = await uploadAsset(file, {
+        context: 'progress',
+        caseId: patients[0].id,
+        folder: `progress/${patients[0].id}`,
         tags: ['patient-upload', 'progress'],
+        category: 'Progress Photo',
       });
-      if (insErr) throw insErr;
+      await linkAssetTo(up.asset_id, 'patient', patients[0].id);
 
       sendNotification({
         eventType: 'progress_photo_uploaded',

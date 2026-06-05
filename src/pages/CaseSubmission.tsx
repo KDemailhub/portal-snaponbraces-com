@@ -550,11 +550,13 @@ export default function CaseSubmission() {
     const newAttachments: FileAttachment[] = [];
     for (const file of dropped) {
       try {
-        const path = `${user.id}/case-requests/${Date.now()}_${file.name}`;
-        const { error: upErr } = await supabase.storage.from('case-files').upload(path, file);
-        if (upErr) { console.error(upErr); continue; }
-        const { data: urlData } = supabase.storage.from('case-files').getPublicUrl(path);
-        newAttachments.push({ name: file.name, url: urlData.publicUrl, type: file.type, size: file.size });
+        const up = await uploadAsset(file, {
+          context: 'case_request',
+          caseId: null,
+          folder: `case-requests/${user.id}`,
+          tags: ['case-request', 'drop'],
+        });
+        newAttachments.push({ name: up.name, url: up.file_url, type: up.mime, size: up.size });
       } catch (e) { console.error(e); }
     }
     if (newAttachments.length === 0) {
@@ -595,15 +597,19 @@ export default function CaseSubmission() {
     try {
       const attachments = [...existingAttachments];
       for (const file of files) {
-        const path = `${user.id}/case-requests/${Date.now()}_${file.name}`;
-        const { error: uploadError } = await supabase.storage.from('case-files').upload(path, file);
-        if (uploadError) {
+        try {
+          const up = await uploadAsset(file, {
+            context: 'case_request',
+            caseId: null,
+            folder: `case-requests/${user.id}`,
+            tags: ['case-request'],
+          });
+          attachments.push({ name: up.name, url: up.file_url, type: up.mime, size: up.size });
+        } catch (e: any) {
           toast.error(`Upload failed: ${file.name}`);
           setIsSubmitting(false);
           return;
         }
-        const { data: urlData } = supabase.storage.from('case-files').getPublicUrl(path);
-        attachments.push({ name: file.name, url: urlData.publicUrl, type: file.type, size: file.size });
       }
 
       // Build legacy mirror from items (back-compat for older readers)

@@ -257,15 +257,15 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
       // 1. Optional attachment upload to assets bucket (skipped for adjust — adjust is a date-only edit)
       let photoUrl: string | null = null;
       if (actionFile && kind !== 'adjust') {
-        const path = `aligners/${treatment.id}/${n}-${Date.now()}-${actionFile.name}`;
-        const { error: upErr } = await supabase.storage.from('case-files').upload(path, actionFile, { upsert: false });
-        if (upErr) throw upErr;
-        photoUrl = supabase.storage.from('case-files').getPublicUrl(path).data.publicUrl;
-        await supabase.from('assets').insert({
-          file_url: photoUrl, original_name: actionFile.name, file_size: actionFile.size,
-          file_type: actionFile.type, category: 'Aligner', case_id: treatment.patient_id,
-          tags: ['aligner', `aligner-${n}`], related_id: treatment.id,
-        } as never);
+        const up = await uploadAsset(actionFile, {
+          context: 'progress',
+          caseId: treatment.patient_id,
+          folder: `aligners/${treatment.id}`,
+          tags: ['aligner', `aligner-${n}`],
+          category: 'Aligner',
+        });
+        photoUrl = up.file_url;
+        await linkAssetTo(up.asset_id, 'generic', treatment.id);
       }
 
       // 2. Apply the action

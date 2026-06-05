@@ -126,28 +126,23 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
     if (!audioBlob || !user) return null;
     const ts = new Date();
     const stamp = `${ts.getFullYear()}${String(ts.getMonth() + 1).padStart(2, '0')}${String(ts.getDate()).padStart(2, '0')}-${String(ts.getHours()).padStart(2, '0')}${String(ts.getMinutes()).padStart(2, '0')}${String(ts.getSeconds()).padStart(2, '0')}`;
-    const path = `audio/${patientId}/${stamp}-${noteIdForName.slice(0, 8)}.webm`;
-    const { error: upErr } = await supabase.storage.from('case-files').upload(path, audioBlob, {
-      contentType: 'audio/webm',
-      upsert: false,
-    });
-    if (upErr) { toast.error(`Audio upload failed: ${upErr.message}`); return null; }
-    const { data: asset, error: aErr } = await supabase.from('assets').insert({
-      case_id: patientId,
-      file_url: path,
-      file_type: 'audio/webm',
-      file_size: audioBlob.size,
-      category: 'Audio',
-      original_name: `voice-${stamp}.webm`,
-      tags: ['clinical-voice', 'reconciliation'],
-      uploaded_by: user.id,
-      related_id: noteIdForName,
-    } as never).select('id').single();
-    if (aErr || !asset) {
-      toast.error(`Audio asset record failed: ${aErr?.message || 'unknown'}`);
+    const fileName = `voice-${stamp}.webm`;
+    const audioFile = new File([audioBlob], fileName, { type: 'audio/webm' });
+    try {
+      const up = await uploadAsset(audioFile, {
+        context: 'capture',
+        caseId: patientId,
+        folder: `audio/${patientId}`,
+        tags: ['clinical-voice', 'reconciliation'],
+        category: 'Audio',
+      });
+      await linkAssetTo(up.asset_id, 'patient', patientId);
+      if (noteIdForName) await linkAssetTo(up.asset_id, 'generic', noteIdForName);
+      return { assetId: up.asset_id, path: up.storage_path };
+    } catch (e: any) {
+      toast.error(`Audio upload failed: ${e?.message || 'unknown'}`);
       return null;
     }
-    return { assetId: (asset as any).id, path };
   };
 
   const saveNote = async () => {
