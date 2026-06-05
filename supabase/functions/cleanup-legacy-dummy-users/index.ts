@@ -61,12 +61,16 @@ Deno.serve(async (req) => {
 
     for (const t of targets) {
       const userId = t.user_id;
-      // 2) Snapshot invoices/receipts/expenses owned by this user
-      const [inv, rec, exp] = await Promise.all([
-        admin.from("invoices").select("*").eq("created_by", userId),
-        admin.from("receipts").select("*").eq("created_by", userId),
-        admin.from("expenses").select("*").eq("created_by", userId),
+      // 2) Snapshot invoices/expenses owned by this user.
+      //    `receipts` has no direct owner column — it's reached via invoice_id.
+      const [inv, exp] = await Promise.all([
+        admin.from("invoices").select("*").eq("user_id", userId),
+        admin.from("expenses").select("*").eq("user_id", userId),
       ]);
+      const invoiceIds = (inv.data ?? []).map((r: any) => r.id);
+      const rec = invoiceIds.length
+        ? await admin.from("receipts").select("*").in("invoice_id", invoiceIds)
+        : { data: [] as any[] };
       const snapshot = {
         reason: "legacy_dummy_cleanup",
         invoices: inv.data || [],
