@@ -1,5 +1,4 @@
 /**
-import { uploadAsset, linkAssetTo } from '@/services/assets';
  * CaseItemEditor — per-item collapsible card driven entirely by an Item Spec.
  *
  * Renders dynamic tabs (Clinical / Technical / Chart / Attachments / …) based
@@ -11,6 +10,7 @@ import { uploadAsset, linkAssetTo } from '@/services/assets';
  * can coexist; this component is pure presentation + qty derivation.
  */
 import React, { useEffect, useMemo, useState } from 'react';
+import { uploadAsset, linkAssetTo } from '@/services/assets';
 import { safeNum } from '@/lib/money';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
