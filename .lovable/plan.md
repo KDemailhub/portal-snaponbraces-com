@@ -1,93 +1,43 @@
+## 1. Email sender → `notify@info.inkd.snaponbraces.com`
 
-# Production Hardening — Round 4
+Per your instruction, you'll add/verify `info.inkd.snaponbraces.com` later in the other workspace. I'll update the code now so once it's verified, sends start working from that address. Until then, sends will fail with `no_matching_sender` (expected).
 
-Four parallel workstreams from the chosen options. All additive; no breaking changes to existing flows.
+Files:
+- `supabase/functions/send-transactional-email/index.ts` — set `FROM_ADDRESS = "${SITE_NAME} <notify@info.inkd.snaponbraces.com>"` and update the verified-domain comment.
+- `supabase/functions/auth-email-hook/index.ts` — same change to `FROM_ADDRESS`; keep `ROOT_DOMAIN` as `inkd.snaponbraces.com` (it's only used to build unsubscribe/site links, not the sender).
+- Redeploy both edge functions.
 
-## 1. Multi-Country Timezone Wiring
+## 2. IPR stage assignment pulls in adjacent contacts (orange leaks when you picked only red)
 
-**Goal:** Every user has a country + IANA timezone in backend; every appointment/booking/calendar surface renders in the relevant clinic/user TZ instead of the visitor browser's TZ.
+### Why it happens
+`assignSelectedToStage` in `src/pages/PlanEditor.tsx` (lines ~989–1020) does this per selected contact `t1-t2`:
 
-**Schema (migration):**
-- Add `country` (text, ISO-2) and ensure `timezone` (text, IANA) on `profiles`. `timezone` already exists at signup via prior work; add `country` and backfill where possible.
-- Add `timezone` to `settings_entities` (clinic-level override) — fallback chain: appointment.tz → clinic.tz → owner.profile.tz → 'Asia/Kolkata'.
-- Add `get_effective_tz(patient_id uuid)` SECURITY DEFINER helper for server-side resolution.
+```ts
+[`${t1}m`, `${t1}d`, `${t2}m`, `${t2}d`].forEach(k => { ...copy from Total... });
+```
 
-**Frontend:**
-- New `src/lib/countries.ts` — ISO-2 → default IANA TZ map (~250 entries, curated).
-- `src/pages/Auth.tsx` signup form: replace raw TZ dropdown with **Country** dropdown (searchable); auto-fills TZ; advanced disclosure lets user override TZ.
-- `src/pages/TeamManagement.tsx`: admin can edit any user's country + TZ.
-- `src/pages/Profile.tsx`: user can edit their own country + TZ.
-- New `src/lib/tz.ts` with `formatInTz(date, fmt, tz)`, `nowInTz(tz)`, `toUtc(local, tz)` wrapping `date-fns-tz`.
-- Refactor TZ-sensitive surfaces to use clinic/owner TZ:
-  - `AppointmentCalendar`, `AppointmentList`, `KioskCheckIn`
-  - `PublicBooking`, `PublicBookV2`, booking link emails
-  - Appointment change request UI + decide edge function
-  - Notification emails — already server-side, pass `recipient_tz` to template renderer.
+But each tooth surface is **shared with the neighbouring contact**:
+- Contact `42-41` is made of `42m` + `41m` (midline) — copying `42d`/`41d` also drags in surfaces of contacts `43-42` and `41-31`.
+- Contact `43-42` is `43m` + `42d`; copying `43d` drags in `44-43`'s surface.
 
-**Bundle impact:** +~15 KB (`date-fns-tz` + country list).
+So when you select only the red (>0.3 mm) contacts on Total, the new stage row also receives one surface of each *adjacent* contact, which the grid then renders as a one-sided arrow value (e.g. `←0.2` in orange). That's the "orange ones I didn't pick" you're seeing in the screenshot.
 
-## 2. Legacy Dummy User Cleanup
+### Fix
+Mirror the exact surface-pair logic already used by `getContact` in `IPRQuadrantDiagram.tsx` so we copy **only the two surfaces that form the selected contact**:
 
-**Goal:** Bulk-archive invoices owned by `@dummy.local` users, then delete the user accounts.
+- midline pair (`11-21`, `41-31`): copy `${t1}m` and `${t2}m`
+- left of midline (left tooth in `18..11` / `48..41`): copy `${t1}m` (mesial of left) and `${t2}d` (distal of right)
+- right of midline: copy `${t1}d` and `${t2}m`
 
-**Edge function:** new `cleanup-legacy-dummy-users` (admin-only, JWT-verified):
-1. Lists all profiles with `email like '%@dummy.local'`.
-2. For each: copies their invoices/receipts/expenses into `user_archives` (existing table) with `reason='legacy_dummy_cleanup'`.
-3. Soft-deletes invoices/receipts (set `deleted_at`, keep for audit).
-4. Calls `auth.admin.deleteUser` for each.
-5. Returns a summary report.
+Implementation in `assignSelectedToStage`:
+1. Import the FDI tooth arrays (or inline the same `UPPER_TEETH`/`LOWER_TEETH` constants used by the diagram — keep one shared source if easy).
+2. For each selected `arch:t1-t2`, look up `leftIdx` in the arch's tooth array, pick the two surface keys above, and copy each only if `totalStep.values[key] > 0`.
+3. Drop the 4-key sweep; everything else (insert before Total, merge into existing stage with same name, toast) stays the same.
 
-**UI:** add a button in `/admin/data-quality` → "Cleanup Legacy Dummy Accounts" that calls the function and shows the report (dry-run toggle first).
+This guarantees the assigned stage only contains values for contacts you actually selected, so picking only red contacts produces a stage with only red cells.
 
-## 3. Asset Dedup Backfill
+No changes needed in `IPRQuadrantDiagram.tsx` — the renderer already handles partial/one-sided values correctly; the bug is purely in what gets written.
 
-**Goal:** One-shot server job to rehash all pre-existing `assets`, repoint `asset_links` to the canonical row, and soft-delete extras.
-
-**Edge function:** new `asset-dedup-backfill` (admin-only):
-1. Pages through `assets` (chunked 500/run) where `sha256` is NULL or duplicate.
-2. Downloads bytes from storage, computes SHA-256.
-3. If a canonical row (earliest created_at with same hash + bucket) already exists, repoint all `asset_links.asset_id` to canonical and soft-delete the dupe.
-4. Idempotent; safe to re-run.
-
-**UI:** button in `/admin/data-quality` with progress count + dry-run toggle.
-
-## 4. FAB Registry Coverage
-
-Add `useRegisterFab` + contextual FAB to:
-- `src/pages/ProductionDashboard.tsx` → "New Production Job"
-- `src/pages/Inventory.tsx` → "Add Inventory Item"
-- `src/pages/CRMHub.tsx` → "New Contact"
-- `src/pages/BillingList.tsx` → "New Invoice"
-
-Pure additive — uses existing pattern from clinical/case modules.
-
-## 5. Admin MFA Enforcement
-
-**Migration:** add `mfa_required` boolean to `app_feature_flags` (default false for now; user can flip per role).
-
-**Auth flow:** in `src/hooks/useAuth.tsx` post sign-in:
-- If user is admin AND no verified TOTP factor exists, redirect to `/profile?enroll_mfa=1` with a banner that blocks navigation until enrollment completes.
-
-**Profile page:** new MFA section using `supabase.auth.mfa.enroll` (TOTP) + QR code (use `qrcode` lib already in dep tree if present; otherwise inline SVG).
-
-## Execution Order
-
-1. Migration (TZ columns + helper, feature flag).
-2. Backend services + edge functions (cleanup, dedup, MFA enrollment helpers).
-3. Frontend wiring (Auth signup, Profile, TeamManagement, calendar/booking surfaces).
-4. FAB registry additions.
-5. Admin Data Quality UI buttons.
-6. QA: lint scripts (`lint-notification-coverage`, `lint-project-surfaces`), manual smoke per role.
-
-## Out of Scope (deferred per user choice)
-
-- `.limit()` rollout on 190 uncapped queries.
-- Orphan page file deletion (verified still routed).
-- Knowledge service M1 stub upgrade.
-
-## Risks & Mitigations
-
-- **TZ migration of stored timestamps:** all DB timestamps stay UTC (`timestamptz`); only display layer changes. Zero data migration needed.
-- **Country dropdown UX:** use Combobox with search to avoid long scroll.
-- **MFA lockout:** provide recovery codes during enrollment; admin can reset via service-role function.
-- **Dummy user cleanup:** dry-run mandatory before destructive run; archives are restorable.
+### Out of scope
+- Movement / `TM_data.csv` parsing — your IPR grid is correct; the issue is the assignment writer, not the CSV import.
+- No DB / migration changes.
