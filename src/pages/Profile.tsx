@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { supabase } from '@/integrations/supabase/client';
@@ -19,6 +20,8 @@ import { COUNTRIES, tzForCountry } from '@/lib/countries';
 export default function Profile() {
   const { user } = useAuth();
   const { isAdmin } = useRole();
+  const [searchParams] = useSearchParams();
+  const enrollMfaForced = searchParams.get('enroll_mfa') === '1';
   const [displayName, setDisplayName] = useState('');
   const [clinicName, setClinicName] = useState('');
   const [timezone, setTimezone] = useState<string>('Asia/Kolkata');
@@ -62,6 +65,14 @@ export default function Profile() {
       });
     }
   }, [user, isAdmin]);
+
+  // Auto-start enrollment when the admin was redirected here by the MFA gate.
+  useEffect(() => {
+    if (enrollMfaForced && isAdmin && !mfaLoading && !mfaEnrolled && !qrCode && !enrolling) {
+      startMfaEnroll();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enrollMfaForced, isAdmin, mfaLoading, mfaEnrolled]);
 
   const save = async () => {
     if (!user) return;
