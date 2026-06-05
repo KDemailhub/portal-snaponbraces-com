@@ -429,6 +429,7 @@ export default function Inventory() {
           <DialogFooter><Button onClick={saveTransaction}>{txForm.transaction_type === 'use' ? 'Record Usage' : 'Record Restock'}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
+      <PageQuickFab id="inventory-add-item" label="Add Item" icon={Plus} onClick={openAdd} disabled={!canEdit} />
     </div>
   );
 }

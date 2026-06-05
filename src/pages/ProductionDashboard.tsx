@@ -358,6 +358,9 @@ export default function ProductionDashboard() {
       )}
         </TabsContent>
       </Tabs>
+      {!isReadOnly && !isExternalView && !isDesigner && (
+        <PageQuickFab id="production-new-job" label="New Job" icon={Plus} onClick={() => navigate('/production/new')} />
+      )}
     </div>
   );
 }

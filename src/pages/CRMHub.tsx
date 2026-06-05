@@ -618,6 +618,7 @@ export default function CRMHub() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <PageQuickFab id="crm-new-team-member" label="Add Team Member" icon={UsersIcon} onClick={() => navigate('/team')} disabled={!isAdmin} />
     </div>
   );
 }

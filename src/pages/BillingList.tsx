@@ -516,6 +516,7 @@ export default function BillingList() {
         destructive
         onConfirm={doDeleteInvoice}
       />
+      <PageQuickFab id="billing-new-invoice" label="New Invoice" icon={Plus} onClick={() => navigate('/billing/new')} disabled={!isAdmin} />
     </div>
   );
 }
