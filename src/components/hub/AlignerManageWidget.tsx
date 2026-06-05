@@ -1,5 +1,4 @@
 /**
-import { uploadAsset, linkAssetTo } from '@/services/assets';
  * AlignerManageWidget — manage one or more active aligner treatments per patient.
  *
  * - Patient name shown prominently in the header.
@@ -10,6 +9,7 @@ import { uploadAsset, linkAssetTo } from '@/services/assets';
  * - Team tab and Messages tab unchanged.
  */
 import { useEffect, useMemo, useState } from 'react';
+import { uploadAsset, linkAssetTo } from '@/services/assets';
 import { useNavigate } from 'react-router-dom';
 import { Loader2, CheckCircle2, ChevronLeft, ChevronRight, MessageSquare, Save, Paperclip, X as XIcon, FileText, RefreshCw, Archive, Link2, Image as ImageIcon, ExternalLink, CalendarCog, PauseCircle, PlayCircle, Ban } from 'lucide-react';
 import { Button } from '@/components/ui/button';
