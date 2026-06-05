@@ -604,6 +604,11 @@ export default function Billing() {
           });
         }
         toast.success(finalStatus === 'sent' ? 'Invoice updated & published' : 'Invoice saved');
+        // Exit edit mode after a successful save so the screen returns to the
+        // read-only view (consistent with PatientDetail's Edit Case Info).
+        if (searchParams.get('edit') === 'true') {
+          navigate(`/billing/${invoiceId}`, { replace: true });
+        }
       }
     } catch (e: any) {
       toast.error(e.message || 'Failed to save');

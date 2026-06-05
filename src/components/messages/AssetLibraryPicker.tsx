@@ -41,30 +41,54 @@ export default function AssetLibraryPicker({ open, onOpenChange, caseId, exclude
   const [q, setQ] = useState('');
   const [view, setView] = useState<'grid' | 'list'>('grid');
   const [chip, setChip] = useState<'all' | 'case' | 'plan' | 'message' | 'progress' | 'image' | 'video' | 'document' | 'audio'>('all');
+  const [limit, setLimit] = useState(300);
+  const [hasMore, setHasMore] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setLoading(true);
-    (async () => {
-      // Load case-scoped first (up to 300) then top up with anything else the
-      // user can reach via RLS (another 300). De-dup by id.
+    // Debounce server fetch so typing doesn't fire 1 request per keystroke.
+    const handle = setTimeout(async () => {
+      const cols = 'id, file_url, file_type, file_size, original_name, case_id, tags, uploaded_by, created_at';
+      const needle = q.trim();
+      // Server-side mime prefilter when a media chip is active — keeps payloads small.
+      const mimePrefix =
+        chip === 'image' ? 'image/' :
+        chip === 'video' ? 'video/' :
+        chip === 'audio' ? 'audio/' : null;
+
+      const build = () => {
+        let qb = supabase.from('assets').select(cols).eq('is_deleted', false);
+        if (mimePrefix) qb = qb.ilike('file_type', `${mimePrefix}%`);
+        if (needle) {
+          // Search filename OR any tag containing the needle (case-insensitive).
+          // PostgREST `or` syntax: comma-separated predicates.
+          const safe = needle.replace(/[,()*%]/g, ' ').trim();
+          if (safe) qb = qb.or(`original_name.ilike.%${safe}%,tags.cs.{${safe}}`);
+        }
+        return qb.order('created_at', { ascending: false }).limit(limit);
+      };
+
       const seen = new Set<string>();
       const merged: AssetRow[] = [];
-      const cols = 'id, file_url, file_type, file_size, original_name, case_id, tags, uploaded_by, created_at';
-      if (caseId) {
-        const { data } = await supabase.from('assets').select(cols)
-          .eq('is_deleted', false).eq('case_id', caseId)
-          .order('created_at', { ascending: false }).limit(300);
+      // 1) Case-scoped slice first when a case is in context (only if no search,
+      // so a search across the whole library still finds matches outside the case).
+      if (caseId && !needle) {
+        const { data } = await build().eq('case_id', caseId);
         for (const r of (data || []) as AssetRow[]) if (!seen.has(r.id)) { seen.add(r.id); merged.push(r); }
       }
-      const { data: more } = await supabase.from('assets').select(cols)
-        .eq('is_deleted', false)
-        .order('created_at', { ascending: false }).limit(300);
+      // 2) Then everything else accessible via RLS.
+      const { data: more } = await build();
       for (const r of (more || []) as AssetRow[]) if (!seen.has(r.id)) { seen.add(r.id); merged.push(r); }
       setRows(merged);
+      setHasMore((more?.length || 0) >= limit);
       setLoading(false);
-    })();
-  }, [open, caseId]);
+    }, 200);
+    return () => clearTimeout(handle);
+  }, [open, caseId, q, chip, limit]);
+
+  // Reset pagination when the dialog reopens or the user changes search/filter.
+  useEffect(() => { setLimit(300); }, [open, q, chip, caseId]);
 
   const matchesChip = (r: AssetRow) => {
     if (chip === 'all') return true;
@@ -193,8 +217,16 @@ export default function AssetLibraryPicker({ open, onOpenChange, caseId, exclude
             </div>
           )}
         </div>
-        <div className="flex justify-end pt-2">
-          <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>Close</Button>
+        <div className="flex items-center justify-between pt-2">
+          <div className="text-[11px] text-muted-foreground">
+            {loading ? 'Loading…' : `${visible.length} shown`}
+          </div>
+          <div className="flex items-center gap-2">
+            {hasMore && !loading && (
+              <Button variant="outline" size="sm" onClick={() => setLimit(l => l + 300)}>Load more</Button>
+            )}
+            <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>Close</Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
