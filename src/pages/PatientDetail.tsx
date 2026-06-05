@@ -980,7 +980,7 @@ export default function PatientDetail() {
             {id && <CasePulse patientId={id} />}
             {/* Edit Case Info (collapsible) */}
             {isAdmin &&
-            <Collapsible>
+            <Collapsible open={editCaseOpen} onOpenChange={setEditCaseOpen}>
                 <CollapsibleTrigger asChild>
                   <Button variant="ghost" size="sm" className="text-muted-foreground"><Edit className="w-3 h-3 mr-1" /> Edit Case Info</Button>
                 </CollapsibleTrigger>
@@ -1015,7 +1015,7 @@ export default function PatientDetail() {
                     }
                       <div className="flex gap-2">
                         <Button size="sm" onClick={savePatient} disabled={saving}><Save className="w-3 h-3 mr-1" /> Save</Button>
-                        <Button size="sm" variant="outline" onClick={() => id && loadPatient(id)}>Discard</Button>
+                        <Button size="sm" variant="outline" onClick={() => { if (id) loadPatient(id); setEditCaseOpen(false); }}>Discard</Button>
                       </div>
                     </CardContent>
                   </Card>
