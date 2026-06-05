@@ -28,6 +28,7 @@ import { useVoiceIntent } from '@/hooks/useVoiceIntent';
 import { useQuickCaptures } from '@/hooks/useQuickCaptures';
 import ToothChartSelector, { ToothSelection, AttachTarget } from '@/components/ToothChartSelector';
 import AttachToDialog, { AdHocCapturePayload } from '@/components/quick-capture/AttachToDialog';
+import { uploadAsset, linkAssetTo } from '@/services/assets';
 
 interface QuickCaptureSheetProps {
   open: boolean;
@@ -178,20 +179,24 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
       if (files.length > 0) {
         const rows: { capture_id: string; file_url: string; file_name: string; file_type: string; file_size: number }[] = [];
         for (const pf of files) {
-          const safe = pf.file.name.replace(/[^\w.\-]+/g, '_');
-          const path = `quick-capture/${user.id}/${created.id}/${Date.now()}_${safe}`;
-          const { error: upErr } = await supabase.storage.from('case-files').upload(path, pf.file, {
-            cacheControl: '3600', upsert: false, contentType: pf.file.type,
-          });
-          if (upErr) { console.error('[capture] upload failed', upErr); continue; }
-          const { data: pub } = supabase.storage.from('case-files').getPublicUrl(path);
-          rows.push({
-            capture_id: created.id,
-            file_url: pub.publicUrl,
-            file_name: pf.file.name,
-            file_type: pf.file.type,
-            file_size: pf.file.size,
-          });
+          try {
+            const up = await uploadAsset(pf.file, {
+              context: 'capture',
+              caseId: pickedPatient?.id ?? null,
+              folder: `capture/${pickedPatient?.id ?? user.id}/${created.id}`,
+              tags: labels,
+            });
+            await linkAssetTo(up.asset_id, 'capture', created.id);
+            rows.push({
+              capture_id: created.id,
+              file_url: up.file_url,
+              file_name: up.name,
+              file_type: up.mime,
+              file_size: up.size,
+            });
+          } catch (e) {
+            console.error('[capture] upload failed', e);
+          }
         }
         if (rows.length) {
           const { error } = await supabase.from('quick_capture_attachments').insert(rows);

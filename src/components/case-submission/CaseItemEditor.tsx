@@ -1,4 +1,5 @@
 /**
+import { uploadAsset, linkAssetTo } from '@/services/assets';
  * CaseItemEditor — per-item collapsible card driven entirely by an Item Spec.
  *
  * Renders dynamic tabs (Clinical / Technical / Chart / Attachments / …) based
@@ -118,20 +119,27 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
       const { data: u } = await supabase.auth.getUser();
       const uid = u.user?.id;
       for (const file of Array.from(files)) {
-        const path = `${uid || 'anon'}/case-requests/${caseRequestId}/svc-${index}/${Date.now()}_${file.name}`;
-        const { error: upErr } = await supabase.storage.from('case-files').upload(path, file);
-        if (upErr) { toast.error(`Upload failed: ${file.name}`); continue; }
-        const { data: urlData } = supabase.storage.from('case-files').getPublicUrl(path);
-        const { error: insErr } = await supabase.from('case_service_attachments').insert({
-          case_request_id: caseRequestId,
-          service_index: index,
-          storage_path: path,
-          file_url: urlData.publicUrl,
-          file_name: file.name,
-          file_type: file.type,
-          uploaded_by: uid,
-        });
-        if (insErr) toast.error(`Save failed: ${file.name}`);
+        try {
+          const up = await uploadAsset(file, {
+            context: 'case_request',
+            caseId: null,
+            folder: `case-requests/${caseRequestId}/svc-${index}`,
+            tags: [`case-request:${caseRequestId}`, `svc:${index}`],
+          });
+          await linkAssetTo(up.asset_id, 'case_request', caseRequestId);
+          const { error: insErr } = await supabase.from('case_service_attachments').insert({
+            case_request_id: caseRequestId,
+            service_index: index,
+            storage_path: up.storage_path,
+            file_url: up.file_url,
+            file_name: up.name,
+            file_type: up.mime,
+            uploaded_by: uid,
+          });
+          if (insErr) toast.error(`Save failed: ${file.name}`);
+        } catch (e: any) {
+          toast.error(`Upload failed: ${file.name}`);
+        }
       }
       toast.success('Attached to service');
     } finally {
