@@ -238,6 +238,7 @@ export default function PatientDetail() {
   const [patient, setPatient] = useState<PatientData | null>(null);
   const [sendToProductionPlan, setSendToProductionPlan] = useState<{ id: string; name: string; phaseId: string | null; isAligner: boolean } | null>(null);
   const [patientName, setPatientName] = useState('');
+  const [editCaseOpen, setEditCaseOpen] = useState(false);
   const [patientIdLabel, setPatientIdLabel] = useState('');
   const [doctorName, setDoctorName] = useState('');
   const [clinicName, setClinicName] = useState('');
@@ -554,6 +555,7 @@ export default function PatientDetail() {
         if (error) throw error;
         await logAction({ action: 'Update Patient', target_type: 'patient', target_id: patient.id, target_name: patientName, user_id: user.id, user_name: user.email || '', details: 'Case info updated' });
         toast.success('Case updated!');
+        setEditCaseOpen(false);
       }
     } catch (err: any) {toast.error(err.message || 'Failed to save');}
     setSaving(false);
@@ -978,7 +980,7 @@ export default function PatientDetail() {
             {id && <CasePulse patientId={id} />}
             {/* Edit Case Info (collapsible) */}
             {isAdmin &&
-            <Collapsible>
+            <Collapsible open={editCaseOpen} onOpenChange={setEditCaseOpen}>
                 <CollapsibleTrigger asChild>
                   <Button variant="ghost" size="sm" className="text-muted-foreground"><Edit className="w-3 h-3 mr-1" /> Edit Case Info</Button>
                 </CollapsibleTrigger>
@@ -1013,7 +1015,7 @@ export default function PatientDetail() {
                     }
                       <div className="flex gap-2">
                         <Button size="sm" onClick={savePatient} disabled={saving}><Save className="w-3 h-3 mr-1" /> Save</Button>
-                        <Button size="sm" variant="outline" onClick={() => id && loadPatient(id)}>Discard</Button>
+                        <Button size="sm" variant="outline" onClick={() => { if (id) loadPatient(id); setEditCaseOpen(false); }}>Discard</Button>
                       </div>
                     </CardContent>
                   </Card>
