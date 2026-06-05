@@ -22,6 +22,7 @@ import {
   UserMinus,
 } from 'lucide-react';
 import { formatProjectDate } from '@/lib/format';
+import MaintenanceTools from '@/components/admin/MaintenanceTools';
 
 type Severity = 'critical' | 'warning' | 'info';
 
@@ -441,6 +442,7 @@ export default function AdminDataQuality() {
           );
         })}
       </div>
+      <MaintenanceTools />
     </div>
   );
 }
