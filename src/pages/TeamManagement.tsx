@@ -284,10 +284,33 @@ export default function TeamManagement() {
 
       <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
         <DialogContent className="sm:max-w-md">
-          <DialogHeader><DialogTitle>Edit User</DialogTitle><DialogDescription>Update display name and password hint for {editingMember?.display_name}</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>Edit User</DialogTitle><DialogDescription>Update profile details for {editingMember?.display_name}</DialogDescription></DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2"><Label>Display Name</Label><Input value={editDisplayName} onChange={e => setEditDisplayName(e.target.value)} /></div>
             <div className="space-y-2"><Label>Password Hint</Label><Input value={editPasswordHint} onChange={e => setEditPasswordHint(e.target.value)} /></div>
+            <div className="space-y-2">
+              <Label>Country</Label>
+              <Select
+                value={editCountry}
+                onValueChange={(v) => {
+                  setEditCountry(v);
+                  const tz = tzForCountry(v);
+                  if (tz) setEditTimezone(tz);
+                }}
+              >
+                <SelectTrigger><SelectValue placeholder="Select country" /></SelectTrigger>
+                <SelectContent className="max-h-72">
+                  {COUNTRIES.map(c => (
+                    <SelectItem key={c.code} value={c.code}>{c.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Timezone</Label>
+              <Input value={editTimezone} onChange={e => setEditTimezone(e.target.value)} placeholder="Asia/Kolkata" />
+              <p className="text-[10px] text-muted-foreground">IANA name. Auto-set from country; override if needed.</p>
+            </div>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setEditDialogOpen(false)}>Cancel</Button>
