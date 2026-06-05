@@ -555,6 +555,7 @@ export default function PatientDetail() {
         if (error) throw error;
         await logAction({ action: 'Update Patient', target_type: 'patient', target_id: patient.id, target_name: patientName, user_id: user.id, user_name: user.email || '', details: 'Case info updated' });
         toast.success('Case updated!');
+        setEditCaseOpen(false);
       }
     } catch (err: any) {toast.error(err.message || 'Failed to save');}
     setSaving(false);
