@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { toast } from 'sonner';
 import SnaponLogo from '@/components/SnaponLogo';
 import { HelpCircle, LogIn, KeyRound, UserPlus, Mail } from 'lucide-react';
+import { COUNTRIES, tzForCountry } from '@/lib/countries';
 
 export default function Auth() {
   const [email, setEmail] = useState('');
@@ -35,6 +36,10 @@ export default function Auth() {
     }
   })();
   const [timezone, setTimezone] = useState<string>(browserTz);
+  // Country picker drives default tz at sign-up. User can still expand
+  // "Advanced" to override the IANA zone if their region differs.
+  const [country, setCountry] = useState<string>('');
+  const [showTzAdvanced, setShowTzAdvanced] = useState(false);
   const [loading, setLoading] = useState(false);
   const [tab, setTab] = useState<'signin' | 'signup'>('signin');
   const [mfaChallenge, setMfaChallenge] = useState<{ factorId: string } | null>(null);
@@ -136,8 +141,9 @@ export default function Auth() {
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (password.length < 6) { toast.error('Password must be at least 6 characters'); return; }
+    if (!country) { toast.error('Please select your country'); return; }
     setLoading(true);
-    const { error } = await signUp(email, password, displayName || undefined, timezone);
+    const { error } = await signUp(email, password, displayName || undefined, timezone, country);
     if (error) {
       toast.error(error.message);
     } else {
@@ -258,7 +264,38 @@ export default function Auth() {
                   <Input type="password" placeholder="Min 6 characters" value={password} onChange={e => setPassword(e.target.value)} required minLength={6} />
                 </div>
                 <div className="space-y-2">
-                  <Label>Timezone</Label>
+                  <Label>Country</Label>
+                  <Select
+                    value={country}
+                    onValueChange={(v) => {
+                      setCountry(v);
+                      const tz = tzForCountry(v);
+                      if (tz) setTimezone(tz);
+                    }}
+                  >
+                    <SelectTrigger><SelectValue placeholder="Select your country" /></SelectTrigger>
+                    <SelectContent className="max-h-72">
+                      {COUNTRIES.map(c => (
+                        <SelectItem key={c.code} value={c.code}>{c.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-[10px] text-muted-foreground">
+                    Sets your default timezone so booking links and appointments display in your local time.
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs">Timezone <span className="text-muted-foreground">({timezone})</span></Label>
+                    <button
+                      type="button"
+                      className="text-[10px] text-primary hover:underline"
+                      onClick={() => setShowTzAdvanced(s => !s)}
+                    >
+                      {showTzAdvanced ? 'Hide' : 'Override'}
+                    </button>
+                  </div>
+                  {showTzAdvanced && (
                   <Select value={timezone} onValueChange={setTimezone}>
                     <SelectTrigger><SelectValue placeholder="Select your timezone" /></SelectTrigger>
                     <SelectContent className="max-h-72">
@@ -267,9 +304,7 @@ export default function Auth() {
                       ))}
                     </SelectContent>
                   </Select>
-                  <p className="text-[10px] text-muted-foreground">
-                    Used to schedule appointments and display booking links in your clinic's local time.
-                  </p>
+                  )}
                 </div>
                 <Button type="submit" className="w-full dental-gradient" disabled={loading}>
                   {loading ? 'Creating account...' : 'Create Account'}

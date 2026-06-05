@@ -14,6 +14,7 @@ import { Save, User, ShieldCheck, Loader2, KeyRound, Mail } from 'lucide-react';
 import MyBookingPreferences from '@/components/booking/MyBookingPreferences';
 import BlackoutsManager from '@/components/booking/BlackoutsManager';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
+import { COUNTRIES, tzForCountry } from '@/lib/countries';
 
 export default function Profile() {
   const { user } = useAuth();
@@ -21,6 +22,7 @@ export default function Profile() {
   const [displayName, setDisplayName] = useState('');
   const [clinicName, setClinicName] = useState('');
   const [timezone, setTimezone] = useState<string>('Asia/Kolkata');
+  const [country, setCountry] = useState<string>('');
   const [saving, setSaving] = useState(false);
 
   // MFA state
@@ -46,6 +48,7 @@ export default function Profile() {
         setDisplayName(data.display_name || '');
         setClinicName(data.clinic_name || '');
         if ((data as any).timezone) setTimezone((data as any).timezone);
+        if ((data as any).country) setCountry((data as any).country);
       }
     });
 
@@ -63,7 +66,10 @@ export default function Profile() {
   const save = async () => {
     if (!user) return;
     setSaving(true);
-    const { error } = await supabase.from('profiles').update({ display_name: displayName, clinic_name: clinicName, timezone }).eq('user_id', user.id);
+    const { error } = await supabase
+      .from('profiles')
+      .update({ display_name: displayName, clinic_name: clinicName, timezone, country: country || null } as never)
+      .eq('user_id', user.id);
     if (!error) toast.success('Profile updated');
     else toast.error('Failed to update profile');
     setSaving(false);
@@ -171,6 +177,25 @@ export default function Profile() {
           <CardContent className="space-y-4">
             <div className="space-y-2"><Label>Display Name</Label><Input value={displayName} onChange={e => setDisplayName(e.target.value)} /></div>
             <div className="space-y-2"><Label>Clinic Name</Label><Input value={clinicName} onChange={e => setClinicName(e.target.value)} /></div>
+            <div className="space-y-2">
+              <Label>Country</Label>
+              <Select
+                value={country}
+                onValueChange={(v) => {
+                  setCountry(v);
+                  const tz = tzForCountry(v);
+                  if (tz) setTimezone(tz);
+                }}
+              >
+                <SelectTrigger><SelectValue placeholder="Select your country" /></SelectTrigger>
+                <SelectContent className="max-h-72">
+                  {COUNTRIES.map(c => (
+                    <SelectItem key={c.code} value={c.code}>{c.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-[10px] text-muted-foreground">Selecting a country auto-fills your timezone.</p>
+            </div>
             <div className="space-y-2">
               <Label>Timezone</Label>
               <Select value={timezone} onValueChange={setTimezone}>
