@@ -1,4 +1,4 @@
-import { ReactNode } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole, AppRole } from '@/hooks/useRole';
@@ -6,6 +6,7 @@ import { ModuleAccessContext, ModuleAccess } from '@/hooks/useModuleAccess';
 import { usePermissions, PermModule, PermAction } from '@/hooks/usePermissions';
 import { RouteErrorBoundary } from '@/components/RouteErrorBoundary';
 import { canSee, ModuleKey } from '@/lib/role-modules';
+import { supabase } from '@/integrations/supabase/client';
 
 interface Props {
   children: ReactNode;
@@ -36,12 +37,42 @@ export default function ProtectedRoute({
   const { can, loading: permLoading } = usePermissions();
   const location = useLocation();
 
+  // Admin MFA enforcement gate. When the `admin_mfa_required` feature flag
+  // is enabled, every admin must have a verified TOTP factor before they can
+  // reach any protected route. Until enrolled we force them to /profile.
+  const [mfaCheckDone, setMfaCheckDone] = useState(false);
+  const [mfaEnforcementRedirect, setMfaEnforcementRedirect] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    if (!user || !isAdmin) { setMfaCheckDone(true); return; }
+    // Skip the gate when the user is *already on* /profile so they can enroll.
+    if (location.pathname.startsWith('/profile')) { setMfaCheckDone(true); return; }
+    (async () => {
+      try {
+        const [{ data: flag }, { data: factors }] = await Promise.all([
+          supabase.from('app_feature_flags').select('enabled').eq('name', 'admin_mfa_required').maybeSingle(),
+          supabase.auth.mfa.listFactors(),
+        ]);
+        if (cancelled) return;
+        const required = Boolean(flag?.enabled);
+        const verified = (factors?.totp || []).some(f => f.status === 'verified');
+        setMfaEnforcementRedirect(required && !verified);
+      } catch {
+        // Fail-open: never lock admins out due to a flag-check error.
+      } finally {
+        if (!cancelled) setMfaCheckDone(true);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [user, isAdmin, location.pathname]);
+
   // While auth/role/perms resolve, render nothing — the App-level <Suspense>
   // PageLoader (or the parent Layout shell) covers the screen so we don't
   // flash multiple loaders.
-  if (authLoading || roleLoading || permLoading) return null;
+  if (authLoading || roleLoading || permLoading || !mfaCheckDone) return null;
 
   if (!user) return <Navigate to="/auth" replace />;
+  if (mfaEnforcementRedirect) return <Navigate to="/profile?enroll_mfa=1" replace />;
   if (requireAdmin && !isAdmin) return <Navigate to="/" replace />;
   if (allowedRoles && role && !allowedRoles.includes(role) && !isAdmin) return <Navigate to="/" replace />;
   if (module && !canSee(role, module)) return <Navigate to="/" replace />;
