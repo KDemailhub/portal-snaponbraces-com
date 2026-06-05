@@ -134,13 +134,23 @@ export default function TeamManagement() {
 
   const openEditDialog = (member: TeamMember) => {
     setEditingMember(member); setEditDisplayName(member.display_name);
-    setEditPasswordHint(member.password_hint || ''); setEditDialogOpen(true);
+    setEditPasswordHint(member.password_hint || '');
+    setEditCountry(member.country || '');
+    setEditTimezone(member.timezone || 'Asia/Kolkata');
+    setEditDialogOpen(true);
   };
 
   const handleEditSave = async () => {
     if (!editingMember) return;
     setEditSaving(true);
-    const success = await callManageUser({ action: 'update_user', user_id: editingMember.user_id, display_name: editDisplayName, password_hint: editPasswordHint || null });
+    const success = await callManageUser({
+      action: 'update_user',
+      user_id: editingMember.user_id,
+      display_name: editDisplayName,
+      password_hint: editPasswordHint || null,
+      country: editCountry || null,
+      timezone: editTimezone || null,
+    });
     setEditSaving(false);
     if (success) { toast.success('User updated'); setEditDialogOpen(false); fetchTeam(); }
   };
