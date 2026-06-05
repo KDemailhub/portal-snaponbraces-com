@@ -18,6 +18,8 @@ const BodySchema = z.object({
   password_hint: z.string().nullable().optional(),
   new_password: z.string().min(6).optional(),
   new_role: z.string().optional(),
+  country: z.string().nullable().optional(),
+  timezone: z.string().nullable().optional(),
 });
 
 Deno.serve(async (req) => {
@@ -80,7 +82,7 @@ Deno.serve(async (req) => {
       );
     }
 
-    const { action, user_id, archive_id, display_name, password_hint, new_password, new_role } = parsed.data;
+    const { action, user_id, archive_id, display_name, password_hint, new_password, new_role, country, timezone } = parsed.data;
     if (action !== 'restore_user' && !user_id) {
       return new Response(JSON.stringify({ error: "user_id required" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -102,6 +104,12 @@ Deno.serve(async (req) => {
         }
         if (password_hint !== undefined) {
           await adminClient.from("profiles").update({ password_hint }).eq("user_id", user_id);
+        }
+        if (country !== undefined) {
+          await adminClient.from("profiles").update({ country }).eq("user_id", user_id);
+        }
+        if (timezone !== undefined && timezone) {
+          await adminClient.from("profiles").update({ timezone }).eq("user_id", user_id);
         }
         return new Response(JSON.stringify({ success: true }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" },

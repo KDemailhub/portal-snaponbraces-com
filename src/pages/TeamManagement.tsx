@@ -26,6 +26,7 @@ import UserAssetPolicyDialog from '@/components/admin/UserAssetPolicyDialog';
 import { Lock } from 'lucide-react';
 import type { AppRole } from '@/hooks/useRole';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { COUNTRIES, tzForCountry } from '@/lib/countries';
 
 interface TeamMember {
   user_id: string;
@@ -34,6 +35,8 @@ interface TeamMember {
   password_hint: string | null;
   assignments: { id: string; type: string; value: string; expires_at: string | null; is_primary: boolean }[];
   created_at: string;
+  country?: string | null;
+  timezone?: string | null;
 }
 
 export default function TeamManagement() {
@@ -48,6 +51,8 @@ export default function TeamManagement() {
   const [editingMember, setEditingMember] = useState<TeamMember | null>(null);
   const [editDisplayName, setEditDisplayName] = useState('');
   const [editPasswordHint, setEditPasswordHint] = useState('');
+  const [editCountry, setEditCountry] = useState('');
+  const [editTimezone, setEditTimezone] = useState('Asia/Kolkata');
   const [editSaving, setEditSaving] = useState(false);
 
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
@@ -74,7 +79,7 @@ export default function TeamManagement() {
   };
 
   const fetchTeam = async () => {
-    const { data: profiles } = await supabase.from('profiles').select('user_id, display_name, password_hint, created_at');
+    const { data: profiles } = await supabase.from('profiles').select('user_id, display_name, password_hint, created_at, country, timezone');
     const { data: roles } = await supabase.from('user_roles').select('user_id, role');
     const { data: assignments } = await supabase.from('user_assignments').select('*');
 
@@ -88,6 +93,8 @@ export default function TeamManagement() {
         memberMap[p.user_id] = {
           user_id: p.user_id, display_name: p.display_name || 'Unknown',
           role: (role?.role as AppRole) || 'user', password_hint: p.password_hint,
+          country: (p as any).country || null,
+          timezone: (p as any).timezone || 'Asia/Kolkata',
           assignments: userAssignments, created_at: p.created_at,
         };
       });
