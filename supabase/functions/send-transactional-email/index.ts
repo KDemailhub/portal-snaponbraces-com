@@ -3,11 +3,11 @@ import { renderAsync } from 'npm:@react-email/components@0.0.22'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { TEMPLATES } from '../_shared/transactional-email-templates/registry.ts'
 
-// Email sender configuration — sends via Lovable Emails.
-// FROM_ADDRESS must use a domain verified for the workspace (info.inkd.snaponbraces.com — pending verification in target workspace).
+// Email sender configuration — enqueues to Lovable Emails queue.
+// SENDER_DOMAIN is the verified delegated subdomain managed by Lovable.
 const SITE_NAME = "Snap-on Braces Portal"
-const FROM_ADDRESS = `${SITE_NAME} <notify@info.inkd.snaponbraces.com>`
-const RESEND_API_URL = 'https://api.resend.com/emails'
+const SENDER_DOMAIN = "info.inkd.snaponbraces.com"
+const FROM_ADDRESS = `${SITE_NAME} <notify@${SENDER_DOMAIN}>`
 const UNSUBSCRIBE_BASE_URL = `${Deno.env.get('SUPABASE_URL')}/functions/v1/handle-email-unsubscribe`
 
 const corsHeaders = {
@@ -35,63 +35,6 @@ function appendUnsubscribeFooter(html: string, text: string, token: string): { h
     ? html.replace('</body>', `${footerHtml}</body>`)
     : html + footerHtml
   return { html: injectedHtml, text: text + footerText }
-}
-
-async function sendViaResend(params: {
-  to: string
-  subject: string
-  html: string
-  text: string
-  idempotencyKey: string
-  unsubscribeUrl: string
-}): Promise<{ ok: true; id: string } | { ok: false; status: number; error: string }> {
-  const apiKey = Deno.env.get('RESEND_API_KEY')
-  if (!apiKey) {
-    return { ok: false, status: 500, error: 'RESEND_API_KEY not configured' }
-  }
-
-  // Retry on 429/5xx with exponential backoff.
-  let lastStatus = 0
-  let lastError = ''
-  for (let attempt = 0; attempt < 3; attempt++) {
-    if (attempt > 0) {
-      await new Promise((r) => setTimeout(r, 500 * Math.pow(2, attempt - 1)))
-    }
-    try {
-      const res = await fetch(RESEND_API_URL, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-          'Idempotency-Key': params.idempotencyKey,
-        },
-        body: JSON.stringify({
-          from: FROM_ADDRESS,
-          to: [params.to],
-          subject: params.subject,
-          html: params.html,
-          text: params.text,
-          headers: {
-            'List-Unsubscribe': `<${params.unsubscribeUrl}>`,
-            'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-          },
-        }),
-      })
-      if (res.ok) {
-        const data = await res.json().catch(() => ({}))
-        return { ok: true, id: data.id ?? '' }
-      }
-      lastStatus = res.status
-      lastError = await res.text().catch(() => res.statusText)
-      if (res.status !== 429 && res.status < 500) {
-        return { ok: false, status: lastStatus, error: lastError }
-      }
-    } catch (e) {
-      lastStatus = 0
-      lastError = e instanceof Error ? e.message : String(e)
-    }
-  }
-  return { ok: false, status: lastStatus, error: lastError }
 }
 
 Deno.serve(async (req) => {
