@@ -243,7 +243,7 @@ async function handleWebhook(req: Request): Promise<Response> {
 
   const messageId = crypto.randomUUID()
 
-  // Log pending BEFORE send so we have a record even if send crashes
+  // Log pending BEFORE enqueue so we have a record even if enqueue crashes
   await supabase.from('email_send_log').insert({
     message_id: messageId,
     template_name: emailType,
@@ -251,84 +251,45 @@ async function handleWebhook(req: Request): Promise<Response> {
     status: 'pending',
   })
 
-  // Send directly via Resend with retry-on-429/5xx.
-  const apiKey = Deno.env.get('RESEND_API_KEY')
-  if (!apiKey) {
-    console.error('RESEND_API_KEY not configured')
+  // Enqueue to auth_emails queue. process-email-queue worker sends via
+  // Lovable Email API using the verified SENDER_DOMAIN.
+  const { error: enqueueError } = await supabase.rpc('enqueue_email', {
+    queue_name: 'auth_emails',
+    payload: {
+      message_id: messageId,
+      run_id,
+      to: payload.data.email,
+      from: FROM_ADDRESS,
+      sender_domain: SENDER_DOMAIN,
+      subject: EMAIL_SUBJECTS[emailType] || 'Notification',
+      html,
+      text,
+      purpose: 'auth',
+      label: emailType,
+      idempotency_key: `auth-${run_id}-${emailType}`,
+      queued_at: new Date().toISOString(),
+    },
+  })
+
+  if (enqueueError) {
+    console.error('Auth email enqueue failed', { error: enqueueError, emailType, run_id })
     await supabase.from('email_send_log').insert({
       message_id: messageId,
       template_name: emailType,
       recipient_email: payload.data.email,
       status: 'failed',
-      error_message: 'RESEND_API_KEY not configured',
+      error_message: `Enqueue: ${enqueueError.message}`.slice(0, 500),
     })
-    return new Response(JSON.stringify({ error: 'Server configuration error' }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    })
-  }
-
-  let lastStatus = 0
-  let lastError = ''
-  let resendId = ''
-  for (let attempt = 0; attempt < 3; attempt++) {
-    if (attempt > 0) await new Promise((r) => setTimeout(r, 500 * Math.pow(2, attempt - 1)))
-    try {
-      const res = await fetch(RESEND_API_URL, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-          'Idempotency-Key': `auth-${run_id}-${emailType}`,
-        },
-        body: JSON.stringify({
-          from: FROM_ADDRESS,
-          to: [payload.data.email],
-          subject: EMAIL_SUBJECTS[emailType] || 'Notification',
-          html,
-          text,
-        }),
-      })
-      if (res.ok) {
-        const data = await res.json().catch(() => ({}))
-        resendId = data.id ?? ''
-        lastStatus = 200
-        break
-      }
-      lastStatus = res.status
-      lastError = await res.text().catch(() => res.statusText)
-      if (res.status !== 429 && res.status < 500) break
-    } catch (e) {
-      lastError = e instanceof Error ? e.message : String(e)
-    }
-  }
-
-  if (lastStatus !== 200) {
-    console.error('Resend auth email failed', { status: lastStatus, error: lastError, emailType, run_id })
-    await supabase.from('email_send_log').insert({
-      message_id: messageId,
-      template_name: emailType,
-      recipient_email: payload.data.email,
-      status: 'failed',
-      error_message: `Resend ${lastStatus}: ${lastError}`.slice(0, 500),
-    })
-    return new Response(JSON.stringify({ error: 'Failed to send email' }), {
+    return new Response(JSON.stringify({ error: 'Failed to queue email' }), {
       status: 502,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
   }
 
-  await supabase.from('email_send_log').insert({
-    message_id: messageId,
-    template_name: emailType,
-    recipient_email: payload.data.email,
-    status: 'sent',
-  })
-
-  console.log('Auth email sent via Resend', { emailType, email: payload.data.email, run_id, id: resendId })
+  console.log('Auth email queued', { emailType, email: payload.data.email, run_id, messageId })
 
   return new Response(
-    JSON.stringify({ success: true, id: resendId }),
+    JSON.stringify({ success: true, queued: true, message_id: messageId }),
     { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
   )
 }
