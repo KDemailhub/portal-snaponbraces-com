@@ -3,11 +3,11 @@ import { renderAsync } from 'npm:@react-email/components@0.0.22'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { TEMPLATES } from '../_shared/transactional-email-templates/registry.ts'
 
-// Email sender configuration — sends via Lovable Emails.
-// FROM_ADDRESS must use a domain verified for the workspace (info.inkd.snaponbraces.com — pending verification in target workspace).
+// Email sender configuration — enqueues to Lovable Emails queue.
+// SENDER_DOMAIN is the verified delegated subdomain managed by Lovable.
 const SITE_NAME = "Snap-on Braces Portal"
-const FROM_ADDRESS = `${SITE_NAME} <notify@info.inkd.snaponbraces.com>`
-const RESEND_API_URL = 'https://api.resend.com/emails'
+const SENDER_DOMAIN = "info.inkd.snaponbraces.com"
+const FROM_ADDRESS = `${SITE_NAME} <notify@${SENDER_DOMAIN}>`
 const UNSUBSCRIBE_BASE_URL = `${Deno.env.get('SUPABASE_URL')}/functions/v1/handle-email-unsubscribe`
 
 const corsHeaders = {
@@ -35,63 +35,6 @@ function appendUnsubscribeFooter(html: string, text: string, token: string): { h
     ? html.replace('</body>', `${footerHtml}</body>`)
     : html + footerHtml
   return { html: injectedHtml, text: text + footerText }
-}
-
-async function sendViaResend(params: {
-  to: string
-  subject: string
-  html: string
-  text: string
-  idempotencyKey: string
-  unsubscribeUrl: string
-}): Promise<{ ok: true; id: string } | { ok: false; status: number; error: string }> {
-  const apiKey = Deno.env.get('RESEND_API_KEY')
-  if (!apiKey) {
-    return { ok: false, status: 500, error: 'RESEND_API_KEY not configured' }
-  }
-
-  // Retry on 429/5xx with exponential backoff.
-  let lastStatus = 0
-  let lastError = ''
-  for (let attempt = 0; attempt < 3; attempt++) {
-    if (attempt > 0) {
-      await new Promise((r) => setTimeout(r, 500 * Math.pow(2, attempt - 1)))
-    }
-    try {
-      const res = await fetch(RESEND_API_URL, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-          'Idempotency-Key': params.idempotencyKey,
-        },
-        body: JSON.stringify({
-          from: FROM_ADDRESS,
-          to: [params.to],
-          subject: params.subject,
-          html: params.html,
-          text: params.text,
-          headers: {
-            'List-Unsubscribe': `<${params.unsubscribeUrl}>`,
-            'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-          },
-        }),
-      })
-      if (res.ok) {
-        const data = await res.json().catch(() => ({}))
-        return { ok: true, id: data.id ?? '' }
-      }
-      lastStatus = res.status
-      lastError = await res.text().catch(() => res.statusText)
-      if (res.status !== 429 && res.status < 500) {
-        return { ok: false, status: lastStatus, error: lastError }
-      }
-    } catch (e) {
-      lastStatus = 0
-      lastError = e instanceof Error ? e.message : String(e)
-    }
-  }
-  return { ok: false, status: lastStatus, error: lastError }
 }
 
 Deno.serve(async (req) => {
@@ -357,11 +300,13 @@ Deno.serve(async (req) => {
       ? template.subject(templateData)
       : template.subject
 
-  // 5. Append unsubscribe footer, then send via Resend directly with retry-on-5xx/429.
+  // 5. Append unsubscribe footer, then enqueue to Lovable Emails queue.
+  // process-email-queue worker picks up and sends via Lovable Email API
+  // using the verified SENDER_DOMAIN.
   const unsubscribeUrl = `${UNSUBSCRIBE_BASE_URL}?token=${unsubscribeToken}`
   const { html: finalHtml, text: finalText } = appendUnsubscribeFooter(html, plainText, unsubscribeToken)
 
-  // Log pending BEFORE send so we have a record even if send crashes
+  // Log pending BEFORE enqueue so we have a record even if enqueue crashes
   await supabase.from('email_send_log').insert({
     message_id: messageId,
     template_name: templateName,
@@ -369,46 +314,43 @@ Deno.serve(async (req) => {
     status: 'pending',
   })
 
-  const sendResult = await sendViaResend({
-    to: effectiveRecipient,
-    subject: resolvedSubject,
-    html: finalHtml,
-    text: finalText,
-    idempotencyKey,
-    unsubscribeUrl,
+  const { error: enqueueError } = await supabase.rpc('enqueue_email', {
+    queue_name: 'transactional_emails',
+    payload: {
+      message_id: messageId,
+      to: effectiveRecipient,
+      from: FROM_ADDRESS,
+      sender_domain: SENDER_DOMAIN,
+      subject: resolvedSubject,
+      html: finalHtml,
+      text: finalText,
+      purpose: 'transactional',
+      label: templateName,
+      idempotency_key: idempotencyKey,
+      unsubscribe_token: unsubscribeToken,
+      queued_at: new Date().toISOString(),
+    },
   })
 
-  if (!sendResult.ok) {
-    console.error('Resend send failed', {
-      status: sendResult.status,
-      error: sendResult.error,
-      templateName,
-      effectiveRecipient,
-    })
+  if (enqueueError) {
+    console.error('Enqueue failed', { error: enqueueError, templateName, effectiveRecipient })
     await supabase.from('email_send_log').insert({
       message_id: messageId,
       template_name: templateName,
       recipient_email: effectiveRecipient,
       status: 'failed',
-      error_message: `Resend ${sendResult.status}: ${sendResult.error}`.slice(0, 500),
+      error_message: `Enqueue: ${enqueueError.message}`.slice(0, 500),
     })
-    return new Response(JSON.stringify({ error: 'Failed to send email' }), {
+    return new Response(JSON.stringify({ error: 'Failed to queue email' }), {
       status: 502,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
   }
 
-  await supabase.from('email_send_log').insert({
-    message_id: messageId,
-    template_name: templateName,
-    recipient_email: effectiveRecipient,
-    status: 'sent',
-  })
-
-  console.log('Transactional email sent via Resend', { templateName, effectiveRecipient, id: sendResult.id })
+  console.log('Transactional email queued', { templateName, effectiveRecipient, messageId })
 
   return new Response(
-    JSON.stringify({ success: true, id: sendResult.id }),
+    JSON.stringify({ success: true, queued: true, message_id: messageId }),
     {
       status: 200,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
