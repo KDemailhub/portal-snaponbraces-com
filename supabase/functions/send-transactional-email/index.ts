@@ -300,11 +300,13 @@ Deno.serve(async (req) => {
       ? template.subject(templateData)
       : template.subject
 
-  // 5. Append unsubscribe footer, then send via Resend directly with retry-on-5xx/429.
+  // 5. Append unsubscribe footer, then enqueue to Lovable Emails queue.
+  // process-email-queue worker picks up and sends via Lovable Email API
+  // using the verified SENDER_DOMAIN.
   const unsubscribeUrl = `${UNSUBSCRIBE_BASE_URL}?token=${unsubscribeToken}`
   const { html: finalHtml, text: finalText } = appendUnsubscribeFooter(html, plainText, unsubscribeToken)
 
-  // Log pending BEFORE send so we have a record even if send crashes
+  // Log pending BEFORE enqueue so we have a record even if enqueue crashes
   await supabase.from('email_send_log').insert({
     message_id: messageId,
     template_name: templateName,
@@ -312,46 +314,43 @@ Deno.serve(async (req) => {
     status: 'pending',
   })
 
-  const sendResult = await sendViaResend({
-    to: effectiveRecipient,
-    subject: resolvedSubject,
-    html: finalHtml,
-    text: finalText,
-    idempotencyKey,
-    unsubscribeUrl,
+  const { error: enqueueError } = await supabase.rpc('enqueue_email', {
+    queue_name: 'transactional_emails',
+    payload: {
+      message_id: messageId,
+      to: effectiveRecipient,
+      from: FROM_ADDRESS,
+      sender_domain: SENDER_DOMAIN,
+      subject: resolvedSubject,
+      html: finalHtml,
+      text: finalText,
+      purpose: 'transactional',
+      label: templateName,
+      idempotency_key: idempotencyKey,
+      unsubscribe_token: unsubscribeToken,
+      queued_at: new Date().toISOString(),
+    },
   })
 
-  if (!sendResult.ok) {
-    console.error('Resend send failed', {
-      status: sendResult.status,
-      error: sendResult.error,
-      templateName,
-      effectiveRecipient,
-    })
+  if (enqueueError) {
+    console.error('Enqueue failed', { error: enqueueError, templateName, effectiveRecipient })
     await supabase.from('email_send_log').insert({
       message_id: messageId,
       template_name: templateName,
       recipient_email: effectiveRecipient,
       status: 'failed',
-      error_message: `Resend ${sendResult.status}: ${sendResult.error}`.slice(0, 500),
+      error_message: `Enqueue: ${enqueueError.message}`.slice(0, 500),
     })
-    return new Response(JSON.stringify({ error: 'Failed to send email' }), {
+    return new Response(JSON.stringify({ error: 'Failed to queue email' }), {
       status: 502,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
   }
 
-  await supabase.from('email_send_log').insert({
-    message_id: messageId,
-    template_name: templateName,
-    recipient_email: effectiveRecipient,
-    status: 'sent',
-  })
-
-  console.log('Transactional email sent via Resend', { templateName, effectiveRecipient, id: sendResult.id })
+  console.log('Transactional email queued', { templateName, effectiveRecipient, messageId })
 
   return new Response(
-    JSON.stringify({ success: true, id: sendResult.id }),
+    JSON.stringify({ success: true, queued: true, message_id: messageId }),
     {
       status: 200,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
