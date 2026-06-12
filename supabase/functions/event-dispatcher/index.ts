@@ -179,6 +179,52 @@ const handlers: Record<
   },
 
   /**
+   * notify_billing_stakeholders — invoice/receipt notifications for users who
+   * can view billing: global finance roles plus project-linked users that have
+   * invoicing view permission. This avoids leaking one clinic's invoices to
+   * every other clinic user while still notifying permitted staff.
+   */
+  async notify_billing_stakeholders(sb, ev, reaction) {
+    const cfg = (reaction.config || {}) as { global_roles?: string[]; title?: string; body?: string };
+    const globalRoles = cfg.global_roles && cfg.global_roles.length
+      ? cfg.global_roles
+      : ["admin", "accounts", "receptionist", "coordinator", "customer_agent", "sales"];
+
+    const recipients = new Set<string>();
+    const { data: staffRows } = await sb.from("user_roles").select("user_id").in("role", globalRoles);
+    (staffRows ?? []).forEach((r: { user_id: string }) => recipients.add(r.user_id));
+
+    const { data: invoice } = await sb
+      .from("invoices")
+      .select("id, patient_id, user_id, primary_user_id, secondary_user_ids")
+      .eq("id", ev.aggregate_id)
+      .maybeSingle();
+
+    const inv = invoice as { patient_id?: string | null; user_id?: string | null; primary_user_id?: string | null; secondary_user_ids?: string[] | null } | null;
+    [inv?.user_id, inv?.primary_user_id].filter(Boolean).forEach((uid) => recipients.add(uid as string));
+    (inv?.secondary_user_ids ?? []).filter(Boolean).forEach((uid) => recipients.add(uid));
+
+    const projectId = ev.patient_id || inv?.patient_id;
+    if (projectId) {
+      const { data: assigns } = await sb
+        .from("user_assignments")
+        .select("user_id")
+        .eq("assignment_type", "patient")
+        .eq("assignment_value", projectId);
+      (assigns ?? []).forEach((r: { user_id: string }) => recipients.add(r.user_id));
+    }
+
+    const allowed = await filterUsersWithPermission(sb, Array.from(recipients), "invoicing", "view");
+    if (!allowed.length) return { ok: true, result: { skipped: "no_permitted_recipients" } };
+
+    const { title, body, link } = renderTitleBody(ev, cfg);
+    const rows = allowed.map((uid) => ({ user_id: uid, title, body, link, is_read: false }));
+    const { error } = await sb.from("notifications").insert(rows);
+    if (error) return { ok: false, error: error.message };
+    return { ok: true, result: { notified: allowed.length } };
+  },
+
+  /**
    * notify_patient_doctor — notify the primary doctor and (if present) the
    * patient-role user(s) linked to this patient. Used for dispatch + appointment.
    */
@@ -329,12 +375,30 @@ function defaultRolesForEvent(eventType: string): string[] {
   return ["admin"];
 }
 
+async function filterUsersWithPermission(sb: Sb, userIds: string[], module: string, action: string): Promise<string[]> {
+  const unique = Array.from(new Set(userIds.filter(Boolean)));
+  if (!unique.length) return [];
+  const { data: profiles } = await sb.from("profiles").select("user_id").in("user_id", unique);
+  const active = new Set((profiles ?? []).map((p: { user_id: string }) => p.user_id));
+  const checks = await Promise.all(unique.filter((uid) => active.has(uid)).map(async (uid) => {
+    const { data, error } = await sb.rpc("has_permission", {
+      _user: uid,
+      _module: module,
+      _action: action,
+    } as never);
+    return !error && data === true ? uid : null;
+  }));
+  return checks.filter((uid): uid is string => Boolean(uid));
+}
+
 function renderTitleBody(
   ev: DomainEvent,
   cfg: Record<string, unknown>,
 ): { title: string; body: string; link: string | null } {
   const p = (ev.payload || {}) as Record<string, unknown>;
   const link = ev.patient_id ? `/patient/${ev.patient_id}` : null;
+  const billingLink = ev.aggregate_id ? `/billing/${ev.aggregate_id}` : "/billing";
+  const text = (value: unknown, fallback: string) => interpolate(String(value || fallback), p);
   switch (ev.event_type) {
     case "job.stage_changed": {
       const stage = String(p.new_stage || "");
@@ -347,11 +411,29 @@ function renderTitleBody(
       const [t, b] = labels[stage] || [`Job stage: ${stage}`, `${display} moved to ${stage}.`];
       return { title: (cfg.title as string) || t, body: (cfg.body as string) || b, link };
     }
+    case "invoice.created":
+      return {
+        title: text(cfg.title, "Invoice created"),
+        body: text(cfg.body, `Invoice ${p.invoice_number || ""} created.`),
+        link: billingLink,
+      };
+    case "invoice.sent":
+      return {
+        title: text(cfg.title, "Invoice sent"),
+        body: text(cfg.body, `Invoice ${p.invoice_number || ""} sent.`),
+        link: billingLink,
+      };
+    case "receipt.recorded":
+      return {
+        title: text(cfg.title, "Payment recorded"),
+        body: text(cfg.body, `Payment received on invoice ${p.invoice_number || ""}.`),
+        link: billingLink,
+      };
     case "invoice.paid":
       return {
-        title: (cfg.title as string) || "Invoice paid",
-        body: (cfg.body as string) || `Invoice ${p.invoice_number || ""} marked paid.`,
-        link: link || "/billing",
+        title: text(cfg.title, "Invoice paid"),
+        body: text(cfg.body, `Invoice ${p.invoice_number || ""} marked paid.`),
+        link: billingLink,
       };
     case "appointment.confirmed":
       return {
@@ -396,6 +478,15 @@ function renderTitleBody(
         link: link || "/dashboard",
       };
   }
+}
+
+function interpolate(template: string, payload: Record<string, unknown>): string {
+  return template
+    .replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_m, key) => String(payload[key] ?? ""))
+    .replace(/(?<!\{)\{\s*([a-zA-Z0-9_]+)\s*\}(?!\})/g, (_m, key) => String(payload[key] ?? ""))
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+([—:·,.])/g, "$1")
+    .trim();
 }
 
 

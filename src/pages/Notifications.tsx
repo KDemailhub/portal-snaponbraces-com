@@ -1,7 +1,10 @@
 import PageHeader from '@/components/layout/PageHeader';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Header from '@/components/Header';
 import { useNotifications, type NotificationItem } from '@/hooks/useNotifications';
+import { useAuth } from '@/hooks/useAuth';
+import { usePermissions } from '@/hooks/usePermissions';
+import { supabase } from '@/integrations/supabase/client';
 import BackButton from '@/components/BackButton';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -43,8 +46,13 @@ const typeIcon = (title: string) => {
 
 export default function Notifications() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const { can, loading: permissionsLoading } = usePermissions();
   const { notifications, loading, markRead, markAllRead: markAllReadCtx } = useNotifications();
   const [tab, setTab] = useState('all');
+  const [billingNotifications, setBillingNotifications] = useState<NotificationItem[]>([]);
+  const [billingLoading, setBillingLoading] = useState(false);
+  const canViewBilling = can('invoicing', 'view');
 
   const markAllRead = async () => { await markAllReadCtx(); toast.success('All marked as read'); };
   const markAsRead = async (n: Notification) => {
@@ -90,12 +98,45 @@ export default function Notifications() {
         return true;
     }
   };
-  const filtered = notifications.filter(n => matchTab(n, tab));
 
-  const unreadCount = notifications.filter(n => !n.is_read).length;
-  const billingCount = notifications.filter(n => matchTab(n, 'billing')).length;
-  const casesCount = notifications.filter(n => matchTab(n, 'cases')).length;
-  const messagesCount = notifications.filter(n => matchTab(n, 'messages')).length;
+  useEffect(() => {
+    if (permissionsLoading) return;
+    if (!user || !canViewBilling) { setBillingNotifications([]); return; }
+    let cancelled = false;
+    setBillingLoading(true);
+    supabase
+      .from('notifications')
+      .select('*')
+      .eq('user_id', user.id)
+      .or([
+        'link.ilike.%/billing%', 'link.ilike.%/patient-ledger%', 'link.ilike.%/receipts%', 'link.ilike.%/expenses%',
+        'title.ilike.%invoice%', 'title.ilike.%receipt%', 'title.ilike.%payment%', 'title.ilike.%expense%', 'title.ilike.%refund%', 'title.ilike.%credit%', 'title.ilike.%bill%',
+        'body.ilike.%invoice%', 'body.ilike.%receipt%', 'body.ilike.%payment%', 'body.ilike.%expense%', 'body.ilike.%refund%', 'body.ilike.%credit%'
+      ].join(','))
+      .order('created_at', { ascending: false })
+      .limit(100)
+      .then(({ data }) => {
+        if (!cancelled) {
+          setBillingNotifications((data || []) as NotificationItem[]);
+          setBillingLoading(false);
+        }
+      });
+    return () => { cancelled = true; };
+  }, [user?.id, canViewBilling, permissionsLoading]);
+
+  useEffect(() => {
+    if (!permissionsLoading && !canViewBilling && tab === 'billing') setTab('all');
+  }, [permissionsLoading, canViewBilling, tab]);
+
+  const visibleNotifications = notifications.filter(n => canViewBilling || !matchTab(n, 'billing'));
+  const sourceNotifications = tab === 'billing' ? billingNotifications : visibleNotifications;
+  const filtered = sourceNotifications.filter(n => matchTab(n, tab));
+
+  const unreadCount = visibleNotifications.filter(n => !n.is_read).length;
+  const billingCount = canViewBilling ? billingNotifications.length : 0;
+  const casesCount = visibleNotifications.filter(n => matchTab(n, 'cases')).length;
+  const messagesCount = visibleNotifications.filter(n => matchTab(n, 'messages')).length;
+  const pageLoading = loading || permissionsLoading || (tab === 'billing' && billingLoading);
 
   return (
     <div className="min-h-screen bg-background">
@@ -108,16 +149,16 @@ export default function Notifications() {
         />
 
         <Tabs value={tab} onValueChange={setTab} className="mb-4">
-          <TabsList className="grid grid-cols-5 h-8">
+            <TabsList className={`grid ${canViewBilling ? 'grid-cols-5' : 'grid-cols-4'} h-8`}>
             <TabsTrigger value="all" className="text-xs">All</TabsTrigger>
             <TabsTrigger value="unread" className="text-xs">Unread{unreadCount > 0 ? ` (${unreadCount})` : ''}</TabsTrigger>
             <TabsTrigger value="cases" className="text-xs">Cases{casesCount > 0 ? ` (${casesCount})` : ''}</TabsTrigger>
-            <TabsTrigger value="billing" className="text-xs">Billing{billingCount > 0 ? ` (${billingCount})` : ''}</TabsTrigger>
+              {canViewBilling && <TabsTrigger value="billing" className="text-xs">Billing{billingCount > 0 ? ` (${billingCount})` : ''}</TabsTrigger>}
             <TabsTrigger value="messages" className="text-xs">Msgs{messagesCount > 0 ? ` (${messagesCount})` : ''}</TabsTrigger>
           </TabsList>
         </Tabs>
 
-        {loading ? (
+        {pageLoading ? (
           <p className="text-center py-10 text-muted-foreground text-sm">Loading...</p>
         ) : filtered.length === 0 ? (
           <div className="text-center py-16">
