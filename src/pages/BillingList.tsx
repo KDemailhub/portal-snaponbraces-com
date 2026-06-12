@@ -10,6 +10,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useRole } from '@/hooks/useRole';
 import { useUserScope } from '@/hooks/useUserScope';
+import { canEditInvoice, canRecordPayment, canDeleteInvoice } from '@/lib/billing-permissions';
 import { supabase } from '@/integrations/supabase/client';
 import Header from '@/components/Header';
 import BillingTabs from '@/components/billing/BillingTabs';
@@ -60,7 +61,10 @@ interface InvoiceRow {
 export default function BillingList() {
   const { user } = useAuth();
   const { effectiveUserId } = useEffectiveUser();
-  const { isAdmin } = useRole();
+  const { isAdmin, role } = useRole();
+  const allowEdit    = canEditInvoice(role);
+  const allowPayment = canRecordPayment(role);
+  const allowDelete  = canDeleteInvoice(role);
   const { canAccessPatient } = useUserScope();
   const navigate = useNavigate();
   const { openPreview } = useRelationalNav();
@@ -461,13 +465,13 @@ export default function BillingList() {
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" onClick={e => e.stopPropagation()}>
                         <DropdownMenuItem onClick={() => navigate(`/billing/${inv.id}?view=true`)}><Eye className="w-3 h-3 mr-2" /> View</DropdownMenuItem>
-                        {isAdmin && <DropdownMenuItem onClick={() => navigate(`/billing/${inv.id}`)}><Pencil className="w-3 h-3 mr-2" /> Edit</DropdownMenuItem>}
-                        {inv.status !== 'paid' && inv.status !== 'cancelled' && (
+                        {allowEdit && <DropdownMenuItem onClick={() => navigate(`/billing/${inv.id}`)}><Pencil className="w-3 h-3 mr-2" /> Edit</DropdownMenuItem>}
+                        {allowPayment && inv.status !== 'paid' && inv.status !== 'cancelled' && (
                           <DropdownMenuItem onClick={() => setPaymentDialogInvoice(inv)}>
                             <ReceiptIcon className="w-3 h-3 mr-2" /> Record Payment
                           </DropdownMenuItem>
                         )}
-                        {isAdmin && (
+                        {allowDelete && (
                           <>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => deleteInvoice(inv.id)}>
@@ -505,13 +509,13 @@ export default function BillingList() {
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onClick={() => navigate(`/billing/${inv.id}?view=true`)}><Eye className="w-3 h-3 mr-2" /> View</DropdownMenuItem>
-                        {isAdmin && <DropdownMenuItem onClick={() => navigate(`/billing/${inv.id}`)}><Pencil className="w-3 h-3 mr-2" /> Edit</DropdownMenuItem>}
-                        {inv.status !== 'paid' && inv.status !== 'cancelled' && (
+                        {allowEdit && <DropdownMenuItem onClick={() => navigate(`/billing/${inv.id}`)}><Pencil className="w-3 h-3 mr-2" /> Edit</DropdownMenuItem>}
+                        {allowPayment && inv.status !== 'paid' && inv.status !== 'cancelled' && (
                           <DropdownMenuItem onClick={() => setPaymentDialogInvoice(inv)}>
                             <ReceiptIcon className="w-3 h-3 mr-2" /> Record Payment
                           </DropdownMenuItem>
                         )}
-                        {isAdmin && <><DropdownMenuSeparator /><DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => deleteInvoice(inv.id)}><Trash2 className="w-3 h-3 mr-2" /> Delete</DropdownMenuItem></>}
+                        {allowDelete && <><DropdownMenuSeparator /><DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => deleteInvoice(inv.id)}><Trash2 className="w-3 h-3 mr-2" /> Delete</DropdownMenuItem></>}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>

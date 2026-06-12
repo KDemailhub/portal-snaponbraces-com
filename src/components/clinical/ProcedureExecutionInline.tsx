@@ -3,12 +3,15 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
-import { Play, CheckCircle, Clock, DollarSign, Receipt, Syringe } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Play, CheckCircle, Clock, DollarSign, Receipt, Syringe, Plus, ChevronDown, ChevronUp } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useRole } from '@/hooks/useRole';
 import { usePermissions } from '@/hooks/usePermissions';
+import { canForwardToInvoicing } from '@/lib/billing-permissions';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -49,9 +52,10 @@ interface ProcedureExecutionInlineProps {
 export default function ProcedureExecutionInline({ patientId, patientName, onBillingUpdate, embedded }: ProcedureExecutionInlineProps) {
   const { user } = useAuth();
   const { effectiveUserId } = useEffectiveUser();
-  const { isAdmin, isReceptionist, isAccounts } = useRole();
+  const { isAdmin, isReceptionist, isAccounts, role } = useRole();
   const { can } = usePermissions();
   const canExecuteProc = can('clinical', 'edit', 'procedures') || can('clinical', 'edit') || can('clinical', 'create');
+  const canForward     = canForwardToInvoicing(role);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const planIdFromUrl = searchParams.get('planId') || searchParams.get('plan_id') || null;
@@ -59,6 +63,57 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
   const [loading, setLoading] = useState(false);
   const initialLoadDone = useRef(false);
   const [completionNotes, setCompletionNotes] = useState<Record<string, string>>({});
+
+  // Ad-hoc procedure entry — for follow-up visits where no plan exists.
+  // Form is collapsed by default; expand to add a one-line procedure that
+  // immediately becomes "completed + unbilled" and is ready to forward to billing.
+  const [adHocOpen, setAdHocOpen] = useState(false);
+  const [presets, setPresets] = useState<Array<{ id: string; name: string; code: string | null; unit_price: number | null }>>([]);
+  const [adHoc, setAdHoc] = useState<{ presetId: string; name: string; code: string; qty: number; fee: number; teeth: string; note: string }>({
+    presetId: '', name: '', code: '', qty: 1, fee: 0, teeth: '', note: '',
+  });
+  useEffect(() => {
+    if (!adHocOpen || presets.length > 0) return;
+    supabase.from('presets')
+      .select('id, name, code, unit_price')
+      .in('type', ['procedure', 'fee', 'item'])
+      .order('name')
+      .then(({ data }) => setPresets((data || []) as any));
+  }, [adHocOpen, presets.length]);
+  const applyPreset = (id: string) => {
+    const p = presets.find(x => x.id === id);
+    if (!p) { setAdHoc(prev => ({ ...prev, presetId: '' })); return; }
+    setAdHoc(prev => ({ ...prev, presetId: p.id, name: p.name, code: p.code || '', fee: Number(p.unit_price ?? 0) }));
+  };
+  const submitAdHoc = async () => {
+    if (!user) { toast.error('Sign in to add procedure'); return; }
+    if (!adHoc.name.trim()) { toast.error('Pick a procedure or enter a name'); return; }
+    const providerId = effectiveUserId || user.id;
+    const teeth = adHoc.teeth.split(',').map(t => t.trim()).filter(Boolean);
+    const qty = Math.max(1, Number(adHoc.qty) || 1);
+    const fee = Number(adHoc.fee) || 0;
+    const nowIso = new Date().toISOString();
+    const { error } = await supabase.from('procedure_records').insert({
+      patient_id: patientId,
+      procedure_name: adHoc.name.trim(),
+      procedure_code: adHoc.code || null,
+      tooth_numbers: teeth,
+      status: 'completed',
+      billing_status: 'unbilled',
+      provider_id: providerId,
+      completed_by: providerId,
+      completed_at: nowIso,
+      fee: fee * qty,
+      preset_id: adHoc.presetId || null,
+      notes: adHoc.note ? `${adHoc.note}${qty > 1 ? ` · qty ${qty}` : ''}` : (qty > 1 ? `Qty ${qty}` : null),
+    } as any);
+    if (error) { toast.error('Failed to add procedure'); return; }
+    toast.success('Procedure added and marked completed');
+    setAdHoc({ presetId: '', name: '', code: '', qty: 1, fee: 0, teeth: '', note: '' });
+    setAdHocOpen(false);
+    onBillingUpdate?.();
+    loadProcedures();
+  };
 
   const requestIdRef = useRef(0);
   const loadProcedures = useCallback(async () => {
@@ -194,7 +249,7 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
     grouped[key].push(p);
   });
 
-  const canGenerateInvoice = isAdmin || isReceptionist || isAccounts;
+  const canGenerateInvoice = canForward;
 
   const generateInvoice = async () => {
     // Re-resolve missing fees from the preset catalog (by preset_id, then by procedure_code)
@@ -277,6 +332,77 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
           </div>
         )}
         <p className="mb-2 text-[10px] text-muted-foreground bg-muted/40 rounded px-2 py-1">💡 To update statuses by voice, use the Voice-to-Clinical recorder at the top of this panel — say e.g. "16 composite done" or "28 extracted today".</p>
+
+        {/* Ad-hoc procedure entry — for follow-ups / standalone visits.
+            Adds a completed + unbilled procedure that can be forwarded to invoicing. */}
+        {canExecuteProc && (
+          <div className="mb-3 rounded-md border bg-muted/20">
+            <button
+              type="button"
+              onClick={() => setAdHocOpen(v => !v)}
+              className="w-full flex items-center justify-between px-2 py-1.5 text-[11px] font-medium hover:bg-muted/40 rounded-md"
+            >
+              <span className="flex items-center gap-1.5"><Plus className="w-3 h-3" /> Add procedure to ledger (no plan needed)</span>
+              {adHocOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+            </button>
+            {adHocOpen && (
+              <div className="p-2 space-y-2 border-t">
+                <div className="grid grid-cols-1 sm:grid-cols-[1fr_70px_90px] gap-2">
+                  <div className="space-y-1">
+                    <label className="text-[10px] text-muted-foreground">Procedure</label>
+                    {presets.length > 0 ? (
+                      <Select value={adHoc.presetId} onValueChange={applyPreset}>
+                        <SelectTrigger className="h-7 text-xs"><SelectValue placeholder="Pick from catalog…" /></SelectTrigger>
+                        <SelectContent className="max-h-64">
+                          {presets.map(p => (
+                            <SelectItem key={p.id} value={p.id} className="text-xs">
+                              {p.name}{p.code ? ` · ${p.code}` : ''}{p.unit_price ? ` · $${p.unit_price}` : ''}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <Input className="h-7 text-xs text-foreground bg-background" placeholder="Procedure name"
+                        value={adHoc.name} onChange={e => setAdHoc(prev => ({ ...prev, name: e.target.value }))} />
+                    )}
+                    {presets.length > 0 && (
+                      <Input className="h-6 text-[11px] text-foreground bg-background" placeholder="…or type a custom name"
+                        value={adHoc.name} onChange={e => setAdHoc(prev => ({ ...prev, name: e.target.value, presetId: '' }))} />
+                    )}
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] text-muted-foreground">Qty</label>
+                    <Input type="number" min={1} className="h-7 text-xs text-foreground bg-background"
+                      value={adHoc.qty} onChange={e => setAdHoc(prev => ({ ...prev, qty: Number(e.target.value) || 1 }))} />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] text-muted-foreground">Fee (each)</label>
+                    <Input type="number" step="0.01" className="h-7 text-xs text-foreground bg-background"
+                      value={adHoc.fee} onChange={e => setAdHoc(prev => ({ ...prev, fee: Number(e.target.value) || 0 }))} />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <Input className="h-7 text-xs text-foreground bg-background" placeholder="Teeth (comma sep, optional) e.g. 16, 26"
+                    value={adHoc.teeth} onChange={e => setAdHoc(prev => ({ ...prev, teeth: e.target.value }))} />
+                  <Input className="h-7 text-xs text-foreground bg-background" placeholder="Comment / note (optional)"
+                    value={adHoc.note} onChange={e => setAdHoc(prev => ({ ...prev, note: e.target.value }))} />
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] text-muted-foreground">
+                    Line total: <span className="text-foreground font-medium">${((Number(adHoc.fee) || 0) * (Number(adHoc.qty) || 1)).toLocaleString()}</span>
+                  </span>
+                  <div className="flex gap-1">
+                    <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => setAdHocOpen(false)}>Cancel</Button>
+                    <Button size="sm" className="h-6 text-[10px] gap-1" onClick={submitAdHoc}>
+                      <CheckCircle className="w-3 h-3" /> Add &amp; mark done
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         {loading ? (
           <p className="text-xs text-muted-foreground animate-pulse">Loading procedures...</p>
         ) : procedures.length === 0 ? (

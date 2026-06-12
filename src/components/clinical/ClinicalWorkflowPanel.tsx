@@ -4,15 +4,13 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Eye, ClipboardList, Syringe, PanelRightOpen } from 'lucide-react';
+import { Eye, ClipboardList, Syringe, PanelRightOpen, Receipt } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useNavigate } from 'react-router-dom';
 import ClinicalFindingsPanel, { Finding } from './ClinicalFindingsPanel';
 import TreatmentPlanOptionsPanel from './TreatmentPlanOptionsPanel';
-import ProcedureExecutionInline from './ProcedureExecutionInline';
+import ProceduresAndLedgerPanel from './ProceduresAndLedgerPanel';
 import VoiceClinicalCapture, { ExtractedClinical } from './VoiceClinicalCapture';
-import PatientNotesLedger from '../PatientNotesLedger';
-import SideRailDrawer from '../SideRailDrawer';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { BottomDockPanel } from '@/components/ui/bottom-dock-panel';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -354,7 +352,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
           <ClipboardList className="w-3 h-3" /> Plans
         </TabsTrigger>
         <TabsTrigger value="execution" className="text-[10px] gap-1 data-[state=active]:bg-green-500/20">
-          <Syringe className="w-3 h-3" /> Execution
+          <Receipt className="w-3 h-3" /> Procedures &amp; Ledger
         </TabsTrigger>
       </TabsList>
 
@@ -394,11 +392,10 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
 
       <TabsContent value="execution" className="flex-1 overflow-y-auto m-0" forceMount={mountedTabs.has('execution') ? true : undefined} hidden={activeTab !== 'execution'}>
         {mountedTabs.has('execution') && (
-          <ProcedureExecutionInline
+          <ProceduresAndLedgerPanel
             patientId={patientId}
             patientName={patientName}
-            embedded
-            onBillingUpdate={loadProcedures}
+            onProcedureChange={loadProcedures}
           />
         )}
       </TabsContent>
@@ -430,7 +427,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
               <SheetTrigger asChild>
                 <Button size="sm" variant="default" className="gap-1.5 h-8 xl:hidden">
                   <PanelRightOpen className="w-3.5 h-3.5" />
-                  <span className="text-xs">Findings · Plans · Execution</span>
+                  <span className="text-xs">Findings · Plans · Procedures &amp; Ledger</span>
                   <Badge variant="secondary" className="ml-1 text-[9px] h-4 px-1">
                     {findingsCount + proceduresCount}
                   </Badge>
@@ -451,7 +448,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
           ) : (
             <Button size="sm" variant="default" className="gap-1.5 h-8" onClick={() => setWorkflowOpen(true)}>
               <PanelRightOpen className="w-3.5 h-3.5" />
-              <span className="text-xs">Findings · Plans · Execution</span>
+              <span className="text-xs">Findings · Plans · Procedures &amp; Ledger</span>
               <Badge variant="secondary" className="ml-1 text-[9px] h-4 px-1">
                 {findingsCount + proceduresCount}
               </Badge>
@@ -548,23 +545,14 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
               />
             </div>
 
-            {/* Reconciliation Ledger.
-                Desktop (≥lg): full-width panel below the chart.
-                Mobile (<lg): collapsed into a left-edge SideRailDrawer. */}
-            <div className="hidden lg:block border rounded-lg p-3 bg-card">
-              <PatientNotesLedger patientId={patientId} embedded />
-            </div>
-            <div className="lg:hidden">
-              <SideRailDrawer label="Ledger" inlineOnDesktop={false}>
-                <PatientNotesLedger patientId={patientId} embedded />
-              </SideRailDrawer>
-            </div>
+            {/* Reconciliation ledger now lives inside the "Procedures & Ledger"
+                sub-tab so execution + comments + billing are one workflow. */}
           </div>
 
           {/* Inline workflow at xl+ — always visible, sticky beside chart */}
           <aside className="hidden xl:flex xl:col-span-4 flex-col border rounded-lg p-3 bg-card sticky top-16 self-start max-h-[calc(100vh-5rem)] min-h-0">
             <div className="flex items-center justify-between pb-2 mb-2 border-b shrink-0 gap-2">
-              <p className="text-xs font-semibold">Findings · Plans · Execution</p>
+              <p className="text-xs font-semibold">Findings · Plans · Procedures &amp; Ledger</p>
               {workflowHeaderExtra}
             </div>
             <div className="flex-1 min-h-0 flex flex-col">
