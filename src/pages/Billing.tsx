@@ -532,7 +532,7 @@ export default function Billing() {
     if (!user || !patientName) { toast.error('Project name required'); return; }
     if (!isAdmin && isNew) { toast.error('Only admin can create invoices'); return; }
     if (!isAdmin && !isNew && status !== 'draft') { toast.error('Only admin can edit non-draft invoices'); return; }
-    if (!placeOfSupply) { toast.error('Place of Supply is required'); return; }
+    // Place of Supply is optional — defaults to executor's / patient's place on save.
     if (isLocked) { toast.error('This invoice is locked (paid). Cannot edit.'); return; }
     setSaving(true);
     const finalStatus = newStatus || status;
@@ -924,8 +924,8 @@ export default function Billing() {
                   </div>
                 )}
                 <div className="md:col-span-2">
-                  <Label className="text-xs">Place of Supply *</Label>
-                  <Input value={placeOfSupply} onChange={e => setPlaceOfSupply(e.target.value)} placeholder="e.g. Maharashtra, Dubai" disabled={!isEditable} />
+                  <Label className="text-xs">Place of Supply</Label>
+                  <Input value={placeOfSupply} onChange={e => setPlaceOfSupply(e.target.value)} placeholder="Optional — defaults from patient/provider" disabled={!isEditable} className="text-foreground bg-background" />
                 </div>
                 <div><Label className="text-xs">GST Number</Label><Input value={gstNumber} onChange={e => setGstNumber(e.target.value)} placeholder="GSTIN" disabled={!isEditable} /></div>
               </CardContent>
