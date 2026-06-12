@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Eye, ClipboardList, Syringe, PanelRightOpen, Receipt } from 'lucide-react';
+import { Eye, ClipboardList, PanelRightOpen } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useNavigate } from 'react-router-dom';
 import ClinicalFindingsPanel, { Finding } from './ClinicalFindingsPanel';
@@ -344,15 +344,12 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
 
   const SubTabs = () => (
     <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col min-h-0">
-      <TabsList className="grid grid-cols-3 h-8 mb-2 shrink-0">
+      <TabsList className="grid grid-cols-2 h-8 mb-2 shrink-0">
         <TabsTrigger value="findings" className="text-[10px] gap-1 data-[state=active]:bg-amber-500/20">
           <Eye className="w-3 h-3" /> Findings
         </TabsTrigger>
         <TabsTrigger value="plans" className="text-[10px] gap-1 data-[state=active]:bg-blue-500/20">
           <ClipboardList className="w-3 h-3" /> Plans
-        </TabsTrigger>
-        <TabsTrigger value="execution" className="text-[10px] gap-1 data-[state=active]:bg-green-500/20">
-          <Receipt className="w-3 h-3" /> Procedures &amp; Ledger
         </TabsTrigger>
       </TabsList>
 
@@ -389,16 +386,6 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
           />
         )}
       </TabsContent>
-
-      <TabsContent value="execution" className="flex-1 overflow-y-auto m-0" forceMount={mountedTabs.has('execution') ? true : undefined} hidden={activeTab !== 'execution'}>
-        {mountedTabs.has('execution') && (
-          <ProceduresAndLedgerPanel
-            patientId={patientId}
-            patientName={patientName}
-            onProcedureChange={loadProcedures}
-          />
-        )}
-      </TabsContent>
     </Tabs>
   );
 
@@ -427,7 +414,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
               <SheetTrigger asChild>
                 <Button size="sm" variant="default" className="gap-1.5 h-8 xl:hidden">
                   <PanelRightOpen className="w-3.5 h-3.5" />
-                  <span className="text-xs">Findings · Plans · Procedures &amp; Ledger</span>
+                  <span className="text-xs">Findings · Plans</span>
                   <Badge variant="secondary" className="ml-1 text-[9px] h-4 px-1">
                     {findingsCount + proceduresCount}
                   </Badge>
@@ -448,7 +435,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
           ) : (
             <Button size="sm" variant="default" className="gap-1.5 h-8" onClick={() => setWorkflowOpen(true)}>
               <PanelRightOpen className="w-3.5 h-3.5" />
-              <span className="text-xs">Findings · Plans · Procedures &amp; Ledger</span>
+              <span className="text-xs">Findings · Plans</span>
               <Badge variant="secondary" className="ml-1 text-[9px] h-4 px-1">
                 {findingsCount + proceduresCount}
               </Badge>
@@ -497,8 +484,10 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
                 onShowDeciduousChange={setShowDeciduous}
                 onOpenFullForm={(tab, teeth) => {
                   setSelectedTeeth(teeth);
-                  setActiveTab(tab);
-                  setWorkflowOpen(true);
+                  // 'execution' is no longer a sub-tab — leave activeTab unchanged
+                  // for procedure quick-actions; otherwise switch.
+                  if (tab === 'findings' || tab === 'plans') setActiveTab(tab);
+                  if (tab !== 'execution') setWorkflowOpen(true);
                 }}
                 onQuickAction={async (tab, payload) => {
                   if (!user) { toast.error('Sign in to make changes'); return; }
@@ -545,14 +534,23 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
               />
             </div>
 
-            {/* Reconciliation ledger now lives inside the "Procedures & Ledger"
-                sub-tab so execution + comments + billing are one workflow. */}
+            {/* Procedures & Ledger — full-width below the chart in the left
+                column on every breakpoint. Findings/Plans stay on the right
+                aside on xl+ (or in the dock/sheet below xl). */}
+            <div className="border rounded-lg p-3 bg-card">
+              <p className="text-xs font-semibold mb-2">Procedures &amp; Ledger</p>
+              <ProceduresAndLedgerPanel
+                patientId={patientId}
+                patientName={patientName}
+                onProcedureChange={loadProcedures}
+              />
+            </div>
           </div>
 
           {/* Inline workflow at xl+ — always visible, sticky beside chart */}
           <aside className="hidden xl:flex xl:col-span-4 flex-col border rounded-lg p-3 bg-card sticky top-16 self-start max-h-[calc(100vh-5rem)] min-h-0">
             <div className="flex items-center justify-between pb-2 mb-2 border-b shrink-0 gap-2">
-              <p className="text-xs font-semibold">Findings · Plans · Procedures &amp; Ledger</p>
+              <p className="text-xs font-semibold">Findings · Plans</p>
               {workflowHeaderExtra}
             </div>
             <div className="flex-1 min-h-0 flex flex-col">
