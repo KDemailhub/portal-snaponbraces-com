@@ -18,6 +18,8 @@ import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { recordReceipt } from '@/services/billing';
 import { formatMoney, safeNum } from '@/lib/money';
+import { useRole } from '@/hooks/useRole';
+import { canRecordPayment } from '@/lib/billing-permissions';
 
 interface Props {
   open: boolean;
@@ -39,6 +41,8 @@ interface Props {
 const PAYMENT_METHODS = ['Cash', 'Card', 'UPI', 'Bank Transfer', 'Cheque', 'Other'];
 
 export default function RecordPaymentDialog({ open, onOpenChange, invoice, onRecorded }: Props) {
+  const { role } = useRole();
+  const allowed = canRecordPayment(role);
   const [amount, setAmount] = useState('');
   const [paymentDate, setPaymentDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [method, setMethod] = useState('Cash');
@@ -64,6 +68,7 @@ export default function RecordPaymentDialog({ open, onOpenChange, invoice, onRec
   const total = safeNum(invoice.amount_usd);
 
   const submit = async () => {
+    if (!allowed) { toast.error('You do not have permission to record payments'); return; }
     const amt = safeNum(amount);
     if (amt <= 0) { toast.error('Enter a payment amount'); return; }
     setSaving(true);
