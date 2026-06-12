@@ -558,6 +558,7 @@ export default function Billing() {
       exchange_rate: currency === 'USD' ? 1 : (Number(exchangeRate) || 1),
       primary_user_id: primaryUserId,
       secondary_user_ids: secondaryUserIds.length > 0 ? secondaryUserIds : null,
+      awaiting_reception: searchParams.get('awaitingReception') === '1' && finalStatus === 'draft',
     };
 
     try {
