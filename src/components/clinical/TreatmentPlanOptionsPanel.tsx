@@ -338,9 +338,9 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
                   <div className="grid grid-cols-12 gap-1 items-center">
                     <Input className="col-span-4 h-7 text-xs" placeholder="Procedure name" value={p.procedure_name} onChange={e => updateProcedure(idx, 'procedure_name', e.target.value)} />
                     <Input className="col-span-2 h-7 text-xs" placeholder="Code" value={p.code} onChange={e => updateProcedure(idx, 'code', e.target.value)} />
-                    <Input className={`col-span-2 h-7 text-xs text-foreground bg-background ${(!p.fee && p.procedure_name) ? 'border-orange-500' : ''}`} type="number" placeholder="Fee" value={p.fee || ''} onChange={e => updateProcedure(idx, 'fee', parseFloat(e.target.value) || 0)} />
-                    <Input className="col-span-1 h-7 text-xs text-foreground bg-background text-center" type="number" placeholder="Qty" value={p.units || ''} onChange={e => updateProcedure(idx, 'units', parseInt(e.target.value) || 1)} />
-                    <div className="col-span-2 text-right text-xs font-semibold text-foreground whitespace-nowrap">${((p.fee || 0) * (p.units || 0)).toLocaleString()}</div>
+                    <Input className={`col-span-2 h-7 text-xs ${(!p.fee && p.procedure_name) ? 'border-orange-500' : ''}`} type="number" placeholder="Fee" value={p.fee || ''} onChange={e => updateProcedure(idx, 'fee', parseFloat(e.target.value) || 0)} />
+                    <Input className="col-span-2 h-7 text-xs" type="number" placeholder="Units" value={p.units || ''} onChange={e => updateProcedure(idx, 'units', parseInt(e.target.value) || 1)} />
+                    <div className="col-span-1 text-right text-[10px] font-medium">${(p.fee * p.units).toLocaleString()}</div>
                     <Button variant="ghost" size="icon" className="col-span-1 h-6 w-6" onClick={() => removeProcedure(idx)}>
                       <Trash2 className="w-2.5 h-2.5" />
                     </Button>

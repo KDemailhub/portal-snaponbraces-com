@@ -3503,7 +3503,6 @@ export type Database = {
           surface: string | null
           tooth_numbers: string[] | null
           treatment_option_id: string | null
-          visit_id: string | null
         }
         Insert: {
           anesthesia_type?: string | null
@@ -3535,7 +3534,6 @@ export type Database = {
           surface?: string | null
           tooth_numbers?: string[] | null
           treatment_option_id?: string | null
-          visit_id?: string | null
         }
         Update: {
           anesthesia_type?: string | null
@@ -3567,7 +3565,6 @@ export type Database = {
           surface?: string | null
           tooth_numbers?: string[] | null
           treatment_option_id?: string | null
-          visit_id?: string | null
         }
         Relationships: [
           {
@@ -5028,54 +5025,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      visits: {
-        Row: {
-          created_at: string
-          created_by: string | null
-          forwarded_invoice_id: string | null
-          id: string
-          is_deleted: boolean
-          note: string | null
-          patient_id: string
-          plan_id: string | null
-          provider_id: string | null
-          purpose_icd10: Json
-          status: string
-          updated_at: string
-          visit_date: string
-        }
-        Insert: {
-          created_at?: string
-          created_by?: string | null
-          forwarded_invoice_id?: string | null
-          id?: string
-          is_deleted?: boolean
-          note?: string | null
-          patient_id: string
-          plan_id?: string | null
-          provider_id?: string | null
-          purpose_icd10?: Json
-          status?: string
-          updated_at?: string
-          visit_date?: string
-        }
-        Update: {
-          created_at?: string
-          created_by?: string | null
-          forwarded_invoice_id?: string | null
-          id?: string
-          is_deleted?: boolean
-          note?: string | null
-          patient_id?: string
-          plan_id?: string | null
-          provider_id?: string | null
-          purpose_icd10?: Json
-          status?: string
-          updated_at?: string
-          visit_date?: string
-        }
-        Relationships: []
       }
       visual_guides: {
         Row: {
