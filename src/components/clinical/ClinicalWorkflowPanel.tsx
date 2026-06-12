@@ -545,23 +545,14 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
               />
             </div>
 
-            {/* Reconciliation Ledger.
-                Desktop (≥lg): full-width panel below the chart.
-                Mobile (<lg): collapsed into a left-edge SideRailDrawer. */}
-            <div className="hidden lg:block border rounded-lg p-3 bg-card">
-              <PatientNotesLedger patientId={patientId} embedded />
-            </div>
-            <div className="lg:hidden">
-              <SideRailDrawer label="Ledger" inlineOnDesktop={false}>
-                <PatientNotesLedger patientId={patientId} embedded />
-              </SideRailDrawer>
-            </div>
+            {/* Reconciliation ledger now lives inside the "Procedures & Ledger"
+                sub-tab so execution + comments + billing are one workflow. */}
           </div>
 
           {/* Inline workflow at xl+ — always visible, sticky beside chart */}
           <aside className="hidden xl:flex xl:col-span-4 flex-col border rounded-lg p-3 bg-card sticky top-16 self-start max-h-[calc(100vh-5rem)] min-h-0">
             <div className="flex items-center justify-between pb-2 mb-2 border-b shrink-0 gap-2">
-              <p className="text-xs font-semibold">Findings · Plans · Execution</p>
+              <p className="text-xs font-semibold">Findings · Plans · Procedures &amp; Ledger</p>
               {workflowHeaderExtra}
             </div>
             <div className="flex-1 min-h-0 flex flex-col">
