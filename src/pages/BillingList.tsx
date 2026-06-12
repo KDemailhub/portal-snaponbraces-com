@@ -360,6 +360,17 @@ export default function BillingList() {
 
         {/* Entity filters row */}
         <div className="flex flex-wrap gap-2 mb-4">
+          {pendingReceptionCount > 0 && (
+            <Button
+              size="sm"
+              variant={showAwaitingOnly ? 'default' : 'outline'}
+              className="h-7 text-[10px] gap-1"
+              onClick={() => setShowAwaitingOnly(v => !v)}
+            >
+              <Clock className="w-3 h-3" /> Pending Invoices
+              <Badge variant="secondary" className="ml-1 text-[9px] h-4 px-1">{pendingReceptionCount}</Badge>
+            </Button>
+          )}
           {clinics.length > 0 && (
             <Select value={filterClinic} onValueChange={setFilterClinic}>
               <SelectTrigger className="w-32 h-7 text-[10px]"><SelectValue placeholder="Clinic" /></SelectTrigger>
@@ -488,11 +499,21 @@ export default function BillingList() {
                     <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setLedgerPatient({ name: inv.patient_name, id: inv.patient_id || '' })} title="Ledger">
                       <BookOpen className="w-3 h-3" />
                     </Button>
-                    {isAdmin && (
-                      <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => deleteInvoice(inv.id)} title="Delete">
-                        <Trash2 className="w-3 h-3" />
-                      </Button>
-                    )}
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" className="h-6 w-6"><MoreVertical className="w-3 h-3" /></Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => navigate(`/billing/${inv.id}?view=true`)}><Eye className="w-3 h-3 mr-2" /> View</DropdownMenuItem>
+                        {isAdmin && <DropdownMenuItem onClick={() => navigate(`/billing/${inv.id}`)}><Pencil className="w-3 h-3 mr-2" /> Edit</DropdownMenuItem>}
+                        {inv.status !== 'paid' && inv.status !== 'cancelled' && (
+                          <DropdownMenuItem onClick={() => setPaymentDialogInvoice(inv)}>
+                            <ReceiptIcon className="w-3 h-3 mr-2" /> Record Payment
+                          </DropdownMenuItem>
+                        )}
+                        {isAdmin && <><DropdownMenuSeparator /><DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => deleteInvoice(inv.id)}><Trash2 className="w-3 h-3 mr-2" /> Delete</DropdownMenuItem></>}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                 </CardContent>
               </Card>
@@ -500,6 +521,37 @@ export default function BillingList() {
           </div>
         )}
       </main>
+
+      <RecordPaymentDialog
+        open={!!paymentDialogInvoice}
+        onOpenChange={(v) => { if (!v) setPaymentDialogInvoice(null); }}
+        invoice={paymentDialogInvoice}
+        onRecorded={() => {
+          // re-fetch by toggling reload
+          setInvoices(prev => prev); // trigger via setLoading reload
+          setLoading(true);
+          // simplest: reload via fetch on next effect by changing user dep is not viable; just refetch inline
+          (async () => {
+            const { data } = await capped<any>(
+              supabase.from('invoices').select('id, patient_name, patient_id, amount_usd, amount_base, currency_local, exchange_rate, balance_due, status, created_at, type, display_id, invoice_number, due_date, case_request_id, is_deleted, user_id, secondary_user_ids, client_details, awaiting_reception')
+                .eq('is_deleted', false).order('created_at', { ascending: false }),
+              200,
+              'BillingList.invoices.reload'
+            );
+            setInvoices((data || []).map((d: any) => ({
+              id: d.id, patient_name: d.patient_name, patient_id: d.patient_id,
+              amount_usd: d.amount_usd, amount_base: d.amount_base ?? d.amount_usd,
+              currency_local: d.currency_local || 'USD', exchange_rate: d.exchange_rate ?? 1,
+              balance_due: d.balance_due || 0, status: d.status,
+              created_at: d.created_at, type: d.type || 'invoice',
+              display_id: d.display_id, invoice_number: d.invoice_number, due_date: d.due_date,
+              case_request_id: d.case_request_id,
+              awaiting_reception: !!d.awaiting_reception,
+            })) as any);
+            setLoading(false);
+          })();
+        }}
+      />
 
       {/* Patient Ledger Sheet */}
       <Sheet open={!!ledgerPatient} onOpenChange={() => setLedgerPatient(null)}>
