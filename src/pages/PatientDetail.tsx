@@ -317,6 +317,7 @@ export default function PatientDetail() {
   const [qrOpen, setQrOpen] = useState(false);
   const [shareSettingsOpen, setShareSettingsOpen] = useState(false);
   const [shareBookingOpen, setShareBookingOpen] = useState(false);
+  const [startVisitOpen, setStartVisitOpen] = useState(false);
   const [deleteType, setDeleteType] = useState<'phase' | 'plan'>('phase');
   const [deleteTargetId, setDeleteTargetId] = useState<string>('');
   const [deleteTargetName, setDeleteTargetName] = useState('');
@@ -832,6 +833,9 @@ export default function PatientDetail() {
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
+            <Button size="sm" className="gap-1" onClick={() => setStartVisitOpen(true)} title="Log a clinical visit (no plan required)">
+              <Stethoscope className="w-3 h-3" /> Start Visit
+            </Button>
             <Button variant="outline" size="sm" title="Show printable Snap QR sticker for this project" onClick={() => setQrOpen(true)}>
               <QrCode className="w-3 h-3 mr-1" /> Snap QR
             </Button>
