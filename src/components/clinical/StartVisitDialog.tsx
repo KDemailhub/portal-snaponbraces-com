@@ -59,7 +59,7 @@ export default function StartVisitDialog({ open, onOpenChange, patientId, patien
     if (!open) return;
     setIcd10([]); setNote(''); setProcedures([{ ...emptyProc }]); setForwardToReception(true);
     listPresets({ module: 'clinical', activeOnly: true })
-      .then(rows => setPresets(rows.filter(r => r.kind === 'procedure' || r.kind === 'fee' || r.kind === 'item')))
+      .then(rows => setPresets(rows.filter(r => r.type === 'procedure' || r.type === 'fee' || r.type === 'item')))
       .catch(() => setPresets([]));
   }, [open]);
 
