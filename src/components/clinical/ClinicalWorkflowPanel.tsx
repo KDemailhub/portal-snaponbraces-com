@@ -4,15 +4,13 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Eye, ClipboardList, Syringe, PanelRightOpen } from 'lucide-react';
+import { Eye, ClipboardList, Syringe, PanelRightOpen, Receipt } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useNavigate } from 'react-router-dom';
 import ClinicalFindingsPanel, { Finding } from './ClinicalFindingsPanel';
 import TreatmentPlanOptionsPanel from './TreatmentPlanOptionsPanel';
-import ProcedureExecutionInline from './ProcedureExecutionInline';
+import ProceduresAndLedgerPanel from './ProceduresAndLedgerPanel';
 import VoiceClinicalCapture, { ExtractedClinical } from './VoiceClinicalCapture';
-import PatientNotesLedger from '../PatientNotesLedger';
-import SideRailDrawer from '../SideRailDrawer';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { BottomDockPanel } from '@/components/ui/bottom-dock-panel';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -354,7 +352,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
           <ClipboardList className="w-3 h-3" /> Plans
         </TabsTrigger>
         <TabsTrigger value="execution" className="text-[10px] gap-1 data-[state=active]:bg-green-500/20">
-          <Syringe className="w-3 h-3" /> Execution
+          <Receipt className="w-3 h-3" /> Procedures &amp; Ledger
         </TabsTrigger>
       </TabsList>
 
@@ -394,11 +392,10 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
 
       <TabsContent value="execution" className="flex-1 overflow-y-auto m-0" forceMount={mountedTabs.has('execution') ? true : undefined} hidden={activeTab !== 'execution'}>
         {mountedTabs.has('execution') && (
-          <ProcedureExecutionInline
+          <ProceduresAndLedgerPanel
             patientId={patientId}
             patientName={patientName}
-            embedded
-            onBillingUpdate={loadProcedures}
+            onProcedureChange={loadProcedures}
           />
         )}
       </TabsContent>
