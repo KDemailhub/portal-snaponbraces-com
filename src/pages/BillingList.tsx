@@ -22,6 +22,9 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { Separator } from '@/components/ui/separator';
 import { format } from 'date-fns';
 import { Search, CreditCard, ArrowUpDown, Plus, TrendingUp, CheckCircle, Clock, AlertCircle, BookOpen, Trash2, LayoutGrid, List } from 'lucide-react';
+import { MoreVertical, Eye, Pencil, Receipt as ReceiptIcon } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import RecordPaymentDialog from '@/components/billing/RecordPaymentDialog';
 import { useRelationalNav } from '@/hooks/useRelationalNav';
 import { RelationalChip } from '@/components/RelationalChip';
 import { ExportMenu } from '@/components/ExportMenu';
@@ -51,6 +54,7 @@ interface InvoiceRow {
   clinic_name?: string;
   lab_name?: string;
   company_name?: string;
+  awaiting_reception?: boolean;
 }
 
 export default function BillingList() {
@@ -67,6 +71,9 @@ export default function BillingList() {
   const [searchParams] = useSearchParams();
   const [filterStatus, setFilterStatus] = useState(searchParams.get('status') ?? 'all');
   useEffect(() => { setFilterStatus(searchParams.get('status') ?? 'all'); }, [searchParams]);
+  const awaitingParam = searchParams.get('awaiting') === '1';
+  const [showAwaitingOnly, setShowAwaitingOnly] = useState(awaitingParam);
+  useEffect(() => { setShowAwaitingOnly(searchParams.get('awaiting') === '1'); }, [searchParams]);
   const [filterClinic, setFilterClinic] = useState('all');
   const [filterLab, setFilterLab] = useState('all');
   const [filterCompany, setFilterCompany] = useState('all');
@@ -75,6 +82,7 @@ export default function BillingList() {
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [paymentDialogInvoice, setPaymentDialogInvoice] = useState<InvoiceRow | null>(null);
 
   // Entity lists for filters
   const [clinics, setClinics] = useState<string[]>([]);
@@ -110,7 +118,7 @@ export default function BillingList() {
 
       // Fetch invoices (capped to 200; warn in dev if truncated)
       const { data } = await capped<any>(
-        supabase.from('invoices').select('id, patient_name, patient_id, amount_usd, amount_base, currency_local, exchange_rate, balance_due, status, created_at, type, display_id, invoice_number, due_date, case_request_id, is_deleted, user_id, secondary_user_ids, client_details')
+        supabase.from('invoices').select('id, patient_name, patient_id, amount_usd, amount_base, currency_local, exchange_rate, balance_due, status, created_at, type, display_id, invoice_number, due_date, case_request_id, is_deleted, user_id, secondary_user_ids, client_details, awaiting_reception')
           .eq('is_deleted', false).order('created_at', { ascending: false }),
         200,
         'BillingList.invoices'
@@ -142,6 +150,7 @@ export default function BillingList() {
           clinic_name: pe?.clinic_name || d.client_details?.clinic_name || undefined,
           lab_name: pe?.lab_name || d.client_details?.lab_name || undefined,
           company_name: pe?.company_name || d.client_details?.company_name || undefined,
+          awaiting_reception: !!d.awaiting_reception,
           user_id: d.user_id,
           secondary_user_ids: d.secondary_user_ids,
         };
@@ -203,6 +212,7 @@ export default function BillingList() {
   const filtered = useMemo(() => {
     let result = invoices.filter(i => !search || i.patient_name.toLowerCase().includes(search.toLowerCase()) || (i.invoice_number || '').toLowerCase().includes(search.toLowerCase()));
     if (filterStatus !== 'all') result = result.filter(i => i.status === filterStatus);
+    if (showAwaitingOnly) result = result.filter(i => i.awaiting_reception && i.status === 'draft');
     if (filterClinic !== 'all') result = result.filter(i => i.clinic_name === filterClinic);
     if (filterLab !== 'all') result = result.filter(i => i.lab_name === filterLab);
     if (filterCompany !== 'all') result = result.filter(i => i.company_name === filterCompany);
@@ -218,7 +228,12 @@ export default function BillingList() {
       }
     });
     return result;
-  }, [invoices, search, sortBy, filterStatus, filterClinic, filterLab, filterCompany, filterProject]);
+  }, [invoices, search, sortBy, filterStatus, filterClinic, filterLab, filterCompany, filterProject, showAwaitingOnly]);
+
+  const pendingReceptionCount = useMemo(
+    () => invoices.filter(i => i.awaiting_reception && i.status === 'draft').length,
+    [invoices],
+  );
 
   const ledgerInvoices = ledgerPatient ? invoices.filter(i => i.patient_id === ledgerPatient.id || i.patient_name === ledgerPatient.name) : [];
 
@@ -429,11 +444,28 @@ export default function BillingList() {
                     <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); setLedgerPatient({ name: inv.patient_name, id: inv.patient_id || '' }); }} title="View ledger">
                       <BookOpen className="w-3.5 h-3.5" />
                     </Button>
-                    {isAdmin && (
-                      <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={(e) => { e.stopPropagation(); deleteInvoice(inv.id); }} title="Delete">
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </Button>
-                    )}
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild onClick={e => e.stopPropagation()}>
+                        <Button variant="ghost" size="icon" className="h-7 w-7" title="More actions"><MoreVertical className="w-3.5 h-3.5" /></Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" onClick={e => e.stopPropagation()}>
+                        <DropdownMenuItem onClick={() => navigate(`/billing/${inv.id}?view=true`)}><Eye className="w-3 h-3 mr-2" /> View</DropdownMenuItem>
+                        {isAdmin && <DropdownMenuItem onClick={() => navigate(`/billing/${inv.id}`)}><Pencil className="w-3 h-3 mr-2" /> Edit</DropdownMenuItem>}
+                        {inv.status !== 'paid' && inv.status !== 'cancelled' && (
+                          <DropdownMenuItem onClick={() => setPaymentDialogInvoice(inv)}>
+                            <ReceiptIcon className="w-3 h-3 mr-2" /> Record Payment
+                          </DropdownMenuItem>
+                        )}
+                        {isAdmin && (
+                          <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => deleteInvoice(inv.id)}>
+                              <Trash2 className="w-3 h-3 mr-2" /> Delete
+                            </DropdownMenuItem>
+                          </>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                 </CardContent>
               </Card>
