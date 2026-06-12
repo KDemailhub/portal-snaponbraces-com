@@ -31,7 +31,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
   const location = useLocation();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const { data: pendingCaptureCount = 0 } = usePendingCaptureCount();
-  const { messagesUnread, notificationsUnread, casesPending, inboxAllUnread, apptInboxCount } = useNavCounts();
+  const { messagesUnread, notificationsUnread, casesPending, inboxAllUnread, apptInboxCount, billingOpenCount } = useNavCounts();
   const { can, loading: permsLoading } = usePermissions();
   const [isCasesExpanded, setIsCasesExpanded] = useState(false);
   const [isBillingExpanded, setIsBillingExpanded] = useState(location.pathname.startsWith('/billing'));
@@ -349,7 +349,14 @@ export default function Sidebar({ onClose }: SidebarProps) {
                   <CreditCard className="h-4 w-4" style={{ color: 'hsl(var(--mod-billing))' }} />
                   Billing
                 </span>
-                <ChevronRight className={`h-3 w-3 transition-transform ${isBillingExpanded ? 'rotate-90' : ''}`} />
+                <span className="flex items-center gap-1">
+                  {billingOpenCount > 0 && (
+                    <Badge variant="destructive" className="h-5 px-1.5 text-[10px]" title="Unpaid / partially paid / overdue invoices">
+                      {billingOpenCount > 99 ? '99+' : billingOpenCount}
+                    </Badge>
+                  )}
+                  <ChevronRight className={`h-3 w-3 transition-transform ${isBillingExpanded ? 'rotate-90' : ''}`} />
+                </span>
               </button>
               {isBillingExpanded && (
                 <div className="ml-2 mt-1 space-y-0.5 border-l pl-3" style={{ borderColor: 'hsl(var(--mod-billing) / 0.3)' }}>

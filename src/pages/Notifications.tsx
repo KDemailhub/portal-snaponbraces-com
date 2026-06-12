@@ -91,6 +91,7 @@ export default function Notifications() {
   const matchTab = (n: Notification, t: string): boolean => {
     const link = (n.link || '').toLowerCase();
     const title = (n.title || '').toLowerCase();
+    const body = (n.body || '').toLowerCase();
     switch (t) {
       case 'unread':
         return !n.is_read;
@@ -108,7 +109,8 @@ export default function Notifications() {
           link.startsWith('/patient-ledger') ||
           link.startsWith('/receipts') ||
           link.startsWith('/expenses') ||
-          /\b(invoice|receipt|payment|expense|refund|credit|bill(?:ed|ing)?)\b/.test(title)
+          /(invoice|receipt|payment|expense|refund|credit|bill(?:ed|ing)?)/i.test(title) ||
+          /(invoice|receipt|payment|expense|refund|credit)/i.test(body)
         );
       case 'messages':
         return (
@@ -124,6 +126,9 @@ export default function Notifications() {
   const filtered = notifications.filter(n => matchTab(n, tab));
 
   const unreadCount = notifications.filter(n => !n.is_read).length;
+  const billingCount = notifications.filter(n => matchTab(n, 'billing')).length;
+  const casesCount = notifications.filter(n => matchTab(n, 'cases')).length;
+  const messagesCount = notifications.filter(n => matchTab(n, 'messages')).length;
 
   return (
     <div className="min-h-screen bg-background">
@@ -138,10 +143,10 @@ export default function Notifications() {
         <Tabs value={tab} onValueChange={setTab} className="mb-4">
           <TabsList className="grid grid-cols-5 h-8">
             <TabsTrigger value="all" className="text-xs">All</TabsTrigger>
-            <TabsTrigger value="unread" className="text-xs">Unread</TabsTrigger>
-            <TabsTrigger value="cases" className="text-xs">Cases</TabsTrigger>
-            <TabsTrigger value="billing" className="text-xs">Billing</TabsTrigger>
-            <TabsTrigger value="messages" className="text-xs">Messages</TabsTrigger>
+            <TabsTrigger value="unread" className="text-xs">Unread{unreadCount > 0 ? ` (${unreadCount})` : ''}</TabsTrigger>
+            <TabsTrigger value="cases" className="text-xs">Cases{casesCount > 0 ? ` (${casesCount})` : ''}</TabsTrigger>
+            <TabsTrigger value="billing" className="text-xs">Billing{billingCount > 0 ? ` (${billingCount})` : ''}</TabsTrigger>
+            <TabsTrigger value="messages" className="text-xs">Msgs{messagesCount > 0 ? ` (${messagesCount})` : ''}</TabsTrigger>
           </TabsList>
         </Tabs>
 

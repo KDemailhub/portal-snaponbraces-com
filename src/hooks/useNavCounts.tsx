@@ -27,6 +27,7 @@ export interface NavCounts {
   inboxAllUnread: number;
   nextActionsCount: number;
   apptInboxCount: number;
+  billingOpenCount: number;
 }
 
 export function useNavCounts(): NavCounts {
@@ -45,6 +46,22 @@ export function useNavCounts(): NavCounts {
         .from('case_requests')
         .select('id', { count: 'exact', head: true })
         .eq('status', 'pending')
+        .eq('is_deleted', false);
+      return count || 0;
+    },
+  });
+
+  // Open invoices needing attention (sent / partially_paid / overdue).
+  // RLS scopes which rows the user sees, so the count is naturally per-user.
+  const { data: billingOpenCount = 0 } = useQuery({
+    queryKey: ['nav-counts', 'billing-open', user?.id],
+    enabled: !!user,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { count } = await supabase
+        .from('invoices')
+        .select('id', { count: 'exact', head: true })
+        .in('status', ['sent', 'partially_paid', 'overdue'])
         .eq('is_deleted', false);
       return count || 0;
     },
@@ -171,6 +188,12 @@ export function useNavCounts(): NavCounts {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'booking_requests' }, () => {
         qc.invalidateQueries({ queryKey: ['nav-counts', 'appt-inbox'] });
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'invoices' }, () => {
+        qc.invalidateQueries({ queryKey: ['nav-counts', 'billing-open', user.id] });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'receipts' }, () => {
+        qc.invalidateQueries({ queryKey: ['nav-counts', 'billing-open', user.id] });
+      })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -192,5 +215,6 @@ export function useNavCounts(): NavCounts {
     inboxAllUnread,
     nextActionsCount,
     apptInboxCount,
+    billingOpenCount,
   };
 }
