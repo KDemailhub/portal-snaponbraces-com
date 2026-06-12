@@ -339,7 +339,8 @@ export default function Sidebar({ onClose }: SidebarProps) {
               </div>
             )}
 
-            {/* Billing expandable section */}
+            {/* Billing expandable section — only for roles that can see invoicing */}
+            {canSee(role, 'billing') && (
             <div className="pt-1">
               <button
                 onClick={() => setIsBillingExpanded(!isBillingExpanded)}
@@ -367,6 +368,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
                 </div>
               )}
             </div>
+            )}
 
             {/* Cases & Projects Mega-Button */}
             <div className="pt-2">
