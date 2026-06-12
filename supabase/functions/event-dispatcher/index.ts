@@ -179,6 +179,52 @@ const handlers: Record<
   },
 
   /**
+   * notify_billing_stakeholders — invoice/receipt notifications for users who
+   * can view billing: global finance roles plus project-linked users that have
+   * invoicing view permission. This avoids leaking one clinic's invoices to
+   * every other clinic user while still notifying permitted staff.
+   */
+  async notify_billing_stakeholders(sb, ev, reaction) {
+    const cfg = (reaction.config || {}) as { global_roles?: string[]; title?: string; body?: string };
+    const globalRoles = cfg.global_roles && cfg.global_roles.length
+      ? cfg.global_roles
+      : ["admin", "accounts", "receptionist", "coordinator", "customer_agent", "sales"];
+
+    const recipients = new Set<string>();
+    const { data: staffRows } = await sb.from("user_roles").select("user_id").in("role", globalRoles);
+    (staffRows ?? []).forEach((r: { user_id: string }) => recipients.add(r.user_id));
+
+    const { data: invoice } = await sb
+      .from("invoices")
+      .select("id, patient_id, user_id, primary_user_id, secondary_user_ids")
+      .eq("id", ev.aggregate_id)
+      .maybeSingle();
+
+    const inv = invoice as { patient_id?: string | null; user_id?: string | null; primary_user_id?: string | null; secondary_user_ids?: string[] | null } | null;
+    [inv?.user_id, inv?.primary_user_id].filter(Boolean).forEach((uid) => recipients.add(uid as string));
+    (inv?.secondary_user_ids ?? []).filter(Boolean).forEach((uid) => recipients.add(uid));
+
+    const projectId = ev.patient_id || inv?.patient_id;
+    if (projectId) {
+      const { data: assigns } = await sb
+        .from("user_assignments")
+        .select("user_id")
+        .eq("assignment_type", "patient")
+        .eq("assignment_value", projectId);
+      (assigns ?? []).forEach((r: { user_id: string }) => recipients.add(r.user_id));
+    }
+
+    const allowed = await filterUsersWithPermission(sb, Array.from(recipients), "invoicing", "view");
+    if (!allowed.length) return { ok: true, result: { skipped: "no_permitted_recipients" } };
+
+    const { title, body, link } = renderTitleBody(ev, cfg);
+    const rows = allowed.map((uid) => ({ user_id: uid, title, body, link, is_read: false }));
+    const { error } = await sb.from("notifications").insert(rows);
+    if (error) return { ok: false, error: error.message };
+    return { ok: true, result: { notified: allowed.length } };
+  },
+
+  /**
    * notify_patient_doctor — notify the primary doctor and (if present) the
    * patient-role user(s) linked to this patient. Used for dispatch + appointment.
    */
