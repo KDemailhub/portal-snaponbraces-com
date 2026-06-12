@@ -1943,7 +1943,7 @@ export default function PatientDetail() {
           invoice_number: paymentInvoice.invoice_number ?? null,
           display_id: paymentInvoice.display_id ?? null,
           amount_usd: paymentInvoice.amount_usd,
-          balance_due: paymentInvoice.balance_due,
+          balance_due: paymentInvoice.balance_due ?? 0,
           currency_local: paymentInvoice.currency_local || 'USD',
           status: paymentInvoice.status,
           patient_id: id || null,
