@@ -1935,6 +1935,23 @@ export default function PatientDetail() {
         </QRDialogContent>
       </QRDialog>
 
+      <RecordPaymentDialog
+        open={!!paymentInvoice}
+        onOpenChange={(v) => { if (!v) setPaymentInvoice(null); }}
+        invoice={paymentInvoice ? {
+          id: paymentInvoice.id,
+          invoice_number: paymentInvoice.invoice_number ?? null,
+          display_id: paymentInvoice.display_id ?? null,
+          amount_usd: paymentInvoice.amount_usd,
+          balance_due: paymentInvoice.balance_due,
+          currency_local: paymentInvoice.currency_local || 'USD',
+          status: paymentInvoice.status,
+          patient_id: id || null,
+          patient_name: patientName || null,
+        } : null}
+        onRecorded={() => { setPaymentInvoice(null); if (id) loadPatient(id); }}
+      />
+
       {/* Delete Confirmation */}
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
