@@ -85,13 +85,43 @@ export default function Notifications() {
     if (n.link) navigate(n.link);
   };
 
-  const filtered = notifications.filter(n => {
-    if (tab === 'unread') return !n.is_read;
-    if (tab === 'cases') return n.title.toLowerCase().includes('case');
-    if (tab === 'billing') return n.title.toLowerCase().includes('invoice') || n.title.toLowerCase().includes('payment');
-    if (tab === 'messages') return n.title.toLowerCase().includes('remark') || n.title.toLowerCase().includes('mention');
-    return true;
-  });
+  // Tab filtering by link prefix + title keywords. Link prefix is the
+  // authoritative signal (it matches the surface a notification routes to);
+  // title regex is a fallback for templates that don't set a link.
+  const matchTab = (n: Notification, t: string): boolean => {
+    const link = (n.link || '').toLowerCase();
+    const title = (n.title || '').toLowerCase();
+    switch (t) {
+      case 'unread':
+        return !n.is_read;
+      case 'cases':
+        return (
+          link.startsWith('/patient/') ||
+          link.startsWith('/cases') || link.startsWith('/case/') ||
+          link.startsWith('/plan/') || link.startsWith('/phase/') ||
+          link.startsWith('/journey/') || link.startsWith('/production') ||
+          /\b(case|patient|plan|phase|procedure|appointment|consent|journey|production|lab|shipment)\b/.test(title)
+        );
+      case 'billing':
+        return (
+          link.startsWith('/billing') ||
+          link.startsWith('/patient-ledger') ||
+          link.startsWith('/receipts') ||
+          link.startsWith('/expenses') ||
+          /\b(invoice|receipt|payment|expense|refund|credit|bill(?:ed|ing)?)\b/.test(title)
+        );
+      case 'messages':
+        return (
+          link.includes('/messages') ||
+          link.includes('/communications') ||
+          link.includes('/chat') ||
+          /\b(remark|mention|message|reply|chat|comment)\b/.test(title)
+        );
+      default:
+        return true;
+    }
+  };
+  const filtered = notifications.filter(n => matchTab(n, tab));
 
   const unreadCount = notifications.filter(n => !n.is_read).length;
 
