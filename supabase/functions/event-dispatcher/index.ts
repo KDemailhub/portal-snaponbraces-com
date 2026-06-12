@@ -378,7 +378,9 @@ function defaultRolesForEvent(eventType: string): string[] {
 async function filterUsersWithPermission(sb: Sb, userIds: string[], module: string, action: string): Promise<string[]> {
   const unique = Array.from(new Set(userIds.filter(Boolean)));
   if (!unique.length) return [];
-  const checks = await Promise.all(unique.map(async (uid) => {
+  const { data: profiles } = await sb.from("profiles").select("user_id").in("user_id", unique);
+  const active = new Set((profiles ?? []).map((p: { user_id: string }) => p.user_id));
+  const checks = await Promise.all(unique.filter((uid) => active.has(uid)).map(async (uid) => {
     const { data, error } = await sb.rpc("has_permission", {
       _user: uid,
       _module: module,
