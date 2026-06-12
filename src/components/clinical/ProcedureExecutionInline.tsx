@@ -332,6 +332,77 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
           </div>
         )}
         <p className="mb-2 text-[10px] text-muted-foreground bg-muted/40 rounded px-2 py-1">💡 To update statuses by voice, use the Voice-to-Clinical recorder at the top of this panel — say e.g. "16 composite done" or "28 extracted today".</p>
+
+        {/* Ad-hoc procedure entry — for follow-ups / standalone visits.
+            Adds a completed + unbilled procedure that can be forwarded to invoicing. */}
+        {canExecuteProc && (
+          <div className="mb-3 rounded-md border bg-muted/20">
+            <button
+              type="button"
+              onClick={() => setAdHocOpen(v => !v)}
+              className="w-full flex items-center justify-between px-2 py-1.5 text-[11px] font-medium hover:bg-muted/40 rounded-md"
+            >
+              <span className="flex items-center gap-1.5"><Plus className="w-3 h-3" /> Add procedure to ledger (no plan needed)</span>
+              {adHocOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+            </button>
+            {adHocOpen && (
+              <div className="p-2 space-y-2 border-t">
+                <div className="grid grid-cols-1 sm:grid-cols-[1fr_70px_90px] gap-2">
+                  <div className="space-y-1">
+                    <label className="text-[10px] text-muted-foreground">Procedure</label>
+                    {presets.length > 0 ? (
+                      <Select value={adHoc.presetId} onValueChange={applyPreset}>
+                        <SelectTrigger className="h-7 text-xs"><SelectValue placeholder="Pick from catalog…" /></SelectTrigger>
+                        <SelectContent className="max-h-64">
+                          {presets.map(p => (
+                            <SelectItem key={p.id} value={p.id} className="text-xs">
+                              {p.name}{p.code ? ` · ${p.code}` : ''}{p.unit_price ? ` · $${p.unit_price}` : ''}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <Input className="h-7 text-xs text-foreground bg-background" placeholder="Procedure name"
+                        value={adHoc.name} onChange={e => setAdHoc(prev => ({ ...prev, name: e.target.value }))} />
+                    )}
+                    {presets.length > 0 && (
+                      <Input className="h-6 text-[11px] text-foreground bg-background" placeholder="…or type a custom name"
+                        value={adHoc.name} onChange={e => setAdHoc(prev => ({ ...prev, name: e.target.value, presetId: '' }))} />
+                    )}
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] text-muted-foreground">Qty</label>
+                    <Input type="number" min={1} className="h-7 text-xs text-foreground bg-background"
+                      value={adHoc.qty} onChange={e => setAdHoc(prev => ({ ...prev, qty: Number(e.target.value) || 1 }))} />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] text-muted-foreground">Fee (each)</label>
+                    <Input type="number" step="0.01" className="h-7 text-xs text-foreground bg-background"
+                      value={adHoc.fee} onChange={e => setAdHoc(prev => ({ ...prev, fee: Number(e.target.value) || 0 }))} />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <Input className="h-7 text-xs text-foreground bg-background" placeholder="Teeth (comma sep, optional) e.g. 16, 26"
+                    value={adHoc.teeth} onChange={e => setAdHoc(prev => ({ ...prev, teeth: e.target.value }))} />
+                  <Input className="h-7 text-xs text-foreground bg-background" placeholder="Comment / note (optional)"
+                    value={adHoc.note} onChange={e => setAdHoc(prev => ({ ...prev, note: e.target.value }))} />
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] text-muted-foreground">
+                    Line total: <span className="text-foreground font-medium">${((Number(adHoc.fee) || 0) * (Number(adHoc.qty) || 1)).toLocaleString()}</span>
+                  </span>
+                  <div className="flex gap-1">
+                    <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => setAdHocOpen(false)}>Cancel</Button>
+                    <Button size="sm" className="h-6 text-[10px] gap-1" onClick={submitAdHoc}>
+                      <CheckCircle className="w-3 h-3" /> Add &amp; mark done
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         {loading ? (
           <p className="text-xs text-muted-foreground animate-pulse">Loading procedures...</p>
         ) : procedures.length === 0 ? (
