@@ -1,9 +1,7 @@
 import PageHeader from '@/components/layout/PageHeader';
-import { useState, useEffect } from 'react';
-import { useAuth } from '@/hooks/useAuth';
-import { useEffectiveUser } from '@/hooks/useEffectiveUser';
-import { supabase } from '@/integrations/supabase/client';
+import { useState } from 'react';
 import Header from '@/components/Header';
+import { useNotifications, type NotificationItem } from '@/hooks/useNotifications';
 import BackButton from '@/components/BackButton';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -28,14 +26,7 @@ function deriveEntity(link: string): { type: EntityType; id: string } | null {
   return null;
 }
 
-interface Notification {
-  id: string;
-  title: string;
-  body: string;
-  is_read: boolean;
-  link: string;
-  created_at: string;
-}
+type Notification = NotificationItem;
 
 const typeIcon = (title: string) => {
   const t = title.toLowerCase();
@@ -51,37 +42,13 @@ const typeIcon = (title: string) => {
 };
 
 export default function Notifications() {
-  const { user } = useAuth();
-  const { effectiveUserId } = useEffectiveUser();
   const navigate = useNavigate();
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { notifications, loading, markRead, markAllRead: markAllReadCtx } = useNotifications();
   const [tab, setTab] = useState('all');
 
-  useEffect(() => {
-    const uid = effectiveUserId;
-    if (!uid) return;
-    supabase.from('notifications').select('*').eq('user_id', uid)
-      .order('created_at', { ascending: false }).limit(100)
-      .then(({ data }) => {
-        setNotifications((data || []) as Notification[]);
-        setLoading(false);
-      });
-  }, [effectiveUserId]);
-
-  const markAllRead = async () => {
-    const uid = effectiveUserId;
-    if (!uid) return;
-    await supabase.from('notifications').update({ is_read: true }).eq('user_id', uid).eq('is_read', false);
-    setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
-    toast.success('All marked as read');
-  };
-
+  const markAllRead = async () => { await markAllReadCtx(); toast.success('All marked as read'); };
   const markAsRead = async (n: Notification) => {
-    if (!n.is_read) {
-      await supabase.from('notifications').update({ is_read: true }).eq('id', n.id);
-      setNotifications(prev => prev.map(x => x.id === n.id ? { ...x, is_read: true } : x));
-    }
+    if (!n.is_read) await markRead(n.id);
     if (n.link) navigate(n.link);
   };
 

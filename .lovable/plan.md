@@ -1,58 +1,42 @@
-## Goals
+Plan to implement exactly this flow:
 
-1. Clinical view: keep "Procedures & Ledger" as the merged surface but remove the in-clinic billing strip. Billing context belongs only in the Billing module.
-2. Billing list: keep the per-row kebab (View / Edit / Record Payment / Print / Delete) gated by `billing-permissions`, and make sure it appears on **every** row (including project-grouped grid view) and on mobile.
-3. Notifications: make the Billing tab actually populate.
-4. Navigation: show a red badge with the count of open invoices (`sent`, `partially_paid`, `overdue`) on the Billing entry, RBAC-aware (hidden for roles without `canViewInvoice`).
-5. Full wiring & realtime so badges/lists update without refresh; no regressions to existing RBAC.
+1. Clinical layout
+- Keep the dental chart exactly as the main left/top clinical surface.
+- Move `Procedures & Ledger` directly below the dental chart on desktop, replacing the old reconciliation-ledger position.
+- Keep the right-side desktop panel only for `Findings` and `Plans`.
+- Keep mobile as stacked/docked tabs, but simplify the workflow tabs to match the same order and avoid hiding procedure content.
 
-## Changes
+2. Procedures & Ledger workflow
+- Remove `Procedures & Ledger` from the desktop right-side workflow tabs.
+- Make `Procedures & Ledger` a full-width left-column panel under the chart so procedure rows, comments, and ledger entries have enough visible space.
+- Keep two simple paths inside it:
+  - Add direct procedure/comment entry for follow-ups or simple visits without creating findings/plans.
+  - Select/start/complete existing planned procedures generated from treatment plans.
+- Keep the “send to bill” action only for completed unbilled procedures and only for roles/permissions allowed to forward to invoicing.
+- Remove clinical-side billing summaries/invoice lists; billing visibility stays in Billing modules and the patient Billing tab.
 
-### 1. `src/components/clinical/ProceduresAndLedgerPanel.tsx`
-- Delete the entire "Billing strip" block (totals, invoice rows, kebab, `RecordPaymentDialog`, invoice fetch + realtime, permission imports).
-- Keep only the procedure-execution list (with the ad-hoc add row) **and** the `PatientNotesLedger` underneath, in that order — this restores the layout the old "Reconciliation Ledger" sub-tab occupied while preserving the new ad-hoc procedure entry shown in the screenshot.
-- Drop unused imports (`useNavigate`, money helpers, dropdown, role, billing-permissions, services/billing, etc.).
-- Props stay the same so `ClinicalWorkflowPanel` doesn't change.
+3. Billing rows and actions
+- Keep billing information in the Billing section and case Billing tab rows.
+- Add/standardize the three-dot row action menu for case Billing invoice rows, not just the main Billing list.
+- Gate row menu options by RBAC/permissions:
+  - View: invoice view permission.
+  - Edit: invoice edit permission.
+  - Record Payment: payment permission only, and only for unpaid/partial/non-cancelled invoices.
+  - Delete: admin/accounts-style delete permission only.
+- Hide billing nav/menus/badges from roles that cannot view invoicing.
 
-### 2. `src/pages/BillingList.tsx`
-- Confirm the kebab menu renders for **list** AND **grid** views (currently only the list path); add the same `DropdownMenu` to the grid card.
-- No permission changes — `canEditInvoice/canRecordPayment/canDeleteInvoice/canPrintInvoice` already drive item visibility.
+4. Fix “Billing notifications empty” properly
+- Replace the Notifications page’s local fetch/filter with the shared notifications provider so it uses the same live data as the bell/nav and refreshes consistently.
+- Keep robust billing matching by link, title, and body.
+- Add backend billing reaction wiring so billing lifecycle events create billing notifications for permitted finance/reception roles, not only the patient owner.
+- Add explicit event handling for `invoice.created`, `invoice.sent`, `receipt.recorded`, and `invoice.paid` so links point to `/billing/...`, which makes the Billing notification tab populate correctly.
 
-### 3. `src/pages/Notifications.tsx`
-Two fixes:
-- The billing tab matcher already accepts `/billing` and invoice/receipt keywords, but it misses titles like "Invoice sent— Safa Juma" when the dash glyph collides with `\b` — verify with an additional contains check (`/invoice|receipt|payment|refund|credit|expense|bill/i.test(title)`).
-- Add a guard: when `tab==='billing'` and `filtered.length===0` but the underlying list has invoice/billing entries, log a single dev warning so future regressions are obvious. (Pure diagnostic, no behavior change for users.)
-- Visual: keep counts on the tab (`Billing {n}`) so users can see at a glance whether any billing notifications exist.
+5. Open invoice badges in navigation
+- Ensure open invoice count includes unpaid/partially paid/overdue invoices, uses billing view permission, and appears in desktop Sidebar and mobile More/Bottom surfaces only for permitted roles.
+- Keep the count realtime via the existing invoice/receipt invalidation path.
 
-### 4. `src/hooks/useNavCounts.tsx`
-- Add `billingOpenCount` to `NavCounts`:
-  ```ts
-  supabase.from('invoices')
-    .select('id', { count: 'exact', head: true })
-    .in('status', ['sent', 'partially_paid', 'overdue'])
-    .eq('is_deleted', false)
-  ```
-  cached 60s.
-- Subscribe to `invoices` table changes inside the existing combined channel to invalidate that query.
-
-### 5. `src/components/Sidebar.tsx` (+ `BottomNav.tsx`)
-- Read `billingOpenCount` from `useNavCounts`.
-- Render the count as a `Badge` next to the Billing header **only** when `canViewInvoice(role)` is true and `billingOpenCount > 0`. Same badge style as other nav counts.
-- Mobile `BottomNav` already links to `/billing` when applicable — show the same badge there for parity.
-
-### 6. RBAC sanity
-- Sidebar/BottomNav Billing entry continues to honour the existing module-access checks; the badge is additionally hidden when `canViewInvoice` returns false.
-- No DB / RLS changes — only UI gating.
-- All actions on rows (kebab) keep using `billing-permissions` helpers; `RecordPaymentDialog` keeps its final guard.
-
-## Out of scope
-- No layout changes to PatientDetail beyond what the panel naturally affects.
-- No new tables, RLS, or migrations.
-- No mobile redesign of clinical or billing; we just confirm badges and kebabs render on mobile widths.
-
-## Verification
-- Build passes.
-- Clinical → Procedures & Ledger no longer shows the totals/invoice rows; ad-hoc add row + ledger remain.
-- Billing list grid view shows kebab; clicking "Record Payment" opens dialog; permissions hide items per role.
-- Notifications → Billing tab shows the existing "Invoice sent" entries.
-- Sidebar Billing shows a red badge with the open-invoice count; clears in realtime when an invoice is paid.
+6. Validation
+- Check the affected files for type/import consistency.
+- Verify the notification query/data shape and that billing-like notifications exist after wiring.
+- Verify desktop layout: chart left, procedures ledger below, findings/plans right.
+- Verify mobile still has accessible stacked/docked workflow without introducing overlap.
