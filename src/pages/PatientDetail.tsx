@@ -1907,6 +1907,18 @@ export default function PatientDetail() {
         </QRDialogContent>
       </QRDialog>
 
+      {/* Start Visit (clinical encounter, no plan required) */}
+      {patient && (
+        <Suspense fallback={null}>
+          <StartVisitDialog
+            open={startVisitOpen}
+            onOpenChange={setStartVisitOpen}
+            patientId={patient.id}
+            patientName={patientName || patient.patient_name}
+          />
+        </Suspense>
+      )}
+
       {/* Delete Confirmation */}
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
