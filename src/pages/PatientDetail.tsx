@@ -282,6 +282,8 @@ export default function PatientDetail() {
   const [receipts, setReceipts] = useState<ReceiptRow[]>([]);
   const [expenses, setExpenses] = useState<ExpenseRow[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditRow[]>([]);
+  // Inline payment dialog for the patient Billing tab kebab menu.
+  const [paymentInvoice, setPaymentInvoice] = useState<InvoiceRow | null>(null);
 
   // Assets from assets table
   const [assets, setAssets] = useState<AssetRow[]>([]);
