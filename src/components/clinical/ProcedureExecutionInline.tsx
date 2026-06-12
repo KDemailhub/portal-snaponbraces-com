@@ -3,12 +3,15 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
-import { Play, CheckCircle, Clock, DollarSign, Receipt, Syringe } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Play, CheckCircle, Clock, DollarSign, Receipt, Syringe, Plus, ChevronDown, ChevronUp } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useRole } from '@/hooks/useRole';
 import { usePermissions } from '@/hooks/usePermissions';
+import { canForwardToInvoicing } from '@/lib/billing-permissions';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -49,9 +52,10 @@ interface ProcedureExecutionInlineProps {
 export default function ProcedureExecutionInline({ patientId, patientName, onBillingUpdate, embedded }: ProcedureExecutionInlineProps) {
   const { user } = useAuth();
   const { effectiveUserId } = useEffectiveUser();
-  const { isAdmin, isReceptionist, isAccounts } = useRole();
+  const { isAdmin, isReceptionist, isAccounts, role } = useRole();
   const { can } = usePermissions();
   const canExecuteProc = can('clinical', 'edit', 'procedures') || can('clinical', 'edit') || can('clinical', 'create');
+  const canForward     = canForwardToInvoicing(role);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const planIdFromUrl = searchParams.get('planId') || searchParams.get('plan_id') || null;
@@ -59,6 +63,57 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
   const [loading, setLoading] = useState(false);
   const initialLoadDone = useRef(false);
   const [completionNotes, setCompletionNotes] = useState<Record<string, string>>({});
+
+  // Ad-hoc procedure entry — for follow-up visits where no plan exists.
+  // Form is collapsed by default; expand to add a one-line procedure that
+  // immediately becomes "completed + unbilled" and is ready to forward to billing.
+  const [adHocOpen, setAdHocOpen] = useState(false);
+  const [presets, setPresets] = useState<Array<{ id: string; name: string; code: string | null; unit_price: number | null }>>([]);
+  const [adHoc, setAdHoc] = useState<{ presetId: string; name: string; code: string; qty: number; fee: number; teeth: string; note: string }>({
+    presetId: '', name: '', code: '', qty: 1, fee: 0, teeth: '', note: '',
+  });
+  useEffect(() => {
+    if (!adHocOpen || presets.length > 0) return;
+    supabase.from('presets')
+      .select('id, name, code, unit_price')
+      .in('type', ['procedure', 'fee', 'item'])
+      .order('name')
+      .then(({ data }) => setPresets((data || []) as any));
+  }, [adHocOpen, presets.length]);
+  const applyPreset = (id: string) => {
+    const p = presets.find(x => x.id === id);
+    if (!p) { setAdHoc(prev => ({ ...prev, presetId: '' })); return; }
+    setAdHoc(prev => ({ ...prev, presetId: p.id, name: p.name, code: p.code || '', fee: Number(p.unit_price ?? 0) }));
+  };
+  const submitAdHoc = async () => {
+    if (!user) { toast.error('Sign in to add procedure'); return; }
+    if (!adHoc.name.trim()) { toast.error('Pick a procedure or enter a name'); return; }
+    const providerId = effectiveUserId || user.id;
+    const teeth = adHoc.teeth.split(',').map(t => t.trim()).filter(Boolean);
+    const qty = Math.max(1, Number(adHoc.qty) || 1);
+    const fee = Number(adHoc.fee) || 0;
+    const nowIso = new Date().toISOString();
+    const { error } = await supabase.from('procedure_records').insert({
+      patient_id: patientId,
+      procedure_name: adHoc.name.trim(),
+      procedure_code: adHoc.code || null,
+      tooth_numbers: teeth,
+      status: 'completed',
+      billing_status: 'unbilled',
+      provider_id: providerId,
+      completed_by: providerId,
+      completed_at: nowIso,
+      fee: fee * qty,
+      preset_id: adHoc.presetId || null,
+      notes: adHoc.note ? `${adHoc.note}${qty > 1 ? ` · qty ${qty}` : ''}` : (qty > 1 ? `Qty ${qty}` : null),
+    } as any);
+    if (error) { toast.error('Failed to add procedure'); return; }
+    toast.success('Procedure added and marked completed');
+    setAdHoc({ presetId: '', name: '', code: '', qty: 1, fee: 0, teeth: '', note: '' });
+    setAdHocOpen(false);
+    onBillingUpdate?.();
+    loadProcedures();
+  };
 
   const requestIdRef = useRef(0);
   const loadProcedures = useCallback(async () => {
@@ -194,7 +249,7 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
     grouped[key].push(p);
   });
 
-  const canGenerateInvoice = isAdmin || isReceptionist || isAccounts;
+  const canGenerateInvoice = canForward;
 
   const generateInvoice = async () => {
     // Re-resolve missing fees from the preset catalog (by preset_id, then by procedure_code)
