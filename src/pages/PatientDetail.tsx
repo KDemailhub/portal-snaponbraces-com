@@ -82,6 +82,7 @@ const LotsTracker = lazy(() => import('@/components/lots/LotsTracker'));
 const RequestProductionFromReport = lazy(() => import('@/components/lots/RequestProductionFromReport'));
 const ClinicalExecutionDashboard = lazy(() => import('@/components/clinical/ClinicalExecutionDashboard'));
 const PatientLedgerRail = lazy(() => import('@/components/clinical/PatientLedgerRail'));
+const StartVisitDialog = lazy(() => import('@/components/clinical/StartVisitDialog'));
 import { formatDistanceToNow } from 'date-fns';
 import SnaponLogo from '@/components/SnaponLogo';
 import FeasibilityCard from '@/components/FeasibilityCard';
