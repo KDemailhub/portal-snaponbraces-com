@@ -1,97 +1,68 @@
-# Clinical Module Flow Overhaul
+# Phase 2 — Clinical Flow + Billing-in-Context + Notification Wiring
 
-A focused rework of the patient clinical experience. No RBAC, role, or wiring changes — same permissions, same notifications, same realtime. Only layout, flow, and a few targeted bug fixes.
+## 1. Remove the Clinical Ledger Rail
+- Drop `<PatientLedgerRail>` from `PatientDetail.tsx` (Procedures tab grid collapses to single column).
+- Keep the component file but unused (will be removed after final review).
 
-## 1. New desktop layout (patient clinical hub)
+## 2. Merge "Execution" and "Reconciliation Ledger" → single sub-header "Procedures & Ledger"
+In `ClinicalWorkflowPanel.tsx`:
+- Replace the two separate sections with one unified panel titled **Procedures & Ledger**.
+- Two ways to add a billable row, both inline in this panel:
+  1. **From an existing plan** — picker lists pending plan procedures; click → executes + queues for bill.
+  2. **Ad-hoc entry** (for follow-ups, no plan/finding needed) — inline row: procedure preset picker + qty + fee + free-text note → adds to ledger and marks as executed.
+- Each ledger row shows: procedure, qty, fee, status chip (executed / billed / invoiced), note, and a "Send to Invoicing" action that creates a DRAFT invoice (reuses Phase 1 `awaiting_reception` path).
+- Findings and Plans remain as separate sibling sub-headers — no change.
 
-Desktop only (≥1280px). Tablet/mobile keep the current stacked tabs.
+## 3. Billing context inside Clinical (without a sidebar)
+- Add a compact **Billing strip** at the top of the merged "Procedures & Ledger" header: total billed, total paid, balance due, # open invoices — clickable to `/billing?patient=...`.
+- Each existing invoice for the patient appears as a one-line row directly under the strip with:
+  - Invoice #, total, balance, status badge
+  - **Kebab menu** with: View · Edit · Record Payment · Print · Delete (filtered by RBAC, see §4)
+- Reuses `RecordPaymentDialog` (Phase 1).
 
-```text
-┌──────────────────────────────────────────┬──────────────┐
-│  Patient header (name, age, ICD chips)   │              │
-├──────────────────────────────────────────┤              │
-│  Tooth Chart (Palmer)                    │   LEDGER     │
-│  — selected tooth highlights below       │   (right     │
-├──────────────────────────────────────────┤    rail,     │
-│  ▸ Findings   ▸ Plan   ▸ Execution      │    sticky)   │
-│  (3 collapsible cards, stacked)          │              │
-│                                          │  Balance     │
-│  Each card filters by selected tooth     │  Recent inv. │
-│                                          │  Recent pay. │
-│                                          │  "Pending →" │
-└──────────────────────────────────────────┴──────────────┘
-```
+## 4. RBAC for billing actions (clinical + billing list)
+Centralise in a new helper `src/lib/billing-permissions.ts` so both `BillingList.tsx` and the new clinical strip use one source of truth.
 
-- A prominent **Start Visit** CTA sits in the patient header — that becomes the default entry path after the user opens the hub (per your choice).
-- Right-rail ledger is a read-only summary that links to `/billing` and `/patient-ledger`.
+| Action | Allowed roles |
+|---|---|
+| View invoice | admin, accounts, receptionist, coordinator, doctor (own patients), clinic, customer_agent |
+| Edit invoice | admin, accounts, receptionist |
+| Record payment | admin, accounts, receptionist |
+| Delete invoice | admin, accounts |
+| Print | anyone who can view |
+| Send to Invoicing (clinician) | admin, doctor, coordinator, customer_agent |
 
-## 2. Visit-first workflow (plan no longer required)
+Implementation:
+- Helper exposes `canViewInvoice(role)`, `canRecordPayment(role)`, `canEditInvoice(role)`, `canDeleteInvoice(role)`, `canForwardToInvoicing(role)`.
+- Kebab menu items conditionally rendered. Buttons disabled with tooltip when blocked.
+- RLS already enforces on the server; this is the UX layer.
 
-A **Visit** is the new lightweight container. It can stand alone or attach to an existing plan.
+## 5. Notification tabs — fix Billing and audit the rest
+File: `src/pages/Notifications.tsx`.
+- Current logic filters by `title.toLowerCase().includes('invoice'|'payment')`, but most billing notifications come through templates whose titles say things like "New Receipt", "Draft for Invoicing", "Expense recorded". The string-match approach is brittle.
+- Switch tab filtering to event-type / link-based matching:
+  - **Cases**: link starts with `/patient/`, `/case/`, `/cases`, or title contains case/plan/phase
+  - **Billing**: link starts with `/billing` / `/patient-ledger` / `/receipts` / `/expenses`, OR title matches `invoice|receipt|payment|expense|refund|credit|bill`
+  - **Messages**: link contains `/messages` or title matches `remark|mention|message|reply`
+  - **Unread**: unchanged
+- Add a small unit-style sanity log when tab is empty but unread > 0, so future template additions don't silently break.
 
-```text
-Start Visit
-  ├─ Purpose (ICD-10 chips, multi-select, optional)
-  ├─ Visit note (free text)
-  ├─ Procedures (preset picker + qty + fee — pre-filled from preset)
-  │     └─ each row: [▶ Execute]  →  marks complete, stamps time
-  └─ [→ Send to Invoicing]  (creates DRAFT invoice for reception)
-```
+## 6. Files to touch
+- `src/pages/PatientDetail.tsx` — remove ledger rail.
+- `src/components/clinical/ClinicalWorkflowPanel.tsx` — merge sections, add billing strip + invoice rows + ad-hoc procedure entry + plan-pending picker.
+- `src/components/clinical/ProcedureExecutionInline.tsx` — extract/expose ad-hoc add path so the new combined panel reuses it.
+- `src/lib/billing-permissions.ts` — NEW.
+- `src/pages/BillingList.tsx` — replace inline role checks with helper.
+- `src/components/billing/RecordPaymentDialog.tsx` — gate behind `canRecordPayment`.
+- `src/pages/Notifications.tsx` — link/keyword based tab filtering.
 
-- Removing the current "must have a plan" gate in `ProcedureExecution` / `ProcedureExecutionInline`. A visit/procedure can be created directly against the patient.
-- If a plan exists, the visit can optionally be linked to it (dropdown, defaults to none).
-- Forward arrow on a procedure row = mark executed. Forward arrow on the whole visit = "Send to Invoicing" → reception sees a new row in **Pending Invoices**.
-- Orthodontic follow-ups and similar repeat visits no longer need a plan rebuild.
+## Out of scope (Phase 3 candidates)
+- Visit container (ICD-10 multi-select header)
+- Place-of-supply auto-resolve
+- PlanEditor money-field audit pass
+- Mobile redesign (mobile keeps current stacked tabs)
 
-## 3. Execute → Bill → Invoice handoff
-
-Per your choice: forward arrow creates a **DRAFT invoice** routed to reception.
-
-- Each executed procedure carries its fee (from preset, editable inline before send).
-- "Send to Invoicing" packages all completed procedures in the visit into one draft invoice with status `draft` + a new flag `awaiting_reception=true`.
-- **Place of supply / place of service** becomes optional. Default = the executing user's registered place, else the patient's registered place. Stored automatically; user can override.
-- Reception's `/billing` gets a **Pending Invoices** filter chip (draft + `awaiting_reception=true`) at the top.
-
-## 4. Invoice row actions (part payments)
-
-Recommendation, given the app already uses dropdown menus heavily (`DropdownMenu` is the established pattern across `PatientDetail`, `Billing`, kanban, etc.):
-
-**Three-dot kebab menu on every invoice row**, with: View · Edit · **Record Payment** · Print · Delete.
-
-- Record Payment opens a small modal that keeps invoice context visible (amount due shown at top, payment fields below — date, method, amount, reference, note).
-- Works identically on desktop and mobile (no slide-over to maintain).
-- Same menu appears inside the invoice detail page header for consistency.
-
-Part-payment math (credit logic) already exists — we only add the UX entry point and rendering of payment history.
-
-## 5. Bug fixes (money display)
-
-Two concrete bugs you flagged:
-
-- **Plan editor cost field**: amount input renders an empty box. Root cause: `<Input type="number">` inheriting white-on-white styles from a parent card. Fix: explicit `text-foreground bg-background` tokens + min-width.
-- **Procedure fee column** in execution/invoice list: same class issue + a `formatMoney(undefined)` returning empty. Fix: fallback to `0` and apply tokens.
-
-## 6. What stays exactly the same
-
-- RBAC, role permissions, `can_access_patient`, RLS.
-- Realtime subscriptions, notifications, audit logs, state-change logging.
-- Mobile clinical tabs (unchanged).
-- Existing plan/phase/journey share links.
-- Production, lab, dispatch modules — untouched.
-
-## Technical notes
-
-- **Layout**: `PatientDetail.tsx` clinical tab gets a `lg:grid lg:grid-cols-[1fr_320px]` wrapper; ledger rail is a new small component `<PatientLedgerRail patientId>` that reuses queries from `PatientLedger.tsx`.
-- **Visit container**: reuse `procedure_records` (already has `patient_id`, `status`, fee). Add nullable `visit_id` column + new `visits` table (`id, patient_id, provider_id, icd10_codes jsonb, note, status, created_at`). Migration includes GRANTs + RLS via `can_access_patient`.
-- **Gate removal**: drop the "requires plan" check in `ProcedureExecution.tsx` and `ProcedureExecutionInline.tsx`. `plan_id` becomes optional on the form.
-- **Invoice handoff**: add `awaiting_reception boolean default false` to `invoices`. New service `createDraftInvoiceFromVisit(visitId)` in `src/services/billing.ts`. Reception filter chip in `BillingList.tsx`.
-- **Place of supply**: remove `required` from the form field; resolver helper picks executor's place → patient's place → null.
-- **Kebab menu**: extend the existing dropdown used in `BillingList.tsx` rows with a `Record Payment` item that opens the existing payment dialog (already implemented for receipts).
-- **Money fields**: audit `<Input type="number">` inside cards in `PlanEditor.tsx` and `ProcedureExecution*.tsx`; ensure `formatMoney` has a `?? 0` guard.
-
-## Out of scope (call out if you want them later)
-
-- Reordering tabs or renaming "Project" terminology.
-- New analytics on visit throughput.
-- AI summarisation of visit notes.
-- Any change to the lab / production / aligner spine.
+## Risks / Notes
+- No DB migration needed; reuses `invoices.awaiting_reception` from Phase 1.
+- Realtime: existing invoice subscriptions already cover the new strip — no new channels.
+- Role gating is UX only; RLS remains the security boundary.
