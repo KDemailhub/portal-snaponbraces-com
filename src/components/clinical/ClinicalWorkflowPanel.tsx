@@ -427,7 +427,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
               <SheetTrigger asChild>
                 <Button size="sm" variant="default" className="gap-1.5 h-8 xl:hidden">
                   <PanelRightOpen className="w-3.5 h-3.5" />
-                  <span className="text-xs">Findings · Plans · Execution</span>
+                  <span className="text-xs">Findings · Plans · Procedures &amp; Ledger</span>
                   <Badge variant="secondary" className="ml-1 text-[9px] h-4 px-1">
                     {findingsCount + proceduresCount}
                   </Badge>
@@ -448,7 +448,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
           ) : (
             <Button size="sm" variant="default" className="gap-1.5 h-8" onClick={() => setWorkflowOpen(true)}>
               <PanelRightOpen className="w-3.5 h-3.5" />
-              <span className="text-xs">Findings · Plans · Execution</span>
+              <span className="text-xs">Findings · Plans · Procedures &amp; Ledger</span>
               <Badge variant="secondary" className="ml-1 text-[9px] h-4 px-1">
                 {findingsCount + proceduresCount}
               </Badge>
