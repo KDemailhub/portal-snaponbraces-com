@@ -10,6 +10,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useRole } from '@/hooks/useRole';
 import { useUserScope } from '@/hooks/useUserScope';
+import { canEditInvoice, canRecordPayment, canDeleteInvoice } from '@/lib/billing-permissions';
 import { supabase } from '@/integrations/supabase/client';
 import Header from '@/components/Header';
 import BillingTabs from '@/components/billing/BillingTabs';
@@ -60,7 +61,10 @@ interface InvoiceRow {
 export default function BillingList() {
   const { user } = useAuth();
   const { effectiveUserId } = useEffectiveUser();
-  const { isAdmin } = useRole();
+  const { isAdmin, role } = useRole();
+  const allowEdit    = canEditInvoice(role);
+  const allowPayment = canRecordPayment(role);
+  const allowDelete  = canDeleteInvoice(role);
   const { canAccessPatient } = useUserScope();
   const navigate = useNavigate();
   const { openPreview } = useRelationalNav();
