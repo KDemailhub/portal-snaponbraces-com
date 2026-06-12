@@ -81,6 +81,7 @@ const PatientAlignersTab = lazy(() => import('@/components/aligner/PatientAligne
 const LotsTracker = lazy(() => import('@/components/lots/LotsTracker'));
 const RequestProductionFromReport = lazy(() => import('@/components/lots/RequestProductionFromReport'));
 const ClinicalExecutionDashboard = lazy(() => import('@/components/clinical/ClinicalExecutionDashboard'));
+const PatientLedgerRail = lazy(() => import('@/components/clinical/PatientLedgerRail'));
 import { formatDistanceToNow } from 'date-fns';
 import SnaponLogo from '@/components/SnaponLogo';
 import FeasibilityCard from '@/components/FeasibilityCard';
@@ -1408,14 +1409,23 @@ export default function PatientDetail() {
           {/* ===== PROCEDURES: Split-Pane Clinical Workflow ===== */}
           <TabsContent value="procedures" className="space-y-6">
             {patient && (
-              <Suspense fallback={<Skeleton className="h-[600px] w-full" />}>
-                <ClinicalWorkflowPanel
-                  patientId={patient.id}
-                  patientName={patientName}
-                  doctorName={doctorName}
-                  patientAge={patientAge}
-                />
-              </Suspense>
+              <div className="lg:grid lg:grid-cols-[1fr_300px] lg:gap-4">
+                <div className="min-w-0">
+                  <Suspense fallback={<Skeleton className="h-[600px] w-full" />}>
+                    <ClinicalWorkflowPanel
+                      patientId={patient.id}
+                      patientName={patientName}
+                      doctorName={doctorName}
+                      patientAge={patientAge}
+                    />
+                  </Suspense>
+                </div>
+                <aside className="hidden lg:block">
+                  <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+                    <PatientLedgerRail patientId={patient.id} />
+                  </Suspense>
+                </aside>
+              </div>
             )}
             {patient && (
               <div className="flex items-center justify-end">

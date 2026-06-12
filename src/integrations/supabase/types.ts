@@ -2423,6 +2423,7 @@ export type Database = {
         Row: {
           amount_base: number | null
           amount_usd: number
+          awaiting_reception: boolean
           balance_due: number | null
           case_request_id: string | null
           case_request_item_id: string | null
@@ -2461,6 +2462,7 @@ export type Database = {
         Insert: {
           amount_base?: number | null
           amount_usd?: number
+          awaiting_reception?: boolean
           balance_due?: number | null
           case_request_id?: string | null
           case_request_item_id?: string | null
@@ -2499,6 +2501,7 @@ export type Database = {
         Update: {
           amount_base?: number | null
           amount_usd?: number
+          awaiting_reception?: boolean
           balance_due?: number | null
           case_request_id?: string | null
           case_request_item_id?: string | null
