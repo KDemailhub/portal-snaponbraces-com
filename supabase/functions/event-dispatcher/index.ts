@@ -335,6 +335,8 @@ function renderTitleBody(
 ): { title: string; body: string; link: string | null } {
   const p = (ev.payload || {}) as Record<string, unknown>;
   const link = ev.patient_id ? `/patient/${ev.patient_id}` : null;
+  const billingLink = ev.aggregate_id ? `/billing/${ev.aggregate_id}` : "/billing";
+  const text = (value: unknown, fallback: string) => interpolate(String(value || fallback), p);
   switch (ev.event_type) {
     case "job.stage_changed": {
       const stage = String(p.new_stage || "");
@@ -347,11 +349,29 @@ function renderTitleBody(
       const [t, b] = labels[stage] || [`Job stage: ${stage}`, `${display} moved to ${stage}.`];
       return { title: (cfg.title as string) || t, body: (cfg.body as string) || b, link };
     }
+    case "invoice.created":
+      return {
+        title: text(cfg.title, "Invoice created"),
+        body: text(cfg.body, `Invoice ${p.invoice_number || ""} created.`),
+        link: billingLink,
+      };
+    case "invoice.sent":
+      return {
+        title: text(cfg.title, "Invoice sent"),
+        body: text(cfg.body, `Invoice ${p.invoice_number || ""} sent.`),
+        link: billingLink,
+      };
+    case "receipt.recorded":
+      return {
+        title: text(cfg.title, "Payment recorded"),
+        body: text(cfg.body, `Payment received on invoice ${p.invoice_number || ""}.`),
+        link: billingLink,
+      };
     case "invoice.paid":
       return {
-        title: (cfg.title as string) || "Invoice paid",
-        body: (cfg.body as string) || `Invoice ${p.invoice_number || ""} marked paid.`,
-        link: link || "/billing",
+        title: text(cfg.title, "Invoice paid"),
+        body: text(cfg.body, `Invoice ${p.invoice_number || ""} marked paid.`),
+        link: billingLink,
       };
     case "appointment.confirmed":
       return {
@@ -396,6 +416,15 @@ function renderTitleBody(
         link: link || "/dashboard",
       };
   }
+}
+
+function interpolate(template: string, payload: Record<string, unknown>): string {
+  return template
+    .replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_m, key) => String(payload[key] ?? ""))
+    .replace(/(?<!\{)\{\s*([a-zA-Z0-9_]+)\s*\}(?!\})/g, (_m, key) => String(payload[key] ?? ""))
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+([—:·,.])/g, "$1")
+    .trim();
 }
 
 
