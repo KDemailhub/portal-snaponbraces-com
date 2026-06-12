@@ -1737,17 +1737,55 @@ export default function PatientDetail() {
                   <p className="text-sm text-muted-foreground text-center py-4">No invoices for this case.</p> :
 
                   <div className="space-y-2">
-                      {invoices.filter(inv => isAdmin || inv.status !== 'draft').map((inv) =>
-                    <div key={inv.id} className="flex items-center justify-between p-2 rounded-lg bg-muted/30 text-sm cursor-pointer hover:bg-muted/50" onClick={() => navigate(`/billing/${inv.id}?view=true`)}>
-                          <div>
+                      {invoices.filter(inv => (isAdmin || inv.status !== 'draft') && canViewInvoice(role)).map((inv) => (
+                    <div key={inv.id} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-muted/30 text-sm">
+                          <div className="flex-1 min-w-0 cursor-pointer" onClick={() => navigate(`/billing/${inv.id}?view=true`)}>
                             <span className="font-medium">{formatMoney(inv.amount_usd, inv.currency_local || 'USD')}</span>
                             {(inv.invoice_number || inv.display_id) && <span className="text-[10px] text-muted-foreground ml-1 font-mono">{inv.invoice_number || inv.display_id}</span>}
                             <span className="text-xs text-muted-foreground ml-2">{formatDate(inv.created_at)}</span>
                             {(inv.balance_due || 0) > 0 && <span className="text-[10px] text-destructive ml-2">Due {formatMoney(inv.balance_due, inv.currency_local || 'USD')}</span>}
                           </div>
-                          <Badge variant={inv.status === 'paid' ? 'default' : 'outline'} className="text-xs">{inv.status}</Badge>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <Badge variant={inv.status === 'paid' ? 'default' : 'outline'} className="text-xs">{inv.status}</Badge>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="icon" className="h-7 w-7" title="Actions" onClick={e => e.stopPropagation()}>
+                                  <MoreVertical className="w-3.5 h-3.5" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" onClick={e => e.stopPropagation()}>
+                                <DropdownMenuItem onClick={() => navigate(`/billing/${inv.id}?view=true`)}>
+                                  <Eye className="w-3 h-3 mr-2" /> View
+                                </DropdownMenuItem>
+                                {canEditInvoice(role) && (
+                                  <DropdownMenuItem onClick={() => navigate(`/billing/${inv.id}?edit=true`)}>
+                                    <Pencil className="w-3 h-3 mr-2" /> Edit
+                                  </DropdownMenuItem>
+                                )}
+                                {canRecordPayment(role) && inv.status !== 'paid' && inv.status !== 'cancelled' && (
+                                  <DropdownMenuItem onClick={() => setPaymentInvoice(inv)}>
+                                    <Receipt className="w-3 h-3 mr-2" /> Record Payment
+                                  </DropdownMenuItem>
+                                )}
+                                {canDeleteInvoice(role) && (
+                                  <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={async () => {
+                                      const { softDeleteInvoice } = await import('@/services/billing');
+                                      const res = await softDeleteInvoice(inv.id, { patientId: id, invoiceNumber: inv.invoice_number || undefined });
+                                      if (!res.saved) { toast.error(res.error || 'Failed to delete'); return; }
+                                      setInvoices(prev => prev.filter(x => x.id !== inv.id));
+                                      toast.success('Invoice deleted');
+                                    }}>
+                                      <Trash2 className="w-3 h-3 mr-2" /> Delete
+                                    </DropdownMenuItem>
+                                  </>
+                                )}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </div>
                         </div>
-                    )}
+                    ))}
                     </div>
                   }
                 </CardContent>
