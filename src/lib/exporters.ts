@@ -65,39 +65,11 @@ export function toJson<T>(rows: T[], columns: ExportColumn<T>[], title = 'export
   triggerDownload(blob, safeFilename(title, 'json'));
 }
 
-/* ---------- XLSX (lazy SheetJS) ---------- */
-// Minimal subset of SheetJS we use; loaded from CDN at runtime so no bundle cost.
-interface SheetJsLib {
-  utils: {
-    aoa_to_sheet(data: unknown[][]): unknown;
-    book_new(): { SheetNames: string[]; Sheets: Record<string, unknown> };
-    book_append_sheet(wb: unknown, ws: unknown, name: string): void;
-  };
-  write(wb: unknown, opts: { type: 'array'; bookType: 'xlsx' }): ArrayBuffer;
-}
-
-let sheetJsPromise: Promise<SheetJsLib> | null = null;
-async function loadSheetJs(): Promise<SheetJsLib> {
-  if (sheetJsPromise) return sheetJsPromise;
-  sheetJsPromise = new Promise((resolve, reject) => {
-    const existing = (window as unknown as { XLSX?: SheetJsLib }).XLSX;
-    if (existing) { resolve(existing); return; }
-    const script = document.createElement('script');
-    script.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.20.3/dist/xlsx.full.min.js';
-    script.async = true;
-    script.onload = () => {
-      const X = (window as unknown as { XLSX?: SheetJsLib }).XLSX;
-      if (X) resolve(X);
-      else reject(new Error('SheetJS failed to load'));
-    };
-    script.onerror = () => reject(new Error('Could not load SheetJS from CDN'));
-    document.head.appendChild(script);
-  });
-  return sheetJsPromise;
-}
+/* ---------- XLSX (bundled SheetJS) ---------- */
+import * as XLSX from 'xlsx';
 
 export async function toXlsx<T>(rows: T[], columns: ExportColumn<T>[], title = 'export'): Promise<void> {
-  const X = await loadSheetJs();
+  const X = XLSX;
   const data: (string | number)[][] = [columns.map((c) => c.label)];
   for (const row of rows) data.push(columns.map((c) => value(row, c)));
   const ws = X.utils.aoa_to_sheet(data);
