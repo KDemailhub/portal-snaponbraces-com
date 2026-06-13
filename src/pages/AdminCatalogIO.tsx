@@ -277,8 +277,6 @@ export default function AdminCatalogIO() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-        </CardContent>
-      </Card>
     </div>
   );
 }
