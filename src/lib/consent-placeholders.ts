@@ -53,18 +53,18 @@ export interface ResolvedContext {
 /** Resolve a context for a patient by reading live clinical/billing rows. */
 export async function resolveConsentContext(opts: {
   patientId: string;
-  patient?: { patient_name?: string | null; doctor_name?: string | null; patient_age?: number | string | null; patient_sex?: string | null; phone?: string | null; email?: string | null };
+  patient?: { patient_name?: string | null; doctor_name?: string | null; patient_age?: number | string | null; patient_sex?: string | null };
   treatmentOptionId?: string | null;
   invoiceNumber?: string | null;
   printedByName?: string | null;
 }): Promise<ResolvedContext> {
   const { patientId } = opts;
   // Pull patient if not provided.
-  let patient = opts.patient;
+  let patient: any = opts.patient;
   if (!patient) {
     const { data } = await supabase
       .from('patients')
-      .select('patient_name, doctor_name, patient_age, patient_sex, phone, email')
+      .select('patient_name, doctor_name, patient_age, patient_sex')
       .eq('id', patientId)
       .maybeSingle();
     patient = data || {};
@@ -82,13 +82,20 @@ export async function resolveConsentContext(opts: {
     opts.treatmentOptionId
       ? supabase.from('treatment_plan_options').select('option_name, procedures').eq('id', opts.treatmentOptionId).maybeSingle()
       : supabase.from('treatment_plans').select('plan_name, notes').eq('is_deleted', false).order('created_at', { ascending: false }).limit(1).maybeSingle(),
-    supabase.from('branding_settings').select('*').limit(1).maybeSingle(),
+    supabase.from('app_settings').select('value').eq('key', 'org_profile').maybeSingle(),
   ]);
 
   const findings = findingsRes.data || [];
   const procedures = proceduresRes.data || [];
   const plan: any = planRes?.data || {};
-  const branding: any = brandingRes?.data || {};
+  const brandingRaw: any = brandingRes?.data?.value || {};
+  const branding = {
+    brand_name: brandingRaw.brand_name || brandingRaw.clinic_name || 'Snap-on Braces',
+    clinic_name: brandingRaw.clinic_name || brandingRaw.brand_name || 'Snap-on Braces',
+    lab_name: brandingRaw.lab_name || brandingRaw.brand_name || '',
+    phone: brandingRaw.phone || '',
+    address: brandingRaw.address || '',
+  };
 
   const allTeeth = Array.from(new Set([
     ...findings.flatMap((f: any) => (f.tooth_numbers || []) as string[]),
@@ -133,8 +140,8 @@ export async function resolveConsentContext(opts: {
     patient_age: patient?.patient_age != null ? String(patient.patient_age) : '',
     patient_sex: patient?.patient_sex || '',
     patient_id: patientId,
-    phone: patient?.phone || '',
-    email: patient?.email || '',
+    phone: '',
+    email: '',
     doctor_name: patient?.doctor_name || 'Dr.',
     clinic_name: branding.brand_name || branding.clinic_name || 'Snap-on Braces',
     clinic_phone: branding.phone || '',
