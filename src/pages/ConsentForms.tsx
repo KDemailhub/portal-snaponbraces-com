@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Plus, Edit, Trash2, FileText, Search, Printer, ShieldCheck } from 'lucide-react';
+import { Plus, Edit, Trash2, FileText, Search, Printer, ShieldCheck, Maximize2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useRole } from '@/hooks/useRole';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -18,6 +18,8 @@ import { format } from 'date-fns';
 import { sanitizeHtml } from '@/lib/sanitize';
 import ConsentSignDialog from '@/components/clinical/ConsentSignDialog';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import PlaceholderPicker from '@/components/consent/PlaceholderPicker';
+import ConsentGenerateDialog from '@/components/consent/ConsentGenerateDialog';
 
 interface ConsentTemplate {
   id: string;
@@ -51,6 +53,7 @@ export default function ConsentForms() {
   const [renderedHtml, setRenderedHtml] = useState('');
   const [signOpen, setSignOpen] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [generateOpen, setGenerateOpen] = useState(false);
 
   useEffect(() => { loadTemplates(); loadPatients(); }, []);
 
@@ -200,7 +203,7 @@ export default function ConsentForms() {
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Placeholders: {'{{patient_name}}, {{doctor_name}}, {{date}}, {{tooth_numbers}}, {{procedure}}, {{patient_age}}'}
+        Placeholders supported: patient/provider/clinic/treatment/system tokens. Use the “Insert placeholder” button in the template editor.
       </p>
 
       <Card>
@@ -224,6 +227,15 @@ export default function ConsentForms() {
                 </SelectContent>
               </Select>
               <Button size="sm" className="h-9" onClick={renderSelectedTemplate}>Render</Button>
+              <Button
+                size="sm"
+                variant="default"
+                className="h-9 gap-1"
+                disabled={!selectedPatientId || !selectedRenderTemplateId}
+                onClick={() => setGenerateOpen(true)}
+              >
+                <Maximize2 className="w-3.5 h-3.5" /> Generate (full)
+              </Button>
             </div>
           </div>
           {renderedHtml && selectedPatient && selectedRenderTemplate && (
@@ -293,7 +305,26 @@ export default function ConsentForms() {
             </div>
             <div className="space-y-1">
               <Label className="text-xs">Body HTML</Label>
-              <Textarea className="text-xs font-mono" rows={12} value={bodyHtml} onChange={e => setBodyHtml(e.target.value)} />
+              <div className="flex items-center justify-between gap-2">
+                <PlaceholderPicker
+                  compact
+                  onInsert={(token) => {
+                    const ta = document.getElementById('consent-body-textarea') as HTMLTextAreaElement | null;
+                    if (!ta) { setBodyHtml((v) => v + token); return; }
+                    const start = ta.selectionStart ?? bodyHtml.length;
+                    const end = ta.selectionEnd ?? bodyHtml.length;
+                    const next = bodyHtml.slice(0, start) + token + bodyHtml.slice(end);
+                    setBodyHtml(next);
+                    requestAnimationFrame(() => {
+                      ta.focus();
+                      const pos = start + token.length;
+                      ta.setSelectionRange(pos, pos);
+                    });
+                  }}
+                />
+                <p className="text-[10px] text-muted-foreground">Plain HTML supported.</p>
+              </div>
+              <Textarea id="consent-body-textarea" className="text-xs font-mono" rows={12} value={bodyHtml} onChange={e => setBodyHtml(e.target.value)} />
             </div>
             {bodyHtml && (
               <div>
@@ -328,6 +359,12 @@ export default function ConsentForms() {
         confirmLabel="Delete"
         destructive
         onConfirm={doDeleteTemplate}
+      />
+      <ConsentGenerateDialog
+        open={generateOpen}
+        onOpenChange={setGenerateOpen}
+        patientId={selectedPatientId}
+        template={selectedRenderTemplate ? { id: selectedRenderTemplate.id, name: selectedRenderTemplate.name, body_html: selectedRenderTemplate.body_html } : null}
       />
     </div>
   );
