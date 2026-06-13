@@ -11,6 +11,7 @@
  *   - Upload XLSX → dry-run preview with conflict resolution (Keep / Replace / Skip).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -21,11 +22,15 @@ import { SPECIALTIES, specialtyColor } from '@/lib/specialty-colors';
 import { toast } from 'sonner';
 import { exportCatalog, exportBlankTemplate, parseCatalogWorkbook, buildImportPreview, applyImport, type ImportPreviewRow, type ConflictDecision } from '@/lib/catalog-xlsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 
 interface SpecCount { specialty_group: string | null; type: string; n: number }
 
 export default function AdminCatalogIO() {
   useDocumentTitle('Clinical Catalog · Admin');
+  const [sp, setSp] = useSearchParams();
+  const tab = sp.get('tab') || 'overview';
+  const setTab = (v: string) => { sp.set('tab', v); setSp(sp, { replace: true }); };
   const [counts, setCounts] = useState<SpecCount[]>([]);
   const [loading, setLoading] = useState(true);
   const [seeding, setSeeding] = useState(false);
@@ -40,9 +45,9 @@ export default function AdminCatalogIO() {
     const { data, error } = await supabase
       .from('presets')
       .select('specialty_group, type')
-      .in('type', ['icd10', 'procedure'])
+      .in('type', ['icd10', 'procedure', 'service', 'fee', 'item', 'expense_item', 'request_type', 'tag'])
       .eq('is_deleted', false)
-      .limit(2000);
+      .limit(10000);
     if (error) { toast.error('Could not load preset counts'); setLoading(false); return; }
     const map = new Map<string, SpecCount>();
     (data || []).forEach((r: any) => {
@@ -58,13 +63,23 @@ export default function AdminCatalogIO() {
   useEffect(() => { loadCounts(); }, []);
 
   const totals = useMemo(() => {
-    let icd = 0, cdt = 0, unassigned = 0;
+    const byType: Record<string, number> = {};
+    let unassigned = 0;
     counts.forEach((c) => {
-      if (c.type === 'icd10') icd += c.n;
-      if (c.type === 'procedure') cdt += c.n;
-      if (!c.specialty_group) unassigned += c.n;
+      byType[c.type] = (byType[c.type] || 0) + c.n;
+      if ((c.type === 'icd10' || c.type === 'procedure') && !c.specialty_group) unassigned += c.n;
     });
-    return { icd, cdt, unassigned };
+    return {
+      icd: byType.icd10 || 0,
+      cdt: byType.procedure || 0,
+      service: byType.service || 0,
+      fee: byType.fee || 0,
+      item: byType.item || 0,
+      expense_item: byType.expense_item || 0,
+      request_type: byType.request_type || 0,
+      tag: byType.tag || 0,
+      unassigned,
+    };
   }, [counts]);
 
   const runSeed = async () => {
@@ -138,20 +153,43 @@ export default function AdminCatalogIO() {
   return (
     <div className="p-4 md:p-6 max-w-5xl mx-auto space-y-4">
       <header className="space-y-1">
-        <h1 className="text-2xl font-bold flex items-center gap-2"><Database className="h-5 w-5" /> Clinical Catalog</h1>
-        <p className="text-sm text-muted-foreground">Manage ICD-10 diagnostic findings and CDT procedure / fee presets. Colour-coded by the 10 dental specialty groups.</p>
+        <h1 className="text-2xl font-bold flex items-center gap-2"><Database className="h-5 w-5" /> Catalogs · Bulk I/O</h1>
+        <p className="text-sm text-muted-foreground">Single workspace for every bulk-managed catalog — findings, procedures, services, fees, inventory, expense items, request types, tags, consent templates. One workbook round-trip updates all of them.</p>
       </header>
+
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList className="flex flex-wrap h-auto">
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="icd10">Findings</TabsTrigger>
+          <TabsTrigger value="procedure">Procedures</TabsTrigger>
+          <TabsTrigger value="service">Services</TabsTrigger>
+          <TabsTrigger value="fee">Fees</TabsTrigger>
+          <TabsTrigger value="item">Inventory</TabsTrigger>
+          <TabsTrigger value="expense_item">Expenses</TabsTrigger>
+          <TabsTrigger value="request_type">Request types</TabsTrigger>
+          <TabsTrigger value="tag">Tags</TabsTrigger>
+          <TabsTrigger value="consent">Consents</TabsTrigger>
+        </TabsList>
+        <TabsContent value={tab} className="mt-4 space-y-4">
 
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="text-base">Catalog status</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          <div className="grid grid-cols-3 gap-3">
-            <div className="rounded-md border p-3"><div className="text-[11px] text-muted-foreground">ICD-10 findings</div><div className="text-xl font-semibold">{totals.icd}</div></div>
-            <div className="rounded-md border p-3"><div className="text-[11px] text-muted-foreground">CDT procedures</div><div className="text-xl font-semibold">{totals.cdt}</div></div>
-            <div className="rounded-md border p-3"><div className="text-[11px] text-muted-foreground flex items-center gap-1">{totals.unassigned > 0 && <AlertTriangle className="h-3 w-3 text-amber-600" />}Unassigned specialty</div><div className="text-xl font-semibold">{totals.unassigned}</div></div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <Stat label="ICD-10 findings" n={totals.icd} />
+            <Stat label="CDT procedures" n={totals.cdt} />
+            <Stat label="Services" n={totals.service} />
+            <Stat label="Fees" n={totals.fee} />
+            <Stat label="Inventory items" n={totals.item} />
+            <Stat label="Expense items" n={totals.expense_item} />
+            <Stat label="Request types" n={totals.request_type} />
+            <Stat label="Tags" n={totals.tag} />
           </div>
+          {totals.unassigned > 0 && (
+            <div className="text-[11px] text-amber-700 flex items-center gap-1"><AlertTriangle className="h-3 w-3" />{totals.unassigned} clinical row(s) without a specialty group</div>
+          )}
 
           {loading ? (
             <div className="text-xs text-muted-foreground flex items-center gap-2"><Loader2 className="h-3 w-3 animate-spin" />Loading…</div>
@@ -198,7 +236,7 @@ export default function AdminCatalogIO() {
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-base">Bulk import / export</CardTitle></CardHeader>
         <CardContent className="space-y-3 text-xs">
-          <p className="text-muted-foreground">Single XLSX workbook with four sheets: ICD-10, CDT, Services/Fees, Consent templates. Edit pricing or codes, upload, and resolve any duplicates row-by-row.</p>
+          <p className="text-muted-foreground">One XLSX, ten sheets — Findings, Procedures, Services, Fees, Inventory, Expense items, Request types, Tags, Consent templates. Sheets you do not touch are left alone. Linked codes (procedure ↔ service ↔ fee) are validated before write.</p>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" className="gap-1" disabled={exporting}
               onClick={async () => { setExporting(true); try { await exportCatalog(); toast.success('Exported current catalog'); } catch (e: any) { toast.error(e?.message || 'Export failed'); } finally { setExporting(false); } }}>
@@ -215,6 +253,8 @@ export default function AdminCatalogIO() {
           </div>
         </CardContent>
       </Card>
+        </TabsContent>
+      </Tabs>
 
       <Dialog open={!!preview} onOpenChange={(o) => { if (!o) { setPreview(null); setDecisions({}); } }}>
         <DialogContent className="max-w-4xl max-h-[85vh] overflow-hidden flex flex-col">
