@@ -203,6 +203,18 @@ export default function AdminCatalogIO() {
         </TabsList>
         <TabsContent value={tab} className="mt-4 space-y-4">
 
+      {tab !== 'overview' && SHEET_HINTS[tab] && (
+        <Card className="border-primary/30 bg-primary/5">
+          <CardHeader className="pb-2"><CardTitle className="text-sm">Sheet reference · {SHEET_HINTS[tab].sheet}</CardTitle></CardHeader>
+          <CardContent className="text-[11px] space-y-1.5">
+            <p className="text-muted-foreground">{SHEET_HINTS[tab].summary}</p>
+            <p><span className="font-semibold">Key column:</span> <code className="font-mono bg-muted px-1 rounded">{SHEET_HINTS[tab].key}</code></p>
+            <p className="flex flex-wrap gap-1 items-center"><span className="font-semibold">Columns:</span> {SHEET_HINTS[tab].cols.map((c) => <code key={c} className="font-mono bg-muted px-1 rounded">{c}</code>)}</p>
+            {SHEET_HINTS[tab].notes && <p className="text-muted-foreground italic">{SHEET_HINTS[tab].notes}</p>}
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="text-base">Catalog status</CardTitle>
