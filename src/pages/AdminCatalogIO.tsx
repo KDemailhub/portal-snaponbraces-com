@@ -11,7 +11,7 @@
  *   - Upload XLSX → dry-run preview with conflict resolution (Keep / Replace / Skip).
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Helmet } from 'react-helmet-async';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -23,6 +23,7 @@ import { toast } from 'sonner';
 interface SpecCount { specialty_group: string | null; type: string; n: number }
 
 export default function AdminCatalogIO() {
+  useDocumentTitle('Clinical Catalog · Admin');
   const [counts, setCounts] = useState<SpecCount[]>([]);
   const [loading, setLoading] = useState(true);
   const [seeding, setSeeding] = useState(false);
@@ -78,7 +79,6 @@ export default function AdminCatalogIO() {
 
   return (
     <div className="p-4 md:p-6 max-w-5xl mx-auto space-y-4">
-      <Helmet><title>Clinical Catalog · Admin</title></Helmet>
       <header className="space-y-1">
         <h1 className="text-2xl font-bold flex items-center gap-2"><Database className="h-5 w-5" /> Clinical Catalog</h1>
         <p className="text-sm text-muted-foreground">Manage ICD-10 diagnostic findings and CDT procedure / fee presets. Colour-coded by the 10 dental specialty groups.</p>
