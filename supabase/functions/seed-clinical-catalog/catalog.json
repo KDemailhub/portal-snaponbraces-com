@@ -1,0 +1,4052 @@
+{
+  "icd10": [
+    {
+      "code": "K00",
+      "name": "Disorders of tooth development and eruption",
+      "specialty_group": "diagnostic_preventive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K00.0",
+      "name": "Anodontia \u2013 congenital absence of teeth",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "Includes oligodontia, hypodontia",
+      "extra": null
+    },
+    {
+      "code": "K00.1",
+      "name": "Supernumerary teeth",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "Mesiodens, distomolar, paramolar",
+      "extra": null
+    },
+    {
+      "code": "K00.2",
+      "name": "Abnormalities of size and form of teeth",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "Macrodontia, microdontia, fusion, gemination, dens in dente, taurodontism",
+      "extra": null
+    },
+    {
+      "code": "K00.3",
+      "name": "Mottled teeth \u2013 dental fluorosis",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "Endemic, non-endemic, unspecified fluorosis",
+      "extra": null
+    },
+    {
+      "code": "K00.4",
+      "name": "Disturbances in tooth formation",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "Enamel hypoplasia, Turner's hypoplasia, dilaceration",
+      "extra": null
+    },
+    {
+      "code": "K00.5",
+      "name": "Hereditary disturbances in tooth structure NEC",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "Amelogenesis / dentinogenesis / odontogenesis imperfecta",
+      "extra": null
+    },
+    {
+      "code": "K00.6",
+      "name": "Disturbances in tooth eruption",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "Natal tooth, neonatal tooth, premature/late eruption, retained deciduous",
+      "extra": null
+    },
+    {
+      "code": "K00.7",
+      "name": "Teething syndrome",
+      "specialty_group": "diagnostic_preventive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K00.8",
+      "name": "Other disorders of tooth development",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "Colour changes during formation",
+      "extra": null
+    },
+    {
+      "code": "K00.9",
+      "name": "Disorder of tooth development, unspecified",
+      "specialty_group": "diagnostic_preventive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K01.0",
+      "name": "Embedded teeth (without obstruction)",
+      "specialty_group": "oral_surgery",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K01.1",
+      "name": "Impacted teeth",
+      "specialty_group": "oral_surgery",
+      "notes": "Mesioangular, distoangular, vertical, horizontal positions",
+      "extra": null
+    },
+    {
+      "code": "K02.3",
+      "name": "Arrested dental caries",
+      "specialty_group": "restorative",
+      "notes": "Active caries halted / remineralised",
+      "extra": null
+    },
+    {
+      "code": "K02.51",
+      "name": "Caries \u2013 pit & fissure surface, enamel only",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K02.52",
+      "name": "Caries \u2013 pit & fissure surface, into dentine",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K02.53",
+      "name": "Caries \u2013 pit & fissure surface, into pulp",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K02.61",
+      "name": "Caries \u2013 smooth surface, enamel only",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K02.62",
+      "name": "Caries \u2013 smooth surface, into dentine",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K02.63",
+      "name": "Caries \u2013 smooth surface, into pulp",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K02.7",
+      "name": "Dental root caries",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K02.9",
+      "name": "Dental caries, unspecified",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K03.0",
+      "name": "Excessive attrition of teeth",
+      "specialty_group": "restorative",
+      "notes": "Bruxism-related wear",
+      "extra": null
+    },
+    {
+      "code": "K03.1",
+      "name": "Abrasion of teeth",
+      "specialty_group": "restorative",
+      "notes": "Toothbrush abrasion; wedge-shaped defects",
+      "extra": null
+    },
+    {
+      "code": "K03.2",
+      "name": "Erosion of teeth",
+      "specialty_group": "restorative",
+      "notes": "Dietary, idiopathic, occupational",
+      "extra": null
+    },
+    {
+      "code": "K03.3",
+      "name": "Pathological resorption of teeth",
+      "specialty_group": "restorative",
+      "notes": "External / internal resorption",
+      "extra": null
+    },
+    {
+      "code": "K03.4",
+      "name": "Hypercementosis",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K03.5",
+      "name": "Ankylosis of teeth",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K03.6",
+      "name": "Deposits (accretions) on teeth",
+      "specialty_group": "restorative",
+      "notes": "Calculus, plaque, betel staining",
+      "extra": null
+    },
+    {
+      "code": "K03.7",
+      "name": "Post-eruptive colour changes of hard tissues",
+      "specialty_group": "restorative",
+      "notes": "Tetracycline, haemorrhage staining",
+      "extra": null
+    },
+    {
+      "code": "K03.81",
+      "name": "Cracked tooth",
+      "specialty_group": "restorative",
+      "notes": "Cracked tooth syndrome",
+      "extra": null
+    },
+    {
+      "code": "K03.89",
+      "name": "Other specified diseases of hard tissues of teeth",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K03.9",
+      "name": "Disease of hard tissue of teeth, unspecified",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K04.01",
+      "name": "Reversible pulpitis",
+      "specialty_group": "endodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K04.02",
+      "name": "Irreversible pulpitis",
+      "specialty_group": "endodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K04.1",
+      "name": "Necrosis of pulp \u2013 pulp gangrene",
+      "specialty_group": "endodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K04.2",
+      "name": "Pulp degeneration \u2013 denticles, calcification",
+      "specialty_group": "endodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K04.3",
+      "name": "Abnormal hard tissue formation in pulp",
+      "specialty_group": "endodontics",
+      "notes": "Secondary / irregular dentine",
+      "extra": null
+    },
+    {
+      "code": "K04.4",
+      "name": "Acute apical periodontitis of pulpal origin",
+      "specialty_group": "endodontics",
+      "notes": "Symptomatic apical periodontitis",
+      "extra": null
+    },
+    {
+      "code": "K04.5",
+      "name": "Chronic apical periodontitis",
+      "specialty_group": "endodontics",
+      "notes": "Periapical granuloma",
+      "extra": null
+    },
+    {
+      "code": "K04.6",
+      "name": "Periapical abscess with sinus",
+      "specialty_group": "endodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K04.7",
+      "name": "Periapical abscess without sinus",
+      "specialty_group": "endodontics",
+      "notes": "Dentoalveolar abscess without sinus",
+      "extra": null
+    },
+    {
+      "code": "K04.8",
+      "name": "Radicular cyst",
+      "specialty_group": "endodontics",
+      "notes": "Apical / lateral radicular cyst",
+      "extra": null
+    },
+    {
+      "code": "K04.90",
+      "name": "Unspecified diseases of pulp and periapical tissues",
+      "specialty_group": "endodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K04.99",
+      "name": "Other specified diseases of pulp and periapical tissues",
+      "specialty_group": "endodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K05.00",
+      "name": "Acute gingivitis, plaque induced",
+      "specialty_group": "periodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K05.01",
+      "name": "Acute gingivitis, non-plaque induced",
+      "specialty_group": "periodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K05.10",
+      "name": "Chronic gingivitis, plaque induced",
+      "specialty_group": "periodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K05.11",
+      "name": "Chronic gingivitis, non-plaque induced",
+      "specialty_group": "periodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K05.211",
+      "name": "Aggressive periodontitis, localized, slight",
+      "specialty_group": "periodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K05.212",
+      "name": "Aggressive periodontitis, localized, moderate",
+      "specialty_group": "periodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K05.213",
+      "name": "Aggressive periodontitis, localized, severe",
+      "specialty_group": "periodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K05.219",
+      "name": "Aggressive periodontitis, localized, unspecified",
+      "specialty_group": "periodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K05.221",
+      "name": "Aggressive periodontitis, generalized, slight",
+      "specialty_group": "periodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K05.222",
+      "name": "Aggressive periodontitis, generalized, moderate",
+      "specialty_group": "periodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K05.223",
+      "name": "Aggressive periodontitis, generalized, severe",
+      "specialty_group": "periodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K05.229",
+      "name": "Aggressive periodontitis, generalized, unspecified",
+      "specialty_group": "periodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K05.311",
+      "name": "Chronic periodontitis, localized, slight",
+      "specialty_group": "periodontics",
+      "notes": "Stage I",
+      "extra": null
+    },
+    {
+      "code": "K05.312",
+      "name": "Chronic periodontitis, localized, moderate",
+      "specialty_group": "periodontics",
+      "notes": "Stage II",
+      "extra": null
+    },
+    {
+      "code": "K05.313",
+      "name": "Chronic periodontitis, localized, severe",
+      "specialty_group": "periodontics",
+      "notes": "Stage III\u2013IV",
+      "extra": null
+    },
+    {
+      "code": "K05.319",
+      "name": "Chronic periodontitis, localized, unspecified severity",
+      "specialty_group": "periodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K05.321",
+      "name": "Chronic periodontitis, generalized, slight",
+      "specialty_group": "periodontics",
+      "notes": "Stage I",
+      "extra": null
+    },
+    {
+      "code": "K05.322",
+      "name": "Chronic periodontitis, generalized, moderate",
+      "specialty_group": "periodontics",
+      "notes": "Stage II",
+      "extra": null
+    },
+    {
+      "code": "K05.323",
+      "name": "Chronic periodontitis, generalized, severe",
+      "specialty_group": "periodontics",
+      "notes": "Stage III\u2013IV",
+      "extra": null
+    },
+    {
+      "code": "K05.329",
+      "name": "Chronic periodontitis, generalized, unspecified",
+      "specialty_group": "periodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K05.4",
+      "name": "Periodontosis",
+      "specialty_group": "periodontics",
+      "notes": "Juvenile periodontosis",
+      "extra": null
+    },
+    {
+      "code": "K05.5",
+      "name": "Other periodontal diseases",
+      "specialty_group": "periodontics",
+      "notes": "Combined perio-endo lesions",
+      "extra": null
+    },
+    {
+      "code": "K05.6",
+      "name": "Periodontal disease, unspecified",
+      "specialty_group": "periodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K06.011",
+      "name": "Localized gingival recession, minimal",
+      "specialty_group": "periodontics",
+      "notes": "Miller Class I",
+      "extra": null
+    },
+    {
+      "code": "K06.012",
+      "name": "Localized gingival recession, moderate",
+      "specialty_group": "periodontics",
+      "notes": "Miller Class II",
+      "extra": null
+    },
+    {
+      "code": "K06.013",
+      "name": "Localized gingival recession, severe",
+      "specialty_group": "periodontics",
+      "notes": "Miller Class III\u2013IV",
+      "extra": null
+    },
+    {
+      "code": "K06.020",
+      "name": "Generalized gingival recession, unspecified",
+      "specialty_group": "periodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K06.021",
+      "name": "Generalized gingival recession, minimal",
+      "specialty_group": "periodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K06.022",
+      "name": "Generalized gingival recession, moderate",
+      "specialty_group": "periodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K06.023",
+      "name": "Generalized gingival recession, severe",
+      "specialty_group": "periodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K06.1",
+      "name": "Gingival enlargement",
+      "specialty_group": "periodontics",
+      "notes": "Drug-induced, hereditary, inflammatory",
+      "extra": null
+    },
+    {
+      "code": "K06.2",
+      "name": "Gingival / alveolar ridge lesions \u2013 trauma",
+      "specialty_group": "periodontics",
+      "notes": "Epulis fissuratum, irritation fibroma",
+      "extra": null
+    },
+    {
+      "code": "K06.3",
+      "name": "Horizontal alveolar bone loss",
+      "specialty_group": "periodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K06.8",
+      "name": "Other specified disorders of gingiva",
+      "specialty_group": "periodontics",
+      "notes": "Flabby ridge, giant cell epulis",
+      "extra": null
+    },
+    {
+      "code": "K06.9",
+      "name": "Disorder of gingiva and alveolar ridge, unspecified",
+      "specialty_group": "periodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K08.0",
+      "name": "Exfoliation of teeth due to systemic causes",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K08.101",
+      "name": "Complete loss of teeth, unspecified cause, Class I",
+      "specialty_group": "prosthodontics",
+      "notes": "Kennedy Class I edentulous",
+      "extra": null
+    },
+    {
+      "code": "K08.102",
+      "name": "Complete loss of teeth, unspecified cause, Class II",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K08.103",
+      "name": "Complete loss of teeth, unspecified cause, Class III",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K08.104",
+      "name": "Complete loss of teeth, unspecified cause, Class IV",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K08.111",
+      "name": "Complete loss of teeth due to trauma, Class I",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K08.121",
+      "name": "Complete loss due to periodontal diseases, Class I",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K08.122",
+      "name": "Complete loss due to periodontal diseases, Class II",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K08.131",
+      "name": "Complete loss of teeth due to caries, Class I",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K08.132",
+      "name": "Complete loss of teeth due to caries, Class II",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K08.133",
+      "name": "Complete loss of teeth due to caries, Class III",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K08.134",
+      "name": "Complete loss of teeth due to caries, Class IV",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K08.201",
+      "name": "Partial loss of teeth, unspecified cause, Class I",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K08.202",
+      "name": "Partial loss of teeth, unspecified cause, Class II",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K08.203",
+      "name": "Partial loss of teeth, unspecified cause, Class III",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K08.204",
+      "name": "Partial loss of teeth, unspecified cause, Class IV",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K08.211",
+      "name": "Partial loss of teeth due to trauma, Class I",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K08.221",
+      "name": "Partial loss due to periodontal diseases, Class I",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K08.231",
+      "name": "Partial loss of teeth due to caries, Class I",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K08.232",
+      "name": "Partial loss of teeth due to caries, Class II",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K08.3",
+      "name": "Retained dental root",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K08.409",
+      "name": "Partial loss of teeth, unspecified cause",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K08.50",
+      "name": "Unsatisfactory restoration of tooth, unspecified",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K08.51",
+      "name": "Open restoration margins of tooth",
+      "specialty_group": "prosthodontics",
+      "notes": "Overhanging margins",
+      "extra": null
+    },
+    {
+      "code": "K08.530",
+      "name": "Fractured dental restorative material, unspecified",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K08.531",
+      "name": "Fractured restoration \u2013 without loss of material",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K08.532",
+      "name": "Fractured restoration \u2013 with loss of material",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K08.54",
+      "name": "Contour of restoration biologically incompatible",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K08.55",
+      "name": "Allergy to existing dental restorative material",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K08.81",
+      "name": "Primary occlusal trauma",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K08.82",
+      "name": "Secondary occlusal trauma",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K08.9",
+      "name": "Disorder of teeth and supporting structures, unspecified",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K09.0",
+      "name": "Developmental odontogenic cysts",
+      "specialty_group": "oral_surgery",
+      "notes": "Dentigerous, lateral periodontal, primordial cyst",
+      "extra": null
+    },
+    {
+      "code": "K09.1",
+      "name": "Developmental non-odontogenic cysts",
+      "specialty_group": "oral_surgery",
+      "notes": "Nasopalatine, globulomaxillary, nasolabial cyst",
+      "extra": null
+    },
+    {
+      "code": "K09.8",
+      "name": "Other specified cysts of oral region",
+      "specialty_group": "oral_surgery",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K09.9",
+      "name": "Cyst of oral region, unspecified",
+      "specialty_group": "oral_surgery",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K11.0",
+      "name": "Atrophy of salivary gland",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K11.1",
+      "name": "Hypertrophy of salivary gland",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K11.21",
+      "name": "Acute sialadenitis",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K11.22",
+      "name": "Acute recurrent sialadenitis",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K11.23",
+      "name": "Chronic sialadenitis",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K11.3",
+      "name": "Abscess of salivary gland",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K11.4",
+      "name": "Fistula of salivary gland",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K11.5",
+      "name": "Sialolithiasis \u2013 salivary calculus",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": "Salivary stones",
+      "extra": null
+    },
+    {
+      "code": "K11.6",
+      "name": "Mucocele of salivary gland",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": "Ranula, mucous retention cyst",
+      "extra": null
+    },
+    {
+      "code": "K11.7",
+      "name": "Disturbances of salivary secretion",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": "Xerostomia, ptyalism",
+      "extra": null
+    },
+    {
+      "code": "K11.8",
+      "name": "Other diseases of salivary glands",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": "Sj\u00f6gren's related; necrotising sialometaplasia",
+      "extra": null
+    },
+    {
+      "code": "K11.9",
+      "name": "Disease of salivary gland, unspecified",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K12.0",
+      "name": "Recurrent oral aphthae",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": "Minor (Mikulicz), major (Sutton), herpetiform",
+      "extra": null
+    },
+    {
+      "code": "K12.1",
+      "name": "Other forms of stomatitis",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": "Denture stomatitis, ulcerative, vesicular",
+      "extra": null
+    },
+    {
+      "code": "K12.2",
+      "name": "Cellulitis and abscess of mouth",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": "Ludwig's angina, floor of mouth abscess",
+      "extra": null
+    },
+    {
+      "code": "K12.31",
+      "name": "Oral mucositis due to antineoplastic therapy",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K12.32",
+      "name": "Oral mucositis due to other drugs",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K12.33",
+      "name": "Oral mucositis due to radiation",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K13.0",
+      "name": "Diseases of lips",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": "Cheilitis, angular cheilitis, cheilosis",
+      "extra": null
+    },
+    {
+      "code": "K13.1",
+      "name": "Cheek and lip biting \u2013 morsicatio buccarum",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K13.21",
+      "name": "Leukoplakia of oral mucosa including tongue",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": "Premalignant \u2013 requires biopsy",
+      "extra": null
+    },
+    {
+      "code": "K13.24",
+      "name": "Leukokeratosis nicotina palati",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": "Smoker's palate",
+      "extra": null
+    },
+    {
+      "code": "K13.29",
+      "name": "Other disturbances of oral epithelium",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": "Erythroplakia, focal epithelial hyperplasia",
+      "extra": null
+    },
+    {
+      "code": "K13.3",
+      "name": "Hairy leukoplakia",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": "EBV-associated; HIV marker",
+      "extra": null
+    },
+    {
+      "code": "K13.4",
+      "name": "Granuloma and granuloma-like lesions",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": "Pyogenic granuloma, peripheral giant cell granuloma",
+      "extra": null
+    },
+    {
+      "code": "K13.5",
+      "name": "Oral submucous fibrosis (OSMF)",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": "Premalignant; common in betel-nut users",
+      "extra": null
+    },
+    {
+      "code": "K13.6",
+      "name": "Irritative hyperplasia of oral mucosa",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": "Denture-induced hyperplasia",
+      "extra": null
+    },
+    {
+      "code": "K13.79",
+      "name": "Other lesions of oral mucosa",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": "Focal oral mucinosis, contact stomatitis",
+      "extra": null
+    },
+    {
+      "code": "K14.0",
+      "name": "Glossitis",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": "Abscess, ulceration of tongue",
+      "extra": null
+    },
+    {
+      "code": "K14.1",
+      "name": "Geographic tongue \u2013 benign migratory glossitis",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "K14.2",
+      "name": "Median rhomboid glossitis",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": "Central papillary atrophy",
+      "extra": null
+    },
+    {
+      "code": "K14.3",
+      "name": "Hypertrophy of tongue papillae",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": "Coated / black hairy tongue",
+      "extra": null
+    },
+    {
+      "code": "K14.4",
+      "name": "Atrophy of tongue papillae \u2013 smooth tongue",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": "B12/iron deficiency signs",
+      "extra": null
+    },
+    {
+      "code": "K14.5",
+      "name": "Plicated (fissured) tongue",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": "Scrotal tongue",
+      "extra": null
+    },
+    {
+      "code": "K14.6",
+      "name": "Glossodynia \u2013 burning mouth syndrome",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": "Glossopyrosis",
+      "extra": null
+    },
+    {
+      "code": "K14.8",
+      "name": "Other diseases of tongue",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": "Atrophic glossitis",
+      "extra": null
+    },
+    {
+      "code": "K14.9",
+      "name": "Disease of tongue, unspecified",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M26.00",
+      "name": "Unspecified anomaly of jaw size",
+      "specialty_group": "orthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M26.01",
+      "name": "Maxillary hyperplasia",
+      "specialty_group": "orthodontics",
+      "notes": "Skeletal Class II tendency",
+      "extra": null
+    },
+    {
+      "code": "M26.02",
+      "name": "Mandibular hyperplasia",
+      "specialty_group": "orthodontics",
+      "notes": "Skeletal Class III tendency",
+      "extra": null
+    },
+    {
+      "code": "M26.03",
+      "name": "Maxillary hypoplasia",
+      "specialty_group": "orthodontics",
+      "notes": "Retrognathic maxilla",
+      "extra": null
+    },
+    {
+      "code": "M26.04",
+      "name": "Mandibular hypoplasia",
+      "specialty_group": "orthodontics",
+      "notes": "Class II skeletal",
+      "extra": null
+    },
+    {
+      "code": "M26.05",
+      "name": "Macrogenia",
+      "specialty_group": "orthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M26.06",
+      "name": "Microgenia",
+      "specialty_group": "orthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M26.11",
+      "name": "Maxillary asymmetry",
+      "specialty_group": "orthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M26.12",
+      "name": "Other jaw asymmetry",
+      "specialty_group": "orthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M26.211",
+      "name": "Malocclusion, Angle's Class I",
+      "specialty_group": "orthodontics",
+      "notes": "Neutrocclusion with crowding/spacing",
+      "extra": null
+    },
+    {
+      "code": "M26.212",
+      "name": "Malocclusion, Angle's Class II",
+      "specialty_group": "orthodontics",
+      "notes": "Distocclusion; increased overjet/overbite",
+      "extra": null
+    },
+    {
+      "code": "M26.213",
+      "name": "Malocclusion, Angle's Class III",
+      "specialty_group": "orthodontics",
+      "notes": "Mesiocclusion; underbite",
+      "extra": null
+    },
+    {
+      "code": "M26.219",
+      "name": "Malocclusion, Angle's class, unspecified",
+      "specialty_group": "orthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M26.221",
+      "name": "Anterior open bite",
+      "specialty_group": "orthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M26.229",
+      "name": "Other open occlusal relationship",
+      "specialty_group": "orthodontics",
+      "notes": "Posterior open bite",
+      "extra": null
+    },
+    {
+      "code": "M26.23",
+      "name": "Excessive horizontal overlap (overjet)",
+      "specialty_group": "orthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M26.24",
+      "name": "Reverse articulation \u2013 crossbite",
+      "specialty_group": "orthodontics",
+      "notes": "Anterior or posterior crossbite",
+      "extra": null
+    },
+    {
+      "code": "M26.25",
+      "name": "Anomalies of interarch distance \u2013 deep bite",
+      "specialty_group": "orthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M26.29",
+      "name": "Other anomalies of dental arch relationship",
+      "specialty_group": "orthodontics",
+      "notes": "Scissor bite, edge-to-edge",
+      "extra": null
+    },
+    {
+      "code": "M26.31",
+      "name": "Crowding of fully erupted teeth",
+      "specialty_group": "orthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M26.32",
+      "name": "Excessive spacing of fully erupted teeth",
+      "specialty_group": "orthodontics",
+      "notes": "Diastema",
+      "extra": null
+    },
+    {
+      "code": "M26.33",
+      "name": "Horizontal displacement of fully erupted teeth",
+      "specialty_group": "orthodontics",
+      "notes": "Labioversion, linguoversion",
+      "extra": null
+    },
+    {
+      "code": "M26.34",
+      "name": "Vertical displacement of fully erupted teeth",
+      "specialty_group": "orthodontics",
+      "notes": "Supraocclusion, infraocclusion",
+      "extra": null
+    },
+    {
+      "code": "M26.35",
+      "name": "Rotation of fully erupted tooth",
+      "specialty_group": "orthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M26.36",
+      "name": "Insufficient interocclusal distance",
+      "specialty_group": "orthodontics",
+      "notes": "Loss of vertical dimension",
+      "extra": null
+    },
+    {
+      "code": "M26.37",
+      "name": "Excessive interocclusal distance",
+      "specialty_group": "orthodontics",
+      "notes": "Open bite tendency",
+      "extra": null
+    },
+    {
+      "code": "M26.39",
+      "name": "Other anomalies of tooth position \u2013 transposition",
+      "specialty_group": "orthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M26.4",
+      "name": "Malocclusion, unspecified",
+      "specialty_group": "orthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M26.51",
+      "name": "Abnormal jaw closure",
+      "specialty_group": "orthodontics",
+      "notes": "Deflection on closure",
+      "extra": null
+    },
+    {
+      "code": "M26.52",
+      "name": "Limited mandibular range of motion",
+      "specialty_group": "orthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M26.55",
+      "name": "Centric occlusion\u2013maximum intercuspation discrepancy",
+      "specialty_group": "orthodontics",
+      "notes": "CO-CR discrepancy",
+      "extra": null
+    },
+    {
+      "code": "M26.57",
+      "name": "Lack of posterior occlusal support",
+      "specialty_group": "orthodontics",
+      "notes": "Collapsed bite",
+      "extra": null
+    },
+    {
+      "code": "M26.71",
+      "name": "Alveolar maxillary hyperplasia",
+      "specialty_group": "orthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M26.72",
+      "name": "Alveolar mandibular hyperplasia",
+      "specialty_group": "orthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M26.73",
+      "name": "Alveolar maxillary hypoplasia",
+      "specialty_group": "orthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M26.74",
+      "name": "Alveolar mandibular hypoplasia",
+      "specialty_group": "orthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M26.9",
+      "name": "Dentofacial anomaly, unspecified",
+      "specialty_group": "orthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M26.601",
+      "name": "Right TMJ disorder, unspecified",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M26.602",
+      "name": "Left TMJ disorder, unspecified",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M26.603",
+      "name": "Bilateral TMJ disorder, unspecified",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M26.611",
+      "name": "Adhesion and ankylosis of right TMJ",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M26.621",
+      "name": "Arthralgia of right TMJ",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M26.622",
+      "name": "Arthralgia of left TMJ",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M26.623",
+      "name": "Arthralgia of bilateral TMJ",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M26.631",
+      "name": "Articular disc disorder of right TMJ",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": "Disc displacement with/without reduction",
+      "extra": null
+    },
+    {
+      "code": "M26.632",
+      "name": "Articular disc disorder of left TMJ",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M26.633",
+      "name": "Articular disc disorder of bilateral TMJ",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M26.69",
+      "name": "Other specified TMJ disorders",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M27.0",
+      "name": "Developmental disorders of jaws",
+      "specialty_group": "oral_surgery",
+      "notes": "Torus palatinus, mandibularis, exostosis",
+      "extra": null
+    },
+    {
+      "code": "M27.1",
+      "name": "Giant cell granuloma, central",
+      "specialty_group": "oral_surgery",
+      "notes": "Central giant cell lesion",
+      "extra": null
+    },
+    {
+      "code": "M27.2",
+      "name": "Inflammatory conditions of jaws",
+      "specialty_group": "oral_surgery",
+      "notes": "Osteitis, osteomyelitis of jaw",
+      "extra": null
+    },
+    {
+      "code": "M27.3",
+      "name": "Alveolitis of jaws \u2013 dry socket",
+      "specialty_group": "oral_surgery",
+      "notes": "Alveolar osteitis; alveolitis sicca dolorosa",
+      "extra": null
+    },
+    {
+      "code": "M27.40",
+      "name": "Unspecified cyst of jaw",
+      "specialty_group": "oral_surgery",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M27.49",
+      "name": "Other cysts of jaw",
+      "specialty_group": "oral_surgery",
+      "notes": "Traumatic bone cyst, Stafne bone cavity",
+      "extra": null
+    },
+    {
+      "code": "M27.51",
+      "name": "Perforation of root canal space",
+      "specialty_group": "endodontics",
+      "notes": "Procedural complication",
+      "extra": null
+    },
+    {
+      "code": "M27.52",
+      "name": "Endodontic overfill",
+      "specialty_group": "endodontics",
+      "notes": "Material beyond apex",
+      "extra": null
+    },
+    {
+      "code": "M27.53",
+      "name": "Endodontic underfill",
+      "specialty_group": "endodontics",
+      "notes": "Short fill",
+      "extra": null
+    },
+    {
+      "code": "M27.59",
+      "name": "Other periradicular pathology \u2013 post endodontic treatment",
+      "specialty_group": "endodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M27.61",
+      "name": "Osseointegration failure of dental implant",
+      "specialty_group": "implantology",
+      "notes": "Early / late failure",
+      "extra": null
+    },
+    {
+      "code": "M27.62",
+      "name": "Post-osseointegration biological failure of implant",
+      "specialty_group": "implantology",
+      "notes": "Peri-implantitis, bone loss",
+      "extra": null
+    },
+    {
+      "code": "M27.63",
+      "name": "Post-osseointegration mechanical failure of implant",
+      "specialty_group": "implantology",
+      "notes": "Fracture of implant body/component",
+      "extra": null
+    },
+    {
+      "code": "M27.69",
+      "name": "Other endosseous dental implant failure",
+      "specialty_group": "implantology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "M27.8",
+      "name": "Other specified diseases of jaws",
+      "specialty_group": "implantology",
+      "notes": "Cherubism, fibrous dysplasia",
+      "extra": null
+    },
+    {
+      "code": "M27.9",
+      "name": "Disease of jaws, unspecified",
+      "specialty_group": "implantology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "S02.5XXA",
+      "name": "Fracture of tooth (traumatic), initial encounter",
+      "specialty_group": "oral_surgery",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "S02.5XXD",
+      "name": "Fracture of tooth, subsequent encounter",
+      "specialty_group": "oral_surgery",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "S03.2XXA",
+      "name": "Dislocation / luxation / avulsion of tooth \u2013 initial",
+      "specialty_group": "oral_surgery",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "S03.2XXD",
+      "name": "Dislocation of tooth, subsequent encounter",
+      "specialty_group": "oral_surgery",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "C00.0",
+      "name": "Malignant neoplasm of external upper lip",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "C00.1",
+      "name": "Malignant neoplasm of external lower lip",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "C01",
+      "name": "Malignant neoplasm of base of tongue",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "C02.1",
+      "name": "Malignant neoplasm of border of tongue",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": "Most common site for oral SCC",
+      "extra": null
+    },
+    {
+      "code": "C02.3",
+      "name": "Malignant neoplasm of anterior 2/3 of tongue",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "C02.9",
+      "name": "Malignant neoplasm of tongue, unspecified",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "C03.0",
+      "name": "Malignant neoplasm of upper gum",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "C03.1",
+      "name": "Malignant neoplasm of lower gum",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "C04.0",
+      "name": "Malignant neoplasm of anterior floor of mouth",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "C04.1",
+      "name": "Malignant neoplasm of lateral floor of mouth",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "C05.0",
+      "name": "Malignant neoplasm of hard palate",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "C05.1",
+      "name": "Malignant neoplasm of soft palate",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "C06.0",
+      "name": "Malignant neoplasm of cheek mucosa \u2013 buccal SCC",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "C06.2",
+      "name": "Malignant neoplasm of retromolar area",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "C06.9",
+      "name": "Malignant neoplasm of mouth, unspecified",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D10.0",
+      "name": "Benign neoplasm of lip",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D10.1",
+      "name": "Benign neoplasm of tongue",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D10.2",
+      "name": "Benign neoplasm of floor of mouth",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D10.39",
+      "name": "Benign neoplasm of other parts of mouth",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": "Cheek, gingiva, palate",
+      "extra": null
+    },
+    {
+      "code": "D16.4",
+      "name": "Benign neoplasm \u2013 bones of skull and face",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": "Osteoma, ossifying fibroma of jaw",
+      "extra": null
+    },
+    {
+      "code": "D16.5",
+      "name": "Benign neoplasm \u2013 lower jaw bone",
+      "specialty_group": "oral_medicine_oncology",
+      "notes": "Ameloblastoma \u2013 confirm with histology",
+      "extra": null
+    },
+    {
+      "code": "Q35.1",
+      "name": "Cleft hard palate",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "Q35.3",
+      "name": "Cleft soft palate",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "Q35.5",
+      "name": "Cleft hard and soft palate",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "Q35.9",
+      "name": "Cleft palate, unspecified",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "Q36.0",
+      "name": "Cleft lip, bilateral",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "Q36.9",
+      "name": "Cleft lip, unspecified",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "Q37.0",
+      "name": "Cleft hard palate with bilateral cleft lip",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "Q37.1",
+      "name": "Cleft hard palate with unilateral cleft lip",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "Q37.5",
+      "name": "Cleft hard and soft palate with unilateral cleft lip",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "Q37.9",
+      "name": "Unspecified cleft palate with unilateral cleft lip",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "G47.63",
+      "name": "Sleep-related bruxism",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": "PSG confirmation required; sleep bruxism",
+      "extra": null
+    },
+    {
+      "code": "F45.8",
+      "name": "Other somatoform disorders \u2013 awake bruxism",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": "Awake bruxism is behavioural",
+      "extra": null
+    },
+    {
+      "code": "R68.2",
+      "name": "Dry mouth, unspecified (xerostomia)",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": "Code underlying cause if known",
+      "extra": null
+    }
+  ],
+  "cdt": [
+    {
+      "code": "D0120",
+      "name": "Periodic oral evaluation \u2013 established patient",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "K02.XX, K05.XX",
+      "extra": null
+    },
+    {
+      "code": "D0140",
+      "name": "Limited oral evaluation \u2013 problem-focused",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "K04.7, K04.01",
+      "extra": null
+    },
+    {
+      "code": "D0145",
+      "name": "Oral evaluation for patient under 3 years",
+      "specialty_group": "diagnostic_preventive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D0150",
+      "name": "Comprehensive oral evaluation",
+      "specialty_group": "diagnostic_preventive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D0160",
+      "name": "Detailed and extensive oral evaluation",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "Medically complex patients",
+      "extra": null
+    },
+    {
+      "code": "D0170",
+      "name": "Re-evaluation \u2013 limited, problem-focused",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "Post-treatment follow-up",
+      "extra": null
+    },
+    {
+      "code": "D0171",
+      "name": "Re-evaluation \u2013 post-operative office visit",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "Within global surgical period",
+      "extra": null
+    },
+    {
+      "code": "D0180",
+      "name": "Comprehensive periodontal evaluation",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "K05.XX; full 6-point probing",
+      "extra": null
+    },
+    {
+      "code": "D0210",
+      "name": "Intraoral \u2013 complete series of radiographic images (FMX)",
+      "specialty_group": "diagnostic_preventive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D0220",
+      "name": "Intraoral \u2013 periapical radiographic image",
+      "specialty_group": "diagnostic_preventive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D0230",
+      "name": "Intraoral \u2013 periapical radiographic image \u2013 each additional",
+      "specialty_group": "diagnostic_preventive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D0240",
+      "name": "Intraoral \u2013 occlusal radiographic image",
+      "specialty_group": "diagnostic_preventive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D0250",
+      "name": "Extra-oral 2D projection \u2013 lateral ceph / PA skull",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "M26.XX",
+      "extra": null
+    },
+    {
+      "code": "D0270",
+      "name": "Bitewing \u2013 single radiographic image",
+      "specialty_group": "diagnostic_preventive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D0272",
+      "name": "Bitewings \u2013 two images",
+      "specialty_group": "diagnostic_preventive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D0274",
+      "name": "Bitewings \u2013 four images",
+      "specialty_group": "diagnostic_preventive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D0277",
+      "name": "Vertical bitewings \u2013 7 to 8 images",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "K05.3XX",
+      "extra": null
+    },
+    {
+      "code": "D0330",
+      "name": "Panoramic radiographic image (OPG)",
+      "specialty_group": "diagnostic_preventive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D0340",
+      "name": "2D cephalometric radiographic image",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "M26.XX",
+      "extra": null
+    },
+    {
+      "code": "D0350",
+      "name": "2D oral/facial photographic image",
+      "specialty_group": "diagnostic_preventive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D0360",
+      "name": "Cone-beam CT \u2013 craniofacial structures",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "CBCT scan",
+      "extra": null
+    },
+    {
+      "code": "D0362",
+      "name": "Cone-beam CT \u2013 temporomandibular joint(s)",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "M26.6XX",
+      "extra": null
+    },
+    {
+      "code": "D0366",
+      "name": "Cone-beam CT \u2013 both dental arches, full CBCT",
+      "specialty_group": "diagnostic_preventive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D0391",
+      "name": "Interpretation of diagnostic image by separate practitioner",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "Teleradiology",
+      "extra": null
+    },
+    {
+      "code": "D0393",
+      "name": "Treatment simulation using 3D image volume",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "Virtual surgical planning",
+      "extra": null
+    },
+    {
+      "code": "D0396",
+      "name": "3D printing of a 3D surface scan",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "Model printing",
+      "extra": null
+    },
+    {
+      "code": "D0411",
+      "name": "HbA1c in-office testing",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "Diabetes screening",
+      "extra": null
+    },
+    {
+      "code": "D0419",
+      "name": "Assessment of salivary flow by measurement",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "Xerostomia workup \u2013 R68.2",
+      "extra": null
+    },
+    {
+      "code": "D0425",
+      "name": "Caries susceptibility tests",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "Caries risk assessment",
+      "extra": null
+    },
+    {
+      "code": "D0431",
+      "name": "Adjunctive pre-diagnostic test \u2013 mucosal abnormalities",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "Velscope, toluidine blue \u2013 K13.XX",
+      "extra": null
+    },
+    {
+      "code": "D0460",
+      "name": "Pulp vitality tests",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "Cold, EPT, heat \u2013 K04.XX",
+      "extra": null
+    },
+    {
+      "code": "D0470",
+      "name": "Diagnostic casts \u2013 study models",
+      "specialty_group": "diagnostic_preventive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D0484",
+      "name": "Accession of tissue specimen \u2013 biopsy",
+      "specialty_group": "diagnostic_preventive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D0486",
+      "name": "Laboratory accession of transepithelial cytologic sample",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "OralCDx brush biopsy",
+      "extra": null
+    },
+    {
+      "code": "D0601",
+      "name": "Caries risk assessment \u2013 low risk finding",
+      "specialty_group": "diagnostic_preventive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D0602",
+      "name": "Caries risk assessment \u2013 moderate risk finding",
+      "specialty_group": "diagnostic_preventive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D0603",
+      "name": "Caries risk assessment \u2013 high risk finding",
+      "specialty_group": "diagnostic_preventive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D1110",
+      "name": "Prophylaxis \u2013 adult",
+      "specialty_group": "diagnostic_preventive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D1120",
+      "name": "Prophylaxis \u2013 child",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "Patient < 14 years",
+      "extra": null
+    },
+    {
+      "code": "D1206",
+      "name": "Topical application of fluoride varnish",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "K02.XX",
+      "extra": null
+    },
+    {
+      "code": "D1208",
+      "name": "Topical application of fluoride \u2013 gel/foam tray",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "K02.XX",
+      "extra": null
+    },
+    {
+      "code": "D1301",
+      "name": "Immunization counseling",
+      "specialty_group": "diagnostic_preventive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D1310",
+      "name": "Nutritional counseling for control of dental disease",
+      "specialty_group": "diagnostic_preventive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D1320",
+      "name": "Tobacco counseling \u2013 oral disease prevention",
+      "specialty_group": "diagnostic_preventive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D1330",
+      "name": "Oral hygiene instructions",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "Brush/floss technique",
+      "extra": null
+    },
+    {
+      "code": "D1351",
+      "name": "Sealant \u2013 per tooth",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "K02.51",
+      "extra": null
+    },
+    {
+      "code": "D1354",
+      "name": "Interim caries arresting medicament \u2013 per tooth (SDF)",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "K02.3 \u2013 Silver diamine fluoride",
+      "extra": null
+    },
+    {
+      "code": "D1355",
+      "name": "Caries preventive medicament application \u2013 per tooth",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "CPP-ACP, MI Paste",
+      "extra": null
+    },
+    {
+      "code": "D1510",
+      "name": "Space maintainer \u2013 fixed, unilateral",
+      "specialty_group": "diagnostic_preventive",
+      "notes": "K00.6",
+      "extra": null
+    },
+    {
+      "code": "D1516",
+      "name": "Space maintainer \u2013 fixed, bilateral, maxillary (TPA/Nance)",
+      "specialty_group": "diagnostic_preventive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D1517",
+      "name": "Space maintainer \u2013 fixed, bilateral, mandibular (lingual arch)",
+      "specialty_group": "diagnostic_preventive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D1520",
+      "name": "Space maintainer \u2013 removable, unilateral",
+      "specialty_group": "diagnostic_preventive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D2140",
+      "name": "Amalgam restoration \u2013 one surface",
+      "specialty_group": "restorative",
+      "notes": "K02.5X, K02.6X",
+      "extra": null
+    },
+    {
+      "code": "D2150",
+      "name": "Amalgam restoration \u2013 two surfaces",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D2160",
+      "name": "Amalgam restoration \u2013 three surfaces",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D2330",
+      "name": "Resin-based composite \u2013 one surface, anterior",
+      "specialty_group": "restorative",
+      "notes": "K02.61",
+      "extra": null
+    },
+    {
+      "code": "D2331",
+      "name": "Resin-based composite \u2013 two surfaces, anterior",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D2332",
+      "name": "Resin-based composite \u2013 three surfaces, anterior",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D2335",
+      "name": "Resin-based composite \u2013 four or more surfaces, anterior",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D2391",
+      "name": "Resin-based composite \u2013 one surface, posterior",
+      "specialty_group": "restorative",
+      "notes": "K02.52",
+      "extra": null
+    },
+    {
+      "code": "D2392",
+      "name": "Resin-based composite \u2013 two surfaces, posterior",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D2393",
+      "name": "Resin-based composite \u2013 three surfaces, posterior",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D2394",
+      "name": "Resin-based composite \u2013 four or more surfaces, posterior",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D2510",
+      "name": "Inlay \u2013 metallic \u2013 one surface",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D2520",
+      "name": "Inlay \u2013 metallic \u2013 two surfaces",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D2530",
+      "name": "Inlay \u2013 metallic \u2013 three or more surfaces",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D2610",
+      "name": "Inlay \u2013 porcelain/ceramic \u2013 one surface",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D2620",
+      "name": "Inlay \u2013 porcelain/ceramic \u2013 two surfaces",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D2630",
+      "name": "Inlay \u2013 porcelain/ceramic \u2013 three or more surfaces",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D2642",
+      "name": "Onlay \u2013 porcelain/ceramic \u2013 two surfaces",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D2644",
+      "name": "Onlay \u2013 porcelain/ceramic \u2013 four or more surfaces",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D2650",
+      "name": "Inlay \u2013 resin-based composite \u2013 one surface",
+      "specialty_group": "restorative",
+      "notes": "Indirect composite",
+      "extra": null
+    },
+    {
+      "code": "D2710",
+      "name": "Crown \u2013 resin-based composite (indirect)",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D2740",
+      "name": "Crown \u2013 porcelain/ceramic substrate (all-ceramic/zirconia)",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D2750",
+      "name": "Crown \u2013 porcelain fused to high noble metal (PFM)",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D2790",
+      "name": "Crown \u2013 full cast high noble metal (gold)",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D2799",
+      "name": "Provisional crown",
+      "specialty_group": "restorative",
+      "notes": "Temporary crown",
+      "extra": null
+    },
+    {
+      "code": "D2920",
+      "name": "Re-cement or re-bond crown",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D2921",
+      "name": "Reattachment of tooth fragment \u2013 resin bonded",
+      "specialty_group": "restorative",
+      "notes": "S02.5XXA",
+      "extra": null
+    },
+    {
+      "code": "D2929",
+      "name": "Prefabricated porcelain/ceramic crown \u2013 primary tooth",
+      "specialty_group": "restorative",
+      "notes": "Zirconia primary crown",
+      "extra": null
+    },
+    {
+      "code": "D2930",
+      "name": "Prefabricated stainless steel crown \u2013 primary tooth",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D2931",
+      "name": "Prefabricated stainless steel crown \u2013 permanent tooth",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D2940",
+      "name": "Protective restoration \u2013 sedative fill (IRM)",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D2941",
+      "name": "Interim therapeutic restoration \u2013 primary dentition (ART)",
+      "specialty_group": "restorative",
+      "notes": "K02.XX",
+      "extra": null
+    },
+    {
+      "code": "D2950",
+      "name": "Core buildup, including pins",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D2952",
+      "name": "Cast post and core in addition to crown",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D2954",
+      "name": "Prefabricated fibre-reinforced resin post and core",
+      "specialty_group": "restorative",
+      "notes": "Fibre post",
+      "extra": null
+    },
+    {
+      "code": "D2960",
+      "name": "Labial veneer \u2013 resin laminate \u2013 chairside",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D2961",
+      "name": "Labial veneer \u2013 resin laminate \u2013 laboratory",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D2962",
+      "name": "Labial veneer \u2013 porcelain laminate \u2013 laboratory",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D2980",
+      "name": "Crown repair, by report",
+      "specialty_group": "restorative",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D2989",
+      "name": "Excavation of tooth \u2013 selective caries removal",
+      "specialty_group": "restorative",
+      "notes": "K02.52",
+      "extra": null
+    },
+    {
+      "code": "D2990",
+      "name": "Resin infiltration of incipient smooth surface lesions",
+      "specialty_group": "restorative",
+      "notes": "ICON resin infiltration \u2013 K02.3",
+      "extra": null
+    },
+    {
+      "code": "D3110",
+      "name": "Pulp cap \u2013 direct (excluding final restoration)",
+      "specialty_group": "endodontics",
+      "notes": "K04.01, K04.02 \u2013 MTA/Biodentine",
+      "extra": null
+    },
+    {
+      "code": "D3120",
+      "name": "Pulp cap \u2013 indirect (excluding final restoration)",
+      "specialty_group": "endodontics",
+      "notes": "K04.01",
+      "extra": null
+    },
+    {
+      "code": "D3220",
+      "name": "Therapeutic pulpotomy (excluding final restoration)",
+      "specialty_group": "endodontics",
+      "notes": "K04.01 \u2013 primary teeth",
+      "extra": null
+    },
+    {
+      "code": "D3221",
+      "name": "Pulpal debridement \u2013 emergency relief of pain",
+      "specialty_group": "endodontics",
+      "notes": "K04.7",
+      "extra": null
+    },
+    {
+      "code": "D3222",
+      "name": "Partial pulpotomy for apexogenesis \u2013 Cvek pulpotomy",
+      "specialty_group": "endodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D3230",
+      "name": "Pulpal therapy \u2013 resorbable filling, anterior primary tooth",
+      "specialty_group": "endodontics",
+      "notes": "Pulpectomy anterior primary",
+      "extra": null
+    },
+    {
+      "code": "D3240",
+      "name": "Pulpal therapy \u2013 resorbable filling, posterior primary tooth",
+      "specialty_group": "endodontics",
+      "notes": "Pulpectomy posterior primary",
+      "extra": null
+    },
+    {
+      "code": "D3310",
+      "name": "Endodontic therapy \u2013 anterior tooth",
+      "specialty_group": "endodontics",
+      "notes": "K04.XX \u2013 RCT anterior",
+      "extra": null
+    },
+    {
+      "code": "D3320",
+      "name": "Endodontic therapy \u2013 premolar tooth",
+      "specialty_group": "endodontics",
+      "notes": "K04.XX \u2013 RCT premolar",
+      "extra": null
+    },
+    {
+      "code": "D3330",
+      "name": "Endodontic therapy \u2013 molar tooth",
+      "specialty_group": "endodontics",
+      "notes": "K04.XX \u2013 RCT molar",
+      "extra": null
+    },
+    {
+      "code": "D3333",
+      "name": "Internal root repair of perforation defects",
+      "specialty_group": "endodontics",
+      "notes": "M27.51 \u2013 MTA perforation repair",
+      "extra": null
+    },
+    {
+      "code": "D3346",
+      "name": "Retreatment \u2013 previous RCT, anterior",
+      "specialty_group": "endodontics",
+      "notes": "M27.59",
+      "extra": null
+    },
+    {
+      "code": "D3347",
+      "name": "Retreatment \u2013 previous RCT, premolar",
+      "specialty_group": "endodontics",
+      "notes": "M27.59",
+      "extra": null
+    },
+    {
+      "code": "D3348",
+      "name": "Retreatment \u2013 previous RCT, molar",
+      "specialty_group": "endodontics",
+      "notes": "M27.59",
+      "extra": null
+    },
+    {
+      "code": "D3351",
+      "name": "Apexification/recalcification \u2013 initial visit",
+      "specialty_group": "endodontics",
+      "notes": "Open apex",
+      "extra": null
+    },
+    {
+      "code": "D3352",
+      "name": "Apexification \u2013 interim medication replacement",
+      "specialty_group": "endodontics",
+      "notes": "Calcium hydroxide dressing",
+      "extra": null
+    },
+    {
+      "code": "D3353",
+      "name": "Apexification \u2013 final visit",
+      "specialty_group": "endodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D3355",
+      "name": "Pulpal regeneration \u2013 initial visit (revascularisation)",
+      "specialty_group": "endodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D3357",
+      "name": "Pulpal regeneration \u2013 completion visit",
+      "specialty_group": "endodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D3410",
+      "name": "Apicoectomy \u2013 anterior",
+      "specialty_group": "endodontics",
+      "notes": "K04.5, K04.6",
+      "extra": null
+    },
+    {
+      "code": "D3421",
+      "name": "Apicoectomy \u2013 premolar",
+      "specialty_group": "endodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D3426",
+      "name": "Apicoectomy \u2013 molar",
+      "specialty_group": "endodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D3430",
+      "name": "Retrograde filling \u2013 per root (MTA)",
+      "specialty_group": "endodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D3450",
+      "name": "Root amputation \u2013 per root",
+      "specialty_group": "endodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D3471",
+      "name": "Surgical repair of root resorption \u2013 anterior",
+      "specialty_group": "endodontics",
+      "notes": "K03.3",
+      "extra": null
+    },
+    {
+      "code": "D3473",
+      "name": "Surgical repair of root resorption \u2013 molar",
+      "specialty_group": "endodontics",
+      "notes": "K03.3",
+      "extra": null
+    },
+    {
+      "code": "D4210",
+      "name": "Gingivectomy or gingivoplasty \u2013 4+ teeth per quadrant",
+      "specialty_group": "periodontics",
+      "notes": "K06.1",
+      "extra": null
+    },
+    {
+      "code": "D4211",
+      "name": "Gingivectomy or gingivoplasty \u2013 1 to 3 teeth per quadrant",
+      "specialty_group": "periodontics",
+      "notes": "K06.1",
+      "extra": null
+    },
+    {
+      "code": "D4212",
+      "name": "Gingivectomy \u2013 crown lengthening (soft tissue only)",
+      "specialty_group": "periodontics",
+      "notes": "K06.1",
+      "extra": null
+    },
+    {
+      "code": "D4240",
+      "name": "Gingival flap procedure \u2013 4+ teeth per quadrant",
+      "specialty_group": "periodontics",
+      "notes": "K05.3XX \u2013 Kirkland/Widman flap",
+      "extra": null
+    },
+    {
+      "code": "D4241",
+      "name": "Gingival flap procedure \u2013 1 to 3 teeth per quadrant",
+      "specialty_group": "periodontics",
+      "notes": "K05.3XX",
+      "extra": null
+    },
+    {
+      "code": "D4245",
+      "name": "Apically positioned flap",
+      "specialty_group": "periodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D4249",
+      "name": "Clinical crown lengthening \u2013 hard tissue",
+      "specialty_group": "periodontics",
+      "notes": "Osseous crown lengthening",
+      "extra": null
+    },
+    {
+      "code": "D4260",
+      "name": "Osseous surgery \u2013 4+ teeth per quadrant",
+      "specialty_group": "periodontics",
+      "notes": "Bone resective surgery",
+      "extra": null
+    },
+    {
+      "code": "D4261",
+      "name": "Osseous surgery \u2013 1 to 3 teeth per quadrant",
+      "specialty_group": "periodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D4263",
+      "name": "Bone replacement graft \u2013 retained natural tooth \u2013 first site",
+      "specialty_group": "periodontics",
+      "notes": "K06.3 \u2013 GBR",
+      "extra": null
+    },
+    {
+      "code": "D4264",
+      "name": "Bone replacement graft \u2013 each additional site",
+      "specialty_group": "periodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D4265",
+      "name": "Biologic materials \u2013 soft/osseous tissue regeneration (PRF)",
+      "specialty_group": "periodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D4266",
+      "name": "Guided tissue regeneration \u2013 resorbable barrier (GTR)",
+      "specialty_group": "periodontics",
+      "notes": "Collagen membrane",
+      "extra": null
+    },
+    {
+      "code": "D4267",
+      "name": "Guided tissue regeneration \u2013 non-resorbable barrier",
+      "specialty_group": "periodontics",
+      "notes": "e-PTFE membrane",
+      "extra": null
+    },
+    {
+      "code": "D4270",
+      "name": "Pedicle soft tissue graft \u2013 laterally positioned flap",
+      "specialty_group": "periodontics",
+      "notes": "K06.0XX",
+      "extra": null
+    },
+    {
+      "code": "D4273",
+      "name": "Autogenous connective tissue graft \u2013 first tooth",
+      "specialty_group": "periodontics",
+      "notes": "K06.0XX \u2013 SCTG",
+      "extra": null
+    },
+    {
+      "code": "D4275",
+      "name": "Non-autogenous connective tissue graft (Alloderm)",
+      "specialty_group": "periodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D4277",
+      "name": "Free soft tissue graft \u2013 first tooth",
+      "specialty_group": "periodontics",
+      "notes": "K06.0XX \u2013 Free gingival graft",
+      "extra": null
+    },
+    {
+      "code": "D4341",
+      "name": "Periodontal scaling and root planing \u2013 4+ teeth/quadrant",
+      "specialty_group": "periodontics",
+      "notes": "K05.3XX \u2013 SRP",
+      "extra": null
+    },
+    {
+      "code": "D4342",
+      "name": "Periodontal scaling and root planing \u2013 1 to 3 teeth",
+      "specialty_group": "periodontics",
+      "notes": "K05.3XX \u2013 SRP",
+      "extra": null
+    },
+    {
+      "code": "D4346",
+      "name": "Scaling \u2013 generalised moderate/severe gingival inflammation",
+      "specialty_group": "periodontics",
+      "notes": "K05.10, K05.11 \u2013 Stage 0 bone loss",
+      "extra": null
+    },
+    {
+      "code": "D4355",
+      "name": "Full mouth debridement \u2013 to enable comprehensive evaluation",
+      "specialty_group": "periodontics",
+      "notes": "Gross debridement",
+      "extra": null
+    },
+    {
+      "code": "D4381",
+      "name": "Localized delivery of antimicrobial agents (Arestin)",
+      "specialty_group": "periodontics",
+      "notes": "K05.3XX",
+      "extra": null
+    },
+    {
+      "code": "D4910",
+      "name": "Periodontal maintenance",
+      "specialty_group": "periodontics",
+      "notes": "K05.XX \u2013 3\u20134 monthly recall",
+      "extra": null
+    },
+    {
+      "code": "D4921",
+      "name": "Gingival irrigation \u2013 per quadrant (chlorhexidine)",
+      "specialty_group": "periodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D5110",
+      "name": "Complete denture \u2013 maxillary",
+      "specialty_group": "prosthodontics",
+      "notes": "K08.1XX \u2013 Full upper denture",
+      "extra": null
+    },
+    {
+      "code": "D5120",
+      "name": "Complete denture \u2013 mandibular",
+      "specialty_group": "prosthodontics",
+      "notes": "K08.1XX \u2013 Full lower denture",
+      "extra": null
+    },
+    {
+      "code": "D5130",
+      "name": "Immediate denture \u2013 maxillary",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D5140",
+      "name": "Immediate denture \u2013 mandibular",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D5211",
+      "name": "Maxillary partial denture \u2013 resin base",
+      "specialty_group": "prosthodontics",
+      "notes": "K08.4XX",
+      "extra": null
+    },
+    {
+      "code": "D5212",
+      "name": "Mandibular partial denture \u2013 resin base",
+      "specialty_group": "prosthodontics",
+      "notes": "K08.4XX",
+      "extra": null
+    },
+    {
+      "code": "D5213",
+      "name": "Maxillary partial denture \u2013 cast metal framework",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D5214",
+      "name": "Mandibular partial denture \u2013 cast metal framework",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D5225",
+      "name": "Maxillary partial denture \u2013 flexible base (Valplast)",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D5226",
+      "name": "Mandibular partial denture \u2013 flexible base",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D5281",
+      "name": "Removable unilateral partial denture \u2013 cast metal (Nesbit)",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D5410",
+      "name": "Adjust complete denture \u2013 maxillary",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D5421",
+      "name": "Adjust partial denture \u2013 maxillary",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D5511",
+      "name": "Repair broken complete denture base \u2013 mandibular",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D5512",
+      "name": "Repair broken complete denture base \u2013 maxillary",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D5650",
+      "name": "Add tooth to existing partial denture",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D5710",
+      "name": "Rebase complete maxillary denture",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D5730",
+      "name": "Reline complete maxillary denture \u2013 chairside",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D5750",
+      "name": "Reline complete maxillary denture \u2013 laboratory",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D5810",
+      "name": "Interim complete denture \u2013 maxillary",
+      "specialty_group": "prosthodontics",
+      "notes": "Treatment denture",
+      "extra": null
+    },
+    {
+      "code": "D5820",
+      "name": "Interim partial denture \u2013 maxillary (Essex / flipper)",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D5850",
+      "name": "Tissue conditioning \u2013 maxillary",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D5863",
+      "name": "Overdenture \u2013 complete maxillary",
+      "specialty_group": "prosthodontics",
+      "notes": "Implant/tooth-supported",
+      "extra": null
+    },
+    {
+      "code": "D5865",
+      "name": "Overdenture \u2013 complete mandibular",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D5931",
+      "name": "Obturator prosthesis \u2013 surgical",
+      "specialty_group": "prosthodontics",
+      "notes": "Post-resection obturator",
+      "extra": null
+    },
+    {
+      "code": "D5932",
+      "name": "Obturator prosthesis \u2013 definitive",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D5951",
+      "name": "Feeding aid \u2013 cleft palate plate",
+      "specialty_group": "prosthodontics",
+      "notes": "Q35.XX, Q37.XX",
+      "extra": null
+    },
+    {
+      "code": "D5982",
+      "name": "Surgical stent",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D6010",
+      "name": "Surgical placement of implant body \u2013 endosteal implant",
+      "specialty_group": "implantology",
+      "notes": "K08.XXX",
+      "extra": null
+    },
+    {
+      "code": "D6011",
+      "name": "Second stage implant surgery \u2013 uncovering",
+      "specialty_group": "implantology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D6013",
+      "name": "Surgical placement of mini implant",
+      "specialty_group": "implantology",
+      "notes": "TAD overdenture",
+      "extra": null
+    },
+    {
+      "code": "D6056",
+      "name": "Prefabricated abutment \u2013 placement",
+      "specialty_group": "implantology",
+      "notes": "Stock abutment",
+      "extra": null
+    },
+    {
+      "code": "D6057",
+      "name": "Custom fabricated abutment \u2013 CAD/CAM zirconia/titanium",
+      "specialty_group": "implantology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D6058",
+      "name": "Abutment supported crown \u2013 ceramic",
+      "specialty_group": "implantology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D6065",
+      "name": "Implant supported porcelain/ceramic crown",
+      "specialty_group": "implantology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D6080",
+      "name": "Implant maintenance procedures \u2013 per visit",
+      "specialty_group": "implantology",
+      "notes": "Peri-implant prophylaxis",
+      "extra": null
+    },
+    {
+      "code": "D6081",
+      "name": "Scaling and debridement \u2013 peri-implant mucositis",
+      "specialty_group": "implantology",
+      "notes": "M27.62",
+      "extra": null
+    },
+    {
+      "code": "D6090",
+      "name": "Repair implant supported prosthesis",
+      "specialty_group": "implantology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D6096",
+      "name": "Remove broken implant retaining screw",
+      "specialty_group": "implantology",
+      "notes": "M27.63",
+      "extra": null
+    },
+    {
+      "code": "D6100",
+      "name": "Implant removal \u2013 failed implant",
+      "specialty_group": "implantology",
+      "notes": "M27.61",
+      "extra": null
+    },
+    {
+      "code": "D6101",
+      "name": "Debridement of peri-implant defect \u2013 flap surgery",
+      "specialty_group": "implantology",
+      "notes": "M27.62",
+      "extra": null
+    },
+    {
+      "code": "D6102",
+      "name": "Bone graft for repair of peri-implant defect",
+      "specialty_group": "implantology",
+      "notes": "M27.62",
+      "extra": null
+    },
+    {
+      "code": "D6104",
+      "name": "Bone graft at time of implant placement",
+      "specialty_group": "implantology",
+      "notes": "Simultaneous augmentation",
+      "extra": null
+    },
+    {
+      "code": "D6110",
+      "name": "Implant supported removable denture \u2013 maxillary",
+      "specialty_group": "implantology",
+      "notes": "Implant overdenture",
+      "extra": null
+    },
+    {
+      "code": "D6111",
+      "name": "Implant supported removable denture \u2013 mandibular",
+      "specialty_group": "implantology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D6112",
+      "name": "Implant supported fixed denture \u2013 maxillary (All-on-4)",
+      "specialty_group": "implantology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D6113",
+      "name": "Implant supported fixed denture \u2013 mandibular",
+      "specialty_group": "implantology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D6190",
+      "name": "Radiographic/surgical implant index \u2013 surgical stent",
+      "specialty_group": "implantology",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D6210",
+      "name": "Pontic \u2013 cast high noble metal",
+      "specialty_group": "prosthodontics",
+      "notes": "K08.XXX",
+      "extra": null
+    },
+    {
+      "code": "D6240",
+      "name": "Pontic \u2013 porcelain fused to high noble metal",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D6245",
+      "name": "Pontic \u2013 porcelain/ceramic \u2013 all-ceramic",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D6545",
+      "name": "Retainer \u2013 cast metal for resin bonded FPD (Maryland bridge)",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D6548",
+      "name": "Retainer \u2013 porcelain/ceramic for resin bonded FPD",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D6740",
+      "name": "Crown \u2013 porcelain/ceramic \u2013 e-max; zirconia",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D6750",
+      "name": "Crown \u2013 porcelain fused to high noble metal (PFM)",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D6790",
+      "name": "Crown \u2013 full cast high noble metal (gold crown)",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D6793",
+      "name": "Provisional retainer crown \u2013 temporary bridge retainer",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D6930",
+      "name": "Re-cement or re-bond fixed partial denture",
+      "specialty_group": "prosthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D6980",
+      "name": "Fixed partial denture repair",
+      "specialty_group": "prosthodontics",
+      "notes": "Bridge repair",
+      "extra": null
+    },
+    {
+      "code": "D7111",
+      "name": "Extraction \u2013 coronal remnants \u2013 primary tooth",
+      "specialty_group": "oral_surgery",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D7140",
+      "name": "Extraction \u2013 erupted tooth (simple extraction)",
+      "specialty_group": "oral_surgery",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D7210",
+      "name": "Surgical removal of erupted tooth \u2013 bone removal / sectioning",
+      "specialty_group": "oral_surgery",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D7220",
+      "name": "Removal of impacted tooth \u2013 soft tissue",
+      "specialty_group": "oral_surgery",
+      "notes": "K01.1",
+      "extra": null
+    },
+    {
+      "code": "D7230",
+      "name": "Removal of impacted tooth \u2013 partially bony",
+      "specialty_group": "oral_surgery",
+      "notes": "K01.1",
+      "extra": null
+    },
+    {
+      "code": "D7240",
+      "name": "Removal of impacted tooth \u2013 completely bony",
+      "specialty_group": "oral_surgery",
+      "notes": "K01.1",
+      "extra": null
+    },
+    {
+      "code": "D7241",
+      "name": "Removal of impacted tooth \u2013 completely bony with complications",
+      "specialty_group": "oral_surgery",
+      "notes": "K01.1",
+      "extra": null
+    },
+    {
+      "code": "D7250",
+      "name": "Surgical removal of residual tooth roots",
+      "specialty_group": "oral_surgery",
+      "notes": "K08.3 \u2013 Root tip removal",
+      "extra": null
+    },
+    {
+      "code": "D7251",
+      "name": "Coronectomy \u2013 intentional partial tooth removal",
+      "specialty_group": "oral_surgery",
+      "notes": "K01.1 \u2013 IAN proximity",
+      "extra": null
+    },
+    {
+      "code": "D7260",
+      "name": "Oroantral fistula closure",
+      "specialty_group": "oral_surgery",
+      "notes": "OAC/OAF repair",
+      "extra": null
+    },
+    {
+      "code": "D7270",
+      "name": "Tooth reimplantation \u2013 avulsed/displaced tooth",
+      "specialty_group": "oral_surgery",
+      "notes": "S03.2XXA",
+      "extra": null
+    },
+    {
+      "code": "D7280",
+      "name": "Surgical access of an unerupted tooth (exposure)",
+      "specialty_group": "oral_surgery",
+      "notes": "K01.1",
+      "extra": null
+    },
+    {
+      "code": "D7283",
+      "name": "Placement of device to facilitate eruption \u2013 bonded attachment",
+      "specialty_group": "oral_surgery",
+      "notes": "M26.30",
+      "extra": null
+    },
+    {
+      "code": "D7285",
+      "name": "Biopsy of oral tissue \u2013 hard (bone, tooth)",
+      "specialty_group": "oral_surgery",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D7286",
+      "name": "Biopsy of oral tissue \u2013 soft (incisional/excisional)",
+      "specialty_group": "oral_surgery",
+      "notes": "K13.XX, C06.XX",
+      "extra": null
+    },
+    {
+      "code": "D7288",
+      "name": "Brush biopsy \u2013 transepithelial sample collection",
+      "specialty_group": "oral_surgery",
+      "notes": "K13.21",
+      "extra": null
+    },
+    {
+      "code": "D7291",
+      "name": "Transseptal fiberotomy \u2013 pericision",
+      "specialty_group": "oral_surgery",
+      "notes": "M26.35",
+      "extra": null
+    },
+    {
+      "code": "D7292",
+      "name": "Placement of TAD \u2013 screw retained plate",
+      "specialty_group": "oral_surgery",
+      "notes": "Skeletal anchorage \u2013 M26.XX",
+      "extra": null
+    },
+    {
+      "code": "D7293",
+      "name": "Placement of TAD \u2013 requiring surgery",
+      "specialty_group": "oral_surgery",
+      "notes": "Surgical TAD \u2013 M26.XX",
+      "extra": null
+    },
+    {
+      "code": "D7294",
+      "name": "Removal of temporary anchorage device (TAD/miniscrew)",
+      "specialty_group": "oral_surgery",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D7295",
+      "name": "Harvest of bone graft for autogenous grafting",
+      "specialty_group": "oral_surgery",
+      "notes": "Symphysis, ramus, iliac",
+      "extra": null
+    },
+    {
+      "code": "D7296",
+      "name": "Corticotomy \u2013 1 to 3 teeth per quadrant (AOO)",
+      "specialty_group": "oral_surgery",
+      "notes": "M26.31",
+      "extra": null
+    },
+    {
+      "code": "D7297",
+      "name": "Corticotomy \u2013 4+ teeth per quadrant (PAOO)",
+      "specialty_group": "oral_surgery",
+      "notes": "M26.31, M26.32",
+      "extra": null
+    },
+    {
+      "code": "D7310",
+      "name": "Alveoloplasty with extractions \u2013 4+ teeth per quadrant",
+      "specialty_group": "oral_surgery",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D7410",
+      "name": "Excision of benign lesion up to 1.25 cm",
+      "specialty_group": "oral_surgery",
+      "notes": "D10.XX, K13.XX",
+      "extra": null
+    },
+    {
+      "code": "D7411",
+      "name": "Excision of benign lesion greater than 1.25 cm",
+      "specialty_group": "oral_surgery",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D7413",
+      "name": "Excision of malignant lesion up to 1.25 cm",
+      "specialty_group": "oral_surgery",
+      "notes": "C06.XX",
+      "extra": null
+    },
+    {
+      "code": "D7450",
+      "name": "Removal of benign odontogenic cyst or tumour \u2013 up to 1.25 cm",
+      "specialty_group": "oral_surgery",
+      "notes": "K09.XX",
+      "extra": null
+    },
+    {
+      "code": "D7451",
+      "name": "Removal of benign odontogenic cyst or tumour \u2013 > 1.25 cm",
+      "specialty_group": "oral_surgery",
+      "notes": "K09.XX",
+      "extra": null
+    },
+    {
+      "code": "D7460",
+      "name": "Removal of benign non-odontogenic cyst or tumour",
+      "specialty_group": "oral_surgery",
+      "notes": "K09.1",
+      "extra": null
+    },
+    {
+      "code": "D7465",
+      "name": "Destruction of lesions \u2013 electrosurgery, cryo, laser",
+      "specialty_group": "oral_surgery",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D7471",
+      "name": "Removal of lateral exostosis (maxilla or mandible)",
+      "specialty_group": "oral_surgery",
+      "notes": "M27.0",
+      "extra": null
+    },
+    {
+      "code": "D7472",
+      "name": "Removal of torus palatinus",
+      "specialty_group": "oral_surgery",
+      "notes": "M27.0",
+      "extra": null
+    },
+    {
+      "code": "D7473",
+      "name": "Removal of torus mandibularis",
+      "specialty_group": "oral_surgery",
+      "notes": "M27.0",
+      "extra": null
+    },
+    {
+      "code": "D7509",
+      "name": "Marsupialisation of cyst \u2013 decompression",
+      "specialty_group": "oral_surgery",
+      "notes": "K09.0",
+      "extra": null
+    },
+    {
+      "code": "D7510",
+      "name": "Incision and drainage of abscess \u2013 intraoral",
+      "specialty_group": "oral_surgery",
+      "notes": "K04.7, K12.2",
+      "extra": null
+    },
+    {
+      "code": "D7520",
+      "name": "Incision and drainage of abscess \u2013 extraoral",
+      "specialty_group": "oral_surgery",
+      "notes": "K12.2 \u2013 Submandibular, cervicofacial",
+      "extra": null
+    },
+    {
+      "code": "D7521",
+      "name": "I&D of abscess \u2013 extraoral, complicated",
+      "specialty_group": "oral_surgery",
+      "notes": "K12.2 \u2013 Fascial space involvement",
+      "extra": null
+    },
+    {
+      "code": "D7550",
+      "name": "Partial ostectomy \u2013 removal of non-vital bone (MRONJ)",
+      "specialty_group": "oral_surgery",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D7630",
+      "name": "Mandible \u2013 open reduction (ORIF fracture)",
+      "specialty_group": "oral_surgery",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D7640",
+      "name": "Mandible \u2013 closed reduction",
+      "specialty_group": "oral_surgery",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D7810",
+      "name": "Open reduction of TMJ dislocation",
+      "specialty_group": "oral_surgery",
+      "notes": "M26.69",
+      "extra": null
+    },
+    {
+      "code": "D7820",
+      "name": "Closed reduction of TMJ dislocation",
+      "specialty_group": "oral_surgery",
+      "notes": "M26.69",
+      "extra": null
+    },
+    {
+      "code": "D7840",
+      "name": "Condylectomy",
+      "specialty_group": "oral_surgery",
+      "notes": "M26.XX",
+      "extra": null
+    },
+    {
+      "code": "D7850",
+      "name": "Surgical discectomy \u2013 with or without implant",
+      "specialty_group": "oral_surgery",
+      "notes": "M26.631",
+      "extra": null
+    },
+    {
+      "code": "D7860",
+      "name": "Arthroscopy \u2013 TMJ lysis and lavage",
+      "specialty_group": "oral_surgery",
+      "notes": "M26.6XX",
+      "extra": null
+    },
+    {
+      "code": "D7870",
+      "name": "Arthrocentesis \u2013 temporomandibular joint",
+      "specialty_group": "oral_surgery",
+      "notes": "M26.6XX \u2013 Minimally invasive",
+      "extra": null
+    },
+    {
+      "code": "D7940",
+      "name": "Osteoplasty \u2013 for orthognathic deformities",
+      "specialty_group": "oral_surgery",
+      "notes": "M26.XX",
+      "extra": null
+    },
+    {
+      "code": "D7941",
+      "name": "Osteotomy \u2013 mandibular rami (SSRO)",
+      "specialty_group": "oral_surgery",
+      "notes": "M26.XX",
+      "extra": null
+    },
+    {
+      "code": "D7944",
+      "name": "Osteotomy \u2013 segmented or subapical",
+      "specialty_group": "oral_surgery",
+      "notes": "M26.XX",
+      "extra": null
+    },
+    {
+      "code": "D7946",
+      "name": "LeFort I osteotomy \u2013 maxilla (total)",
+      "specialty_group": "oral_surgery",
+      "notes": "M26.01, M26.03",
+      "extra": null
+    },
+    {
+      "code": "D7947",
+      "name": "LeFort II or LeFort III osteotomy",
+      "specialty_group": "oral_surgery",
+      "notes": "M26.XX",
+      "extra": null
+    },
+    {
+      "code": "D7950",
+      "name": "Bone replacement graft \u2013 ridge preservation",
+      "specialty_group": "oral_surgery",
+      "notes": "Post-extraction socket graft",
+      "extra": null
+    },
+    {
+      "code": "D7951",
+      "name": "Sinus augmentation \u2013 lateral open approach (lateral sinus lift)",
+      "specialty_group": "oral_surgery",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D7952",
+      "name": "Sinus augmentation \u2013 vertical approach (crestal/osteotome)",
+      "specialty_group": "oral_surgery",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D7960",
+      "name": "Frenulectomy / frenectomy \u2013 labial or lingual",
+      "specialty_group": "oral_surgery",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D7963",
+      "name": "Frenuloplasty \u2013 Z-plasty; ankyloglossia",
+      "specialty_group": "oral_surgery",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D7970",
+      "name": "Excision of hyperplastic tissue \u2013 denture related",
+      "specialty_group": "oral_surgery",
+      "notes": "K06.2",
+      "extra": null
+    },
+    {
+      "code": "D7971",
+      "name": "Excision of pericoronal gingiva \u2013 operculectomy",
+      "specialty_group": "oral_surgery",
+      "notes": "K05.00",
+      "extra": null
+    },
+    {
+      "code": "D7980",
+      "name": "Sialolithotomy \u2013 salivary stone removal",
+      "specialty_group": "oral_surgery",
+      "notes": "K11.5",
+      "extra": null
+    },
+    {
+      "code": "D7921",
+      "name": "Collection of autologous blood concentrate (PRF/PRP)",
+      "specialty_group": "oral_surgery",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D8010",
+      "name": "Limited orthodontic treatment \u2013 primary dentition",
+      "specialty_group": "orthodontics",
+      "notes": "K00.6, M26.24",
+      "extra": null
+    },
+    {
+      "code": "D8020",
+      "name": "Limited orthodontic treatment \u2013 transitional dentition",
+      "specialty_group": "orthodontics",
+      "notes": "M26.2XX \u2013 interceptive",
+      "extra": null
+    },
+    {
+      "code": "D8030",
+      "name": "Limited orthodontic treatment \u2013 adolescent dentition",
+      "specialty_group": "orthodontics",
+      "notes": "M26.XX \u2013 Phase I / focussed segment",
+      "extra": null
+    },
+    {
+      "code": "D8040",
+      "name": "Limited orthodontic treatment \u2013 adult dentition",
+      "specialty_group": "orthodontics",
+      "notes": "M26.XX",
+      "extra": null
+    },
+    {
+      "code": "D8050",
+      "name": "Interceptive orthodontic treatment \u2013 primary dentition",
+      "specialty_group": "orthodontics",
+      "notes": "M26.24 \u2013 Crossbite correction; space management",
+      "extra": null
+    },
+    {
+      "code": "D8060",
+      "name": "Interceptive orthodontic treatment \u2013 transitional dentition",
+      "specialty_group": "orthodontics",
+      "notes": "M26.2XX",
+      "extra": null
+    },
+    {
+      "code": "D8070",
+      "name": "Comprehensive orthodontic treatment \u2013 transitional dentition",
+      "specialty_group": "orthodontics",
+      "notes": "M26.2XX \u2013 Phase I full fixed",
+      "extra": null
+    },
+    {
+      "code": "D8080",
+      "name": "Comprehensive orthodontic treatment \u2013 adolescent dentition",
+      "specialty_group": "orthodontics",
+      "notes": "M26.211-213 \u2013 Full fixed appliances",
+      "extra": null
+    },
+    {
+      "code": "D8090",
+      "name": "Comprehensive orthodontic treatment \u2013 adult dentition",
+      "specialty_group": "orthodontics",
+      "notes": "M26.2XX \u2013 Full fixed / clear aligners",
+      "extra": null
+    },
+    {
+      "code": "D8210",
+      "name": "Removable appliance therapy \u2013 functional appliance",
+      "specialty_group": "orthodontics",
+      "notes": "M26.5XX",
+      "extra": null
+    },
+    {
+      "code": "D8220",
+      "name": "Fixed appliance therapy \u2013 RPE, quad-helix",
+      "specialty_group": "orthodontics",
+      "notes": "M26.XX",
+      "extra": null
+    },
+    {
+      "code": "D8660",
+      "name": "Pre-orthodontic examination \u2013 records appointment",
+      "specialty_group": "orthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D8670",
+      "name": "Periodic orthodontic treatment visit \u2013 monthly adjustment",
+      "specialty_group": "orthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D8680",
+      "name": "Orthodontic retention \u2013 debanding + retainer placement",
+      "specialty_group": "orthodontics",
+      "notes": "Hawley / Vivera / bonded retainer",
+      "extra": null
+    },
+    {
+      "code": "D8681",
+      "name": "Removable orthodontic retainer adjustment",
+      "specialty_group": "orthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D8691",
+      "name": "Repair of orthodontic appliance",
+      "specialty_group": "orthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D8692",
+      "name": "Replacement of lost or broken retainer",
+      "specialty_group": "orthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D8693",
+      "name": "Rebonding / repair of fixed retainer \u2013 per tooth",
+      "specialty_group": "orthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D8695",
+      "name": "Removal of fixed orthodontic appliances \u2013 non-completion",
+      "specialty_group": "orthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D8999",
+      "name": "Unspecified orthodontic procedure",
+      "specialty_group": "orthodontics",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D7871",
+      "name": "Non-surgical treatment of TMD",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": "M26.XX \u2013 Splint therapy, physiotherapy",
+      "extra": null
+    },
+    {
+      "code": "D7880",
+      "name": "Occlusal orthotic device \u2013 stabilisation splint",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": "M26.6XX \u2013 Michigan splint",
+      "extra": null
+    },
+    {
+      "code": "D7881",
+      "name": "Occlusal orthotic device adjustment",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D7882",
+      "name": "Occlusal orthotic device reline",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D9130",
+      "name": "Temporomandibular joint dysfunction non-surgical treatment",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": "M26.6XX \u2013 Splint, physiotherapy",
+      "extra": null
+    },
+    {
+      "code": "D9941",
+      "name": "Fabrication of athletic mouthguard",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D9942",
+      "name": "Nightguard \u2013 hard resin, full arch",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": "G47.63, M26.6XX",
+      "extra": null
+    },
+    {
+      "code": "D9943",
+      "name": "Nightguard \u2013 hard resin, partial arch",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D9944",
+      "name": "Oral sleep appliance \u2013 prefabricated (MAD)",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": "G47.33",
+      "extra": null
+    },
+    {
+      "code": "D9945",
+      "name": "Oral sleep appliance \u2013 custom fabricated MAD",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": "G47.33",
+      "extra": null
+    },
+    {
+      "code": "D9946",
+      "name": "Oral sleep appliance \u2013 tongue retaining/stabilizing device",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": "G47.33",
+      "extra": null
+    },
+    {
+      "code": "D9110",
+      "name": "Palliative treatment of dental pain \u2013 minor procedure",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": "K04.7, K04.01",
+      "extra": null
+    },
+    {
+      "code": "D9210",
+      "name": "Local anaesthesia \u2013 not in conjunction with other procedure",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D9211",
+      "name": "Regional block anaesthesia",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": "IANB etc.",
+      "extra": null
+    },
+    {
+      "code": "D9215",
+      "name": "Local anaesthesia \u2013 in conjunction with operative procedure",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D9222",
+      "name": "Deep sedation / general anaesthesia \u2013 first 15 minutes",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D9223",
+      "name": "Deep sedation / general anaesthesia \u2013 each subsequent 15 min",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D9230",
+      "name": "Inhalation of nitrous oxide \u2013 relative analgesia",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D9239",
+      "name": "IV moderate sedation \u2013 first 15 minutes",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D9248",
+      "name": "Non-intravenous conscious sedation \u2013 oral midazolam",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D9310",
+      "name": "Consultation \u2013 diagnostic service by separate dentist",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": "Cross-referral",
+      "extra": null
+    },
+    {
+      "code": "D9410",
+      "name": "House or extended care facility call \u2013 domiciliary visit",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D9430",
+      "name": "Office visit for observation (no other services performed)",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D9440",
+      "name": "Office visit \u2013 after regularly scheduled hours",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": "Emergency OOH visit",
+      "extra": null
+    },
+    {
+      "code": "D9610",
+      "name": "Injection of therapeutic drug \u2013 corticosteroid injection",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D9620",
+      "name": "Injection into muscles of mastication \u2013 Botox/TMD",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": "M26.6XX, G47.63",
+      "extra": null
+    },
+    {
+      "code": "D9630",
+      "name": "Drugs / medicaments dispensed in-office for home use",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": "Chlorhexidine mouthwash, fluoride",
+      "extra": null
+    },
+    {
+      "code": "D9910",
+      "name": "Application of desensitizing medicament",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": "K03.1, K03.2 \u2013 MI Paste",
+      "extra": null
+    },
+    {
+      "code": "D9911",
+      "name": "Application of desensitizing resin \u2013 cervical / root surface",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": "K03.89",
+      "extra": null
+    },
+    {
+      "code": "D9930",
+      "name": "Treatment of post-surgical complications \u2013 dry socket",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": "M27.3",
+      "extra": null
+    },
+    {
+      "code": "D9935",
+      "name": "Occlusal adjustment \u2013 limited",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": "K08.81, K08.82",
+      "extra": null
+    },
+    {
+      "code": "D9951",
+      "name": "Occlusal adjustment \u2013 complete (full mouth equilibration)",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": "K08.81",
+      "extra": null
+    },
+    {
+      "code": "D9970",
+      "name": "Enamel microabrasion \u2013 fluorosis staining",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": "K00.3",
+      "extra": null
+    },
+    {
+      "code": "D9972",
+      "name": "External bleaching \u2013 per arch \u2013 in office whitening",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D9973",
+      "name": "External bleaching \u2013 per tooth",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": "K03.7",
+      "extra": null
+    },
+    {
+      "code": "D9974",
+      "name": "Internal bleaching \u2013 non-vital tooth (walking bleach)",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": "K04.1",
+      "extra": null
+    },
+    {
+      "code": "D9975",
+      "name": "External bleaching \u2013 home whitening kit \u2013 per arch",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D9995",
+      "name": "Teledentistry \u2013 synchronous (live video consultation)",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    },
+    {
+      "code": "D9996",
+      "name": "Teledentistry \u2013 asynchronous (store-and-forward)",
+      "specialty_group": "paed_tmd_sleep_adjunctive",
+      "notes": null,
+      "extra": null
+    }
+  ]
+}
