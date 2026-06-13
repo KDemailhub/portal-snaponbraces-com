@@ -16,7 +16,7 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, Database, RefreshCw, AlertTriangle, CheckCircle2, Download, Upload, FileSpreadsheet } from 'lucide-react';
+import { Loader2, Database, RefreshCw, AlertTriangle, CheckCircle2, Download, Upload, FileSpreadsheet, Copy, Scissors } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { SPECIALTIES, specialtyColor } from '@/lib/specialty-colors';
 import { toast } from 'sonner';
@@ -60,6 +60,14 @@ export default function AdminCatalogIO() {
   const [preview, setPreview] = useState<ImportPreviewRow[] | null>(null);
   const [decisions, setDecisions] = useState<Record<string, ConflictDecision['action']>>({});
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // Dedupe + slug-backfill state
+  const [dupBusy, setDupBusy] = useState(false);
+  const [dupReport, setDupReport] = useState<{
+    total_groups: number; total_losers: number; total_repointed?: number;
+    groups: Array<{ type: string; category: string; key: string; survivor_id: string; survivor_name: string; loser_ids: string[]; loser_names: string[] }>;
+  } | null>(null);
+  const [dupApplied, setDupApplied] = useState(false);
 
   const loadCounts = async () => {
     setLoading(true);
@@ -162,6 +170,42 @@ export default function AdminCatalogIO() {
     const next: Record<string, ConflictDecision['action']> = { ...decisions };
     preview.forEach((r) => { if (r.status === 'conflict') next[`${r.kind}:${r.code}`] = action; });
     setDecisions(next);
+  };
+
+  const scanDuplicates = async () => {
+    setDupBusy(true);
+    try {
+      const { data, error } = await (supabase as any).rpc('admin_dedupe_presets', { dry_run: true });
+      if (error) throw error;
+      setDupReport(data); setDupApplied(false);
+      if ((data?.total_groups ?? 0) === 0) toast.success('No duplicate presets found');
+    } catch (e: any) { toast.error(e?.message || 'Duplicate scan failed'); }
+    finally { setDupBusy(false); }
+  };
+
+  const applyDedupe = async () => {
+    if (!dupReport || dupReport.total_groups === 0) return;
+    if (!confirm(`Merge ${dupReport.total_losers} duplicate(s) across ${dupReport.total_groups} group(s)? The oldest entry in each group survives; references in procedure records and case items are repointed; the rest are soft-deleted. Audit-logged.`)) return;
+    setDupBusy(true);
+    try {
+      const { data, error } = await (supabase as any).rpc('admin_dedupe_presets', { dry_run: false });
+      if (error) throw error;
+      setDupReport(data); setDupApplied(true);
+      toast.success(`Merged ${data?.total_losers ?? 0} duplicate(s); repointed ${data?.total_repointed ?? 0} reference(s)`);
+      await loadCounts();
+    } catch (e: any) { toast.error(e?.message || 'Dedupe failed'); }
+    finally { setDupBusy(false); }
+  };
+
+  const backfillCodes = async () => {
+    if (!confirm('Generate slug codes for every preset that is missing one? Slugs are derived from the name and made unique per category.')) return;
+    setDupBusy(true);
+    try {
+      const { data, error } = await (supabase as any).rpc('admin_backfill_preset_codes');
+      if (error) throw error;
+      toast.success(`Backfilled ${data?.updated ?? 0} code(s)`);
+    } catch (e: any) { toast.error(e?.message || 'Backfill failed'); }
+    finally { setDupBusy(false); }
   };
 
   const previewSummary = useMemo(() => {
@@ -278,6 +322,54 @@ export default function AdminCatalogIO() {
               {importBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />} Upload XLSX
             </Button>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="pb-2"><CardTitle className="text-base flex items-center gap-2"><Scissors className="h-4 w-4" /> Find &amp; merge duplicates</CardTitle></CardHeader>
+        <CardContent className="space-y-3 text-xs">
+          <p className="text-muted-foreground">Groups presets within each <code>(type, category)</code> by lower-cased <code>code</code> (or <code>name</code> when the code is blank). The oldest row in each group is kept; references in procedure records and case-request items are repointed to it; the rest are soft-deleted. Audit-logged with the full plan.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" className="gap-1" onClick={scanDuplicates} disabled={dupBusy}>
+              {dupBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Copy className="h-3.5 w-3.5" />} Scan for duplicates
+            </Button>
+            <Button size="sm" variant="outline" className="gap-1" onClick={backfillCodes} disabled={dupBusy}>
+              Backfill missing codes
+            </Button>
+            {dupReport && dupReport.total_groups > 0 && !dupApplied && (
+              <Button size="sm" variant="destructive" className="gap-1" onClick={applyDedupe} disabled={dupBusy}>
+                Merge {dupReport.total_losers} duplicate(s)
+              </Button>
+            )}
+          </div>
+          {dupReport && (
+            <div className="space-y-2">
+              <div className="flex gap-2 text-[11px]">
+                <Badge variant="outline">{dupReport.total_groups} group(s)</Badge>
+                <Badge variant="outline">{dupReport.total_losers} loser(s)</Badge>
+                {dupApplied && <Badge className="bg-green-600">Applied · {dupReport.total_repointed ?? 0} refs repointed</Badge>}
+              </div>
+              {dupReport.groups.length > 0 && (
+                <div className="max-h-72 overflow-auto border rounded">
+                  <table className="w-full text-[11px]">
+                    <thead className="bg-muted/40 sticky top-0">
+                      <tr><th className="p-1.5 text-left">Category</th><th className="p-1.5 text-left">Key</th><th className="p-1.5 text-left">Survivor</th><th className="p-1.5 text-left">Will be merged</th></tr>
+                    </thead>
+                    <tbody>
+                      {dupReport.groups.map((g, i) => (
+                        <tr key={i} className="border-t">
+                          <td className="p-1.5"><span className="font-mono">{g.category}</span></td>
+                          <td className="p-1.5 font-mono">{g.key}</td>
+                          <td className="p-1.5">{g.survivor_name}</td>
+                          <td className="p-1.5 text-muted-foreground">{g.loser_names.join(' · ')}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
         </CardContent>
       </Card>
         </TabsContent>
