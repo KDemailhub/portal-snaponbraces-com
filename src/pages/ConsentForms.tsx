@@ -54,7 +54,6 @@ export default function ConsentForms() {
   const [signOpen, setSignOpen] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [generateOpen, setGenerateOpen] = useState(false);
-  const bodyRef = useState<HTMLTextAreaElement | null>(null);
 
   useEffect(() => { loadTemplates(); loadPatients(); }, []);
 
