@@ -1,97 +1,73 @@
-Large multi-part upgrade. Will ship in 5 phases, each independently testable.
+## Problem
 
-## Phase 1 — Catalog hard-replace + new specialty colour system
+1. **Download/Upload fails** with "Could not load SheetJS from CDN" — the app fetches `xlsx.full.min.js` from `cdn.jsdelivr.net` at runtime. The preview's CSP / network sandbox is blocking that script, so both export and import are dead.
+2. Today only ICD-10 / CDT / Services / Consent live in `/admin/catalog`. **Fees, Inventory items, Expense items, Request types, Tags, Procedure↔Service links** are managed in scattered preset screens with no bulk path. The user wants one cohesive bulk surface — without adding new sidebar entries — that also understands cross-module links.
 
-**New 10 specialty groups** (exact palette, replacing the old hashed palette in `src/lib/clinical-color-map.ts`):
+## Fix Plan
 
-| Code | Name | HSL |
-|---|---|---|
-| diagnostic_preventive | Blue | hsl(210, 80%, 55%) |
-| restorative | Green | hsl(150, 55%, 45%) |
-| endodontics | Amber | hsl(45, 95%, 50%) |
-| periodontics | Purple | hsl(280, 60%, 60%) |
-| oral_surgery | Red | hsl(0, 75%, 55%) |
-| orthodontics | Orange | hsl(25, 90%, 55%) |
-| prosthodontics | Plum | hsl(320, 50%, 55%) |
-| implantology | Teal | hsl(180, 60%, 45%) |
-| oral_medicine_oncology | Rose | hsl(345, 75%, 60%) |
-| paed_tmd_sleep_adjunctive | Slate | hsl(215, 15%, 50%) |
+### 1. Kill the CDN dependency (root cause of the screenshot)
+- Add `xlsx` (SheetJS Community, `https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz`) as a real npm dependency.
+- Replace `loadSheetJs()` in `src/lib/exporters.ts` and `src/lib/catalog-xlsx.ts` with a static `import * as XLSX from 'xlsx'`. No more `<script>` injection, no CSP issues, works offline.
+- Same change fixes the existing `ExportMenu → Excel (.xlsx)` everywhere (BillingList, Patients, etc.), which has the identical CDN bug.
 
-Steps:
-1. Migration: add `specialty_group` enum column on `presets` (nullable text — use string codes above).
-2. Edge function `seed-clinical-catalog` (or admin-only SQL) that **hard-replaces** every preset with type in (`icd10`, `procedure`, `service`, `fee`): permanently delete and reseed from the uploaded XLSX (281 ICD-10 + 339 CDT rows), each tagged with `specialty_group` and `mappings.color` from the table above.
-3. Rewrite `clinical-color-map.ts` so colour resolves from `specialty_group` first, then preset id (hash fallback). Update legend (`PalmerToothPicker`) to render the 10-group legend instead of severity colours.
-4. All clinical chart, finding badges, procedure pills, plan section chips read from the new map automatically.
+### 2. One unified "Catalogs" workspace — no new nav
+Rename `/admin/catalog` → **Admin → Catalogs (Bulk I/O)** (already reachable from Admin menu). Restructure the page as a tabbed workbench so every bulkable entity lives in one place:
 
-## Phase 2 — Bulk Import / Export (Admin → Settings → Catalog)
+| Tab | Source table | Key | Cross-links surfaced |
+|---|---|---|---|
+| Findings (ICD-10) | `presets type=icd10` | `code` | usage count in `patient_findings` |
+| Procedures (CDT) | `presets type=procedure` | `code` | linked services, default fee |
+| Services | `presets type=service` | `code` | linked procedure code, default fee |
+| Fees / Price list | `presets type=fee` (or `unit_price` on service/procedure) | `code` | which procedure/service it prices |
+| Inventory items | `presets type=item` | `code` | vendor, default lot type |
+| Expense items | `presets type=expense_item` | `code` | default category |
+| Request types | `presets type=request_type` | `code` | default assignee role |
+| Tags | `presets type=tag` | `name` | scope (case/patient/job) |
+| Consent templates | `consent_templates` | `name` | placeholders used |
 
-Industry-standard: **single XLSX workbook**, one sheet per preset type, downloadable as the live template (always reflects current schema).
+All tabs share one workbook download/upload — each tab = one sheet — so a single XLSX round-trip can update every catalog at once. This matches the "industry standard" pattern (Practice-Web / Dentrix / Open Dental all ship one workbook).
 
-Sheets:
-- `ICD10_Findings` — code, short_name, specialty_group, clinical_notes, color_override, active
-- `CDT_Procedures` — code, name, specialty_group, description, linked_icd10, fee_default, color_override, active
-- `Services_Fees` — code, name, category, unit, unit_price, tax_pct, active
-- `Consent_Templates` — code, title, body_md, placeholders_csv, active
-- `_README` — column docs + valid specialty_group codes
+### 3. Bulk update price flow (the explicit ask)
+- "Download current" → workbook with live values, including a `unit_price` column on Procedures, Services, Fees, Inventory.
+- User edits prices in Excel/Sheets.
+- "Upload XLSX" → dry-run preview grouped per sheet:
+  - **New** (green) — auto-applied
+  - **Changed** (amber) — diff shown column-by-column, default = Replace
+  - **Unchanged** (grey) — skipped
+  - **Conflict / duplicate** (red) — per-row Keep / Replace / Skip, plus "Apply to all in group"
+- Bulk actions: *Replace all changed prices*, *Skip all renames*, *Reject all consent body changes*.
+- Apply step writes via the existing `applyImport` path; price changes also append an `audit_log` row (`source: 'bulk_catalog_import'`).
 
-Flow (new page `/admin/catalog-io`):
-1. **Download Current** → exports live data as the template (admin always has a working baseline).
-2. **Download Blank Template** → headers + example row.
-3. **Upload** → edge function `catalog-import` parses XLSX → dry-run preview table: `New / Update / Unchanged / Conflict` per row.
-4. **Conflict resolution** — for each duplicate code, admin picks `Keep existing`, `Replace with imported`, or `Skip`. Bulk actions: "Replace all conflicts", "Keep all existing".
-5. **Commit** → applies in a single transaction; emits `catalog.imported` event; writes audit log.
+### 4. Interlink integrity (avoid silent breakage)
+Before write, the preview validator runs:
+- Procedure → Service link: if a procedure row references a `service_code` that doesn't exist in the upload or DB, flag **invalid link**.
+- Fee → Procedure/Service: same check.
+- Specialty group: must be one of the 10 enum values (`SPECIALTY_CODES`).
+- Inventory item → vendor / lot type: warns if vendor not in `vendors`.
+- Tag scope: must be in `('case','patient','job','plan')`.
+- Active=FALSE on a code that's referenced by an open record → soft warn, not block.
 
-RBAC: admin only.
+Invalid rows are listed in a "Cannot import" panel; the rest still apply.
 
-## Phase 3 — Consent presets + placeholder engine
+### 5. Deduplication
+- Key column per sheet is fixed (column header `code`, or `name` for tags/consents).
+- On import, rows duplicated within the same sheet are merged with "last wins" + a warning row in the preview.
+- A new "Find duplicates in DB" button runs server-side `SELECT code, count(*) FROM presets WHERE type=$1 GROUP BY code HAVING count(*) > 1` per tab and offers Merge / Delete-extra.
 
-1. New preset type `consent_template` (already exists as `consent_templates` table — extend it). Managed at **Settings → Presets → Consent Forms** with a rich-text editor (existing `ConsentFormEditor`).
-2. Placeholder picker side-panel in editor: insert chips like `{{patient_name}}`, `{{patient_age}}`, `{{patient_sex}}`, `{{doctor_name}}`, `{{clinic_name}}`, `{{lab_name}}`, `{{procedure_name}}`, `{{tooth_numbers}}`, `{{plan_name}}`, `{{invoice_number}}`, `{{today_date}}`, `{{today_time}}`, `{{printed_by}}`, `{{printed_at}}`, `{{patient_id}}`, `{{phone}}`, `{{email}}`.
-3. **Generate flow** on patient: button opens fullscreen dialog (90vw desktop, 100vw mobile) with resolved placeholders, editable, A4 preview.
-4. **Print** → opens print dialog, simultaneously: insert `signed_consents` (or new `consent_drafts`) row with final HTML, timestamp, `printed_by`, then write a `patient_notes` entry with kind=`consent_printed` so it surfaces in the Reconciliation Ledger.
+### 6. Discoverability without new nav
+- Add a **"Bulk edit"** button on each existing preset list (Procedures, Services, Fees, Tags, Expense items, Request types, Inventory) that deep-links to `/admin/catalog?tab=<entity>`. No new sidebar item, but every editor has a one-click jump to bulk mode.
+- Same button on Consent Forms page.
 
-## Phase 4 — Clinical layout redesign
+### 7. Files touched
+- `package.json` — add `xlsx`.
+- `src/lib/exporters.ts`, `src/lib/catalog-xlsx.ts` — static import, remove CDN loader.
+- `src/pages/AdminCatalogIO.tsx` — tabs, multi-entity workbook, interlink validator, dedupe panel.
+- New `src/lib/catalog-interlinks.ts` — link/validation rules.
+- Small "Bulk edit" link in `PresetForms.tsx`, `ConsentForms.tsx`.
+- No DB migration required; no edge function changes; no new RLS.
 
-`ClinicalWorkflowPanel`:
-```text
-┌────────────────────────────────────────────────────────────┐
-│ Toolbar: tooth selector pill • Add Finding • Add Plan • …  │
-├──────────────────────────────────────┬─────────────────────┤
-│ LEFT (8/12 desktop, full on mobile)  │ RIGHT (4/12)        │
-│                                      │                     │
-│  Dental Chart (Palmer picker)        │ Tabs: Findings|Plans│
-│  Legend (10 specialty groups)        │ (READ-ONLY summary, │
-│                                      │  larger font, no    │
-│  Procedures & Ledger panel           │  add forms, no      │
-│   • Live-search procedure combobox   │  duplicate inputs)  │
-│     (Command + cmdk filter on name & │                     │
-│     CDT code, grouped by specialty   │ Findings list shows │
-│     with colour dot)                 │ tooth, ICD-10, note │
-│   • Inline add row → "Add & mark     │                     │
-│     done" → emits to billing         │ Plans list shows    │
-│   • Reconciliation ledger below      │ phase, sections     │
-└──────────────────────────────────────┴─────────────────────┘
-```
+## Out of scope (call out)
+- Building a separate "Pricing module" — handled inside the Procedures/Services/Fees tabs of the unified workbench.
+- Versioning of price lists (effective-dated pricing) — flag as a Phase 2 if you want price history; current plan overwrites with audit log only.
 
-Changes:
-- Remove "Add Finding" form on right column — only display.
-- Procedure combobox uses `cmdk` with fuzzy search across name + CDT code + specialty.
-- Larger font for right column lists (text-sm → base, looser line-height).
-- Mobile: right column moves below LEFT, becomes collapsible accordions.
-
-## Phase 5 — Save-and-exit + sidebar bug
-
-1. **Invoice editor**: change `Save` handler to `await save(); navigate(-1)` (or to `/billing`). Same for: Patient editor, Plan editor, Procedure execution dialog, Consent editor — anywhere there's a redundant "stay on page after save". Add explicit `Save & Continue` secondary button where users do need to stay (plan editor while editing many sections).
-2. **Sidebar missing modules on super-admin first load** — investigation: `useRole` likely returns null before `user_roles` resolves; sidebar memo doesn't re-render when role hydrates. Fix in `Sidebar.tsx` / `useRole.tsx`: subscribe to role changes via React Query and gate render on `isLoading`. Add a skeleton instead of empty nav.
-
-## Technical details
-
-- Migrations: add `specialty_group text` to `presets`; add `consent_drafts` table (id, patient_id, template_id, html, printed_by, printed_at, ledger_note_id) with proper RLS + GRANTs.
-- New files: `src/lib/specialty-colors.ts` (single source of truth, both Tailwind & inline use); `src/pages/AdminCatalogIO.tsx`; `supabase/functions/catalog-import/index.ts`; `src/components/consent/PlaceholderPicker.tsx`; `src/components/consent/ConsentPrintDialog.tsx`.
-- Edited: `src/lib/clinical-color-map.ts`, `src/components/clinical/ProceduresAndLedgerPanel.tsx`, `src/components/clinical/ProcedureExecutionInline.tsx`, `src/components/clinical/ClinicalWorkflowPanel.tsx`, `src/components/clinical/PalmerToothPicker.tsx`, `src/components/Sidebar.tsx`, `src/pages/Billing.tsx` (invoice save), `src/pages/ConsentForms.tsx`, `src/hooks/useRole.tsx`.
-- One-time data migration drops every preset where `type in ('icd10','procedure','service','fee')` then reseeds from the uploaded XLSX values (281 + 339 rows, parsed into a SQL `insert ... values` block).
-- All new tables follow the public-schema GRANT + RLS pattern.
-
-## Out of scope (will note for follow-up)
-- Per-clinic price overrides (Phase 2 ships global pricing only).
-- AI-assisted catalog mapping for non-CDT codes.
+Confirm and I'll implement.
