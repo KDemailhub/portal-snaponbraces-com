@@ -1614,6 +1614,56 @@ export type Database = {
         }
         Relationships: []
       }
+      consent_drafts: {
+        Row: {
+          created_at: string
+          html: string
+          id: string
+          ledger_note_id: string | null
+          patient_id: string
+          placeholders_resolved: Json | null
+          printed_at: string
+          printed_by: string | null
+          template_id: string | null
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          html: string
+          id?: string
+          ledger_note_id?: string | null
+          patient_id: string
+          placeholders_resolved?: Json | null
+          printed_at?: string
+          printed_by?: string | null
+          template_id?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          html?: string
+          id?: string
+          ledger_note_id?: string | null
+          patient_id?: string
+          placeholders_resolved?: Json | null
+          printed_at?: string
+          printed_by?: string | null
+          template_id?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "consent_drafts_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "consent_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       consent_otps: {
         Row: {
           channel: string
@@ -3399,6 +3449,7 @@ export type Database = {
           mappings: Json
           name: string
           parent_id: string | null
+          specialty_group: string | null
           subcategory: string | null
           tax_rate: number | null
           type: string | null
@@ -3427,6 +3478,7 @@ export type Database = {
           mappings?: Json
           name: string
           parent_id?: string | null
+          specialty_group?: string | null
           subcategory?: string | null
           tax_rate?: number | null
           type?: string | null
@@ -3455,6 +3507,7 @@ export type Database = {
           mappings?: Json
           name?: string
           parent_id?: string | null
+          specialty_group?: string | null
           subcategory?: string | null
           tax_rate?: number | null
           type?: string | null

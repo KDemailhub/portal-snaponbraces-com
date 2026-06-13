@@ -1,32 +1,25 @@
 /**
  * clinical-color-map — shared colour source for the Clinical Tooth Chart.
  *
- * Goal: every finding (ICD-10 code) and every chargeable service preset gets a
- * stable, distinguishable colour, used consistently across the chart fill,
- * popover swatches, tooltip dots and the legend.
- *
- * Resolution order for a given key:
- *   1. Explicit colour stored on the preset row (`mappings.color`).
- *   2. Deterministic hash → curated HSL palette.
- *
- * The palette is intentionally semantic-token friendly (HSL strings) so the
- * same value works in light + dark mode and prints cleanly.
+ * Now anchored to the 10 dental specialty groups (see specialty-colors.ts).
+ * Resolution order:
+ *   1. preset.specialty_group → SPECIALTIES table colour
+ *   2. preset.mappings.color  → explicit override
+ *   3. deterministic hash fallback (free-text items only)
  */
+import { specialtyColor } from '@/lib/specialty-colors';
 
 const PALETTE: string[] = [
-  // Distinct, mid-saturation, mid-lightness HSL hues.
-  'hsl(210, 80%, 55%)', // blue
-  'hsl(150, 55%, 45%)', // green
-  'hsl(280, 60%, 60%)', // purple
-  'hsl(30, 85%, 55%)',  // orange
-  'hsl(345, 75%, 58%)', // rose
-  'hsl(190, 70%, 45%)', // teal
-  'hsl(50, 85%, 50%)',  // amber
-  'hsl(260, 55%, 60%)', // indigo
-  'hsl(120, 45%, 45%)', // forest
-  'hsl(15, 80%, 55%)',  // vermilion
-  'hsl(330, 55%, 55%)', // magenta
-  'hsl(170, 60%, 40%)', // emerald
+  'hsl(210, 80%, 55%)',
+  'hsl(150, 55%, 42%)',
+  'hsl(278, 55%, 55%)',
+  'hsl(24, 92%, 55%)',
+  'hsl(345, 75%, 58%)',
+  'hsl(180, 60%, 40%)',
+  'hsl(42, 92%, 50%)',
+  'hsl(322, 50%, 52%)',
+  'hsl(0, 72%, 52%)',
+  'hsl(215, 16%, 47%)',
 ];
 
 function hash(input: string): number {
@@ -53,14 +46,15 @@ export function tint(hsl: string, alpha = 0.25): string {
 
 /** Build a lookup map from preset rows that may carry a custom colour. */
 export function buildPresetColorMap(
-  presets: Array<{ id: string; code?: string | null; name?: string | null; mappings?: any }> | null | undefined,
+  presets: Array<{ id: string; code?: string | null; name?: string | null; mappings?: any; specialty_group?: string | null }> | null | undefined,
 ): Map<string, string> {
   const map = new Map<string, string>();
   (presets || []).forEach((p) => {
+    const grp = specialtyColor(p.specialty_group);
     const override = typeof p.mappings === 'object' && p.mappings && typeof p.mappings.color === 'string'
       ? p.mappings.color
       : null;
-    const colour = override || colorForKey(p.id);
+    const colour = grp || override || colorForKey(p.id);
     if (p.id) map.set(p.id, colour);
     if (p.code) map.set(`code:${p.code.toLowerCase()}`, colour);
     if (p.name) map.set(`name:${p.name.toLowerCase()}`, colour);
