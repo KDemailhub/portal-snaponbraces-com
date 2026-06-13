@@ -5,44 +5,27 @@
  */
 import { supabase } from '@/integrations/supabase/client';
 import { SPECIALTY_CODES } from '@/lib/specialty-colors';
+import * as XLSX from 'xlsx';
 
-interface SheetJsLib {
-  utils: {
-    aoa_to_sheet(data: unknown[][]): unknown;
-    sheet_to_json<T = any>(ws: unknown, opts?: { defval?: any }): T[];
-    book_new(): { SheetNames: string[]; Sheets: Record<string, unknown> };
-    book_append_sheet(wb: unknown, ws: unknown, name: string): void;
-  };
-  read(data: ArrayBuffer, opts: { type: 'array' }): { SheetNames: string[]; Sheets: Record<string, unknown> };
-  write(wb: unknown, opts: { type: 'array'; bookType: 'xlsx' }): ArrayBuffer;
-}
-
-let sheetJsPromise: Promise<SheetJsLib> | null = null;
-export function loadSheetJs(): Promise<SheetJsLib> {
-  if (sheetJsPromise) return sheetJsPromise;
-  sheetJsPromise = new Promise((resolve, reject) => {
-    const existing = (window as any).XLSX;
-    if (existing) { resolve(existing); return; }
-    const s = document.createElement('script');
-    s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.20.3/dist/xlsx.full.min.js';
-    s.async = true;
-    s.onload = () => { const X = (window as any).XLSX; X ? resolve(X) : reject(new Error('SheetJS failed to load')); };
-    s.onerror = () => reject(new Error('Could not load SheetJS from CDN'));
-    document.head.appendChild(s);
-  });
-  return sheetJsPromise;
-}
+export async function loadSheetJs() { return XLSX; }
 
 export const SHEET_NAMES = {
   icd10: 'ICD10_Findings',
   procedure: 'CDT_Procedures',
   service: 'Services_Fees',
+  fee: 'Fees',
+  item: 'Inventory_Items',
+  expense_item: 'Expense_Items',
+  request_type: 'Request_Types',
+  tag: 'Tags',
   consent: 'Consent_Templates',
   readme: '_README',
 } as const;
 
+type PresetType = 'icd10' | 'procedure' | 'service' | 'fee' | 'item' | 'expense_item' | 'request_type' | 'tag';
+
 export interface CatalogRow {
-  type: 'icd10' | 'procedure' | 'service' | 'consent';
+  type: PresetType | 'consent';
   code: string;
   name: string;
   specialty_group?: string | null;
@@ -53,6 +36,8 @@ export interface CatalogRow {
   tax_rate?: number | null;
   active?: boolean;
   body_html?: string | null;
+  linked_code?: string | null;
+  scope?: string | null;
 }
 
 export interface ConflictDecision { action: 'replace' | 'keep' | 'skip' }
@@ -68,36 +53,50 @@ export interface ImportPreviewRow {
 
 /** Build the workbook from live data and trigger a download. */
 export async function exportCatalog(filename = 'clinical-catalog.xlsx'): Promise<void> {
-  const X = await loadSheetJs();
+  const X = XLSX;
 
   const [presetsRes, templatesRes] = await Promise.all([
-    supabase.from('presets').select('*').in('type', ['icd10', 'procedure', 'service']).eq('is_deleted', false).limit(5000),
+    supabase.from('presets').select('*')
+      .in('type', ['icd10', 'procedure', 'service', 'fee', 'item', 'expense_item', 'request_type', 'tag'])
+      .eq('is_deleted', false).limit(10000),
     supabase.from('consent_templates').select('*').limit(2000),
   ]);
 
   const presets = presetsRes.data || [];
   const templates = templatesRes.data || [];
+  const byType = (t: string) => presets.filter((p: any) => p.type === t);
 
   const icd10Rows = [
     ['code', 'name', 'specialty_group', 'description', 'active'],
-    ...presets.filter((p: any) => p.type === 'icd10').map((p: any) => [
-      p.code || '', p.name || '', p.specialty_group || '', p.description || '', p.active !== false,
-    ]),
+    ...byType('icd10').map((p: any) => [p.code || '', p.name || '', p.specialty_group || '', p.description || '', p.active !== false]),
   ];
-
   const cdtRows = [
-    ['code', 'name', 'specialty_group', 'description', 'unit_price', 'tax_rate', 'active'],
-    ...presets.filter((p: any) => p.type === 'procedure').map((p: any) => [
-      p.code || '', p.name || '', p.specialty_group || '', p.description || '',
-      p.unit_price ?? p.fee_usd ?? '', p.tax_rate ?? '', p.active !== false,
-    ]),
+    ['code', 'name', 'specialty_group', 'description', 'unit_price', 'tax_rate', 'linked_code', 'active'],
+    ...byType('procedure').map((p: any) => [p.code || '', p.name || '', p.specialty_group || '', p.description || '', p.unit_price ?? p.fee_usd ?? '', p.tax_rate ?? '', p.linked_code || '', p.active !== false]),
   ];
-
   const svcRows = [
-    ['code', 'name', 'category', 'unit', 'unit_price', 'tax_rate', 'active'],
-    ...presets.filter((p: any) => p.type === 'service').map((p: any) => [
-      p.code || '', p.name || '', p.category || '', p.unit || '', p.unit_price ?? '', p.tax_rate ?? '', p.active !== false,
-    ]),
+    ['code', 'name', 'category', 'unit', 'unit_price', 'tax_rate', 'linked_code', 'active'],
+    ...byType('service').map((p: any) => [p.code || '', p.name || '', p.category || '', p.unit || '', p.unit_price ?? '', p.tax_rate ?? '', p.linked_code || '', p.active !== false]),
+  ];
+  const feeRows = [
+    ['code', 'name', 'linked_code', 'unit_price', 'tax_rate', 'active'],
+    ...byType('fee').map((p: any) => [p.code || '', p.name || '', p.linked_code || '', p.unit_price ?? '', p.tax_rate ?? '', p.active !== false]),
+  ];
+  const itemRows = [
+    ['code', 'name', 'category', 'unit', 'unit_price', 'active'],
+    ...byType('item').map((p: any) => [p.code || '', p.name || '', p.category || '', p.unit || '', p.unit_price ?? '', p.active !== false]),
+  ];
+  const expenseRows = [
+    ['code', 'name', 'category', 'active'],
+    ...byType('expense_item').map((p: any) => [p.code || '', p.name || '', p.category || '', p.active !== false]),
+  ];
+  const reqRows = [
+    ['code', 'name', 'category', 'active'],
+    ...byType('request_type').map((p: any) => [p.code || '', p.name || '', p.category || '', p.active !== false]),
+  ];
+  const tagRows = [
+    ['code', 'name', 'scope', 'active'],
+    ...byType('tag').map((p: any) => [p.code || p.name || '', p.name || '', p.category || '', p.active !== false]),
   ];
 
   const consentRows = [
@@ -107,20 +106,29 @@ export async function exportCatalog(filename = 'clinical-catalog.xlsx'): Promise
 
   const readme = [
     ['Clinical Catalog Template'],
-    ['Edit the sheets below and upload to Admin → Clinical Catalog → Import.'],
+    ['Edit the sheets below and upload to Admin → Catalogs → Upload XLSX.'],
+    ['One workbook covers every bulkable catalog. Sheets you do not edit are ignored.'],
     [''],
-    ['Key column = `code` (unique per sheet).'],
+    ['Key column = `code` (unique per sheet). Tags also key on `name`.'],
+    ['Booleans accept TRUE / FALSE / 1 / 0. Empty cells = unchanged.'],
+    [''],
     ['Valid specialty_group values:'],
     ...SPECIALTY_CODES.map((c) => [c]),
     [''],
+    ['linked_code on Procedures/Services/Fees must reference an existing code (in the upload or DB).'],
     ['Conflict on upload: existing rows with the same code surface a Keep / Replace / Skip dialog.'],
-    ['Boolean columns accept TRUE / FALSE / 1 / 0.'],
+    ['Duplicates within a sheet: last row wins, a warning is shown in the preview.'],
   ];
 
   const wb = X.utils.book_new();
   X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(icd10Rows), SHEET_NAMES.icd10);
   X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(cdtRows), SHEET_NAMES.procedure);
   X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(svcRows), SHEET_NAMES.service);
+  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(feeRows), SHEET_NAMES.fee);
+  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(itemRows), SHEET_NAMES.item);
+  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(expenseRows), SHEET_NAMES.expense_item);
+  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(reqRows), SHEET_NAMES.request_type);
+  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(tagRows), SHEET_NAMES.tag);
   X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(consentRows), SHEET_NAMES.consent);
   X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(readme), SHEET_NAMES.readme);
 
@@ -150,7 +158,7 @@ const toNum = (v: any): number | null => {
 
 /** Parse an uploaded workbook into normalised rows. */
 export async function parseCatalogWorkbook(buf: ArrayBuffer): Promise<CatalogRow[]> {
-  const X = await loadSheetJs();
+  const X = XLSX;
   const wb = X.read(buf, { type: 'array' });
   const rows: CatalogRow[] = [];
 
@@ -173,6 +181,7 @@ export async function parseCatalogWorkbook(buf: ArrayBuffer): Promise<CatalogRow
     description: r.description ? String(r.description) : null,
     unit_price: toNum(r.unit_price),
     tax_rate: toNum(r.tax_rate),
+    linked_code: r.linked_code ? String(r.linked_code).trim() : null,
     active: toBool(r.active),
   }));
   grab(SHEET_NAMES.service, 'service', (r) => ({
@@ -181,6 +190,36 @@ export async function parseCatalogWorkbook(buf: ArrayBuffer): Promise<CatalogRow
     unit: r.unit ? String(r.unit) : null,
     unit_price: toNum(r.unit_price),
     tax_rate: toNum(r.tax_rate),
+    linked_code: r.linked_code ? String(r.linked_code).trim() : null,
+    active: toBool(r.active),
+  }));
+  grab(SHEET_NAMES.fee, 'fee', (r) => ({
+    type: 'fee', code: String(r.code || '').trim(), name: String(r.name || '').trim(),
+    linked_code: r.linked_code ? String(r.linked_code).trim() : null,
+    unit_price: toNum(r.unit_price),
+    tax_rate: toNum(r.tax_rate),
+    active: toBool(r.active),
+  }));
+  grab(SHEET_NAMES.item, 'item', (r) => ({
+    type: 'item', code: String(r.code || '').trim(), name: String(r.name || '').trim(),
+    category: r.category ? String(r.category) : null,
+    unit: r.unit ? String(r.unit) : null,
+    unit_price: toNum(r.unit_price),
+    active: toBool(r.active),
+  }));
+  grab(SHEET_NAMES.expense_item, 'expense_item', (r) => ({
+    type: 'expense_item', code: String(r.code || '').trim(), name: String(r.name || '').trim(),
+    category: r.category ? String(r.category) : null,
+    active: toBool(r.active),
+  }));
+  grab(SHEET_NAMES.request_type, 'request_type', (r) => ({
+    type: 'request_type', code: String(r.code || '').trim(), name: String(r.name || '').trim(),
+    category: r.category ? String(r.category) : null,
+    active: toBool(r.active),
+  }));
+  grab(SHEET_NAMES.tag, 'tag', (r) => ({
+    type: 'tag', code: String(r.code || r.name || '').trim(), name: String(r.name || '').trim(),
+    scope: r.scope ? String(r.scope).trim() : null,
     active: toBool(r.active),
   }));
   grab(SHEET_NAMES.consent, 'consent', (r) => ({
@@ -190,7 +229,15 @@ export async function parseCatalogWorkbook(buf: ArrayBuffer): Promise<CatalogRow
     active: toBool(r.active),
   }));
 
-  return rows;
+  // Last-wins dedupe within the upload
+  const seen = new Map<string, number>();
+  const out: CatalogRow[] = [];
+  for (const r of rows) {
+    const k = `${r.type}:${r.code}`;
+    if (seen.has(k)) out[seen.get(k)!] = r;
+    else { seen.set(k, out.length); out.push(r); }
+  }
+  return out;
 }
 
 /** Build a dry-run preview by comparing each incoming row against the DB. */
@@ -214,8 +261,22 @@ export async function buildImportPreview(rows: CatalogRow[]): Promise<ImportPrev
   const consentMap = new Map<string, any>();
   (consentsRes.data || []).forEach((c: any) => consentMap.set(c.name, c));
 
+  // Build code universe for interlink validation (DB + upload)
+  const knownCodes = new Set<string>();
+  (presetsRes.data || []).forEach((p: any) => knownCodes.add(p.code));
+  rows.forEach((r) => knownCodes.add(r.code));
+
   for (const r of rows) {
     if (!r.code) { preview.push({ type: r.type, code: '', status: 'invalid', incoming: r, reason: 'missing code' }); continue; }
+    if ((r.type === 'icd10' || r.type === 'procedure') && r.specialty_group && !(SPECIALTY_CODES as readonly string[]).includes(r.specialty_group)) {
+      preview.push({ type: r.type, code: r.code, status: 'invalid', incoming: r, reason: `unknown specialty_group "${r.specialty_group}"` }); continue;
+    }
+    if ((r.type === 'procedure' || r.type === 'service' || r.type === 'fee') && r.linked_code && !knownCodes.has(r.linked_code)) {
+      preview.push({ type: r.type, code: r.code, status: 'invalid', incoming: r, reason: `linked_code "${r.linked_code}" not found` }); continue;
+    }
+    if (r.type === 'tag' && r.scope && !['case','patient','job','plan'].includes(r.scope)) {
+      preview.push({ type: r.type, code: r.code, status: 'invalid', incoming: r, reason: `tag scope must be case/patient/job/plan` }); continue;
+    }
     if (r.type === 'consent') {
       const exists = consentMap.get(r.name);
       if (!exists) preview.push({ type: r.type, code: r.code, status: 'new', incoming: r });
@@ -278,6 +339,8 @@ export async function applyImport(preview: ImportPreviewRow[], decisions: Record
       unit: row.incoming.unit || null,
       active: row.incoming.active !== false,
     };
+    if (row.incoming.linked_code) presetPayload.linked_code = row.incoming.linked_code;
+    if (row.incoming.scope) presetPayload.category = row.incoming.scope; // tags: scope stored in category
     const { error } = row.existingId
       ? await supabase.from('presets').update(presetPayload).eq('id', row.existingId)
       : await supabase.from('presets').insert(presetPayload);
