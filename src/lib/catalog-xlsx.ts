@@ -244,7 +244,7 @@ export interface ImportPreviewRow {
   kind: CatalogKind;
   /** key value (code or name) — used as the row identity. */
   code: string;
-  status: 'new' | 'update' | 'unchanged' | 'conflict' | 'invalid';
+  status: 'new' | 'update' | 'unchanged' | 'conflict' | 'invalid' | 'delete';
   incoming: CatalogRow;
   existingId?: string;
   reason?: string;
@@ -277,10 +277,13 @@ export async function exportCatalog(filename = 'clinical-catalog.xlsx'): Promise
   }));
 
   for (const { def, rows } of reads) {
-    const sheetRows: any[][] = [def.cols];
+    // Prepend stable-id + delete-flag columns so renames don't create dupes
+    // and rows can be hard-deleted simply by setting __delete=TRUE.
+    const headerCols = ['__id', '__delete', ...def.cols];
+    const sheetRows: any[][] = [headerCols];
     rows.forEach((r) => {
       const dict = def.toSheet(r);
-      sheetRows.push(def.cols.map((c) => dict[c] ?? ''));
+      sheetRows.push([r.id || '', '', ...def.cols.map((c) => dict[c] ?? '')]);
     });
     X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(sheetRows), def.sheet);
   }
@@ -292,11 +295,15 @@ export async function exportCatalog(filename = 'clinical-catalog.xlsx'): Promise
     ['One workbook covers every bulk-managed catalog. Sheets you do not edit are ignored.'],
     [''],
     ['Conventions'],
-    ['  • The FIRST column of each sheet is the key. Existing rows match on it.'],
+    ['  • __id (hidden column) is the DB row id. Leave it alone to update the same row, even if you rename the key.'],
+    ['  • __delete = TRUE on a row → that row is HARD-DELETED on upload. Audit-logged.'],
+    ['  • The first content column (code or name) is the human key for new rows.'],
     ['  • Booleans accept TRUE / FALSE / 1 / 0. Blank `active` = TRUE.'],
     ['  • Blank cells leave the existing column value untouched.'],
     ['  • Duplicate keys within an upload: last row wins (warning surfaced).'],
     ['  • Conflicts vs the DB: Keep / Replace / Skip dialog on upload.'],
+    ['  • Rename safely: edit the code/name cell but keep __id. The DB row updates in place,'],
+    ['    so invoices, plans and production jobs that reference it keep working.'],
     [''],
     ['Sheets in this workbook'],
     ...CATALOG_KINDS.map((k) => [`  • ${CATALOG_REGISTRY[k].sheet}  —  key: ${CATALOG_REGISTRY[k].keyCol}  —  ${CATALOG_REGISTRY[k].summary}`]),
@@ -342,7 +349,7 @@ export async function exportBlankTemplate(): Promise<void> {
   const wb = X.utils.book_new();
   for (const k of CATALOG_KINDS) {
     const def = CATALOG_REGISTRY[k];
-    X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([def.cols]), def.sheet);
+    X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([['__id', '__delete', ...def.cols]]), def.sheet);
   }
   X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([['Workspace Catalog Template — blank']]), '_README');
   const out = X.write(wb, { type: 'array', bookType: 'xlsx' });
@@ -366,16 +373,19 @@ export async function parseCatalogWorkbook(buf: ArrayBuffer): Promise<CatalogRow
     const json = X.utils.sheet_to_json<any>(ws, { defval: '' });
     for (const r of json) {
       const key = String(r[def.keyCol] ?? '').trim();
-      if (!key) continue;
-      rows.push({ kind: k, key, data: r });
+      const id = r.__id ? String(r.__id).trim() : '';
+      // Allow rows with an __id even if the key is blank (e.g. accidental delete).
+      if (!key && !id) continue;
+      rows.push({ kind: k, key: key || id, data: r });
     }
   }
 
-  // Last-wins dedupe within the upload (per kind+key).
+  // Last-wins dedupe within the upload. Prefer __id when present, fall back to key.
   const seen = new Map<string, number>();
   const out: CatalogRow[] = [];
   for (const r of rows) {
-    const k = `${r.kind}:${r.key}`;
+    const dedupKey = r.data.__id ? `${r.kind}:id:${r.data.__id}` : `${r.kind}:${r.key}`;
+    const k = dedupKey;
     if (seen.has(k)) out[seen.get(k)!] = r;
     else { seen.set(k, out.length); out.push(r); }
   }
@@ -386,16 +396,22 @@ export async function parseCatalogWorkbook(buf: ArrayBuffer): Promise<CatalogRow
 export async function buildImportPreview(rows: CatalogRow[]): Promise<ImportPreviewRow[]> {
   const preview: ImportPreviewRow[] = [];
 
-  // Group keys per kind so we can fetch existing rows in batches.
+  // Group keys + ids per kind so we can fetch existing rows in batches.
   const keysByKind = new Map<CatalogKind, Set<string>>();
+  const idsByKind = new Map<CatalogKind, Set<string>>();
   rows.forEach((r) => {
     if (!keysByKind.has(r.kind)) keysByKind.set(r.kind, new Set());
-    keysByKind.get(r.kind)!.add(r.key);
+    if (r.key) keysByKind.get(r.kind)!.add(r.key);
+    const id = r.data.__id ? String(r.data.__id).trim() : '';
+    if (id) {
+      if (!idsByKind.has(r.kind)) idsByKind.set(r.kind, new Set());
+      idsByKind.get(r.kind)!.add(id);
+    }
   });
 
-  // Fetch existing per kind. Always match by `keyCol`. Read filter narrows
-  // to the right partition (e.g. fee vs work_order presets).
+  // Fetch existing per kind by key …
   const existingByKind = new Map<CatalogKind, Map<string, any>>();
+  const existingByKindId = new Map<CatalogKind, Map<string, any>>();
   await Promise.all(Array.from(keysByKind.entries()).map(async ([kind, keys]) => {
     if (!keys.size) return;
     const def = CATALOG_REGISTRY[kind];
@@ -410,6 +426,17 @@ export async function buildImportPreview(rows: CatalogRow[]): Promise<ImportPrev
     const map = new Map<string, any>();
     (data || []).forEach((row: any) => map.set(String(row[def.keyCol]), row));
     existingByKind.set(kind, map);
+  }));
+  // …and by __id (renames / deletes).
+  await Promise.all(Array.from(idsByKind.entries()).map(async ([kind, ids]) => {
+    if (!ids.size) return;
+    const def = CATALOG_REGISTRY[kind];
+    const sb: any = supabase;
+    const { data, error } = await sb.from(def.table).select('*').in('id', Array.from(ids)).limit(10000);
+    if (error) { console.warn(`[catalog] preview id-fetch ${kind} failed`, error); return; }
+    const map = new Map<string, any>();
+    (data || []).forEach((row: any) => map.set(String(row.id), row));
+    existingByKindId.set(kind, map);
   }));
 
   // Build known-code universe (for linked_code validation): all incoming codes
@@ -430,14 +457,25 @@ export async function buildImportPreview(rows: CatalogRow[]): Promise<ImportPrev
 
   for (const r of rows) {
     const def = CATALOG_REGISTRY[r.kind];
-    if (!r.key) { preview.push({ kind: r.kind, code: '', status: 'invalid', incoming: r, reason: `missing ${def.keyCol}` }); continue; }
+    const wantsDelete = /^(true|1|yes|y)$/i.test(String(r.data.__delete ?? '').trim());
+    const id = r.data.__id ? String(r.data.__id).trim() : '';
+    // Resolve existing row preferentially by id, then by key.
+    const existing = (id && existingByKindId.get(r.kind)?.get(id))
+      || existingByKind.get(r.kind)?.get(r.key);
+
+    if (wantsDelete) {
+      if (!existing) { preview.push({ kind: r.kind, code: r.key || id, status: 'invalid', incoming: r, reason: '__delete=TRUE but no matching row in DB' }); continue; }
+      preview.push({ kind: r.kind, code: existing[def.keyCol] || r.key, status: 'delete', incoming: r, existingId: existing.id });
+      continue;
+    }
+
+    if (!r.key && !id) { preview.push({ kind: r.kind, code: '', status: 'invalid', incoming: r, reason: `missing ${def.keyCol}` }); continue; }
 
     if (def.validate) {
       const reason = def.validate(r.data, knownCodes);
       if (reason) { preview.push({ kind: r.kind, code: r.key, status: 'invalid', incoming: r, reason }); continue; }
     }
 
-    const existing = existingByKind.get(r.kind)?.get(r.key);
     if (!existing) { preview.push({ kind: r.kind, code: r.key, status: 'new', incoming: r }); continue; }
 
     // Compare payloads to detect unchanged rows.
@@ -464,8 +502,8 @@ export async function buildImportPreview(rows: CatalogRow[]): Promise<ImportPrev
 export async function applyImport(
   preview: ImportPreviewRow[],
   decisions: Record<string, ConflictDecision['action']>,
-): Promise<{ inserted: number; updated: number; skipped: number; errors: string[] }> {
-  const result = { inserted: 0, updated: 0, skipped: 0, errors: [] as string[] };
+): Promise<{ inserted: number; updated: number; deleted: number; skipped: number; errors: string[] }> {
+  const result = { inserted: 0, updated: 0, deleted: 0, skipped: 0, errors: [] as string[] };
 
   // Resolve current user once for audit attribution.
   let actorId = 'system';
@@ -479,6 +517,7 @@ export async function applyImport(
     const decisionKey = `${row.kind}:${row.code}`;
     const decision: ConflictDecision['action'] = row.status === 'new' ? 'replace'
       : row.status === 'conflict' ? (decisions[decisionKey] || 'keep')
+      : row.status === 'delete' ? 'replace'
       : 'keep';
 
     if (decision === 'keep' || row.status === 'unchanged' || row.status === 'invalid') {
@@ -486,6 +525,29 @@ export async function applyImport(
     }
 
     const def = CATALOG_REGISTRY[row.kind];
+
+    // Hard delete branch.
+    if (row.status === 'delete' && row.existingId) {
+      const sb: any = supabase;
+      // Snapshot for audit before delete.
+      const { data: prior } = await sb.from(def.table).select('*').eq('id', row.existingId).maybeSingle();
+      const { error } = await sb.from(def.table).delete().eq('id', row.existingId);
+      if (error) { result.errors.push(`${row.kind}/${row.code}: delete failed: ${error.message}`); continue; }
+      result.deleted++;
+      void supabase.from('audit_logs').insert({
+        action: `catalog.${row.kind}.delete`,
+        target_type: `${def.table}:${row.kind}`,
+        target_id: row.existingId,
+        target_name: String(prior?.name ?? row.code),
+        user_id: actorId,
+        user_name: actorName,
+        details: 'source: bulk_catalog_import (hard delete)',
+        severity: 'critical',
+        old_value: prior ? JSON.stringify(prior).slice(0, 4000) : null,
+      } as any);
+      continue;
+    }
+
     const payload = def.toPayload(row.incoming.data);
     // Ensure the key column is always present in the payload.
     if (payload[def.keyCol] == null || payload[def.keyCol] === '') {

@@ -103,10 +103,8 @@ export default function FloatingDock() {
         <div
           className={cn(
             'pointer-events-auto flex flex-col items-end gap-2 transition-all duration-200',
-            // Desktop: always visible
-            'md:opacity-100 md:translate-y-0 md:pointer-events-auto',
-            // Mobile: visible only when expanded
-            expanded ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none md:!pointer-events-auto md:!opacity-100 md:!translate-y-0',
+            // Visible only when expanded (mobile + desktop — kebab everywhere).
+            expanded ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2 pointer-events-none',
           )}
         >
           {toolBtn(<Search className="h-4 w-4" />, 'Find — search projects, pages & actions (⌘K)', () => window.dispatchEvent(new CustomEvent('lov:open-quick-nav')))}
@@ -129,11 +127,11 @@ export default function FloatingDock() {
               <Badge variant="destructive" className="text-[10px] h-4 px-1">{count}</Badge>
             </Button>
           )}
-          {/* Mobile-only tools toggle */}
+          {/* Kebab tools toggle — mobile and desktop. */}
           <Button
             variant="outline"
             size="icon"
-            className="md:hidden rounded-full h-10 w-10 shadow-md backdrop-blur-xl bg-card/95 border-border/60"
+            className="rounded-full h-10 w-10 shadow-md backdrop-blur-xl bg-card/95 border-border/60"
             onClick={() => setExpanded((e) => !e)}
             aria-label={expanded ? 'Close tools' : 'Open tools'}
             aria-expanded={expanded}
