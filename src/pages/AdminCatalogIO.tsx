@@ -26,6 +26,12 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 
 interface SpecCount { specialty_group: string | null; type: string; n: number }
 
+function Stat({ label, n }: { label: string; n: number }) {
+  return (
+    <div className="rounded-md border p-3"><div className="text-[11px] text-muted-foreground">{label}</div><div className="text-xl font-semibold tabular-nums">{n}</div></div>
+  );
+}
+
 export default function AdminCatalogIO() {
   useDocumentTitle('Clinical Catalog · Admin');
   const [sp, setSp] = useSearchParams();
