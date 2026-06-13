@@ -1,163 +1,116 @@
-## Goal
-Make the catalog bulk-edit loop genuinely usable in production, eliminate ledger refresh lag, simplify the Procedures & Ledger panel into one calm surface, and clean up Admin navigation clutter — all without breaking existing wiring or roles.
+## Why your downloaded Excel was empty for Fees / Items / Expenses / Tags / Request types
 
----
+I queried the live database. Two problems are causing the mismatch:
 
-## 1. Bulk Catalog: Excel round-trip (how it will work for you)
-
-Single entry point: **Admin → Clinical Catalog** (`/admin/catalog`). One XLSX workbook = every bulkable list. Tabs in the page are just filters/views; the workbook is shared.
-
-**Workflow**
-1. `Download current` → `clinical-catalog.xlsx` with one sheet per entity, populated with live data.
-2. Edit in Excel/Sheets.
-3. `Upload XLSX` → dry-run dialog shows New / Update / Unchanged / **Conflict** / **Invalid** counts. Per-row Keep / Replace / Skip, plus *Replace all conflicts / Keep all / Skip all*.
-4. `Apply changes` → writes via existing `applyImport`. Errors per row surface in toast + console.
-
-**Why download wasn't working (root cause)**
-Earlier builds loaded SheetJS from a CDN that the preview CSP blocks. Already fixed in this branch (`xlsx` is a real dependency, static import). If a user still sees "Could not load SheetJS", they are on a stale tab — hard refresh resolves it.
-
-**Sheets + columns (this is the field reference you asked for)**
-
-| Sheet | Key | Columns | Notes |
-|---|---|---|---|
-| `ICD10_Findings` | `code` | code, name, specialty_group, description, active | `specialty_group` must be one of the 10 enum codes (listed in `_README`) |
-| `CDT_Procedures` | `code` | code, name, specialty_group, description, **unit_price**, tax_rate, linked_code, active | `linked_code` = service code this procedure rolls up to (optional) |
-| `Services_Fees` | `code` | code, name, category, unit, **unit_price**, tax_rate, linked_code, active | `linked_code` = procedure code this service prices |
-| `Fees` | `code` | code, name, linked_code, **unit_price**, tax_rate, active | Standalone price-list overlays |
-| `Inventory_Items` | `code` | code, name, category, unit, **unit_price**, active | |
-| `Expense_Items` | `code` | code, name, category, active | |
-| `Request_Types` | `code` | code, name, category, active | `category` = default assignee role |
-| `Tags` | `code` (or `name`) | code, name, scope, active | `scope` must be `case`, `patient`, `job`, or `plan` |
-| `Consent_Templates` | `name` | code, name, category, **body_html**, active | `body_html` is the full HTML template; placeholders like `{{patient_name}}`, `{{patient_age}}`, `{{clinic_name}}`, `{{doctor_name}}`, `{{procedure_list}}`, `{{tooth_numbers}}`, `{{print_date}}` are resolved at print time |
-| `_README` | — | — | Lists valid specialty codes, tag scopes, boolean conventions, key columns |
-
-**Conflict rules**
-- Existing row with same `code` (or `name` for consent/tags): default action = **Replace**, flip to Keep/Skip per row.
-- Duplicate rows inside the upload itself: last one wins, warning shown in preview.
-- Bad `linked_code`, unknown `specialty_group`, bad tag `scope` → marked **Invalid**, listed but not applied.
-- Empty/unchanged columns leave existing values untouched (only sheets you edited are touched).
-
-**Bulk-edit discoverability**
-Add a small `Bulk edit` button on each preset list page (Procedures, Services, Fees, Tags, Expense, Request types, Inventory, Consent Forms) that deep-links to `/admin/catalog?tab=<entity>`. No new sidebar items.
-
----
-
-## 2. Wiring audit + production-readiness checks
-- **Linked codes**: Validator already runs (procedure↔service↔fee). I'll extend it to also check that an inventory item referenced by an expense actually exists, and warn (not block) when toggling `active=false` on a code currently referenced by an open invoice/procedure_record.
-- **Audit trail**: every row written via bulk import gets an `audit_logs` entry with `source: 'bulk_catalog_import'`, the actor's user id, and the before/after JSON.
-- **RBAC**: `/admin/catalog` route + buttons gated on `isAdmin`. Bulk-edit deep-links inherit the same gate (no leakage to other roles).
-- **No DB migration needed** — uses existing `presets`, `consent_templates`, `audit_logs`.
-- **Atomicity**: writes happen row-by-row; errors collected and reported. (Full transactional batching would need an edge function — flagged as Phase B if you want it.)
-
----
-
-## 3. Admin navigation cleanup
-
-Current admin block has 18 entries with overlap. Proposed grouping (still one Admin section, just subtitled):
+**1. The exporter looks at the wrong column.** The bulk-catalog exporter filters `presets.type IN ('fee','item','expense_item','request_type','tag')`. But everything you create through Presets in the app is actually stored as `type='case'` (a legacy bucket) with the real discriminator on `category`. Example of what's actually in your DB right now:
 
 ```text
-Admin
-├─ Workspace
-│   ├─ Team
-│   ├─ Roles & Permissions
-│   ├─ Permissions Matrix (read-only)
-│   └─ Settings
-├─ Catalogs & Templates
-│   ├─ Clinical Catalog (Bulk I/O)        ← was /admin/catalog
-│   ├─ Presets                            ← deep-link target for bulk edit
-│   ├─ Notification Templates
-│   └─ Visual Guides
-├─ Knowledge
-│   ├─ Knowledge Base
-│   └─ Knowledge Engine (Agent Ingest)
-├─ Monitoring
-│   ├─ System Health
-│   ├─ Data Quality
-│   ├─ Critical Transitions
-│   └─ Activity Logs
-└─ Data
-    ├─ Export Data
-    ├─ Archives
-    ├─ Tools Library
-    └─ Inbox — All Users
+type='case'    category='fee'           36 rows
+type='case'    category='item'          40 rows
+type='case'    category='request_type'  20 rows
+type='case'    category='tag'            1 row
+type='case'    category='tax'           28 rows
+type='case'    category='discount'      24 rows
+type='case'    category='plan_preset'   22 rows
+type='case'    category='work_order'    44 rows
+type='service' category='request_type'  22 rows
+type='icd10'                           255 rows
+type='procedure'                       323 rows
 ```
 
-Removals/merges:
-- `Presets` and `Clinical Catalog` stay as separate links but now sit in the same sub-group, with cross-links between them, so the relationship is obvious.
-- `Knowledge Base` and `Knowledge Engine` collapse under "Knowledge" sub-label (both still exist, no functionality removed).
+So the exporter returned 0 rows for every sheet except ICD10, Procedures and the small Services list. That's why the workbook looked "empty" vs the app.
 
-Implementation: a thin sub-label rendering inside the existing Admin block — no router changes, no new pages, no permission changes.
+**2. Three catalogs don't live in `presets` at all:**
+- **Inventory items** → `inventory_items` table (4 rows)
+- **Consent templates** → `consent_templates` table (currently 0)
+- **Tags** → mostly a hard-coded constant in `src/lib/tag-presets.ts` (only 1 DB row)
 
----
+The current sheet list also doesn't cover Taxes, Discounts, Plan Presets or Work-Order Presets — all of which are real catalog data the user maintains.
 
-## 4. Procedures & Ledger: realtime + simpler UI
+## Scope answer
 
-### Realtime gap (root cause of "doesn't update unless I refresh")
-- `PatientNotesLedger` already subscribes to `patient_notes` realtime — but **adding a finding or plan does not write to `patient_notes`**, so the ledger has nothing to listen for.
-- `ProcedureExecutionInline` has no realtime subscription at all — it reloads only after its own mutations.
+This is not a clinical-only concern. **All workspace catalogs** should go through the same bulk lane: financial (fees, taxes, discounts), operations (request types, work orders, plan presets), inventory, expenses, tags, consents, clinical (ICD-10, procedures, services).
 
-**Fix**
-- Add a lightweight realtime channel inside `ProceduresAndLedgerPanel` (one channel, both children invalidate) listening to: `procedure_records`, `clinical_findings`, `treatment_plan_options`, `treatment_plans`, `patient_notes`, all filtered on `patient_id`.
-- On any event → debounced (500 ms) refresh of both the procedure list and the ledger.
-- For the *ledger* to actually show findings/plans changes (not just procedures), emit a synthetic ledger row via `logStateChange` (already used for procedures) on:
-  - `finding.created / updated / deleted`
-  - `plan.created / status_changed / accepted`
-  This way every clinical mutation produces a single timeline entry the ledger renders, and the realtime channel makes it appear instantly.
+## Proposed approach — one catalog spine, one workbook, one door
 
-### Simpler "Procedures & Ledger" surface
-Today the panel stacks: ad-hoc add → execution list (grouped by plan) → ledger. Three different add affordances are scattered.
-
-Redesign — **one panel, one toolbar, three lists below**:
+### A. One canonical reader/writer ("Catalog Registry")
+Create a single `src/lib/catalog-registry.ts` that owns, per catalog kind:
 
 ```text
-┌─────────────────────────────────────────────────────────────┐
-│  Procedures & Ledger                  [+ Add ▾]  [Invoice]  │
-│                                       └─ Procedure          │
-│                                       └─ Execute from plan  │
-│                                       └─ Ledger note        │
-├─────────────────────────────────────────────────────────────┤
-│  ▸ From plans (3)                                           │
-│      • #16 Composite — planned     [Start] [Complete]       │
-│      • #28 Extraction — in_progress [Complete]              │
-│  ▸ Standalone procedures (1)                                │
-│      • Scaling — completed · $80 · unbilled                 │
-│  ▸ Ledger (timeline)                                        │
-│      • 10:42  Finding added · #36 caries                    │
-│      • 10:40  Plan "Phase 1 Restorative" created            │
-│      • 09:15  Procedure #16 composite — completed           │
-└─────────────────────────────────────────────────────────────┘
+kind            sheet name           source table        key       discriminator
+─────────────── ──────────────────── ─────────────────── ───────── ─────────────────────
+icd10           ICD10_Findings       presets             code      type='icd10'
+procedure       CDT_Procedures       presets             code      type='procedure'
+service         Services             presets             code      type='service'
+request_type    Request_Types        presets             code      type='case' category='request_type'
+work_order      Work_Order_Presets   presets             name      type='case' category='work_order'
+plan_preset     Plan_Presets         presets             name      type='case' category='plan_preset'
+fee             Fees                 presets             code      type='case' category='fee'
+tax             Taxes                presets             code      type='case' category='tax'
+discount        Discounts            presets             code      type='case' category='discount'
+expense_item    Expense_Items        presets             code      type='case' category='expense_item'
+item            Inventory_Items      inventory_items     code      —
+consent         Consent_Templates    consent_templates   name      —
+tag             Tags                 presets             name      type='case' category='tag'
 ```
 
-Rules:
-- One `+ Add` menu replaces the three separate entry points. Each option opens the same compact inline form already used today (no duplicate forms).
-- "Execute from plan" lists planned procedures from this patient's open plans; selecting one pre-fills the form. This replaces the ad-hoc + plan-execution split.
-- Ledger is now the bottom timeline and includes findings/plans/procedure events in chronological order. Manual note button stays.
-- Counts on each collapsible group; everything collapses on mobile to save space; expanded by default on desktop.
-- Existing functionality preserved: voice-to-clinical mic at top, Generate Invoice button, edit-history popovers, billing forward.
+Every export, import, validate, conflict-detect, audit-log call goes through this registry. **Single source of truth** — adding a future catalog means adding one entry.
 
-No file deletions. Only `ProceduresAndLedgerPanel`, `ProcedureExecutionInline`, and `PatientNotesLedger` change; new shared `useProceduresLedgerRealtime` hook hosts the channel.
+This kills the type-vs-category bug and the "service is in two places" confusion in one place.
 
----
+### B. Download → edit → upload loop (works for every kind)
+1. **Download current** writes a workbook where every sheet is populated from the registry's read function, so it always corroborates with what the app shows.
+2. **Download blank template** writes the same sheet skeletons with headers + a `_README` only.
+3. **Upload XLSX** runs a dry-run preview: New / Update / Unchanged / Conflict / Invalid counts per sheet. Per-row Keep / Replace / Skip plus bulk actions.
+4. **Apply** runs row-by-row through the registry's writer. Each write produces an `audit_logs` row with `source: 'bulk_catalog_import'` and before/after JSON.
+5. **Conflict / merge rules** (consistent across every sheet):
+   - Match by the registry's `key`. Existing row → default action **Replace** (flippable to Keep / Skip).
+   - Duplicate rows inside the same upload sheet → last row wins, warning surfaced.
+   - Empty cells = "do not touch this column" (so partial updates work without nulling fields).
+   - Invalid foreign references (`linked_code`, unknown `specialty_group`, bad tag `scope`, unknown inventory category) → marked **Invalid**, listed but not applied.
+   - `active=false` on a code referenced by an open invoice / procedure / job → warning, not block; row still applies.
 
-## Files touched
+### C. Individual edits stay live, downloads stay fresh
+- Inline edits in Presets / Consent Forms / Inventory continue to write directly to their source tables exactly as today — nothing changes for the single-row UX.
+- Because the download always reads live from the registry, **next download = current state**. There is no "snapshot" to drift out of sync.
+- Each preset list page (Procedures, Services, Fees, Taxes, Discounts, Request Types, Work Orders, Plan Presets, Inventory, Expense Items, Tags, Consent Forms) keeps its existing **"Bulk edit (Excel)"** button, deep-linking to `/admin/catalog?tab=<kind>` with the matching reference card pre-opened.
 
-- `src/pages/AdminCatalogIO.tsx` — add per-tab field hint text, add audit_logs write on apply.
-- `src/lib/catalog-xlsx.ts` — extend validator (inventory/expense link warn-only); enrich `_README` with placeholder reference for consent body_html.
-- `src/pages/PresetForms.tsx`, `src/pages/ConsentForms.tsx` — add `Bulk edit` deep-link button.
-- `src/components/Sidebar.tsx` — sub-grouped Admin block (no routes change).
-- `src/components/clinical/ProceduresAndLedgerPanel.tsx` — new layout + unified `+ Add` menu.
-- `src/components/clinical/ProcedureExecutionInline.tsx` — expose internal "add" form via prop so the unified menu drives it; remove duplicate collapsible.
-- `src/components/PatientNotesLedger.tsx` — include synthetic events from `domain_events` filtered to clinical types so the timeline is complete.
-- New `src/hooks/useProceduresLedgerRealtime.ts` — single channel for all clinical tables, debounced invalidation.
-- `src/lib/apply-clinical-proposal.ts` and finding/plan mutation sites — call `logStateChange` so events flow into the ledger.
+### D. Roles, permissions, safety
+- `/admin/catalog` route + every export/import button gated on `isAdmin` (already today).
+- The registry never touches `auth.*` schemas or RLS — pure DML through existing tables, so policies remain authoritative.
+- `audit_logs` row per write (`actor`, `before`, `after`, `source`) keeps a forensic trail and powers "undo last import" later.
+- Active-toggle off is a warning, not a hard delete — no destructive surprises.
+- Atomicity: row-level commits with full error report. (True transactional all-or-nothing would need an edge function — call out as Phase B; ship row-level first.)
 
-No DB migration, no edge function changes, no RLS changes, no new routes, no new sidebar items.
+### E. Navigation: one door, no duplicates
+The Sidebar already groups Admin into sub-labels. To remove confusion between Presets and Clinical Catalog:
+- **Presets** stays as the place to edit individual rows.
+- **Clinical Catalog** is renamed to **Catalog I/O (Bulk Excel)** and explicitly described as "Download / Edit / Upload — the same data Presets edits one row at a time."
+- Both sit in the same `Catalogs & Templates` sub-group with cross-links so the relationship is visible. No new sidebar items; no functionality moved.
 
----
+## What this prevents
+- **Duplication / drift** — one registry means there is no second list of "catalogs the exporter knows about" that can fall behind.
+- **Missing data** — every catalog kind the app uses is in the workbook, so the file the user downloads truly mirrors the app.
+- **Silent corruption** — empty-cell = no-change, plus invalid-row reporting, plus per-row audit log = nothing rewrites unexpectedly.
+- **Permission leakage** — single admin-gated route + writes through existing RLS-backed tables.
+- **Future creep** — adding a new catalog later is one registry entry, not seven file edits.
 
-## Out of scope (call out explicitly)
-- Versioned/effective-dated price history (current plan overwrites with audit log only).
-- A separate Pricing module (handled inside the unified workbench).
-- Transactional all-or-nothing import (current plan is row-by-row with full error report).
+## Out of scope (call out)
+- Versioned / effective-dated price history.
+- A separate Pricing module.
+- Cross-workspace catalog templates.
+- Transactional all-or-nothing imports (row-level + full report ships first).
+- Bulk editing transactional data (invoices, receipts, procedure_records, expense *entries* — those are records, not catalog).
+
+## Files that will change
+
+- `src/lib/catalog-registry.ts` — **new**, single source of truth (read fn, write fn, key, validators per kind).
+- `src/lib/catalog-xlsx.ts` — rewritten to delegate every sheet to the registry.
+- `src/pages/AdminCatalogIO.tsx` — tabs generated from the registry; reference card per tab; conflict UI unchanged.
+- `src/pages/PresetForms.tsx`, `src/pages/ConsentForms.tsx`, `src/pages/Inventory.tsx`, `src/pages/ExpensesList.tsx` — add/keep "Bulk edit (Excel)" deep-link buttons.
+- `src/components/Sidebar.tsx` — rename "Clinical Catalog" → "Catalog I/O (Bulk Excel)", keep grouping.
+- `src/lib/audit.ts` — already exists; reused.
+
+No DB migration. No edge function. No RLS change. No new routes.
 
 Confirm and I'll implement.

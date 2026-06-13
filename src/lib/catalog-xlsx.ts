@@ -1,7 +1,19 @@
 /**
- * catalog-xlsx — bulk export / import helpers for the clinical catalog.
- * Industry standard: single XLSX workbook, one sheet per preset type,
- * keyed by `code`. Re-uses the SheetJS CDN loader from exporters.ts.
+ * catalog-xlsx — bulk export / import helpers for ALL workspace catalogs.
+ *
+ * Architecture: a single CATALOG REGISTRY defines every bulkable kind
+ * (clinical, financial, operational, inventory, consent). Each entry knows
+ * its sheet name, source table, key column, read filter, write defaults,
+ * column mapping, and validator. Export, import, preview, conflict resolution
+ * and audit logging are all driven by this registry — adding a new catalog
+ * later means adding ONE entry, nothing else.
+ *
+ * Why a registry? The legacy exporter filtered `presets.type` for every kind,
+ * but the app actually stores Fees / Items / Expense Items / Request Types /
+ * Tags / Taxes / Discounts / Plan Presets / Work-Order Presets as
+ * `type='case'` with the discriminator on `category`. That mismatch caused
+ * empty sheets on download — the registry collapses both axes into one
+ * canonical mapping so download = exactly what the app shows.
  */
 import { supabase } from '@/integrations/supabase/client';
 import { SPECIALTY_CODES } from '@/lib/specialty-colors';
@@ -9,41 +21,228 @@ import * as XLSX from 'xlsx';
 
 export async function loadSheetJs() { return XLSX; }
 
-export const SHEET_NAMES = {
-  icd10: 'ICD10_Findings',
-  procedure: 'CDT_Procedures',
-  service: 'Services_Fees',
-  fee: 'Fees',
-  item: 'Inventory_Items',
-  expense_item: 'Expense_Items',
-  request_type: 'Request_Types',
-  tag: 'Tags',
-  consent: 'Consent_Templates',
-  readme: '_README',
-} as const;
+// ────────────────────────────────────────────────────────────────────────────
+// Catalog registry
+// ────────────────────────────────────────────────────────────────────────────
 
-type PresetType = 'icd10' | 'procedure' | 'service' | 'fee' | 'item' | 'expense_item' | 'request_type' | 'tag';
+export type CatalogKind =
+  | 'icd10' | 'procedure' | 'service'
+  | 'fee' | 'tax' | 'discount'
+  | 'request_type' | 'work_order' | 'plan_preset'
+  | 'expense_item' | 'tag'
+  | 'item' | 'consent';
 
+/** Normalised row that travels between sheet, validator, and writer. */
 export interface CatalogRow {
-  type: PresetType | 'consent';
-  code: string;
-  name: string;
-  specialty_group?: string | null;
-  category?: string | null;
-  description?: string | null;
-  unit?: string | null;
-  unit_price?: number | null;
-  tax_rate?: number | null;
-  active?: boolean;
-  body_html?: string | null;
-  linked_code?: string | null;
-  scope?: string | null;
+  kind: CatalogKind;
+  /** Key value used to match existing DB rows (code or name depending on kind). */
+  key: string;
+  /** Raw column values keyed by sheet column name. */
+  data: Record<string, any>;
 }
+
+interface CatalogKindDef {
+  kind: CatalogKind;
+  sheet: string;
+  /** Column users key on (always the FIRST column of the sheet). */
+  keyCol: string;
+  /** Sheet column order. */
+  cols: string[];
+  /** Source table for read/write. */
+  table: 'presets' | 'inventory_items' | 'consent_templates';
+  /** Read filter (column → value or array). */
+  readFilter: Record<string, string | string[]>;
+  /** Defaults merged into every write (type, category, etc.). */
+  writeDefaults: Record<string, any>;
+  /** Human-readable description for the reference card. */
+  summary: string;
+  notes?: string;
+  /** Convert a DB row into the sheet column dict. */
+  toSheet: (db: any) => Record<string, any>;
+  /** Convert sheet column dict → payload for INSERT/UPDATE on `table`. */
+  toPayload: (row: Record<string, any>) => Record<string, any>;
+  /** Per-row validator. Returns reason string when invalid. */
+  validate?: (row: Record<string, any>, knownCodes: Set<string>) => string | null;
+}
+
+const SPECIALTY_SET = new Set<string>(SPECIALTY_CODES as readonly string[]);
+
+/** Boolean coercion that defaults TRUE so blank `active` cells mean "active". */
+const toBool = (v: any): boolean => {
+  if (v === undefined || v === null || v === '') return true;
+  if (typeof v === 'boolean') return v;
+  if (typeof v === 'number') return v !== 0;
+  if (typeof v === 'string') return /^(true|1|yes|y)$/i.test(v.trim());
+  return true;
+};
+const toNum = (v: any): number | null => {
+  if (v == null || v === '') return null;
+  const n = Number(v); return Number.isFinite(n) ? n : null;
+};
+const txt = (v: any): string => (v == null ? '' : String(v));
+
+/** Build a presets payload from common sheet columns. */
+function presetPayloadBase(row: Record<string, any>, defaults: Record<string, any>): Record<string, any> {
+  const payload: any = {
+    ...defaults,
+    code: row.code ? String(row.code).trim() : null,
+    name: txt(row.name).trim(),
+    description: row.description ? String(row.description) : null,
+    unit_price: toNum(row.unit_price ?? row.fee_usd),
+    tax_rate: toNum(row.tax_rate),
+    unit: row.unit ? String(row.unit) : null,
+    active: toBool(row.active),
+  };
+  if (row.specialty_group) payload.specialty_group = String(row.specialty_group).trim();
+  if (row.category) payload.category = String(row.category).trim();
+  if (row.linked_code) payload.mappings = { linked_code: String(row.linked_code).trim() };
+  return payload;
+}
+
+export const CATALOG_REGISTRY: Record<CatalogKind, CatalogKindDef> = {
+  icd10: {
+    kind: 'icd10', sheet: 'ICD10_Findings', keyCol: 'code',
+    cols: ['code','name','specialty_group','description','active'],
+    table: 'presets', readFilter: { type: 'icd10' }, writeDefaults: { type: 'icd10' },
+    summary: 'ICD-10 diagnoses powering the Findings picker. specialty_group colour-codes the chart.',
+    notes: 'specialty_group must be one of the codes listed in the Overview tab.',
+    toSheet: (p) => ({ code: p.code || '', name: p.name || '', specialty_group: p.specialty_group || '', description: p.description || '', active: p.active !== false }),
+    toPayload: (r) => presetPayloadBase(r, { type: 'icd10' }),
+    validate: (r) => r.specialty_group && !SPECIALTY_SET.has(String(r.specialty_group).trim()) ? `unknown specialty_group "${r.specialty_group}"` : null,
+  },
+  procedure: {
+    kind: 'procedure', sheet: 'CDT_Procedures', keyCol: 'code',
+    cols: ['code','name','specialty_group','description','unit_price','tax_rate','linked_code','active'],
+    table: 'presets', readFilter: { type: 'procedure' }, writeDefaults: { type: 'procedure' },
+    summary: 'CDT procedures used by plans, execution and billing. unit_price is the default fee.',
+    notes: 'linked_code (optional) is the Service code this procedure rolls up to for billing.',
+    toSheet: (p) => ({ code: p.code || '', name: p.name || '', specialty_group: p.specialty_group || '', description: p.description || '', unit_price: p.unit_price ?? p.fee_usd ?? '', tax_rate: p.tax_rate ?? '', linked_code: p.mappings?.linked_code || '', active: p.active !== false }),
+    toPayload: (r) => presetPayloadBase(r, { type: 'procedure' }),
+    validate: (r, known) => {
+      if (r.specialty_group && !SPECIALTY_SET.has(String(r.specialty_group).trim())) return `unknown specialty_group "${r.specialty_group}"`;
+      if (r.linked_code && !known.has(String(r.linked_code).trim())) return `linked_code "${r.linked_code}" not found`;
+      return null;
+    },
+  },
+  service: {
+    kind: 'service', sheet: 'Services', keyCol: 'code',
+    cols: ['code','name','category','unit','unit_price','tax_rate','linked_code','active'],
+    table: 'presets', readFilter: { type: 'service' }, writeDefaults: { type: 'service' },
+    summary: 'Sellable services on invoices. linked_code links a service to a procedure for auto-fee.',
+    toSheet: (p) => ({ code: p.code || '', name: p.name || '', category: p.category || '', unit: p.unit || '', unit_price: p.unit_price ?? '', tax_rate: p.tax_rate ?? '', linked_code: p.mappings?.linked_code || '', active: p.active !== false }),
+    toPayload: (r) => presetPayloadBase(r, { type: 'service' }),
+    validate: (r, known) => r.linked_code && !known.has(String(r.linked_code).trim()) ? `linked_code "${r.linked_code}" not found` : null,
+  },
+  fee: {
+    kind: 'fee', sheet: 'Fees', keyCol: 'code',
+    cols: ['code','name','linked_code','unit_price','tax_rate','active'],
+    table: 'presets', readFilter: { type: 'case', category: 'fee' }, writeDefaults: { type: 'case', category: 'fee' },
+    summary: 'Standalone fee / price-list rows (e.g. teleconsult, consumable surcharge).',
+    toSheet: (p) => ({ code: p.code || '', name: p.name || '', linked_code: p.mappings?.linked_code || '', unit_price: p.unit_price ?? p.fee_usd ?? '', tax_rate: p.tax_rate ?? '', active: p.active !== false }),
+    toPayload: (r) => presetPayloadBase(r, { type: 'case', category: 'fee' }),
+    validate: (r, known) => r.linked_code && !known.has(String(r.linked_code).trim()) ? `linked_code "${r.linked_code}" not found` : null,
+  },
+  tax: {
+    kind: 'tax', sheet: 'Taxes', keyCol: 'code',
+    cols: ['code','name','tax_rate','active'],
+    table: 'presets', readFilter: { type: 'case', category: 'tax' }, writeDefaults: { type: 'case', category: 'tax' },
+    summary: 'Tax presets applied to invoice lines (GST, VAT, etc.).',
+    toSheet: (p) => ({ code: p.code || '', name: p.name || '', tax_rate: p.tax_rate ?? '', active: p.active !== false }),
+    toPayload: (r) => presetPayloadBase(r, { type: 'case', category: 'tax' }),
+  },
+  discount: {
+    kind: 'discount', sheet: 'Discounts', keyCol: 'code',
+    cols: ['code','name','discount_type','discount_value','active'],
+    table: 'presets', readFilter: { type: 'case', category: 'discount' }, writeDefaults: { type: 'case', category: 'discount' },
+    summary: 'Discount presets selectable on invoices.',
+    toSheet: (p) => ({ code: p.code || '', name: p.name || '', discount_type: p.discount_type || '', discount_value: p.discount_value ?? '', active: p.active !== false }),
+    toPayload: (r) => ({ ...presetPayloadBase(r, { type: 'case', category: 'discount' }), discount_type: r.discount_type ? String(r.discount_type).trim() : null, discount_value: toNum(r.discount_value) }),
+  },
+  request_type: {
+    kind: 'request_type', sheet: 'Request_Types', keyCol: 'name',
+    cols: ['name','code','category','unit_price','active'],
+    table: 'presets', readFilter: { category: 'request_type' }, writeDefaults: { type: 'case', category: 'request_type' },
+    summary: 'Case-request templates. Drives the New Case form and default routing.',
+    toSheet: (p) => ({ name: p.name || '', code: p.code || '', category: p.category || 'request_type', unit_price: p.unit_price ?? p.fee_usd ?? '', active: p.active !== false }),
+    toPayload: (r) => presetPayloadBase(r, { type: 'case', category: 'request_type' }),
+  },
+  work_order: {
+    kind: 'work_order', sheet: 'Work_Order_Presets', keyCol: 'name',
+    cols: ['name','code','description','active'],
+    table: 'presets', readFilter: { type: 'case', category: 'work_order' }, writeDefaults: { type: 'case', category: 'work_order' },
+    summary: 'Work-order templates linkable from request types (lab side).',
+    toSheet: (p) => ({ name: p.name || '', code: p.code || '', description: p.description || '', active: p.active !== false }),
+    toPayload: (r) => presetPayloadBase(r, { type: 'case', category: 'work_order' }),
+  },
+  plan_preset: {
+    kind: 'plan_preset', sheet: 'Plan_Presets', keyCol: 'name',
+    cols: ['name','code','description','active'],
+    table: 'presets', readFilter: { type: 'case', category: 'plan_preset' }, writeDefaults: { type: 'case', category: 'plan_preset' },
+    summary: 'Treatment-plan templates used by clinicians to start a new plan.',
+    toSheet: (p) => ({ name: p.name || '', code: p.code || '', description: p.description || '', active: p.active !== false }),
+    toPayload: (r) => presetPayloadBase(r, { type: 'case', category: 'plan_preset' }),
+  },
+  expense_item: {
+    kind: 'expense_item', sheet: 'Expense_Items', keyCol: 'name',
+    cols: ['name','code','category','active'],
+    table: 'presets', readFilter: { type: 'case', category: 'expense_item' }, writeDefaults: { type: 'case', category: 'expense_item' },
+    summary: 'Categories for expense entries (rent, salaries, supplies, etc.).',
+    toSheet: (p) => ({ name: p.name || '', code: p.code || '', category: p.category || '', active: p.active !== false }),
+    toPayload: (r) => presetPayloadBase(r, { type: 'case', category: 'expense_item' }),
+  },
+  tag: {
+    kind: 'tag', sheet: 'Tags', keyCol: 'name',
+    cols: ['name','scope','active'],
+    table: 'presets', readFilter: { type: 'case', category: 'tag' }, writeDefaults: { type: 'case', category: 'tag' },
+    summary: 'Workspace tag presets for cases / patients / jobs / plans.',
+    notes: 'scope must be case, patient, job or plan. Stored in the preset description column.',
+    toSheet: (p) => ({ name: p.name || '', scope: p.description || 'case', active: p.active !== false }),
+    toPayload: (r) => ({ ...presetPayloadBase(r, { type: 'case', category: 'tag' }), description: r.scope ? String(r.scope).trim() : 'case' }),
+    validate: (r) => r.scope && !['case','patient','job','plan'].includes(String(r.scope).trim()) ? 'tag scope must be case / patient / job / plan' : null,
+  },
+  item: {
+    kind: 'item', sheet: 'Inventory_Items', keyCol: 'name',
+    cols: ['name','category','unit','cost_per_unit','current_stock','min_stock','supplier','notes','active'],
+    table: 'inventory_items', readFilter: {}, writeDefaults: {},
+    summary: 'Stock-keeping items used by inventory, lots and expense lines.',
+    notes: 'Inventory items are keyed by `name` (no code column on this table).',
+    toSheet: (p) => ({ name: p.name || '', category: p.category || '', unit: p.unit || '', cost_per_unit: p.cost_per_unit ?? '', current_stock: p.current_stock ?? 0, min_stock: p.min_stock ?? 0, supplier: p.supplier || '', notes: p.notes || '', active: p.is_deleted !== true }),
+    toPayload: (r) => ({
+      name: txt(r.name).trim(),
+      category: r.category ? String(r.category) : null,
+      unit: r.unit ? String(r.unit) : null,
+      cost_per_unit: toNum(r.cost_per_unit),
+      current_stock: toNum(r.current_stock) ?? 0,
+      min_stock: toNum(r.min_stock) ?? 0,
+      supplier: r.supplier ? String(r.supplier) : null,
+      notes: r.notes ? String(r.notes) : null,
+      is_deleted: !toBool(r.active),
+    }),
+  },
+  consent: {
+    kind: 'consent', sheet: 'Consent_Templates', keyCol: 'name',
+    cols: ['name','category','body_html','active'],
+    table: 'consent_templates', readFilter: {}, writeDefaults: {},
+    summary: 'Printable consent forms. body_html is the full HTML body; placeholders are resolved at print time.',
+    notes: 'Available tokens: {{patient_name}}, {{patient_age}}, {{patient_gender}}, {{patient_dob}}, {{patient_phone}}, {{doctor_name}}, {{clinic_name}}, {{clinic_address}}, {{clinic_phone}}, {{procedure_list}}, {{tooth_numbers}}, {{plan_name}}, {{total_estimate}}, {{print_date}}, {{print_time}}, {{printed_by}}, {{today}}.',
+    toSheet: (t) => ({ name: t.name || '', category: t.category || 'general', body_html: t.body_html || '', active: t.is_active !== false }),
+    toPayload: (r) => ({ name: txt(r.name).trim(), category: r.category ? String(r.category) : 'general', body_html: r.body_html ? String(r.body_html) : '', is_active: toBool(r.active) }),
+  },
+};
+
+export const CATALOG_KINDS = Object.keys(CATALOG_REGISTRY) as CatalogKind[];
+
+/** Public sheet-name map (preserved for backwards compatibility). */
+export const SHEET_NAMES = Object.fromEntries(
+  CATALOG_KINDS.map((k) => [k, CATALOG_REGISTRY[k].sheet])
+) as Record<CatalogKind, string> & { readme: string };
+(SHEET_NAMES as any).readme = '_README';
 
 export interface ConflictDecision { action: 'replace' | 'keep' | 'skip' }
 
 export interface ImportPreviewRow {
-  type: CatalogRow['type'];
+  kind: CatalogKind;
+  /** key value (code or name) — used as the row identity. */
   code: string;
   status: 'new' | 'update' | 'unchanged' | 'conflict' | 'invalid';
   incoming: CatalogRow;
@@ -51,77 +250,64 @@ export interface ImportPreviewRow {
   reason?: string;
 }
 
+/** Read live rows for a single catalog kind from its source table. */
+async function readKind(def: CatalogKindDef): Promise<any[]> {
+  const sb: any = supabase;
+  let q: any = sb.from(def.table).select('*').limit(10000);
+  // presets has soft-delete; inventory_items has is_deleted; consent_templates has neither.
+  if (def.table === 'presets' || def.table === 'inventory_items') q = q.eq('is_deleted', false);
+  for (const [col, val] of Object.entries(def.readFilter)) {
+    q = Array.isArray(val) ? q.in(col, val) : q.eq(col, val);
+  }
+  const { data, error } = await q;
+  if (error) throw error;
+  return data || [];
+}
+
 /** Build the workbook from live data and trigger a download. */
 export async function exportCatalog(filename = 'clinical-catalog.xlsx'): Promise<void> {
   const X = XLSX;
+  const wb = X.utils.book_new();
 
-  const [presetsRes, templatesRes] = await Promise.all([
-    supabase.from('presets').select('*')
-      .in('type', ['icd10', 'procedure', 'service', 'fee', 'item', 'expense_item', 'request_type', 'tag'])
-      .eq('is_deleted', false).limit(10000),
-    supabase.from('consent_templates').select('*').limit(2000),
-  ]);
+  // Read every kind in parallel.
+  const reads = await Promise.all(CATALOG_KINDS.map(async (k) => {
+    const def = CATALOG_REGISTRY[k];
+    try { return { def, rows: await readKind(def) }; }
+    catch (e) { console.warn(`[catalog] read ${k} failed`, e); return { def, rows: [] }; }
+  }));
 
-  const presets = presetsRes.data || [];
-  const templates = templatesRes.data || [];
-  const byType = (t: string) => presets.filter((p: any) => p.type === t);
+  for (const { def, rows } of reads) {
+    const sheetRows: any[][] = [def.cols];
+    rows.forEach((r) => {
+      const dict = def.toSheet(r);
+      sheetRows.push(def.cols.map((c) => dict[c] ?? ''));
+    });
+    X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(sheetRows), def.sheet);
+  }
 
-  const icd10Rows = [
-    ['code', 'name', 'specialty_group', 'description', 'active'],
-    ...byType('icd10').map((p: any) => [p.code || '', p.name || '', p.specialty_group || '', p.description || '', p.active !== false]),
-  ];
-  const cdtRows = [
-    ['code', 'name', 'specialty_group', 'description', 'unit_price', 'tax_rate', 'linked_code', 'active'],
-    ...byType('procedure').map((p: any) => [p.code || '', p.name || '', p.specialty_group || '', p.description || '', p.unit_price ?? p.fee_usd ?? '', p.tax_rate ?? '', p.mappings?.linked_code || '', p.active !== false]),
-  ];
-  const svcRows = [
-    ['code', 'name', 'category', 'unit', 'unit_price', 'tax_rate', 'linked_code', 'active'],
-    ...byType('service').map((p: any) => [p.code || '', p.name || '', p.category || '', p.unit || '', p.unit_price ?? '', p.tax_rate ?? '', p.mappings?.linked_code || '', p.active !== false]),
-  ];
-  const feeRows = [
-    ['code', 'name', 'linked_code', 'unit_price', 'tax_rate', 'active'],
-    ...byType('fee').map((p: any) => [p.code || '', p.name || '', p.mappings?.linked_code || '', p.unit_price ?? '', p.tax_rate ?? '', p.active !== false]),
-  ];
-  const itemRows = [
-    ['code', 'name', 'category', 'unit', 'unit_price', 'active'],
-    ...byType('item').map((p: any) => [p.code || '', p.name || '', p.category || '', p.unit || '', p.unit_price ?? '', p.active !== false]),
-  ];
-  const expenseRows = [
-    ['code', 'name', 'category', 'active'],
-    ...byType('expense_item').map((p: any) => [p.code || '', p.name || '', p.category || '', p.active !== false]),
-  ];
-  const reqRows = [
-    ['code', 'name', 'category', 'active'],
-    ...byType('request_type').map((p: any) => [p.code || '', p.name || '', p.category || '', p.active !== false]),
-  ];
-  const tagRows = [
-    ['code', 'name', 'scope', 'active'],
-    ...byType('tag').map((p: any) => [p.code || p.name || '', p.name || '', p.category || '', p.active !== false]),
-  ];
-
-  const consentRows = [
-    ['code', 'name', 'category', 'body_html', 'active'],
-    ...templates.map((t: any) => [t.id, t.name || '', t.category || '', t.body_html || '', t.is_active !== false]),
-  ];
-
-  const readme = [
-    ['Clinical Catalog Template'],
+  // README
+  const readme: any[][] = [
+    ['Workspace Catalog Template'],
     ['Edit the sheets below and upload to Admin → Catalogs → Upload XLSX.'],
-    ['One workbook covers every bulkable catalog. Sheets you do not edit are ignored.'],
+    ['One workbook covers every bulk-managed catalog. Sheets you do not edit are ignored.'],
     [''],
-    ['Key column = `code` (unique per sheet). Tags also key on `name`.'],
-    ['Booleans accept TRUE / FALSE / 1 / 0. Empty cells = unchanged.'],
+    ['Conventions'],
+    ['  • The FIRST column of each sheet is the key. Existing rows match on it.'],
+    ['  • Booleans accept TRUE / FALSE / 1 / 0. Blank `active` = TRUE.'],
+    ['  • Blank cells leave the existing column value untouched.'],
+    ['  • Duplicate keys within an upload: last row wins (warning surfaced).'],
+    ['  • Conflicts vs the DB: Keep / Replace / Skip dialog on upload.'],
     [''],
-    ['Valid specialty_group values:'],
-    ...SPECIALTY_CODES.map((c) => [c]),
+    ['Sheets in this workbook'],
+    ...CATALOG_KINDS.map((k) => [`  • ${CATALOG_REGISTRY[k].sheet}  —  key: ${CATALOG_REGISTRY[k].keyCol}  —  ${CATALOG_REGISTRY[k].summary}`]),
     [''],
-    ['linked_code on Procedures/Services/Fees must reference an existing code (in the upload or DB).'],
-    ['Conflict on upload: existing rows with the same code surface a Keep / Replace / Skip dialog.'],
-    ['Duplicates within a sheet: last row wins, a warning is shown in the preview.'],
+    ['Valid specialty_group values'],
+    ...SPECIALTY_CODES.map((c) => [`  ${c}`]),
     [''],
-    ['── Consent_Templates · body_html placeholders ──'],
-    ['Use these tokens anywhere inside body_html. They are resolved at print time'],
-    ['from the project / clinic / provider / treatment context:'],
+    ['linked_code on Procedures / Services / Fees must reference a code present in the upload or DB.'],
+    ['tag.scope must be case / patient / job / plan.'],
+    [''],
+    ['Consent_Templates · body_html placeholders'],
     ['{{patient_name}}        — Project / patient full name'],
     ['{{patient_age}}         — Age in years at print time'],
     ['{{patient_gender}}      — M / F / Other'],
@@ -140,18 +326,7 @@ export async function exportCatalog(filename = 'clinical-catalog.xlsx'): Promise
     ['{{printed_by}}          — Name of staff member who printed'],
     ['{{today}}               — Same as {{print_date}}'],
   ];
-
-  const wb = X.utils.book_new();
-  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(icd10Rows), SHEET_NAMES.icd10);
-  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(cdtRows), SHEET_NAMES.procedure);
-  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(svcRows), SHEET_NAMES.service);
-  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(feeRows), SHEET_NAMES.fee);
-  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(itemRows), SHEET_NAMES.item);
-  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(expenseRows), SHEET_NAMES.expense_item);
-  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(reqRows), SHEET_NAMES.request_type);
-  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(tagRows), SHEET_NAMES.tag);
-  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(consentRows), SHEET_NAMES.consent);
-  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(readme), SHEET_NAMES.readme);
+  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(readme), '_README');
 
   const out = X.write(wb, { type: 'array', bookType: 'xlsx' });
   const blob = new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -162,99 +337,45 @@ export async function exportCatalog(filename = 'clinical-catalog.xlsx'): Promise
 }
 
 export async function exportBlankTemplate(): Promise<void> {
-  return exportCatalog('clinical-catalog-template.xlsx');
+  // Same workbook, no rows — write headers only.
+  const X = XLSX;
+  const wb = X.utils.book_new();
+  for (const k of CATALOG_KINDS) {
+    const def = CATALOG_REGISTRY[k];
+    X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([def.cols]), def.sheet);
+  }
+  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([['Workspace Catalog Template — blank']]), '_README');
+  const out = X.write(wb, { type: 'array', bookType: 'xlsx' });
+  const blob = new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'workspace-catalog-template.xlsx'; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 0);
 }
 
-const toBool = (v: any): boolean => {
-  if (typeof v === 'boolean') return v;
-  if (typeof v === 'number') return v !== 0;
-  if (typeof v === 'string') return /^(true|1|yes|y)$/i.test(v.trim());
-  return true;
-};
-
-const toNum = (v: any): number | null => {
-  if (v == null || v === '') return null;
-  const n = Number(v); return Number.isFinite(n) ? n : null;
-};
-
-/** Parse an uploaded workbook into normalised rows. */
+/** Parse an uploaded workbook into normalised rows (registry-driven). */
 export async function parseCatalogWorkbook(buf: ArrayBuffer): Promise<CatalogRow[]> {
   const X = XLSX;
   const wb = X.read(buf, { type: 'array' });
   const rows: CatalogRow[] = [];
 
-  const grab = (sheetName: string, type: CatalogRow['type'], map: (r: any) => CatalogRow | null) => {
-    const ws = wb.Sheets[sheetName];
-    if (!ws) return;
+  for (const k of CATALOG_KINDS) {
+    const def = CATALOG_REGISTRY[k];
+    const ws = wb.Sheets[def.sheet];
+    if (!ws) continue;
     const json = X.utils.sheet_to_json<any>(ws, { defval: '' });
-    json.forEach((r) => { const out = map(r); if (out && out.code) rows.push(out); });
-  };
+    for (const r of json) {
+      const key = String(r[def.keyCol] ?? '').trim();
+      if (!key) continue;
+      rows.push({ kind: k, key, data: r });
+    }
+  }
 
-  grab(SHEET_NAMES.icd10, 'icd10', (r) => ({
-    type: 'icd10', code: String(r.code || '').trim(), name: String(r.name || '').trim(),
-    specialty_group: r.specialty_group ? String(r.specialty_group).trim() : null,
-    description: r.description ? String(r.description) : null,
-    active: toBool(r.active),
-  }));
-  grab(SHEET_NAMES.procedure, 'procedure', (r) => ({
-    type: 'procedure', code: String(r.code || '').trim(), name: String(r.name || '').trim(),
-    specialty_group: r.specialty_group ? String(r.specialty_group).trim() : null,
-    description: r.description ? String(r.description) : null,
-    unit_price: toNum(r.unit_price),
-    tax_rate: toNum(r.tax_rate),
-    linked_code: r.linked_code ? String(r.linked_code).trim() : null,
-    active: toBool(r.active),
-  }));
-  grab(SHEET_NAMES.service, 'service', (r) => ({
-    type: 'service', code: String(r.code || '').trim(), name: String(r.name || '').trim(),
-    category: r.category ? String(r.category) : null,
-    unit: r.unit ? String(r.unit) : null,
-    unit_price: toNum(r.unit_price),
-    tax_rate: toNum(r.tax_rate),
-    linked_code: r.linked_code ? String(r.linked_code).trim() : null,
-    active: toBool(r.active),
-  }));
-  grab(SHEET_NAMES.fee, 'fee', (r) => ({
-    type: 'fee', code: String(r.code || '').trim(), name: String(r.name || '').trim(),
-    linked_code: r.linked_code ? String(r.linked_code).trim() : null,
-    unit_price: toNum(r.unit_price),
-    tax_rate: toNum(r.tax_rate),
-    active: toBool(r.active),
-  }));
-  grab(SHEET_NAMES.item, 'item', (r) => ({
-    type: 'item', code: String(r.code || '').trim(), name: String(r.name || '').trim(),
-    category: r.category ? String(r.category) : null,
-    unit: r.unit ? String(r.unit) : null,
-    unit_price: toNum(r.unit_price),
-    active: toBool(r.active),
-  }));
-  grab(SHEET_NAMES.expense_item, 'expense_item', (r) => ({
-    type: 'expense_item', code: String(r.code || '').trim(), name: String(r.name || '').trim(),
-    category: r.category ? String(r.category) : null,
-    active: toBool(r.active),
-  }));
-  grab(SHEET_NAMES.request_type, 'request_type', (r) => ({
-    type: 'request_type', code: String(r.code || '').trim(), name: String(r.name || '').trim(),
-    category: r.category ? String(r.category) : null,
-    active: toBool(r.active),
-  }));
-  grab(SHEET_NAMES.tag, 'tag', (r) => ({
-    type: 'tag', code: String(r.code || r.name || '').trim(), name: String(r.name || '').trim(),
-    scope: r.scope ? String(r.scope).trim() : null,
-    active: toBool(r.active),
-  }));
-  grab(SHEET_NAMES.consent, 'consent', (r) => ({
-    type: 'consent', code: String(r.code || r.name || '').trim(), name: String(r.name || '').trim(),
-    category: r.category ? String(r.category) : 'general',
-    body_html: r.body_html ? String(r.body_html) : '',
-    active: toBool(r.active),
-  }));
-
-  // Last-wins dedupe within the upload
+  // Last-wins dedupe within the upload (per kind+key).
   const seen = new Map<string, number>();
   const out: CatalogRow[] = [];
   for (const r of rows) {
-    const k = `${r.type}:${r.code}`;
+    const k = `${r.kind}:${r.key}`;
     if (seen.has(k)) out[seen.get(k)!] = r;
     else { seen.set(k, out.length); out.push(r); }
   }
@@ -265,67 +386,85 @@ export async function parseCatalogWorkbook(buf: ArrayBuffer): Promise<CatalogRow
 export async function buildImportPreview(rows: CatalogRow[]): Promise<ImportPreviewRow[]> {
   const preview: ImportPreviewRow[] = [];
 
-  const presetCodes = rows.filter((r) => r.type !== 'consent').map((r) => r.code);
-  const consentNames = rows.filter((r) => r.type === 'consent').map((r) => r.name);
+  // Group keys per kind so we can fetch existing rows in batches.
+  const keysByKind = new Map<CatalogKind, Set<string>>();
+  rows.forEach((r) => {
+    if (!keysByKind.has(r.kind)) keysByKind.set(r.kind, new Set());
+    keysByKind.get(r.kind)!.add(r.key);
+  });
 
-  const [presetsRes, consentsRes] = await Promise.all([
-    presetCodes.length
-      ? supabase.from('presets').select('id, code, type, name, specialty_group, unit_price, tax_rate, description, active, is_deleted').in('code', presetCodes).eq('is_deleted', false)
-      : Promise.resolve({ data: [] as any[] }),
-    consentNames.length
-      ? supabase.from('consent_templates').select('id, name, category, body_html, is_active').in('name', consentNames)
-      : Promise.resolve({ data: [] as any[] }),
-  ]);
+  // Fetch existing per kind. Always match by `keyCol`. Read filter narrows
+  // to the right partition (e.g. fee vs work_order presets).
+  const existingByKind = new Map<CatalogKind, Map<string, any>>();
+  await Promise.all(Array.from(keysByKind.entries()).map(async ([kind, keys]) => {
+    if (!keys.size) return;
+    const def = CATALOG_REGISTRY[kind];
+    const sb: any = supabase;
+    let q: any = sb.from(def.table).select('*').in(def.keyCol, Array.from(keys)).limit(10000);
+    if (def.table === 'presets' || def.table === 'inventory_items') q = q.eq('is_deleted', false);
+    for (const [col, val] of Object.entries(def.readFilter)) {
+      q = Array.isArray(val) ? q.in(col, val) : q.eq(col, val);
+    }
+    const { data, error } = await q;
+    if (error) { console.warn(`[catalog] preview fetch ${kind} failed`, error); return; }
+    const map = new Map<string, any>();
+    (data || []).forEach((row: any) => map.set(String(row[def.keyCol]), row));
+    existingByKind.set(kind, map);
+  }));
 
-  const presetMap = new Map<string, any>();
-  (presetsRes.data || []).forEach((p: any) => presetMap.set(`${p.type}:${p.code}`, p));
-  const consentMap = new Map<string, any>();
-  (consentsRes.data || []).forEach((c: any) => consentMap.set(c.name, c));
-
-  // Build code universe for interlink validation (DB + upload)
+  // Build known-code universe (for linked_code validation): all incoming codes
+  // plus all existing codes across procedure/service/fee partitions.
   const knownCodes = new Set<string>();
-  (presetsRes.data || []).forEach((p: any) => knownCodes.add(p.code));
-  rows.forEach((r) => knownCodes.add(r.code));
+  rows.forEach((r) => { if (r.data.code) knownCodes.add(String(r.data.code).trim()); });
+  const linkKinds: CatalogKind[] = ['procedure', 'service', 'fee'];
+  await Promise.all(linkKinds.map(async (k) => {
+    const def = CATALOG_REGISTRY[k];
+    const sb: any = supabase;
+    let q: any = sb.from(def.table).select('code').eq('is_deleted', false).limit(10000);
+    for (const [col, val] of Object.entries(def.readFilter)) {
+      q = Array.isArray(val) ? q.in(col, val) : q.eq(col, val);
+    }
+    const { data } = await q;
+    (data || []).forEach((p: any) => { if (p.code) knownCodes.add(p.code); });
+  }));
 
   for (const r of rows) {
-    if (!r.code) { preview.push({ type: r.type, code: '', status: 'invalid', incoming: r, reason: 'missing code' }); continue; }
-    if ((r.type === 'icd10' || r.type === 'procedure') && r.specialty_group && !(SPECIALTY_CODES as readonly string[]).includes(r.specialty_group)) {
-      preview.push({ type: r.type, code: r.code, status: 'invalid', incoming: r, reason: `unknown specialty_group "${r.specialty_group}"` }); continue;
+    const def = CATALOG_REGISTRY[r.kind];
+    if (!r.key) { preview.push({ kind: r.kind, code: '', status: 'invalid', incoming: r, reason: `missing ${def.keyCol}` }); continue; }
+
+    if (def.validate) {
+      const reason = def.validate(r.data, knownCodes);
+      if (reason) { preview.push({ kind: r.kind, code: r.key, status: 'invalid', incoming: r, reason }); continue; }
     }
-    if ((r.type === 'procedure' || r.type === 'service' || r.type === 'fee') && r.linked_code && !knownCodes.has(r.linked_code)) {
-      preview.push({ type: r.type, code: r.code, status: 'invalid', incoming: r, reason: `linked_code "${r.linked_code}" not found` }); continue;
-    }
-    if (r.type === 'tag' && r.scope && !['case','patient','job','plan'].includes(r.scope)) {
-      preview.push({ type: r.type, code: r.code, status: 'invalid', incoming: r, reason: `tag scope must be case/patient/job/plan` }); continue;
-    }
-    if (r.type === 'consent') {
-      const exists = consentMap.get(r.name);
-      if (!exists) preview.push({ type: r.type, code: r.code, status: 'new', incoming: r });
-      else preview.push({ type: r.type, code: r.code, status: 'conflict', incoming: r, existingId: exists.id, reason: 'template with same name exists' });
-      continue;
-    }
-    const exists = presetMap.get(`${r.type}:${r.code}`);
-    if (!exists) { preview.push({ type: r.type, code: r.code, status: 'new', incoming: r }); continue; }
-    const same = exists.name === r.name
-      && (exists.specialty_group || null) === (r.specialty_group || null)
-      && (exists.unit_price ?? null) == (r.unit_price ?? null)
-      && (exists.tax_rate ?? null) == (r.tax_rate ?? null)
-      && (exists.description || null) === (r.description || null)
-      && Boolean(exists.active) === Boolean(r.active);
+
+    const existing = existingByKind.get(r.kind)?.get(r.key);
+    if (!existing) { preview.push({ kind: r.kind, code: r.key, status: 'new', incoming: r }); continue; }
+
+    // Compare payloads to detect unchanged rows.
+    const next = def.toPayload(r.data);
+    const same = Object.keys(next).every((k) => {
+      const a = (next as any)[k];
+      const b = (existing as any)[k];
+      if (a == null && b == null) return true;
+      if (typeof a === 'object' || typeof b === 'object') return JSON.stringify(a) === JSON.stringify(b);
+      return String(a ?? '') === String(b ?? '');
+    });
     preview.push({
-      type: r.type,
-      code: r.code,
+      kind: r.kind, code: r.key,
       status: same ? 'unchanged' : 'conflict',
       incoming: r,
-      existingId: exists.id,
+      existingId: existing.id,
     });
   }
 
   return preview;
 }
 
-/** Apply decisions: insert new + upsert chosen conflicts. */
-export async function applyImport(preview: ImportPreviewRow[], decisions: Record<string, ConflictDecision['action']>): Promise<{ inserted: number; updated: number; skipped: number; errors: string[] }> {
+/** Apply decisions: insert new + upsert chosen conflicts. Row-level commits. */
+export async function applyImport(
+  preview: ImportPreviewRow[],
+  decisions: Record<string, ConflictDecision['action']>,
+): Promise<{ inserted: number; updated: number; skipped: number; errors: string[] }> {
   const result = { inserted: 0, updated: 0, skipped: 0, errors: [] as string[] };
 
   // Resolve current user once for audit attribution.
@@ -337,63 +476,38 @@ export async function applyImport(preview: ImportPreviewRow[], decisions: Record
   } catch { /* non-fatal */ }
 
   for (const row of preview) {
-    const key = `${row.type}:${row.code}`;
+    const decisionKey = `${row.kind}:${row.code}`;
     const decision: ConflictDecision['action'] = row.status === 'new' ? 'replace'
-      : row.status === 'conflict' ? (decisions[key] || 'keep')
+      : row.status === 'conflict' ? (decisions[decisionKey] || 'keep')
       : 'keep';
 
     if (decision === 'keep' || row.status === 'unchanged' || row.status === 'invalid') {
       result.skipped++; continue;
     }
 
-    if (row.type === 'consent') {
-      const payload = { name: row.incoming.name, category: row.incoming.category || 'general', body_html: row.incoming.body_html || '', is_active: row.incoming.active !== false };
-      const { error } = row.existingId
-        ? await supabase.from('consent_templates').update(payload).eq('id', row.existingId)
-        : await supabase.from('consent_templates').insert(payload);
-      if (error) { result.errors.push(`${row.code}: ${error.message}`); continue; }
-      if (row.existingId) result.updated++; else result.inserted++;
-      void supabase.from('audit_logs').insert({
-        action: row.existingId ? 'catalog.consent.update' : 'catalog.consent.insert',
-        target_type: 'consent_template',
-        target_id: row.existingId || row.code,
-        target_name: row.incoming.name,
-        user_id: actorId,
-        user_name: actorName,
-        details: 'source: bulk_catalog_import',
-        new_value: JSON.stringify(payload).slice(0, 4000),
-      });
-      continue;
+    const def = CATALOG_REGISTRY[row.kind];
+    const payload = def.toPayload(row.incoming.data);
+    // Ensure the key column is always present in the payload.
+    if (payload[def.keyCol] == null || payload[def.keyCol] === '') {
+      (payload as any)[def.keyCol] = row.code;
     }
 
-    const presetPayload: any = {
-      type: row.type,
-      code: row.incoming.code,
-      name: row.incoming.name,
-      specialty_group: row.incoming.specialty_group || null,
-      description: row.incoming.description || null,
-      unit_price: row.incoming.unit_price ?? null,
-      tax_rate: row.incoming.tax_rate ?? null,
-      category: row.incoming.category || null,
-      unit: row.incoming.unit || null,
-      active: row.incoming.active !== false,
-    };
-    if (row.incoming.linked_code) presetPayload.mappings = { linked_code: row.incoming.linked_code };
-    if (row.incoming.scope) presetPayload.category = row.incoming.scope; // tags: scope stored in category
+    const sb: any = supabase;
     const { error } = row.existingId
-      ? await supabase.from('presets').update(presetPayload).eq('id', row.existingId)
-      : await supabase.from('presets').insert(presetPayload);
-    if (error) { result.errors.push(`${row.code}: ${error.message}`); continue; }
+      ? await sb.from(def.table).update(payload).eq('id', row.existingId)
+      : await sb.from(def.table).insert(payload);
+    if (error) { result.errors.push(`${row.kind}/${row.code}: ${error.message}`); continue; }
     if (row.existingId) result.updated++; else result.inserted++;
+
     void supabase.from('audit_logs').insert({
-      action: row.existingId ? `catalog.${row.type}.update` : `catalog.${row.type}.insert`,
-      target_type: `preset:${row.type}`,
+      action: row.existingId ? `catalog.${row.kind}.update` : `catalog.${row.kind}.insert`,
+      target_type: `${def.table}:${row.kind}`,
       target_id: row.existingId || row.code,
-      target_name: row.incoming.name,
+      target_name: String(payload.name ?? row.code),
       user_id: actorId,
       user_name: actorName,
       details: 'source: bulk_catalog_import',
-      new_value: JSON.stringify(presetPayload).slice(0, 4000),
+      new_value: JSON.stringify(payload).slice(0, 4000),
     });
   }
 
