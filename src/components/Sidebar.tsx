@@ -278,7 +278,12 @@ export default function Sidebar({ onClose }: SidebarProps) {
           <div className="p-3 space-y-1">
             {/* Avoid flashing a half-populated nav while role / perms bootstrap.
                 Show stable skeleton rows; once role loads, links render in one paint. */}
-            {(roleLoading || permsLoading) && !role ? (
+            {/* Hold the nav skeleton until both role AND permissions have hydrated.
+                Previously only `!role` blocked the render, so on a fast role load
+                but slow permissions load the sidebar painted with `canSee()` /
+                `can()` returning false for everything — producing the empty-nav
+                bug super-admins reported on first login. */}
+            {roleLoading || permsLoading || !role ? (
               <div className="space-y-2 px-2 py-1.5" aria-label="Loading navigation">
                 {Array.from({ length: 8 }).map((_, i) => (
                   <div key={i} className="h-7 rounded bg-muted/40 animate-pulse" />
