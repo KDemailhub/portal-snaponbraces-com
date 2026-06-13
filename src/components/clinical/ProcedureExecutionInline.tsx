@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import ProcedurePickerCombobox from './ProcedurePickerCombobox';
 import { Play, CheckCircle, Clock, DollarSign, Receipt, Syringe, Plus, ChevronDown, ChevronUp } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -68,16 +68,19 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
   // Form is collapsed by default; expand to add a one-line procedure that
   // immediately becomes "completed + unbilled" and is ready to forward to billing.
   const [adHocOpen, setAdHocOpen] = useState(false);
-  const [presets, setPresets] = useState<Array<{ id: string; name: string; code: string | null; unit_price: number | null }>>([]);
+  const [presets, setPresets] = useState<Array<{ id: string; name: string; code: string | null; unit_price: number | null; specialty_group?: string | null }>>([]);
   const [adHoc, setAdHoc] = useState<{ presetId: string; name: string; code: string; qty: number; fee: number; teeth: string; note: string }>({
     presetId: '', name: '', code: '', qty: 1, fee: 0, teeth: '', note: '',
   });
   useEffect(() => {
     if (!adHocOpen || presets.length > 0) return;
     supabase.from('presets')
-      .select('id, name, code, unit_price')
+      .select('id, name, code, unit_price, specialty_group')
       .in('type', ['procedure', 'fee', 'item'])
-      .order('name')
+      .eq('active', true)
+      .eq('is_deleted', false)
+      .order('code', { ascending: true })
+      .limit(1000)
       .then(({ data }) => setPresets((data || []) as any));
   }, [adHocOpen, presets.length]);
   const applyPreset = (id: string) => {
@@ -351,16 +354,12 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
                   <div className="space-y-1">
                     <label className="text-[10px] text-muted-foreground">Procedure</label>
                     {presets.length > 0 ? (
-                      <Select value={adHoc.presetId} onValueChange={applyPreset}>
-                        <SelectTrigger className="h-7 text-xs"><SelectValue placeholder="Pick from catalog…" /></SelectTrigger>
-                        <SelectContent className="max-h-64">
-                          {presets.map(p => (
-                            <SelectItem key={p.id} value={p.id} className="text-xs">
-                              {p.name}{p.code ? ` · ${p.code}` : ''}{p.unit_price ? ` · $${p.unit_price}` : ''}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <ProcedurePickerCombobox
+                        options={presets}
+                        value={adHoc.presetId}
+                        onSelect={(p) => applyPreset(p.id)}
+                        triggerClassName="h-7"
+                      />
                     ) : (
                       <Input className="h-7 text-xs text-foreground bg-background" placeholder="Procedure name"
                         value={adHoc.name} onChange={e => setAdHoc(prev => ({ ...prev, name: e.target.value }))} />
