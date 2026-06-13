@@ -118,6 +118,27 @@ export async function exportCatalog(filename = 'clinical-catalog.xlsx'): Promise
     ['linked_code on Procedures/Services/Fees must reference an existing code (in the upload or DB).'],
     ['Conflict on upload: existing rows with the same code surface a Keep / Replace / Skip dialog.'],
     ['Duplicates within a sheet: last row wins, a warning is shown in the preview.'],
+    [''],
+    ['── Consent_Templates · body_html placeholders ──'],
+    ['Use these tokens anywhere inside body_html. They are resolved at print time'],
+    ['from the project / clinic / provider / treatment context:'],
+    ['{{patient_name}}        — Project / patient full name'],
+    ['{{patient_age}}         — Age in years at print time'],
+    ['{{patient_gender}}      — M / F / Other'],
+    ['{{patient_dob}}         — Date of birth (DD/MM/YYYY)'],
+    ['{{patient_phone}}       — Primary contact number'],
+    ['{{doctor_name}}         — Treating provider'],
+    ['{{clinic_name}}         — Clinic / lab name from app_settings'],
+    ['{{clinic_address}}      — Clinic postal address'],
+    ['{{clinic_phone}}        — Clinic phone'],
+    ['{{procedure_list}}      — Bullet list of planned procedures'],
+    ['{{tooth_numbers}}       — Comma-separated tooth numbers'],
+    ['{{plan_name}}           — Selected treatment plan option'],
+    ['{{total_estimate}}      — Plan estimate in workspace currency'],
+    ['{{print_date}}          — Date of print (DD/MM/YYYY)'],
+    ['{{print_time}}          — Time of print (HH:mm)'],
+    ['{{printed_by}}          — Name of staff member who printed'],
+    ['{{today}}               — Same as {{print_date}}'],
   ];
 
   const wb = X.utils.book_new();
@@ -307,6 +328,14 @@ export async function buildImportPreview(rows: CatalogRow[]): Promise<ImportPrev
 export async function applyImport(preview: ImportPreviewRow[], decisions: Record<string, ConflictDecision['action']>): Promise<{ inserted: number; updated: number; skipped: number; errors: string[] }> {
   const result = { inserted: 0, updated: 0, skipped: 0, errors: [] as string[] };
 
+  // Resolve current user once for audit attribution.
+  let actorId = 'system';
+  let actorName = 'Bulk Catalog Import';
+  try {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user) { actorId = user.id; actorName = user.email || user.id; }
+  } catch { /* non-fatal */ }
+
   for (const row of preview) {
     const key = `${row.type}:${row.code}`;
     const decision: ConflictDecision['action'] = row.status === 'new' ? 'replace'
@@ -324,6 +353,16 @@ export async function applyImport(preview: ImportPreviewRow[], decisions: Record
         : await supabase.from('consent_templates').insert(payload);
       if (error) { result.errors.push(`${row.code}: ${error.message}`); continue; }
       if (row.existingId) result.updated++; else result.inserted++;
+      void supabase.from('audit_logs').insert({
+        action: row.existingId ? 'catalog.consent.update' : 'catalog.consent.insert',
+        target_type: 'consent_template',
+        target_id: row.existingId || row.code,
+        target_name: row.incoming.name,
+        user_id: actorId,
+        user_name: actorName,
+        details: 'source: bulk_catalog_import',
+        new_value: JSON.stringify(payload).slice(0, 4000),
+      });
       continue;
     }
 
@@ -346,6 +385,16 @@ export async function applyImport(preview: ImportPreviewRow[], decisions: Record
       : await supabase.from('presets').insert(presetPayload);
     if (error) { result.errors.push(`${row.code}: ${error.message}`); continue; }
     if (row.existingId) result.updated++; else result.inserted++;
+    void supabase.from('audit_logs').insert({
+      action: row.existingId ? `catalog.${row.type}.update` : `catalog.${row.type}.insert`,
+      target_type: `preset:${row.type}`,
+      target_id: row.existingId || row.code,
+      target_name: row.incoming.name,
+      user_id: actorId,
+      user_name: actorName,
+      details: 'source: bulk_catalog_import',
+      new_value: JSON.stringify(presetPayload).slice(0, 4000),
+    });
   }
 
   return result;

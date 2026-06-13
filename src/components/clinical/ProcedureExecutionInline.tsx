@@ -173,6 +173,30 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
 
   useEffect(() => { loadProcedures(); }, [loadProcedures]);
 
+  // Realtime: any change to this patient's procedure_records (made elsewhere —
+  // plan finalize, voice intent, another user, DB trigger) refreshes the list
+  // immediately, so users don't have to reload the page to see the new state.
+  useEffect(() => {
+    if (!patientId) return;
+    const nonce = typeof crypto !== 'undefined' && 'randomUUID' in crypto
+      ? crypto.randomUUID()
+      : `${Date.now()}_${Math.random().toString(36).slice(2)}`;
+    const channel = supabase
+      .channel(`procrec_${patientId}_${nonce}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'procedure_records', filter: `patient_id=eq.${patientId}` },
+        () => loadProcedures(),
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'treatment_plan_options', filter: `patient_id=eq.${patientId}` },
+        () => loadProcedures(),
+      )
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [patientId, loadProcedures]);
+
   const startProcedure = async (id: string) => {
     if (!user) return;
     const providerId = effectiveUserId || user.id;

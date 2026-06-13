@@ -9,7 +9,8 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Plus, Edit, Trash2, FileText, Search, Printer, ShieldCheck, Maximize2 } from 'lucide-react';
+import { Plus, Edit, Trash2, FileText, Search, Printer, ShieldCheck, Maximize2, FileSpreadsheet } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useRole } from '@/hooks/useRole';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -193,7 +194,14 @@ export default function ConsentForms() {
         title="Consent Form Templates"
         description="Manage printable consent forms with auto-fill placeholders"
         actions={canManageTemplates && (
-          <Button size="sm" onClick={openNew} className="gap-1"><Plus className="w-3 h-3" /> New Template</Button>
+          <div className="flex gap-2">
+            {isAdmin && (
+              <Button asChild size="sm" variant="outline" className="gap-1">
+                <Link to="/admin/catalog?tab=consent"><FileSpreadsheet className="w-3 h-3" /> Bulk edit (Excel)</Link>
+              </Button>
+            )}
+            <Button size="sm" onClick={openNew} className="gap-1"><Plus className="w-3 h-3" /> New Template</Button>
+          </div>
         )}
       />
 
