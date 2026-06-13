@@ -16,7 +16,8 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { toast } from 'sonner';
-import { Plus, Trash2, GripVertical, ChevronDown, HelpCircle, Mail, Eye, Send, Save, Search } from 'lucide-react';
+import { Plus, Trash2, GripVertical, ChevronDown, HelpCircle, Mail, Eye, Send, Save, Search, FileSpreadsheet } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import ToothChartSelector, { ToothSelection } from '@/components/ToothChartSelector';
 import ItemSpecEditor from '@/components/preset/ItemSpecEditor';
 import { useQueryClient } from '@tanstack/react-query';
@@ -734,6 +735,13 @@ export default function PresetForms() {
     <div className="min-h-screen bg-background">
       <Header title="Preset Forms" />
       <main className="container mx-auto px-4 py-6 max-w-5xl">
+        <div className="flex justify-end mb-3">
+          <Button asChild size="sm" variant="outline" className="gap-1">
+            <Link to={`/admin/catalog?tab=${TAB_TO_CATALOG[activeTab] || 'overview'}`}>
+              <FileSpreadsheet className="w-3 h-3" /> Bulk edit (Excel)
+            </Link>
+          </Button>
+        </div>
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="flex flex-wrap h-auto gap-1 mb-6">
             <TabsTrigger value="request_type" className="text-xs">Services</TabsTrigger>
