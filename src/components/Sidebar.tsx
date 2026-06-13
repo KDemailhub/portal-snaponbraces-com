@@ -207,26 +207,39 @@ export default function Sidebar({ onClose }: SidebarProps) {
     { to: '/crm', icon: Contact, label: 'CRM Hub', show: !isPatient && gate(isAdmin || isSales || isCustomerAgent || isCoordinator, 'crm') },
   ];
 
-  const adminLinks = [
-    { to: '/agent/ingest', icon: Brain, label: 'Knowledge Engine', show: isAdmin },
-    { to: '/audit-logs', icon: History, label: 'Activity Logs', show: !isPatient && gate(isAdmin || isStaff, 'audit') },
-    { to: '/team', icon: UserCog, label: 'Team', show: isAdmin },
-    { to: '/inbox?view=all', icon: Inbox, label: 'Inbox — All Users', show: isAdmin, badge: inboxAllUnread, badgeTone: 'warning' as const },
-    { to: '/settings', icon: SettingsIcon, label: 'Settings', show: gate(isAdmin, 'settings') },
-    { to: '/archives', icon: Archive, label: 'Archives', show: isAdmin },
-    { to: '/preset-forms', icon: SettingsIcon, label: 'Presets', show: gate(isAdmin, 'presets') },
-    { to: '/notification-settings', icon: Bell, label: 'Notif. Templates', show: isAdmin },
-    { to: '/admin/exports', icon: FolderOpen, label: 'Export Data', show: isAdmin },
-    { to: '/admin/visual-guides', icon: ImageIcon, label: 'Visual Guides', show: isAdmin },
-    { to: '/admin/tools', icon: Wrench, label: 'Tools Library', show: isAdmin },
-    { to: '/admin/roles', icon: ShieldCheck, label: 'Roles & Permissions', show: isAdmin },
-    { to: '/admin/permissions-matrix', icon: ShieldCheck, label: 'Permissions Matrix (read-only)', show: isAdmin },
-    { to: '/admin/knowledge-base', icon: BookOpen, label: 'Knowledge Base', show: canSee(role, 'knowledge-base') && isAdmin },
-    { to: '/admin/critical-transitions', icon: ShieldAlert, label: 'Critical Transitions', show: canSee(role, 'critical-transitions') },
-    { to: '/admin/catalog', icon: Database, label: 'Clinical Catalog', show: isAdmin },
-    { to: '/admin/health', icon: HeartPulse, label: 'System Health', show: isAdmin },
-    { to: '/admin/data-quality', icon: ShieldAlert, label: 'Data Quality', show: isAdmin },
+  // Admin links grouped into sub-sections to reduce clutter. Routes & permissions
+  // unchanged — purely a visual reorganisation.
+  const adminGroups: Array<{ label: string; links: Array<{ to: string; icon: any; label: string; show: boolean; badge?: number; badgeTone?: 'destructive'|'warning'|'info' }> }> = [
+    { label: 'Workspace', links: [
+      { to: '/team', icon: UserCog, label: 'Team', show: isAdmin },
+      { to: '/admin/roles', icon: ShieldCheck, label: 'Roles & Permissions', show: isAdmin },
+      { to: '/admin/permissions-matrix', icon: ShieldCheck, label: 'Permissions Matrix', show: isAdmin },
+      { to: '/settings', icon: SettingsIcon, label: 'Settings', show: gate(isAdmin, 'settings') },
+      { to: '/inbox?view=all', icon: Inbox, label: 'Inbox — All Users', show: isAdmin, badge: inboxAllUnread, badgeTone: 'warning' as const },
+    ] },
+    { label: 'Catalogs & Templates', links: [
+      { to: '/admin/catalog', icon: Database, label: 'Clinical Catalog (Bulk I/O)', show: isAdmin },
+      { to: '/preset-forms', icon: SettingsIcon, label: 'Presets', show: gate(isAdmin, 'presets') },
+      { to: '/notification-settings', icon: Bell, label: 'Notif. Templates', show: isAdmin },
+      { to: '/admin/visual-guides', icon: ImageIcon, label: 'Visual Guides', show: isAdmin },
+    ] },
+    { label: 'Knowledge', links: [
+      { to: '/admin/knowledge-base', icon: BookOpen, label: 'Knowledge Base', show: canSee(role, 'knowledge-base') && isAdmin },
+      { to: '/agent/ingest', icon: Brain, label: 'Knowledge Engine', show: isAdmin },
+    ] },
+    { label: 'Monitoring', links: [
+      { to: '/admin/health', icon: HeartPulse, label: 'System Health', show: isAdmin },
+      { to: '/admin/data-quality', icon: ShieldAlert, label: 'Data Quality', show: isAdmin },
+      { to: '/admin/critical-transitions', icon: ShieldAlert, label: 'Critical Transitions', show: canSee(role, 'critical-transitions') },
+      { to: '/audit-logs', icon: History, label: 'Activity Logs', show: !isPatient && gate(isAdmin || isStaff, 'audit') },
+    ] },
+    { label: 'Data', links: [
+      { to: '/admin/exports', icon: FolderOpen, label: 'Export Data', show: isAdmin },
+      { to: '/archives', icon: Archive, label: 'Archives', show: isAdmin },
+      { to: '/admin/tools', icon: Wrench, label: 'Tools Library', show: isAdmin },
+    ] },
   ];
+  const hasAnyAdmin = adminGroups.some(g => g.links.some(l => l.show));
 
   if (isCollapsed) {
     return (
