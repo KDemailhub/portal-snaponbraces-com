@@ -10,15 +10,17 @@
  *   - Download current catalog as XLSX template.
  *   - Upload XLSX → dry-run preview with conflict resolution (Keep / Replace / Skip).
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, Database, RefreshCw, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { Loader2, Database, RefreshCw, AlertTriangle, CheckCircle2, Download, Upload, FileSpreadsheet } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { SPECIALTIES, specialtyColor } from '@/lib/specialty-colors';
 import { toast } from 'sonner';
+import { exportCatalog, exportBlankTemplate, parseCatalogWorkbook, buildImportPreview, applyImport, type ImportPreviewRow, type ConflictDecision } from '@/lib/catalog-xlsx';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 
 interface SpecCount { specialty_group: string | null; type: string; n: number }
 
@@ -27,6 +29,11 @@ export default function AdminCatalogIO() {
   const [counts, setCounts] = useState<SpecCount[]>([]);
   const [loading, setLoading] = useState(true);
   const [seeding, setSeeding] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [importBusy, setImportBusy] = useState(false);
+  const [preview, setPreview] = useState<ImportPreviewRow[] | null>(null);
+  const [decisions, setDecisions] = useState<Record<string, ConflictDecision['action']>>({});
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const loadCounts = async () => {
     setLoading(true);
@@ -76,6 +83,57 @@ export default function AdminCatalogIO() {
       setSeeding(false);
     }
   };
+
+  const onPickFile = async (file: File) => {
+    setImportBusy(true);
+    try {
+      const buf = await file.arrayBuffer();
+      const rows = await parseCatalogWorkbook(buf);
+      if (!rows.length) { toast.error('No rows found in the workbook'); return; }
+      const pv = await buildImportPreview(rows);
+      setPreview(pv);
+      // Default all conflicts to replace; user can flip individually.
+      const def: Record<string, ConflictDecision['action']> = {};
+      pv.forEach((r) => { if (r.status === 'conflict') def[`${r.type}:${r.code}`] = 'replace'; });
+      setDecisions(def);
+    } catch (e: any) {
+      toast.error(e?.message || 'Could not parse workbook');
+    } finally {
+      setImportBusy(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  const commitImport = async () => {
+    if (!preview) return;
+    setImportBusy(true);
+    try {
+      const res = await applyImport(preview, decisions);
+      toast.success(`Imported: ${res.inserted} new, ${res.updated} updated, ${res.skipped} skipped${res.errors.length ? ` (${res.errors.length} errors)` : ''}`);
+      if (res.errors.length) console.warn('Catalog import errors:', res.errors);
+      setPreview(null);
+      setDecisions({});
+      await loadCounts();
+    } catch (e: any) {
+      toast.error(e?.message || 'Import failed');
+    } finally {
+      setImportBusy(false);
+    }
+  };
+
+  const bulkSet = (action: ConflictDecision['action']) => {
+    if (!preview) return;
+    const next: Record<string, ConflictDecision['action']> = { ...decisions };
+    preview.forEach((r) => { if (r.status === 'conflict') next[`${r.type}:${r.code}`] = action; });
+    setDecisions(next);
+  };
+
+  const previewSummary = useMemo(() => {
+    if (!preview) return null;
+    const s = { new: 0, update: 0, unchanged: 0, conflict: 0, invalid: 0 };
+    preview.forEach((r) => { s[r.status]++; });
+    return s;
+  }, [preview]);
 
   return (
     <div className="p-4 md:p-6 max-w-5xl mx-auto space-y-4">
@@ -139,8 +197,86 @@ export default function AdminCatalogIO() {
 
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-base">Bulk import / export</CardTitle></CardHeader>
-        <CardContent className="space-y-2 text-xs text-muted-foreground">
-          <p>Coming next: download the current catalog as an XLSX template, edit pricing or codes, and upload to apply changes. Duplicate codes will trigger a conflict resolution dialog (Keep existing / Replace / Skip per row).</p>
+        <CardContent className="space-y-3 text-xs">
+          <p className="text-muted-foreground">Single XLSX workbook with four sheets: ICD-10, CDT, Services/Fees, Consent templates. Edit pricing or codes, upload, and resolve any duplicates row-by-row.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" className="gap-1" disabled={exporting}
+              onClick={async () => { setExporting(true); try { await exportCatalog(); toast.success('Exported current catalog'); } catch (e: any) { toast.error(e?.message || 'Export failed'); } finally { setExporting(false); } }}>
+              <Download className="h-3.5 w-3.5" /> Download current
+            </Button>
+            <Button size="sm" variant="outline" className="gap-1" disabled={exporting}
+              onClick={async () => { try { await exportBlankTemplate(); } catch (e: any) { toast.error(e?.message || 'Failed'); } }}>
+              <FileSpreadsheet className="h-3.5 w-3.5" /> Download template
+            </Button>
+            <input ref={fileRef} type="file" accept=".xlsx" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) onPickFile(f); }} />
+            <Button size="sm" className="gap-1" disabled={importBusy} onClick={() => fileRef.current?.click()}>
+              {importBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />} Upload XLSX
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Dialog open={!!preview} onOpenChange={(o) => { if (!o) { setPreview(null); setDecisions({}); } }}>
+        <DialogContent className="max-w-4xl max-h-[85vh] overflow-hidden flex flex-col">
+          <DialogHeader>
+            <DialogTitle>Review import</DialogTitle>
+          </DialogHeader>
+          {previewSummary && (
+            <div className="flex flex-wrap gap-2 text-[11px]">
+              <Badge variant="outline">New: {previewSummary.new}</Badge>
+              <Badge variant="outline">Update: {previewSummary.update}</Badge>
+              <Badge variant="outline">Unchanged: {previewSummary.unchanged}</Badge>
+              <Badge variant="outline" className="border-amber-500 text-amber-700">Conflicts: {previewSummary.conflict}</Badge>
+              {previewSummary.invalid > 0 && <Badge variant="destructive">Invalid: {previewSummary.invalid}</Badge>}
+              <div className="ml-auto flex gap-1">
+                <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => bulkSet('replace')}>Replace all conflicts</Button>
+                <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => bulkSet('keep')}>Keep all existing</Button>
+                <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => bulkSet('skip')}>Skip all</Button>
+              </div>
+            </div>
+          )}
+          <div className="flex-1 min-h-0 overflow-auto border rounded">
+            <table className="w-full text-[11px]">
+              <thead className="bg-muted/40 sticky top-0">
+                <tr><th className="p-1.5 text-left">Type</th><th className="p-1.5 text-left">Code</th><th className="p-1.5 text-left">Name</th><th className="p-1.5 text-left">Status</th><th className="p-1.5 text-left">Action</th></tr>
+              </thead>
+              <tbody>
+                {(preview || []).map((r, i) => {
+                  const key = `${r.type}:${r.code}`;
+                  const action = r.status === 'conflict' ? (decisions[key] || 'replace') : (r.status === 'new' ? 'replace' : 'keep');
+                  return (
+                    <tr key={i} className="border-t">
+                      <td className="p-1.5">{r.type}</td>
+                      <td className="p-1.5 font-mono">{r.code}</td>
+                      <td className="p-1.5 truncate max-w-[260px]">{r.incoming.name}</td>
+                      <td className="p-1.5">
+                        <Badge variant={r.status === 'conflict' ? 'outline' : r.status === 'invalid' ? 'destructive' : 'secondary'} className="text-[9px]">{r.status}</Badge>
+                      </td>
+                      <td className="p-1.5">
+                        {r.status === 'conflict' ? (
+                          <select value={action} onChange={(e) => setDecisions((d) => ({ ...d, [key]: e.target.value as any }))} className="text-[10px] border rounded px-1 py-0.5 bg-background">
+                            <option value="replace">Replace</option>
+                            <option value="keep">Keep existing</option>
+                            <option value="skip">Skip</option>
+                          </select>
+                        ) : (
+                          <span className="text-muted-foreground">{action}</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" size="sm" onClick={() => { setPreview(null); setDecisions({}); }}>Cancel</Button>
+            <Button size="sm" onClick={commitImport} disabled={importBusy} className="gap-1">
+              {importBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />} Apply changes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
         </CardContent>
       </Card>
     </div>
