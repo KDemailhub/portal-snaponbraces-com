@@ -72,15 +72,15 @@ export async function exportCatalog(filename = 'clinical-catalog.xlsx'): Promise
   ];
   const cdtRows = [
     ['code', 'name', 'specialty_group', 'description', 'unit_price', 'tax_rate', 'linked_code', 'active'],
-    ...byType('procedure').map((p: any) => [p.code || '', p.name || '', p.specialty_group || '', p.description || '', p.unit_price ?? p.fee_usd ?? '', p.tax_rate ?? '', p.linked_code || '', p.active !== false]),
+    ...byType('procedure').map((p: any) => [p.code || '', p.name || '', p.specialty_group || '', p.description || '', p.unit_price ?? p.fee_usd ?? '', p.tax_rate ?? '', p.mappings?.linked_code || '', p.active !== false]),
   ];
   const svcRows = [
     ['code', 'name', 'category', 'unit', 'unit_price', 'tax_rate', 'linked_code', 'active'],
-    ...byType('service').map((p: any) => [p.code || '', p.name || '', p.category || '', p.unit || '', p.unit_price ?? '', p.tax_rate ?? '', p.linked_code || '', p.active !== false]),
+    ...byType('service').map((p: any) => [p.code || '', p.name || '', p.category || '', p.unit || '', p.unit_price ?? '', p.tax_rate ?? '', p.mappings?.linked_code || '', p.active !== false]),
   ];
   const feeRows = [
     ['code', 'name', 'linked_code', 'unit_price', 'tax_rate', 'active'],
-    ...byType('fee').map((p: any) => [p.code || '', p.name || '', p.linked_code || '', p.unit_price ?? '', p.tax_rate ?? '', p.active !== false]),
+    ...byType('fee').map((p: any) => [p.code || '', p.name || '', p.mappings?.linked_code || '', p.unit_price ?? '', p.tax_rate ?? '', p.active !== false]),
   ];
   const itemRows = [
     ['code', 'name', 'category', 'unit', 'unit_price', 'active'],
@@ -339,7 +339,7 @@ export async function applyImport(preview: ImportPreviewRow[], decisions: Record
       unit: row.incoming.unit || null,
       active: row.incoming.active !== false,
     };
-    if (row.incoming.linked_code) presetPayload.linked_code = row.incoming.linked_code;
+    if (row.incoming.linked_code) presetPayload.mappings = { linked_code: row.incoming.linked_code };
     if (row.incoming.scope) presetPayload.category = row.incoming.scope; // tags: scope stored in category
     const { error } = row.existingId
       ? await supabase.from('presets').update(presetPayload).eq('id', row.existingId)
