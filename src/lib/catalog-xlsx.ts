@@ -328,6 +328,14 @@ export async function buildImportPreview(rows: CatalogRow[]): Promise<ImportPrev
 export async function applyImport(preview: ImportPreviewRow[], decisions: Record<string, ConflictDecision['action']>): Promise<{ inserted: number; updated: number; skipped: number; errors: string[] }> {
   const result = { inserted: 0, updated: 0, skipped: 0, errors: [] as string[] };
 
+  // Resolve current user once for audit attribution.
+  let actorId = 'system';
+  let actorName = 'Bulk Catalog Import';
+  try {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user) { actorId = user.id; actorName = user.email || user.id; }
+  } catch { /* non-fatal */ }
+
   for (const row of preview) {
     const key = `${row.type}:${row.code}`;
     const decision: ConflictDecision['action'] = row.status === 'new' ? 'replace'
@@ -345,6 +353,16 @@ export async function applyImport(preview: ImportPreviewRow[], decisions: Record
         : await supabase.from('consent_templates').insert(payload);
       if (error) { result.errors.push(`${row.code}: ${error.message}`); continue; }
       if (row.existingId) result.updated++; else result.inserted++;
+      void supabase.from('audit_logs').insert({
+        action: row.existingId ? 'catalog.consent.update' : 'catalog.consent.insert',
+        target_type: 'consent_template',
+        target_id: row.existingId || row.code,
+        target_name: row.incoming.name,
+        user_id: actorId,
+        user_name: actorName,
+        details: 'source: bulk_catalog_import',
+        new_value: JSON.stringify(payload).slice(0, 4000),
+      });
       continue;
     }
 
@@ -367,6 +385,16 @@ export async function applyImport(preview: ImportPreviewRow[], decisions: Record
       : await supabase.from('presets').insert(presetPayload);
     if (error) { result.errors.push(`${row.code}: ${error.message}`); continue; }
     if (row.existingId) result.updated++; else result.inserted++;
+    void supabase.from('audit_logs').insert({
+      action: row.existingId ? `catalog.${row.type}.update` : `catalog.${row.type}.insert`,
+      target_type: `preset:${row.type}`,
+      target_id: row.existingId || row.code,
+      target_name: row.incoming.name,
+      user_id: actorId,
+      user_name: actorName,
+      details: 'source: bulk_catalog_import',
+      new_value: JSON.stringify(presetPayload).slice(0, 4000),
+    });
   }
 
   return result;
