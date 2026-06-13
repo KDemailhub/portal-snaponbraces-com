@@ -26,6 +26,31 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 
 interface SpecCount { specialty_group: string | null; type: string; n: number }
 
+const SHEET_HINTS: Record<string, { sheet: string; key: string; summary: string; cols: string[]; notes?: string }> = {
+  icd10:        { sheet: 'ICD10_Findings',    key: 'code', summary: 'ICD-10 diagnoses powering the Findings picker. specialty_group colour-codes the chart.',
+                  cols: ['code','name','specialty_group','description','active'],
+                  notes: 'specialty_group must be one of the codes listed in the Overview tab.' },
+  procedure:    { sheet: 'CDT_Procedures',    key: 'code', summary: 'CDT procedures used by plans, execution and billing. unit_price is the default fee.',
+                  cols: ['code','name','specialty_group','description','unit_price','tax_rate','linked_code','active'],
+                  notes: 'linked_code (optional) = the Service code this procedure rolls up to for billing.' },
+  service:      { sheet: 'Services_Fees',     key: 'code', summary: 'Sellable services on invoices. linked_code links a service to a procedure for auto-fee.',
+                  cols: ['code','name','category','unit','unit_price','tax_rate','linked_code','active'] },
+  fee:          { sheet: 'Fees',              key: 'code', summary: 'Standalone fee/price-list rows (e.g. teleconsult, consumable surcharge).',
+                  cols: ['code','name','linked_code','unit_price','tax_rate','active'] },
+  item:         { sheet: 'Inventory_Items',   key: 'code', summary: 'Stock-keeping items used by inventory, lots and expense lines.',
+                  cols: ['code','name','category','unit','unit_price','active'] },
+  expense_item: { sheet: 'Expense_Items',     key: 'code', summary: 'Categories for expense entries (rent, salaries, supplies, etc.).',
+                  cols: ['code','name','category','active'] },
+  request_type: { sheet: 'Request_Types',     key: 'code', summary: 'Case-request templates. category drives the default assignee role.',
+                  cols: ['code','name','category','active'] },
+  tag:          { sheet: 'Tags',              key: 'code (or name)', summary: 'Workspace tag presets for cases, patients, jobs, plans.',
+                  cols: ['code','name','scope','active'],
+                  notes: 'scope must be one of case / patient / job / plan.' },
+  consent:      { sheet: 'Consent_Templates', key: 'name', summary: 'Printable consent forms with placeholders. body_html is the full HTML body.',
+                  cols: ['code','name','category','body_html','active'],
+                  notes: 'body_html may use tokens like {{patient_name}}, {{patient_age}}, {{clinic_name}}, {{doctor_name}}, {{procedure_list}}, {{tooth_numbers}}, {{print_date}}, {{print_time}}, {{printed_by}}. Full token list is in the _README sheet of the downloaded workbook.' },
+};
+
 function Stat({ label, n }: { label: string; n: number }) {
   return (
     <div className="rounded-md border p-3"><div className="text-[11px] text-muted-foreground">{label}</div><div className="text-xl font-semibold tabular-nums">{n}</div></div>
