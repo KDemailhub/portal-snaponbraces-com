@@ -454,12 +454,21 @@ export default function Sidebar({ onClose }: SidebarProps) {
               )}
             </div>
 
-            {/* Admin Links */}
-            {adminLinks.filter(l => l.show).length > 0 && (
+            {/* Admin Links — grouped */}
+            {hasAnyAdmin && (
               <div className="pt-2 mt-2 border-t" style={{ borderColor: 'hsl(var(--mod-admin) / 0.25)' }}>
                 <span className="text-[10px] font-semibold uppercase tracking-wider px-2" style={{ color: 'hsl(var(--mod-admin))' }}>Admin</span>
-                <div className="mt-1 space-y-0.5">
-                  {adminLinks.filter(l => l.show).map(renderNavLink)}
+                <div className="mt-1 space-y-2">
+                  {adminGroups.map(group => {
+                    const visible = group.links.filter(l => l.show);
+                    if (visible.length === 0) return null;
+                    return (
+                      <div key={group.label} className="space-y-0.5">
+                        <div className="px-2 pt-1 text-[9px] uppercase tracking-wider text-muted-foreground/70">{group.label}</div>
+                        {visible.map(renderNavLink)}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}
