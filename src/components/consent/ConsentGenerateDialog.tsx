@@ -72,9 +72,11 @@ export default function ConsentGenerateDialog({ open, onOpenChange, patientId, t
       // Reconciliation ledger entry.
       const { data: note } = await supabase.from('patient_notes').insert({
         patient_id: patientId,
-        kind: 'consent_printed',
+        source: 'consent_printed',
+        source_ref_id: draft?.id || null,
         body: `Printed consent: ${template.name}`,
         author_id: user?.id || null,
+        tags: { template_id: template.id, template_name: template.name },
       } as any).select('id').single();
       if (note?.id && draft?.id) {
         await supabase.from('consent_drafts').update({ ledger_note_id: note.id }).eq('id', draft.id);
