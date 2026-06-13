@@ -5292,6 +5292,7 @@ export type Database = {
     }
     Functions: {
       _portal_care_team: { Args: { _patient_id: string }; Returns: string[] }
+      _slugify: { Args: { txt: string }; Returns: string }
       acknowledge_lot_receipt: {
         Args: { _lot_id: string; _notes?: string }
         Returns: undefined
@@ -5314,6 +5315,8 @@ export type Database = {
         }
         Returns: undefined
       }
+      admin_backfill_preset_codes: { Args: never; Returns: Json }
+      admin_dedupe_presets: { Args: { dry_run?: boolean }; Returns: Json }
       admin_handbook_snapshot: { Args: never; Returns: Json }
       analytics_summary: { Args: { _range_days?: number }; Returns: Json }
       approve_device_lot_production: {
