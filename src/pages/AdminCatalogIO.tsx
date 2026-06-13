@@ -140,7 +140,7 @@ export default function AdminCatalogIO() {
       setPreview(pv);
       // Default all conflicts to replace; user can flip individually.
       const def: Record<string, ConflictDecision['action']> = {};
-      pv.forEach((r) => { if (r.status === 'conflict') def[`${r.type}:${r.code}`] = 'replace'; });
+      pv.forEach((r) => { if (r.status === 'conflict') def[`${r.kind}:${r.code}`] = 'replace'; });
       setDecisions(def);
     } catch (e: any) {
       toast.error(e?.message || 'Could not parse workbook');
@@ -170,7 +170,7 @@ export default function AdminCatalogIO() {
   const bulkSet = (action: ConflictDecision['action']) => {
     if (!preview) return;
     const next: Record<string, ConflictDecision['action']> = { ...decisions };
-    preview.forEach((r) => { if (r.status === 'conflict') next[`${r.type}:${r.code}`] = action; });
+    preview.forEach((r) => { if (r.status === 'conflict') next[`${r.kind}:${r.code}`] = action; });
     setDecisions(next);
   };
 
@@ -325,13 +325,14 @@ export default function AdminCatalogIO() {
               </thead>
               <tbody>
                 {(preview || []).map((r, i) => {
-                  const key = `${r.type}:${r.code}`;
+                  const key = `${r.kind}:${r.code}`;
                   const action = r.status === 'conflict' ? (decisions[key] || 'replace') : (r.status === 'new' ? 'replace' : 'keep');
+                  const displayName = String(r.incoming.data?.name ?? r.incoming.key ?? '');
                   return (
                     <tr key={i} className="border-t">
-                      <td className="p-1.5">{r.type}</td>
+                      <td className="p-1.5">{r.kind}</td>
                       <td className="p-1.5 font-mono">{r.code}</td>
-                      <td className="p-1.5 truncate max-w-[260px]">{r.incoming.name}</td>
+                      <td className="p-1.5 truncate max-w-[260px]">{displayName}</td>
                       <td className="p-1.5">
                         <Badge variant={r.status === 'conflict' ? 'outline' : r.status === 'invalid' ? 'destructive' : 'secondary'} className="text-[9px]">{r.status}</Badge>
                       </td>
