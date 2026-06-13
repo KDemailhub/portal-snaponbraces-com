@@ -252,9 +252,10 @@ export interface ImportPreviewRow {
 
 /** Read live rows for a single catalog kind from its source table. */
 async function readKind(def: CatalogKindDef): Promise<any[]> {
-  let q: any = supabase.from(def.table).select('*').limit(10000);
+  const sb: any = supabase;
+  let q: any = sb.from(def.table).select('*').limit(10000);
   // presets has soft-delete; inventory_items has is_deleted; consent_templates has neither.
-  if (def.table === 'presets') q = q.eq('is_deleted', false);
+  if (def.table === 'presets' || def.table === 'inventory_items') q = q.eq('is_deleted', false);
   for (const [col, val] of Object.entries(def.readFilter)) {
     q = Array.isArray(val) ? q.in(col, val) : q.eq(col, val);
   }
@@ -398,8 +399,9 @@ export async function buildImportPreview(rows: CatalogRow[]): Promise<ImportPrev
   await Promise.all(Array.from(keysByKind.entries()).map(async ([kind, keys]) => {
     if (!keys.size) return;
     const def = CATALOG_REGISTRY[kind];
-    let q: any = supabase.from(def.table).select('*').in(def.keyCol, Array.from(keys)).limit(10000);
-    if (def.table === 'presets') q = q.eq('is_deleted', false);
+    const sb: any = supabase;
+    let q: any = sb.from(def.table).select('*').in(def.keyCol, Array.from(keys)).limit(10000);
+    if (def.table === 'presets' || def.table === 'inventory_items') q = q.eq('is_deleted', false);
     for (const [col, val] of Object.entries(def.readFilter)) {
       q = Array.isArray(val) ? q.in(col, val) : q.eq(col, val);
     }
@@ -417,7 +419,8 @@ export async function buildImportPreview(rows: CatalogRow[]): Promise<ImportPrev
   const linkKinds: CatalogKind[] = ['procedure', 'service', 'fee'];
   await Promise.all(linkKinds.map(async (k) => {
     const def = CATALOG_REGISTRY[k];
-    let q: any = supabase.from(def.table).select('code').eq('is_deleted', false).limit(10000);
+    const sb: any = supabase;
+    let q: any = sb.from(def.table).select('code').eq('is_deleted', false).limit(10000);
     for (const [col, val] of Object.entries(def.readFilter)) {
       q = Array.isArray(val) ? q.in(col, val) : q.eq(col, val);
     }
@@ -489,9 +492,10 @@ export async function applyImport(
       (payload as any)[def.keyCol] = row.code;
     }
 
+    const sb: any = supabase;
     const { error } = row.existingId
-      ? await supabase.from(def.table).update(payload).eq('id', row.existingId)
-      : await supabase.from(def.table).insert(payload);
+      ? await sb.from(def.table).update(payload).eq('id', row.existingId)
+      : await sb.from(def.table).insert(payload);
     if (error) { result.errors.push(`${row.kind}/${row.code}: ${error.message}`); continue; }
     if (row.existingId) result.updated++; else result.inserted++;
 
