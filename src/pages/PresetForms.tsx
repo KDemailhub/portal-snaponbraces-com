@@ -23,6 +23,18 @@ import ItemSpecEditor from '@/components/preset/ItemSpecEditor';
 import { useQueryClient } from '@tanstack/react-query';
 import { colorForKey } from '@/lib/clinical-color-map';
 
+// Maps PresetForms tabs → AdminCatalogIO `?tab=` slugs so the Bulk-edit
+// link deep-jumps to the matching sheet reference.
+const TAB_TO_CATALOG: Record<string, string> = {
+  procedure: 'procedure',
+  icd10: 'icd10',
+  request_type: 'service',
+  fee: 'fee',
+  item: 'item',
+  expense_item: 'expense_item',
+  tag: 'tag',
+};
+
 interface PresetField {
   id: string;
   label: string;
