@@ -145,7 +145,7 @@ export default function AdminCatalogIO() {
     setImportBusy(true);
     try {
       const res = await applyImport(preview, decisions);
-      toast.success(`Imported: ${res.inserted} new, ${res.updated} updated, ${res.skipped} skipped${res.errors.length ? ` (${res.errors.length} errors)` : ''}`);
+      toast.success(`Imported: ${res.inserted} new, ${res.updated} updated, ${res.deleted} deleted, ${res.skipped} skipped${res.errors.length ? ` (${res.errors.length} errors)` : ''}`);
       if (res.errors.length) console.warn('Catalog import errors:', res.errors);
       setPreview(null);
       setDecisions({});
@@ -166,13 +166,13 @@ export default function AdminCatalogIO() {
 
   const previewSummary = useMemo(() => {
     if (!preview) return null;
-    const s = { new: 0, update: 0, unchanged: 0, conflict: 0, invalid: 0 };
+    const s = { new: 0, update: 0, unchanged: 0, conflict: 0, invalid: 0, delete: 0 };
     preview.forEach((r) => { s[r.status]++; });
     return s;
   }, [preview]);
 
   return (
-    <div className="p-4 md:p-6 max-w-5xl mx-auto space-y-4">
+    <div className="p-4 md:p-6 max-w-7xl mx-auto space-y-4">
       <header className="space-y-1">
         <h1 className="text-2xl font-bold flex items-center gap-2"><Database className="h-5 w-5" /> Catalogs · Bulk I/O</h1>
         <p className="text-sm text-muted-foreground">Single workspace for every bulk-managed catalog — findings, procedures, services, fees, inventory, expense items, request types, tags, consent templates. One workbook round-trip updates all of them.</p>
@@ -294,6 +294,7 @@ export default function AdminCatalogIO() {
               <Badge variant="outline">Update: {previewSummary.update}</Badge>
               <Badge variant="outline">Unchanged: {previewSummary.unchanged}</Badge>
               <Badge variant="outline" className="border-amber-500 text-amber-700">Conflicts: {previewSummary.conflict}</Badge>
+              {previewSummary.delete > 0 && <Badge variant="destructive">Delete: {previewSummary.delete}</Badge>}
               {previewSummary.invalid > 0 && <Badge variant="destructive">Invalid: {previewSummary.invalid}</Badge>}
               <div className="ml-auto flex gap-1">
                 <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => bulkSet('replace')}>Replace all conflicts</Button>
