@@ -152,6 +152,15 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
         else s.planned.push(p);
       });
     });
+    // Sort each bucket newest → oldest so [0] is the "latest instance".
+    const byCreatedDesc = (a: { created_at?: string | null }, b: { created_at?: string | null }) =>
+      (b.created_at || '').localeCompare(a.created_at || '');
+    m.forEach((s) => {
+      s.findings.sort(byCreatedDesc);
+      s.planned.sort(byCreatedDesc);
+      s.inProgress.sort(byCreatedDesc);
+      s.completed.sort(byCreatedDesc);
+    });
     return m;
   }, [findings, procedures]);
 
