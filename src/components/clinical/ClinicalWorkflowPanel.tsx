@@ -196,7 +196,13 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
             findingIds={selectedFindingIds}
             findings={findings}
             autoShowForm={autoShowPlanForm}
-            onPlanFinalized={() => { setAutoShowPlanForm(false); setSelectedFindingIds([]); loadProcedures(); }}
+            onPlanFinalized={() => {
+              setAutoShowPlanForm(false);
+              setSelectedFindingIds([]);
+              loadProcedures();          // bumps proceduresReloadSignal internally
+              invalidateClinical(patientId);
+              loadCounts();
+            }}
             patientName={patientName}
             doctorName={doctorName}
             patientAge={patientAge}
