@@ -175,6 +175,15 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
 
   useEffect(() => { loadProcedures(); }, [loadProcedures]);
 
+  // Parent can force a refetch by bumping `reloadSignal` (e.g. plan finalised,
+  // chart quick-add). Realtime should already cover most cases, but this
+  // guarantees an immediate refresh inside the same client session even when
+  // realtime is throttled / disconnected.
+  useEffect(() => {
+    if (reloadSignal === undefined) return;
+    loadProcedures();
+  }, [reloadSignal, loadProcedures]);
+
   // Realtime: any change to this patient's procedure_records (made elsewhere —
   // plan finalize, voice intent, another user, DB trigger) refreshes the list
   // immediately, so users don't have to reload the page to see the new state.
