@@ -33,6 +33,8 @@ export default function Profile() {
   const [mfaLoading, setMfaLoading] = useState(false);
   const [enrolling, setEnrolling] = useState(false);
   const [qrCode, setQrCode] = useState<string | null>(null);
+  const [mfaSecret, setMfaSecret] = useState<string | null>(null);
+  const [mfaUri, setMfaUri] = useState<string | null>(null);
   const [factorId, setFactorId] = useState<string | null>(null);
   const [verifyCode, setVerifyCode] = useState('');
   const [verifying, setVerifying] = useState(false);
@@ -132,6 +134,8 @@ export default function Profile() {
       const { data, error } = await supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Authenticator App' });
       if (error) throw error;
       setQrCode(data.totp.qr_code);
+      setMfaSecret((data.totp as any).secret || null);
+      setMfaUri((data.totp as any).uri || null);
       setFactorId(data.id);
     } catch (err: any) {
       toast.error(err.message || 'Failed to start MFA enrollment');
@@ -149,6 +153,8 @@ export default function Profile() {
       if (verifyErr) throw verifyErr;
       setMfaEnrolled(true);
       setQrCode(null);
+      setMfaSecret(null);
+      setMfaUri(null);
       setFactorId(null);
       setVerifyCode('');
       toast.success('Two-factor authentication enabled!');
@@ -326,6 +332,31 @@ export default function Profile() {
                   <div className="flex justify-center">
                     <img src={qrCode} alt="MFA QR Code" className="w-48 h-48 rounded-lg border" />
                   </div>
+                  {(mfaSecret || mfaUri) && (
+                    <div className="space-y-2 rounded-md border bg-muted/40 p-3 text-xs">
+                      <p className="text-muted-foreground">
+                        Can't scan? Enter this key manually in your authenticator app:
+                      </p>
+                      {mfaSecret && (
+                        <div className="flex items-center gap-2">
+                          <code className="flex-1 font-mono break-all select-all bg-background rounded px-2 py-1">{mfaSecret}</code>
+                          <Button type="button" size="sm" variant="outline"
+                            onClick={() => { navigator.clipboard.writeText(mfaSecret); toast.success('Secret copied'); }}>
+                            Copy
+                          </Button>
+                        </div>
+                      )}
+                      {mfaUri && (
+                        <div className="flex items-center gap-2">
+                          <a href={mfaUri} className="flex-1 truncate text-primary underline" title={mfaUri}>otpauth link</a>
+                          <Button type="button" size="sm" variant="outline"
+                            onClick={() => { navigator.clipboard.writeText(mfaUri); toast.success('Link copied'); }}>
+                            Copy
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  )}
                   <div className="space-y-2">
                     <Label>Enter 6-digit verification code</Label>
                     <Input
@@ -340,7 +371,7 @@ export default function Profile() {
                     <Button onClick={verifyMfa} disabled={verifying || verifyCode.length !== 6} className="flex-1">
                       {verifying ? 'Verifying...' : 'Verify & Enable'}
                     </Button>
-                    <Button variant="ghost" onClick={() => { setQrCode(null); setFactorId(null); setVerifyCode(''); }}>
+                    <Button variant="ghost" onClick={() => { setQrCode(null); setMfaSecret(null); setMfaUri(null); setFactorId(null); setVerifyCode(''); }}>
                       Cancel
                     </Button>
                   </div>
