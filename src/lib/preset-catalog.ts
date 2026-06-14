@@ -15,6 +15,44 @@
  */
 import { supabase } from '@/integrations/supabase/client';
 
+/**
+ * Module-level in-memory cache for presets.
+ * `presets` is read-heavy (every dropdown/picker) but changes rarely.
+ * Cache key = JSON of normalized options. TTL = 5 min.
+ * Invalidated proactively via realtime subscription below.
+ * Cuts repeated egress dramatically — see docs/wiring-report.md (Pass-8).
+ */
+const PRESET_TTL_MS = 5 * 60 * 1000;
+const presetCache = new Map<string, { at: number; rows: PresetRow[] }>();
+let realtimeBound = false;
+
+function cacheKey(opts: ListPresetsOptions): string {
+  return JSON.stringify({
+    k: opts.kind ?? null,
+    m: opts.module ?? null,
+    a: opts.activeOnly ?? true,
+    p: opts.parentId === undefined ? '__any__' : opts.parentId,
+    s: opts.search ?? null,
+    l: opts.limit ?? null,
+  });
+}
+
+export function invalidatePresetCache() {
+  presetCache.clear();
+}
+
+function ensureRealtimeInvalidation() {
+  if (realtimeBound) return;
+  realtimeBound = true;
+  try {
+    supabase
+      .channel('presets-cache-invalidate')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'presets' }, () => invalidatePresetCache())
+      .subscribe();
+  } catch {
+    /* realtime is best-effort; TTL still bounds staleness */
+  }
+}
 export type PresetKind =
   | 'procedure'
   | 'service'
@@ -98,6 +136,11 @@ function normalizePresetRow(row: any): any {
 
 /** Fetch presets filtered by kind / module / search. */
 export async function listPresets(opts: ListPresetsOptions = {}): Promise<PresetRow[]> {
+  ensureRealtimeInvalidation();
+  const key = cacheKey(opts);
+  const hit = presetCache.get(key);
+  if (hit && Date.now() - hit.at < PRESET_TTL_MS) return hit.rows;
+
   let q = supabase.from('presets').select('*');
   if (opts.activeOnly !== false) q = q.eq('active', true);
   if (opts.kind) {
@@ -111,10 +154,14 @@ export async function listPresets(opts: ListPresetsOptions = {}): Promise<Preset
   }
   if (opts.search) q = q.or(`name.ilike.%${opts.search}%,code.ilike.%${opts.search}%`);
   q = q.order('category', { ascending: true }).order('name', { ascending: true });
-  if (opts.limit) q = q.limit(opts.limit);
+  // Safety cap — presets is bounded (~1k) but enforce a ceiling so
+  // an accidental unfiltered call cannot balloon egress.
+  q = q.limit(opts.limit ?? 1000);
   const { data, error } = await q;
   if (error) throw error;
-  return ((data ?? []) as any[]).map(normalizePresetRow) as unknown as PresetRow[];
+  const rows = ((data ?? []) as any[]).map(normalizePresetRow) as unknown as PresetRow[];
+  presetCache.set(key, { at: Date.now(), rows });
+  return rows;
 }
 
 /** Look up one preset by its code (CDT, ICD-10). Returns null if missing. */
