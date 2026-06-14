@@ -128,6 +128,16 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
   const isMobile = useIsMobile();
   const [lastClicked, setLastClicked] = useState<string | null>(null);
   const [actionMenuOpen, setActionMenuOpen] = useState(false);
+  const [legendOpen, setLegendOpen] = useState<boolean>(() => {
+    try { return localStorage.getItem('clinical.chartLegend.open') === '1'; } catch { return false; }
+  });
+  const toggleLegend = () => {
+    setLegendOpen((v) => {
+      const next = !v;
+      try { localStorage.setItem('clinical.chartLegend.open', next ? '1' : '0'); } catch { /* ignore */ }
+      return next;
+    });
+  };
 
   const { map: colorMap, presets } = useClinicalColorMap();
   const { data: clinicalCodes = [] } = useClinicalCodes(!readOnly);
