@@ -94,7 +94,7 @@ export async function saveFinding(
           return teeth.some(t => blob.includes(t));
         });
         if (matches.length > 0) {
-          await supabase.from('entity_links').insert(
+          const { error: linkErr } = await supabase.from('entity_links').insert(
             matches.map((s: { id: string }) => ({
               from_kind: 'clinical_finding',
               from_id: findingId,
@@ -103,6 +103,10 @@ export async function saveFinding(
               rel_type: 'relates_to',
             })) as never,
           );
+          if (linkErr) {
+            // Surface to console for the wiring-report sweep; non-fatal.
+            console.warn('[clinical.saveFinding] entity_link insert failed:', linkErr.message);
+          }
         }
       }
     }
