@@ -244,26 +244,29 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
       [...st.completed, ...st.inProgress, ...st.planned].slice(1, 4).forEach((p, i) => {
         extras.push({ key: `p${p.id}-${i}`, color: p.procedure_code ? colorMap.forCode(p.procedure_code) : colorMap.forName(p.procedure_name) });
       });
-      st.findings.slice(worstFinding ? 1 : 0, 3).forEach((f, i) => {
+      st.findings.slice(latestFinding ? 1 : 0, 3).forEach((f, i) => {
         const codeArr = Array.isArray(f.icd10_codes) ? f.icd10_codes : [];
         const firstCode = codeArr.map((c: any) => (typeof c === 'string' ? c : c?.code)).find(Boolean) as string | undefined;
         extras.push({ key: `f${f.id}-${i}`, color: firstCode ? colorMap.forCode(firstCode) : colorMap.forName(f.finding_description || '') });
       });
     }
     const extraDots = extras.slice(0, 3);
-    const overflow = totalEntries - 1 - extraDots.length; // -1 for dominant already shown via fill
+    const overflow = Math.max(0, totalEntries - 1 - extraDots.length); // -1 for dominant already shown via fill
 
     const dimensions = size === 'sm'
       ? 'w-6 h-7'
       : (isMobile ? 'w-10 h-11' : 'w-9 h-10');
     const fontSize = size === 'sm' ? 'text-[8px]' : (isMobile ? 'text-[11px]' : 'text-[10px]');
 
+    // Outer button uses the FINDING layer (border colour + severity weight).
+    // Inner absolutely-positioned rings paint the planned (dotted) and
+    // completed (solid fill) layers — so all three coexist without fighting.
     const style: React.CSSProperties = {
-      borderColor: isSelected ? 'hsl(var(--primary))' : (borderColor || 'hsl(var(--border))'),
-      borderWidth: isSelected ? 2.5 : (worstSeverity || procColor) ? 2 : 1.5,
-      borderStyle: isDotted ? 'dashed' : 'solid',
-      backgroundColor: fillColor && fillAlpha > 0 ? tint(fillColor, fillAlpha) : undefined,
-      color: fillColor && completed ? 'white' : undefined,
+      borderColor: isSelected ? 'hsl(var(--primary))' : borderColor,
+      borderWidth: isSelected ? 2.5 : severityWeight,
+      borderStyle: 'solid',
+      backgroundColor: completedColor ? tint(completedColor, 0.55) : undefined,
+      color: completedColor ? 'white' : undefined,
     };
 
     const toothBody = (
@@ -282,6 +285,16 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
             style={{
               backgroundImage:
                 'repeating-linear-gradient(45deg, hsl(var(--warning, 35 92% 50%)) 0 2px, transparent 2px 5px)',
+            }}
+          />
+        )}
+        {/* Layer 2 — latest PLANNED / IN-PROGRESS procedure as an inner dotted ring */}
+        {plannedColor && (
+          <span
+            aria-hidden
+            className="absolute inset-[3px] rounded-sm pointer-events-none"
+            style={{
+              border: `1.5px dashed ${plannedColor}`,
             }}
           />
         )}
