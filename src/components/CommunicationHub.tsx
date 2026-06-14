@@ -115,7 +115,10 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
   }, [messages, user, caseId, relatedType, relatedId]);
 
   const fetchMessages = async () => {
-    let query = supabase.from('communications').select('*').order('created_at', { ascending: true });
+    // P1 (Audit 1.5): bound the result set. A single thread very rarely
+    // exceeds a few hundred messages; 500 keeps us well under the soft cap
+    // and prevents runaway Cloud bandwidth on long-running cases.
+    let query = supabase.from('communications').select('*').order('created_at', { ascending: true }).limit(500);
     if (caseId) {
       query = query.eq('case_id', caseId);
     } else {

@@ -140,6 +140,25 @@ Everything else is polish (P2) — pursue post-launch.
 
 ---
 
-## What I'm asking you to choose next
+## Pass-5 implementation log (this turn)
 
-Pick any subset of P0/P1 items above and reply with the numbers (e.g. "fix 1.1, 1.2, 2.1, 2.2, 2.3"). I'll implement only what you list, in conservative mode — no UX consolidation, no deletions, no broad refactors.
+User direction: skip 1.3 (will delete dummies via admin), defer 1.4 admin MFA until 2FA is enrolled, sender domain (1.1) handled via workspace transfer to the workspace that already owns `inkd.snaponbraces.com`.
+
+Verified during implementation:
+- **1.2 receptionist billing gap** — App.tsx already grants receptionist read on `/billing` list and `/billing/:invoiceId`, write on `/billing/new`. `lib/billing-permissions.ts` agrees. No code change needed — the audit finding was a stale read of the route table.
+- **2.2 PatientDetail realtime** — already wired (`useRealtimePatient(id)` at line 361). No change.
+- **6.1 list-page FABs** — `PageQuickFab` already mounted on Production, Inventory, CRM, Billing list. No change.
+
+Shipped:
+- **2.1 Billing detail + list realtime** — `Billing.tsx` subscribes to invoice / receipts / expenses for the open invoice and bumps a `reloadKey`. `BillingList.tsx` subscribes to invoices + receipts (debounced 600 ms) so a second accountant sees changes within a second.
+- **2.3 Inbox realtime** — `useInbox` now opens a per-user channel on `notifications`, `tasks`, `appointment_change_requests`, `agent_alerts` and invalidates the react-query inbox key on change. The 60 s poll stays as a safety net.
+- **AdminCatalogIO preset sync** — page now subscribes to `presets` and re-runs `loadCounts` (debounced) whenever a row is added or edited from PresetForms / Bulk import / another admin tab.
+- **1.5 worst-offender query cap** — `CommunicationHub.fetchMessages` capped at 500. The other tables flagged in the audit (`audit_logs`, `notifications`, `journey_steps`, `domain_events`) already had explicit caps in production.
+- **Realtime publication extended** — migration adds `expenses` and `presets` to `supabase_realtime` so the channels above actually fire.
+
+Deferred per user direction:
+- **1.1 sender domain** — will be resolved by workspace transfer to the workspace where `inkd.snaponbraces.com` is configured. No code change needed in this repo.
+- **1.3 dummy users** — user will delete as super-admin in Team Management.
+- **1.4 admin MFA enforcement** — enable after the user enrolls 2FA from Profile → Security; flip `admin_mfa_required` then.
+
+P2 items (orphan page deletion, mega-component splits, third-tier observability merge, log volume tuning, AI usage 80 % banner) remain documented above for post-launch.

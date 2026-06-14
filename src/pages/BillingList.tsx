@@ -109,6 +109,9 @@ export default function BillingList() {
     setDeleteTargetId(null);
   };
 
+  // Bumped by realtime to re-run fetchData when invoices/receipts change.
+  const [reloadKey, setReloadKey] = useState(0);
+
   useEffect(() => {
     if (!user) return;
     const fetchData = async () => {
@@ -190,7 +193,28 @@ export default function BillingList() {
       setLoading(false);
     };
     fetchData();
-  }, [user, effectiveUserId, isAdmin, canAccessPatient]);
+  }, [user, effectiveUserId, isAdmin, canAccessPatient, reloadKey]);
+
+  // P1 (Audit 2.1): coarse realtime on invoices + receipts. We just bump a
+  // reload key (debounced) instead of patching rows in place, so derived KPI
+  // totals stay consistent. Mounted once for the list page lifetime.
+  useEffect(() => {
+    if (!user) return;
+    let pending: ReturnType<typeof setTimeout> | null = null;
+    const bump = () => {
+      if (pending) clearTimeout(pending);
+      pending = setTimeout(() => setReloadKey((k) => k + 1), 600);
+    };
+    const ch = supabase
+      .channel('billing-list-stream')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'invoices' }, bump)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'receipts' }, bump)
+      .subscribe();
+    return () => {
+      if (pending) clearTimeout(pending);
+      supabase.removeChannel(ch);
+    };
+  }, [user]);
 
   const kpis = useMemo(() => {
     const now = new Date();

@@ -91,6 +91,25 @@ export default function AdminCatalogIO() {
 
   useEffect(() => { loadCounts(); }, []);
 
+  // Keep the catalog totals + tab counts in sync when presets are added or
+  // edited from anywhere (PresetForms CRUD, bulk import, another admin tab,
+  // dedupe). Debounced so a bulk apply doesn't refetch per row.
+  useEffect(() => {
+    let pending: ReturnType<typeof setTimeout> | null = null;
+    const bump = () => {
+      if (pending) clearTimeout(pending);
+      pending = setTimeout(() => { loadCounts(); }, 600);
+    };
+    const ch = supabase
+      .channel('admin-catalog-presets')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'presets' }, bump)
+      .subscribe();
+    return () => {
+      if (pending) clearTimeout(pending);
+      supabase.removeChannel(ch);
+    };
+  }, []);
+
   const totals = useMemo(() => {
     const byType: Record<string, number> = {};
     let unassigned = 0;

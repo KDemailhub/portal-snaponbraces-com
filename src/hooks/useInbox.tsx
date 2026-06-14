@@ -4,7 +4,8 @@
  * Backed by the SECURITY DEFINER RPC `get_my_inbox()` which respects
  * each user's RLS scope.
  */
-import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 
@@ -31,6 +32,33 @@ export interface InboxItem {
 
 export function useInbox(limit = 100) {
   const { user } = useAuth();
+  const qc = useQueryClient();
+
+  // P1 (Audit 2.3): realtime on the upstream tables that feed get_my_inbox.
+  // We piggyback invalidation onto react-query so the existing 60s poll stays
+  // as a safety net but UI updates feel instant on multi-user activity.
+  useEffect(() => {
+    if (!user) return;
+    let pending: ReturnType<typeof setTimeout> | null = null;
+    const bump = () => {
+      if (pending) clearTimeout(pending);
+      pending = setTimeout(() => {
+        qc.invalidateQueries({ queryKey: ['inbox', user.id] });
+      }, 500);
+    };
+    const ch = supabase
+      .channel(`inbox-stream-${user.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` }, bump)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, bump)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'appointment_change_requests' }, bump)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'agent_alerts' }, bump)
+      .subscribe();
+    return () => {
+      if (pending) clearTimeout(pending);
+      supabase.removeChannel(ch);
+    };
+  }, [user, qc]);
+
   return useQuery({
     queryKey: ['inbox', user?.id, limit],
     enabled: !!user,
