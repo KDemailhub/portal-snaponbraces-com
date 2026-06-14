@@ -728,7 +728,7 @@ export default function Billing() {
       <Header title={isNew ? 'New Invoice' : `Invoice ${invoiceNumber}`} leftActions={
         <BackButton fallback="/billing" />
       } />
-      <main className="container mx-auto px-4 py-6 print:hidden">
+      <main className="container mx-auto px-4 xl:px-8 py-6 print:hidden max-w-screen-2xl">
         {/* Lock banner */}
         {isLocked && (
           <div className="flex items-center gap-2 p-3 mb-4 rounded-lg bg-yellow-100 dark:bg-yellow-900/20 border border-yellow-300 dark:border-yellow-700 text-sm">
@@ -822,9 +822,9 @@ export default function Billing() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* LEFT: Invoice editor (2/3) */}
-          <div className="lg:col-span-2 space-y-4">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* LEFT: Invoice editor (8/12) */}
+          <div className="lg:col-span-8 space-y-4">
             {/* Patient / Client */}
             <Card>
               <CardHeader className="pb-3"><CardTitle className="text-sm">Client Details</CardTitle></CardHeader>
@@ -1063,8 +1063,8 @@ export default function Billing() {
             </Card>
           </div>
 
-          {/* RIGHT: Payments + Expenses sidebar */}
-          <div className="space-y-4">
+          {/* RIGHT: Payments + Expenses sidebar (4/12, sticky on lg+) */}
+          <div className="space-y-4 lg:col-span-4 lg:sticky lg:top-20 lg:self-start">
             <Tabs value={rightTab} onValueChange={setRightTab}>
               <TabsList className="w-full">
                 <TabsTrigger value="payments" className="text-xs flex-1">Payments</TabsTrigger>
