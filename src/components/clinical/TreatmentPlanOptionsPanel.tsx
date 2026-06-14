@@ -16,6 +16,9 @@ import ConsentFormEditor from './ConsentFormEditor';
 import { sendNotification } from '@/lib/notifications';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
 import type { Finding } from './ClinicalFindingsPanel';
+import { shortDescribe, buildPresetByCode } from '@/lib/clinical-labels';
+import { useClinicalColorMap } from '@/hooks/useClinicalColorMap';
+import { useClinicalCodes } from '@/hooks/useClinicalData';
 
 interface ProcedureItem {
   procedure_name: string;
@@ -66,6 +69,15 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
   const { user } = useAuth();
   const { effectiveUserId } = useEffectiveUser();
   const { isAdmin } = useRole();
+  const { presets: presetCatalogue } = useClinicalColorMap();
+  const { data: clinicalCodes = [] } = useClinicalCodes(true);
+  const labelSources = (() => {
+    const presetByCode = buildPresetByCode(presetCatalogue as any);
+    const codeCatalogue = new Map<string, { description: string }>(
+      (clinicalCodes as Array<{ code: string; description: string }>).map((c) => [c.code.toLowerCase(), { description: c.description }]),
+    );
+    return { presetByCode, codeCatalogue };
+  })();
   const [options, setOptions] = useState<PlanOption[]>([]);
   const [loading, setLoading] = useState(false);
   const initialLoadDone = useRef(false);
@@ -269,11 +281,19 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
 
   // Get linked findings info
   const getFindingBadges = (fids: string[]) => {
-    return findings.filter(f => fids.includes(f.id)).map(f => ({
-      id: f.id,
-      teeth: f.tooth_numbers?.join(', ') || '',
-      codes: (f.icd10_codes as string[] || []).join(', '),
-    }));
+    return findings.filter(f => fids.includes(f.id)).map(f => {
+      const codeArr = Array.isArray(f.icd10_codes) ? f.icd10_codes : [];
+      const firstCode = codeArr
+        .map((c: any) => (typeof c === 'string' ? c : c?.code))
+        .find(Boolean) as string | undefined;
+      const { label, title } = shortDescribe(firstCode, f.finding_description, labelSources);
+      return {
+        id: f.id,
+        teeth: f.tooth_numbers?.join(', ') || '',
+        label,
+        title,
+      };
+    });
   };
 
   const Wrapper = embedded ? 'div' : Card;
@@ -310,8 +330,8 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
               <div className="flex gap-1 flex-wrap">
                 <span className="text-[10px] text-muted-foreground">Linked findings:</span>
                 {getFindingBadges(findingIds).map(fb => (
-                  <Badge key={fb.id} variant="outline" className="text-[9px]">
-                    🦷 {fb.teeth} {fb.codes && `· ${fb.codes}`}
+                  <Badge key={fb.id} variant="outline" className="text-[9px]" title={fb.title}>
+                    🦷 {fb.teeth} · {fb.label}
                   </Badge>
                 ))}
               </div>
@@ -323,7 +343,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
                 <div key={idx} className="space-y-1">
                   {presets.length > 0 && (
                     <Select onValueChange={(v) => applyPreset(idx, v)}>
-                      <SelectTrigger className="h-6 text-[10px] w-48">
+                      <SelectTrigger className="h-6 text-[10px] w-full sm:w-48">
                         <SelectValue placeholder="Apply preset..." />
                       </SelectTrigger>
                       <SelectContent>
@@ -335,15 +355,31 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
                       </SelectContent>
                     </Select>
                   )}
-                  <div className="grid grid-cols-12 gap-1 items-center">
-                    <Input className="col-span-4 h-7 text-xs" placeholder="Procedure name" value={p.procedure_name} onChange={e => updateProcedure(idx, 'procedure_name', e.target.value)} />
-                    <Input className="col-span-2 h-7 text-xs" placeholder="Code" value={p.code} onChange={e => updateProcedure(idx, 'code', e.target.value)} />
-                    <Input className={`col-span-2 h-7 text-xs ${(!p.fee && p.procedure_name) ? 'border-orange-500' : ''}`} type="number" placeholder="Fee" value={p.fee || ''} onChange={e => updateProcedure(idx, 'fee', parseFloat(e.target.value) || 0)} />
-                    <Input className="col-span-2 h-7 text-xs" type="number" placeholder="Units" value={p.units || ''} onChange={e => updateProcedure(idx, 'units', parseInt(e.target.value) || 1)} />
-                    <div className="col-span-1 text-right text-[10px] font-medium">${(p.fee * p.units).toLocaleString()}</div>
-                    <Button variant="ghost" size="icon" className="col-span-1 h-6 w-6" onClick={() => removeProcedure(idx)}>
-                      <Trash2 className="w-2.5 h-2.5" />
-                    </Button>
+                  {/* Two-row layout: full-width name on row 1, numbers + actions on row 2.
+                      Avoids clipping inside the narrow right-rail (xl col-4). */}
+                  <div className="space-y-1">
+                    <Input className="h-7 text-xs w-full" placeholder="Procedure name" value={p.procedure_name} onChange={e => updateProcedure(idx, 'procedure_name', e.target.value)} />
+                    <div className="flex items-center gap-1">
+                      <Input className="h-7 text-xs flex-[1.2] min-w-0" placeholder="Code" value={p.code} onChange={e => updateProcedure(idx, 'code', e.target.value)} />
+                      <Input
+                        className={`h-7 text-xs flex-1 min-w-[64px] text-right tabular-nums ${(!p.fee && p.procedure_name) ? 'border-orange-500' : ''}`}
+                        type="number" inputMode="decimal" placeholder="Fee"
+                        value={p.fee || ''}
+                        onChange={e => updateProcedure(idx, 'fee', parseFloat(e.target.value) || 0)}
+                      />
+                      <Input
+                        className="h-7 text-xs w-14 text-right tabular-nums"
+                        type="number" inputMode="numeric" placeholder="Qty"
+                        value={p.units || ''}
+                        onChange={e => updateProcedure(idx, 'units', parseInt(e.target.value) || 1)}
+                      />
+                      <div className="text-right text-[11px] font-semibold tabular-nums min-w-[64px] px-1">
+                        ${(p.fee * p.units).toLocaleString()}
+                      </div>
+                      <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" onClick={() => removeProcedure(idx)} aria-label="Remove row">
+                        <Trash2 className="w-3 h-3" />
+                      </Button>
+                    </div>
                   </div>
                   {!p.fee && p.procedure_name && (
                     <p className="text-[9px] text-orange-600">⚠ Fee is 0 — pick a preset or set a price, otherwise the invoice line will be $0.</p>

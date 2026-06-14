@@ -1,16 +1,15 @@
-import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from 'react';
+import { useState, useEffect, useRef, useCallback, startTransition } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Eye, ClipboardList, PanelRightOpen } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { useNavigate } from 'react-router-dom';
 import ClinicalFindingsPanel, { Finding } from './ClinicalFindingsPanel';
 import TreatmentPlanOptionsPanel from './TreatmentPlanOptionsPanel';
 import ProceduresAndLedgerPanel from './ProceduresAndLedgerPanel';
-import VoiceClinicalCapture, { ExtractedClinical } from './VoiceClinicalCapture';
+import VoiceClinicalCapture from './VoiceClinicalCapture';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { BottomDockPanel } from '@/components/ui/bottom-dock-panel';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -21,17 +20,6 @@ import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useInvalidateClinical } from '@/hooks/useClinicalData';
 import { toast } from 'sonner';
 
-const UPPER_TEETH = ['18','17','16','15','14','13','12','11','21','22','23','24','25','26','27','28'];
-const LOWER_TEETH = ['48','47','46','45','44','43','42','41','31','32','33','34','35','36','37','38'];
-const UPPER_DECIDUOUS = ['55','54','53','52','51','61','62','63','64','65'];
-const LOWER_DECIDUOUS = ['85','84','83','82','81','71','72','73','74','75'];
-const ALL_ARCHES = [UPPER_TEETH, LOWER_TEETH, UPPER_DECIDUOUS, LOWER_DECIDUOUS];
-
-interface ToothInfo {
-  findings: { description: string; codes: string[]; severity: string }[];
-  procedures: { name: string; status: string; code: string | null }[];
-}
-
 interface ClinicalWorkflowPanelProps {
   patientId: string;
   patientName: string;
@@ -40,7 +28,6 @@ interface ClinicalWorkflowPanelProps {
 }
 
 export default function ClinicalWorkflowPanel({ patientId, patientName, doctorName, patientAge }: ClinicalWorkflowPanelProps) {
-  const navigate = useNavigate();
   const { user } = useAuth();
   const { effectiveUserId } = useEffectiveUser();
   const invalidateClinical = useInvalidateClinical();
@@ -53,10 +40,10 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
   const [showDeciduous, setShowDeciduous] = useState(false);
   const [activeTab, setActiveTab] = useState<string>('findings');
   const [findingsReloadSignal, setFindingsReloadSignal] = useState(0);
+  const [proceduresReloadSignal, setProceduresReloadSignal] = useState(0);
 
   // Shared interactive tooth selection
   const [selectedTeeth, setSelectedTeeth] = useState<string[]>([]);
-  const [lastClicked, setLastClicked] = useState<string | null>(null);
 
   // Stale-request guard: ignore responses for previous patientId
   const patientReqRef = useRef(0);
@@ -92,6 +79,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
       .then(({ data }) => {
         if (reqId !== patientReqRef.current) return;
         startTransition(() => setProcedures(data ?? []));
+        setProceduresReloadSignal((k) => k + 1);
       });
   }, [patientId]);
 
@@ -118,117 +106,6 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
   }, [patientId]);
 
   useEffect(() => { loadCounts(); }, [loadCounts]);
-
-  const toothInfoMap = useMemo(() => {
-    const map: Record<string, ToothInfo> = {};
-    findings.forEach(f => {
-      (f.tooth_numbers || []).forEach(t => {
-        if (!map[t]) map[t] = { findings: [], procedures: [] };
-        map[t].findings.push({
-          description: f.finding_description || '',
-          codes: (Array.isArray(f.icd10_codes) ? f.icd10_codes : []).map((c: any) => typeof c === 'object' && c !== null ? c.code || '' : String(c)),
-          severity: f.severity,
-        });
-      });
-    });
-    procedures.forEach(p => {
-      (p.tooth_numbers || []).forEach((t: string) => {
-        if (!map[t]) map[t] = { findings: [], procedures: [] };
-        map[t].procedures.push({ name: p.procedure_name, status: p.status || 'planned', code: p.procedure_code });
-      });
-    });
-    return map;
-  }, [findings, procedures]);
-
-  const findArch = (tooth: string): string[] | null => {
-    for (const arch of ALL_ARCHES) { if (arch.includes(tooth)) return arch; }
-    return null;
-  };
-
-  const toggleTooth = useCallback((tooth: string, e?: React.MouseEvent) => {
-    if (e?.shiftKey && lastClicked) {
-      const anchorArch = findArch(lastClicked);
-      const toothArch = findArch(tooth);
-      if (anchorArch && toothArch && anchorArch === toothArch) {
-        const si = anchorArch.indexOf(lastClicked);
-        const ei = anchorArch.indexOf(tooth);
-        const [from, to] = si < ei ? [si, ei] : [ei, si];
-        const range = anchorArch.slice(from, to + 1);
-        setSelectedTeeth(prev => [...new Set([...prev, ...range])]);
-        setLastClicked(tooth);
-        return;
-      }
-    }
-    setSelectedTeeth(prev => prev.includes(tooth) ? prev.filter(t => t !== tooth) : [...prev, tooth]);
-    setLastClicked(tooth);
-  }, [lastClicked]);
-
-  const getToothColor = (tooth: string) => {
-    const isSelected = selectedTeeth.includes(tooth);
-    const info = toothInfoMap[tooth];
-    if (isSelected) return 'bg-primary text-primary-foreground border-primary ring-2 ring-primary/30';
-    if (!info) return 'bg-background hover:bg-muted border-border text-foreground';
-    const hasCompleted = info.procedures.some(p => p.status === 'completed');
-    const hasInProgress = info.procedures.some(p => p.status === 'in_progress');
-    const hasFinding = info.findings.length > 0;
-    if (hasCompleted) return 'bg-green-500/20 text-green-800 border-green-400 dark:text-green-300';
-    if (hasInProgress) return 'bg-red-500/20 text-red-800 border-red-400 dark:text-red-300';
-    if (hasFinding) return 'bg-amber-500/20 text-amber-800 border-amber-400 dark:text-amber-300';
-    return 'bg-background hover:bg-muted border-border text-foreground';
-  };
-
-  // Render a single quadrant (8 teeth) as a non-wrapping flex row.
-  const renderQuadrant = (teeth: string[], size: string, align: 'right' | 'left') => (
-    <div className={`flex gap-0.5 flex-1 min-w-0 ${align === 'right' ? 'justify-end' : 'justify-start'}`}>
-      {teeth.map((t) => {
-        const info = toothInfoMap[t];
-        const hasInfo = info && (info.findings.length > 0 || info.procedures.length > 0);
-        const btn = (
-          <button
-            key={t}
-            onClick={(e) => toggleTooth(t, e)}
-            className={`${size} rounded border transition-all cursor-pointer font-mono flex-shrink-0 ${getToothColor(t)}`}
-          >
-            {t}
-          </button>
-        );
-        if (!hasInfo) return btn;
-        return (
-          <Tooltip key={t}>
-            <TooltipTrigger asChild>{btn}</TooltipTrigger>
-            <TooltipContent side="top" className="max-w-xs text-[10px] space-y-1 max-h-40 overflow-y-auto">
-              {info!.findings.map((f, i) => (
-                <div key={`f${i}`}>
-                  <span className="font-medium text-amber-600">Finding:</span> {f.description || f.codes.join(', ')}
-                  <Badge variant="outline" className="ml-1 text-[8px]">{f.severity}</Badge>
-                </div>
-              ))}
-              {info!.procedures.map((p, i) => (
-                <div key={`p${i}`}>
-                  <span className="font-medium text-blue-600">Procedure:</span> {p.name}
-                  <Badge variant="outline" className="ml-1 text-[8px]">{p.status}</Badge>
-                </div>
-              ))}
-            </TooltipContent>
-          </Tooltip>
-        );
-      })}
-    </div>
-  );
-
-  // Render an arch as two quadrants split by a vertical midline divider.
-  const renderArch = (rightTeeth: string[], leftTeeth: string[], size: string, labels?: [string, string]) => (
-    <div className="flex items-stretch gap-1">
-      {labels && <span className="text-[8px] text-muted-foreground self-center w-5 text-center">{labels[0]}</span>}
-      {renderQuadrant(rightTeeth, size, 'right')}
-      <span className="w-px bg-primary/50 mx-1 self-stretch" aria-hidden />
-      {renderQuadrant(leftTeeth, size, 'left')}
-      {labels && <span className="text-[8px] text-muted-foreground self-center w-5 text-center">{labels[1]}</span>}
-    </div>
-  );
-
-  const splitArch = (arch: string[]) => [arch.slice(0, arch.length / 2), arch.slice(arch.length / 2)] as const;
-
 
   const findingsCount = findings.length;
   const proceduresCount = procedures.length;
@@ -272,66 +149,6 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
         </div>
       </CardContent>
     </Card>
-  );
-
-  const DentalChart = ({ compact = false }: { compact?: boolean }) => (
-    <div className={compact ? 'space-y-0.5' : 'space-y-1.5'}>
-      <div className="flex items-center justify-between flex-wrap gap-1">
-        <div className="flex gap-2 flex-wrap text-[9px]">
-          <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-primary/40 border border-primary" /> Selected</span>
-          <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-amber-500/40 border border-amber-400" /> Finding</span>
-          <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-red-500/40 border border-red-400" /> In-progress</span>
-          <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-green-500/40 border border-green-400" /> Completed</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <label className="flex items-center gap-1 text-[9px] text-muted-foreground cursor-pointer">
-            <input type="checkbox" checked={showDeciduous} onChange={e => setShowDeciduous(e.target.checked)} className="h-3 w-3" /> Deciduous
-          </label>
-          {selectedTeeth.length > 0 && (
-            <Button size="sm" variant="ghost" className="h-5 text-[8px] px-1.5" onClick={() => setSelectedTeeth([])}>
-              Clear ({selectedTeeth.length})
-            </Button>
-          )}
-        </div>
-      </div>
-      <p className="text-[8px] text-muted-foreground text-center">Click to select · Shift+Click for range · Hover for ledger · Vertical line = midline</p>
-      {(() => {
-        const sz = compact ? 'w-5 h-5 text-[7px]' : 'w-7 h-7 text-[9px]';
-        const [ur, ul] = splitArch(UPPER_TEETH);
-        const [lr, ll] = splitArch(LOWER_TEETH);
-        return (
-          <div className="space-y-1">
-            <div className="flex justify-between text-[8px] uppercase tracking-wider text-muted-foreground px-6">
-              <span>Upper Right (Q1)</span><span>Upper Left (Q2)</span>
-            </div>
-            {renderArch(ur, ul, sz)}
-            <div className="border-t border-dashed border-border/40 my-1" />
-            {renderArch(lr, ll, sz)}
-            <div className="flex justify-between text-[8px] uppercase tracking-wider text-muted-foreground px-6">
-              <span>Lower Right (Q4)</span><span>Lower Left (Q3)</span>
-            </div>
-          </div>
-        );
-      })()}
-      {showDeciduous && (() => {
-        const sz = compact ? 'w-5 h-5 text-[7px]' : 'w-6 h-6 text-[8px]';
-        const [ur, ul] = splitArch(UPPER_DECIDUOUS);
-        const [lr, ll] = splitArch(LOWER_DECIDUOUS);
-        return (
-          <div className="space-y-1 mt-2 pt-2 border-t border-border/30">
-            <p className="text-[8px] text-muted-foreground text-center font-medium">DECIDUOUS</p>
-            {renderArch(ur, ul, sz)}
-            <div className="border-t border-dashed border-border/40 my-1" />
-            {renderArch(lr, ll, sz)}
-          </div>
-        );
-      })()}
-      {selectedTeeth.length > 0 && (
-        <div className="flex gap-1 mt-1 flex-wrap">
-          {selectedTeeth.map(t => <Badge key={t} variant="secondary" className="text-[9px]">🦷 {t}</Badge>)}
-        </div>
-      )}
-    </div>
   );
 
   // Track which sub-tabs have been opened so we don't unmount their state when
@@ -379,7 +196,13 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
             findingIds={selectedFindingIds}
             findings={findings}
             autoShowForm={autoShowPlanForm}
-            onPlanFinalized={() => { setAutoShowPlanForm(false); setSelectedFindingIds([]); loadProcedures(); }}
+            onPlanFinalized={() => {
+              setAutoShowPlanForm(false);
+              setSelectedFindingIds([]);
+              loadProcedures();          // bumps proceduresReloadSignal internally
+              invalidateClinical(patientId);
+              loadCounts();
+            }}
             patientName={patientName}
             doctorName={doctorName}
             patientAge={patientAge}
@@ -454,15 +277,18 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
           }}
         />
 
-        {/* Clinical Summary */}
-        <ClinicalSummary />
+        {/* Clinical Summary — mobile/tablet only; on xl+ it lives inside the right aside header. */}
+        <div className="xl:hidden">
+          <ClinicalSummary />
+        </div>
 
-        {/* xl+ : 12-col workbench — chart + ledger left (8), workflow right (4, sticky).
+        {/* xl+ : 12-col workbench — chart pinned + ledger scrolling on left (8), workflow right (4, sticky).
             Below xl: stacked, with Sheet/Dock for workflow. */}
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-3">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-start">
           <div className="xl:col-span-8 space-y-3 min-w-0">
-            {/* Primary canvas: full-width dental chart. */}
-            <div className="border rounded-lg p-3 bg-card">
+            {/* Primary canvas: dental chart — sticky on xl+ so it stays visible
+                while procedures & ledger below scroll. */}
+            <div className="border rounded-lg p-3 bg-card xl:sticky xl:top-16 xl:z-10 xl:max-h-[calc(100vh-5rem)] xl:overflow-y-auto">
               <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
                 <p className="text-xs font-semibold">Dental Chart</p>
                 <Button
@@ -519,6 +345,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
                     if (error) { toast.error('Failed to add procedure'); return; }
                     toast.success(`Procedure planned (${payload.teeth.length} tooth)`);
                     loadProcedures();
+                    invalidateClinical(patientId);
                   } else if (payload.kind === 'advance_procedure') {
                     const patch: any = { status: payload.nextStatus };
                     if (payload.nextStatus === 'completed') {
@@ -529,6 +356,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
                     if (error) { toast.error('Failed to update procedure'); return; }
                     toast.success(payload.nextStatus === 'completed' ? 'Procedure completed' : 'Procedure started');
                     loadProcedures();
+                    invalidateClinical(patientId);
                   }
                 }}
               />
@@ -543,15 +371,20 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
                 patientId={patientId}
                 patientName={patientName}
                 onProcedureChange={loadProcedures}
+                reloadSignal={proceduresReloadSignal}
               />
             </div>
           </div>
 
           {/* Inline workflow at xl+ — always visible, sticky beside chart */}
           <aside className="hidden xl:flex xl:col-span-4 flex-col border rounded-lg p-3 bg-card sticky top-16 self-start max-h-[calc(100vh-5rem)] min-h-0">
-            <div className="flex items-center justify-between pb-2 mb-2 border-b shrink-0 gap-2">
-              <p className="text-xs font-semibold">Findings · Plans</p>
-              {workflowHeaderExtra}
+            <div className="pb-2 mb-2 border-b shrink-0 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold">Findings · Plans</p>
+                {workflowHeaderExtra}
+              </div>
+              {/* Summary lives here on xl+ — clinic-grade overview without taking top space. */}
+              <ClinicalSummary />
             </div>
             <div className="flex-1 min-h-0 flex flex-col">
               <SubTabs />

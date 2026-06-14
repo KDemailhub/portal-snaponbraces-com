@@ -21,9 +21,12 @@ interface Props {
   patientId: string;
   patientName?: string;
   onProcedureChange?: () => void;
+  /** Bumped by parent to force ProcedureExecutionInline to re-fetch
+   *  (e.g. after a treatment plan is finalised). */
+  reloadSignal?: number;
 }
 
-export default function ProceduresAndLedgerPanel({ patientId, patientName, onProcedureChange }: Props) {
+export default function ProceduresAndLedgerPanel({ patientId, patientName, onProcedureChange, reloadSignal }: Props) {
   return (
     <div className="space-y-3">
       {/* Execution list + ad-hoc add */}
@@ -33,6 +36,7 @@ export default function ProceduresAndLedgerPanel({ patientId, patientName, onPro
           patientName={patientName}
           embedded
           onBillingUpdate={() => { onProcedureChange?.(); }}
+          reloadSignal={reloadSignal}
         />
       </div>
 

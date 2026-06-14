@@ -47,9 +47,11 @@ interface ProcedureExecutionInlineProps {
   patientName?: string;
   onBillingUpdate?: () => void;
   embedded?: boolean;
+  /** Parent-driven reload trigger — bumped after plan finalise / chart quick-add. */
+  reloadSignal?: number;
 }
 
-export default function ProcedureExecutionInline({ patientId, patientName, onBillingUpdate, embedded }: ProcedureExecutionInlineProps) {
+export default function ProcedureExecutionInline({ patientId, patientName, onBillingUpdate, embedded, reloadSignal }: ProcedureExecutionInlineProps) {
   const { user } = useAuth();
   const { effectiveUserId } = useEffectiveUser();
   const { isAdmin, isReceptionist, isAccounts, role } = useRole();
@@ -172,6 +174,15 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
   }, [patientId]);
 
   useEffect(() => { loadProcedures(); }, [loadProcedures]);
+
+  // Parent can force a refetch by bumping `reloadSignal` (e.g. plan finalised,
+  // chart quick-add). Realtime should already cover most cases, but this
+  // guarantees an immediate refresh inside the same client session even when
+  // realtime is throttled / disconnected.
+  useEffect(() => {
+    if (reloadSignal === undefined) return;
+    loadProcedures();
+  }, [reloadSignal, loadProcedures]);
 
   // Realtime: any change to this patient's procedure_records (made elsewhere —
   // plan finalize, voice intent, another user, DB trigger) refreshes the list

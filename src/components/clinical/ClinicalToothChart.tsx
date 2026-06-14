@@ -115,6 +115,10 @@ const SEVERITY_WEIGHT: Record<string, number> = {
   mild: 1,
 };
 
+/** Neutral colour used in legend swatches that illustrate "specialty colour"
+ *  without anchoring to a particular specialty. */
+const SPECIALTY_HINT_COLOR = 'hsl(var(--primary))';
+
 function findArch(tooth: string): string[] | null {
   for (const arch of ALL_ARCHES) if (arch.includes(tooth)) return arch;
   return null;
@@ -345,13 +349,12 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
             const codeArr = Array.isArray(f.icd10_codes) ? f.icd10_codes : [];
             const firstCode = codeArr.map((c: any) => (typeof c === 'string' ? c : c?.code)).find(Boolean) as string | undefined;
             const swatchColor = firstCode ? colorMap.forCode(firstCode) : colorMap.forName(f.finding_description || '');
+            const label = f.finding_description?.trim() || firstCode || 'Finding';
             return (
-              <div key={`f-${f.id}`} className="flex items-center gap-1.5">
+              <div key={`f-${f.id}`} className="flex items-center gap-1.5" title={firstCode || label}>
                 <span aria-hidden className="w-2 h-2 rounded-sm shrink-0" style={{ backgroundColor: swatchColor }} />
                 <span className="font-medium text-amber-600">Finding:</span>
-                <span className="flex-1">
-                  {f.finding_description || codeArr.map((c: any) => typeof c === 'string' ? c : c?.code).filter(Boolean).join(', ')}
-                </span>
+                <span className="flex-1 truncate">{label}</span>
                 <Badge variant="outline" className="text-[8px]">{f.severity}</Badge>
               </div>
             );
@@ -565,46 +568,53 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
             {legendOpen && (
               <div className="mt-2 space-y-2 text-[10px]">
                 {/* Severity & state */}
-                <div>
-                  <p className="font-medium text-foreground/70 mb-1">Severity &amp; state</p>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
-                    <span className="flex items-center gap-1">
+                <div className="space-y-1.5">
+                  <p className="font-medium text-foreground/70">What the chart means</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1 text-muted-foreground">
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-3 h-3 rounded" style={{ border: `${SEVERITY_WEIGHT.severe}px solid ${SEVERITY_BORDER.severe}` }} />
+                      Border thickness = severity
+                    </span>
+                    <span className="flex items-center gap-1.5 opacity-90">
+                      <span className="inline-flex items-center gap-0.5">
+                        <span className="w-2.5 h-2.5 rounded" style={{ border: `${SEVERITY_WEIGHT.mild}px solid ${SEVERITY_BORDER.mild}` }} />
+                        <span className="w-2.5 h-2.5 rounded" style={{ border: `${SEVERITY_WEIGHT.moderate}px solid ${SEVERITY_BORDER.moderate}` }} />
+                        <span className="w-2.5 h-2.5 rounded" style={{ border: `${SEVERITY_WEIGHT.severe}px solid ${SEVERITY_BORDER.severe}` }} />
+                      </span>
+                      Mild · Moderate · Severe
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-3 h-3 rounded" style={{ border: `2px solid ${SPECIALTY_HINT_COLOR}` }} />
+                      Border colour = finding's specialty
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-3 h-3 rounded relative">
+                        <span className="absolute inset-[2px] rounded-sm" style={{ border: `1.5px dashed ${SPECIALTY_HINT_COLOR}` }} />
+                      </span>
+                      Dotted ring = planned / in-progress procedure
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-3 h-3 rounded" style={{ backgroundColor: tint(SPECIALTY_HINT_COLOR, 0.55) }} />
+                      Solid fill = completed procedure
+                    </span>
+                    <span className="flex items-center gap-1.5">
                       <span
                         className="w-3 h-3 rounded"
-                        style={{
-                          border: `${SEVERITY_WEIGHT.severe}px solid ${SEVERITY_BORDER.severe}`,
-                          boxShadow: `0 0 0 2px ${tint(SEVERITY_BORDER.severe, 0.35)}`,
-                        }}
-                      /> Severe (3px + glow)
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <span
-                        className="w-3 h-3 rounded"
-                        style={{ border: `${SEVERITY_WEIGHT.moderate}px solid ${SEVERITY_BORDER.moderate}` }}
-                      /> Moderate (2px)
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <span
-                        className="w-3 h-3 rounded"
-                        style={{ border: `${SEVERITY_WEIGHT.mild}px solid ${SEVERITY_BORDER.mild}` }}
-                      /> Mild (1px)
-                    </span>
-                    <span className="opacity-50">|</span>
-                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded border border-dashed" style={{ borderColor: 'hsl(var(--primary))' }} /> Planned (dotted ring)</span>
-                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded" style={{ backgroundColor: 'hsl(var(--primary) / 0.55)' }} /> Completed (solid fill)</span>
-                    <span className="flex items-center gap-1">
-                      <span
-                        className="w-2.5 h-2.5 rounded"
                         style={{ backgroundImage: 'repeating-linear-gradient(45deg, hsl(var(--warning, 35 92% 50%)) 0 2px, transparent 2px 5px)' }}
-                      /> Conflict
+                      />
+                      Hatched = conflict
                     </span>
                   </div>
+                  <p className="text-[10px] text-muted-foreground/80 pl-0.5">
+                    Conflict appears when a finding, plan and execution disagree on the same tooth — open the tooth to reconcile.
+                  </p>
                 </div>
 
                 {/* Findings on chart */}
                 {findingsGrouped.length > 0 && (
                   <div>
-                    <p className="font-medium text-foreground/70 mb-1">Findings on this chart</p>
+                    <p className="font-medium text-foreground/70 mb-0.5">Findings on this chart</p>
+                    <p className="text-[9px] text-muted-foreground/80 mb-1">Findings here become candidates for new plans.</p>
                     <div className="max-h-32 overflow-y-auto space-y-1">
                       {findingsGrouped.map(([cat, items]) => (
                         <div key={`fg-${cat}`} className="flex flex-wrap items-center gap-x-2 gap-y-1">
