@@ -27,7 +27,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Input } from '@/components/ui/input';
-import { Search, Stethoscope, ClipboardList, Syringe } from 'lucide-react';
+import { Search, Stethoscope, ClipboardList, Syringe, ChevronDown, ChevronRight } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useClinicalCodes } from '@/hooks/useClinicalData';
 import { useClinicalColorMap } from '@/hooks/useClinicalColorMap';
@@ -42,6 +42,8 @@ export interface ChartFinding {
   icd10_codes: any;
   severity: string;
   status: string;
+  /** Optional — used to pick the "latest" finding per tooth for visual layering. */
+  created_at?: string | null;
 }
 
 export interface ChartProcedure {
@@ -50,6 +52,8 @@ export interface ChartProcedure {
   procedure_name: string;
   procedure_code: string | null;
   status: string | null;
+  /** Optional — used to pick the "latest" procedure per tooth for visual layering. */
+  created_at?: string | null;
 }
 
 const UPPER_TEETH = ['18','17','16','15','14','13','12','11','21','22','23','24','25','26','27','28'];
