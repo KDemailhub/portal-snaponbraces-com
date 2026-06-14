@@ -165,66 +165,6 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
     </Card>
   );
 
-  const DentalChart = ({ compact = false }: { compact?: boolean }) => (
-    <div className={compact ? 'space-y-0.5' : 'space-y-1.5'}>
-      <div className="flex items-center justify-between flex-wrap gap-1">
-        <div className="flex gap-2 flex-wrap text-[9px]">
-          <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-primary/40 border border-primary" /> Selected</span>
-          <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-amber-500/40 border border-amber-400" /> Finding</span>
-          <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-red-500/40 border border-red-400" /> In-progress</span>
-          <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-green-500/40 border border-green-400" /> Completed</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <label className="flex items-center gap-1 text-[9px] text-muted-foreground cursor-pointer">
-            <input type="checkbox" checked={showDeciduous} onChange={e => setShowDeciduous(e.target.checked)} className="h-3 w-3" /> Deciduous
-          </label>
-          {selectedTeeth.length > 0 && (
-            <Button size="sm" variant="ghost" className="h-5 text-[8px] px-1.5" onClick={() => setSelectedTeeth([])}>
-              Clear ({selectedTeeth.length})
-            </Button>
-          )}
-        </div>
-      </div>
-      <p className="text-[8px] text-muted-foreground text-center">Click to select · Shift+Click for range · Hover for ledger · Vertical line = midline</p>
-      {(() => {
-        const sz = compact ? 'w-5 h-5 text-[7px]' : 'w-7 h-7 text-[9px]';
-        const [ur, ul] = splitArch(UPPER_TEETH);
-        const [lr, ll] = splitArch(LOWER_TEETH);
-        return (
-          <div className="space-y-1">
-            <div className="flex justify-between text-[8px] uppercase tracking-wider text-muted-foreground px-6">
-              <span>Upper Right (Q1)</span><span>Upper Left (Q2)</span>
-            </div>
-            {renderArch(ur, ul, sz)}
-            <div className="border-t border-dashed border-border/40 my-1" />
-            {renderArch(lr, ll, sz)}
-            <div className="flex justify-between text-[8px] uppercase tracking-wider text-muted-foreground px-6">
-              <span>Lower Right (Q4)</span><span>Lower Left (Q3)</span>
-            </div>
-          </div>
-        );
-      })()}
-      {showDeciduous && (() => {
-        const sz = compact ? 'w-5 h-5 text-[7px]' : 'w-6 h-6 text-[8px]';
-        const [ur, ul] = splitArch(UPPER_DECIDUOUS);
-        const [lr, ll] = splitArch(LOWER_DECIDUOUS);
-        return (
-          <div className="space-y-1 mt-2 pt-2 border-t border-border/30">
-            <p className="text-[8px] text-muted-foreground text-center font-medium">DECIDUOUS</p>
-            {renderArch(ur, ul, sz)}
-            <div className="border-t border-dashed border-border/40 my-1" />
-            {renderArch(lr, ll, sz)}
-          </div>
-        );
-      })()}
-      {selectedTeeth.length > 0 && (
-        <div className="flex gap-1 mt-1 flex-wrap">
-          {selectedTeeth.map(t => <Badge key={t} variant="secondary" className="text-[9px]">🦷 {t}</Badge>)}
-        </div>
-      )}
-    </div>
-  );
-
   // Track which sub-tabs have been opened so we don't unmount their state when
   // user switches back. But on first render, only the active tab mounts → no
   // parallel fetches for Findings + Plans + Execution at the same time.
