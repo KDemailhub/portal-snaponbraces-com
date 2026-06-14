@@ -1,151 +1,125 @@
 
-# Goal
+# Plan — Cloud cost cut + cross-module categories, inventory, and reporting
 
-Make the Clinical workspace read at-a-glance, simplify the legend wording, fix the "plan finalised → procedures don't refresh" gap, normalise popover/badge text so codes are replaced by short descriptions, pin the dental chart on desktop while the procedure/ledger column scrolls, and slim mobile toolbars to icon buttons with hover/long-press tooltips. All changes are presentation + a few small wiring fixes — no schema changes.
-
----
-
-## 1 · Specialty-driven colours: verify & close the gaps
-
-Today colours resolve via `preset.specialty_group → specialty colour → preset.mappings.color override → code/name inference → hash`. The pipeline is correct, but a few entry points still bypass it:
-
-- `ClinicalWorkflowPanel.renderQuadrant` (the *old* in-panel mini chart at lines 180-217) uses ad-hoc green/red/amber classes instead of `useClinicalColorMap`. It's only referenced by an unused `DentalChart` component — delete the dead code so the real `ClinicalToothChart` is the only chart in the app.
-- `ProcedurePickerCombobox`, `ProcedureExecutionInline`, plan-section chips in `PlanEditor`, and `JourneyView` already pass through `useClinicalColorMap`; add a quick audit pass and swap any remaining hard-coded chips for `<ClinicalSwatch />`.
-- Verify `clinical-codes` (ICD-10 catalogue rows surfaced by `useClinicalCodes`) inherit colour via `colorMap.forCode(code)` everywhere. Add a small dev-only `console.assert` in `useClinicalColorMap` that warns once if `forCode` falls through to the hash bucket — this helps spot any future preset gaps in production without changing behaviour.
-
-No data backfill needed; the runtime resolver covers missing `specialty_group`.
-
-## 2 · Legend simplification
-
-Rewrite the "Severity & state" row in `ClinicalToothChart` to drop the px values and any "+ glow" technical wording. Final copy:
-
-```
-Border        thickness = severity (Mild · Moderate · Severe)
-Border colour = finding's specialty
-Dotted ring   = planned / in-progress procedure colour
-Solid fill    = completed procedure colour
-Hatched       = conflict — finding / plan / execution disagree
-```
-
-The three severity swatches stay (1/2/3 px borders are still drawn) but are labelled simply "Mild / Moderate / Severe" with no parenthetical. The "Conflict" entry gets a one-line helper: *"Two records on the same tooth disagree — open the tooth to reconcile."* This finally tells the user what conflict means and when it appears.
-
-## 3 · "What do findings on the chart even do?"
-
-Findings already drive border colour + severity weight. Make their *purpose* obvious:
-
-- In the chart action bar, when ≥1 tooth has a finding, show a contextual chip: *"3 findings on selection — Create plan"* that switches to the Plans tab and pre-fills the form (the existing `onCreatePlanFromFindings` wiring already supports this — wire the chart button to it).
-- The legend's "Findings on this chart" group already exists; add a one-line caption above it: *"Findings here become candidates for new plans."*
-
-## 4 · Plan → Procedures & Ledger refresh after finalise
-
-Bug: `finalizePlan` in `TreatmentPlanOptionsPanel` calls `onPlanFinalized(opt)`. The parent (`ClinicalWorkflowPanel`) handler is `() => { ...; loadProcedures(); }`, but the *Procedures & Ledger* surface (`ProcedureExecutionInline` inside `ProceduresAndLedgerPanel`) maintains its own local query and does not re-fetch on parent state changes. Fix:
-
-- Pass `reloadSignal` prop (incrementing number) from `ClinicalWorkflowPanel` → `ProceduresAndLedgerPanel` → `ProcedureExecutionInline`. Bump it inside `loadProcedures`.
-- Bump the same signal after `add_procedure` quick-action so newly-planned procedures from the chart popover also appear immediately in the ledger.
-- Also call `invalidateClinical(patientId)` (already imported) inside `onPlanFinalized` so any React-Query consumers (patient summary, kanban) refresh.
-
-## 5 · Popover & badge wording — codes vs descriptions
-
-Audit and standardise:
-
-| Surface | Now shows | Change to |
-|---|---|---|
-| Tooth tooltip "Finding:" row | description OR comma-joined codes | description (fallback: first code only) — *never* the code list |
-| Plan editor "Linked findings" badge | `12 · K08.530` | `12 · Embedded teeth` (short description from preset / `clinical_codes.description`) — code stays as `title` on hover |
-| Procedure rows in tooltip / ledger | `Accession of tissue specimen – biopsy` (already description) | unchanged |
-| Findings ICD-10 picker rows | code + description (correct) | unchanged |
-| Chart status counters (Findings · Planned · In Progress · Completed · …) | already short | unchanged |
-| Filter chip toolbar (`All (10) · Procedure (6) · Finding (7) …`) | mix of count + icon | normalise to `Icon + Label (n)` with consistent spacing |
-
-Add a tiny helper `shortDescribe(code, fallback)` in `src/lib/clinical-color-map.ts` (or new `clinical-labels.ts`) that returns description from preset/code maps with code as `title`. Use it in `ClinicalToothChart` tooltip, `TreatmentPlanOptionsPanel` linked-findings badges, and `PlanEditor` finding chips.
-
-## 6 · Desktop layout — pin the chart, scroll the rest
-
-In `ClinicalWorkflowPanel` (xl+ grid):
-
-- Wrap the **left column's chart card** in a sticky positioner: `xl:sticky xl:top-16 xl:self-start xl:max-h-[calc(100vh-5rem)] xl:overflow-y-auto`.
-- Move the `Procedures & Ledger` card into a separate scrollable sibling beneath. Because the left column is already a flex stack, change to a nested 12-col inside `xl:col-span-8`:
-  - chart sticky on the left (col-span-5 at xl, full-width below)
-  - procedures + ledger scroll on the right (col-span-7 at xl)
-- Move the **Clinical Summary** strip (8 Findings · 0 Planned · 4 Completed …) out of the top full-width row and into the right-aside header above the `Findings · Plans` tabs (free space at xl+). On mobile/tablet it stays at top.
-
-This gives the user a fixed chart while the procedure list, ledger, and notes scroll freely.
-
-## 7 · Mobile toolbar — sleek icon buttons
-
-Replace text-heavy buttons with icon-only `Button size="icon"` variants in:
-- Chart action bar (Quadrant chips UR/UL/LR/LL stay as text, but `Upper / Lower / Full mouth / Deciduous` become icons with `Tooltip` + `aria-label` containing the long label).
-- `ClinicalSummary` strip on mobile collapses to a horizontally-scrollable single row of icon+count pills (`Stethoscope 8`, `ClipboardList 0`, `Activity 4` …).
-- Filter chip toolbar (`Today / 7d / All / Procedure / Finding / Note / Invoice`) becomes icon chips with text only for the active one; tap-and-hold (mobile) or hover (desktop) opens a tooltip showing the label.
-
-Use the existing `Tooltip` provider so the same chip works for both pointer + touch (touch-long-press opens the tooltip; we add `onTouchStart` to surface it).
-
-## 8 · Plan editor "cells don't show full value"
-
-The 12-col procedure row in `TreatmentPlanOptionsPanel` line 338-347 squeezes `Procedure name (col-4) · Code (col-2) · Fee (col-2) · Units (col-2) · Total (col-1) · Trash (col-1)`. On the embedded right-rail (xl col-4) this clips. Restructure to a stacked layout at narrow widths:
-
-- xl+ inline grid stays as-is but with `Procedure col-5 · Code col-2 · Fee col-2 · Units col-1 · Total col-1 · Trash col-1`.
-- below xl, stack to two rows: row 1 = `Procedure name (full-width)`; row 2 = `Code · Fee · Units · Total · Trash` in flex with `tabular-nums` and `text-right` on Fee/Units/Total.
-- Numeric inputs get `inputMode="decimal"` and a min-width so values aren't truncated.
-
-## 9 · Cross-module consistency sweep
-
-- `PlanEditor`, `JourneyView`, `case-pdf.ts`, share-link plan view: confirm they call `useClinicalColorMap`/`<ClinicalSwatch>`; replace any remaining ad-hoc colour with the shared resolver.
-- Admin → Catalog & Presets (`AdminCatalogIO`, `PresetForms`): ensure `specialty_group` is editable and shown as a swatch chip in the list (the column already exists). Add a read-only "Inferred specialty" hint next to code-based presets when `specialty_group` is null, sourced from `clinical-code-specialty.ts`.
-- `docs/wiring-report.md`: append a Pass-7 section documenting the legend rewording, sticky layout, plan-finalise refresh fix, label normalisation helper, and mobile icon-toolbar pattern.
+This plan has three independent tracks. You can approve all or pick. Nothing here changes clinical visuals or breaks existing flows — it adds structure, removes waste, and surfaces analytics.
 
 ---
 
-# Technical summary
+## Track A — Reduce cloud usage (no feature impact)
 
-```
-src/components/clinical/ClinicalToothChart.tsx
-  ├─ legend copy: drop "3px + glow", parenthetical px values
-  ├─ add Conflict helper line + Findings caption
-  └─ contextual "Create plan from findings" chip in action bar
+### What's actually burning credits (measured, not guessed)
 
-src/components/clinical/ClinicalWorkflowPanel.tsx
-  ├─ delete dead in-panel DentalChart + getToothColor + toothInfoMap
-  ├─ sticky chart card on xl+ ; nested 12-col inside left column
-  ├─ move ClinicalSummary into right-aside header at xl+
-  ├─ bump reloadSignal after add_procedure / plan-finalise
-  └─ pass reloadSignal → ProceduresAndLedgerPanel → ProcedureExecutionInline
+I checked the live database. The hot spots are **not** big tables (your largest is `presets` at 815 rows). They are **chatty repeated calls**:
 
-src/components/clinical/ProceduresAndLedgerPanel.tsx
-  └─ accept + forward reloadSignal prop
+| # | Source | Calls measured | Why it's expensive | Plain example |
+|---|---|---|---|---|
+| 1 | Email-queue cron poll | **292,316** | Runs every few seconds whether or not mail is queued | Like checking the mailbox every 5 seconds even when nobody sent anything |
+| 2 | `notifications` polling | 2,632 | Each open tab refetches; no realtime push used | 10 users × tab open all day = thousands of identical fetches |
+| 3 | `presets` full table fetch | 104 calls, no `LIMIT`, no module filter | Every dropdown grabs all 815 rows | Loading the whole catalogue to show 12 procedures |
+| 4 | `treatment_plans` with all sections + remarks | 243 calls, 9ms each | Nested LATERAL joins on every open | Re-fetching the whole plan tree even to show a title |
+| 5 | Realtime channels left subscribed | n/a (code audit) | Each open channel costs steady bytes/min | Like leaving 10 phone lines open even when nobody's talking |
 
-src/components/clinical/ProcedureExecutionInline.tsx
-  └─ refetch when reloadSignal changes
+### Fixes (ranked by ROI)
 
-src/components/clinical/TreatmentPlanOptionsPanel.tsx
-  ├─ procedure row: 2-row stacked layout < xl ; tabular-nums on numbers
-  ├─ Linked-findings badge: short description, code as title only
-  └─ call invalidateClinical(patientId) after finalize / unfinalize
+**A1. Slow the email cron from every-few-seconds to once per minute** (or use NOTIFY trigger). Saves the single largest cost item by ~95%. Zero user impact — emails still leave within 60s.
 
-src/lib/clinical-labels.ts (NEW)
-  └─ shortDescribe(code, fallback) using preset + clinical_codes cache
+**A2. Add a 5-minute client cache + module filter to all preset dropdowns.** `presets` is loaded everywhere; we'll cache by module key (`clinical`, `lab`, `expense`…) and stop refetching on every render. Saves ~80% of preset egress.
 
-src/lib/clinical-color-map.ts
-  └─ dev-only console.warn once when forCode falls to hash bucket
+**A3. Switch `/notifications` and the bell from polling to realtime + invalidate-on-event.** One channel per user instead of repeated polls.
 
-src/pages/PlanEditor.tsx, src/pages/JourneyView.tsx, src/lib/case-pdf.ts
-  └─ audit pass: ensure ClinicalSwatch / colorMap used for every chip
+**A4. Trim the treatment-plan fetch.** Lists pull `{id,title,status,updated_at}` only; full tree only on open. Cuts row width ~10×.
 
-src/pages/AdminCatalogIO.tsx, src/pages/PresetForms.tsx
-  ├─ show specialty swatch + label in preset list
-  └─ "Inferred:" hint when specialty_group is null and code maps via clinical-code-specialty.ts
+**A5. Channel hygiene audit.** Make sure every `supabase.channel(...)` has a matching `removeChannel` on unmount. The `lint-uncapped-queries.mjs` guardrail already exists for `.select()` — I'll add a sibling lint for unbounded realtime subscriptions.
 
-src/components/ui/* (no new components — reuse Button size="icon" + Tooltip)
-docs/wiring-report.md  — append Pass-7 notes
-```
+**A6. Optional — collapse duplicate dashboard counters into one RPC.** Right now several widgets each run their own count query; one `dashboard_counts()` RPC returns them as one row.
 
-# Out of scope
+**Expected outcome:** 60–80% drop in database egress and request count, no visible change to the app.
 
-- No DB migrations; no edits to `presets`, `clinical_findings`, `procedure_records` shape.
-- No billing / RLS / auth changes.
-- No new clinical-catalog rows (the existing JSON already carries `specialty_group`).
-- No redesign of the case-submission tooth picker.
+---
 
-# Risk & rollback
+## Track B — Categorise every preset type (2-level: Category → Subcategory)
 
-All changes are presentation + a derived-data refresh signal + one helper. Each file can be reverted independently. The dead `DentalChart` removal is safe because no `<DentalChart />` JSX call sites exist in the panel after the workflow refactor.
+Today only clinical presets have `specialty_group`. Everything else (`fee`, `item`, `service`, `work_order`, `expense`, `tax`, `discount`, `request_type`, `plan_preset`) has no consistent taxonomy, so analytics can't slice by "type of lab work" or "kind of expense".
+
+### Schema (one small migration)
+
+`presets` already has `category` and `subcategory` columns — they're just under-used. We will:
+
+1. Define a canonical taxonomy per preset `type` (below).
+2. Backfill `category` / `subcategory` from existing names where possible (script with a preview/approve step).
+3. Add a `presets_category_idx` for fast group-by.
+4. Add an admin UI in **Settings → Presets** to edit category/subcategory inline and see uncategorised rows.
+
+### Proposed taxonomies (Category → Subcategory)
+
+- **Lab service / work_order** → Crown & Bridge {PFM, Zirconia, EMax, Full-cast} · Removable {Complete denture, Partial, Flexi} · Orthodontic {Aligner, Retainer, Expander} · Implant {Abutment, Surgical guide, Hybrid} · Repair · Diagnostic {Model, Wax-up}
+- **Clinical fee / procedure** → keep existing specialty groups (Restorative, Endo, Perio, Prostho, Ortho, Surgical, Preventive, Diagnostic)
+- **Item / inventory** → Consumables {Burs, Impression, PPE, Cement} · Materials {Alloy, Ceramic, Resin, Wax} · Lab supplies · Equipment parts
+- **Expense** → Rent · Utilities · Salaries · Marketing · Travel · Lab outsourcing · Software · Other
+- **Tax / discount** → by jurisdiction or scheme (GST-IN, Senior, Insurance, Staff)
+- **Request type** → Consult · Adjustment · Re-make · Warranty · Emergency
+
+Admin can edit these in Settings; defaults seed on migration.
+
+---
+
+## Track C — Inventory + production wiring + reports
+
+### C1. Bill-of-materials (BOM) on presets
+Add a tiny child table `preset_boms (preset_id, item_preset_id, qty, unit)`. Admin sets "1 PFM crown consumes: 1g alloy + 1 impression tray + …".
+
+### C2. Auto-decrement triggers
+- When a `production_jobs.status` flips to `completed` → decrement matching `inventory_items` per the parent service's BOM.
+- When a `procedure_records.status` flips to `done` → same for clinical consumables.
+- Every movement writes an `inventory_transactions` row (table already exists) with reason `production_consume` / `procedure_consume`.
+
+### C3. Reorder points + vendor link
+- `inventory_items.reorder_point` (already exists) — add a daily job that opens a "Low stock" notification and pre-fills a `vendor_orders` draft.
+
+### C4. Four new report views (built on the existing report builder)
+
+1. **Financial by category** — revenue, cost, margin grouped by `presets.category` / `subcategory`, sliceable by doctor/clinic/date.
+2. **Lab/production throughput** — jobs by `job_type` × stage × SLA met/missed, vendor on-time %.
+3. **Inventory & consumption** — stock value, slow movers (>90 days no movement), consumption per procedure category.
+4. **Clinical mix** — findings vs procedures by specialty, funnel: finding → planned → done.
+
+All four reuse `src/lib/report-spec.ts` allowlist (just register the new entities + columns), so they're AI-safe and bounded.
+
+---
+
+## Cross-module wiring checklist (production-ready)
+
+For every change above I will also:
+- Update `Settings → Presets` UI to expose `category`/`subcategory` editors and a "Show uncategorised" filter.
+- Make every preset picker (`PlanEditor`, `CaseSubmission`, `ExpensesList`, `ProductionJobEntry`, `BillingList`, `Inventory`) pass a `module` filter so dropdowns only show relevant rows (also reduces egress — overlaps with A2).
+- Verify RLS + GRANTs on the new `preset_boms` table.
+- Add the new report registrations to the AI report schema so natural-language queries work.
+- Update `docs/wiring-report.md` with the new categories + report list.
+
+---
+
+## Out of scope (call out so nothing is assumed)
+
+- Will not touch clinical chart visuals or color logic (Pass-7 is final).
+- Will not change auth, billing rules, or RLS architecture.
+- Will not add a 3rd category level (you chose 2-level).
+- Will not auto-fix every uncategorised preset — admin reviews the suggestions.
+
+---
+
+## Suggested order if you want to phase it
+
+1. **Track A1 + A2** first — biggest cost cut, zero risk, ships in one pass.
+2. **Track B** migration + admin UI.
+3. **Track C1–C3** inventory wiring.
+4. **Track C4** reports last (depends on B + C being in place).
+
+---
+
+## One thing I'd like to confirm before building
+
+The cron in A1 is the single biggest line item. Two options, equally safe:
+- **Slow the poll** to 60s (simple, ~95% reduction).
+- **Trigger-driven** — pg trigger calls `net.http_post` only when a new row lands in the queue (closer to ~99% reduction, slightly more code).
+
+If you have no preference, I'll go with the trigger-driven approach because it scales better as email volume grows.
