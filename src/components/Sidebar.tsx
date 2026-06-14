@@ -234,7 +234,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
       { to: '/audit-logs', icon: History, label: 'Activity Logs', show: !isPatient && gate(isAdmin || isStaff, 'audit') },
     ] },
     { label: 'Data', links: [
-      { to: '/admin/exports', icon: FolderOpen, label: 'Export Data', show: isAdmin },
+      { to: '/admin/exports', icon: FolderOpen, label: 'Backup & Restore', show: isAdmin },
       { to: '/archives', icon: Archive, label: 'Archives', show: isAdmin },
       { to: '/admin/tools', icon: Wrench, label: 'Tools Library', show: isAdmin },
     ] },
