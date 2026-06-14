@@ -131,7 +131,17 @@ export default function Profile() {
   const startMfaEnroll = async () => {
     setEnrolling(true);
     try {
-      const { data, error } = await supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Authenticator App' });
+      // Clean up any stale unverified factors from prior aborted attempts —
+      // otherwise enroll() returns mfa_factor_name_conflict (422).
+      try {
+        const { data: existing } = await supabase.auth.mfa.listFactors();
+        const stale = (existing?.all || []).filter((f: any) => f.factor_type === 'totp' && f.status !== 'verified');
+        for (const f of stale) {
+          try { await supabase.auth.mfa.unenroll({ factorId: f.id }); } catch { /* ignore */ }
+        }
+      } catch { /* ignore */ }
+      const friendlyName = `Authenticator App ${new Date().toISOString().slice(0, 16)}`;
+      const { data, error } = await supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName });
       if (error) throw error;
       setQrCode(data.totp.qr_code);
       setMfaSecret((data.totp as any).secret || null);
