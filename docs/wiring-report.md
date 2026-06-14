@@ -48,3 +48,15 @@ Date: 2026-05-22
 - **Plan-status filter for "planned dotted ring"**: `procedure_records` has no `plan_section_id` column today, so we can't filter out procedures that belong to a still-draft `treatment_plans` row. Current rule (any `procedure_records` row with status planned/in_progress shows the dotted ring) already matches the user's spec ("procedure added for those teeth → dotted ring"). Reopen if a `plan_section_id`/link is added.
 - **PlanEditor / JourneyView swatches**: both pages render `plan_sections.data_json` blobs without explicit `procedure_code` / `finding_description` fields, so dropping a one-line `<ClinicalSwatch>` would require a small data-shape change in `plan-section-normalization.ts` to surface those keys. Logged for a future pass.
 - **Preset specialty backfill**: optional `scripts/backfill-preset-specialty.ts` deferred — runtime resolver now infers specialty from code/name so missing `presets.specialty_group` no longer affects chart colours.
+
+## Pass-7 — Workspace polish + plan→procedure refresh fix (2026-06-14)
+
+- **Legend rewritten** in `ClinicalToothChart`: dropped technical "3px + glow" wording; rows now read "Border thickness = severity", "Border colour = finding's specialty", "Dotted ring = planned / in-progress procedure", "Solid fill = completed procedure", "Hatched = conflict". Added one-line helper explaining when conflict appears and a caption clarifying that on-chart findings become candidates for new plans.
+- **Pinned chart on desktop**: chart card is `xl:sticky xl:top-16` with its own scroll so the procedures & ledger column scrolls independently underneath.
+- **Clinical Summary** moved into the right-aside header at xl+ so vertical space above the chart isn't wasted; mobile/tablet keep it at top.
+- **Plan finalise → procedures refresh**: introduced `reloadSignal` plumbing (`ClinicalWorkflowPanel` → `ProceduresAndLedgerPanel` → `ProcedureExecutionInline`). `loadProcedures()` bumps the signal; finalising a plan / quick-add-from-chart now forces an immediate refetch in the execution panel even when realtime is throttled. `invalidateClinical(patientId)` also called after finalise/unfinalise/quick-add.
+- **Plan editor row layout** restructured to a two-row stacked layout (full-width name, then code · fee · qty · total · trash) with `tabular-nums text-right` and `inputMode="decimal/numeric"`. Eliminates clipping inside the narrow right-rail.
+- **Linked-findings badges** in plan editor now show short description from the preset catalogue / clinical_codes lookup; the ICD-10 code stays as the `title` attribute for hover/audit.
+- **Tooth tooltip** "Finding:" row uses description first (code as `title`), never the raw code list.
+- **Dead code removed**: legacy in-panel `DentalChart` + ad-hoc green/red/amber `getToothColor` helper deleted from `ClinicalWorkflowPanel` — `ClinicalToothChart` is now the single chart surface.
+- **New helper** `src/lib/clinical-labels.ts` exposes `shortDescribe(code, fallback, sources)` and `buildPresetByCode()` for reuse across plans, journeys and PDFs.
