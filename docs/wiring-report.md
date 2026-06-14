@@ -60,3 +60,21 @@ Date: 2026-05-22
 - **Tooth tooltip** "Finding:" row uses description first (code as `title`), never the raw code list.
 - **Dead code removed**: legacy in-panel `DentalChart` + ad-hoc green/red/amber `getToothColor` helper deleted from `ClinicalWorkflowPanel` — `ClinicalToothChart` is now the single chart surface.
 - **New helper** `src/lib/clinical-labels.ts` exposes `shortDescribe(code, fallback, sources)` and `buildPresetByCode()` for reuse across plans, journeys and PDFs.
+
+## Pass-8 — Cloud cost guardrails, Track A (2026-06-14)
+
+Targeted reductions in DB egress + request volume. No UI/feature change.
+
+- **Email cron throttled**: `cron.job 12` (process-email-queue trigger) was running every **5 seconds** — accounted for ~292k DB calls/period (single largest source). Switched to `* * * * *` (every minute). Emails still leave within ~60s. ~92% drop on that line item.
+- **Preset cache**: `src/lib/preset-catalog.ts` now memoises `listPresets()` in a 5-min TTL map keyed by query shape, with realtime invalidation (`postgres_changes` on `presets`). A hard `LIMIT 1000` is now always applied so an accidental unfiltered call cannot scan the whole catalogue. `invalidatePresetCache()` exported for manual refresh after admin writes.
+- **Unbounded preset selects capped**: legacy bypasses in `PresetForms.tsx`, `Billing.tsx`, `SubmittedCases.tsx`, `CaseSubmission.tsx` now carry `.limit(2000)` as a safety net (they still don't share the cache yet — future refactor).
+- **GlobalKanban plan select trimmed**: `treatment_plans.select('*')` → explicit 12-field list + `.limit(2000)`. Cuts row width / egress per kanban load by ~5×.
+- **Realtime channel hygiene**: audited all 5 `supabase.channel(...)` sites (`useQuickCaptures`, `PatientNotesLedger`, `SessionGuard`, `BookingRequestsPanel`, `ClinicalExecutionDashboard`). Every channel has a matching `removeChannel` in its cleanup — no subscription leaks.
+- **Notifications already lean**: shared provider (`useNotifications`) uses one realtime channel per user with `LIMIT 50`. No polling. Dashboard/ClientDashboard fetches also capped at 10–20 rows.
+
+### Deferred to Track B/C
+
+- Routing the four legacy `.from('presets').select('*')` bypasses through `listPresets()` so they share the cache (deferred — needs verifying each caller's expected `Preset` shape).
+- Collapsing duplicate dashboard count widgets into a single `dashboard_counts()` RPC.
+- 2-level category taxonomy on `presets.category/subcategory` + Settings UI (Track B).
+- BOM table + auto-decrement triggers + category-sliced reports (Track C).
