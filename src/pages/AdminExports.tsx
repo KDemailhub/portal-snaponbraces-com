@@ -118,7 +118,7 @@ export default function AdminExports() {
   const [restoreReport, setRestoreReport] = useState<Array<{ table: string; inserted: number; updated: number; deleted: number; errors: string[] }> | null>(null);
   const [restoreRows, setRestoreRows] = useState<Record<string, any[]>>({});
 
-  useEffect(() => { document.title = 'Admin Exports — Full Backup'; }, []);
+  useEffect(() => { document.title = 'Backup & Restore — Admin'; }, []);
 
   const grouped = useMemo(() => {
     const m = new Map<string, DatasetSpec[]>();
@@ -323,10 +323,10 @@ export default function AdminExports() {
         <div>
           <h1 className="text-2xl font-semibold flex items-center gap-2">
             <FileArchive className="h-6 w-6 text-primary" />
-            Admin exports
+            Backup & Restore
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Generate a full or partial backup ZIP containing one JSON file per dataset, plus a manifest. Asset binaries are referenced, not embedded.
+            Generate a full or partial backup ZIP (one JSON file per dataset + manifest) and restore from any previous backup. Asset binaries are referenced, not embedded.
           </p>
         </div>
         <Badge variant="outline" className="gap-1">
