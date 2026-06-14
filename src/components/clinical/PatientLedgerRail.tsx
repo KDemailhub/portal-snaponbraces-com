@@ -80,9 +80,9 @@ export default function PatientLedgerRail({ patientId }: { patientId: string }) 
         ) : (
           <>
             <div className="space-y-1 text-xs">
-              <div className="flex justify-between"><span className="text-muted-foreground">Billed</span><span className="text-foreground font-medium">{formatMoney(totalBilled, currency)}</span></div>
-              <div className="flex justify-between"><span className="text-muted-foreground">Paid</span><span className="text-green-600 font-medium">{formatMoney(totalPaid, currency)}</span></div>
-              <div className="flex justify-between font-semibold"><span>Outstanding</span><span className={outstanding > 0 ? 'text-destructive' : 'text-foreground'}>{formatMoney(outstanding, currency)}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Billed</span><span className="text-foreground font-medium tabular-nums whitespace-nowrap">{formatMoney(totalBilled, currency)}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Paid</span><span className="text-green-600 font-medium tabular-nums whitespace-nowrap">{formatMoney(totalPaid, currency)}</span></div>
+              <div className="flex justify-between font-semibold"><span>Outstanding</span><span className={`tabular-nums whitespace-nowrap ${outstanding > 0 ? 'text-destructive' : 'text-foreground'}`}>{formatMoney(outstanding, currency)}</span></div>
             </div>
 
             {pendingReception > 0 && (
@@ -108,7 +108,7 @@ export default function PatientLedgerRail({ patientId }: { patientId: string }) 
                       <p className="text-[10px] text-muted-foreground">{format(new Date(inv.created_at), 'dd/MM/yyyy')}</p>
                     </div>
                     <div className="text-right">
-                      <p className="text-foreground font-medium">{formatMoney(inv.amount_usd, inv.currency_local || 'USD')}</p>
+                      <p className="text-foreground font-medium tabular-nums whitespace-nowrap">{formatMoney(inv.amount_usd, inv.currency_local || 'USD')}</p>
                       <Badge variant="outline" className="text-[9px]">{inv.status}</Badge>
                     </div>
                   </div>
@@ -124,7 +124,7 @@ export default function PatientLedgerRail({ patientId }: { patientId: string }) 
                   {receipts.slice(0, 3).map(r => (
                     <div key={r.id} className="flex items-center justify-between text-xs">
                       <span className="text-muted-foreground flex items-center gap-1"><Receipt className="w-3 h-3" /> {r.payment_method}</span>
-                      <span className="text-green-600 font-medium">{formatMoney(safeNum(r.amount), currency)}</span>
+                      <span className="text-green-600 font-medium tabular-nums whitespace-nowrap">{formatMoney(safeNum(r.amount), currency)}</span>
                     </div>
                   ))}
                 </div>
