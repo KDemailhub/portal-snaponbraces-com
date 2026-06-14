@@ -872,7 +872,7 @@ export default function PatientDetail() {
         </div>
       </header>
 
-      <main className="container mx-auto px-4 py-6 max-w-6xl">
+      <main className="container mx-auto px-4 xl:px-8 py-6 max-w-screen-2xl">
         {/* 4-Tab Hub */}
         {/* Quick Links Row */}
         <div className="flex items-center gap-2 mb-4 overflow-x-auto pb-1">

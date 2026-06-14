@@ -27,7 +27,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Input } from '@/components/ui/input';
-import { Search, Stethoscope, ClipboardList, Syringe } from 'lucide-react';
+import { Search, Stethoscope, ClipboardList, Syringe, ChevronDown, ChevronRight } from 'lucide-react';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useClinicalCodes } from '@/hooks/useClinicalData';
 import { useClinicalColorMap } from '@/hooks/useClinicalColorMap';
@@ -42,6 +42,8 @@ export interface ChartFinding {
   icd10_codes: any;
   severity: string;
   status: string;
+  /** Optional — used to pick the "latest" finding per tooth for visual layering. */
+  created_at?: string | null;
 }
 
 export interface ChartProcedure {
@@ -50,6 +52,8 @@ export interface ChartProcedure {
   procedure_name: string;
   procedure_code: string | null;
   status: string | null;
+  /** Optional — used to pick the "latest" procedure per tooth for visual layering. */
+  created_at?: string | null;
 }
 
 const UPPER_TEETH = ['18','17','16','15','14','13','12','11','21','22','23','24','25','26','27','28'];
@@ -124,6 +128,16 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
   const isMobile = useIsMobile();
   const [lastClicked, setLastClicked] = useState<string | null>(null);
   const [actionMenuOpen, setActionMenuOpen] = useState(false);
+  const [legendOpen, setLegendOpen] = useState<boolean>(() => {
+    try { return localStorage.getItem('clinical.chartLegend.open') === '1'; } catch { return false; }
+  });
+  const toggleLegend = () => {
+    setLegendOpen((v) => {
+      const next = !v;
+      try { localStorage.setItem('clinical.chartLegend.open', next ? '1' : '0'); } catch { /* ignore */ }
+      return next;
+    });
+  };
 
   const { map: colorMap, presets } = useClinicalColorMap();
   const { data: clinicalCodes = [] } = useClinicalCodes(!readOnly);
@@ -147,6 +161,15 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
         else if (p.status === 'in_progress') s.inProgress.push(p);
         else s.planned.push(p);
       });
+    });
+    // Sort each bucket newest → oldest so [0] is the "latest instance".
+    const byCreatedDesc = (a: { created_at?: string | null }, b: { created_at?: string | null }) =>
+      (b.created_at || '').localeCompare(a.created_at || '');
+    m.forEach((s) => {
+      s.findings.sort(byCreatedDesc);
+      s.planned.sort(byCreatedDesc);
+      s.inProgress.sort(byCreatedDesc);
+      s.completed.sort(byCreatedDesc);
     });
     return m;
   }, [findings, procedures]);
@@ -185,45 +208,44 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
     const isSelected = selectedTeeth.includes(tooth);
     const conflict = conflictTeeth?.has(tooth);
 
-    // Pick the dominant procedure for colour.
-    const completed = st?.completed[0];
-    const planned = st?.inProgress[0] || st?.planned[0];
-    const dominant = completed || planned;
-    const procColor = dominant
-      ? (dominant.procedure_code
-          ? colorMap.forCode(dominant.procedure_code)
-          : colorMap.forName(dominant.procedure_name))
+    // ─── Layered visual model — latest instance wins inside each layer ────
+    // Layer 1 (solid fill)  = latest COMPLETED procedure's colour
+    // Layer 2 (dotted ring) = latest PLANNED / IN-PROGRESS procedure's colour
+    // Layer 3 (outer border)= latest active FINDING's colour, weight = severity
+    // All three layers paint independently so prior care stays visible.
+    const latestCompleted = st?.completed[0];
+    const latestPlanned = st?.inProgress[0] || st?.planned[0];
+    const latestFinding = st?.findings[0];
+
+    const completedColor = latestCompleted
+      ? (latestCompleted.procedure_code
+          ? colorMap.forCode(latestCompleted.procedure_code)
+          : colorMap.forName(latestCompleted.procedure_name))
       : null;
-
-    // Pick worst finding severity for border.
-    const worstSeverity = st?.findings.reduce<string | null>((acc, f) => {
-      if (!acc) return f.severity;
-      return (SEVERITY_RANK[f.severity] || 0) > (SEVERITY_RANK[acc] || 0) ? f.severity : acc;
-    }, null) || null;
-
-    // Worst finding → its colour (used as fill fallback when there is no procedure).
-    const worstFinding = st?.findings[0];
-    const findingColor = worstFinding
+    const plannedColor = latestPlanned
+      ? (latestPlanned.procedure_code
+          ? colorMap.forCode(latestPlanned.procedure_code)
+          : colorMap.forName(latestPlanned.procedure_name))
+      : null;
+    const findingColor = latestFinding
       ? (() => {
-          const codeArr = Array.isArray(worstFinding.icd10_codes) ? worstFinding.icd10_codes : [];
+          const codeArr = Array.isArray(latestFinding.icd10_codes) ? latestFinding.icd10_codes : [];
           const firstCode = codeArr
             .map((c: any) => (typeof c === 'string' ? c : c?.code))
             .find(Boolean) as string | undefined;
           return firstCode
             ? colorMap.forCode(firstCode)
-            : colorMap.forName(worstFinding.finding_description || '');
+            : colorMap.forName(latestFinding.finding_description || '');
         })()
       : null;
 
-    // Fill priority: completed proc (solid) > planned proc (medium) > finding (soft).
-    const fillColor = procColor || findingColor;
-    const fillAlpha = completed ? 0.5 : planned ? 0.22 : findingColor ? 0.18 : 0;
+    const severityWeight =
+      latestFinding?.severity === 'severe' ? 2.5 :
+      latestFinding?.severity === 'moderate' ? 2 :
+      latestFinding ? 1.75 : 1;
 
-    // Border priority: severity colour > planned/in-progress procedure colour > default.
-    const borderColor = worstSeverity
-      ? SEVERITY_BORDER[worstSeverity]
-      : (procColor || undefined);
-    const isDotted = !completed && !!planned; // planned/in-progress only → dotted
+    // Outer border: latest finding colour (preferred), else neutral.
+    const borderColor = findingColor || 'hsl(var(--border))';
 
     // Count of extra entries for the overflow dot row.
     const totalEntries = (st?.findings.length || 0) + (st?.planned.length || 0) + (st?.inProgress.length || 0) + (st?.completed.length || 0);
@@ -232,26 +254,29 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
       [...st.completed, ...st.inProgress, ...st.planned].slice(1, 4).forEach((p, i) => {
         extras.push({ key: `p${p.id}-${i}`, color: p.procedure_code ? colorMap.forCode(p.procedure_code) : colorMap.forName(p.procedure_name) });
       });
-      st.findings.slice(worstFinding ? 1 : 0, 3).forEach((f, i) => {
+      st.findings.slice(latestFinding ? 1 : 0, 3).forEach((f, i) => {
         const codeArr = Array.isArray(f.icd10_codes) ? f.icd10_codes : [];
         const firstCode = codeArr.map((c: any) => (typeof c === 'string' ? c : c?.code)).find(Boolean) as string | undefined;
         extras.push({ key: `f${f.id}-${i}`, color: firstCode ? colorMap.forCode(firstCode) : colorMap.forName(f.finding_description || '') });
       });
     }
     const extraDots = extras.slice(0, 3);
-    const overflow = totalEntries - 1 - extraDots.length; // -1 for dominant already shown via fill
+    const overflow = Math.max(0, totalEntries - 1 - extraDots.length); // -1 for dominant already shown via fill
 
     const dimensions = size === 'sm'
       ? 'w-6 h-7'
       : (isMobile ? 'w-10 h-11' : 'w-9 h-10');
     const fontSize = size === 'sm' ? 'text-[8px]' : (isMobile ? 'text-[11px]' : 'text-[10px]');
 
+    // Outer button uses the FINDING layer (border colour + severity weight).
+    // Inner absolutely-positioned rings paint the planned (dotted) and
+    // completed (solid fill) layers — so all three coexist without fighting.
     const style: React.CSSProperties = {
-      borderColor: isSelected ? 'hsl(var(--primary))' : (borderColor || 'hsl(var(--border))'),
-      borderWidth: isSelected ? 2.5 : (worstSeverity || procColor) ? 2 : 1.5,
-      borderStyle: isDotted ? 'dashed' : 'solid',
-      backgroundColor: fillColor && fillAlpha > 0 ? tint(fillColor, fillAlpha) : undefined,
-      color: fillColor && completed ? 'white' : undefined,
+      borderColor: isSelected ? 'hsl(var(--primary))' : borderColor,
+      borderWidth: isSelected ? 2.5 : severityWeight,
+      borderStyle: 'solid',
+      backgroundColor: completedColor ? tint(completedColor, 0.55) : undefined,
+      color: completedColor ? 'white' : undefined,
     };
 
     const toothBody = (
@@ -270,6 +295,16 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
             style={{
               backgroundImage:
                 'repeating-linear-gradient(45deg, hsl(var(--warning, 35 92% 50%)) 0 2px, transparent 2px 5px)',
+            }}
+          />
+        )}
+        {/* Layer 2 — latest PLANNED / IN-PROGRESS procedure as an inner dotted ring */}
+        {plannedColor && (
+          <span
+            aria-hidden
+            className="absolute inset-[3px] rounded-sm pointer-events-none"
+            style={{
+              border: `1.5px dashed ${plannedColor}`,
             }}
           />
         )}
@@ -450,64 +485,116 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
         </div>
       )}
 
-      {/* Legend */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px] text-muted-foreground pt-1 border-t border-border/30">
-        <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded border-2" style={{ borderColor: SEVERITY_BORDER.severe }} /> Severe</span>
-        <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded border-2" style={{ borderColor: SEVERITY_BORDER.moderate }} /> Moderate</span>
-        <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded border-2" style={{ borderColor: SEVERITY_BORDER.mild }} /> Mild</span>
-        <span className="mx-1 opacity-50">|</span>
-        <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded border border-dashed" style={{ borderColor: 'hsl(var(--primary))' }} /> Planned (dotted)</span>
-        <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded" style={{ backgroundColor: 'hsl(var(--primary) / 0.45)' }} /> Completed (solid)</span>
-        <span className="flex items-center gap-1">
-          <span
-            className="w-2.5 h-2.5 rounded"
-            style={{ backgroundImage: 'repeating-linear-gradient(45deg, hsl(var(--warning, 35 92% 50%)) 0 2px, transparent 2px 5px)' }}
-          /> Conflict
-        </span>
-      </div>
-
-      {/* In-use legend — only colours actually painted on this chart right now */}
+      {/* Collapsible legend — severity scale + in-use findings/procedures grouped by category */}
       {(() => {
-        const findingsInUse = new Map<string, string>();
-        const procsInUse = new Map<string, string>();
+        const findingsInUse = new Map<string, { color: string; category: string }>();
+        const procsInUse = new Map<string, { color: string; category: string }>();
+        const presetByName = new Map(presets.map((p) => [p.name.toLowerCase(), p]));
+        const presetByCode = new Map(presets.filter((p) => p.code).map((p) => [p.code!.toLowerCase(), p]));
         stateByTooth.forEach((s) => {
           s.findings.forEach((f) => {
             const codeArr = Array.isArray(f.icd10_codes) ? f.icd10_codes : [];
             const code = codeArr.map((c: any) => (typeof c === 'string' ? c : c?.code)).find(Boolean) as string | undefined;
             const label = code || f.finding_description || 'Finding';
             const col = code ? colorMap.forCode(code) : colorMap.forName(f.finding_description || '');
-            findingsInUse.set(label, col);
+            const cat = (code && presetByCode.get(code.toLowerCase())?.category)
+              || presetByName.get((f.finding_description || '').toLowerCase())?.category
+              || 'Uncategorized';
+            findingsInUse.set(label, { color: col, category: cat || 'Uncategorized' });
           });
           [...s.completed, ...s.inProgress, ...s.planned].forEach((p) => {
             const label = p.procedure_name;
             const col = p.procedure_code ? colorMap.forCode(p.procedure_code) : colorMap.forName(p.procedure_name);
-            procsInUse.set(label, col);
+            const cat = (p.procedure_code && presetByCode.get(p.procedure_code.toLowerCase())?.category)
+              || presetByName.get(p.procedure_name.toLowerCase())?.category
+              || 'Uncategorized';
+            procsInUse.set(label, { color: col, category: cat || 'Uncategorized' });
           });
         });
-        if (findingsInUse.size === 0 && procsInUse.size === 0) return null;
+        const groupBy = (m: Map<string, { color: string; category: string }>) => {
+          const g = new Map<string, Array<{ label: string; color: string }>>();
+          m.forEach((v, label) => {
+            if (!g.has(v.category)) g.set(v.category, []);
+            g.get(v.category)!.push({ label, color: v.color });
+          });
+          return Array.from(g.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+        };
+        const findingsGrouped = groupBy(findingsInUse);
+        const procsGrouped = groupBy(procsInUse);
+        const summary = `${findingsInUse.size} finding${findingsInUse.size === 1 ? '' : 's'} · ${procsInUse.size} procedure${procsInUse.size === 1 ? '' : 's'}`;
         return (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px] text-muted-foreground">
-            {findingsInUse.size > 0 && (
-              <span className="flex items-center gap-1 flex-wrap">
-                <span className="font-medium text-foreground/70">Findings:</span>
-                {Array.from(findingsInUse.entries()).slice(0, 8).map(([label, col]) => (
-                  <span key={`f-${label}`} className="inline-flex items-center gap-1">
-                    <span className="w-2.5 h-2.5 rounded" style={{ backgroundColor: col }} />
-                    <span className="truncate max-w-[120px]">{label}</span>
-                  </span>
-                ))}
-              </span>
-            )}
-            {procsInUse.size > 0 && (
-              <span className="flex items-center gap-1 flex-wrap">
-                <span className="font-medium text-foreground/70">Procedures:</span>
-                {Array.from(procsInUse.entries()).slice(0, 8).map(([label, col]) => (
-                  <span key={`p-${label}`} className="inline-flex items-center gap-1">
-                    <span className="w-2.5 h-2.5 rounded" style={{ backgroundColor: col }} />
-                    <span className="truncate max-w-[120px]">{label}</span>
-                  </span>
-                ))}
-              </span>
+          <div className="border-t border-border/30 pt-1">
+            <button
+              type="button"
+              onClick={toggleLegend}
+              className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground w-full"
+              aria-expanded={legendOpen}
+            >
+              {legendOpen ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
+              <span className="font-medium">Legend</span>
+              <span className="opacity-70">· {summary} · severity scale</span>
+            </button>
+            {legendOpen && (
+              <div className="mt-2 space-y-2 text-[10px]">
+                {/* Severity & state */}
+                <div>
+                  <p className="font-medium text-foreground/70 mb-1">Severity &amp; state</p>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
+                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded border-2" style={{ borderColor: SEVERITY_BORDER.severe }} /> Severe finding</span>
+                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded border-2" style={{ borderColor: SEVERITY_BORDER.moderate }} /> Moderate</span>
+                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded border-2" style={{ borderColor: SEVERITY_BORDER.mild }} /> Mild</span>
+                    <span className="opacity-50">|</span>
+                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded border border-dashed" style={{ borderColor: 'hsl(var(--primary))' }} /> Planned (dotted ring)</span>
+                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded" style={{ backgroundColor: 'hsl(var(--primary) / 0.55)' }} /> Completed (solid fill)</span>
+                    <span className="flex items-center gap-1">
+                      <span
+                        className="w-2.5 h-2.5 rounded"
+                        style={{ backgroundImage: 'repeating-linear-gradient(45deg, hsl(var(--warning, 35 92% 50%)) 0 2px, transparent 2px 5px)' }}
+                      /> Conflict
+                    </span>
+                  </div>
+                </div>
+
+                {/* Findings on chart */}
+                {findingsGrouped.length > 0 && (
+                  <div>
+                    <p className="font-medium text-foreground/70 mb-1">Findings on this chart</p>
+                    <div className="max-h-32 overflow-y-auto space-y-1">
+                      {findingsGrouped.map(([cat, items]) => (
+                        <div key={`fg-${cat}`} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="text-[9px] uppercase tracking-wider text-muted-foreground/80 mr-1">{cat}</span>
+                          {items.map((it) => (
+                            <span key={`fi-${it.label}`} className="inline-flex items-center gap-1 text-muted-foreground">
+                              <span className="w-2.5 h-2.5 rounded" style={{ backgroundColor: it.color }} />
+                              <span className="truncate max-w-[140px]">{it.label}</span>
+                            </span>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Procedures on chart */}
+                {procsGrouped.length > 0 && (
+                  <div>
+                    <p className="font-medium text-foreground/70 mb-1">Procedures on this chart</p>
+                    <div className="max-h-32 overflow-y-auto space-y-1">
+                      {procsGrouped.map(([cat, items]) => (
+                        <div key={`pg-${cat}`} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="text-[9px] uppercase tracking-wider text-muted-foreground/80 mr-1">{cat}</span>
+                          {items.map((it) => (
+                            <span key={`pi-${it.label}`} className="inline-flex items-center gap-1 text-muted-foreground">
+                              <span className="w-2.5 h-2.5 rounded" style={{ backgroundColor: it.color }} />
+                              <span className="truncate max-w-[140px]">{it.label}</span>
+                            </span>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             )}
           </div>
         );

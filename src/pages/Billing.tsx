@@ -728,7 +728,7 @@ export default function Billing() {
       <Header title={isNew ? 'New Invoice' : `Invoice ${invoiceNumber}`} leftActions={
         <BackButton fallback="/billing" />
       } />
-      <main className="container mx-auto px-4 py-6 print:hidden">
+      <main className="container mx-auto px-4 xl:px-8 py-6 print:hidden max-w-screen-2xl">
         {/* Lock banner */}
         {isLocked && (
           <div className="flex items-center gap-2 p-3 mb-4 rounded-lg bg-yellow-100 dark:bg-yellow-900/20 border border-yellow-300 dark:border-yellow-700 text-sm">
@@ -822,9 +822,9 @@ export default function Billing() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* LEFT: Invoice editor (2/3) */}
-          <div className="lg:col-span-2 space-y-4">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* LEFT: Invoice editor (8/12) */}
+          <div className="lg:col-span-8 space-y-4">
             {/* Patient / Client */}
             <Card>
               <CardHeader className="pb-3"><CardTitle className="text-sm">Client Details</CardTitle></CardHeader>
@@ -990,27 +990,27 @@ export default function Billing() {
                           <Input className="h-9 text-sm" placeholder="Description" value={item.description} onChange={e => updateItem(i, 'description', e.target.value)} disabled={!isEditable} />
                         </div>
                         <Input className="h-9 text-sm col-span-1" value={item.hsn} onChange={e => updateItem(i, 'hsn', e.target.value)} disabled={!isEditable} />
-                        <Input className="h-9 text-sm col-span-1" type="number" value={item.qty} onChange={e => updateItem(i, 'qty', parseFloat(e.target.value) || 0)} disabled={!isEditable} />
-                        <Input className="h-9 text-sm col-span-2" type="number" value={item.rate} onChange={e => updateItem(i, 'rate', parseFloat(e.target.value) || 0)} disabled={!isEditable} />
-                        <Input className="h-9 text-sm col-span-1" type="number" value={item.disc_pct} onChange={e => updateItem(i, 'disc_pct', parseFloat(e.target.value) || 0)} disabled={!isEditable} />
-                        <Input className="h-9 text-sm col-span-1" type="number" value={item.gst_pct} onChange={e => updateItem(i, 'gst_pct', parseFloat(e.target.value) || 0)} disabled={!isEditable} />
-                        <div className="col-span-2 text-right text-sm font-medium">{currencySymbol}{safeNum(amt).toFixed(2)}</div>
+                        <Input className="h-9 text-sm col-span-1 text-right tabular-nums" inputMode="decimal" type="number" value={item.qty} onChange={e => updateItem(i, 'qty', parseFloat(e.target.value) || 0)} disabled={!isEditable} />
+                        <Input className="h-9 text-sm col-span-2 text-right tabular-nums" inputMode="decimal" type="number" value={item.rate} onChange={e => updateItem(i, 'rate', parseFloat(e.target.value) || 0)} disabled={!isEditable} />
+                        <Input className="h-9 text-sm col-span-1 text-right tabular-nums" inputMode="decimal" type="number" value={item.disc_pct} onChange={e => updateItem(i, 'disc_pct', parseFloat(e.target.value) || 0)} disabled={!isEditable} />
+                        <Input className="h-9 text-sm col-span-1 text-right tabular-nums" inputMode="decimal" type="number" value={item.gst_pct} onChange={e => updateItem(i, 'gst_pct', parseFloat(e.target.value) || 0)} disabled={!isEditable} />
+                        <div className="col-span-2 text-right text-sm font-medium tabular-nums whitespace-nowrap">{currencySymbol}{safeNum(amt).toFixed(2)}</div>
                         <div className="col-span-1 flex justify-end">{isEditable && <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => removeItem(i)}><Trash2 className="w-3 h-3 text-destructive" /></Button>}</div>
                       </div>
                       {/* Mobile card layout */}
                       <div className="sm:hidden border rounded-lg p-3 space-y-2">
                         <Input className="h-8 text-xs" placeholder="Description" value={item.description} onChange={e => updateItem(i, 'description', e.target.value)} disabled={!isEditable} />
                         <div className="grid grid-cols-3 gap-2">
-                          <div><Label className="text-[10px] text-muted-foreground">Qty</Label><Input className="h-8 text-xs" type="number" value={item.qty} onChange={e => updateItem(i, 'qty', parseFloat(e.target.value) || 0)} disabled={!isEditable} /></div>
-                          <div><Label className="text-[10px] text-muted-foreground">Rate</Label><Input className="h-8 text-xs" type="number" value={item.rate} onChange={e => updateItem(i, 'rate', parseFloat(e.target.value) || 0)} disabled={!isEditable} /></div>
-                          <div><Label className="text-[10px] text-muted-foreground">Amount</Label><div className="h-8 flex items-center text-sm font-medium">{currencySymbol}{safeNum(amt).toFixed(2)}</div></div>
+                          <div><Label className="text-[10px] text-muted-foreground">Qty</Label><Input className="h-8 text-xs text-right tabular-nums" inputMode="decimal" type="number" value={item.qty} onChange={e => updateItem(i, 'qty', parseFloat(e.target.value) || 0)} disabled={!isEditable} /></div>
+                          <div><Label className="text-[10px] text-muted-foreground">Rate</Label><Input className="h-8 text-xs text-right tabular-nums" inputMode="decimal" type="number" value={item.rate} onChange={e => updateItem(i, 'rate', parseFloat(e.target.value) || 0)} disabled={!isEditable} /></div>
+                          <div><Label className="text-[10px] text-muted-foreground">Amount</Label><div className="h-8 flex items-center justify-end text-sm font-medium tabular-nums whitespace-nowrap">{currencySymbol}{safeNum(amt).toFixed(2)}</div></div>
                         </div>
                         <details className="text-xs">
                           <summary className="cursor-pointer text-muted-foreground">HSN, Disc%, GST%</summary>
                           <div className="grid grid-cols-3 gap-2 mt-1">
                             <div><Label className="text-[10px] text-muted-foreground">HSN</Label><Input className="h-8 text-xs" value={item.hsn} onChange={e => updateItem(i, 'hsn', e.target.value)} disabled={!isEditable} /></div>
-                            <div><Label className="text-[10px] text-muted-foreground">Disc%</Label><Input className="h-8 text-xs" type="number" value={item.disc_pct} onChange={e => updateItem(i, 'disc_pct', parseFloat(e.target.value) || 0)} disabled={!isEditable} /></div>
-                            <div><Label className="text-[10px] text-muted-foreground">GST%</Label><Input className="h-8 text-xs" type="number" value={item.gst_pct} onChange={e => updateItem(i, 'gst_pct', parseFloat(e.target.value) || 0)} disabled={!isEditable} /></div>
+                            <div><Label className="text-[10px] text-muted-foreground">Disc%</Label><Input className="h-8 text-xs text-right tabular-nums" inputMode="decimal" type="number" value={item.disc_pct} onChange={e => updateItem(i, 'disc_pct', parseFloat(e.target.value) || 0)} disabled={!isEditable} /></div>
+                            <div><Label className="text-[10px] text-muted-foreground">GST%</Label><Input className="h-8 text-xs text-right tabular-nums" inputMode="decimal" type="number" value={item.gst_pct} onChange={e => updateItem(i, 'gst_pct', parseFloat(e.target.value) || 0)} disabled={!isEditable} /></div>
                           </div>
                         </details>
                         {isEditable && <Button variant="ghost" size="sm" className="text-xs text-destructive" onClick={() => removeItem(i)}><Trash2 className="w-3 h-3 mr-1" /> Remove</Button>}
@@ -1050,21 +1050,21 @@ export default function Billing() {
             {/* Totals */}
             <Card>
               <CardContent className="p-4 space-y-2">
-                <div className="flex justify-between text-sm"><span className="text-muted-foreground">Subtotal</span><span>{currencySymbol}{safeNum(totals.subtotal).toFixed(2)}</span></div>
+                <div className="flex justify-between text-sm"><span className="text-muted-foreground">Subtotal</span><span className="tabular-nums whitespace-nowrap">{currencySymbol}{safeNum(totals.subtotal).toFixed(2)}</span></div>
                 {totals.totalDiscount > 0 && (
-                  <div className="flex justify-between text-sm"><span className="text-muted-foreground">Discount</span><span className="text-destructive">-{currencySymbol}{safeNum(totals.totalDiscount).toFixed(2)}</span></div>
+                  <div className="flex justify-between text-sm"><span className="text-muted-foreground">Discount</span><span className="text-destructive tabular-nums whitespace-nowrap">-{currencySymbol}{safeNum(totals.totalDiscount).toFixed(2)}</span></div>
                 )}
-                <div className="flex justify-between text-sm"><span className="text-muted-foreground">Taxable Amount</span><span>{currencySymbol}{safeNum(totals.taxableAmount).toFixed(2)}</span></div>
-                <div className="flex justify-between text-sm"><span className="text-muted-foreground">GST</span><span>{currencySymbol}{safeNum(totals.totalTax).toFixed(2)}</span></div>
+                <div className="flex justify-between text-sm"><span className="text-muted-foreground">Taxable Amount</span><span className="tabular-nums whitespace-nowrap">{currencySymbol}{safeNum(totals.taxableAmount).toFixed(2)}</span></div>
+                <div className="flex justify-between text-sm"><span className="text-muted-foreground">GST</span><span className="tabular-nums whitespace-nowrap">{currencySymbol}{safeNum(totals.totalTax).toFixed(2)}</span></div>
                 <Separator />
-                <div className="flex justify-between text-lg font-bold"><span>Grand Total</span><span>{currencySymbol}{safeNum(totals.grandTotal).toFixed(2)}</span></div>
+                <div className="flex justify-between text-lg font-bold"><span>Grand Total</span><span className="tabular-nums whitespace-nowrap">{currencySymbol}{safeNum(totals.grandTotal).toFixed(2)}</span></div>
                 {currency === 'INR' && <p className="text-[10px] text-muted-foreground italic">{numberToWords(totals.grandTotal)}</p>}
               </CardContent>
             </Card>
           </div>
 
-          {/* RIGHT: Payments + Expenses sidebar */}
-          <div className="space-y-4">
+          {/* RIGHT: Payments + Expenses sidebar (4/12, sticky on lg+) */}
+          <div className="space-y-4 lg:col-span-4 lg:sticky lg:top-20 lg:self-start">
             <Tabs value={rightTab} onValueChange={setRightTab}>
               <TabsList className="w-full">
                 <TabsTrigger value="payments" className="text-xs flex-1">Payments</TabsTrigger>
