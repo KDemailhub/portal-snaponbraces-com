@@ -107,6 +107,14 @@ const SEVERITY_BORDER: Record<string, string> = {
   mild: 'hsl(210, 15%, 55%)',
 };
 
+/** Border weight in px per severity — clearly stepped (1 / 2 / 3) so the
+ *  difference is appreciable on the small tooth tiles. */
+const SEVERITY_WEIGHT: Record<string, number> = {
+  severe: 3,
+  moderate: 2,
+  mild: 1,
+};
+
 function findArch(tooth: string): string[] | null {
   for (const arch of ALL_ARCHES) if (arch.includes(tooth)) return arch;
   return null;
@@ -239,10 +247,10 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
         })()
       : null;
 
-    const severityWeight =
-      latestFinding?.severity === 'severe' ? 2.5 :
-      latestFinding?.severity === 'moderate' ? 2 :
-      latestFinding ? 1.75 : 1;
+    const severityWeight = latestFinding
+      ? (SEVERITY_WEIGHT[latestFinding.severity] ?? 1)
+      : 1;
+    const isSevere = latestFinding?.severity === 'severe';
 
     // Outer border: latest finding colour (preferred), else neutral.
     const borderColor = findingColor || 'hsl(var(--border))';
@@ -296,6 +304,14 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
               backgroundImage:
                 'repeating-linear-gradient(45deg, hsl(var(--warning, 35 92% 50%)) 0 2px, transparent 2px 5px)',
             }}
+          />
+        )}
+        {/* Severe-finding soft glow — secondary cue so severity reads at a glance. */}
+        {isSevere && findingColor && !isSelected && (
+          <span
+            aria-hidden
+            className="absolute -inset-[2px] rounded pointer-events-none"
+            style={{ boxShadow: `0 0 0 2px ${tint(findingColor, 0.35)}` }}
           />
         )}
         {/* Layer 2 — latest PLANNED / IN-PROGRESS procedure as an inner dotted ring */}
