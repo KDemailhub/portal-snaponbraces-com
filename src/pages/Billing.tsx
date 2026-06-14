@@ -114,6 +114,10 @@ export default function Billing() {
   const [rightTab, setRightTab] = useState('payments');
   const viewOnly = !isNew && searchParams.get('edit') !== 'true';
   const [forceView, setForceView] = useState(viewOnly);
+  // Bumped when realtime detects another user updated this invoice / its
+  // receipts / its expenses. Forces the main loader to re-run so two
+  // accountants on the same invoice see each other's changes within ~1s.
+  const [reloadKey, setReloadKey] = useState(0);
 
   // Invoice state
   const [status, setStatus] = useState<string>('draft');
@@ -347,7 +351,28 @@ export default function Billing() {
           setDueDate(format(due, 'yyyy-MM-dd'));
         });
     }
-  }, [invoiceId, isAdmin, isNew, searchParams, user]);
+  }, [invoiceId, isAdmin, isNew, searchParams, user, reloadKey]);
+
+  // P1 (Audit 2.1): subscribe to realtime changes on this specific invoice
+  // plus its receipts and expenses, so multi-user edits stay in sync.
+  useEffect(() => {
+    if (isNew || !invoiceId) return;
+    let pending: ReturnType<typeof setTimeout> | null = null;
+    const bump = () => {
+      if (pending) clearTimeout(pending);
+      pending = setTimeout(() => setReloadKey((k) => k + 1), 400);
+    };
+    const ch = supabase
+      .channel(`billing-detail-${invoiceId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'invoices', filter: `id=eq.${invoiceId}` }, bump)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'receipts', filter: `invoice_id=eq.${invoiceId}` }, bump)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'expenses', filter: `invoice_id=eq.${invoiceId}` }, bump)
+      .subscribe();
+    return () => {
+      if (pending) clearTimeout(pending);
+      supabase.removeChannel(ch);
+    };
+  }, [invoiceId, isNew]);
 
   // Patient search (RBAC-scoped) — show dropdown on focus
   useEffect(() => {
