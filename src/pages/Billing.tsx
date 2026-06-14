@@ -181,7 +181,7 @@ export default function Billing() {
   }, [user?.id, isAdmin, scopeLoading]);
 
   useEffect(() => {
-    supabase.from('presets').select('*').order('name').then(({ data }) => {
+    supabase.from('presets').select('*').order('name').limit(2000).then(({ data }) => {
       const all = (data || []) as unknown as Preset[];
       setAllPresets(all);
       setPresets(all.filter(p => p.category === 'fee' || p.category === 'item' || p.category === 'fee_item'));

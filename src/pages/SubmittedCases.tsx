@@ -42,7 +42,7 @@ export default function SubmittedCases() {
   const [convertingIds, setConvertingIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
-    supabase.from('presets').select('*').order('name').then(({ data }) => {
+    supabase.from('presets').select('*').order('name').limit(2000).then(({ data }) => {
       setPresets((data || []) as unknown as Preset[]);
     });
   }, []);
