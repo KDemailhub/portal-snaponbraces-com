@@ -26,3 +26,12 @@ Date: 2026-05-22
 ## Demo data sanity
 
 12 demo accounts (password `Demo@2024!`) seeded across every role. Demo entities marked `[DEMO]` for one-shot cleanup. Every module renders against real-shaped data — no empty-state-only screens.
+
+## Pass-6 sweep — UX + wiring polish (2026-06-14)
+
+- **Tooth chart** now paints three independent visual layers (latest-finding border, latest-planned dotted ring, latest-completed solid fill); aggregator sorts each bucket by `created_at desc`. Procedure selects include `created_at`.
+- **Legend** consolidated into a single collapsible block (severity + state, findings-by-category, procedures-by-category). Persisted in `localStorage`.
+- **Billing editor** widened to `max-w-screen-2xl` with a 12-col split (8/4) and a sticky payments rail on `lg+`. Numeric cells/inputs use `tabular-nums text-right whitespace-nowrap` plus `inputMode="decimal"`.
+- **PatientLedgerRail** money columns use `tabular-nums whitespace-nowrap`.
+- **PatientDetail** main wrapper widened to `max-w-screen-2xl` with `xl:px-8` so wide screens use the full gutter.
+- **services/clinical.ts** finding→plan auto-link now logs `entity_link` insert failures (was silently swallowed) so the sweep can see gaps without changing behaviour.
