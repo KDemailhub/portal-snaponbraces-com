@@ -1,16 +1,15 @@
-import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from 'react';
+import { useState, useEffect, useRef, useCallback, startTransition } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Eye, ClipboardList, PanelRightOpen } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { useNavigate } from 'react-router-dom';
 import ClinicalFindingsPanel, { Finding } from './ClinicalFindingsPanel';
 import TreatmentPlanOptionsPanel from './TreatmentPlanOptionsPanel';
 import ProceduresAndLedgerPanel from './ProceduresAndLedgerPanel';
-import VoiceClinicalCapture, { ExtractedClinical } from './VoiceClinicalCapture';
+import VoiceClinicalCapture from './VoiceClinicalCapture';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { BottomDockPanel } from '@/components/ui/bottom-dock-panel';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -21,17 +20,6 @@ import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useInvalidateClinical } from '@/hooks/useClinicalData';
 import { toast } from 'sonner';
 
-const UPPER_TEETH = ['18','17','16','15','14','13','12','11','21','22','23','24','25','26','27','28'];
-const LOWER_TEETH = ['48','47','46','45','44','43','42','41','31','32','33','34','35','36','37','38'];
-const UPPER_DECIDUOUS = ['55','54','53','52','51','61','62','63','64','65'];
-const LOWER_DECIDUOUS = ['85','84','83','82','81','71','72','73','74','75'];
-const ALL_ARCHES = [UPPER_TEETH, LOWER_TEETH, UPPER_DECIDUOUS, LOWER_DECIDUOUS];
-
-interface ToothInfo {
-  findings: { description: string; codes: string[]; severity: string }[];
-  procedures: { name: string; status: string; code: string | null }[];
-}
-
 interface ClinicalWorkflowPanelProps {
   patientId: string;
   patientName: string;
@@ -40,7 +28,6 @@ interface ClinicalWorkflowPanelProps {
 }
 
 export default function ClinicalWorkflowPanel({ patientId, patientName, doctorName, patientAge }: ClinicalWorkflowPanelProps) {
-  const navigate = useNavigate();
   const { user } = useAuth();
   const { effectiveUserId } = useEffectiveUser();
   const invalidateClinical = useInvalidateClinical();
@@ -57,7 +44,6 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
 
   // Shared interactive tooth selection
   const [selectedTeeth, setSelectedTeeth] = useState<string[]>([]);
-  const [lastClicked, setLastClicked] = useState<string | null>(null);
 
   // Stale-request guard: ignore responses for previous patientId
   const patientReqRef = useRef(0);
