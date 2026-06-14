@@ -17,7 +17,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import { Download, Database, ShieldCheck, Loader2, FileArchive } from 'lucide-react';
+import { Download, Database, ShieldCheck, Loader2, FileArchive, Upload, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -109,7 +109,16 @@ export default function AdminExports() {
   const [currentLabel, setCurrentLabel] = useState<string | null>(null);
   const [lastReport, setLastReport] = useState<{ table: string; rows: number }[] | null>(null);
 
-  useEffect(() => { document.title = 'Admin Exports — Full Backup'; }, []);
+  // Restore state — uploaded backup ZIP/JSON parsed into per-table row arrays,
+  // restore mode (merge/replace/duplicate), and per-table run progress.
+  const [restoreFile, setRestoreFile] = useState<File | null>(null);
+  const [restoreTables, setRestoreTables] = useState<{ table: string; count: number; included: boolean }[]>([]);
+  const [restoreMode, setRestoreMode] = useState<'merge' | 'replace' | 'duplicate'>('merge');
+  const [restoreBusy, setRestoreBusy] = useState(false);
+  const [restoreReport, setRestoreReport] = useState<Array<{ table: string; inserted: number; updated: number; deleted: number; errors: string[] }> | null>(null);
+  const [restoreRows, setRestoreRows] = useState<Record<string, any[]>>({});
+
+  useEffect(() => { document.title = 'Backup & Restore — Admin'; }, []);
 
   const grouped = useMemo(() => {
     const m = new Map<string, DatasetSpec[]>();
@@ -126,6 +135,81 @@ export default function AdminExports() {
       if (n.has(t)) n.delete(t); else n.add(t);
       return n;
     });
+  };
+
+  const onPickRestoreFile = async (file: File | null) => {
+    setRestoreFile(file);
+    setRestoreTables([]);
+    setRestoreRows({});
+    setRestoreReport(null);
+    if (!file) return;
+    try {
+      const map: Record<string, any[]> = {};
+      if (file.name.endsWith('.json')) {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        // Accept either { tables: { name: [...] } } or { name: [...] }
+        const tables = (parsed && typeof parsed === 'object' && parsed.tables) ? parsed.tables : parsed;
+        for (const [k, v] of Object.entries(tables)) if (Array.isArray(v)) map[k] = v;
+      } else if (file.name.endsWith('.zip')) {
+        const { default: JSZip } = await import('jszip');
+        const zip = await JSZip.loadAsync(file);
+        const entries = Object.values(zip.files).filter(f => !f.dir && f.name.startsWith('data/') && f.name.endsWith('.json'));
+        for (const entry of entries) {
+          const t = entry.name.replace(/^data\//, '').replace(/\.json$/, '');
+          const text = await entry.async('string');
+          const arr = JSON.parse(text);
+          if (Array.isArray(arr)) map[t] = arr;
+        }
+      } else {
+        toast.error('Unsupported file — upload a .zip or .json backup');
+        return;
+      }
+      setRestoreRows(map);
+      setRestoreTables(Object.entries(map).map(([table, arr]) => ({ table, count: arr.length, included: true })));
+      toast.success(`Parsed ${Object.keys(map).length} tables from backup`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Failed to parse backup');
+      setRestoreFile(null);
+    }
+  };
+
+  const runRestore = async () => {
+    const targets = restoreTables.filter(t => t.included);
+    if (targets.length === 0) { toast.message('No tables selected to restore.'); return; }
+    const warn = restoreMode === 'replace'
+      ? `REPLACE will DELETE existing rows in ${targets.length} table(s) and re-insert from the backup. This cannot be undone. Continue?`
+      : `${restoreMode === 'duplicate' ? 'Duplicate' : 'Merge'} ${targets.reduce((s, t) => s + t.count, 0).toLocaleString()} rows across ${targets.length} table(s)?`;
+    if (!window.confirm(warn)) return;
+    setRestoreBusy(true);
+    setRestoreReport(null);
+    const report: Array<{ table: string; inserted: number; updated: number; deleted: number; errors: string[] }> = [];
+    try {
+      for (const t of targets) {
+        setCurrentLabel(`Restoring ${t.table}…`);
+        const { data, error } = await supabase.functions.invoke('backup-restore', {
+          body: { table: t.table, rows: restoreRows[t.table] ?? [], mode: restoreMode },
+        });
+        if (error) {
+          report.push({ table: t.table, inserted: 0, updated: 0, deleted: 0, errors: [error.message] });
+        } else {
+          report.push({
+            table: t.table,
+            inserted: (data as any)?.inserted ?? 0,
+            updated: (data as any)?.updated ?? 0,
+            deleted: (data as any)?.deleted ?? 0,
+            errors: (data as any)?.errors ?? [],
+          });
+        }
+      }
+      setRestoreReport(report);
+      const ok = report.filter(r => r.errors.length === 0).length;
+      if (ok === report.length) toast.success(`Restore complete — ${report.length} table(s)`);
+      else toast.warning(`Restore finished with errors in ${report.length - ok} table(s)`);
+    } finally {
+      setRestoreBusy(false);
+      setCurrentLabel(null);
+    }
   };
 
   const toggleGroup = (specs: DatasetSpec[]) => {
@@ -234,15 +318,15 @@ export default function AdminExports() {
   };
 
   return (
-    <div className="container max-w-5xl mx-auto py-8 space-y-6">
+    <div className="container max-w-7xl mx-auto py-8 space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold flex items-center gap-2">
             <FileArchive className="h-6 w-6 text-primary" />
-            Admin exports
+            Backup & Restore
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Generate a full or partial backup ZIP containing one JSON file per dataset, plus a manifest. Asset binaries are referenced, not embedded.
+            Generate a full or partial backup ZIP (one JSON file per dataset + manifest) and restore from any previous backup. Asset binaries are referenced, not embedded.
           </p>
         </div>
         <Badge variant="outline" className="gap-1">
@@ -328,6 +412,84 @@ export default function AdminExports() {
           </CardContent>
         </Card>
       )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <Undo2 className="h-4 w-4" /> Restore from backup
+          </CardTitle>
+          <CardDescription>
+            Upload a backup <code>.zip</code> (from this page) or a single <code>.json</code> file. Choose how conflicts are handled, then run.
+            Restores are audit-logged. Replace mode is blocked on auth/audit tables for safety.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <input
+              type="file"
+              accept=".zip,.json,application/zip,application/json"
+              onChange={(e) => onPickRestoreFile(e.target.files?.[0] ?? null)}
+              disabled={restoreBusy}
+              className="text-sm"
+            />
+            <div className="flex items-center gap-2 text-sm">
+              <span className="text-muted-foreground">Mode:</span>
+              {(['merge','replace','duplicate'] as const).map(m => (
+                <label key={m} className="flex items-center gap-1 cursor-pointer">
+                  <input type="radio" name="restore-mode" checked={restoreMode === m} onChange={() => setRestoreMode(m)} disabled={restoreBusy} />
+                  <span className={m === 'replace' ? 'text-destructive font-medium' : ''}>{m}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            <strong>Merge</strong> upserts by <code>id</code> (safe, default). <strong>Replace</strong> wipes the table first then re-inserts everything. <strong>Duplicate</strong> strips <code>id</code> and inserts as new rows.
+          </p>
+
+          {restoreTables.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1 text-xs border rounded-md p-3 max-h-64 overflow-auto">
+              {restoreTables.map((t, i) => (
+                <label key={t.table} className="flex items-center gap-2 py-1 cursor-pointer">
+                  <Checkbox
+                    checked={t.included}
+                    onCheckedChange={(v) => setRestoreTables(prev => prev.map((x, j) => j === i ? { ...x, included: !!v } : x))}
+                    disabled={restoreBusy}
+                  />
+                  <code className="text-muted-foreground">{t.table}</code>
+                  <span className="ml-auto font-mono">{t.count.toLocaleString()}</span>
+                </label>
+              ))}
+            </div>
+          )}
+
+          {restoreReport && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1 text-xs">
+              {restoreReport.map(r => (
+                <div key={r.table} className={`border rounded p-2 ${r.errors.length ? 'border-destructive/50' : ''}`}>
+                  <div className="font-mono text-[11px]">{r.table}</div>
+                  <div className="text-muted-foreground">
+                    +{r.inserted} ↻{r.updated} −{r.deleted}
+                  </div>
+                  {r.errors.length > 0 && <div className="text-destructive text-[11px] truncate" title={r.errors.join(' | ')}>{r.errors[0]}</div>}
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="flex justify-end">
+            <Button
+              onClick={runRestore}
+              disabled={restoreBusy || restoreTables.filter(t => t.included).length === 0}
+              variant={restoreMode === 'replace' ? 'destructive' : 'default'}
+              className="gap-2"
+            >
+              {restoreBusy
+                ? <><Loader2 className="h-4 w-4 animate-spin" /> Restoring…</>
+                : <><Upload className="h-4 w-4" /> Run restore ({restoreMode})</>}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
 
       <div className="flex justify-end gap-2 sticky bottom-4">
         <Button onClick={runExport} disabled={running || selected.size === 0} size="lg" className="gap-2 shadow-lg">
