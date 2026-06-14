@@ -47,9 +47,11 @@ interface ProcedureExecutionInlineProps {
   patientName?: string;
   onBillingUpdate?: () => void;
   embedded?: boolean;
+  /** Parent-driven reload trigger — bumped after plan finalise / chart quick-add. */
+  reloadSignal?: number;
 }
 
-export default function ProcedureExecutionInline({ patientId, patientName, onBillingUpdate, embedded }: ProcedureExecutionInlineProps) {
+export default function ProcedureExecutionInline({ patientId, patientName, onBillingUpdate, embedded, reloadSignal }: ProcedureExecutionInlineProps) {
   const { user } = useAuth();
   const { effectiveUserId } = useEffectiveUser();
   const { isAdmin, isReceptionist, isAccounts, role } = useRole();
