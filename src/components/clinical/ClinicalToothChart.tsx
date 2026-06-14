@@ -485,64 +485,116 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
         </div>
       )}
 
-      {/* Legend */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px] text-muted-foreground pt-1 border-t border-border/30">
-        <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded border-2" style={{ borderColor: SEVERITY_BORDER.severe }} /> Severe</span>
-        <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded border-2" style={{ borderColor: SEVERITY_BORDER.moderate }} /> Moderate</span>
-        <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded border-2" style={{ borderColor: SEVERITY_BORDER.mild }} /> Mild</span>
-        <span className="mx-1 opacity-50">|</span>
-        <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded border border-dashed" style={{ borderColor: 'hsl(var(--primary))' }} /> Planned (dotted)</span>
-        <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded" style={{ backgroundColor: 'hsl(var(--primary) / 0.45)' }} /> Completed (solid)</span>
-        <span className="flex items-center gap-1">
-          <span
-            className="w-2.5 h-2.5 rounded"
-            style={{ backgroundImage: 'repeating-linear-gradient(45deg, hsl(var(--warning, 35 92% 50%)) 0 2px, transparent 2px 5px)' }}
-          /> Conflict
-        </span>
-      </div>
-
-      {/* In-use legend — only colours actually painted on this chart right now */}
+      {/* Collapsible legend — severity scale + in-use findings/procedures grouped by category */}
       {(() => {
-        const findingsInUse = new Map<string, string>();
-        const procsInUse = new Map<string, string>();
+        const findingsInUse = new Map<string, { color: string; category: string }>();
+        const procsInUse = new Map<string, { color: string; category: string }>();
+        const presetByName = new Map(presets.map((p) => [p.name.toLowerCase(), p]));
+        const presetByCode = new Map(presets.filter((p) => p.code).map((p) => [p.code!.toLowerCase(), p]));
         stateByTooth.forEach((s) => {
           s.findings.forEach((f) => {
             const codeArr = Array.isArray(f.icd10_codes) ? f.icd10_codes : [];
             const code = codeArr.map((c: any) => (typeof c === 'string' ? c : c?.code)).find(Boolean) as string | undefined;
             const label = code || f.finding_description || 'Finding';
             const col = code ? colorMap.forCode(code) : colorMap.forName(f.finding_description || '');
-            findingsInUse.set(label, col);
+            const cat = (code && presetByCode.get(code.toLowerCase())?.category)
+              || presetByName.get((f.finding_description || '').toLowerCase())?.category
+              || 'Uncategorized';
+            findingsInUse.set(label, { color: col, category: cat || 'Uncategorized' });
           });
           [...s.completed, ...s.inProgress, ...s.planned].forEach((p) => {
             const label = p.procedure_name;
             const col = p.procedure_code ? colorMap.forCode(p.procedure_code) : colorMap.forName(p.procedure_name);
-            procsInUse.set(label, col);
+            const cat = (p.procedure_code && presetByCode.get(p.procedure_code.toLowerCase())?.category)
+              || presetByName.get(p.procedure_name.toLowerCase())?.category
+              || 'Uncategorized';
+            procsInUse.set(label, { color: col, category: cat || 'Uncategorized' });
           });
         });
-        if (findingsInUse.size === 0 && procsInUse.size === 0) return null;
+        const groupBy = (m: Map<string, { color: string; category: string }>) => {
+          const g = new Map<string, Array<{ label: string; color: string }>>();
+          m.forEach((v, label) => {
+            if (!g.has(v.category)) g.set(v.category, []);
+            g.get(v.category)!.push({ label, color: v.color });
+          });
+          return Array.from(g.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+        };
+        const findingsGrouped = groupBy(findingsInUse);
+        const procsGrouped = groupBy(procsInUse);
+        const summary = `${findingsInUse.size} finding${findingsInUse.size === 1 ? '' : 's'} · ${procsInUse.size} procedure${procsInUse.size === 1 ? '' : 's'}`;
         return (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px] text-muted-foreground">
-            {findingsInUse.size > 0 && (
-              <span className="flex items-center gap-1 flex-wrap">
-                <span className="font-medium text-foreground/70">Findings:</span>
-                {Array.from(findingsInUse.entries()).slice(0, 8).map(([label, col]) => (
-                  <span key={`f-${label}`} className="inline-flex items-center gap-1">
-                    <span className="w-2.5 h-2.5 rounded" style={{ backgroundColor: col }} />
-                    <span className="truncate max-w-[120px]">{label}</span>
-                  </span>
-                ))}
-              </span>
-            )}
-            {procsInUse.size > 0 && (
-              <span className="flex items-center gap-1 flex-wrap">
-                <span className="font-medium text-foreground/70">Procedures:</span>
-                {Array.from(procsInUse.entries()).slice(0, 8).map(([label, col]) => (
-                  <span key={`p-${label}`} className="inline-flex items-center gap-1">
-                    <span className="w-2.5 h-2.5 rounded" style={{ backgroundColor: col }} />
-                    <span className="truncate max-w-[120px]">{label}</span>
-                  </span>
-                ))}
-              </span>
+          <div className="border-t border-border/30 pt-1">
+            <button
+              type="button"
+              onClick={toggleLegend}
+              className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground w-full"
+              aria-expanded={legendOpen}
+            >
+              {legendOpen ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
+              <span className="font-medium">Legend</span>
+              <span className="opacity-70">· {summary} · severity scale</span>
+            </button>
+            {legendOpen && (
+              <div className="mt-2 space-y-2 text-[10px]">
+                {/* Severity & state */}
+                <div>
+                  <p className="font-medium text-foreground/70 mb-1">Severity &amp; state</p>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
+                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded border-2" style={{ borderColor: SEVERITY_BORDER.severe }} /> Severe finding</span>
+                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded border-2" style={{ borderColor: SEVERITY_BORDER.moderate }} /> Moderate</span>
+                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded border-2" style={{ borderColor: SEVERITY_BORDER.mild }} /> Mild</span>
+                    <span className="opacity-50">|</span>
+                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded border border-dashed" style={{ borderColor: 'hsl(var(--primary))' }} /> Planned (dotted ring)</span>
+                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded" style={{ backgroundColor: 'hsl(var(--primary) / 0.55)' }} /> Completed (solid fill)</span>
+                    <span className="flex items-center gap-1">
+                      <span
+                        className="w-2.5 h-2.5 rounded"
+                        style={{ backgroundImage: 'repeating-linear-gradient(45deg, hsl(var(--warning, 35 92% 50%)) 0 2px, transparent 2px 5px)' }}
+                      /> Conflict
+                    </span>
+                  </div>
+                </div>
+
+                {/* Findings on chart */}
+                {findingsGrouped.length > 0 && (
+                  <div>
+                    <p className="font-medium text-foreground/70 mb-1">Findings on this chart</p>
+                    <div className="max-h-32 overflow-y-auto space-y-1">
+                      {findingsGrouped.map(([cat, items]) => (
+                        <div key={`fg-${cat}`} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="text-[9px] uppercase tracking-wider text-muted-foreground/80 mr-1">{cat}</span>
+                          {items.map((it) => (
+                            <span key={`fi-${it.label}`} className="inline-flex items-center gap-1 text-muted-foreground">
+                              <span className="w-2.5 h-2.5 rounded" style={{ backgroundColor: it.color }} />
+                              <span className="truncate max-w-[140px]">{it.label}</span>
+                            </span>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Procedures on chart */}
+                {procsGrouped.length > 0 && (
+                  <div>
+                    <p className="font-medium text-foreground/70 mb-1">Procedures on this chart</p>
+                    <div className="max-h-32 overflow-y-auto space-y-1">
+                      {procsGrouped.map(([cat, items]) => (
+                        <div key={`pg-${cat}`} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="text-[9px] uppercase tracking-wider text-muted-foreground/80 mr-1">{cat}</span>
+                          {items.map((it) => (
+                            <span key={`pi-${it.label}`} className="inline-flex items-center gap-1 text-muted-foreground">
+                              <span className="w-2.5 h-2.5 rounded" style={{ backgroundColor: it.color }} />
+                              <span className="truncate max-w-[140px]">{it.label}</span>
+                            </span>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             )}
           </div>
         );
