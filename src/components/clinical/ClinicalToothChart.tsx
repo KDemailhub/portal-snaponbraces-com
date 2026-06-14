@@ -115,6 +115,10 @@ const SEVERITY_WEIGHT: Record<string, number> = {
   mild: 1,
 };
 
+/** Neutral colour used in legend swatches that illustrate "specialty colour"
+ *  without anchoring to a particular specialty. */
+const SPECIALTY_HINT_COLOR = 'hsl(var(--primary))';
+
 function findArch(tooth: string): string[] | null {
   for (const arch of ALL_ARCHES) if (arch.includes(tooth)) return arch;
   return null;
