@@ -349,13 +349,12 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
             const codeArr = Array.isArray(f.icd10_codes) ? f.icd10_codes : [];
             const firstCode = codeArr.map((c: any) => (typeof c === 'string' ? c : c?.code)).find(Boolean) as string | undefined;
             const swatchColor = firstCode ? colorMap.forCode(firstCode) : colorMap.forName(f.finding_description || '');
+            const label = f.finding_description?.trim() || firstCode || 'Finding';
             return (
-              <div key={`f-${f.id}`} className="flex items-center gap-1.5">
+              <div key={`f-${f.id}`} className="flex items-center gap-1.5" title={firstCode || label}>
                 <span aria-hidden className="w-2 h-2 rounded-sm shrink-0" style={{ backgroundColor: swatchColor }} />
                 <span className="font-medium text-amber-600">Finding:</span>
-                <span className="flex-1">
-                  {f.finding_description || codeArr.map((c: any) => typeof c === 'string' ? c : c?.code).filter(Boolean).join(', ')}
-                </span>
+                <span className="flex-1 truncate">{label}</span>
                 <Badge variant="outline" className="text-[8px]">{f.severity}</Badge>
               </div>
             );
