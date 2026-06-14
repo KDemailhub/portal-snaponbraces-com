@@ -53,6 +53,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
   const [showDeciduous, setShowDeciduous] = useState(false);
   const [activeTab, setActiveTab] = useState<string>('findings');
   const [findingsReloadSignal, setFindingsReloadSignal] = useState(0);
+  const [proceduresReloadSignal, setProceduresReloadSignal] = useState(0);
 
   // Shared interactive tooth selection
   const [selectedTeeth, setSelectedTeeth] = useState<string[]>([]);
@@ -92,6 +93,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
       .then(({ data }) => {
         if (reqId !== patientReqRef.current) return;
         startTransition(() => setProcedures(data ?? []));
+        setProceduresReloadSignal((k) => k + 1);
       });
   }, [patientId]);
 
@@ -118,117 +120,6 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
   }, [patientId]);
 
   useEffect(() => { loadCounts(); }, [loadCounts]);
-
-  const toothInfoMap = useMemo(() => {
-    const map: Record<string, ToothInfo> = {};
-    findings.forEach(f => {
-      (f.tooth_numbers || []).forEach(t => {
-        if (!map[t]) map[t] = { findings: [], procedures: [] };
-        map[t].findings.push({
-          description: f.finding_description || '',
-          codes: (Array.isArray(f.icd10_codes) ? f.icd10_codes : []).map((c: any) => typeof c === 'object' && c !== null ? c.code || '' : String(c)),
-          severity: f.severity,
-        });
-      });
-    });
-    procedures.forEach(p => {
-      (p.tooth_numbers || []).forEach((t: string) => {
-        if (!map[t]) map[t] = { findings: [], procedures: [] };
-        map[t].procedures.push({ name: p.procedure_name, status: p.status || 'planned', code: p.procedure_code });
-      });
-    });
-    return map;
-  }, [findings, procedures]);
-
-  const findArch = (tooth: string): string[] | null => {
-    for (const arch of ALL_ARCHES) { if (arch.includes(tooth)) return arch; }
-    return null;
-  };
-
-  const toggleTooth = useCallback((tooth: string, e?: React.MouseEvent) => {
-    if (e?.shiftKey && lastClicked) {
-      const anchorArch = findArch(lastClicked);
-      const toothArch = findArch(tooth);
-      if (anchorArch && toothArch && anchorArch === toothArch) {
-        const si = anchorArch.indexOf(lastClicked);
-        const ei = anchorArch.indexOf(tooth);
-        const [from, to] = si < ei ? [si, ei] : [ei, si];
-        const range = anchorArch.slice(from, to + 1);
-        setSelectedTeeth(prev => [...new Set([...prev, ...range])]);
-        setLastClicked(tooth);
-        return;
-      }
-    }
-    setSelectedTeeth(prev => prev.includes(tooth) ? prev.filter(t => t !== tooth) : [...prev, tooth]);
-    setLastClicked(tooth);
-  }, [lastClicked]);
-
-  const getToothColor = (tooth: string) => {
-    const isSelected = selectedTeeth.includes(tooth);
-    const info = toothInfoMap[tooth];
-    if (isSelected) return 'bg-primary text-primary-foreground border-primary ring-2 ring-primary/30';
-    if (!info) return 'bg-background hover:bg-muted border-border text-foreground';
-    const hasCompleted = info.procedures.some(p => p.status === 'completed');
-    const hasInProgress = info.procedures.some(p => p.status === 'in_progress');
-    const hasFinding = info.findings.length > 0;
-    if (hasCompleted) return 'bg-green-500/20 text-green-800 border-green-400 dark:text-green-300';
-    if (hasInProgress) return 'bg-red-500/20 text-red-800 border-red-400 dark:text-red-300';
-    if (hasFinding) return 'bg-amber-500/20 text-amber-800 border-amber-400 dark:text-amber-300';
-    return 'bg-background hover:bg-muted border-border text-foreground';
-  };
-
-  // Render a single quadrant (8 teeth) as a non-wrapping flex row.
-  const renderQuadrant = (teeth: string[], size: string, align: 'right' | 'left') => (
-    <div className={`flex gap-0.5 flex-1 min-w-0 ${align === 'right' ? 'justify-end' : 'justify-start'}`}>
-      {teeth.map((t) => {
-        const info = toothInfoMap[t];
-        const hasInfo = info && (info.findings.length > 0 || info.procedures.length > 0);
-        const btn = (
-          <button
-            key={t}
-            onClick={(e) => toggleTooth(t, e)}
-            className={`${size} rounded border transition-all cursor-pointer font-mono flex-shrink-0 ${getToothColor(t)}`}
-          >
-            {t}
-          </button>
-        );
-        if (!hasInfo) return btn;
-        return (
-          <Tooltip key={t}>
-            <TooltipTrigger asChild>{btn}</TooltipTrigger>
-            <TooltipContent side="top" className="max-w-xs text-[10px] space-y-1 max-h-40 overflow-y-auto">
-              {info!.findings.map((f, i) => (
-                <div key={`f${i}`}>
-                  <span className="font-medium text-amber-600">Finding:</span> {f.description || f.codes.join(', ')}
-                  <Badge variant="outline" className="ml-1 text-[8px]">{f.severity}</Badge>
-                </div>
-              ))}
-              {info!.procedures.map((p, i) => (
-                <div key={`p${i}`}>
-                  <span className="font-medium text-blue-600">Procedure:</span> {p.name}
-                  <Badge variant="outline" className="ml-1 text-[8px]">{p.status}</Badge>
-                </div>
-              ))}
-            </TooltipContent>
-          </Tooltip>
-        );
-      })}
-    </div>
-  );
-
-  // Render an arch as two quadrants split by a vertical midline divider.
-  const renderArch = (rightTeeth: string[], leftTeeth: string[], size: string, labels?: [string, string]) => (
-    <div className="flex items-stretch gap-1">
-      {labels && <span className="text-[8px] text-muted-foreground self-center w-5 text-center">{labels[0]}</span>}
-      {renderQuadrant(rightTeeth, size, 'right')}
-      <span className="w-px bg-primary/50 mx-1 self-stretch" aria-hidden />
-      {renderQuadrant(leftTeeth, size, 'left')}
-      {labels && <span className="text-[8px] text-muted-foreground self-center w-5 text-center">{labels[1]}</span>}
-    </div>
-  );
-
-  const splitArch = (arch: string[]) => [arch.slice(0, arch.length / 2), arch.slice(arch.length / 2)] as const;
-
 
   const findingsCount = findings.length;
   const proceduresCount = procedures.length;
