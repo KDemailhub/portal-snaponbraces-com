@@ -198,45 +198,44 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
     const isSelected = selectedTeeth.includes(tooth);
     const conflict = conflictTeeth?.has(tooth);
 
-    // Pick the dominant procedure for colour.
-    const completed = st?.completed[0];
-    const planned = st?.inProgress[0] || st?.planned[0];
-    const dominant = completed || planned;
-    const procColor = dominant
-      ? (dominant.procedure_code
-          ? colorMap.forCode(dominant.procedure_code)
-          : colorMap.forName(dominant.procedure_name))
+    // ─── Layered visual model — latest instance wins inside each layer ────
+    // Layer 1 (solid fill)  = latest COMPLETED procedure's colour
+    // Layer 2 (dotted ring) = latest PLANNED / IN-PROGRESS procedure's colour
+    // Layer 3 (outer border)= latest active FINDING's colour, weight = severity
+    // All three layers paint independently so prior care stays visible.
+    const latestCompleted = st?.completed[0];
+    const latestPlanned = st?.inProgress[0] || st?.planned[0];
+    const latestFinding = st?.findings[0];
+
+    const completedColor = latestCompleted
+      ? (latestCompleted.procedure_code
+          ? colorMap.forCode(latestCompleted.procedure_code)
+          : colorMap.forName(latestCompleted.procedure_name))
       : null;
-
-    // Pick worst finding severity for border.
-    const worstSeverity = st?.findings.reduce<string | null>((acc, f) => {
-      if (!acc) return f.severity;
-      return (SEVERITY_RANK[f.severity] || 0) > (SEVERITY_RANK[acc] || 0) ? f.severity : acc;
-    }, null) || null;
-
-    // Worst finding → its colour (used as fill fallback when there is no procedure).
-    const worstFinding = st?.findings[0];
-    const findingColor = worstFinding
+    const plannedColor = latestPlanned
+      ? (latestPlanned.procedure_code
+          ? colorMap.forCode(latestPlanned.procedure_code)
+          : colorMap.forName(latestPlanned.procedure_name))
+      : null;
+    const findingColor = latestFinding
       ? (() => {
-          const codeArr = Array.isArray(worstFinding.icd10_codes) ? worstFinding.icd10_codes : [];
+          const codeArr = Array.isArray(latestFinding.icd10_codes) ? latestFinding.icd10_codes : [];
           const firstCode = codeArr
             .map((c: any) => (typeof c === 'string' ? c : c?.code))
             .find(Boolean) as string | undefined;
           return firstCode
             ? colorMap.forCode(firstCode)
-            : colorMap.forName(worstFinding.finding_description || '');
+            : colorMap.forName(latestFinding.finding_description || '');
         })()
       : null;
 
-    // Fill priority: completed proc (solid) > planned proc (medium) > finding (soft).
-    const fillColor = procColor || findingColor;
-    const fillAlpha = completed ? 0.5 : planned ? 0.22 : findingColor ? 0.18 : 0;
+    const severityWeight =
+      latestFinding?.severity === 'severe' ? 2.5 :
+      latestFinding?.severity === 'moderate' ? 2 :
+      latestFinding ? 1.75 : 1;
 
-    // Border priority: severity colour > planned/in-progress procedure colour > default.
-    const borderColor = worstSeverity
-      ? SEVERITY_BORDER[worstSeverity]
-      : (procColor || undefined);
-    const isDotted = !completed && !!planned; // planned/in-progress only → dotted
+    // Outer border: latest finding colour (preferred), else neutral.
+    const borderColor = findingColor || 'hsl(var(--border))';
 
     // Count of extra entries for the overflow dot row.
     const totalEntries = (st?.findings.length || 0) + (st?.planned.length || 0) + (st?.inProgress.length || 0) + (st?.completed.length || 0);
