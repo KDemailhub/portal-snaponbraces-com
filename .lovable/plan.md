@@ -1,128 +1,151 @@
 
 # Goal
 
-At a glance, the chart should tell the clinical story for every tooth:
+Make the Clinical workspace read at-a-glance, simplify the legend wording, fix the "plan finalised → procedures don't refresh" gap, normalise popover/badge text so codes are replaced by short descriptions, pin the dental chart on desktop while the procedure/ledger column scrolls, and slim mobile toolbars to icon buttons with hover/long-press tooltips. All changes are presentation + a few small wiring fixes — no schema changes.
+
+---
+
+## 1 · Specialty-driven colours: verify & close the gaps
+
+Today colours resolve via `preset.specialty_group → specialty colour → preset.mappings.color override → code/name inference → hash`. The pipeline is correct, but a few entry points still bypass it:
+
+- `ClinicalWorkflowPanel.renderQuadrant` (the *old* in-panel mini chart at lines 180-217) uses ad-hoc green/red/amber classes instead of `useClinicalColorMap`. It's only referenced by an unused `DentalChart` component — delete the dead code so the real `ClinicalToothChart` is the only chart in the app.
+- `ProcedurePickerCombobox`, `ProcedureExecutionInline`, plan-section chips in `PlanEditor`, and `JourneyView` already pass through `useClinicalColorMap`; add a quick audit pass and swap any remaining hard-coded chips for `<ClinicalSwatch />`.
+- Verify `clinical-codes` (ICD-10 catalogue rows surfaced by `useClinicalCodes`) inherit colour via `colorMap.forCode(code)` everywhere. Add a small dev-only `console.assert` in `useClinicalColorMap` that warns once if `forCode` falls through to the hash bucket — this helps spot any future preset gaps in production without changing behaviour.
+
+No data backfill needed; the runtime resolver covers missing `specialty_group`.
+
+## 2 · Legend simplification
+
+Rewrite the "Severity & state" row in `ClinicalToothChart` to drop the px values and any "+ glow" technical wording. Final copy:
 
 ```
-Tooth border        = latest active FINDING   colour = finding's specialty/code colour
-                                              weight = severity (mild/moderate/severe)
-Inner dotted ring   = latest PLANNED or IN-PROGRESS procedure
-                                              colour = procedure's specialty/code colour
-                                              (planned only when plan is approved, OR
-                                               procedure already created on that tooth)
-Solid fill          = latest COMPLETED procedure
-                                              colour = procedure's specialty/code colour
-                                              (~55% alpha so the tooth number stays readable)
-Hatch overlay       = reconciliation conflict (unchanged)
-Selection halo      = current working set (unchanged)
-Extras dot row      = up to 3 additional entries + "+N" overflow (unchanged)
+Border        thickness = severity (Mild · Moderate · Severe)
+Border colour = finding's specialty
+Dotted ring   = planned / in-progress procedure colour
+Solid fill    = completed procedure colour
+Hatched       = conflict — finding / plan / execution disagree
 ```
 
-"Latest" = max `created_at`, computed once in the aggregator.
+The three severity swatches stay (1/2/3 px borders are still drawn) but are labelled simply "Mild / Moderate / Severe" with no parenthetical. The "Conflict" entry gets a one-line helper: *"Two records on the same tooth disagree — open the tooth to reconcile."* This finally tells the user what conflict means and when it appears.
 
-# 1 · Make severity visually appreciable
+## 3 · "What do findings on the chart even do?"
 
-Today the severe/moderate/mild border weights are 2.5 / 2 / 1.75 px — visually indistinguishable on small tooth tiles. Replace with a clearly stepped scale plus a secondary cue so the difference reads at a glance and remains accessible:
+Findings already drive border colour + severity weight. Make their *purpose* obvious:
 
-| Severity | Border width | Border style | Outer halo |
-|----------|--------------|--------------|------------|
-| Severe   | 3 px         | solid        | 1 px soft glow in finding colour at 35% alpha |
-| Moderate | 2 px         | solid        | none |
-| Mild     | 1 px         | solid        | none |
-| None     | 1 px         | solid neutral `hsl(var(--border))` | none |
+- In the chart action bar, when ≥1 tooth has a finding, show a contextual chip: *"3 findings on selection — Create plan"* that switches to the Plans tab and pre-fills the form (the existing `onCreatePlanFromFindings` wiring already supports this — wire the chart button to it).
+- The legend's "Findings on this chart" group already exists; add a one-line caption above it: *"Findings here become candidates for new plans."*
 
-The halo is rendered as an absolutely-positioned span (so it doesn't interfere with the CSS `border` width), only when a severe finding exists. Selection ring still wins visually because it uses `ring-2` on top.
+## 4 · Plan → Procedures & Ledger refresh after finalise
 
-The legend swatches are updated to render the same three weights so the user can map the chart to the legend without guessing.
+Bug: `finalizePlan` in `TreatmentPlanOptionsPanel` calls `onPlanFinalized(opt)`. The parent (`ClinicalWorkflowPanel`) handler is `() => { ...; loadProcedures(); }`, but the *Procedures & Ledger* surface (`ProcedureExecutionInline` inside `ProceduresAndLedgerPanel`) maintains its own local query and does not re-fetch on parent state changes. Fix:
 
-# 2 · Guarantee a colour for every finding & procedure
+- Pass `reloadSignal` prop (incrementing number) from `ClinicalWorkflowPanel` → `ProceduresAndLedgerPanel` → `ProcedureExecutionInline`. Bump it inside `loadProcedures`.
+- Bump the same signal after `add_procedure` quick-action so newly-planned procedures from the chart popover also appear immediately in the ledger.
+- Also call `invalidateClinical(patientId)` (already imported) inside `onPlanFinalized` so any React-Query consumers (patient summary, kanban) refresh.
 
-Colour today resolves in this order: `preset.specialty_group` → `preset.mappings.color` → hashed fallback. That's fine for items linked to a preset, but two gaps remain:
+## 5 · Popover & badge wording — codes vs descriptions
 
-1. **Findings entered as free-text** (no ICD-10 code, no matching preset by name) currently fall back to a deterministic hash — visually inconsistent.
-2. **ICD-10 codes from `clinical_codes`** (used in the Findings popover and saved on `clinical_findings.icd10_codes`) have no specialty mapping today, so the same code can render in different colours depending on whether a matching preset exists.
+Audit and standardise:
 
-Fix in two parts, all read-side only — no schema change:
+| Surface | Now shows | Change to |
+|---|---|---|
+| Tooth tooltip "Finding:" row | description OR comma-joined codes | description (fallback: first code only) — *never* the code list |
+| Plan editor "Linked findings" badge | `12 · K08.530` | `12 · Embedded teeth` (short description from preset / `clinical_codes.description`) — code stays as `title` on hover |
+| Procedure rows in tooltip / ledger | `Accession of tissue specimen – biopsy` (already description) | unchanged |
+| Findings ICD-10 picker rows | code + description (correct) | unchanged |
+| Chart status counters (Findings · Planned · In Progress · Completed · …) | already short | unchanged |
+| Filter chip toolbar (`All (10) · Procedure (6) · Finding (7) …`) | mix of count + icon | normalise to `Icon + Label (n)` with consistent spacing |
 
-**2a. Code → specialty inference (client side).** Add `src/lib/clinical-code-specialty.ts` that maps an ICD-10 chapter / CDT range to a `SpecialtyGroup`. Examples: `K02*` (caries) → `restorative`, `K04*` (pulp/periapical) → `endodontics`, `K05*` (periodontal) → `periodontics`, `K07*` (orthodontic anomalies) → `orthodontics`, `K08*` (loss of teeth, edentulism) → `prosthodontics`, `S02.5*` (tooth fracture) → `restorative`, `Z01.20` (dental exam) → `diagnostic_preventive`, CDT `D7xxx` → `oral_surgery`, `D6xxx` → `implantology` / `prosthodontics`, `D8xxx` → `orthodontics`, `D4xxx` → `periodontics`, `D3xxx` → `endodontics`, `D2xxx` → `restorative`, `D1xxx` → `diagnostic_preventive`, `D9xxx` → `paed_tmd_sleep_adjunctive`. Anything unmatched returns `undefined`.
+Add a tiny helper `shortDescribe(code, fallback)` in `src/lib/clinical-color-map.ts` (or new `clinical-labels.ts`) that returns description from preset/code maps with code as `title`. Use it in `ClinicalToothChart` tooltip, `TreatmentPlanOptionsPanel` linked-findings badges, and `PlanEditor` finding chips.
 
-**2b. Extend `makeColorMap` resolution.** Update `forCode` / `forName` in `src/lib/clinical-color-map.ts`:
+## 6 · Desktop layout — pin the chart, scroll the rest
 
-```
-forCode(code):
-  1. preset map hit by code → that colour (already specialty-aware)
-  2. clinical-code-specialty.ts → specialtyColor()
-  3. hashed fallback
+In `ClinicalWorkflowPanel` (xl+ grid):
 
-forName(name):
-  1. preset map hit by name → that colour
-  2. token match in clinical-code-specialty keywords ("caries", "RCT", "extraction"…)
-  3. hashed fallback
-```
+- Wrap the **left column's chart card** in a sticky positioner: `xl:sticky xl:top-16 xl:self-start xl:max-h-[calc(100vh-5rem)] xl:overflow-y-auto`.
+- Move the `Procedures & Ledger` card into a separate scrollable sibling beneath. Because the left column is already a flex stack, change to a nested 12-col inside `xl:col-span-8`:
+  - chart sticky on the left (col-span-5 at xl, full-width below)
+  - procedures + ledger scroll on the right (col-span-7 at xl)
+- Move the **Clinical Summary** strip (8 Findings · 0 Planned · 4 Completed …) out of the top full-width row and into the right-aside header above the `Findings · Plans` tabs (free space at xl+). On mobile/tablet it stays at top.
 
-This guarantees every finding/procedure renders in a colour that reflects its specialty, even without a preset row.
+This gives the user a fixed chart while the procedure list, ledger, and notes scroll freely.
 
-**2c. Backfill specialty on existing presets.** Add a one-shot util (`scripts/backfill-preset-specialty.ts`, run-once manual) that walks `presets` with `specialty_group IS NULL` and infers from `code` / `name` using the same map. Optional — not required for the visual fix because the runtime resolver already handles missing data; included so AdminCatalogIO exports stay accurate.
+## 7 · Mobile toolbar — sleek icon buttons
 
-# 3 · Tighten the "planned dotted ring" rule
+Replace text-heavy buttons with icon-only `Button size="icon"` variants in:
+- Chart action bar (Quadrant chips UR/UL/LR/LL stay as text, but `Upper / Lower / Full mouth / Deciduous` become icons with `Tooltip` + `aria-label` containing the long label).
+- `ClinicalSummary` strip on mobile collapses to a horizontally-scrollable single row of icon+count pills (`Stethoscope 8`, `ClipboardList 0`, `Activity 4` …).
+- Filter chip toolbar (`Today / 7d / All / Procedure / Finding / Note / Invoice`) becomes icon chips with text only for the active one; tap-and-hold (mobile) or hover (desktop) opens a tooltip showing the label.
 
-Today the ring shows for any procedure with status `planned` or `in_progress`, regardless of plan approval state. Refine in `stateByTooth`:
+Use the existing `Tooltip` provider so the same chip works for both pointer + touch (touch-long-press opens the tooltip; we add `onTouchStart` to surface it).
 
-- A procedure goes into `planned` bucket if **either**:
-  - the `procedure_records` row exists with status `planned` / `in_progress` (already created → user committed), **or**
-  - its parent plan section belongs to a `treatment_plans` row whose `status` is `approved`.
+## 8 · Plan editor "cells don't show full value"
 
-To keep the chart presentation-only, the parent panel (`ClinicalWorkflowPanel`) is responsible for filtering procedures it passes down — it already loads `procedure_records`; we extend the parent to also pull the plan status for any procedure linked back to a `plan_section_id` (column already exists on `procedure_records`) and drop "draft plan" procedures from the array. No new query if we piggy-back on the existing plans query.
+The 12-col procedure row in `TreatmentPlanOptionsPanel` line 338-347 squeezes `Procedure name (col-4) · Code (col-2) · Fee (col-2) · Units (col-2) · Total (col-1) · Trash (col-1)`. On the embedded right-rail (xl col-4) this clips. Restructure to a stacked layout at narrow widths:
 
-# 4 · Propagate the same colour pipeline across connected modules
+- xl+ inline grid stays as-is but with `Procedure col-5 · Code col-2 · Fee col-2 · Units col-1 · Total col-1 · Trash col-1`.
+- below xl, stack to two rows: row 1 = `Procedure name (full-width)`; row 2 = `Code · Fee · Units · Total · Trash` in flex with `tabular-nums` and `text-right` on Fee/Units/Total.
+- Numeric inputs get `inputMode="decimal"` and a min-width so values aren't truncated.
 
-The colour resolver is already shared via `useClinicalColorMap`, but several surfaces still use ad-hoc colouring. Wire them through the same hook so a finding/procedure looks identical everywhere:
+## 9 · Cross-module consistency sweep
 
-| File | Current state | Change |
-|------|---------------|--------|
-| `src/components/clinical/ProcedurePickerCombobox.tsx` | already uses colorMap | verify only |
-| `src/components/clinical/ProcedureExecutionInline.tsx` | already uses colorMap | verify only |
-| `src/components/clinical/ClinicalWorkflowPanel.tsx` | passes findings/procedures with `created_at` | add plan-status filter from §3 |
-| `src/pages/PlanEditor.tsx` | uses default chip colours | swatch each plan-section row using `colorMap.forCode(code)` / `forName(name)` |
-| `src/pages/JourneyView.tsx` | renders tooth chips in plan/share view | use the same swatch component |
-| `src/components/case-submission/SubmittedItemsCard.tsx` and `CaseItemEditor.tsx` | already render tooth chart; no colours today | optional: add specialty swatch when item is mapped to a preset |
-| `src/components/clinical/PalmerToothGrid.tsx` (read-only summary) | accepts a `statusMap`; today only neutral | accept an optional `colorMap` so PDFs / share views render the same colours as the live chart |
-| `src/lib/case-pdf.ts` and share-link renderers | n/a | reuse the same swatches when emitting PDFs/share HTML (no schema change, presentation only) |
+- `PlanEditor`, `JourneyView`, `case-pdf.ts`, share-link plan view: confirm they call `useClinicalColorMap`/`<ClinicalSwatch>`; replace any remaining ad-hoc colour with the shared resolver.
+- Admin → Catalog & Presets (`AdminCatalogIO`, `PresetForms`): ensure `specialty_group` is editable and shown as a swatch chip in the list (the column already exists). Add a read-only "Inferred specialty" hint next to code-based presets when `specialty_group` is null, sourced from `clinical-code-specialty.ts`.
+- `docs/wiring-report.md`: append a Pass-7 section documenting the legend rewording, sticky layout, plan-finalise refresh fix, label normalisation helper, and mobile icon-toolbar pattern.
 
-A single helper `src/lib/clinical-swatch.tsx` exports a `<ClinicalSwatch code? name?>` component so every surface is one line: `<ClinicalSwatch code={f.code} />`.
-
-# 5 · Legend & tooltip alignment
-
-- Legend severity row renders the actual three border-weight swatches (1/2/3 px) + soft glow for severe so users can map chart to legend.
-- Each in-use finding/procedure pill in the legend gets the **same colour** as the tooth border/fill, taken from the updated `colorMap` — so the legend stays a faithful index.
-- Tooltip header for each entry shows a colour swatch beside the label (currently text-only) so a hover instantly explains what the colour means.
-
-# 6 · Out of scope
-
-- No DB migrations. (`specialty_group` already exists on `presets`; ICD-10 mapping is computed client-side.)
-- No billing / RLS / auth changes.
-- No new presets seeded by this pass — backfill script is opt-in.
-- No redesign of the case-submission tooth picker beyond the optional swatch.
+---
 
 # Technical summary
 
 ```
-src/lib/clinical-code-specialty.ts        (NEW) ICD-10 / CDT → SpecialtyGroup
-src/lib/clinical-color-map.ts             extend forCode/forName fallback
-src/lib/clinical-swatch.tsx               (NEW) shared <ClinicalSwatch>
 src/components/clinical/ClinicalToothChart.tsx
-  ├─ severity → 1/2/3 px + severe soft glow
-  ├─ legend swatches mirror new weights
-  └─ tooltip rows get colour swatch
+  ├─ legend copy: drop "3px + glow", parenthetical px values
+  ├─ add Conflict helper line + Findings caption
+  └─ contextual "Create plan from findings" chip in action bar
+
 src/components/clinical/ClinicalWorkflowPanel.tsx
-  └─ filter draft-plan procedures out of "planned" bucket
-src/pages/PlanEditor.tsx                  use ClinicalSwatch per row
-src/pages/JourneyView.tsx                 use ClinicalSwatch per row
-src/components/clinical/PalmerToothGrid.tsx
-  └─ accept optional colour resolver for share/PDF surfaces
-scripts/backfill-preset-specialty.ts      (NEW, opt-in)
+  ├─ delete dead in-panel DentalChart + getToothColor + toothInfoMap
+  ├─ sticky chart card on xl+ ; nested 12-col inside left column
+  ├─ move ClinicalSummary into right-aside header at xl+
+  ├─ bump reloadSignal after add_procedure / plan-finalise
+  └─ pass reloadSignal → ProceduresAndLedgerPanel → ProcedureExecutionInline
+
+src/components/clinical/ProceduresAndLedgerPanel.tsx
+  └─ accept + forward reloadSignal prop
+
+src/components/clinical/ProcedureExecutionInline.tsx
+  └─ refetch when reloadSignal changes
+
+src/components/clinical/TreatmentPlanOptionsPanel.tsx
+  ├─ procedure row: 2-row stacked layout < xl ; tabular-nums on numbers
+  ├─ Linked-findings badge: short description, code as title only
+  └─ call invalidateClinical(patientId) after finalize / unfinalize
+
+src/lib/clinical-labels.ts (NEW)
+  └─ shortDescribe(code, fallback) using preset + clinical_codes cache
+
+src/lib/clinical-color-map.ts
+  └─ dev-only console.warn once when forCode falls to hash bucket
+
+src/pages/PlanEditor.tsx, src/pages/JourneyView.tsx, src/lib/case-pdf.ts
+  └─ audit pass: ensure ClinicalSwatch / colorMap used for every chip
+
+src/pages/AdminCatalogIO.tsx, src/pages/PresetForms.tsx
+  ├─ show specialty swatch + label in preset list
+  └─ "Inferred:" hint when specialty_group is null and code maps via clinical-code-specialty.ts
+
+src/components/ui/* (no new components — reuse Button size="icon" + Tooltip)
+docs/wiring-report.md  — append Pass-7 notes
 ```
+
+# Out of scope
+
+- No DB migrations; no edits to `presets`, `clinical_findings`, `procedure_records` shape.
+- No billing / RLS / auth changes.
+- No new clinical-catalog rows (the existing JSON already carries `specialty_group`).
+- No redesign of the case-submission tooth picker.
 
 # Risk & rollback
 
-All changes are presentation + a single derived-data filter. Reverting any one file restores prior behaviour. No data is rewritten unless the optional backfill script is run.
+All changes are presentation + a derived-data refresh signal + one helper. Each file can be reverted independently. The dead `DentalChart` removal is safe because no `<DentalChart />` JSX call sites exist in the panel after the workflow refactor.
