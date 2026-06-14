@@ -285,15 +285,18 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
           }}
         />
 
-        {/* Clinical Summary */}
-        <ClinicalSummary />
+        {/* Clinical Summary — mobile/tablet only; on xl+ it lives inside the right aside header. */}
+        <div className="xl:hidden">
+          <ClinicalSummary />
+        </div>
 
-        {/* xl+ : 12-col workbench — chart + ledger left (8), workflow right (4, sticky).
+        {/* xl+ : 12-col workbench — chart pinned + ledger scrolling on left (8), workflow right (4, sticky).
             Below xl: stacked, with Sheet/Dock for workflow. */}
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-3">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-start">
           <div className="xl:col-span-8 space-y-3 min-w-0">
-            {/* Primary canvas: full-width dental chart. */}
-            <div className="border rounded-lg p-3 bg-card">
+            {/* Primary canvas: dental chart — sticky on xl+ so it stays visible
+                while procedures & ledger below scroll. */}
+            <div className="border rounded-lg p-3 bg-card xl:sticky xl:top-16 xl:z-10 xl:max-h-[calc(100vh-5rem)] xl:overflow-y-auto">
               <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
                 <p className="text-xs font-semibold">Dental Chart</p>
                 <Button
@@ -350,6 +353,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
                     if (error) { toast.error('Failed to add procedure'); return; }
                     toast.success(`Procedure planned (${payload.teeth.length} tooth)`);
                     loadProcedures();
+                    invalidateClinical(patientId);
                   } else if (payload.kind === 'advance_procedure') {
                     const patch: any = { status: payload.nextStatus };
                     if (payload.nextStatus === 'completed') {
@@ -360,6 +364,7 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
                     if (error) { toast.error('Failed to update procedure'); return; }
                     toast.success(payload.nextStatus === 'completed' ? 'Procedure completed' : 'Procedure started');
                     loadProcedures();
+                    invalidateClinical(patientId);
                   }
                 }}
               />
@@ -374,15 +379,20 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
                 patientId={patientId}
                 patientName={patientName}
                 onProcedureChange={loadProcedures}
+                reloadSignal={proceduresReloadSignal}
               />
             </div>
           </div>
 
           {/* Inline workflow at xl+ — always visible, sticky beside chart */}
           <aside className="hidden xl:flex xl:col-span-4 flex-col border rounded-lg p-3 bg-card sticky top-16 self-start max-h-[calc(100vh-5rem)] min-h-0">
-            <div className="flex items-center justify-between pb-2 mb-2 border-b shrink-0 gap-2">
-              <p className="text-xs font-semibold">Findings · Plans</p>
-              {workflowHeaderExtra}
+            <div className="pb-2 mb-2 border-b shrink-0 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold">Findings · Plans</p>
+                {workflowHeaderExtra}
+              </div>
+              {/* Summary lives here on xl+ — clinic-grade overview without taking top space. */}
+              <ClinicalSummary />
             </div>
             <div className="flex-1 min-h-0 flex flex-col">
               <SubTabs />
