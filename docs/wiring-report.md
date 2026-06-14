@@ -35,3 +35,16 @@ Date: 2026-05-22
 - **PatientLedgerRail** money columns use `tabular-nums whitespace-nowrap`.
 - **PatientDetail** main wrapper widened to `max-w-screen-2xl` with `xl:px-8` so wide screens use the full gutter.
 - **services/clinical.ts** finding→plan auto-link now logs `entity_link` insert failures (was silently swallowed) so the sweep can see gaps without changing behaviour.
+
+## Pass-6 — Specialty-aware chart colours (2026-06-14)
+
+- ClinicalToothChart severity weights stepped to 1/2/3 px + soft glow for severe; legend swatches updated to mirror.
+- Tooltip rows now show a colour swatch beside each finding/procedure so hover instantly explains the chart colour.
+- Added `src/lib/clinical-code-specialty.ts` (ICD-10 / CDT → SpecialtyGroup) and wired it into `makeColorMap` so every finding/procedure renders in a specialty colour even without a `presets` row.
+- Added `src/lib/clinical-swatch.tsx` (`<ClinicalSwatch code? name?>`) for future surfaces.
+
+### Deferred (not blocking the visual fix)
+
+- **Plan-status filter for "planned dotted ring"**: `procedure_records` has no `plan_section_id` column today, so we can't filter out procedures that belong to a still-draft `treatment_plans` row. Current rule (any `procedure_records` row with status planned/in_progress shows the dotted ring) already matches the user's spec ("procedure added for those teeth → dotted ring"). Reopen if a `plan_section_id`/link is added.
+- **PlanEditor / JourneyView swatches**: both pages render `plan_sections.data_json` blobs without explicit `procedure_code` / `finding_description` fields, so dropping a one-line `<ClinicalSwatch>` would require a small data-shape change in `plan-section-normalization.ts` to surface those keys. Logged for a future pass.
+- **Preset specialty backfill**: optional `scripts/backfill-preset-specialty.ts` deferred — runtime resolver now infers specialty from code/name so missing `presets.specialty_group` no longer affects chart colours.

@@ -107,6 +107,14 @@ const SEVERITY_BORDER: Record<string, string> = {
   mild: 'hsl(210, 15%, 55%)',
 };
 
+/** Border weight in px per severity — clearly stepped (1 / 2 / 3) so the
+ *  difference is appreciable on the small tooth tiles. */
+const SEVERITY_WEIGHT: Record<string, number> = {
+  severe: 3,
+  moderate: 2,
+  mild: 1,
+};
+
 function findArch(tooth: string): string[] | null {
   for (const arch of ALL_ARCHES) if (arch.includes(tooth)) return arch;
   return null;
@@ -239,10 +247,10 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
         })()
       : null;
 
-    const severityWeight =
-      latestFinding?.severity === 'severe' ? 2.5 :
-      latestFinding?.severity === 'moderate' ? 2 :
-      latestFinding ? 1.75 : 1;
+    const severityWeight = latestFinding
+      ? (SEVERITY_WEIGHT[latestFinding.severity] ?? 1)
+      : 1;
+    const isSevere = latestFinding?.severity === 'severe';
 
     // Outer border: latest finding colour (preferred), else neutral.
     const borderColor = findingColor || 'hsl(var(--border))';
@@ -298,6 +306,14 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
             }}
           />
         )}
+        {/* Severe-finding soft glow — secondary cue so severity reads at a glance. */}
+        {isSevere && findingColor && !isSelected && (
+          <span
+            aria-hidden
+            className="absolute -inset-[2px] rounded pointer-events-none"
+            style={{ boxShadow: `0 0 0 2px ${tint(findingColor, 0.35)}` }}
+          />
+        )}
         {/* Layer 2 — latest PLANNED / IN-PROGRESS procedure as an inner dotted ring */}
         {plannedColor && (
           <span
@@ -325,19 +341,31 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
       <Tooltip>
         <TooltipTrigger asChild>{toothBody}</TooltipTrigger>
         <TooltipContent side="top" className="max-w-xs text-[10px] space-y-1 max-h-48 overflow-y-auto">
-          {st!.findings.map((f) => (
-            <div key={`f-${f.id}`}>
-              <span className="font-medium text-amber-600">Finding:</span>{' '}
-              {f.finding_description || (Array.isArray(f.icd10_codes) ? f.icd10_codes.map((c: any) => typeof c === 'string' ? c : c?.code).filter(Boolean).join(', ') : '')}{' '}
-              <Badge variant="outline" className="ml-1 text-[8px]">{f.severity}</Badge>
-            </div>
-          ))}
-          {[...st!.completed, ...st!.inProgress, ...st!.planned].map((p) => (
-            <div key={`p-${p.id}`}>
-              <span className="font-medium text-blue-600">{p.status === 'completed' ? 'Done' : p.status === 'in_progress' ? 'In progress' : 'Planned'}:</span>{' '}
-              {p.procedure_name}
-            </div>
-          ))}
+          {st!.findings.map((f) => {
+            const codeArr = Array.isArray(f.icd10_codes) ? f.icd10_codes : [];
+            const firstCode = codeArr.map((c: any) => (typeof c === 'string' ? c : c?.code)).find(Boolean) as string | undefined;
+            const swatchColor = firstCode ? colorMap.forCode(firstCode) : colorMap.forName(f.finding_description || '');
+            return (
+              <div key={`f-${f.id}`} className="flex items-center gap-1.5">
+                <span aria-hidden className="w-2 h-2 rounded-sm shrink-0" style={{ backgroundColor: swatchColor }} />
+                <span className="font-medium text-amber-600">Finding:</span>
+                <span className="flex-1">
+                  {f.finding_description || codeArr.map((c: any) => typeof c === 'string' ? c : c?.code).filter(Boolean).join(', ')}
+                </span>
+                <Badge variant="outline" className="text-[8px]">{f.severity}</Badge>
+              </div>
+            );
+          })}
+          {[...st!.completed, ...st!.inProgress, ...st!.planned].map((p) => {
+            const swatchColor = p.procedure_code ? colorMap.forCode(p.procedure_code) : colorMap.forName(p.procedure_name);
+            return (
+              <div key={`p-${p.id}`} className="flex items-center gap-1.5">
+                <span aria-hidden className="w-2 h-2 rounded-sm shrink-0" style={{ backgroundColor: swatchColor }} />
+                <span className="font-medium text-blue-600">{p.status === 'completed' ? 'Done' : p.status === 'in_progress' ? 'In progress' : 'Planned'}:</span>
+                <span className="flex-1">{p.procedure_name}</span>
+              </div>
+            );
+          })}
         </TooltipContent>
       </Tooltip>
     ) : toothBody;
@@ -540,9 +568,27 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
                 <div>
                   <p className="font-medium text-foreground/70 mb-1">Severity &amp; state</p>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
-                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded border-2" style={{ borderColor: SEVERITY_BORDER.severe }} /> Severe finding</span>
-                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded border-2" style={{ borderColor: SEVERITY_BORDER.moderate }} /> Moderate</span>
-                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded border-2" style={{ borderColor: SEVERITY_BORDER.mild }} /> Mild</span>
+                    <span className="flex items-center gap-1">
+                      <span
+                        className="w-3 h-3 rounded"
+                        style={{
+                          border: `${SEVERITY_WEIGHT.severe}px solid ${SEVERITY_BORDER.severe}`,
+                          boxShadow: `0 0 0 2px ${tint(SEVERITY_BORDER.severe, 0.35)}`,
+                        }}
+                      /> Severe (3px + glow)
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <span
+                        className="w-3 h-3 rounded"
+                        style={{ border: `${SEVERITY_WEIGHT.moderate}px solid ${SEVERITY_BORDER.moderate}` }}
+                      /> Moderate (2px)
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <span
+                        className="w-3 h-3 rounded"
+                        style={{ border: `${SEVERITY_WEIGHT.mild}px solid ${SEVERITY_BORDER.mild}` }}
+                      /> Mild (1px)
+                    </span>
                     <span className="opacity-50">|</span>
                     <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded border border-dashed" style={{ borderColor: 'hsl(var(--primary))' }} /> Planned (dotted ring)</span>
                     <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded" style={{ backgroundColor: 'hsl(var(--primary) / 0.55)' }} /> Completed (solid fill)</span>

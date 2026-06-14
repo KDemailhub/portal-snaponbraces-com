@@ -8,6 +8,7 @@
  *   3. deterministic hash fallback (free-text items only)
  */
 import { specialtyColor } from '@/lib/specialty-colors';
+import { specialtyFromCode, specialtyFromName } from '@/lib/clinical-code-specialty';
 
 const PALETTE: string[] = [
   'hsl(210, 80%, 55%)',
@@ -73,7 +74,11 @@ export function makeColorMap(presetColors: Map<string, string>): ClinicalColorMa
   return {
     forCode: (code) => {
       if (!code) return 'hsl(var(--muted-foreground))';
-      return presetColors.get(`code:${code.toLowerCase()}`) || colorForKey(code);
+      const preset = presetColors.get(`code:${code.toLowerCase()}`);
+      if (preset) return preset;
+      const specialty = specialtyColor(specialtyFromCode(code));
+      if (specialty) return specialty;
+      return colorForKey(code);
     },
     forPresetId: (id) => {
       if (!id) return 'hsl(var(--muted-foreground))';
@@ -81,7 +86,11 @@ export function makeColorMap(presetColors: Map<string, string>): ClinicalColorMa
     },
     forName: (name) => {
       if (!name) return 'hsl(var(--muted-foreground))';
-      return presetColors.get(`name:${name.toLowerCase()}`) || colorForKey(name);
+      const preset = presetColors.get(`name:${name.toLowerCase()}`);
+      if (preset) return preset;
+      const specialty = specialtyColor(specialtyFromName(name));
+      if (specialty) return specialty;
+      return colorForKey(name);
     },
   };
 }
