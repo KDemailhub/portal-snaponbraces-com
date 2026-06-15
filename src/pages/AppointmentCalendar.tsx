@@ -76,6 +76,10 @@ export default function AppointmentCalendar() {
   const { can } = usePermissions();
   const canCreateAppt = can('appointments', 'create') || can('appointments', 'edit') || isAdmin || isDoctor;
   const canEditAppt = can('appointments', 'edit') || isAdmin || isDoctor;
+  // Quick-procedure access mirrors the clinical-edit gate used by
+  // QuickProcedureDialog so the entry buttons only render for users who can
+  // actually save a procedure_record.
+  const canQuickProc = isAdmin || isDoctor || can('clinical', 'edit', 'procedures') || can('clinical', 'edit') || can('clinical', 'create');
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const isMobile = useIsMobile();
@@ -85,7 +89,10 @@ export default function AppointmentCalendar() {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [viewMode, setViewMode] = useState<'day' | 'week' | 'month' | 'list'>('week');
   // Range for list view — past/upcoming N months relative to today.
-  const [listRange, setListRange] = useState<'past_1m' | 'past_2m' | 'past_3m' | 'upcoming_1m' | 'upcoming_2m' | 'upcoming_3m'>('upcoming_1m');
+  const [listRange, setListRange] = useState<'past_1m' | 'past_2m' | 'past_3m' | 'upcoming_1m' | 'upcoming_2m' | 'upcoming_3m' | 'custom'>('upcoming_1m');
+  // Custom range bounds (only used when listRange === 'custom').
+  const [customStart, setCustomStart] = useState(format(addMonths(new Date(), -1), 'yyyy-MM-dd'));
+  const [customEnd, setCustomEnd] = useState(format(addMonths(new Date(), 1), 'yyyy-MM-dd'));
   const [dialogOpen, setDialogOpen] = useState(false);
   const [search, setSearch] = useState(searchParams.get('q') || '');
   useEffect(() => { setSearch(searchParams.get('q') || ''); }, [searchParams]);
@@ -119,7 +126,7 @@ export default function AppointmentCalendar() {
   const [formNotes, setFormNotes] = useState('');
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => { loadData(); }, [currentDate, viewMode, listRange]);
+  useEffect(() => { loadData(); }, [currentDate, viewMode, listRange, customStart, customEnd, search]);
 
   // Realtime subscription for live updates — debounced to collapse bursts.
   useEffect(() => {
@@ -135,16 +142,25 @@ export default function AppointmentCalendar() {
       if (timer) clearTimeout(timer);
       supabase.removeChannel(channel);
     };
-  }, [currentDate, viewMode, listRange]);
+  }, [currentDate, viewMode, listRange, customStart, customEnd, search]);
 
   const loadData = async () => {
     let start: Date;
     let end: Date;
-    if (viewMode === 'list') {
+    // Live-search overrides the visible-range cap so partial/full name matches
+    // surface from anywhere in the timeline (past + future).
+    if (search.trim().length >= 2) {
+      start = addMonths(new Date(), -24);
+      end = addMonths(new Date(), 24);
+    } else if (viewMode === 'list') {
       const today = new Date();
-      const months = listRange.endsWith('_3m') ? 3 : listRange.endsWith('_2m') ? 2 : 1;
-      if (listRange.startsWith('past')) { start = addMonths(today, -months); end = today; }
-      else { start = today; end = addMonths(today, months); }
+      if (listRange === 'custom') {
+        start = parseISO(customStart); end = parseISO(customEnd);
+      } else {
+        const months = listRange.endsWith('_3m') ? 3 : listRange.endsWith('_2m') ? 2 : 1;
+        if (listRange.startsWith('past')) { start = addMonths(today, -months); end = today; }
+        else { start = today; end = addMonths(today, months); }
+      }
     } else if (viewMode === 'month') {
       start = startOfMonth(currentDate); end = endOfMonth(currentDate);
     } else if (viewMode === 'week') {
