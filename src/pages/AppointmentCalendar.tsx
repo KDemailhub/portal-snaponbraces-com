@@ -912,6 +912,13 @@ export default function AppointmentCalendar() {
         providerName={user?.email || undefined}
         defaultScope="clinic_share"
       />
+
+      <QuickProcedureDialog
+        open={!!quickProcAppt}
+        onOpenChange={(o) => { if (!o) setQuickProcAppt(null); }}
+        patientId={quickProcAppt?.patient_id || ''}
+        patientName={quickProcAppt ? getPatientName(quickProcAppt.patient_id) : ''}
+      />
     </div>
   );
 }
