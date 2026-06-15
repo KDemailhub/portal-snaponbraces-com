@@ -530,14 +530,19 @@ export default function AppointmentCalendar() {
                       <p className="text-xs text-muted-foreground">{appt.type} • {appt.room ? `Room ${appt.room}` : 'No room'}</p>
                     </div>
                   </div>
-                  <Button size="sm" className="gap-1" onClick={() => {
-                    supabase.from('appointments').update({ status: 'in_progress' }).eq('id', appt.id).then(() => {
-                      toast.success('Consultation started');
-                      navigate(`/patient/${appt.patient_id}`);
-                    });
-                  }}>
-                    <PlayCircle className="w-3 h-3" /> Start
-                  </Button>
+                  <div className="flex gap-1">
+                    <Button size="sm" variant="outline" className="gap-1" onClick={() => setQuickProcAppt(appt)} title="Walk-in / single procedure">
+                      <Stethoscope className="w-3 h-3" /> Quick proc
+                    </Button>
+                    <Button size="sm" className="gap-1" onClick={() => {
+                      supabase.from('appointments').update({ status: 'in_progress' }).eq('id', appt.id).then(() => {
+                        toast.success('Consultation started');
+                        navigate(`/patient/${appt.patient_id}`);
+                      });
+                    }}>
+                      <PlayCircle className="w-3 h-3" /> Start
+                    </Button>
+                  </div>
                 </div>
               ))}
             </CardContent>
