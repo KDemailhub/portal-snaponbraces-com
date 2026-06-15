@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import ProcedurePickerCombobox from './ProcedurePickerCombobox';
-import { Play, CheckCircle, Clock, DollarSign, Receipt, Syringe, Plus, ChevronDown, ChevronUp } from 'lucide-react';
+import { Play, CheckCircle, Clock, DollarSign, Receipt, Syringe, Plus, ChevronDown, ChevronUp, Send } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
