@@ -66,3 +66,34 @@ Verified before go-live:
 Deferred (need a live user session):
 - Browser-tool runtime smoke walk per role (admin/doctor/designer/etc.).
 - Cursor pagination on list pages — only adopt when `[query-cap]` dev warning fires.
+
+## Two clinical flows (express vs plan-driven)
+
+The clinical surface intentionally supports two parallel UX paths so both
+walk-ins and multi-visit cases feel natural. Both write to the same tables
+(`procedure_records`, `invoices`) and obey the same RBAC + RLS — only the
+entry points differ.
+
+### Express flow (walk-in / single visit)
+1. Appointment row → **Quick proc** button (waiting room + today's list).
+2. `QuickProcedureDialog` opens: live-search the procedure preset, optional
+   teeth/qty/fee/note. One of:
+   - **Done** — inserts `procedure_records` (status=completed, billing_status=unbilled).
+   - **Done & send to reception** — same insert + navigates to
+     `/billing/new?...&awaitingReception=1` with the line pre-filled.
+3. Reception sees the draft in **Billing → Awaiting reception** (sidebar
+   badge `awaitingReceptionCount`).
+
+### Plan-driven flow (ortho / multi-visit / consents / lab handoff)
+1. Appointment → patient → **Clinical Workflow** tab.
+2. Findings → Plans → Procedure Execution → Ledger, with tooth-chart sync,
+   Voice-to-Clinical, consents, phases, and treatment-plan options.
+3. **Generate Invoice** batches all unbilled completed procedures and
+   forwards them to reception via the same `awaitingReception=1` contract.
+4. New per-row **Send to reception** button forwards just one line when
+   reception bills as procedures are completed.
+
+### Same insert path, no duplication
+Both flows go through identical column writes on `procedure_records` and
+identical URL contract for invoice prefill, so realtime, edit_history,
+notifications, RBAC and `awaiting_reception` filtering work uniformly.
