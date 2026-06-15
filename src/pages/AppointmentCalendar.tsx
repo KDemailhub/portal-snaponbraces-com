@@ -474,7 +474,7 @@ export default function AppointmentCalendar() {
           <ToggleGroup
             type="single"
             value={viewMode}
-            onValueChange={(v) => { if (v) setViewMode(v as 'day' | 'week' | 'month'); }}
+            onValueChange={(v) => { if (v) setViewMode(v as 'day' | 'week' | 'month' | 'list'); }}
             size="sm"
             variant="outline"
             className="h-8"
@@ -485,6 +485,7 @@ export default function AppointmentCalendar() {
             <ToggleGroupItem value="list" className="h-8 px-3 text-xs">List</ToggleGroupItem>
           </ToggleGroup>
           {viewMode === 'list' && (
+            <>
             <Select value={listRange} onValueChange={(v) => setListRange(v as typeof listRange)}>
               <SelectTrigger className="h-8 w-40 text-xs"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -494,8 +495,17 @@ export default function AppointmentCalendar() {
                 <SelectItem value="past_1m">Past · 1 month</SelectItem>
                 <SelectItem value="past_2m">Past · 2 months</SelectItem>
                 <SelectItem value="past_3m">Past · 3 months</SelectItem>
+                <SelectItem value="custom">Custom range…</SelectItem>
               </SelectContent>
             </Select>
+            {listRange === 'custom' && (
+              <div className="flex items-center gap-1">
+                <Input type="date" className="h-8 w-36 text-xs" value={customStart} onChange={e => setCustomStart(e.target.value)} />
+                <span className="text-xs text-muted-foreground">→</span>
+                <Input type="date" className="h-8 w-36 text-xs" value={customEnd} onChange={e => setCustomEnd(e.target.value)} />
+              </div>
+            )}
+            </>
           )}
           <ExportMenu
             title="Appointments"
