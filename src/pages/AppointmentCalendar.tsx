@@ -466,7 +466,21 @@ export default function AppointmentCalendar() {
             <ToggleGroupItem value="day" className="h-8 px-3 text-xs">Day</ToggleGroupItem>
             <ToggleGroupItem value="week" className="h-8 px-3 text-xs">Week</ToggleGroupItem>
             <ToggleGroupItem value="month" className="h-8 px-3 text-xs">Month</ToggleGroupItem>
+            <ToggleGroupItem value="list" className="h-8 px-3 text-xs">List</ToggleGroupItem>
           </ToggleGroup>
+          {viewMode === 'list' && (
+            <Select value={listRange} onValueChange={(v) => setListRange(v as typeof listRange)}>
+              <SelectTrigger className="h-8 w-40 text-xs"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="upcoming_1m">Upcoming · 1 month</SelectItem>
+                <SelectItem value="upcoming_2m">Upcoming · 2 months</SelectItem>
+                <SelectItem value="upcoming_3m">Upcoming · 3 months</SelectItem>
+                <SelectItem value="past_1m">Past · 1 month</SelectItem>
+                <SelectItem value="past_2m">Past · 2 months</SelectItem>
+                <SelectItem value="past_3m">Past · 3 months</SelectItem>
+              </SelectContent>
+            </Select>
+          )}
           <ExportMenu
             title="Appointments"
             rows={filteredAppointments.map(a => ({ ...a, patient_name: getPatientName(a.patient_id) }))}
