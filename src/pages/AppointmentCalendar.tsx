@@ -83,7 +83,9 @@ export default function AppointmentCalendar() {
   const [patients, setPatients] = useState<{ id: string; patient_name: string }[]>([]);
   const [profiles, setProfiles] = useState<Record<string, string>>({});
   const [currentDate, setCurrentDate] = useState(new Date());
-  const [viewMode, setViewMode] = useState<'day' | 'week' | 'month'>('week');
+  const [viewMode, setViewMode] = useState<'day' | 'week' | 'month' | 'list'>('week');
+  // Range for list view — past/upcoming N months relative to today.
+  const [listRange, setListRange] = useState<'past_1m' | 'past_2m' | 'past_3m' | 'upcoming_1m' | 'upcoming_2m' | 'upcoming_3m'>('upcoming_1m');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [search, setSearch] = useState(searchParams.get('q') || '');
   useEffect(() => { setSearch(searchParams.get('q') || ''); }, [searchParams]);
@@ -117,7 +119,7 @@ export default function AppointmentCalendar() {
   const [formNotes, setFormNotes] = useState('');
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => { loadData(); }, [currentDate, viewMode]);
+  useEffect(() => { loadData(); }, [currentDate, viewMode, listRange]);
 
   // Realtime subscription for live updates — debounced to collapse bursts.
   useEffect(() => {
@@ -133,11 +135,23 @@ export default function AppointmentCalendar() {
       if (timer) clearTimeout(timer);
       supabase.removeChannel(channel);
     };
-  }, [currentDate, viewMode]);
+  }, [currentDate, viewMode, listRange]);
 
   const loadData = async () => {
-    const start = viewMode === 'month' ? startOfMonth(currentDate) : viewMode === 'week' ? startOfWeek(currentDate, { weekStartsOn: 1 }) : currentDate;
-    const end = viewMode === 'month' ? endOfMonth(currentDate) : viewMode === 'week' ? addDays(start, 6) : currentDate;
+    let start: Date;
+    let end: Date;
+    if (viewMode === 'list') {
+      const today = new Date();
+      const months = listRange.endsWith('_3m') ? 3 : listRange.endsWith('_2m') ? 2 : 1;
+      if (listRange.startsWith('past')) { start = addMonths(today, -months); end = today; }
+      else { start = today; end = addMonths(today, months); }
+    } else if (viewMode === 'month') {
+      start = startOfMonth(currentDate); end = endOfMonth(currentDate);
+    } else if (viewMode === 'week') {
+      start = startOfWeek(currentDate, { weekStartsOn: 1 }); end = addDays(start, 6);
+    } else {
+      start = currentDate; end = currentDate;
+    }
 
     const [apptRes, ptsRes, profsRes, doctorRolesRes] = await Promise.all([
       supabase.from('appointments').select('*')
@@ -452,7 +466,21 @@ export default function AppointmentCalendar() {
             <ToggleGroupItem value="day" className="h-8 px-3 text-xs">Day</ToggleGroupItem>
             <ToggleGroupItem value="week" className="h-8 px-3 text-xs">Week</ToggleGroupItem>
             <ToggleGroupItem value="month" className="h-8 px-3 text-xs">Month</ToggleGroupItem>
+            <ToggleGroupItem value="list" className="h-8 px-3 text-xs">List</ToggleGroupItem>
           </ToggleGroup>
+          {viewMode === 'list' && (
+            <Select value={listRange} onValueChange={(v) => setListRange(v as typeof listRange)}>
+              <SelectTrigger className="h-8 w-40 text-xs"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="upcoming_1m">Upcoming · 1 month</SelectItem>
+                <SelectItem value="upcoming_2m">Upcoming · 2 months</SelectItem>
+                <SelectItem value="upcoming_3m">Upcoming · 3 months</SelectItem>
+                <SelectItem value="past_1m">Past · 1 month</SelectItem>
+                <SelectItem value="past_2m">Past · 2 months</SelectItem>
+                <SelectItem value="past_3m">Past · 3 months</SelectItem>
+              </SelectContent>
+            </Select>
+          )}
           <ExportMenu
             title="Appointments"
             rows={filteredAppointments.map(a => ({ ...a, patient_name: getPatientName(a.patient_id) }))}
@@ -496,7 +524,8 @@ export default function AppointmentCalendar() {
       {/* Blackouts (only providers and admins) */}
       {(isAdmin || isDoctor) && <BlackoutsManager />}
 
-      {/* Navigation */}
+      {/* Navigation (hidden in list view — range selector drives the window) */}
+      {viewMode !== 'list' && (
       <div className="flex items-center justify-between">
         <Button variant="outline" size="sm" onClick={() => setCurrentDate(addDays(currentDate, viewMode === 'month' ? -30 : viewMode === 'week' ? -7 : -1))}>
           <ChevronLeft className="w-4 h-4" />
@@ -506,6 +535,62 @@ export default function AppointmentCalendar() {
           <ChevronRight className="w-4 h-4" />
         </Button>
       </div>
+      )}
+
+      {/* List View — flat sortable list across a multi-month window */}
+      {viewMode === 'list' && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm flex items-center justify-between">
+              <span>Appointments ({filteredAppointments.length})</span>
+              <span className="text-[10px] font-normal text-muted-foreground">{listRange.replace('_', ' · ')}</span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {filteredAppointments.length === 0 ? (
+              <p className="text-xs text-muted-foreground text-center py-6">No appointments in this range</p>
+            ) : (
+              <div className="space-y-1">
+                {[...filteredAppointments]
+                  .sort((a, b) => {
+                    const ka = `${a.appointment_date} ${a.start_time}`;
+                    const kb = `${b.appointment_date} ${b.start_time}`;
+                    return listRange.startsWith('past') ? kb.localeCompare(ka) : ka.localeCompare(kb);
+                  })
+                  .map(a => (
+                    <div key={a.id} className="flex items-center justify-between p-2 border rounded text-xs hover:bg-muted/40">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="font-mono w-28 shrink-0">
+                          <div>{format(parseISO(a.appointment_date), 'dd/MM/yyyy')}</div>
+                          <div className="text-muted-foreground">{a.start_time?.substring(0, 5)}</div>
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-medium truncate cursor-pointer hover:text-primary hover:underline" onClick={() => navigate(`/patient/${a.patient_id}`)}>
+                            {getPatientName(a.patient_id)}
+                          </p>
+                          <p className="text-muted-foreground capitalize truncate">
+                            {a.type} • {a.duration_minutes}min{a.provider_name ? ` • ${a.provider_name}` : ''}{a.room ? ` • R${a.room}` : ''}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Badge className={STATUS_COLORS[a.status] || ''}>{a.status === 'pending_confirmation' ? 'pending' : a.status}</Badge>
+                        {['scheduled', 'confirmed'].includes(a.status) && isSameDay(parseISO(a.appointment_date), new Date()) && (
+                          <Button size="sm" variant="outline" className="h-6 text-[9px] gap-1" onClick={() => openCheckInDialog(a)}>
+                            <UserCheck className="w-3 h-3" /> Check In
+                          </Button>
+                        )}
+                        <Button size="sm" variant="outline" className="h-6 text-[9px] gap-1" onClick={() => setQuickProcAppt(a)} title="Walk-in / single procedure">
+                          <Stethoscope className="w-3 h-3" /> Quick proc
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Doctor Waiting Room */}
       {isDoctor && effectiveUserId && (() => {
@@ -591,7 +676,7 @@ export default function AppointmentCalendar() {
       )}
 
       {/* Day/Week Calendar Grid */}
-      {viewMode !== 'month' && (
+      {(viewMode === 'day' || viewMode === 'week') && (
         <div className="space-y-2">
           {/* Mobile day chips — switch which day is visible in the time grid */}
           {isMobile && viewMode === 'week' && (
