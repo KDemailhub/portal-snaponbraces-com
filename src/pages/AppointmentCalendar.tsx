@@ -524,7 +524,8 @@ export default function AppointmentCalendar() {
       {/* Blackouts (only providers and admins) */}
       {(isAdmin || isDoctor) && <BlackoutsManager />}
 
-      {/* Navigation */}
+      {/* Navigation (hidden in list view — range selector drives the window) */}
+      {viewMode !== 'list' && (
       <div className="flex items-center justify-between">
         <Button variant="outline" size="sm" onClick={() => setCurrentDate(addDays(currentDate, viewMode === 'month' ? -30 : viewMode === 'week' ? -7 : -1))}>
           <ChevronLeft className="w-4 h-4" />
@@ -534,6 +535,62 @@ export default function AppointmentCalendar() {
           <ChevronRight className="w-4 h-4" />
         </Button>
       </div>
+      )}
+
+      {/* List View — flat sortable list across a multi-month window */}
+      {viewMode === 'list' && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm flex items-center justify-between">
+              <span>Appointments ({filteredAppointments.length})</span>
+              <span className="text-[10px] font-normal text-muted-foreground">{listRange.replace('_', ' · ')}</span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {filteredAppointments.length === 0 ? (
+              <p className="text-xs text-muted-foreground text-center py-6">No appointments in this range</p>
+            ) : (
+              <div className="space-y-1">
+                {[...filteredAppointments]
+                  .sort((a, b) => {
+                    const ka = `${a.appointment_date} ${a.start_time}`;
+                    const kb = `${b.appointment_date} ${b.start_time}`;
+                    return listRange.startsWith('past') ? kb.localeCompare(ka) : ka.localeCompare(kb);
+                  })
+                  .map(a => (
+                    <div key={a.id} className="flex items-center justify-between p-2 border rounded text-xs hover:bg-muted/40">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="font-mono w-28 shrink-0">
+                          <div>{format(parseISO(a.appointment_date), 'dd/MM/yyyy')}</div>
+                          <div className="text-muted-foreground">{a.start_time?.substring(0, 5)}</div>
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-medium truncate cursor-pointer hover:text-primary hover:underline" onClick={() => navigate(`/patient/${a.patient_id}`)}>
+                            {getPatientName(a.patient_id)}
+                          </p>
+                          <p className="text-muted-foreground capitalize truncate">
+                            {a.type} • {a.duration_minutes}min{a.provider_name ? ` • ${a.provider_name}` : ''}{a.room ? ` • R${a.room}` : ''}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Badge className={STATUS_COLORS[a.status] || ''}>{a.status === 'pending_confirmation' ? 'pending' : a.status}</Badge>
+                        {['scheduled', 'confirmed'].includes(a.status) && isSameDay(parseISO(a.appointment_date), new Date()) && (
+                          <Button size="sm" variant="outline" className="h-6 text-[9px] gap-1" onClick={() => openCheckInDialog(a)}>
+                            <UserCheck className="w-3 h-3" /> Check In
+                          </Button>
+                        )}
+                        <Button size="sm" variant="outline" className="h-6 text-[9px] gap-1" onClick={() => setQuickProcAppt(a)} title="Walk-in / single procedure">
+                          <Stethoscope className="w-3 h-3" /> Quick proc
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Doctor Waiting Room */}
       {isDoctor && effectiveUserId && (() => {
