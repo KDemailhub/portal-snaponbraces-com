@@ -83,7 +83,9 @@ export default function AppointmentCalendar() {
   const [patients, setPatients] = useState<{ id: string; patient_name: string }[]>([]);
   const [profiles, setProfiles] = useState<Record<string, string>>({});
   const [currentDate, setCurrentDate] = useState(new Date());
-  const [viewMode, setViewMode] = useState<'day' | 'week' | 'month'>('week');
+  const [viewMode, setViewMode] = useState<'day' | 'week' | 'month' | 'list'>('week');
+  // Range for list view — past/upcoming N months relative to today.
+  const [listRange, setListRange] = useState<'past_1m' | 'past_2m' | 'past_3m' | 'upcoming_1m' | 'upcoming_2m' | 'upcoming_3m'>('upcoming_1m');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [search, setSearch] = useState(searchParams.get('q') || '');
   useEffect(() => { setSearch(searchParams.get('q') || ''); }, [searchParams]);
@@ -117,7 +119,7 @@ export default function AppointmentCalendar() {
   const [formNotes, setFormNotes] = useState('');
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => { loadData(); }, [currentDate, viewMode]);
+  useEffect(() => { loadData(); }, [currentDate, viewMode, listRange]);
 
   // Realtime subscription for live updates — debounced to collapse bursts.
   useEffect(() => {
@@ -133,11 +135,23 @@ export default function AppointmentCalendar() {
       if (timer) clearTimeout(timer);
       supabase.removeChannel(channel);
     };
-  }, [currentDate, viewMode]);
+  }, [currentDate, viewMode, listRange]);
 
   const loadData = async () => {
-    const start = viewMode === 'month' ? startOfMonth(currentDate) : viewMode === 'week' ? startOfWeek(currentDate, { weekStartsOn: 1 }) : currentDate;
-    const end = viewMode === 'month' ? endOfMonth(currentDate) : viewMode === 'week' ? addDays(start, 6) : currentDate;
+    let start: Date;
+    let end: Date;
+    if (viewMode === 'list') {
+      const today = new Date();
+      const months = listRange.endsWith('_3m') ? 3 : listRange.endsWith('_2m') ? 2 : 1;
+      if (listRange.startsWith('past')) { start = addMonths(today, -months); end = today; }
+      else { start = today; end = addMonths(today, months); }
+    } else if (viewMode === 'month') {
+      start = startOfMonth(currentDate); end = endOfMonth(currentDate);
+    } else if (viewMode === 'week') {
+      start = startOfWeek(currentDate, { weekStartsOn: 1 }); end = addDays(start, 6);
+    } else {
+      start = currentDate; end = currentDate;
+    }
 
     const [apptRes, ptsRes, profsRes, doctorRolesRes] = await Promise.all([
       supabase.from('appointments').select('*')
