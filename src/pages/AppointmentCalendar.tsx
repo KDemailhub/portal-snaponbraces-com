@@ -676,7 +676,7 @@ export default function AppointmentCalendar() {
       )}
 
       {/* Day/Week Calendar Grid */}
-      {viewMode !== 'month' && (
+      {(viewMode === 'day' || viewMode === 'week') && (
         <div className="space-y-2">
           {/* Mobile day chips — switch which day is visible in the time grid */}
           {isMobile && viewMode === 'week' && (
