@@ -31,7 +31,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
   const location = useLocation();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const { data: pendingCaptureCount = 0 } = usePendingCaptureCount();
-  const { messagesUnread, notificationsUnread, casesPending, inboxAllUnread, apptInboxCount, billingOpenCount } = useNavCounts();
+  const { messagesUnread, notificationsUnread, casesPending, inboxAllUnread, apptInboxCount, billingOpenCount, awaitingReceptionCount } = useNavCounts();
   const { can, loading: permsLoading } = usePermissions();
   const [isCasesExpanded, setIsCasesExpanded] = useState(false);
   const [isBillingExpanded, setIsBillingExpanded] = useState(location.pathname.startsWith('/billing'));
@@ -381,6 +381,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
               {isBillingExpanded && (
                 <div className="ml-2 mt-1 space-y-0.5 border-l pl-3" style={{ borderColor: 'hsl(var(--mod-billing) / 0.3)' }}>
                   {renderNavLink({ to: '/billing', icon: FileText, label: 'Invoices' })}
+                  {awaitingReceptionCount > 0 && renderNavLink({ to: '/billing?awaiting=1', icon: FileText, label: `Awaiting reception (${awaitingReceptionCount})` })}
                   {renderNavLink({ to: '/billing/expenses', icon: DollarSign, label: 'Expenses' })}
                   {renderNavLink({ to: '/billing/receipts', icon: Receipt, label: 'Receipts' })}
                   {(isAdmin || isAccounts || isCoordinator) && renderNavLink({ to: '/finance', icon: BarChart3, label: 'Financial Ledger' })}
