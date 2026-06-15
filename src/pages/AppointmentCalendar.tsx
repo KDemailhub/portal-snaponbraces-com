@@ -698,6 +698,9 @@ export default function AppointmentCalendar() {
                       <UserCheck className="w-3 h-3" /> Check In
                     </Button>
                   )}
+                  <Button size="sm" variant="outline" className="h-6 text-[9px] gap-1" onClick={() => setQuickProcAppt(a)} title="Walk-in / single procedure">
+                    <Stethoscope className="w-3 h-3" /> Quick proc
+                  </Button>
                 </div>
               </div>
             ))}
