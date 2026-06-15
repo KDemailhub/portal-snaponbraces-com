@@ -76,6 +76,10 @@ export default function AppointmentCalendar() {
   const { can } = usePermissions();
   const canCreateAppt = can('appointments', 'create') || can('appointments', 'edit') || isAdmin || isDoctor;
   const canEditAppt = can('appointments', 'edit') || isAdmin || isDoctor;
+  // Quick-procedure access mirrors the clinical-edit gate used by
+  // QuickProcedureDialog so the entry buttons only render for users who can
+  // actually save a procedure_record.
+  const canQuickProc = isAdmin || isDoctor || can('clinical', 'edit', 'procedures') || can('clinical', 'edit') || can('clinical', 'create');
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const isMobile = useIsMobile();
@@ -85,7 +89,10 @@ export default function AppointmentCalendar() {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [viewMode, setViewMode] = useState<'day' | 'week' | 'month' | 'list'>('week');
   // Range for list view — past/upcoming N months relative to today.
-  const [listRange, setListRange] = useState<'past_1m' | 'past_2m' | 'past_3m' | 'upcoming_1m' | 'upcoming_2m' | 'upcoming_3m'>('upcoming_1m');
+  const [listRange, setListRange] = useState<'past_1m' | 'past_2m' | 'past_3m' | 'upcoming_1m' | 'upcoming_2m' | 'upcoming_3m' | 'custom'>('upcoming_1m');
+  // Custom range bounds (only used when listRange === 'custom').
+  const [customStart, setCustomStart] = useState(format(addMonths(new Date(), -1), 'yyyy-MM-dd'));
+  const [customEnd, setCustomEnd] = useState(format(addMonths(new Date(), 1), 'yyyy-MM-dd'));
   const [dialogOpen, setDialogOpen] = useState(false);
   const [search, setSearch] = useState(searchParams.get('q') || '');
   useEffect(() => { setSearch(searchParams.get('q') || ''); }, [searchParams]);
@@ -119,7 +126,7 @@ export default function AppointmentCalendar() {
   const [formNotes, setFormNotes] = useState('');
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => { loadData(); }, [currentDate, viewMode, listRange]);
+  useEffect(() => { loadData(); }, [currentDate, viewMode, listRange, customStart, customEnd, search]);
 
   // Realtime subscription for live updates — debounced to collapse bursts.
   useEffect(() => {
@@ -135,16 +142,25 @@ export default function AppointmentCalendar() {
       if (timer) clearTimeout(timer);
       supabase.removeChannel(channel);
     };
-  }, [currentDate, viewMode, listRange]);
+  }, [currentDate, viewMode, listRange, customStart, customEnd, search]);
 
   const loadData = async () => {
     let start: Date;
     let end: Date;
-    if (viewMode === 'list') {
+    // Live-search overrides the visible-range cap so partial/full name matches
+    // surface from anywhere in the timeline (past + future).
+    if (search.trim().length >= 2) {
+      start = addMonths(new Date(), -24);
+      end = addMonths(new Date(), 24);
+    } else if (viewMode === 'list') {
       const today = new Date();
-      const months = listRange.endsWith('_3m') ? 3 : listRange.endsWith('_2m') ? 2 : 1;
-      if (listRange.startsWith('past')) { start = addMonths(today, -months); end = today; }
-      else { start = today; end = addMonths(today, months); }
+      if (listRange === 'custom') {
+        start = parseISO(customStart); end = parseISO(customEnd);
+      } else {
+        const months = listRange.endsWith('_3m') ? 3 : listRange.endsWith('_2m') ? 2 : 1;
+        if (listRange.startsWith('past')) { start = addMonths(today, -months); end = today; }
+        else { start = today; end = addMonths(today, months); }
+      }
     } else if (viewMode === 'month') {
       start = startOfMonth(currentDate); end = endOfMonth(currentDate);
     } else if (viewMode === 'week') {
@@ -440,6 +456,12 @@ export default function AppointmentCalendar() {
     ? appointments.filter(a => getPatientName(a.patient_id).toLowerCase().includes(search.toLowerCase()))
     : appointments;
 
+  // Live search forces a flat list of matches across the (widened) window
+  // regardless of the chosen view mode, so users can track past visits without
+  // first switching to List.
+  const searchActive = search.trim().length >= 2;
+  const showList = viewMode === 'list' || searchActive;
+
   // Cancel-with-reason wiring
   const [cancelTarget, setCancelTarget] = useState<string | null>(null);
 
@@ -458,7 +480,7 @@ export default function AppointmentCalendar() {
           <ToggleGroup
             type="single"
             value={viewMode}
-            onValueChange={(v) => { if (v) setViewMode(v as 'day' | 'week' | 'month'); }}
+            onValueChange={(v) => { if (v) setViewMode(v as 'day' | 'week' | 'month' | 'list'); }}
             size="sm"
             variant="outline"
             className="h-8"
@@ -469,6 +491,7 @@ export default function AppointmentCalendar() {
             <ToggleGroupItem value="list" className="h-8 px-3 text-xs">List</ToggleGroupItem>
           </ToggleGroup>
           {viewMode === 'list' && (
+            <>
             <Select value={listRange} onValueChange={(v) => setListRange(v as typeof listRange)}>
               <SelectTrigger className="h-8 w-40 text-xs"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -478,8 +501,17 @@ export default function AppointmentCalendar() {
                 <SelectItem value="past_1m">Past · 1 month</SelectItem>
                 <SelectItem value="past_2m">Past · 2 months</SelectItem>
                 <SelectItem value="past_3m">Past · 3 months</SelectItem>
+                <SelectItem value="custom">Custom range…</SelectItem>
               </SelectContent>
             </Select>
+            {listRange === 'custom' && (
+              <div className="flex items-center gap-1">
+                <Input type="date" className="h-8 w-36 text-xs" value={customStart} onChange={e => setCustomStart(e.target.value)} />
+                <span className="text-xs text-muted-foreground">→</span>
+                <Input type="date" className="h-8 w-36 text-xs" value={customEnd} onChange={e => setCustomEnd(e.target.value)} />
+              </div>
+            )}
+            </>
           )}
           <ExportMenu
             title="Appointments"
@@ -525,7 +557,7 @@ export default function AppointmentCalendar() {
       {(isAdmin || isDoctor) && <BlackoutsManager />}
 
       {/* Navigation (hidden in list view — range selector drives the window) */}
-      {viewMode !== 'list' && (
+      {!showList && (
       <div className="flex items-center justify-between">
         <Button variant="outline" size="sm" onClick={() => setCurrentDate(addDays(currentDate, viewMode === 'month' ? -30 : viewMode === 'week' ? -7 : -1))}>
           <ChevronLeft className="w-4 h-4" />
@@ -538,24 +570,32 @@ export default function AppointmentCalendar() {
       )}
 
       {/* List View — flat sortable list across a multi-month window */}
-      {viewMode === 'list' && (
+      {showList && (
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm flex items-center justify-between">
-              <span>Appointments ({filteredAppointments.length})</span>
-              <span className="text-[10px] font-normal text-muted-foreground">{listRange.replace('_', ' · ')}</span>
+              <span>{searchActive ? `Search results · "${search}"` : 'Appointments'} ({filteredAppointments.length})</span>
+              <span className="text-[10px] font-normal text-muted-foreground">
+                {searchActive
+                  ? '±24 months'
+                  : listRange === 'custom'
+                    ? `${customStart} → ${customEnd}`
+                    : listRange.replace('_', ' · ')}
+              </span>
             </CardTitle>
           </CardHeader>
           <CardContent>
             {filteredAppointments.length === 0 ? (
-              <p className="text-xs text-muted-foreground text-center py-6">No appointments in this range</p>
+              <p className="text-xs text-muted-foreground text-center py-6">
+                {searchActive ? 'No matching appointments' : 'No appointments in this range'}
+              </p>
             ) : (
               <div className="space-y-1">
                 {[...filteredAppointments]
                   .sort((a, b) => {
                     const ka = `${a.appointment_date} ${a.start_time}`;
                     const kb = `${b.appointment_date} ${b.start_time}`;
-                    return listRange.startsWith('past') ? kb.localeCompare(ka) : ka.localeCompare(kb);
+                    return (searchActive || listRange.startsWith('past')) ? kb.localeCompare(ka) : ka.localeCompare(kb);
                   })
                   .map(a => (
                     <div key={a.id} className="flex items-center justify-between p-2 border rounded text-xs hover:bg-muted/40">
@@ -580,9 +620,14 @@ export default function AppointmentCalendar() {
                             <UserCheck className="w-3 h-3" /> Check In
                           </Button>
                         )}
-                        <Button size="sm" variant="outline" className="h-6 text-[9px] gap-1" onClick={() => setQuickProcAppt(a)} title="Walk-in / single procedure">
-                          <Stethoscope className="w-3 h-3" /> Quick proc
+                        <Button size="sm" variant="outline" className="h-6 text-[9px] gap-1" onClick={() => setDetailAppt(a)} title="Open details">
+                          Open
                         </Button>
+                        {canQuickProc && (
+                          <Button size="sm" variant="outline" className="h-6 text-[9px] gap-1" onClick={() => setQuickProcAppt(a)} title="Walk-in / single procedure">
+                            <Stethoscope className="w-3 h-3" /> Quick proc
+                          </Button>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -616,9 +661,11 @@ export default function AppointmentCalendar() {
                     </div>
                   </div>
                   <div className="flex gap-1">
-                    <Button size="sm" variant="outline" className="gap-1" onClick={() => setQuickProcAppt(appt)} title="Walk-in / single procedure">
-                      <Stethoscope className="w-3 h-3" /> Quick proc
-                    </Button>
+                    {canQuickProc && (
+                      <Button size="sm" variant="outline" className="gap-1" onClick={() => setQuickProcAppt(appt)} title="Walk-in / single procedure">
+                        <Stethoscope className="w-3 h-3" /> Quick proc
+                      </Button>
+                    )}
                     <Button size="sm" className="gap-1" onClick={() => {
                       supabase.from('appointments').update({ status: 'in_progress' }).eq('id', appt.id).then(() => {
                         toast.success('Consultation started');
@@ -636,7 +683,7 @@ export default function AppointmentCalendar() {
       })()}
 
       {/* Month View */}
-      {viewMode === 'month' && (
+      {!showList && viewMode === 'month' && (
         <div>
           <div className="grid grid-cols-7 gap-1 mb-1">
             {['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d => (
@@ -676,7 +723,7 @@ export default function AppointmentCalendar() {
       )}
 
       {/* Day/Week Calendar Grid */}
-      {(viewMode === 'day' || viewMode === 'week') && (
+      {!showList && (viewMode === 'day' || viewMode === 'week') && (
         <div className="space-y-2">
           {/* Mobile day chips — switch which day is visible in the time grid */}
           {isMobile && viewMode === 'week' && (
@@ -788,9 +835,11 @@ export default function AppointmentCalendar() {
                       <UserCheck className="w-3 h-3" /> Check In
                     </Button>
                   )}
-                  <Button size="sm" variant="outline" className="h-6 text-[9px] gap-1" onClick={() => setQuickProcAppt(a)} title="Walk-in / single procedure">
-                    <Stethoscope className="w-3 h-3" /> Quick proc
-                  </Button>
+                  {canQuickProc && (
+                    <Button size="sm" variant="outline" className="h-6 text-[9px] gap-1" onClick={() => setQuickProcAppt(a)} title="Walk-in / single procedure">
+                      <Stethoscope className="w-3 h-3" /> Quick proc
+                    </Button>
+                  )}
                 </div>
               </div>
             ))}
@@ -978,6 +1027,8 @@ export default function AppointmentCalendar() {
         onUpdateStatus={(id, status) => updateStatus(id, status)}
         onCheckIn={(a) => openCheckInDialog(a as Appointment)}
         onCancel={(id) => setCancelTarget(id)}
+        canQuickProc={canQuickProc}
+        onQuickProc={(a) => setQuickProcAppt(a as Appointment)}
       />
 
       <ConfirmRescheduleDialog

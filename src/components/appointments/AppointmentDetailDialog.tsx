@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { format, parseISO } from 'date-fns';
-import { CalendarClock, MapPin, User, UserCheck, PlayCircle, CheckCircle, X, FileText, ExternalLink } from 'lucide-react';
+import { CalendarClock, MapPin, User, UserCheck, PlayCircle, CheckCircle, X, FileText, ExternalLink, Stethoscope } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import ChangeRequestBadge from './ChangeRequestBadge';
 import SlaChip from './SlaChip';
@@ -50,9 +50,13 @@ interface Props {
   onUpdateStatus: (id: string, status: string) => void;
   onCheckIn: (appt: AppointmentLike) => void;
   onCancel: (id: string) => void;
+  /** Open the Quick Procedure express-lane for this appointment's patient. */
+  onQuickProc?: (appt: AppointmentLike) => void;
+  /** Whether the current user is allowed to capture procedures (clinical edit). */
+  canQuickProc?: boolean;
 }
 
-export default function AppointmentDetailDialog({ appt, patientName, canEdit, onClose, onUpdateStatus, onCheckIn, onCancel }: Props) {
+export default function AppointmentDetailDialog({ appt, patientName, canEdit, onClose, onUpdateStatus, onCheckIn, onCancel, onQuickProc, canQuickProc }: Props) {
   const navigate = useNavigate();
   if (!appt) return null;
   const endTime = (() => {
@@ -160,6 +164,12 @@ export default function AppointmentDetailDialog({ appt, patientName, canEdit, on
           {canEdit && appt.status === 'in_progress' && (
             <Button size="sm" className="gap-1" onClick={() => { onUpdateStatus(appt.id, 'completed'); onClose(); }}>
               <CheckCircle className="w-3 h-3" /> Complete
+            </Button>
+          )}
+          {canQuickProc && onQuickProc && (
+            <Button size="sm" variant="outline" className="gap-1" title="Walk-in / single procedure"
+              onClick={() => { onQuickProc(appt); onClose(); }}>
+              <Stethoscope className="w-3 h-3" /> Quick procedure
             </Button>
           )}
           {canEdit && ['pending_confirmation', 'scheduled', 'confirmed', 'checked_in'].includes(appt.status) && (
