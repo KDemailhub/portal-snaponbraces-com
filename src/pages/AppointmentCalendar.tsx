@@ -661,9 +661,11 @@ export default function AppointmentCalendar() {
                     </div>
                   </div>
                   <div className="flex gap-1">
-                    <Button size="sm" variant="outline" className="gap-1" onClick={() => setQuickProcAppt(appt)} title="Walk-in / single procedure">
-                      <Stethoscope className="w-3 h-3" /> Quick proc
-                    </Button>
+                    {canQuickProc && (
+                      <Button size="sm" variant="outline" className="gap-1" onClick={() => setQuickProcAppt(appt)} title="Walk-in / single procedure">
+                        <Stethoscope className="w-3 h-3" /> Quick proc
+                      </Button>
+                    )}
                     <Button size="sm" className="gap-1" onClick={() => {
                       supabase.from('appointments').update({ status: 'in_progress' }).eq('id', appt.id).then(() => {
                         toast.success('Consultation started');
@@ -833,9 +835,11 @@ export default function AppointmentCalendar() {
                       <UserCheck className="w-3 h-3" /> Check In
                     </Button>
                   )}
-                  <Button size="sm" variant="outline" className="h-6 text-[9px] gap-1" onClick={() => setQuickProcAppt(a)} title="Walk-in / single procedure">
-                    <Stethoscope className="w-3 h-3" /> Quick proc
-                  </Button>
+                  {canQuickProc && (
+                    <Button size="sm" variant="outline" className="h-6 text-[9px] gap-1" onClick={() => setQuickProcAppt(a)} title="Walk-in / single procedure">
+                      <Stethoscope className="w-3 h-3" /> Quick proc
+                    </Button>
+                  )}
                 </div>
               </div>
             ))}
