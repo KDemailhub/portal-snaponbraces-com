@@ -511,6 +511,26 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
                             </Button>
                           </div>
                         )}
+                        {proc.status === 'completed' && proc.billing_status === 'unbilled' && !proc.invoice_id && canGenerateInvoice && (
+                          <Button
+                            size="sm"
+                            className="h-6 text-[10px] gap-1"
+                            title="Send this procedure to reception for billing"
+                            onClick={() => {
+                              const items = `${proc.procedure_name}:${proc.fee || 0}:${(proc.tooth_numbers || []).join('|')}:${proc.preset_id || ''}`;
+                              navigate(
+                                `/billing/new?patientId=${patientId}` +
+                                `&patientName=${encodeURIComponent(patientName || '')}` +
+                                `&prefill=${encodeURIComponent(items)}` +
+                                `&procedureIds=${encodeURIComponent(proc.id)}` +
+                                (proc.treatment_option_id ? `&planOptionId=${proc.treatment_option_id}` : '') +
+                                `&awaitingReception=1`
+                              );
+                            }}
+                          >
+                            <Send className="w-3 h-3" /> Send to reception
+                          </Button>
+                        )}
                       </div>
                     </div>
                   </div>
