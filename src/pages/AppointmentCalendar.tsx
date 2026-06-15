@@ -33,6 +33,8 @@ import AppointmentChangeRequestsPanel from '@/components/appointments/Appointmen
 import WeekTimeGrid from '@/components/appointments/WeekTimeGrid';
 import AppointmentDetailDialog from '@/components/appointments/AppointmentDetailDialog';
 import ConfirmRescheduleDialog, { type ReschedulePayload } from '@/components/appointments/ConfirmRescheduleDialog';
+import QuickProcedureDialog from '@/components/clinical/QuickProcedureDialog';
+import { Stethoscope } from 'lucide-react';
 
 interface Appointment {
   id: string;
