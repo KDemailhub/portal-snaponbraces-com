@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import ProcedurePickerCombobox from './ProcedurePickerCombobox';
-import { Play, CheckCircle, Clock, DollarSign, Receipt, Syringe, Plus, ChevronDown, ChevronUp } from 'lucide-react';
+import { Play, CheckCircle, Clock, DollarSign, Receipt, Syringe, Plus, ChevronDown, ChevronUp, Send } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
@@ -70,6 +70,18 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
   // Form is collapsed by default; expand to add a one-line procedure that
   // immediately becomes "completed + unbilled" and is ready to forward to billing.
   const [adHocOpen, setAdHocOpen] = useState(false);
+  // Express-lane default: when a patient has no procedures yet (walk-in /
+  // follow-up with no plan), auto-open the ad-hoc row so staff can capture
+  // the procedure in one tap. Once they add anything, we leave it as-is.
+  const adHocAutoOpenedRef = useRef(false);
+  useEffect(() => {
+    if (adHocAutoOpenedRef.current) return;
+    if (!initialLoadDone.current) return;
+    if (procedures.length === 0 && canExecuteProc) {
+      adHocAutoOpenedRef.current = true;
+      setAdHocOpen(true);
+    }
+  }, [procedures.length, canExecuteProc]);
   const [presets, setPresets] = useState<Array<{ id: string; name: string; code: string | null; unit_price: number | null; specialty_group?: string | null }>>([]);
   const [adHoc, setAdHoc] = useState<{ presetId: string; name: string; code: string; qty: number; fee: number; teeth: string; note: string }>({
     presetId: '', name: '', code: '', qty: 1, fee: 0, teeth: '', note: '',
@@ -498,6 +510,26 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
                               <CheckCircle className="w-3 h-3" /> Complete
                             </Button>
                           </div>
+                        )}
+                        {proc.status === 'completed' && proc.billing_status === 'unbilled' && !proc.invoice_id && canGenerateInvoice && (
+                          <Button
+                            size="sm"
+                            className="h-6 text-[10px] gap-1"
+                            title="Send this procedure to reception for billing"
+                            onClick={() => {
+                              const items = `${proc.procedure_name}:${proc.fee || 0}:${(proc.tooth_numbers || []).join('|')}:${proc.preset_id || ''}`;
+                              navigate(
+                                `/billing/new?patientId=${patientId}` +
+                                `&patientName=${encodeURIComponent(patientName || '')}` +
+                                `&prefill=${encodeURIComponent(items)}` +
+                                `&procedureIds=${encodeURIComponent(proc.id)}` +
+                                (proc.treatment_option_id ? `&planOptionId=${proc.treatment_option_id}` : '') +
+                                `&awaitingReception=1`
+                              );
+                            }}
+                          >
+                            <Send className="w-3 h-3" /> Send to reception
+                          </Button>
                         )}
                       </div>
                     </div>

@@ -33,6 +33,8 @@ import AppointmentChangeRequestsPanel from '@/components/appointments/Appointmen
 import WeekTimeGrid from '@/components/appointments/WeekTimeGrid';
 import AppointmentDetailDialog from '@/components/appointments/AppointmentDetailDialog';
 import ConfirmRescheduleDialog, { type ReschedulePayload } from '@/components/appointments/ConfirmRescheduleDialog';
+import QuickProcedureDialog from '@/components/clinical/QuickProcedureDialog';
+import { Stethoscope } from 'lucide-react';
 
 interface Appointment {
   id: string;
@@ -97,6 +99,10 @@ export default function AppointmentCalendar() {
   const [checkInDoctorId, setCheckInDoctorId] = useState('');
   const [checkInDoctorSearch, setCheckInDoctorSearch] = useState('');
   const [checkInSaving, setCheckInSaving] = useState(false);
+
+  // Quick-procedure express-lane (walk-in flow): captures + forwards to reception
+  // without entering the full Clinical Workflow panel.
+  const [quickProcAppt, setQuickProcAppt] = useState<Appointment | null>(null);
 
   // New appointment form
   const [formPatientId, setFormPatientId] = useState('');
@@ -524,14 +530,19 @@ export default function AppointmentCalendar() {
                       <p className="text-xs text-muted-foreground">{appt.type} • {appt.room ? `Room ${appt.room}` : 'No room'}</p>
                     </div>
                   </div>
-                  <Button size="sm" className="gap-1" onClick={() => {
-                    supabase.from('appointments').update({ status: 'in_progress' }).eq('id', appt.id).then(() => {
-                      toast.success('Consultation started');
-                      navigate(`/patient/${appt.patient_id}`);
-                    });
-                  }}>
-                    <PlayCircle className="w-3 h-3" /> Start
-                  </Button>
+                  <div className="flex gap-1">
+                    <Button size="sm" variant="outline" className="gap-1" onClick={() => setQuickProcAppt(appt)} title="Walk-in / single procedure">
+                      <Stethoscope className="w-3 h-3" /> Quick proc
+                    </Button>
+                    <Button size="sm" className="gap-1" onClick={() => {
+                      supabase.from('appointments').update({ status: 'in_progress' }).eq('id', appt.id).then(() => {
+                        toast.success('Consultation started');
+                        navigate(`/patient/${appt.patient_id}`);
+                      });
+                    }}>
+                      <PlayCircle className="w-3 h-3" /> Start
+                    </Button>
+                  </div>
                 </div>
               ))}
             </CardContent>
@@ -692,6 +703,9 @@ export default function AppointmentCalendar() {
                       <UserCheck className="w-3 h-3" /> Check In
                     </Button>
                   )}
+                  <Button size="sm" variant="outline" className="h-6 text-[9px] gap-1" onClick={() => setQuickProcAppt(a)} title="Walk-in / single procedure">
+                    <Stethoscope className="w-3 h-3" /> Quick proc
+                  </Button>
                 </div>
               </div>
             ))}
@@ -897,6 +911,13 @@ export default function AppointmentCalendar() {
         providerId={effectiveUserId || user?.id || ''}
         providerName={user?.email || undefined}
         defaultScope="clinic_share"
+      />
+
+      <QuickProcedureDialog
+        open={!!quickProcAppt}
+        onOpenChange={(o) => { if (!o) setQuickProcAppt(null); }}
+        patientId={quickProcAppt?.patient_id || ''}
+        patientName={quickProcAppt ? getPatientName(quickProcAppt.patient_id) : ''}
       />
     </div>
   );

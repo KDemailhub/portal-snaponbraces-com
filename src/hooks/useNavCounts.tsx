@@ -28,6 +28,8 @@ export interface NavCounts {
   nextActionsCount: number;
   apptInboxCount: number;
   billingOpenCount: number;
+  /** Draft invoices flagged awaiting_reception=true — receptionist inbox. */
+  awaitingReceptionCount: number;
 }
 
 export function useNavCounts(): NavCounts {
@@ -62,6 +64,23 @@ export function useNavCounts(): NavCounts {
         .from('invoices')
         .select('id', { count: 'exact', head: true })
         .in('status', ['sent', 'partially_paid', 'overdue'])
+        .eq('is_deleted', false);
+      return count || 0;
+    },
+  });
+
+  // Draft invoices forwarded from clinical execution that reception still
+  // needs to finalise. Drives a dedicated nav badge for receptionists.
+  const { data: awaitingReceptionCount = 0 } = useQuery({
+    queryKey: ['nav-counts', 'awaiting-reception', user?.id],
+    enabled: !!user,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { count } = await supabase
+        .from('invoices')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'draft')
+        .eq('awaiting_reception', true)
         .eq('is_deleted', false);
       return count || 0;
     },
@@ -190,6 +209,7 @@ export function useNavCounts(): NavCounts {
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'invoices' }, () => {
         qc.invalidateQueries({ queryKey: ['nav-counts', 'billing-open', user.id] });
+        qc.invalidateQueries({ queryKey: ['nav-counts', 'awaiting-reception', user.id] });
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'receipts' }, () => {
         qc.invalidateQueries({ queryKey: ['nav-counts', 'billing-open', user.id] });
@@ -216,5 +236,6 @@ export function useNavCounts(): NavCounts {
     nextActionsCount,
     apptInboxCount,
     billingOpenCount,
+    awaitingReceptionCount,
   };
 }
