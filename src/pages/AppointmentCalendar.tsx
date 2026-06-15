@@ -100,6 +100,10 @@ export default function AppointmentCalendar() {
   const [checkInDoctorSearch, setCheckInDoctorSearch] = useState('');
   const [checkInSaving, setCheckInSaving] = useState(false);
 
+  // Quick-procedure express-lane (walk-in flow): captures + forwards to reception
+  // without entering the full Clinical Workflow panel.
+  const [quickProcAppt, setQuickProcAppt] = useState<Appointment | null>(null);
+
   // New appointment form
   const [formPatientId, setFormPatientId] = useState('');
   const [formPatientSearch, setFormPatientSearch] = useState('');
