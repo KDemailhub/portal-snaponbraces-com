@@ -456,6 +456,12 @@ export default function AppointmentCalendar() {
     ? appointments.filter(a => getPatientName(a.patient_id).toLowerCase().includes(search.toLowerCase()))
     : appointments;
 
+  // Live search forces a flat list of matches across the (widened) window
+  // regardless of the chosen view mode, so users can track past visits without
+  // first switching to List.
+  const searchActive = search.trim().length >= 2;
+  const showList = viewMode === 'list' || searchActive;
+
   // Cancel-with-reason wiring
   const [cancelTarget, setCancelTarget] = useState<string | null>(null);
 
@@ -551,7 +557,7 @@ export default function AppointmentCalendar() {
       {(isAdmin || isDoctor) && <BlackoutsManager />}
 
       {/* Navigation (hidden in list view — range selector drives the window) */}
-      {viewMode !== 'list' && (
+      {!showList && (
       <div className="flex items-center justify-between">
         <Button variant="outline" size="sm" onClick={() => setCurrentDate(addDays(currentDate, viewMode === 'month' ? -30 : viewMode === 'week' ? -7 : -1))}>
           <ChevronLeft className="w-4 h-4" />
@@ -564,24 +570,32 @@ export default function AppointmentCalendar() {
       )}
 
       {/* List View — flat sortable list across a multi-month window */}
-      {viewMode === 'list' && (
+      {showList && (
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm flex items-center justify-between">
-              <span>Appointments ({filteredAppointments.length})</span>
-              <span className="text-[10px] font-normal text-muted-foreground">{listRange.replace('_', ' · ')}</span>
+              <span>{searchActive ? `Search results · "${search}"` : 'Appointments'} ({filteredAppointments.length})</span>
+              <span className="text-[10px] font-normal text-muted-foreground">
+                {searchActive
+                  ? '±24 months'
+                  : listRange === 'custom'
+                    ? `${customStart} → ${customEnd}`
+                    : listRange.replace('_', ' · ')}
+              </span>
             </CardTitle>
           </CardHeader>
           <CardContent>
             {filteredAppointments.length === 0 ? (
-              <p className="text-xs text-muted-foreground text-center py-6">No appointments in this range</p>
+              <p className="text-xs text-muted-foreground text-center py-6">
+                {searchActive ? 'No matching appointments' : 'No appointments in this range'}
+              </p>
             ) : (
               <div className="space-y-1">
                 {[...filteredAppointments]
                   .sort((a, b) => {
                     const ka = `${a.appointment_date} ${a.start_time}`;
                     const kb = `${b.appointment_date} ${b.start_time}`;
-                    return listRange.startsWith('past') ? kb.localeCompare(ka) : ka.localeCompare(kb);
+                    return (searchActive || listRange.startsWith('past')) ? kb.localeCompare(ka) : ka.localeCompare(kb);
                   })
                   .map(a => (
                     <div key={a.id} className="flex items-center justify-between p-2 border rounded text-xs hover:bg-muted/40">
@@ -606,9 +620,14 @@ export default function AppointmentCalendar() {
                             <UserCheck className="w-3 h-3" /> Check In
                           </Button>
                         )}
-                        <Button size="sm" variant="outline" className="h-6 text-[9px] gap-1" onClick={() => setQuickProcAppt(a)} title="Walk-in / single procedure">
-                          <Stethoscope className="w-3 h-3" /> Quick proc
+                        <Button size="sm" variant="outline" className="h-6 text-[9px] gap-1" onClick={() => setDetailAppt(a)} title="Open details">
+                          Open
                         </Button>
+                        {canQuickProc && (
+                          <Button size="sm" variant="outline" className="h-6 text-[9px] gap-1" onClick={() => setQuickProcAppt(a)} title="Walk-in / single procedure">
+                            <Stethoscope className="w-3 h-3" /> Quick proc
+                          </Button>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -662,7 +681,7 @@ export default function AppointmentCalendar() {
       })()}
 
       {/* Month View */}
-      {viewMode === 'month' && (
+      {!showList && viewMode === 'month' && (
         <div>
           <div className="grid grid-cols-7 gap-1 mb-1">
             {['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d => (
@@ -702,7 +721,7 @@ export default function AppointmentCalendar() {
       )}
 
       {/* Day/Week Calendar Grid */}
-      {(viewMode === 'day' || viewMode === 'week') && (
+      {!showList && (viewMode === 'day' || viewMode === 'week') && (
         <div className="space-y-2">
           {/* Mobile day chips — switch which day is visible in the time grid */}
           {isMobile && viewMode === 'week' && (
@@ -1004,6 +1023,8 @@ export default function AppointmentCalendar() {
         onUpdateStatus={(id, status) => updateStatus(id, status)}
         onCheckIn={(a) => openCheckInDialog(a as Appointment)}
         onCancel={(id) => setCancelTarget(id)}
+        canQuickProc={canQuickProc}
+        onQuickProc={(a) => setQuickProcAppt(a as Appointment)}
       />
 
       <ConfirmRescheduleDialog
