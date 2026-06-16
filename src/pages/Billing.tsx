@@ -1,5 +1,6 @@
 import BackButton from '@/components/BackButton';
 import { useState, useEffect, useMemo } from 'react';
+import { usePresetsLive } from '@/hooks/usePresetsLive';
 import { safeNum } from '@/lib/money';
 import { formatDate } from '@/lib/utils';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
@@ -180,6 +181,7 @@ export default function Billing() {
     };
   }, [user?.id, isAdmin, scopeLoading]);
 
+  const presetsTick = usePresetsLive('presets');
   useEffect(() => {
     supabase.from('presets').select('*').order('name').limit(2000).then(({ data }) => {
       const all = (data || []) as unknown as Preset[];
