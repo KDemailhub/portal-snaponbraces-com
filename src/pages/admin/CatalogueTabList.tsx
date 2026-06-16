@@ -14,12 +14,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Loader2, ExternalLink, Pencil, Plus, Package, Link2 } from 'lucide-react';
+import { Loader2, ExternalLink, Pencil, Plus, Package, Link2, Trash2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { CATALOG_REGISTRY, type CatalogKind } from '@/lib/catalog-xlsx';
 import { CATALOG_NAV } from '@/lib/catalogue-nav';
 import ProcedureBOMDialog from '@/components/inventory/ProcedureBOMDialog';
 import CatalogueEditSheet from '@/components/catalogue/CatalogueEditSheet';
+import WhereUsedDialog from '@/components/catalogue/WhereUsedDialog';
 import { toast } from 'sonner';
 
 interface Props {
