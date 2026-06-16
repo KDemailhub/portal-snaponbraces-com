@@ -122,19 +122,10 @@ export default function AudioRecorder({ onRecorded, onAIAnalysis }: AudioRecorde
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       setTranscription(data.transcription || '');
-      // If we got structured SOAP data, auto-apply it
-      if (data?.soap && onAIAnalysis) {
-        const soap = data.soap;
-        const analysis: any = {};
-        if (soap.subjective) analysis.subjective = soap.subjective;
-        if (soap.objective) analysis.objective = soap.objective;
-        if (soap.assessment) analysis.assessment = soap.assessment;
-        if (soap.plan_text) analysis.plan = soap.plan_text;
-        if (data.icd10_codes?.length) analysis.icd10_codes = data.icd10_codes;
-        if (Object.keys(analysis).length > 0) {
-          onAIAnalysis(analysis);
-        }
-      }
+      // Do NOT auto-apply structured SOAP — user must click "AI Analyze"
+      // explicitly. Saves AI tokens and lets users keep raw voice notes
+      // without forcing analysis. The "AI Analyze" button below handles
+      // structured extraction on demand.
       setShowApproval(true);
     } catch (err) {
       console.error('Transcription error:', err);
