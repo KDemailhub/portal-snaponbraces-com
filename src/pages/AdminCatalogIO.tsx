@@ -23,6 +23,7 @@ import { toast } from 'sonner';
 import { exportCatalog, exportBlankTemplate, parseCatalogWorkbook, buildImportPreview, applyImport, CATALOG_REGISTRY, CATALOG_KINDS, type ImportPreviewRow, type ConflictDecision, type CatalogKind } from '@/lib/catalog-xlsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import CatalogueUnresolved from '@/pages/admin/CatalogueUnresolved';
 
 interface SpecCount { specialty_group: string | null; type: string; n: number }
 
