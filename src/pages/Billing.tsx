@@ -353,7 +353,7 @@ export default function Billing() {
           setDueDate(format(due, 'yyyy-MM-dd'));
         });
     }
-  }, [invoiceId, isAdmin, isNew, searchParams, user, reloadKey]);
+  }, [invoiceId, isAdmin, isNew, searchParams, user, reloadKey, presetsTick]);
 
   // P1 (Audit 2.1): subscribe to realtime changes on this specific invoice
   // plus its receipts and expenses, so multi-user edits stay in sync.
