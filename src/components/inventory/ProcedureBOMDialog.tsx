@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { usePresetsLive } from '@/hooks/usePresetsLive';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -33,6 +34,7 @@ export default function ProcedureBOMDialog({ presetId, presetName, open, onOpenC
   const [saving, setSaving] = useState(false);
   const [mappings, setMappings] = useState<any>({});
 
+  const invTick = usePresetsLive('inventory_items');
   useEffect(() => {
     if (!open || !presetId) return;
     (async () => {
@@ -45,7 +47,7 @@ export default function ProcedureBOMDialog({ presetId, presetName, open, onOpenC
       setMappings(m);
       setLines(Array.isArray(m.bom) ? m.bom : []);
     })();
-  }, [open, presetId]);
+  }, [open, presetId, invTick]);
 
   const addLine = () => setLines(prev => [...prev, { inventory_item_id: '', qty: 1 }]);
   const updateLine = (i: number, patch: Partial<BomLine>) =>
