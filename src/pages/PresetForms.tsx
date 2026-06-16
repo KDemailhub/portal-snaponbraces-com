@@ -767,16 +767,16 @@ export default function PresetForms(props: PresetFormsProps = {}) {
     : baseTabPresets;
 
   return (
-    <div className="min-h-screen bg-background">
-      <Header title="Preset Forms" />
-      <main className="container mx-auto px-4 py-6 max-w-5xl">
-        <div className="flex justify-end mb-3">
+    <div className={embed ? '' : 'min-h-screen bg-background'}>
+      {!embed && <Header title="Preset Forms" />}
+      <main className={embed ? 'px-1 py-2' : 'container mx-auto px-4 py-6 max-w-5xl'}>
+        {!embed && <div className="flex justify-end mb-3">
           <Button asChild size="sm" variant="outline" className="gap-1">
             <Link to={`/admin/catalog?tab=${TAB_TO_CATALOG[activeTab] || 'overview'}`}>
               <FileSpreadsheet className="w-3 h-3" /> Bulk edit (Excel)
             </Link>
           </Button>
-        </div>
+        </div>}
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="flex flex-wrap h-auto gap-1 mb-6">
             <TabsTrigger value="request_type" className="text-xs">Services</TabsTrigger>
