@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { usePresetsLive } from '@/hooks/usePresetsLive';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -21,12 +22,13 @@ export default function TagSelector({ selectedTags, onChange, compact = false, p
   const [categories, setCategories] = useState<TagPresetCategory[]>(CLINICAL_TAG_PRESETS);
   const [customInput, setCustomInput] = useState('');
 
+  const tagTick = usePresetsLive('presets');
   useEffect(() => {
     supabase.from('presets').select('name').eq('category', 'tag').then(({ data }) => {
       const custom = (data || []).map(d => d.name);
       setCategories(mergeWithCustomTags(custom));
     });
-  }, []);
+  }, [tagTick]);
 
   const toggle = (tag: string) => {
     if (selectedTags.includes(tag)) {

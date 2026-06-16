@@ -17,6 +17,7 @@ import { CheckCircle, Receipt, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
+import { usePresetsLive } from '@/hooks/usePresetsLive';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -52,9 +53,10 @@ export default function QuickProcedureDialog({ open, onOpenChange, patientId, pa
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const presetTick = usePresetsLive('presets');
   useEffect(() => {
     if (!open) return;
-    if (presets.length > 0) return;
+    if (presets.length > 0 && presetTick === 0) return;
     supabase
       .from('presets')
       .select('id, name, code, unit_price, specialty_group')
@@ -64,7 +66,7 @@ export default function QuickProcedureDialog({ open, onOpenChange, patientId, pa
       .order('code', { ascending: true })
       .limit(1000)
       .then(({ data }) => setPresets((data as ProcedurePresetOption[] | null) || []));
-  }, [open, presets.length]);
+  }, [open, presetTick]);
 
   // Reset form whenever the dialog reopens for a fresh entry.
   useEffect(() => {

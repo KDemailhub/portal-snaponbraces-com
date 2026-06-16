@@ -1,5 +1,6 @@
 import PageHeader from '@/components/layout/PageHeader';
 import { useState, useEffect } from 'react';
+import { usePresetsLive } from '@/hooks/usePresetsLive';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -56,7 +57,8 @@ export default function ConsentForms() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [generateOpen, setGenerateOpen] = useState(false);
 
-  useEffect(() => { loadTemplates(); loadPatients(); }, []);
+  const consentTick = usePresetsLive('consent_templates');
+  useEffect(() => { loadTemplates(); loadPatients(); }, [consentTick]);
 
   const loadTemplates = async () => {
     const { data } = await supabase.from('consent_templates').select('*').order('name');

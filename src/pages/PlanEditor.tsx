@@ -2,6 +2,7 @@ import BackButton from '@/components/BackButton';
 import { uploadAsset, linkAssetTo } from '@/services/assets';
 import ProductionStatusStrip from '@/components/ProductionStatusStrip';
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { usePresetsLive } from '@/hooks/usePresetsLive';
 import { SHARE_BASE_URL } from '@/lib/share-utils';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
@@ -166,6 +167,7 @@ export default function PlanEditor() {
   const [planPresets, setPlanPresets] = useState<{ id: string; name: string; fields: any[] }[]>([]);
   const [selectedPresetId, setSelectedPresetId] = useState<string | null>(null);
 
+  const planPresetsTick = usePresetsLive('presets');
   useEffect(() => {
     if (!isNew && id) loadPlan(id);
     // Load plan presets
@@ -176,7 +178,7 @@ export default function PlanEditor() {
     if (isNew && phaseIdParam) {
       autoLoadPresetFromPhase(phaseIdParam);
     }
-  }, [id, phaseIdParam]);
+  }, [id, phaseIdParam, planPresetsTick]);
 
   const autoLoadPresetFromPhase = async (pId: string) => {
     // Find plans under this phase and check notes for case_request source info
