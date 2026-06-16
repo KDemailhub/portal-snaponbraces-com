@@ -1,100 +1,78 @@
-## Goal
+## Why this plan
 
-Consolidate every preset-like artefact in the app — clinical (ICD-10, procedures, services), financial (fees, taxes, discounts), operational (request types, work orders, plan presets, expense items, tags), inventory items, consent templates, **and the Procedure→Inventory BOM links** — into one unified **Catalogue** surface with bulk import/export, an Unresolved panel for items that need cross-wiring, and confirmed end-to-end sync with single-row admin edits.
+Right now the Catalogue page is functionally complete (export / import / unresolved / dedupe / seed all work and realtime invalidation already fires when any preset, inventory item, consent, or BOM line changes anywhere in the app). The problem is **UX, not wiring** — clicking a tab only shows a "Sheet reference" card with column names, not the actual rows. So it *looks* like the tabs are dead and the items "aren't in presets". They are — they're just not surfaced inline.
 
-Most of the plumbing already exists (`src/lib/catalog-xlsx.ts` registry + `src/pages/AdminCatalogIO.tsx`). The plan finishes the consolidation: adds BOM as a first-class catalogue kind, surfaces an Unresolved view, renames the module to "Catalogue", and tightens the wiring so single-row CRUD on inventory / presets / consents shows up immediately in the bulk export (and vice-versa).
+This plan is purely presentation: no schema change, no new module, no new permissions, no rewiring. It makes the existing plumbing legible.
 
-## What gets built
+## What changes
 
-### 1. Rename "Clinical Catalog" → "Catalogue" everywhere
-- Page title, sidebar entry, README sheet header, audit action prefix kept (`catalog.*`) to avoid breaking historical logs.
-- Sidebar: `Catalogs & Templates › Catalogue (Bulk I/O)` (admin only — unchanged role gate).
-- File rename is **not** done (keeps git churn low and avoids breaking `seed-clinical-catalog` edge function). Only display strings change.
+### 1. Each catalogue tab gets a live list (not just a sheet reference)
+For every kind tab (Findings, Procedures, Services, Fees, Inventory, Expenses, Request types, Tags, Consents, Procedure BOM, Taxes, Discounts, Work orders, Plan presets):
 
-### 2. Add Procedure_BOM as a catalogue kind
-Currently BOM lives in `presets.mappings.bom` (jsonb array) and is editable only inline via `ProcedureBOMDialog`. The bulk catalogue ignores it, so admins cannot mass-edit material consumption.
+- Top of tab: existing Sheet reference card (kept, collapsed by default).
+- Below it: a paginated list of the actual rows the registry reads, with:
+  - code · name · category · active toggle · row-level "Edit" button that deep-links to the single-row editor (`/preset-forms?kind=…&id=…`, `/inventory?id=…`, `/consent-forms?id=…`, or opens the BOM dialog for procedures).
+  - Search box (client-side, since we already cap to 1000-10000 rows per kind).
+  - "Add new" button → opens the same single-row editor in create mode.
+  - "Download this sheet only" + "Upload only this sheet" buttons (already supported by the registry — we just expose them per-tab).
 
-New sheet **`Procedure_BOM`** with columns:
-`__id, __delete, procedure_code, item_name, qty, notes, active`
+This makes it obvious that the tabs are *views over the same DB tables* the rest of the app writes to.
 
-- One row per (procedure, item) line — sheet expands the jsonb array so it's editable like any other table.
-- Export reads every `type='procedure'` preset whose `mappings.bom` is non-empty, joins item names, and emits one row per line.
-- Import rebuilds the array per procedure_code and writes back to `presets.mappings.bom`.
-- Validation: `procedure_code` must exist in the Procedures sheet or DB; `item_name` must exist in Inventory_Items sheet or DB; `qty` numeric and > 0 (decimals allowed — sub-unit consumption stays supported).
-- Delete: `__delete=TRUE` removes that one BOM line; if it was the last line on the procedure, `mappings.bom` is cleared (procedure stays).
-- Stable identity: `__id` = `${procedure_preset_id}:${inventory_item_id}` (composite), so renames don't duplicate lines.
+### 2. "Where is this used?" mini-panel on every tab
+A small read-only card under the tab header that lists the modules this kind feeds. Pulled from a static map (no query):
 
-### 3. Unresolved panel (new tab in Catalogue page)
-A single read-only view that surfaces rows needing admin attention. Each issue is a row with: kind, name/code, problem, **Fix** link (deep-links to the right editor — PresetForms, Inventory, or ProcedureBOMDialog).
-
-Checks:
-- **Procedures without BOM** — clinical procedures (`type='procedure'`, active) where `mappings.bom` is empty/missing → "No materials mapped".
-- **BOM lines pointing at missing/inactive items** — orphan `inventory_item_id` references → "Item deleted, line will deduct nothing".
-- **Inventory items never referenced** — not in any `mappings.bom` and not used by any active vendor order / lot → "Unused item".
-- **Services without `linked_code`** — services that don't roll up to a procedure → "Not linked to a procedure".
-- **Procedures without `unit_price`** — billable but no fee → "No default fee".
-- **Procedures / ICD-10 missing `specialty_group`** — colour-coding broken.
-- **Request types without a linked work-order preset** — case routing gap.
-- **Consent templates with no `body_html`** — empty form.
-- **Tags with invalid scope** — defensive (validator already catches on import, but legacy rows may exist).
-- **Low-stock inventory** — `current_stock <= min_stock` (already flagged in sidebar; surfaced here too as it relates to wiring).
-
-Counters per category at the top; filter chips; CSV export of the unresolved list for offline triage.
-
-### 4. End-to-end wiring confirmation (no schema change)
-The registry reads live tables, so single-row edits in `PresetForms`, `Inventory`, `ConsentForms`, and `ProcedureBOMDialog` already appear in the next export. We verify and document:
-
-- After each single-row save in `PresetForms` / `Inventory` / `ProcedureBOMDialog`, the `presets-cache-invalidate` realtime channel already fires `invalidatePresetCache()` → next bulk export sees fresh data.
-- Add a small toast on the Catalogue page that announces "Catalogue changed elsewhere — counters refreshed" when realtime fires while the page is open.
-- Permission check: only `admin` reaches `/admin/catalog` (already enforced by route guard + `usePermissions().can('admin.full')`). BOM dialog, PresetForms and Inventory keep their existing gates (`admin.full` for write, `presets.read` / `inventory.read` for read).
-
-### 5. Tests / lint
-- Extend `scripts/lint-uncapped-queries.mjs` allow-list for the new BOM aggregation query (it pulls all procedures with non-null `mappings`, capped at 10k).
-- Add a Vitest covering BOM round-trip: export → mutate one qty → import preview shows `conflict` → apply → DB updated.
-
-## Out of scope (deferred)
-- Renaming files (`AdminCatalogIO.tsx`, `seed-clinical-catalog`, `clinical-catalog.xlsx`) — display only.
-- New permission resource. Catalogue stays under `admin.full`.
-- A "Catalogue" landing dashboard separate from the existing tabs.
-
-## Technical detail (for reviewers)
-
-```text
-src/lib/catalog-xlsx.ts
-  + CATALOG_KINDS += 'procedure_bom'
-  + CATALOG_REGISTRY.procedure_bom = {
-      sheet: 'Procedure_BOM',
-      keyCol: 'procedure_code',   // composite identity via __id
-      table: 'presets',           // writes back to presets.mappings.bom
-      cols: ['procedure_code','item_name','qty','notes','active'],
-      toSheet / toPayload: expands and rebuilds the jsonb array
-      validate: code+item resolvable, qty numeric>0
-    }
-  + readKind() handles 'procedure_bom' specially: pulls
-    type='procedure' with mappings.bom not null, fans out to lines.
-  + applyImport() groups bom rows by procedure_code, rebuilds the
-    array, writes one UPDATE per procedure.
-
-src/pages/AdminCatalogIO.tsx
-  + tab 'unresolved' with Unresolved panel component
-  + tab labels updated; page title 'Catalogue · Admin'
-  + Procedure_BOM tab card
-
-src/pages/admin/CatalogueUnresolved.tsx (new)
-  - 8 parallel queries (Promise.all, capped) → categorised list
-  - row-level Fix buttons deep-link via react-router
-
-src/components/Sidebar.tsx
-  - label 'Clinical Catalog (Bulk I/O)' → 'Catalogue (Bulk I/O)'
-
-src/components/inventory/ProcedureBOMDialog.tsx
-  - on save, toast: "Saved — visible in Catalogue export"
-  - no functional change
-
-docs/handoff.md, .lovable/plan.md
-  - one paragraph each documenting the unified Catalogue
-
-src/test/catalog-bom-roundtrip.test.ts (new)
+```
+Procedures   → Treatment plans · Procedure execution · Billing lines · BOM (auto-deduct inventory)
+Inventory    → Procedure BOM · Stock dashboard · Low-stock alerts · Vendor orders
+Services     → Case requests · Lab work orders · Billing rollup
+Fees         → Invoice line defaults
+Request types → Case submission · Production routing
+Consents     → Plan signing flow · Patient portal
+Tags         → Patient/Case/Job/Plan filters
+…
 ```
 
-No DB migration needed — `presets.mappings.bom` already exists and the trigger `auto_deduct_inventory_on_procedure` already honours decimals.
+So users see in one glance "what depends on this row".
+
+### 3. "How Catalogue works" help banner (dismissable, sticky-dismissed per user)
+One short block at the top of the page:
+
+> Catalogue is the single place to bulk-manage everything that other modules pick from: clinical codes, fees, inventory, request types, consents, and the links between procedures and the inventory they consume (BOM).
+>
+> • **Every tab below is a live view of the same database the app uses.** Edits made in PresetForms, Inventory, Consent Forms, or the BOM dialog show up here immediately, and edits made here show up there immediately.
+> • **To map a new item to a procedure**, open the Procedures tab → click *Map BOM* on the procedure row → pick the inventory items and quantities consumed per procedure. The procedure will then auto-deduct stock when marked completed.
+> • **To find gaps** (procedures without BOM, orphan items, services missing a procedure link, etc.) open the *Unresolved* tab and click *Fix* on any row.
+
+### 4. Procedures tab gets a "Map BOM" column
+Already half-built — `ProcedureBOMDialog` exists and is reachable from PresetForms. We surface the same dialog directly from the Procedures row in Catalogue, with a badge showing the current line count. This is the single answer to *"how do I map a new item to a procedure?"*.
+
+### 5. Inventory tab gets a "Used by" column
+For each inventory item, show the count of procedures whose `mappings.bom` references it (computed from the procedures already loaded for the Procedures tab — no extra query). Click → opens a small popover listing those procedures with deep-links. This kills the confusion of *"items aren't mapped to anything"*.
+
+### 6. Sidebar entry rename + short description
+Sidebar already says `Catalogue (Bulk I/O)`. We change the tooltip / subtitle to `One place for every list the app picks from — inventory, procedures, fees, consents, BOM` so the purpose is obvious before opening.
+
+### 7. Confirmation toast already wired
+`presets-cache-invalidate` realtime channel is already bound in `preset-catalog.ts` and in `AdminCatalogIO` (see the `admin-catalog-presets` channel). We add a one-line toast on the Catalogue page — *"Catalogue refreshed — change detected from elsewhere"* — when a postgres_changes event fires while the page is open. This makes the cross-module sync visible.
+
+## What does NOT change
+
+- No DB migration, no edge function, no RLS, no role/permission change.
+- Single-row editors (`PresetForms`, `Inventory`, `ConsentForms`, `ProcedureBOMDialog`) stay the source of truth for create/edit/delete.
+- The XLSX round-trip logic stays exactly as it is — we just expose per-sheet download/upload buttons.
+- The Unresolved panel stays as built.
+
+## Files touched
+
+- `src/pages/AdminCatalogIO.tsx` — add per-tab list view, help banner, per-sheet I/O buttons, "Where used" panel, change-detected toast.
+- `src/pages/admin/CatalogueTabList.tsx` *(new)* — generic list component fed by the registry; one renderer for all tabs.
+- `src/lib/nav-catalogue.ts` *(new, tiny)* — static "where used" map and deep-link builder.
+- `src/components/Sidebar.tsx` — tooltip/subtitle tweak.
+
+No tests need to change; existing BOM round-trip test still covers the registry path.
+
+## Out of scope
+
+- Inline editing in the list (still routes to existing editors — keeps validation in one place).
+- A separate per-kind permission (stays under `admin.full`).
+- Renaming the underlying tables or files.
