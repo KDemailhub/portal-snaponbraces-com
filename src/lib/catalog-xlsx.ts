@@ -460,6 +460,11 @@ export async function parseCatalogWorkbook(buf: ArrayBuffer): Promise<CatalogRow
 export async function buildImportPreview(rows: CatalogRow[]): Promise<ImportPreviewRow[]> {
   const preview: ImportPreviewRow[] = [];
 
+  // Procedure_BOM is special — strip it, evaluate, append at end.
+  const bomRows = rows.filter((r) => r.kind === 'procedure_bom');
+  const regularRows = rows.filter((r) => r.kind !== 'procedure_bom');
+  rows = regularRows;
+
   // Group keys + ids per kind so we can fetch existing rows in batches.
   const keysByKind = new Map<CatalogKind, Set<string>>();
   const idsByKind = new Map<CatalogKind, Set<string>>();
@@ -557,6 +562,44 @@ export async function buildImportPreview(rows: CatalogRow[]): Promise<ImportPrev
       incoming: r,
       existingId: existing.id,
     });
+  }
+
+  // --- BOM preview ---------------------------------------------------------
+  if (bomRows.length) {
+    const sb: any = supabase;
+    const codes = Array.from(new Set(bomRows.map((r) => r.key)));
+    const [{ data: procs }, { data: items }] = await Promise.all([
+      sb.from('presets').select('id,code,mappings').eq('type', 'procedure').eq('is_deleted', false).in('code', codes).limit(10000),
+      sb.from('inventory_items').select('id,name').eq('is_deleted', false).limit(10000),
+    ]);
+    const procByCode = new Map<string, any>((procs || []).map((p: any) => [p.code, p]));
+    const itemByName = new Map<string, any>((items || []).map((i: any) => [String(i.name).toLowerCase(), i]));
+    for (const r of bomRows) {
+      const proc = procByCode.get(r.key);
+      if (!proc) { preview.push({ kind: 'procedure_bom', code: r.key, status: 'invalid', incoming: r, reason: `procedure_code "${r.key}" not found` }); continue; }
+      const lines: any[] = r.data.__lines || [];
+      const issues: string[] = [];
+      const nextBom: any[] = [];
+      for (const l of lines) {
+        const del = /^(true|1|yes|y)$/i.test(String(l.__delete ?? '').trim());
+        if (del) continue;
+        const it = itemByName.get(String(l.item_name || '').toLowerCase());
+        const qty = Number(l.qty);
+        if (!it) { issues.push(`item "${l.item_name}" not found`); continue; }
+        if (!Number.isFinite(qty) || qty <= 0) { issues.push(`bad qty for "${l.item_name}"`); continue; }
+        nextBom.push({ inventory_item_id: it.id, qty, notes: l.notes ? String(l.notes) : undefined });
+      }
+      if (issues.length) { preview.push({ kind: 'procedure_bom', code: r.key, status: 'invalid', incoming: r, reason: issues.join('; ') }); continue; }
+      const prevBom = Array.isArray(proc.mappings?.bom) ? proc.mappings.bom : [];
+      const same = JSON.stringify(prevBom) === JSON.stringify(nextBom);
+      preview.push({
+        kind: 'procedure_bom',
+        code: r.key,
+        status: same ? 'unchanged' : (prevBom.length ? 'conflict' : 'new'),
+        incoming: { ...r, data: { ...r.data, __nextBom: nextBom, __procId: proc.id, __mappings: proc.mappings || {} } },
+        existingId: proc.id,
+      });
+    }
   }
 
   return preview;
