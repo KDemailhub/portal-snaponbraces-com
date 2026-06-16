@@ -11,6 +11,8 @@
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { useEffect } from 'react';
+import { usePresetsLive } from '@/hooks/usePresetsLive';
 
 const STALE = 30_000; // 30s — clinical data changes rarely while a tab is open
 
@@ -101,6 +103,11 @@ export function useConsents(patientId: string | undefined) {
 export const clinicalCodesKey = ['clinical', 'codes', 'icd10'] as const;
 
 export function useClinicalCodes(enabled = true) {
+  const qc = useQueryClient();
+  const tick = usePresetsLive('presets', 'icd10');
+  useEffect(() => {
+    if (tick > 0) qc.invalidateQueries({ queryKey: clinicalCodesKey });
+  }, [tick, qc]);
   return useQuery({
     queryKey: clinicalCodesKey,
     enabled,

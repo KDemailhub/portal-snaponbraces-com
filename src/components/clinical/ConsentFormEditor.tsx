@@ -10,6 +10,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { sanitizeHtml } from '@/lib/sanitize';
+import { usePresetsLive } from '@/hooks/usePresetsLive';
 
 interface ConsentFormEditorProps {
   patientId: string;
@@ -30,10 +31,11 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
   const [editableHtml, setEditableHtml] = useState('');
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
+  const consentTick = usePresetsLive('consent_templates');
 
   useEffect(() => {
     loadData();
-  }, [patientId]);
+  }, [patientId, consentTick]);
 
   const loadData = async () => {
     setLoading(true);
