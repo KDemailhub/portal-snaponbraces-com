@@ -1,78 +1,100 @@
-## Your flow vs. this app — honest comparison
+## Goal
 
-**Your other app (simple, linear):**
-Appointment → Patient card → Clinical → type note → "+ Procedure" popover (live search) → pick tooth → Done → invoice auto-lands in Reception → Reception bills.
+Consolidate every preset-like artefact in the app — clinical (ICD-10, procedures, services), financial (fees, taxes, discounts), operational (request types, work orders, plan presets, expense items, tags), inventory items, consent templates, **and the Procedure→Inventory BOM links** — into one unified **Catalogue** surface with bulk import/export, an Unresolved panel for items that need cross-wiring, and confirmed end-to-end sync with single-row admin edits.
 
-**This app (rich, relational):**
-Appointment → Patient → Clinical Workflow Panel with: tooth chart + Findings + Treatment Plans (with options, phases, consent) + Procedure Execution + Ledger + Voice-to-Clinical. Procedures can come from a plan, from the chart, ad-hoc, or by voice. "Generate Invoice" hands the unbilled batch to Billing. Reception finalises.
+Most of the plumbing already exists (`src/lib/catalog-xlsx.ts` registry + `src/pages/AdminCatalogIO.tsx`). The plan finishes the consolidation: adds BOM as a first-class catalogue kind, surfaces an Unresolved view, renames the module to "Catalogue", and tightens the wiring so single-row CRUD on inventory / presets / consents shows up immediately in the bulk export (and vice-versa).
 
-### Which is "better"?
-Neither is universally better — they serve different goals:
+## What gets built
 
-| Need | Wins |
-|---|---|
-| Walk-in / single-tooth visit, "just bill it" | Your simple app |
-| Ortho / multi-phase / aligners / consents / lab handoff / analytics | This app |
-| Junior staff, fast training | Simple |
-| Audit, RBAC, plan-vs-actual, category P&L | This app |
+### 1. Rename "Clinical Catalog" → "Catalogue" everywhere
+- Page title, sidebar entry, README sheet header, audit action prefix kept (`catalog.*`) to avoid breaking historical logs.
+- Sidebar: `Catalogs & Templates › Catalogue (Bulk I/O)` (admin only — unchanged role gate).
+- File rename is **not** done (keeps git churn low and avoids breaking `seed-clinical-catalog` edge function). Only display strings change.
 
-The current app **already supports** the simple flow — it's just buried:
-- `ProcedureExecutionInline` has an **"Add procedure to ledger (no plan needed)"** collapsible row.
-- Once completed → "Generate Invoice" forwards a prefilled invoice to Reception (`/billing/new?...&awaitingReception=1`).
-- Tooth chart already has a quick-add procedure path.
+### 2. Add Procedure_BOM as a catalogue kind
+Currently BOM lives in `presets.mappings.bom` (jsonb array) and is editable only inline via `ProcedureBOMDialog`. The bulk catalogue ignores it, so admins cannot mass-edit material consumption.
 
-So you don't need an overhaul — you need the **simple path to be the front door**, with the rich path one click away.
+New sheet **`Procedure_BOM`** with columns:
+`__id, __delete, procedure_code, item_name, qty, notes, active`
 
-### Recommendation: keep the architecture, add a "Quick Procedure" express lane
+- One row per (procedure, item) line — sheet expands the jsonb array so it's editable like any other table.
+- Export reads every `type='procedure'` preset whose `mappings.bom` is non-empty, joins item names, and emits one row per line.
+- Import rebuilds the array per procedure_code and writes back to `presets.mappings.bom`.
+- Validation: `procedure_code` must exist in the Procedures sheet or DB; `item_name` must exist in Inventory_Items sheet or DB; `qty` numeric and > 0 (decimals allowed — sub-unit consumption stays supported).
+- Delete: `__delete=TRUE` removes that one BOM line; if it was the last line on the procedure, `mappings.bom` is cleared (procedure stays).
+- Stable identity: `__id` = `${procedure_preset_id}:${inventory_item_id}` (composite), so renames don't duplicate lines.
 
-A small, additive layer that mirrors your other app's UX without removing anything. **No schema changes. No wiring changes. No RLS changes.** It reuses the exact same insert/forward paths already in production.
+### 3. Unresolved panel (new tab in Catalogue page)
+A single read-only view that surfaces rows needing admin attention. Each issue is a row with: kind, name/code, problem, **Fix** link (deep-links to the right editor — PresetForms, Inventory, or ProcedureBOMDialog).
 
----
+Checks:
+- **Procedures without BOM** — clinical procedures (`type='procedure'`, active) where `mappings.bom` is empty/missing → "No materials mapped".
+- **BOM lines pointing at missing/inactive items** — orphan `inventory_item_id` references → "Item deleted, line will deduct nothing".
+- **Inventory items never referenced** — not in any `mappings.bom` and not used by any active vendor order / lot → "Unused item".
+- **Services without `linked_code`** — services that don't roll up to a procedure → "Not linked to a procedure".
+- **Procedures without `unit_price`** — billable but no fee → "No default fee".
+- **Procedures / ICD-10 missing `specialty_group`** — colour-coding broken.
+- **Request types without a linked work-order preset** — case routing gap.
+- **Consent templates with no `body_html`** — empty form.
+- **Tags with invalid scope** — defensive (validator already catches on import, but legacy rows may exist).
+- **Low-stock inventory** — `current_stock <= min_stock` (already flagged in sidebar; surfaced here too as it relates to wiring).
 
-## Plan
+Counters per category at the top; filter chips; CSV export of the unresolved list for offline triage.
 
-### 1. Add a "Quick Procedure" button on the appointment card
-- On the appointment list/calendar card, add a primary button: **"Open Visit"** (already navigates to patient) + a secondary **"Quick procedure"** button.
-- "Quick procedure" opens a small popover (reusing `ProcedurePickerCombobox`) directly — no need to enter the Clinical tab.
-- Popover fields: live-search procedure, tooth picker (chips), qty, fee (auto from preset), one-line note.
-- On submit → inserts `procedure_records` row with `status='completed'`, `billing_status='unbilled'` (same code path as today's ad-hoc form).
+### 4. End-to-end wiring confirmation (no schema change)
+The registry reads live tables, so single-row edits in `PresetForms`, `Inventory`, `ConsentForms`, and `ProcedureBOMDialog` already appear in the next export. We verify and document:
 
-### 2. Make the Clinical tab's ad-hoc row open by default for follow-ups
-- Today `adHocOpen` defaults to `false`. Change default to **open** when the patient has no active plan AND no in-progress procedures (otherwise stay collapsed — preserves the rich flow for plan-driven cases).
-- Pure UI toggle, no logic change.
+- After each single-row save in `PresetForms` / `Inventory` / `ProcedureBOMDialog`, the `presets-cache-invalidate` realtime channel already fires `invalidatePresetCache()` → next bulk export sees fresh data.
+- Add a small toast on the Catalogue page that announces "Catalogue changed elsewhere — counters refreshed" when realtime fires while the page is open.
+- Permission check: only `admin` reaches `/admin/catalog` (already enforced by route guard + `usePermissions().can('admin.full')`). BOM dialog, PresetForms and Inventory keep their existing gates (`admin.full` for write, `presets.read` / `inventory.read` for read).
 
-### 3. One-click "Send to Reception" after completing a procedure
-- Today: complete → toast → user must scroll up → click "Generate Invoice".
-- Add an inline **"Send to Reception"** button on the just-completed row (same handler as `generateInvoice`, scoped to that one procedure).
-- Reception side already shows `awaitingReception=1` invoices — no change there.
+### 5. Tests / lint
+- Extend `scripts/lint-uncapped-queries.mjs` allow-list for the new BOM aggregation query (it pulls all procedures with non-null `mappings`, capped at 10k).
+- Add a Vitest covering BOM round-trip: export → mutate one qty → import preview shows `conflict` → apply → DB updated.
 
-### 4. Reception inbox surface (lightweight)
-- Add a small **"Awaiting reception"** count badge in the top nav for users with the Receptionist/Accounts role, linking to `/billing?filter=awaiting_reception`.
-- Filter already implicit via `awaitingReception=1` query string — formalise it in `BillingList`.
+## Out of scope (deferred)
+- Renaming files (`AdminCatalogIO.tsx`, `seed-clinical-catalog`, `clinical-catalog.xlsx`) — display only.
+- New permission resource. Catalogue stays under `admin.full`.
+- A "Catalogue" landing dashboard separate from the existing tabs.
 
-### 5. Document the two flows
-- Add a short section to `docs/handoff.md`: "Express flow (walk-in)" vs "Plan-driven flow (ortho/multi-visit)" so staff know which path to use.
+## Technical detail (for reviewers)
 
-### What we are NOT changing
-- No removal of Findings, Plans, Phases, Consents, Voice, Tooth Chart, Ledger.
-- No DB schema changes.
-- No changes to RLS, `entity_links`, events, or notifications.
-- No changes to Reception/Billing internals — same prefill URL contract.
+```text
+src/lib/catalog-xlsx.ts
+  + CATALOG_KINDS += 'procedure_bom'
+  + CATALOG_REGISTRY.procedure_bom = {
+      sheet: 'Procedure_BOM',
+      keyCol: 'procedure_code',   // composite identity via __id
+      table: 'presets',           // writes back to presets.mappings.bom
+      cols: ['procedure_code','item_name','qty','notes','active'],
+      toSheet / toPayload: expands and rebuilds the jsonb array
+      validate: code+item resolvable, qty numeric>0
+    }
+  + readKind() handles 'procedure_bom' specially: pulls
+    type='procedure' with mappings.bom not null, fans out to lines.
+  + applyImport() groups bom rows by procedure_code, rebuilds the
+    array, writes one UPDATE per procedure.
 
-### Same-pattern improvements for other modules (optional, later)
-Same principle — keep the rich flow, add an express lane:
-- **Lab / Production:** "Quick job from case" button on the Case card → 1-field form (job type) → creates `production_jobs` row with sensible defaults. Today this needs 3 clicks via Case Conversion.
-- **Inventory:** "Quick consume" on a production job's row → decrement BOM in one click (depends on Track C BOM table we discussed).
-- **Dispatch:** "Mark shipped + notify clinic" single button on a ready job.
+src/pages/AdminCatalogIO.tsx
+  + tab 'unresolved' with Unresolved panel component
+  + tab labels updated; page title 'Catalogue · Admin'
+  + Procedure_BOM tab card
 
-These are all **additive buttons over existing handlers** — zero wiring risk.
+src/pages/admin/CatalogueUnresolved.tsx (new)
+  - 8 parallel queries (Promise.all, capped) → categorised list
+  - row-level Fix buttons deep-link via react-router
 
-### Wiring verification checklist (before shipping each item)
-- Reuse existing service functions (`createProcedureRecord`, `generateInvoice` URL contract) — do not duplicate insert logic.
-- Verify realtime subscription on `procedure_records` still fires (already in place).
-- Verify `edit_history`, `domain_events`, and notifications fire (they're in the existing handlers we reuse).
-- Verify RBAC: `canExecuteProc` and `canForwardToInvoicing` gates already enforce roles — quick popover uses the same gates.
-- Add a Playwright smoke: appointment → quick procedure → send to reception → invoice appears in `awaitingReception` list.
+src/components/Sidebar.tsx
+  - label 'Clinical Catalog (Bulk I/O)' → 'Catalogue (Bulk I/O)'
 
-### Effort
-Small — roughly 4–6 files touched, no migrations, no edge function changes. Can ship in one pass.
+src/components/inventory/ProcedureBOMDialog.tsx
+  - on save, toast: "Saved — visible in Catalogue export"
+  - no functional change
+
+docs/handoff.md, .lovable/plan.md
+  - one paragraph each documenting the unified Catalogue
+
+src/test/catalog-bom-roundtrip.test.ts (new)
+```
+
+No DB migration needed — `presets.mappings.bom` already exists and the trigger `auto_deduct_inventory_on_procedure` already honours decimals.

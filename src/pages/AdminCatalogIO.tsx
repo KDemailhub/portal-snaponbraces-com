@@ -23,6 +23,7 @@ import { toast } from 'sonner';
 import { exportCatalog, exportBlankTemplate, parseCatalogWorkbook, buildImportPreview, applyImport, CATALOG_REGISTRY, CATALOG_KINDS, type ImportPreviewRow, type ConflictDecision, type CatalogKind } from '@/lib/catalog-xlsx';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import CatalogueUnresolved from '@/pages/admin/CatalogueUnresolved';
 
 interface SpecCount { specialty_group: string | null; type: string; n: number }
 
@@ -39,6 +40,7 @@ const TAB_LABELS: Record<CatalogKind, string> = {
   fee: 'Fees', tax: 'Taxes', discount: 'Discounts',
   request_type: 'Request types', work_order: 'Work orders', plan_preset: 'Plan presets',
   expense_item: 'Expenses', tag: 'Tags', item: 'Inventory', consent: 'Consents',
+  procedure_bom: 'Procedure BOM',
 };
 
 function Stat({ label, n }: { label: string; n: number }) {
@@ -48,7 +50,7 @@ function Stat({ label, n }: { label: string; n: number }) {
 }
 
 export default function AdminCatalogIO() {
-  useDocumentTitle('Clinical Catalog · Admin');
+  useDocumentTitle('Catalogue · Admin');
   const [sp, setSp] = useSearchParams();
   const tab = sp.get('tab') || 'overview';
   const setTab = (v: string) => { sp.set('tab', v); setSp(sp, { replace: true }); };
@@ -237,18 +239,21 @@ export default function AdminCatalogIO() {
   return (
     <div className="p-4 md:p-6 max-w-7xl mx-auto space-y-4">
       <header className="space-y-1">
-        <h1 className="text-2xl font-bold flex items-center gap-2"><Database className="h-5 w-5" /> Catalogs · Bulk I/O</h1>
-        <p className="text-sm text-muted-foreground">Single workspace for every bulk-managed catalog — findings, procedures, services, fees, inventory, expense items, request types, tags, consent templates. One workbook round-trip updates all of them.</p>
+        <h1 className="text-2xl font-bold flex items-center gap-2"><Database className="h-5 w-5" /> Catalogue · Bulk I/O</h1>
+        <p className="text-sm text-muted-foreground">One workspace for every bulk-managed catalogue — findings, procedures, services, fees, inventory, expense items, request types, tags, consent templates, and procedure→inventory BOM links. One workbook round-trip updates all of them.</p>
       </header>
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="flex flex-wrap h-auto">
           <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="unresolved">Unresolved</TabsTrigger>
           {CATALOG_KINDS.map((k) => (
             <TabsTrigger key={k} value={k}>{TAB_LABELS[k]}</TabsTrigger>
           ))}
         </TabsList>
         <TabsContent value={tab} className="mt-4 space-y-4">
+      {tab === 'unresolved' && <CatalogueUnresolved />}
+      {tab !== 'unresolved' && (<>
 
       {tab !== 'overview' && SHEET_HINTS[tab] && (
         <Card className="border-primary/30 bg-primary/5">
@@ -391,6 +396,7 @@ export default function AdminCatalogIO() {
           )}
         </CardContent>
       </Card>
+      </>)}
         </TabsContent>
       </Tabs>
 

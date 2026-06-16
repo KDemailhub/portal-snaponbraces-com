@@ -60,7 +60,7 @@ export default function ProcedureBOMDialog({ presetId, presetName, open, onOpenC
     const { error } = await supabase.from('presets').update({ mappings: next }).eq('id', presetId);
     setSaving(false);
     if (error) { toast.error('Failed to save BOM: ' + error.message); return; }
-    toast.success(`BOM saved — ${clean.length} material${clean.length === 1 ? '' : 's'}`);
+    toast.success(`BOM saved — ${clean.length} material${clean.length === 1 ? '' : 's'} · visible in Catalogue export`);
     onSaved?.();
     onOpenChange(false);
   };

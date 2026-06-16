@@ -30,7 +30,7 @@ export type CatalogKind =
   | 'fee' | 'tax' | 'discount'
   | 'request_type' | 'work_order' | 'plan_preset'
   | 'expense_item' | 'tag'
-  | 'item' | 'consent';
+  | 'item' | 'consent' | 'procedure_bom';
 
 /** Normalised row that travels between sheet, validator, and writer. */
 export interface CatalogRow {
@@ -228,6 +228,19 @@ export const CATALOG_REGISTRY: Record<CatalogKind, CatalogKindDef> = {
     toSheet: (t) => ({ name: t.name || '', category: t.category || 'general', body_html: t.body_html || '', active: t.is_active !== false }),
     toPayload: (r) => ({ name: txt(r.name).trim(), category: r.category ? String(r.category) : 'general', body_html: r.body_html ? String(r.body_html) : '', is_active: toBool(r.active) }),
   },
+  // procedure_bom is a SYNTHETIC kind: it expands `presets.mappings.bom` into
+  // one sheet row per (procedure, inventory item) line and rebuilds the jsonb
+  // array on import. The generic readKind/applyImport code paths skip it —
+  // see exportCatalog / parseCatalogWorkbook / applyImport for the BOM branch.
+  procedure_bom: {
+    kind: 'procedure_bom', sheet: 'Procedure_BOM', keyCol: 'procedure_code',
+    cols: ['procedure_code','item_name','qty','notes','active'],
+    table: 'presets', readFilter: { type: 'procedure' }, writeDefaults: { type: 'procedure' },
+    summary: 'Bill-of-Materials links — one row per (procedure, inventory item, qty). Decimals supported for sub-unit consumption.',
+    notes: 'procedure_code must match a CDT_Procedures row. item_name must match an Inventory_Items row. qty must be a positive number.',
+    toSheet: () => ({}), // unused — handled in exportCatalog
+    toPayload: () => ({}), // unused — handled in applyImport
+  },
 };
 
 export const CATALOG_KINDS = Object.keys(CATALOG_REGISTRY) as CatalogKind[];
@@ -272,11 +285,13 @@ export async function exportCatalog(filename = 'clinical-catalog.xlsx'): Promise
   // Read every kind in parallel.
   const reads = await Promise.all(CATALOG_KINDS.map(async (k) => {
     const def = CATALOG_REGISTRY[k];
+    if (k === 'procedure_bom') return { def, rows: [] };
     try { return { def, rows: await readKind(def) }; }
     catch (e) { console.warn(`[catalog] read ${k} failed`, e); return { def, rows: [] }; }
   }));
 
   for (const { def, rows } of reads) {
+    if (def.kind === 'procedure_bom') continue; // handled below
     // Prepend stable-id + delete-flag columns so renames don't create dupes
     // and rows can be hard-deleted simply by setting __delete=TRUE.
     const headerCols = ['__id', '__delete', ...def.cols];
@@ -284,6 +299,34 @@ export async function exportCatalog(filename = 'clinical-catalog.xlsx'): Promise
     rows.forEach((r) => {
       const dict = def.toSheet(r);
       sheetRows.push([r.id || '', '', ...def.cols.map((c) => dict[c] ?? '')]);
+    });
+    X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(sheetRows), def.sheet);
+  }
+
+  // Procedure_BOM — fan out presets.mappings.bom into one row per (proc,item)
+  {
+    const def = CATALOG_REGISTRY.procedure_bom;
+    const headerCols = ['__id', '__delete', ...def.cols];
+    const sheetRows: any[][] = [headerCols];
+    const [{ data: procs }, { data: items }] = await Promise.all([
+      (supabase as any).from('presets').select('id,code,name,mappings').eq('type', 'procedure').eq('is_deleted', false).limit(10000),
+      (supabase as any).from('inventory_items').select('id,name').eq('is_deleted', false).limit(10000),
+    ]);
+    const itemById = new Map<string, string>((items || []).map((i: any) => [i.id, i.name]));
+    (procs || []).forEach((p: any) => {
+      const bom = Array.isArray(p.mappings?.bom) ? p.mappings.bom : [];
+      bom.forEach((line: any) => {
+        const itemName = itemById.get(line.inventory_item_id) || '';
+        sheetRows.push([
+          `${p.id}:${line.inventory_item_id || ''}`,
+          '',
+          p.code || '',
+          itemName,
+          line.qty ?? '',
+          line.notes || '',
+          true,
+        ]);
+      });
     });
     X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(sheetRows), def.sheet);
   }
@@ -368,6 +411,7 @@ export async function parseCatalogWorkbook(buf: ArrayBuffer): Promise<CatalogRow
 
   for (const k of CATALOG_KINDS) {
     const def = CATALOG_REGISTRY[k];
+    if (k === 'procedure_bom') continue; // handled separately by buildImportPreview
     const ws = wb.Sheets[def.sheet];
     if (!ws) continue;
     const json = X.utils.sheet_to_json<any>(ws, { defval: '' });
@@ -377,6 +421,26 @@ export async function parseCatalogWorkbook(buf: ArrayBuffer): Promise<CatalogRow
       // Allow rows with an __id even if the key is blank (e.g. accidental delete).
       if (!key && !id) continue;
       rows.push({ kind: k, key: key || id, data: r });
+    }
+  }
+
+  // Procedure_BOM — keep raw lines under one synthetic CatalogRow per
+  // procedure_code so applyImport can rebuild the jsonb array atomically.
+  {
+    const def = CATALOG_REGISTRY.procedure_bom;
+    const ws = wb.Sheets[def.sheet];
+    if (ws) {
+      const lines = X.utils.sheet_to_json<any>(ws, { defval: '' });
+      const byProc = new Map<string, any[]>();
+      for (const l of lines) {
+        const code = String(l.procedure_code ?? '').trim();
+        if (!code) continue;
+        if (!byProc.has(code)) byProc.set(code, []);
+        byProc.get(code)!.push(l);
+      }
+      for (const [code, ls] of byProc.entries()) {
+        rows.push({ kind: 'procedure_bom', key: code, data: { procedure_code: code, __lines: ls } });
+      }
     }
   }
 
@@ -395,6 +459,11 @@ export async function parseCatalogWorkbook(buf: ArrayBuffer): Promise<CatalogRow
 /** Build a dry-run preview by comparing each incoming row against the DB. */
 export async function buildImportPreview(rows: CatalogRow[]): Promise<ImportPreviewRow[]> {
   const preview: ImportPreviewRow[] = [];
+
+  // Procedure_BOM is special — strip it, evaluate, append at end.
+  const bomRows = rows.filter((r) => r.kind === 'procedure_bom');
+  const regularRows = rows.filter((r) => r.kind !== 'procedure_bom');
+  rows = regularRows;
 
   // Group keys + ids per kind so we can fetch existing rows in batches.
   const keysByKind = new Map<CatalogKind, Set<string>>();
@@ -495,6 +564,44 @@ export async function buildImportPreview(rows: CatalogRow[]): Promise<ImportPrev
     });
   }
 
+  // --- BOM preview ---------------------------------------------------------
+  if (bomRows.length) {
+    const sb: any = supabase;
+    const codes = Array.from(new Set(bomRows.map((r) => r.key)));
+    const [{ data: procs }, { data: items }] = await Promise.all([
+      sb.from('presets').select('id,code,mappings').eq('type', 'procedure').eq('is_deleted', false).in('code', codes).limit(10000),
+      sb.from('inventory_items').select('id,name').eq('is_deleted', false).limit(10000),
+    ]);
+    const procByCode = new Map<string, any>((procs || []).map((p: any) => [p.code, p]));
+    const itemByName = new Map<string, any>((items || []).map((i: any) => [String(i.name).toLowerCase(), i]));
+    for (const r of bomRows) {
+      const proc = procByCode.get(r.key);
+      if (!proc) { preview.push({ kind: 'procedure_bom', code: r.key, status: 'invalid', incoming: r, reason: `procedure_code "${r.key}" not found` }); continue; }
+      const lines: any[] = r.data.__lines || [];
+      const issues: string[] = [];
+      const nextBom: any[] = [];
+      for (const l of lines) {
+        const del = /^(true|1|yes|y)$/i.test(String(l.__delete ?? '').trim());
+        if (del) continue;
+        const it = itemByName.get(String(l.item_name || '').toLowerCase());
+        const qty = Number(l.qty);
+        if (!it) { issues.push(`item "${l.item_name}" not found`); continue; }
+        if (!Number.isFinite(qty) || qty <= 0) { issues.push(`bad qty for "${l.item_name}"`); continue; }
+        nextBom.push({ inventory_item_id: it.id, qty, notes: l.notes ? String(l.notes) : undefined });
+      }
+      if (issues.length) { preview.push({ kind: 'procedure_bom', code: r.key, status: 'invalid', incoming: r, reason: issues.join('; ') }); continue; }
+      const prevBom = Array.isArray(proc.mappings?.bom) ? proc.mappings.bom : [];
+      const same = JSON.stringify(prevBom) === JSON.stringify(nextBom);
+      preview.push({
+        kind: 'procedure_bom',
+        code: r.key,
+        status: same ? 'unchanged' : (prevBom.length ? 'conflict' : 'new'),
+        incoming: { ...r, data: { ...r.data, __nextBom: nextBom, __procId: proc.id, __mappings: proc.mappings || {} } },
+        existingId: proc.id,
+      });
+    }
+  }
+
   return preview;
 }
 
@@ -525,6 +632,28 @@ export async function applyImport(
     }
 
     const def = CATALOG_REGISTRY[row.kind];
+
+    // BOM: write next mappings.bom on the matched procedure preset.
+    if (row.kind === 'procedure_bom') {
+      if (!row.existingId) { result.skipped++; continue; }
+      const next = (row.incoming.data as any).__nextBom || [];
+      const mappings = { ...((row.incoming.data as any).__mappings || {}), bom: next };
+      const sb: any = supabase;
+      const { error } = await sb.from('presets').update({ mappings }).eq('id', row.existingId);
+      if (error) { result.errors.push(`procedure_bom/${row.code}: ${error.message}`); continue; }
+      result.updated++;
+      void supabase.from('audit_logs').insert({
+        action: 'catalog.procedure_bom.update',
+        target_type: 'presets:procedure_bom',
+        target_id: row.existingId,
+        target_name: row.code,
+        user_id: actorId,
+        user_name: actorName,
+        details: `source: bulk_catalog_import; lines=${next.length}`,
+        severity: 'info',
+      } as any);
+      continue;
+    }
 
     // Hard delete branch.
     if (row.status === 'delete' && row.existingId) {
