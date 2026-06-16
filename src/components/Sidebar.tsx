@@ -217,8 +217,8 @@ export default function Sidebar({ onClose }: SidebarProps) {
       { to: '/settings', icon: SettingsIcon, label: 'Settings', show: gate(isAdmin, 'settings') },
       { to: '/inbox?view=all', icon: Inbox, label: 'Inbox — All Users', show: isAdmin, badge: inboxAllUnread, badgeTone: 'warning' as const },
     ] },
-    { label: 'Catalogs & Templates', links: [
-      { to: '/admin/catalog', icon: Database, label: 'Clinical Catalog (Bulk I/O)', show: isAdmin },
+    { label: 'Catalogue & Templates', links: [
+      { to: '/admin/catalog', icon: Database, label: 'Catalogue (Bulk I/O)', show: isAdmin },
       { to: '/preset-forms', icon: SettingsIcon, label: 'Presets', show: gate(isAdmin, 'presets') },
       { to: '/notification-settings', icon: Bell, label: 'Notif. Templates', show: isAdmin },
       { to: '/admin/visual-guides', icon: ImageIcon, label: 'Visual Guides', show: isAdmin },
