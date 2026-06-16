@@ -76,6 +76,7 @@ export default function ExpensesList() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [expensePresets, setExpensePresets] = useState<ExpensePreset[]>([]);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const expenseTick = usePresetsLive('presets', 'expense_item');
 
   // Form
   const [vendor, setVendor] = useState('');
@@ -150,7 +151,7 @@ export default function ExpensesList() {
       setLoading(false);
     };
     fetchData();
-  }, [user, effectiveUserId, isAdmin]);
+  }, [user, effectiveUserId, isAdmin, expenseTick]);
 
   // Client search
   useEffect(() => {
