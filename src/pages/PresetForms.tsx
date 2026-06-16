@@ -192,11 +192,23 @@ function hexToHsl(hex: string): string {
   return `hsl(${Math.round(h)}, ${Math.round(s * 100)}%, ${Math.round(l * 100)}%)`;
 }
 
-export default function PresetForms() {
+export interface PresetFormsProps {
+  /** When true, hide the page Header + outer chrome so this can render inside a Sheet/Dialog. */
+  embed?: boolean;
+  /** Force-select a tab on mount (ignores localStorage). */
+  initialTab?: string;
+  /** After presets load, auto-open this row in the edit form. */
+  initialEditId?: string | null;
+  /** Called after a successful save (insert/update) when embedded. */
+  onSaved?: () => void;
+}
+
+export default function PresetForms(props: PresetFormsProps = {}) {
+  const { embed = false, initialTab, initialEditId, onSaved } = props;
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [presets, setPresets] = useState<PresetRecord[]>([]);
-  const [activeTab, setActiveTab] = useState(() => localStorage.getItem('presetForms.activeTab') || 'request_type');
+  const [activeTab, setActiveTab] = useState(() => initialTab || localStorage.getItem('presetForms.activeTab') || 'request_type');
   const [tabSearch, setTabSearch] = useState<Record<string, string>>(() => {
     try { return JSON.parse(localStorage.getItem('presetForms.search') || '{}'); } catch { return {}; }
   });
@@ -256,6 +268,15 @@ export default function PresetForms() {
       })));
     });
   }, []);
+
+  // Embed mode: when an initialEditId is passed, auto-load that preset into
+  // the edit form once the preset list is hydrated.
+  useEffect(() => {
+    if (!initialEditId || presets.length === 0) return;
+    const hit = presets.find((p) => p.id === initialEditId);
+    if (hit && editingPresetId !== hit.id) loadPresetForEdit(hit);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialEditId, presets.length]);
 
   const seedDefaults = async () => {
     if (!user) return;
@@ -564,6 +585,7 @@ export default function PresetForms() {
         resetForm();
         queryClient.invalidateQueries({ queryKey: ['clinical', 'presets', 'service-and-procedure'] });
         toast.success('Preset updated');
+        onSaved?.();
       } else {
         toast.error('Failed to update');
       }
@@ -574,6 +596,7 @@ export default function PresetForms() {
         resetForm();
         queryClient.invalidateQueries({ queryKey: ['clinical', 'presets', 'service-and-procedure'] });
         toast.success('Preset added');
+        onSaved?.();
       }
     }
   };
@@ -746,16 +769,16 @@ export default function PresetForms() {
     : baseTabPresets;
 
   return (
-    <div className="min-h-screen bg-background">
-      <Header title="Preset Forms" />
-      <main className="container mx-auto px-4 py-6 max-w-5xl">
-        <div className="flex justify-end mb-3">
+    <div className={embed ? '' : 'min-h-screen bg-background'}>
+      {!embed && <Header title="Preset Forms" />}
+      <main className={embed ? 'px-1 py-2' : 'container mx-auto px-4 py-6 max-w-5xl'}>
+        {!embed && <div className="flex justify-end mb-3">
           <Button asChild size="sm" variant="outline" className="gap-1">
             <Link to={`/admin/catalog?tab=${TAB_TO_CATALOG[activeTab] || 'overview'}`}>
               <FileSpreadsheet className="w-3 h-3" /> Bulk edit (Excel)
             </Link>
           </Button>
-        </div>
+        </div>}
         <Tabs value={activeTab} onValueChange={setActiveTab}>
           <TabsList className="flex flex-wrap h-auto gap-1 mb-6">
             <TabsTrigger value="request_type" className="text-xs">Services</TabsTrigger>
