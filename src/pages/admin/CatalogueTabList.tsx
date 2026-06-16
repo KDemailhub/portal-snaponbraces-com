@@ -199,9 +199,14 @@ export default function CatalogueTabList({ kind }: Props) {
                               <Pencil className="h-3 w-3" /> Edit
                             </Button>
                           ) : (
-                            <Button size="sm" variant="ghost" className="h-6 gap-1 text-[10px]" onClick={() => setEditSheet({ open: true, editId: r.id })}>
-                              <Pencil className="h-3 w-3" /> Edit
-                            </Button>
+                            <div className="flex gap-1 justify-end">
+                              <Button size="sm" variant="ghost" className="h-6 gap-1 text-[10px]" onClick={() => setEditSheet({ open: true, editId: r.id })}>
+                                <Pencil className="h-3 w-3" /> Edit
+                              </Button>
+                              <Button size="sm" variant="ghost" className="h-6 gap-1 text-[10px] text-destructive hover:text-destructive" onClick={() => setDelTarget({ id: r.id, name: String(r.sheet[def.cols[0]] || r.sheet.name || r.id) })}>
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
+                            </div>
                           )}
                         </td>
                       </tr>
