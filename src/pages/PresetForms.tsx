@@ -511,7 +511,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
     setNewUnit(p.unit || '');
     setNewDiscountValue(String(p.discount_value || ''));
     setNewTaxRate(String(p.tax_rate || ''));
-    setNewFields(p.fields || []);
+    setNewFields(Array.isArray(p.fields) ? (p.fields as PresetField[]) : []);
     setNewCode((p as any).code || '');
     setNewSubcategory(p.subcategory || '');
     setNewCatCategory(p.category || '');
