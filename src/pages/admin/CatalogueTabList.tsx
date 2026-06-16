@@ -43,6 +43,8 @@ export default function CatalogueTabList({ kind }: Props) {
   const [usedByItem, setUsedByItem] = useState<Map<string, number>>(new Map());
   // Inline editor sheet — opens for the row, no route navigation.
   const [editSheet, setEditSheet] = useState<{ open: boolean; editId: string | null }>({ open: false, editId: null });
+  // Safe-delete dialog — checks references before archiving.
+  const [delTarget, setDelTarget] = useState<{ id: string; name: string } | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -138,9 +140,6 @@ export default function CatalogueTabList({ kind }: Props) {
           <div className="flex gap-2">
             <Button size="sm" variant="outline" className="gap-1" onClick={() => setEditSheet({ open: true, editId: null })}>
               <Plus className="h-3.5 w-3.5" /> Add new
-            </Button>
-            <Button asChild size="sm" variant="ghost" className="gap-1 text-[11px]" title="Open the full Preset Forms page">
-              <Link to={nav.editorPath}><ExternalLink className="h-3 w-3" /> Full editor</Link>
             </Button>
           </div>
         </div>
