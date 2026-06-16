@@ -30,6 +30,8 @@ export interface NavCounts {
   billingOpenCount: number;
   /** Draft invoices flagged awaiting_reception=true — receptionist inbox. */
   awaitingReceptionCount: number;
+  /** Inventory items where current_stock <= min_stock (and not deleted). */
+  lowStockCount: number;
 }
 
 export function useNavCounts(): NavCounts {
@@ -83,6 +85,25 @@ export function useNavCounts(): NavCounts {
         .eq('awaiting_reception', true)
         .eq('is_deleted', false);
       return count || 0;
+    },
+  });
+
+  // Inventory items at or below their reorder threshold. Powers the
+  // Inventory sidebar badge so stock-outs are visible at a glance.
+  const { data: lowStockCount = 0 } = useQuery({
+    queryKey: ['nav-counts', 'low-stock'],
+    enabled: !!user,
+    staleTime: 60_000,
+    queryFn: async () => {
+      // No native column-vs-column filter — pull the small projection and count client-side.
+      const { data } = await supabase
+        .from('inventory_items')
+        .select('current_stock, min_stock, is_deleted')
+        .eq('is_deleted', false)
+        .limit(1000);
+      if (!data) return 0;
+      return (data as { current_stock: number; min_stock: number }[])
+        .filter((r) => Number(r.current_stock) <= Number(r.min_stock)).length;
     },
   });
 
@@ -214,6 +235,12 @@ export function useNavCounts(): NavCounts {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'receipts' }, () => {
         qc.invalidateQueries({ queryKey: ['nav-counts', 'billing-open', user.id] });
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'inventory_items' }, () => {
+        qc.invalidateQueries({ queryKey: ['nav-counts', 'low-stock'] });
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'inventory_transactions' }, () => {
+        qc.invalidateQueries({ queryKey: ['nav-counts', 'low-stock'] });
+      })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -237,5 +264,6 @@ export function useNavCounts(): NavCounts {
     apptInboxCount,
     billingOpenCount,
     awaitingReceptionCount,
+    lowStockCount,
   };
 }

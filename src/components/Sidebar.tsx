@@ -31,7 +31,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
   const location = useLocation();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const { data: pendingCaptureCount = 0 } = usePendingCaptureCount();
-  const { messagesUnread, notificationsUnread, casesPending, inboxAllUnread, apptInboxCount, billingOpenCount, awaitingReceptionCount } = useNavCounts();
+  const { messagesUnread, notificationsUnread, casesPending, inboxAllUnread, apptInboxCount, billingOpenCount, awaitingReceptionCount, lowStockCount } = useNavCounts();
   const { can, loading: permsLoading } = usePermissions();
   const [isCasesExpanded, setIsCasesExpanded] = useState(false);
   const [isBillingExpanded, setIsBillingExpanded] = useState(location.pathname.startsWith('/billing'));
@@ -194,7 +194,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
   const operationsLinks = [
     { to: '/production', icon: Factory, label: 'Production Board', show: gate(isAdmin || isProduction || isCoordinator || isDesigner, 'production') },
     { to: '/dispatch', icon: Truck, label: 'Dispatch', show: gate(isAdmin || isDispatch || isCoordinator, 'dispatch') },
-    { to: '/inventory', icon: Package, label: 'Inventory', show: gate(isAdmin || isProduction || isCoordinator || isAccounts, 'assets') },
+    { to: '/inventory', icon: Package, label: 'Inventory', show: gate(isAdmin || isProduction || isCoordinator || isAccounts, 'assets'), badge: lowStockCount, badgeTone: 'destructive' as const },
     { to: '/analytics/vendors', icon: BarChart3, label: 'Vendor Performance', show: canSee(role, 'vendor-performance') },
   ];
 

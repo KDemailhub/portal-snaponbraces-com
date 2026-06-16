@@ -37,7 +37,7 @@ export default function AdminAIUsage() {
   const [caps, setCaps] = useState<CapRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [days, setDays] = useState(7);
-  const [globalCap, setGlobalCap] = useState<number>(50000);
+  const [globalCap, setGlobalCap] = useState<number>(20000);
 
   async function load() {
     setLoading(true);
