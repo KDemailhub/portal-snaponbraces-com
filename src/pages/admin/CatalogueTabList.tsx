@@ -245,6 +245,26 @@ export default function CatalogueTabList({ kind }: Props) {
         onOpenChange={(o) => setEditSheet((s) => ({ ...s, open: o }))}
         onSaved={() => load()}
       />
+
+      {delTarget && (
+        <WhereUsedDialog
+          open={!!delTarget}
+          onOpenChange={(o) => { if (!o) setDelTarget(null); }}
+          kind={kind}
+          rowId={delTarget.id}
+          rowName={delTarget.name}
+          onArchive={async () => {
+            const sb: any = supabase;
+            const table = def.table;
+            const patch = table === 'consent_templates' ? { is_active: false } : { is_deleted: true };
+            const { error } = await sb.from(table).update(patch).eq('id', delTarget.id);
+            if (error) { toast.error(error.message || 'Could not archive'); return; }
+            toast.success('Archived');
+            setDelTarget(null);
+            load();
+          }}
+        />
+      )}
     </Card>
   );
 }
