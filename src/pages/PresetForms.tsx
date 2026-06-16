@@ -212,6 +212,7 @@ export default function PresetForms() {
   const [editLinkPlan, setEditLinkPlan] = useState('');
   const [editingPresetId, setEditingPresetId] = useState<string | null>(null);
   const [specEditorPreset, setSpecEditorPreset] = useState<PresetRecord | null>(null);
+  const [bomPreset, setBomPreset] = useState<PresetRecord | null>(null);
 
   // New preset form state
   const [newName, setNewName] = useState('');
