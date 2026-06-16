@@ -633,6 +633,28 @@ export async function applyImport(
 
     const def = CATALOG_REGISTRY[row.kind];
 
+    // BOM: write next mappings.bom on the matched procedure preset.
+    if (row.kind === 'procedure_bom') {
+      if (!row.existingId) { result.skipped++; continue; }
+      const next = (row.incoming.data as any).__nextBom || [];
+      const mappings = { ...((row.incoming.data as any).__mappings || {}), bom: next };
+      const sb: any = supabase;
+      const { error } = await sb.from('presets').update({ mappings }).eq('id', row.existingId);
+      if (error) { result.errors.push(`procedure_bom/${row.code}: ${error.message}`); continue; }
+      result.updated++;
+      void supabase.from('audit_logs').insert({
+        action: 'catalog.procedure_bom.update',
+        target_type: 'presets:procedure_bom',
+        target_id: row.existingId,
+        target_name: row.code,
+        user_id: actorId,
+        user_name: actorName,
+        details: `source: bulk_catalog_import; lines=${next.length}`,
+        severity: 'info',
+      } as any);
+      continue;
+    }
+
     // Hard delete branch.
     if (row.status === 'delete' && row.existingId) {
       const sb: any = supabase;
