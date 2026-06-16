@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import ProcedurePickerCombobox from './ProcedurePickerCombobox';
 import { Play, CheckCircle, Clock, DollarSign, Receipt, Syringe, Plus, ChevronDown, ChevronUp, Send } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
+import { usePresetsLive } from '@/hooks/usePresetsLive';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useRole } from '@/hooks/useRole';
