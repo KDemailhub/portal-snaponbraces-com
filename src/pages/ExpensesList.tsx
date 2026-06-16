@@ -7,6 +7,7 @@ import { ListSkeleton } from '@/components/ui/list-skeleton';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { capped } from '@/lib/query-cap';
+import { usePresetsLive } from '@/hooks/usePresetsLive';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useRole } from '@/hooks/useRole';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -75,6 +76,7 @@ export default function ExpensesList() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [expensePresets, setExpensePresets] = useState<ExpensePreset[]>([]);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const expenseTick = usePresetsLive('presets', 'expense_item');
 
   // Form
   const [vendor, setVendor] = useState('');
@@ -149,7 +151,7 @@ export default function ExpensesList() {
       setLoading(false);
     };
     fetchData();
-  }, [user, effectiveUserId, isAdmin]);
+  }, [user, effectiveUserId, isAdmin, expenseTick]);
 
   // Client search
   useEffect(() => {

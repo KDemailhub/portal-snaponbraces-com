@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Plus, CheckCircle, Trash2, ClipboardList, FileText, Undo2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
+import { usePresetsLive } from '@/hooks/usePresetsLive';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useRole } from '@/hooks/useRole';
@@ -133,6 +134,10 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
   }, [patientId]);
 
   useEffect(() => { loadOptions(); loadPresets(); }, [loadOptions]);
+
+  // Refresh procedure/fee/item presets when Catalogue edits any row.
+  const presetsTick = usePresetsLive('presets');
+  useEffect(() => { if (presetsTick > 0) loadPresets(); }, [presetsTick]);
 
   // Auto-show form when triggered from findings
   useEffect(() => {
