@@ -135,6 +135,10 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
 
   useEffect(() => { loadOptions(); loadPresets(); }, [loadOptions]);
 
+  // Refresh procedure/fee/item presets when Catalogue edits any row.
+  const presetsTick = usePresetsLive('presets');
+  useEffect(() => { if (presetsTick > 0) loadPresets(); }, [presetsTick]);
+
   // Auto-show form when triggered from findings
   useEffect(() => {
     if (autoShowForm && findingIds.length > 0) {
