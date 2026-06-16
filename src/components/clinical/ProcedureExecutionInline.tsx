@@ -86,8 +86,10 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
   const [adHoc, setAdHoc] = useState<{ presetId: string; name: string; code: string; qty: number; fee: number; teeth: string; note: string }>({
     presetId: '', name: '', code: '', qty: 1, fee: 0, teeth: '', note: '',
   });
+  const presetTick = usePresetsLive('presets');
   useEffect(() => {
-    if (!adHocOpen || presets.length > 0) return;
+    if (!adHocOpen) return;
+    if (presets.length > 0 && presetTick === 0) return;
     supabase.from('presets')
       .select('id, name, code, unit_price, specialty_group')
       .in('type', ['procedure', 'fee', 'item'])
@@ -96,7 +98,7 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
       .order('code', { ascending: true })
       .limit(1000)
       .then(({ data }) => setPresets((data || []) as any));
-  }, [adHocOpen, presets.length]);
+  }, [adHocOpen, presetTick]);
   const applyPreset = (id: string) => {
     const p = presets.find(x => x.id === id);
     if (!p) { setAdHoc(prev => ({ ...prev, presetId: '' })); return; }
