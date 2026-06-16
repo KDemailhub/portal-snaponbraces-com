@@ -23,6 +23,7 @@ import { ExportMenu } from '@/components/ExportMenu';
 import { EmptyState } from '@/components/ui/empty-state';
 import PageHeader from '@/components/layout/PageHeader';
 import PageQuickFab from '@/components/PageQuickFab';
+import InventoryImportDialog from '@/components/inventory/InventoryImportDialog';
 
 interface InventoryItem {
   id: string;
@@ -227,6 +228,7 @@ export default function Inventory() {
               </>
             )}
             {canEdit && <Button size="sm" onClick={openAdd} title="Add Item" aria-label="Add Item"><Plus className="h-4 w-4 sm:mr-1" /><span className="hidden sm:inline">Add Item</span></Button>}
+            {canEdit && <InventoryImportDialog onImported={fetchData} />}
             <ExportMenu title="Inventory" rows={filteredItems} columns={exportColumns} />
           </>
         }

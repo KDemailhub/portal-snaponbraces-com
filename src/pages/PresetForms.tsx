@@ -20,6 +20,7 @@ import { Plus, Trash2, GripVertical, ChevronDown, HelpCircle, Mail, Eye, Send, S
 import { Link } from 'react-router-dom';
 import ToothChartSelector, { ToothSelection } from '@/components/ToothChartSelector';
 import ItemSpecEditor from '@/components/preset/ItemSpecEditor';
+import ProcedureBOMDialog from '@/components/inventory/ProcedureBOMDialog';
 import { useQueryClient } from '@tanstack/react-query';
 import { colorForKey } from '@/lib/clinical-color-map';
 
@@ -211,6 +212,7 @@ export default function PresetForms() {
   const [editLinkPlan, setEditLinkPlan] = useState('');
   const [editingPresetId, setEditingPresetId] = useState<string | null>(null);
   const [specEditorPreset, setSpecEditorPreset] = useState<PresetRecord | null>(null);
+  const [bomPreset, setBomPreset] = useState<PresetRecord | null>(null);
 
   // New preset form state
   const [newName, setNewName] = useState('');
@@ -1464,6 +1466,11 @@ export default function PresetForms() {
                             ⚙ Spec
                           </Button>
                         )}
+                        {activeTab === 'procedure' && (
+                          <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setBomPreset(p)} title="Materials (Bill of Materials)">
+                            📦 BOM{Array.isArray(p.mappings?.bom) && p.mappings.bom.length > 0 ? ` (${p.mappings.bom.length})` : ''}
+                          </Button>
+                        )}
                         <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => loadPresetForEdit(p)}>
                           ✏️ Edit
                         </Button>
@@ -1541,6 +1548,18 @@ export default function PresetForms() {
           }}
         />
       )}
+
+      <ProcedureBOMDialog
+        presetId={bomPreset?.id || null}
+        presetName={bomPreset?.name}
+        open={!!bomPreset}
+        onOpenChange={(o) => { if (!o) setBomPreset(null); }}
+        onSaved={() => {
+          supabase.from('presets').select('*').order('name').limit(2000).then(({ data }) => {
+            setPresets((data || []).map((d: any) => ({ ...d, fields: (d.fields as any as PresetField[]) || [] })));
+          });
+        }}
+      />
     </div>
   );
 }
