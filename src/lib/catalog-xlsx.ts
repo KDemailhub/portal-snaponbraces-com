@@ -285,11 +285,13 @@ export async function exportCatalog(filename = 'clinical-catalog.xlsx'): Promise
   // Read every kind in parallel.
   const reads = await Promise.all(CATALOG_KINDS.map(async (k) => {
     const def = CATALOG_REGISTRY[k];
+    if (k === 'procedure_bom') return { def, rows: [] };
     try { return { def, rows: await readKind(def) }; }
     catch (e) { console.warn(`[catalog] read ${k} failed`, e); return { def, rows: [] }; }
   }));
 
   for (const { def, rows } of reads) {
+    if (def.kind === 'procedure_bom') continue; // handled below
     // Prepend stable-id + delete-flag columns so renames don't create dupes
     // and rows can be hard-deleted simply by setting __delete=TRUE.
     const headerCols = ['__id', '__delete', ...def.cols];
@@ -297,6 +299,34 @@ export async function exportCatalog(filename = 'clinical-catalog.xlsx'): Promise
     rows.forEach((r) => {
       const dict = def.toSheet(r);
       sheetRows.push([r.id || '', '', ...def.cols.map((c) => dict[c] ?? '')]);
+    });
+    X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(sheetRows), def.sheet);
+  }
+
+  // Procedure_BOM — fan out presets.mappings.bom into one row per (proc,item)
+  {
+    const def = CATALOG_REGISTRY.procedure_bom;
+    const headerCols = ['__id', '__delete', ...def.cols];
+    const sheetRows: any[][] = [headerCols];
+    const [{ data: procs }, { data: items }] = await Promise.all([
+      (supabase as any).from('presets').select('id,code,name,mappings').eq('type', 'procedure').eq('is_deleted', false).limit(10000),
+      (supabase as any).from('inventory_items').select('id,name').eq('is_deleted', false).limit(10000),
+    ]);
+    const itemById = new Map<string, string>((items || []).map((i: any) => [i.id, i.name]));
+    (procs || []).forEach((p: any) => {
+      const bom = Array.isArray(p.mappings?.bom) ? p.mappings.bom : [];
+      bom.forEach((line: any) => {
+        const itemName = itemById.get(line.inventory_item_id) || '';
+        sheetRows.push([
+          `${p.id}:${line.inventory_item_id || ''}`,
+          '',
+          p.code || '',
+          itemName,
+          line.qty ?? '',
+          line.notes || '',
+          true,
+        ]);
+      });
     });
     X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(sheetRows), def.sheet);
   }
