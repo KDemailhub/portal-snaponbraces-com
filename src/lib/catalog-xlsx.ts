@@ -30,7 +30,7 @@ export type CatalogKind =
   | 'fee' | 'tax' | 'discount'
   | 'request_type' | 'work_order' | 'plan_preset'
   | 'expense_item' | 'tag'
-  | 'item' | 'consent';
+  | 'item' | 'consent' | 'procedure_bom';
 
 /** Normalised row that travels between sheet, validator, and writer. */
 export interface CatalogRow {
