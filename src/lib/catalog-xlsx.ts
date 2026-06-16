@@ -411,6 +411,7 @@ export async function parseCatalogWorkbook(buf: ArrayBuffer): Promise<CatalogRow
 
   for (const k of CATALOG_KINDS) {
     const def = CATALOG_REGISTRY[k];
+    if (k === 'procedure_bom') continue; // handled separately by buildImportPreview
     const ws = wb.Sheets[def.sheet];
     if (!ws) continue;
     const json = X.utils.sheet_to_json<any>(ws, { defval: '' });
@@ -420,6 +421,26 @@ export async function parseCatalogWorkbook(buf: ArrayBuffer): Promise<CatalogRow
       // Allow rows with an __id even if the key is blank (e.g. accidental delete).
       if (!key && !id) continue;
       rows.push({ kind: k, key: key || id, data: r });
+    }
+  }
+
+  // Procedure_BOM — keep raw lines under one synthetic CatalogRow per
+  // procedure_code so applyImport can rebuild the jsonb array atomically.
+  {
+    const def = CATALOG_REGISTRY.procedure_bom;
+    const ws = wb.Sheets[def.sheet];
+    if (ws) {
+      const lines = X.utils.sheet_to_json<any>(ws, { defval: '' });
+      const byProc = new Map<string, any[]>();
+      for (const l of lines) {
+        const code = String(l.procedure_code ?? '').trim();
+        if (!code) continue;
+        if (!byProc.has(code)) byProc.set(code, []);
+        byProc.get(code)!.push(l);
+      }
+      for (const [code, ls] of byProc.entries()) {
+        rows.push({ kind: 'procedure_bom', key: code, data: { procedure_code: code, __lines: ls } });
+      }
     }
   }
 
