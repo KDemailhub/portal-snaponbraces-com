@@ -259,6 +259,11 @@ export default function PresetForms(props: PresetFormsProps = {}) {
         ...d, fields: (d.fields as any as PresetField[]) || [],
       })));
     });
+    // Skip email-template fetch when rendered inside a Sheet — only the
+    // dedicated /preset-forms page surfaces the Email Templates tab, and the
+    // extra query was the main cause of the "few-seconds delay" users saw
+    // after clicking Edit in Catalogue.
+    if (embed) return;
     supabase.from('email_templates').select('*').order('trigger_event').then(({ data }) => {
       // Map canonical *_template columns onto the local EmailTemplate shape (subject/body)
       setEmailTemplates((data || []).map((d: any) => ({
@@ -267,7 +272,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
         is_active: d.is_active,
       })));
     });
-  }, []);
+  }, [embed]);
 
   // Embed mode: when an initialEditId is passed, auto-load that preset into
   // the edit form once the preset list is hydrated.

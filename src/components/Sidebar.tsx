@@ -219,7 +219,10 @@ export default function Sidebar({ onClose }: SidebarProps) {
     ] },
     { label: 'Catalogue & Templates', links: [
       { to: '/admin/catalog', icon: Database, label: 'Catalogue (Bulk I/O)', show: isAdmin },
-      { to: '/preset-forms', icon: SettingsIcon, label: 'Presets', show: gate(isAdmin, 'presets') },
+      // "Presets" sidebar entry removed — Catalogue is now the single home
+      // for managing every preset/inventory/consent row (Add/Edit happen in
+      // a right-side sheet without leaving the page). The /preset-forms
+      // route is preserved as a deep-link / fallback editor.
       { to: '/notification-settings', icon: Bell, label: 'Notif. Templates', show: isAdmin },
       { to: '/admin/visual-guides', icon: ImageIcon, label: 'Visual Guides', show: isAdmin },
     ] },
