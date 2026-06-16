@@ -3083,6 +3083,7 @@ export type Database = {
           is_deleted: boolean
           is_edited: boolean
           patient_id: string
+          retention_days: number | null
           source: string
           source_ref_id: string | null
           tags: Json
@@ -3096,6 +3097,7 @@ export type Database = {
           is_deleted?: boolean
           is_edited?: boolean
           patient_id: string
+          retention_days?: number | null
           source?: string
           source_ref_id?: string | null
           tags?: Json
@@ -3109,6 +3111,7 @@ export type Database = {
           is_deleted?: boolean
           is_edited?: boolean
           patient_id?: string
+          retention_days?: number | null
           source?: string
           source_ref_id?: string | null
           tags?: Json
@@ -5584,6 +5587,8 @@ export type Database = {
         Returns: number
       }
       prune_ai_cache: { Args: never; Returns: number }
+      purge_expired_voice_notes: { Args: never; Returns: number }
+      purge_old_ai_cache: { Args: never; Returns: number }
       read_email_batch: {
         Args: { batch_size: number; queue_name: string; vt: number }
         Returns: {
