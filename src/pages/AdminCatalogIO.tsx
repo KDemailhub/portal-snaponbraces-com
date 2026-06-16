@@ -264,6 +264,27 @@ export default function AdminCatalogIO() {
         <p className="text-sm text-muted-foreground">One workspace for every bulk-managed catalogue — findings, procedures, services, fees, inventory, expense items, request types, tags, consent templates, and procedure→inventory BOM links. One workbook round-trip updates all of them.</p>
       </header>
 
+      {!helpDismissed && (
+        <Card className="border-primary/40 bg-primary/5">
+          <CardContent className="p-3 text-xs space-y-2 relative">
+            <button onClick={dismissHelp} className="absolute top-2 right-2 text-muted-foreground hover:text-foreground" aria-label="Dismiss"><X className="h-3.5 w-3.5" /></button>
+            <div className="flex items-start gap-2 pr-6">
+              <Info className="h-4 w-4 text-primary mt-0.5 shrink-0" />
+              <div className="space-y-1.5">
+                <p className="font-medium text-sm">How Catalogue works</p>
+                <p className="text-muted-foreground">Catalogue is the single place to bulk-manage every list the rest of the app picks from: clinical codes, fees, inventory, request types, consents, and the links between procedures and the inventory they consume (BOM).</p>
+                <ul className="list-disc pl-4 space-y-1 text-muted-foreground">
+                  <li><strong>Every tab below is a live view of the same database the app uses.</strong> Edits made in Presets, Inventory, Consent Forms, or the BOM dialog show up here instantly — and edits made here show up there.</li>
+                  <li><strong>To map a material to a procedure</strong>: open the <em>Procedures</em> tab → click <em>Map BOM</em> on the procedure row → pick the inventory items and quantities consumed (decimals OK). Stock auto-deducts on procedure completion.</li>
+                  <li><strong>To find gaps</strong> (procedures without BOM, orphan items, services missing a procedure link, etc.) open the <em>Unresolved</em> tab and click <em>Fix</em> on any row.</li>
+                  <li><strong>Adding a new item later</strong>: create it in its native editor (Presets / Inventory / Consents). It appears here automatically; no extra step needed. Use Map BOM if it's an inventory item that gets consumed by a procedure.</li>
+                </ul>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="flex flex-wrap h-auto">
           <TabsTrigger value="overview">Overview</TabsTrigger>
@@ -274,6 +295,9 @@ export default function AdminCatalogIO() {
         </TabsList>
         <TabsContent value={tab} className="mt-4 space-y-4">
       {tab === 'unresolved' && <CatalogueUnresolved />}
+      {tab !== 'unresolved' && tab !== 'overview' && CATALOG_KINDS.includes(tab as any) && (
+        <CatalogueTabList kind={tab as any} />
+      )}
       {tab !== 'unresolved' && (<>
 
       {tab !== 'overview' && SHEET_HINTS[tab] && (
