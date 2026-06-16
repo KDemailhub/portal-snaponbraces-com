@@ -25,7 +25,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import CatalogueUnresolved from '@/pages/admin/CatalogueUnresolved';
 import CatalogueTabList from '@/pages/admin/CatalogueTabList';
-import { CATALOG_NAV } from '@/lib/catalogue-nav';
 import { Info, X } from 'lucide-react';
 
 interface SpecCount { specialty_group: string | null; type: string; n: number }
