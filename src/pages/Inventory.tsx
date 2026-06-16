@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo } from 'react';
+import { usePresetsLive } from '@/hooks/usePresetsLive';
 import { useSearchParams } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { sendNotification } from '@/lib/notifications';
@@ -99,7 +100,8 @@ export default function Inventory() {
     setLoading(false);
   };
 
-  useEffect(() => { fetchData(); }, []);
+  const invTick = usePresetsLive('inventory_items');
+  useEffect(() => { fetchData(); }, [invTick]);
 
   const filteredItems = useMemo(() => {
     let result = items.filter(i => {
