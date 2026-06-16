@@ -14,12 +14,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Loader2, ExternalLink, Pencil, Plus, Package, Link2 } from 'lucide-react';
+import { Loader2, ExternalLink, Pencil, Plus, Package, Link2, Trash2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { CATALOG_REGISTRY, type CatalogKind } from '@/lib/catalog-xlsx';
 import { CATALOG_NAV } from '@/lib/catalogue-nav';
 import ProcedureBOMDialog from '@/components/inventory/ProcedureBOMDialog';
 import CatalogueEditSheet from '@/components/catalogue/CatalogueEditSheet';
+import WhereUsedDialog from '@/components/catalogue/WhereUsedDialog';
 import { toast } from 'sonner';
 
 interface Props {
@@ -42,6 +43,8 @@ export default function CatalogueTabList({ kind }: Props) {
   const [usedByItem, setUsedByItem] = useState<Map<string, number>>(new Map());
   // Inline editor sheet — opens for the row, no route navigation.
   const [editSheet, setEditSheet] = useState<{ open: boolean; editId: string | null }>({ open: false, editId: null });
+  // Safe-delete dialog — checks references before archiving.
+  const [delTarget, setDelTarget] = useState<{ id: string; name: string } | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -138,9 +141,6 @@ export default function CatalogueTabList({ kind }: Props) {
             <Button size="sm" variant="outline" className="gap-1" onClick={() => setEditSheet({ open: true, editId: null })}>
               <Plus className="h-3.5 w-3.5" /> Add new
             </Button>
-            <Button asChild size="sm" variant="ghost" className="gap-1 text-[11px]" title="Open the full Preset Forms page">
-              <Link to={nav.editorPath}><ExternalLink className="h-3 w-3" /> Full editor</Link>
-            </Button>
           </div>
         </div>
       </CardHeader>
@@ -199,9 +199,14 @@ export default function CatalogueTabList({ kind }: Props) {
                               <Pencil className="h-3 w-3" /> Edit
                             </Button>
                           ) : (
-                            <Button size="sm" variant="ghost" className="h-6 gap-1 text-[10px]" onClick={() => setEditSheet({ open: true, editId: r.id })}>
-                              <Pencil className="h-3 w-3" /> Edit
-                            </Button>
+                            <div className="flex gap-1 justify-end">
+                              <Button size="sm" variant="ghost" className="h-6 gap-1 text-[10px]" onClick={() => setEditSheet({ open: true, editId: r.id })}>
+                                <Pencil className="h-3 w-3" /> Edit
+                              </Button>
+                              <Button size="sm" variant="ghost" className="h-6 gap-1 text-[10px] text-destructive hover:text-destructive" onClick={() => setDelTarget({ id: r.id, name: String(r.sheet[def.cols[0]] || r.sheet.name || r.id) })}>
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
+                            </div>
                           )}
                         </td>
                       </tr>
@@ -240,6 +245,26 @@ export default function CatalogueTabList({ kind }: Props) {
         onOpenChange={(o) => setEditSheet((s) => ({ ...s, open: o }))}
         onSaved={() => load()}
       />
+
+      {delTarget && (
+        <WhereUsedDialog
+          open={!!delTarget}
+          onOpenChange={(o) => { if (!o) setDelTarget(null); }}
+          kind={kind}
+          rowId={delTarget.id}
+          rowName={delTarget.name}
+          onArchive={async () => {
+            const sb: any = supabase;
+            const table = def.table;
+            const patch = table === 'consent_templates' ? { is_active: false } : { is_deleted: true };
+            const { error } = await sb.from(table).update(patch).eq('id', delTarget.id);
+            if (error) { toast.error(error.message || 'Could not archive'); return; }
+            toast.success('Archived');
+            setDelTarget(null);
+            load();
+          }}
+        />
+      )}
     </Card>
   );
 }
