@@ -17,7 +17,7 @@ import { Input } from '@/components/ui/input';
 import { Loader2, ExternalLink, Pencil, Plus, Package, Link2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { CATALOG_REGISTRY, type CatalogKind } from '@/lib/catalog-xlsx';
-import { CATALOG_NAV } from '@/lib/nav-catalogue';
+import { CATALOG_NAV } from '@/lib/catalogue-nav';
 import ProcedureBOMDialog from '@/components/inventory/ProcedureBOMDialog';
 import { toast } from 'sonner';
 
