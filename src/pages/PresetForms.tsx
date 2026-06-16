@@ -585,6 +585,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
         resetForm();
         queryClient.invalidateQueries({ queryKey: ['clinical', 'presets', 'service-and-procedure'] });
         toast.success('Preset updated');
+        onSaved?.();
       } else {
         toast.error('Failed to update');
       }
