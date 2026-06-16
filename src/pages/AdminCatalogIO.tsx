@@ -24,6 +24,9 @@ import { exportCatalog, exportBlankTemplate, parseCatalogWorkbook, buildImportPr
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import CatalogueUnresolved from '@/pages/admin/CatalogueUnresolved';
+import CatalogueTabList from '@/pages/admin/CatalogueTabList';
+import { CATALOG_NAV } from '@/lib/catalogue-nav';
+import { Info, X } from 'lucide-react';
 
 interface SpecCount { specialty_group: string | null; type: string; n: number }
 
@@ -54,6 +57,13 @@ export default function AdminCatalogIO() {
   const [sp, setSp] = useSearchParams();
   const tab = sp.get('tab') || 'overview';
   const setTab = (v: string) => { sp.set('tab', v); setSp(sp, { replace: true }); };
+  const [helpDismissed, setHelpDismissed] = useState<boolean>(() => {
+    try { return localStorage.getItem('catalogue.help.dismissed') === '1'; } catch { return false; }
+  });
+  const dismissHelp = () => {
+    setHelpDismissed(true);
+    try { localStorage.setItem('catalogue.help.dismissed', '1'); } catch {}
+  };
   const [counts, setCounts] = useState<SpecCount[]>([]);
   const [loading, setLoading] = useState(true);
   const [seeding, setSeeding] = useState(false);
@@ -98,13 +108,24 @@ export default function AdminCatalogIO() {
   // dedupe). Debounced so a bulk apply doesn't refetch per row.
   useEffect(() => {
     let pending: ReturnType<typeof setTimeout> | null = null;
+    let lastNotifiedAt = 0;
     const bump = () => {
       if (pending) clearTimeout(pending);
-      pending = setTimeout(() => { loadCounts(); }, 600);
+      pending = setTimeout(() => {
+        loadCounts();
+        // Throttle the cross-module change toast so a bulk import doesn't spam.
+        const now = Date.now();
+        if (now - lastNotifiedAt > 4000) {
+          lastNotifiedAt = now;
+          toast.info('Catalogue refreshed — change detected from elsewhere');
+        }
+      }, 600);
     };
     const ch = supabase
       .channel('admin-catalog-presets')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'presets' }, bump)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'inventory_items' }, bump)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'consent_templates' }, bump)
       .subscribe();
     return () => {
       if (pending) clearTimeout(pending);
