@@ -269,6 +269,15 @@ export default function PresetForms(props: PresetFormsProps = {}) {
     });
   }, []);
 
+  // Embed mode: when an initialEditId is passed, auto-load that preset into
+  // the edit form once the preset list is hydrated.
+  useEffect(() => {
+    if (!initialEditId || presets.length === 0) return;
+    const hit = presets.find((p) => p.id === initialEditId);
+    if (hit && editingPresetId !== hit.id) loadPresetForEdit(hit);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialEditId, presets.length]);
+
   const seedDefaults = async () => {
     if (!user) return;
     setSeeding(true);
