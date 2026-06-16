@@ -379,6 +379,20 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
               </div>
             </div>
           )}
+
+          <div className="space-y-1">
+            <Label className="text-[11px]">Retention</Label>
+            <Select value={retentionDays} onValueChange={(v) => setRetentionDays(v as typeof retentionDays)}>
+              <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="keep">Keep forever (default)</SelectItem>
+                <SelectItem value="180">Auto-delete after 180 days</SelectItem>
+                <SelectItem value="90">Auto-delete after 90 days</SelectItem>
+                <SelectItem value="30">Auto-delete after 30 days</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-[10px] text-muted-foreground">Auto-delete also removes the linked audio file.</p>
+          </div>
         </div>
 
         <DialogFooter className="flex-col sm:flex-row gap-2 sm:gap-2">
