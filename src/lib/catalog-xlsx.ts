@@ -228,6 +228,19 @@ export const CATALOG_REGISTRY: Record<CatalogKind, CatalogKindDef> = {
     toSheet: (t) => ({ name: t.name || '', category: t.category || 'general', body_html: t.body_html || '', active: t.is_active !== false }),
     toPayload: (r) => ({ name: txt(r.name).trim(), category: r.category ? String(r.category) : 'general', body_html: r.body_html ? String(r.body_html) : '', is_active: toBool(r.active) }),
   },
+  // procedure_bom is a SYNTHETIC kind: it expands `presets.mappings.bom` into
+  // one sheet row per (procedure, inventory item) line and rebuilds the jsonb
+  // array on import. The generic readKind/applyImport code paths skip it —
+  // see exportCatalog / parseCatalogWorkbook / applyImport for the BOM branch.
+  procedure_bom: {
+    kind: 'procedure_bom', sheet: 'Procedure_BOM', keyCol: 'procedure_code',
+    cols: ['procedure_code','item_name','qty','notes','active'],
+    table: 'presets', readFilter: { type: 'procedure' }, writeDefaults: { type: 'procedure' },
+    summary: 'Bill-of-Materials links — one row per (procedure, inventory item, qty). Decimals supported for sub-unit consumption.',
+    notes: 'procedure_code must match a CDT_Procedures row. item_name must match an Inventory_Items row. qty must be a positive number.',
+    toSheet: () => ({}), // unused — handled in exportCatalog
+    toPayload: () => ({}), // unused — handled in applyImport
+  },
 };
 
 export const CATALOG_KINDS = Object.keys(CATALOG_REGISTRY) as CatalogKind[];
