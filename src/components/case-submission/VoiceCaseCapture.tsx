@@ -1,7 +1,10 @@
 import { useState, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Mic, Square, Loader2, Sparkles } from 'lucide-react';
+import { Mic, Square, Loader2, Sparkles, Save, Trash2 } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 
@@ -25,7 +28,10 @@ interface Props {
 export default function VoiceCaseCapture({ onExtracted, knownRequestTypes }: Props) {
   const [recording, setRecording] = useState(false);
   const [processing, setProcessing] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
   const [seconds, setSeconds] = useState(0);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [transcriptDraft, setTranscriptDraft] = useState('');
   const recorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const stream = useRef<MediaStream | null>(null);
@@ -68,28 +74,39 @@ export default function VoiceCaseCapture({ onExtracted, knownRequestTypes }: Pro
       }
       const base64 = btoa(binary);
 
-      // Step 1: transcribe
+      // Step 1: transcribe only. AI extraction is opt-in via the review dialog.
       const { data: transcribeData, error: tErr } = await supabase.functions.invoke('transcribe-audio', {
         body: { audio_base64: base64, mime_type: 'audio/webm' },
       });
       if (tErr) throw tErr;
       const transcript = transcribeData?.transcription || '';
       if (!transcript) { toast.error('No speech detected'); return; }
-
-      // Step 2: extract structured fields
-      const { data: extractData, error: eErr } = await supabase.functions.invoke('extract-case-from-voice', {
-        body: { transcript, request_type_options: knownRequestTypes || [] },
-      });
-      if (eErr) throw eErr;
-
-      const extracted = extractData?.extracted || {};
-      onExtracted(extracted);
-      toast.success('Form filled from voice — review and submit', { icon: <Sparkles className="h-4 w-4" /> });
+      setTranscriptDraft(transcript);
+      setReviewOpen(true);
     } catch (e: any) {
       console.error(e);
-      toast.error(e?.message || 'Failed to process voice');
+      toast.error(e?.message || 'Failed to transcribe voice');
     } finally {
       setProcessing(false);
+    }
+  };
+
+  const runExtract = async () => {
+    const transcript = transcriptDraft.trim();
+    if (!transcript) { toast.error('Transcript is empty'); return; }
+    setAnalyzing(true);
+    try {
+      const { data, error } = await supabase.functions.invoke('extract-case-from-voice', {
+        body: { transcript, request_type_options: knownRequestTypes || [] },
+      });
+      if (error) throw error;
+      onExtracted(data?.extracted || {});
+      toast.success('Form filled from voice — review and submit', { icon: <Sparkles className="h-4 w-4" /> });
+      setReviewOpen(false);
+    } catch (e: any) {
+      toast.error(e?.message || 'AI extraction failed');
+    } finally {
+      setAnalyzing(false);
     }
   };
 
@@ -97,6 +114,7 @@ export default function VoiceCaseCapture({ onExtracted, knownRequestTypes }: Pro
   const ss = String(seconds % 60).padStart(2, '0');
 
   return (
+    <>
     <Card className="p-3 bg-gradient-to-br from-primary/5 to-accent/5 border-primary/20">
       <div className="flex items-center gap-3">
         <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
@@ -110,10 +128,10 @@ export default function VoiceCaseCapture({ onExtracted, knownRequestTypes }: Pro
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-sm font-medium">
-            {processing ? 'Transcribing & filling form…' : recording ? `Recording  ${mm}:${ss}` : 'Voice-to-case'}
+            {processing ? 'Transcribing…' : recording ? `Recording  ${mm}:${ss}` : 'Voice-to-case'}
           </p>
           <p className="text-xs text-muted-foreground truncate">
-            {recording ? 'Speak: patient name, age, complaint, request type, items' : 'Speak the case details — AI will fill the form'}
+            {recording ? 'Speak: patient name, age, complaint, request type, items' : 'Speak the case details — review transcript, then optionally let AI fill the form'}
           </p>
         </div>
         {!recording ? (
@@ -127,5 +145,30 @@ export default function VoiceCaseCapture({ onExtracted, knownRequestTypes }: Pro
         )}
       </div>
     </Card>
+
+    <Dialog open={reviewOpen} onOpenChange={(o) => !analyzing && setReviewOpen(o)}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-base"><Mic className="h-4 w-4 text-primary" /> Review transcript</DialogTitle>
+          <DialogDescription className="text-xs">
+            AI extraction is opt-in. Click <span className="font-medium">AI fill form</span> only if you want the case fields auto-populated.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-2">
+          <Label className="text-[11px]">Transcript</Label>
+          <Textarea rows={6} value={transcriptDraft} onChange={(e) => setTranscriptDraft(e.target.value)} className="text-xs" />
+        </div>
+        <DialogFooter className="flex-col sm:flex-row gap-2">
+          <Button variant="ghost" size="sm" onClick={() => setReviewOpen(false)} disabled={analyzing} className="gap-1">
+            <Trash2 className="h-3.5 w-3.5" /> Discard
+          </Button>
+          <Button size="sm" onClick={runExtract} disabled={analyzing || !transcriptDraft.trim()} className="gap-1">
+            {analyzing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+            {analyzing ? 'Filling…' : 'AI fill form (opt-in)'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+    </>
   );
 }

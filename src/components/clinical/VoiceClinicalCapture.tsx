@@ -8,6 +8,7 @@ import {
 } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
@@ -52,6 +53,8 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [saveAudio, setSaveAudio] = useState<'save' | 'discard'>('discard');
+  // Voice-note retention: null = keep forever (default). 30/90/180 = auto-delete window.
+  const [retentionDays, setRetentionDays] = useState<'keep' | '30' | '90' | '180'>('keep');
   const [savingNote, setSavingNote] = useState(false);
   const [aiAnalyzing, setAiAnalyzing] = useState(false);
 
@@ -160,6 +163,7 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
         source: 'voice',
         body,
         tags: {},
+        retention_days: retentionDays === 'keep' ? null : Number(retentionDays),
       } as never).select('id').single();
       if (nErr || !note) throw new Error(nErr?.message || 'Note insert failed');
       const noteId = (note as any).id as string;
