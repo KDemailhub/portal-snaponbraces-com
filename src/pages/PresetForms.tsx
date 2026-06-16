@@ -192,11 +192,23 @@ function hexToHsl(hex: string): string {
   return `hsl(${Math.round(h)}, ${Math.round(s * 100)}%, ${Math.round(l * 100)}%)`;
 }
 
-export default function PresetForms() {
+export interface PresetFormsProps {
+  /** When true, hide the page Header + outer chrome so this can render inside a Sheet/Dialog. */
+  embed?: boolean;
+  /** Force-select a tab on mount (ignores localStorage). */
+  initialTab?: string;
+  /** After presets load, auto-open this row in the edit form. */
+  initialEditId?: string | null;
+  /** Called after a successful save (insert/update) when embedded. */
+  onSaved?: () => void;
+}
+
+export default function PresetForms(props: PresetFormsProps = {}) {
+  const { embed = false, initialTab, initialEditId, onSaved } = props;
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [presets, setPresets] = useState<PresetRecord[]>([]);
-  const [activeTab, setActiveTab] = useState(() => localStorage.getItem('presetForms.activeTab') || 'request_type');
+  const [activeTab, setActiveTab] = useState(() => initialTab || localStorage.getItem('presetForms.activeTab') || 'request_type');
   const [tabSearch, setTabSearch] = useState<Record<string, string>>(() => {
     try { return JSON.parse(localStorage.getItem('presetForms.search') || '{}'); } catch { return {}; }
   });
