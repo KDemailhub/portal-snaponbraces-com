@@ -20,6 +20,7 @@ import { Plus, Trash2, GripVertical, ChevronDown, HelpCircle, Mail, Eye, Send, S
 import { Link } from 'react-router-dom';
 import ToothChartSelector, { ToothSelection } from '@/components/ToothChartSelector';
 import ItemSpecEditor from '@/components/preset/ItemSpecEditor';
+import ProcedureBOMDialog from '@/components/inventory/ProcedureBOMDialog';
 import { useQueryClient } from '@tanstack/react-query';
 import { colorForKey } from '@/lib/clinical-color-map';
 
