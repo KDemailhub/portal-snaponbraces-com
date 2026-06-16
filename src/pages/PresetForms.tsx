@@ -1548,6 +1548,18 @@ export default function PresetForms() {
           }}
         />
       )}
+
+      <ProcedureBOMDialog
+        presetId={bomPreset?.id || null}
+        presetName={bomPreset?.name}
+        open={!!bomPreset}
+        onOpenChange={(o) => { if (!o) setBomPreset(null); }}
+        onSaved={() => {
+          supabase.from('presets').select('*').order('name').limit(2000).then(({ data }) => {
+            setPresets((data || []).map((d: any) => ({ ...d, fields: (d.fields as any as PresetField[]) || [] })));
+          });
+        }}
+      />
     </div>
   );
 }
