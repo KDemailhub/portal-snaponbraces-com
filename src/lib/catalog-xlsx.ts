@@ -30,8 +30,7 @@ export type CatalogKind =
   | 'fee' | 'tax' | 'discount'
   | 'request_type' | 'work_order' | 'plan_preset'
   | 'expense_item' | 'tag'
-  | 'item' | 'consent' | 'procedure_bom'
-  | 'terminology';
+  | 'item' | 'consent' | 'procedure_bom';
 
 /** Normalised row that travels between sheet, validator, and writer. */
 export interface CatalogRow {
@@ -241,64 +240,6 @@ export const CATALOG_REGISTRY: Record<CatalogKind, CatalogKindDef> = {
     notes: 'procedure_code must match a CDT_Procedures row. item_name must match an Inventory_Items row. qty must be a positive number.',
     toSheet: () => ({}), // unused — handled in exportCatalog
     toPayload: () => ({}), // unused — handled in applyImport
-  },
-  // Terminology presets used by the Clinical Terminology Engine (autosuggest
-  // chips across Diagnosis, Plan, Notes, Lab). Key column is `code`; if a
-  // sheet row omits code we auto-derive `term:{scope}:{section}:{slug(name)}`
-  // so renames stay stable and analytics keep working.
-  terminology: {
-    kind: 'terminology', sheet: 'Terminology', keyCol: 'code',
-    cols: ['code','scope','section','name','aliases','specialty','sort_order','remarks_template','long_note_template','description','active'],
-    table: 'presets', readFilter: { type: 'terminology' }, writeDefaults: { type: 'terminology', category: 'terminology' },
-    summary: 'Clinical terminology presets — chip-tag suggestions for diagnosis, treatment plan, notes and lab work orders.',
-    notes: "scope must be diagnosis / plan / notes / lab. section must match a row in the Preset_Sections sheet for that scope. aliases is a comma-separated list (e.g. 'class 1 molar, angle I'). remarks_template is the line auto-suggested when the term is accepted (clinician can edit).",
-    toSheet: (p) => ({
-      code: p.code || '',
-      scope: p.scope || '',
-      section: p.section || '',
-      name: p.name || '',
-      aliases: Array.isArray(p.aliases) ? p.aliases.join(', ') : '',
-      specialty: p.specialty || '',
-      sort_order: p.sort_order ?? 0,
-      remarks_template: p.remarks_template || '',
-      long_note_template: p.long_note_template || '',
-      description: p.description || '',
-      active: p.active !== false,
-    }),
-    toPayload: (r) => {
-      const name = txt(r.name).trim();
-      const scope = r.scope ? String(r.scope).trim().toLowerCase() : null;
-      const section = r.section ? String(r.section).trim() : null;
-      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/(^_|_$)/g, '').slice(0, 60);
-      const autoCode = scope && section && slug ? `term:${scope}:${section}:${slug}` : null;
-      const aliases = r.aliases
-        ? String(r.aliases).split(',').map((s: string) => s.trim()).filter(Boolean)
-        : [];
-      const moduleScope = scope === 'lab' ? ['production'] : ['clinical'];
-      return {
-        type: 'terminology',
-        category: 'terminology',
-        code: (r.code ? String(r.code).trim() : '') || autoCode,
-        name,
-        scope,
-        section,
-        aliases,
-        specialty: r.specialty ? String(r.specialty).trim() : null,
-        sort_order: toNum(r.sort_order) ?? 0,
-        remarks_template: r.remarks_template ? String(r.remarks_template) : null,
-        long_note_template: r.long_note_template ? String(r.long_note_template) : null,
-        description: r.description ? String(r.description) : null,
-        active: toBool(r.active),
-        applicable_modules: moduleScope,
-      };
-    },
-    validate: (r) => {
-      const scope = String(r.scope ?? '').trim().toLowerCase();
-      if (!scope) return 'scope is required (diagnosis / plan / notes / lab)';
-      if (!['diagnosis','plan','notes','lab'].includes(scope)) return `unknown scope "${scope}"`;
-      if (!String(r.name ?? '').trim()) return 'name is required';
-      return null;
-    },
   },
 };
 

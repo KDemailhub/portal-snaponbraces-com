@@ -10,7 +10,6 @@ import type { CatalogKind } from '@/lib/catalog-xlsx';
 import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
 import { ExternalLink } from 'lucide-react';
-import TerminologyEditForm from './TerminologyEditForm';
 
 /** CatalogKind → PresetForms tab slug. Kinds not mapped use their own editor. */
 const KIND_TO_PRESET_TAB: Partial<Record<CatalogKind, string>> = {
@@ -42,7 +41,6 @@ const KIND_LABELS: Record<CatalogKind, string> = {
   item: 'Inventory item',
   consent: 'Consent template',
   procedure_bom: 'Procedure BOM',
-  terminology: 'Terminology',
 };
 
 interface Props {
@@ -93,12 +91,6 @@ export default function CatalogueEditSheet({ kind, editId, open, onOpenChange, o
                 </Link>
               </Button>
             </div>
-          ) : kind === 'terminology' ? (
-            <TerminologyEditForm
-              editId={editId}
-              onSaved={() => { onSaved?.(); onOpenChange(false); }}
-              onCancel={() => onOpenChange(false)}
-            />
           ) : (
             <div className="text-sm text-muted-foreground">No inline editor for this kind.</div>
           )}
