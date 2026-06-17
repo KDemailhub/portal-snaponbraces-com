@@ -42,7 +42,6 @@ const KIND_LABELS: Record<CatalogKind, string> = {
   consent: 'Consent template',
   procedure_bom: 'Procedure BOM',
   terminology: 'Terminology',
-  preset_section: 'Section (terminology)',
 };
 
 interface Props {
