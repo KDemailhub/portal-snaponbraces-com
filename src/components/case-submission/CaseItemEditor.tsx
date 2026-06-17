@@ -326,6 +326,13 @@ const CaseItemEditor: React.FC<Props> = ({ index, preset, item, currency = 'USD'
                       <TabsContent key={t} value={t} className="pt-2 space-y-3">
                         <div className="space-y-1">
                           <Label className="text-xs">Item notes</Label>
+                          <TerminologyChipBar
+                            scope="lab"
+                            value={item.preset_tags || []}
+                            onChange={(next) => onChange(item.id, { preset_tags: next })}
+                            readOnly={readOnly}
+                            placeholder="Add lab/workflow term…"
+                          />
                           <Textarea
                             rows={3} className="text-xs"
                             placeholder="Optional notes specific to this item…"
