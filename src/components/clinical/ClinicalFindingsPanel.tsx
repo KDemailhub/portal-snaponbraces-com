@@ -418,6 +418,9 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
                   </div>
                 )}
                 {f.finding_description && <p className="text-xs">{f.finding_description}</p>}
+                {Array.isArray((f as any).preset_tags) && (f as any).preset_tags.length > 0 && (
+                  <TermChipStrip tags={(f as any).preset_tags as PresetTag[]} readOnly />
+                )}
                 <p className="text-[10px] text-muted-foreground">
                   {f.provider_name} · {format(new Date(f.created_at), 'dd/MM/yyyy HH:mm')}
                 </p>
