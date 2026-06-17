@@ -5,15 +5,22 @@
  * subscribe.
  */
 import { useQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { buildPresetColorMap, makeColorMap, type ClinicalColorMap } from '@/lib/clinical-color-map';
+import { usePresetsLive } from './usePresetsLive';
 
 export function useClinicalColorMap(): {
   map: ClinicalColorMap;
   presets: Array<{ id: string; name: string; code: string | null; type: string; category: string | null; fee_usd: number | null; unit_price: number | null; mappings: any }>;
   isLoading: boolean;
 } {
+  const qc = useQueryClient();
+  const tick = usePresetsLive('presets');
+  useEffect(() => {
+    if (tick > 0) qc.invalidateQueries({ queryKey: ['clinical', 'presets', 'service-and-procedure'] });
+  }, [tick, qc]);
   const { data, isLoading } = useQuery({
     queryKey: ['clinical', 'presets', 'service-and-procedure'],
     staleTime: 5 * 60_000,

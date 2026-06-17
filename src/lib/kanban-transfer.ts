@@ -10,6 +10,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import { logStateChange, StateChangeEntity } from '@/lib/state-change';
 import type { Database } from '@/integrations/supabase/types';
+import { sendNotification } from '@/lib/notifications';
 
 type PublicTable = keyof Database['public']['Tables'];
 
@@ -78,6 +79,34 @@ export async function moveCard(input: MoveCardInput) {
     } as never);
   } catch (e) {
     console.warn('[kanban-transfer.moveCard] emit failed', e);
+  }
+
+  // Notify the patient's primary user when a production job moves between
+  // stages — production status was previously silent on the patient ledger.
+  if (input.kind === 'production_job' && input.patientId) {
+    try {
+      const { data: pt } = await supabase
+        .from('patients')
+        .select('patient_name, user_id, primary_user_id')
+        .eq('id', input.patientId)
+        .maybeSingle();
+      const target = (pt as any)?.primary_user_id || (pt as any)?.user_id;
+      if (target) {
+        await sendNotification({
+          userId: target,
+          eventType: 'production.stage_changed',
+          patientId: input.patientId,
+          placeholders: {
+            patient_name: (pt as any)?.patient_name || 'patient',
+            from_status: input.fromStatus,
+            to_status: input.toStatus,
+          },
+          link: `/patients/${input.patientId}`,
+        });
+      }
+    } catch (e) {
+      console.warn('[kanban-transfer] production notify failed', e);
+    }
   }
 }
 

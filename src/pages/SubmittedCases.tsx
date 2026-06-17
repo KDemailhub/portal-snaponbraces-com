@@ -23,6 +23,7 @@ import { CaseRequest, Preset } from '@/types';
 import { convertCaseToProject } from '@/lib/case-conversion';
 import { logAction } from '@/lib/audit';
 import { capped } from '@/lib/query-cap';
+import { usePresetsLive } from '@/hooks/usePresetsLive';
 
 type SortOption = 'date_desc' | 'date_asc' | 'name_az' | 'name_za';
 
@@ -40,12 +41,14 @@ export default function SubmittedCases() {
   const [filterStatus, setFilterStatus] = useState('all');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [convertingIds, setConvertingIds] = useState<Set<string>>(new Set());
+  const presetsTick = usePresetsLive('presets');
 
   useEffect(() => {
     supabase.from('presets').select('*').order('name').limit(2000).then(({ data }) => {
       setPresets((data || []) as unknown as Preset[]);
     });
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presetsTick]);
 
   useEffect(() => {
     const fetchCases = async () => {
