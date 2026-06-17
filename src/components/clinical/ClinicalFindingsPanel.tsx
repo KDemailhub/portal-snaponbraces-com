@@ -340,6 +340,13 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
             </div>
 
             {/* Description & Severity */}
+            <TerminologyChipBar
+              scope="diagnosis"
+              value={presetTags}
+              onChange={setPresetTags}
+              onTemplate={(tpl) => setDescription((d) => (d ? `${d}\n${tpl}` : tpl))}
+              placeholder="Add diagnosis term…"
+            />
             <Textarea className="text-xs" rows={2} value={description} onChange={e => setDescription(e.target.value)} placeholder="Finding description..." />
             <div className="flex items-center gap-3 flex-wrap">
               <Select value={severity} onValueChange={setSeverity}>
