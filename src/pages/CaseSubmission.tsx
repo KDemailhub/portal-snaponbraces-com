@@ -708,6 +708,7 @@ export default function CaseSubmission() {
           attachments: [] as any,
           notes: it.notes || null,
           sort_order: it.sortOrder ?? idx,
+          preset_tags: (it.preset_tags || []) as any,
         });
 
         // 1. Delete rows the user removed since load
