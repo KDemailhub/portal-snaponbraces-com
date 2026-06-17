@@ -300,6 +300,7 @@ export default function CaseSubmission() {
               parameters: (r.parameters && typeof r.parameters === 'object') ? r.parameters : {},
               notes: r.notes || '',
               sortOrder: r.sort_order ?? idx,
+              preset_tags: Array.isArray(r.preset_tags) ? r.preset_tags : [],
             }));
             setItems(loaded);
             return;
