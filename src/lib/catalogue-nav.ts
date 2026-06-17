@@ -101,4 +101,16 @@ export const CATALOG_NAV: Record<CatalogKind, KindNav> = {
     editorPath: '/admin/catalog?tab=procedure',
     editorLabel: 'Open Procedures tab',
   },
+  terminology: {
+    usedBy: ['Diagnosis chips (Patient Detail)', 'Treatment plan chips (Plan Editor)', 'Clinical notes / remarks', 'Lab case-submission remarks'],
+    blurb: 'Clinical terminology presets — chip-tag autosuggest across diagnosis, plan, notes and lab. Gated by the terminology_engine feature flag.',
+    editorPath: '/admin/catalog?tab=terminology',
+    editorLabel: 'Open Catalogue · Terminology',
+  },
+  preset_section: {
+    usedBy: ['Section tree used by Terminology chip pickers'],
+    blurb: 'Editable section tree per scope (diagnosis / plan / notes / lab). Reorder, rename or archive without losing tagged history.',
+    editorPath: '/admin/catalog?tab=preset_section',
+    editorLabel: 'Open Catalogue · Sections',
+  },
 };
