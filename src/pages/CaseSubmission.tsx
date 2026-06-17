@@ -300,6 +300,7 @@ export default function CaseSubmission() {
               parameters: (r.parameters && typeof r.parameters === 'object') ? r.parameters : {},
               notes: r.notes || '',
               sortOrder: r.sort_order ?? idx,
+              preset_tags: Array.isArray(r.preset_tags) ? r.preset_tags : [],
             }));
             setItems(loaded);
             return;
@@ -707,6 +708,7 @@ export default function CaseSubmission() {
           attachments: [] as any,
           notes: it.notes || null,
           sort_order: it.sortOrder ?? idx,
+          preset_tags: (it.preset_tags || []) as any,
         });
 
         // 1. Delete rows the user removed since load

@@ -22,8 +22,10 @@ import { Button } from '@/components/ui/button';
 import { Printer, FileText } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { format, parseISO } from 'date-fns';
+import TermChipStrip from '@/components/terminology/TermChipStrip';
+import type { PresetTag } from '@/lib/terminology';
 
-interface Finding { id: string; created_at: string; tooth_numbers: string[] | null; severity: string | null; icd10_code: string | null; description: string | null; }
+interface Finding { id: string; created_at: string; tooth_numbers: string[] | null; severity: string | null; icd10_code: string | null; description: string | null; preset_tags?: PresetTag[] | null; }
 interface PlanOpt  { id: string; created_at: string; option_name: string; status: string; total_estimate: number | null; procedures: any; }
 interface ProcRec  { id: string; created_at: string; procedure_name: string; procedure_code: string | null; tooth_numbers: string[] | null; status: string; fee: number | null; notes: string | null; completed_at: string | null; }
 interface Note     { id: string; created_at: string; note_type: string | null; subjective: string | null; objective: string | null; assessment: string | null; plan: string | null; }
@@ -49,7 +51,7 @@ export default function ClinicalNotes() {
         supabase.from('patients').select('patient_name').eq('id', patientId).maybeSingle(),
         supabase.from('medical_history').select('*').eq('patient_id', patientId).maybeSingle(),
         supabase.from('dental_history').select('*').eq('patient_id', patientId).maybeSingle(),
-        supabase.from('clinical_findings').select('id, created_at, tooth_numbers, severity, icd10_code, description').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
+        supabase.from('clinical_findings').select('id, created_at, tooth_numbers, severity, icd10_code, description, preset_tags').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
         supabase.from('treatment_plan_options').select('id, created_at, option_name, status, total_estimate, procedures').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
         supabase.from('procedure_records').select('id, created_at, procedure_name, procedure_code, tooth_numbers, status, fee, notes, completed_at').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
         supabase.from('clinical_notes').select('id, created_at, note_type, subjective, objective, assessment, plan').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
@@ -143,6 +145,9 @@ export default function ClinicalNotes() {
                           {f.severity && <Badge variant="outline" className="text-[9px]">{f.severity}</Badge>}
                           {f.icd10_code && <Badge className="text-[9px] font-mono">{f.icd10_code}</Badge>}
                           <span className="text-muted-foreground">{f.description || '—'}</span>
+                          {Array.isArray(f.preset_tags) && f.preset_tags.length > 0 && (
+                            <TermChipStrip tags={f.preset_tags as PresetTag[]} readOnly />
+                          )}
                         </li>
                       ))}
                     </ul>

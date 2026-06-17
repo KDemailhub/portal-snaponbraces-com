@@ -18,6 +18,9 @@ import { format } from 'date-fns';
 import EditHistoryPopover from '../EditHistoryPopover';
 import { sendNotification } from '@/lib/notifications';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
+import TerminologyChipBar from '@/components/terminology/TerminologyChipBar';
+import TermChipStrip from '@/components/terminology/TermChipStrip';
+import type { PresetTag } from '@/lib/terminology';
 
 // Permanent teeth
 const UPPER_TEETH = ['18','17','16','15','14','13','12','11','21','22','23','24','25','26','27','28'];
@@ -80,6 +83,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
   const selectedTeeth = hasExternalTeeth ? externalSelectedTeeth : internalSelectedTeeth;
   const setSelectedTeeth = hasExternalTeeth ? (onExternalTeethChange || (() => {})) : setInternalSelectedTeeth;
   const [description, setDescription] = useState('');
+  const [presetTags, setPresetTags] = useState<PresetTag[]>([]);
   const [severity, setSeverity] = useState('moderate');
   const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
   const [codeSearch, setCodeSearch] = useState('');
@@ -154,6 +158,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
       severity,
       status: 'active',
       created_by: providerId,
+      preset_tags: presetTags as any,
     };
     const { error } = await supabase.from('clinical_findings').insert(payload).select().single();
     if (error) toast.error('Failed to save finding');
@@ -166,7 +171,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
         patientId,
       });
       if (!embedded) setShowForm(false);
-      setSelectedTeeth([]); setDescription(''); setSeverity('moderate'); setSelectedCodes([]);
+      setSelectedTeeth([]); setDescription(''); setSeverity('moderate'); setSelectedCodes([]); setPresetTags([]);
       invalidateClinical(patientId);
     }
     setSaving(false);
@@ -335,6 +340,13 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
             </div>
 
             {/* Description & Severity */}
+            <TerminologyChipBar
+              scope="diagnosis"
+              value={presetTags}
+              onChange={setPresetTags}
+              onTemplate={(tpl) => setDescription((d) => (d ? `${d}\n${tpl}` : tpl))}
+              placeholder="Add diagnosis term…"
+            />
             <Textarea className="text-xs" rows={2} value={description} onChange={e => setDescription(e.target.value)} placeholder="Finding description..." />
             <div className="flex items-center gap-3 flex-wrap">
               <Select value={severity} onValueChange={setSeverity}>
@@ -406,6 +418,9 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
                   </div>
                 )}
                 {f.finding_description && <p className="text-xs">{f.finding_description}</p>}
+                {Array.isArray((f as any).preset_tags) && (f as any).preset_tags.length > 0 && (
+                  <TermChipStrip tags={(f as any).preset_tags as PresetTag[]} readOnly />
+                )}
                 <p className="text-[10px] text-muted-foreground">
                   {f.provider_name} · {format(new Date(f.created_at), 'dd/MM/yyyy HH:mm')}
                 </p>

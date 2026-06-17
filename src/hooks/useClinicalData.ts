@@ -27,7 +27,7 @@ export function useFindings(patientId: string | undefined) {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('clinical_findings')
-        .select('id, patient_id, provider_id, tooth_numbers, finding_description, icd10_codes, severity, status, clinical_note_id, created_at, created_by, updated_at')
+        .select('id, patient_id, provider_id, tooth_numbers, finding_description, icd10_codes, severity, status, clinical_note_id, preset_tags, created_at, created_by, updated_at')
         .eq('patient_id', patientId!)
         .eq('is_deleted', false)
         .order('created_at', { ascending: false });
