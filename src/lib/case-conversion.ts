@@ -5,6 +5,7 @@ import { mergeUserIds, normalizeAssignmentSelection, parseAssignmentSelection } 
 import { getItemSpec } from '@/lib/item-spec';
 import { logAction } from '@/lib/audit';
 import { sendPlanToProduction } from '@/lib/production-jobs';
+import { sendNotification } from '@/lib/notifications';
 
 export interface ConversionResult {
   patientId: string;
@@ -31,8 +32,26 @@ export async function convertCaseToProject(
 ): Promise<ConversionResult | null> {
   if ((caseReq as any).converted_at) return null;
 
+  // Serialize concurrent conversions of the same case_request to prevent
+  // duplicate-patient races (two tabs / two staff converting at once).
+  try {
+    await supabase.rpc('convert_case_advisory_lock' as any, { _case_id: caseReq.id } as any);
+  } catch (e) {
+    console.warn('convert_case_advisory_lock failed (continuing):', e);
+  }
+
+  // Re-read the row after the lock — a sibling transaction may have already
+  // converted it while we were waiting.
+  const { data: fresh } = await supabase
+    .from('case_requests')
+    .select('converted_at, patient_id')
+    .eq('id', caseReq.id)
+    .maybeSingle();
+  if ((fresh as any)?.converted_at) return null;
+
   // ── 1. Resolve / create patient ──────────────────────────────────────────
   let patientId = caseReq.patient_id || null;
+  if (!patientId && (fresh as any)?.patient_id) patientId = (fresh as any).patient_id;
   const dyn = (caseReq.dynamic_data as Record<string, any> | undefined) || {};
   const companyName = (dyn.company_name as string | null)?.trim() || null;
 
@@ -493,6 +512,25 @@ export async function convertCaseToProject(
     }
   } catch (e) {
     console.warn('Audit log for conversion failed', e);
+  }
+
+  // Notify the case requester that their case was converted.
+  try {
+    if (caseReq.user_id && caseReq.user_id !== currentUserId) {
+      await sendNotification({
+        userId: caseReq.user_id,
+        eventType: 'case_converted',
+        patientId: patientId!,
+        placeholders: {
+          patient_name: caseReq.patient_name || 'patient',
+          phase_count: String(phaseIds.length),
+          plan_count: String(planIds.length),
+        },
+        link: `/patients/${patientId}`,
+      });
+    }
+  } catch (e) {
+    console.warn('case_converted notification failed', e);
   }
 
   return { patientId: patientId!, phaseId: phaseIds[0] || '', planIds, invoiceId };

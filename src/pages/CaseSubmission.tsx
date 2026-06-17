@@ -48,6 +48,7 @@ import InlineEntityCreate from '@/components/InlineEntityCreate';
 import { useDraftAutosave } from '@/hooks/useDraftAutosave';
 import { Check, Cloud, CloudOff, Loader2 as Loader2Icon, Sparkles } from 'lucide-react';
 import { undoToast } from '@/lib/undo-toast';
+import { usePresetsLive } from '@/hooks/usePresetsLive';
 
 const normalizePresetForCaseRequest = (preset: any): Preset => ({
   ...preset,
@@ -65,6 +66,7 @@ export default function CaseSubmission() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [presets, setPresets] = useState<Preset[]>([]);
   const [presetsReady, setPresetsReady] = useState(false);
+  const presetsTick = usePresetsLive('presets');
   const [caseData, setCaseData] = useState<CaseRequest | null>(null);
   // Per-asset access for previews. Owner = case requester (case_requests.user_id).
   // In edit/create flows, caseData is null → treat current user as owner.

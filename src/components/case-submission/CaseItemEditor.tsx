@@ -30,6 +30,10 @@ import { toast } from 'sonner';
 
 export interface CaseItemDraft {
   id: string;            // local row id
+  /** DB row id when this draft was hydrated from `case_request_items` (lets
+   *  the save path UPDATE instead of DELETE+INSERT, preserving
+   *  `linked_invoice_id` / `linked_phase_id`). */
+  dbId?: string;
   presetId: string;
   itemCode: string;
   name: string;
