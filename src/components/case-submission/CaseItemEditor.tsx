@@ -18,6 +18,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import TerminologyChipBar from '@/components/terminology/TerminologyChipBar';
+import type { PresetTag } from '@/lib/terminology';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -45,6 +47,7 @@ export interface CaseItemDraft {
   parameters: Record<string, any>;
   notes: string;
   sortOrder: number;
+  preset_tags?: PresetTag[];
   /** When true, the user typed qty manually so chart-driven autosync skips
    * this item until they click "Sync to chart". */
   qtyLocked?: boolean;
