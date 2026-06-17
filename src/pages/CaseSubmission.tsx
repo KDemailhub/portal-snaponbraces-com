@@ -48,6 +48,7 @@ import InlineEntityCreate from '@/components/InlineEntityCreate';
 import { useDraftAutosave } from '@/hooks/useDraftAutosave';
 import { Check, Cloud, CloudOff, Loader2 as Loader2Icon, Sparkles } from 'lucide-react';
 import { undoToast } from '@/lib/undo-toast';
+import { usePresetsLive } from '@/hooks/usePresetsLive';
 
 const normalizePresetForCaseRequest = (preset: any): Preset => ({
   ...preset,
@@ -65,6 +66,7 @@ export default function CaseSubmission() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [presets, setPresets] = useState<Preset[]>([]);
   const [presetsReady, setPresetsReady] = useState(false);
+  const presetsTick = usePresetsLive('presets');
   const [caseData, setCaseData] = useState<CaseRequest | null>(null);
   // Per-asset access for previews. Owner = case requester (case_requests.user_id).
   // In edit/create flows, caseData is null → treat current user as owner.
@@ -182,7 +184,8 @@ export default function CaseSubmission() {
       setPresetsReady(true);
     });
     loadEntities();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presetsTick]);
 
   const loadEntities = () => {
     supabase.from('settings_entities').select('entity_name, entity_type').eq('is_deleted', false).order('entity_name').then(({ data }) => {
@@ -285,6 +288,7 @@ export default function CaseSubmission() {
             })));
             const loaded: CaseItemDraft[] = rows.map((r: any, idx: number) => ({
               id: `it-${itemIdCounter.current++}-${r.id}`,
+              dbId: r.id,
               presetId: r.preset_id || '',
               itemCode: r.item_code || '',
               name: r.item_name,
@@ -678,39 +682,67 @@ export default function CaseSubmission() {
       // Persist structured items to case_request_items (replace-all strategy).
       // Drives downstream conversion (1 item → 1 phase → 1 plan → 1 invoice line).
       if (savedCaseId) {
-        await supabase.from('case_request_items').delete().eq('case_request_id', savedCaseId);
-        if (items.length > 0) {
-          // Derive each item's tooth_selection from the unified param map so
-          // downstream conversion (1 item → 1 phase → 1 plan) keeps working.
-          const itemTeeth = new Map<string, Set<string>>();
-          Object.entries(toothParamMap).forEach(([tooth, tags]) => {
-            const tagList = Array.isArray(tags) ? tags : [];
-            tagList.forEach(t => {
-              if (!itemTeeth.has(t.itemId)) itemTeeth.set(t.itemId, new Set());
-              itemTeeth.get(t.itemId)!.add(tooth);
-            });
+        // Differential save: UPDATE existing rows, INSERT new ones, DELETE only
+        // removed rows. Preserves `linked_invoice_id` / `linked_phase_id` set
+        // during prior conversion runs (a wholesale delete+insert wiped them).
+        const itemTeeth = new Map<string, Set<string>>();
+        Object.entries(toothParamMap).forEach(([tooth, tags]) => {
+          const tagList = Array.isArray(tags) ? tags : [];
+          tagList.forEach(t => {
+            if (!itemTeeth.has(t.itemId)) itemTeeth.set(t.itemId, new Set());
+            itemTeeth.get(t.itemId)!.add(tooth);
           });
-          const itemRows = items.map((it, idx) => ({
-            case_request_id: savedCaseId!,
-            preset_id: it.presetId || null,
-            item_code: it.itemCode || null,
-            item_name: it.name,
-            qty: it.qty,
-            unit: it.unit || null,
-            rate: it.rate,
-            arch_scope: it.archScope || null,
-            tooth_selection: Array.from(itemTeeth.get(it.id) || it.toothSelection || []) as any,
-            parameters: (it.parameters || {}) as any,
-            attachments: [] as any,
-            notes: it.notes || null,
-            sort_order: it.sortOrder ?? idx,
-          }));
-          const { error: itemsError } = await supabase.from('case_request_items').insert(itemRows);
-          if (itemsError) {
-            console.error('Item save error:', itemsError);
-            toast.error('Failed to save case items');
-            setIsSubmitting(false);
-            return;
+        });
+        const buildPayload = (it: typeof items[number], idx: number) => ({
+          case_request_id: savedCaseId!,
+          preset_id: it.presetId || null,
+          item_code: it.itemCode || null,
+          item_name: it.name,
+          qty: it.qty,
+          unit: it.unit || null,
+          rate: it.rate,
+          arch_scope: it.archScope || null,
+          tooth_selection: Array.from(itemTeeth.get(it.id) || it.toothSelection || []) as any,
+          parameters: (it.parameters || {}) as any,
+          attachments: [] as any,
+          notes: it.notes || null,
+          sort_order: it.sortOrder ?? idx,
+        });
+
+        // 1. Delete rows the user removed since load
+        const keptDbIds = new Set(items.map(it => it.dbId).filter(Boolean) as string[]);
+        const { data: existingIds } = await supabase
+          .from('case_request_items')
+          .select('id')
+          .eq('case_request_id', savedCaseId);
+        const toDelete = (existingIds || [])
+          .map((r: any) => r.id as string)
+          .filter(rid => !keptDbIds.has(rid));
+        if (toDelete.length > 0) {
+          await supabase.from('case_request_items').delete().in('id', toDelete);
+        }
+
+        // 2. Update existing + 3. Insert new
+        for (let idx = 0; idx < items.length; idx++) {
+          const it = items[idx];
+          const payload = buildPayload(it, idx);
+          if (it.dbId) {
+            const { error } = await supabase.from('case_request_items').update(payload).eq('id', it.dbId);
+            if (error) {
+              console.error('Item update error:', error);
+              toast.error('Failed to update case items');
+              setIsSubmitting(false);
+              return;
+            }
+          } else {
+            const { data: ins, error } = await supabase.from('case_request_items').insert(payload).select('id').single();
+            if (error) {
+              console.error('Item insert error:', error);
+              toast.error('Failed to save case items');
+              setIsSubmitting(false);
+              return;
+            }
+            if (ins?.id) it.dbId = ins.id;
           }
         }
       }

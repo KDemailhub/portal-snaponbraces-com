@@ -5426,6 +5426,10 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      convert_case_advisory_lock: {
+        Args: { _case_id: string }
+        Returns: undefined
+      }
       create_public_booking: {
         Args: {
           _contact_email: string

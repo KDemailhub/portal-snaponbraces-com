@@ -26,14 +26,17 @@ import { logAction } from '@/lib/audit';
 type TableName =
   | 'patients' | 'case_requests' | 'case_request_items' | 'phases'
   | 'treatment_plans' | 'plan_sections' | 'plan_remarks'
-  | 'production_jobs' | 'invoices' | 'expenses'
+  | 'production_jobs' | 'production_stages' | 'production_batches'
+  | 'invoices' | 'receipts' | 'expenses'
   | 'clinical_findings' | 'clinical_notes' | 'procedure_records'
-  | 'appointments' | 'patient_consents' | 'consent_templates'
+  | 'appointments' | 'patient_consents' | 'consent_templates' | 'signed_consents'
   | 'aligner_treatments' | 'aligner_changes'
   | 'communications' | 'notifications' | 'tasks'
   | 'inventory_items' | 'inventory_transactions'
   | 'presets' | 'user_roles' | 'user_assignments' | 'profiles'
-  | 'audit_logs' | 'edit_history' | 'assets';
+  | 'audit_logs' | 'edit_history' | 'assets'
+  | 'entity_links' | 'journeys' | 'journey_steps' | 'patient_notes'
+  | 'shipments' | 'device_lots' | 'vendor_orders' | 'aligner_lots';
 
 interface DatasetSpec {
   table: TableName;
@@ -45,10 +48,12 @@ const DATASETS: DatasetSpec[] = [
   { table: 'patients', label: 'Patients (projects)', group: 'Clinical' },
   { table: 'clinical_findings', label: 'Clinical findings', group: 'Clinical' },
   { table: 'clinical_notes', label: 'Clinical notes', group: 'Clinical' },
+  { table: 'patient_notes', label: 'Patient notes (ledger)', group: 'Clinical' },
   { table: 'procedure_records', label: 'Procedure records', group: 'Clinical' },
   { table: 'appointments', label: 'Appointments', group: 'Clinical' },
   { table: 'patient_consents', label: 'Patient consents', group: 'Clinical' },
   { table: 'consent_templates', label: 'Consent templates', group: 'Clinical' },
+  { table: 'signed_consents', label: 'Signed consents', group: 'Clinical' },
 
   { table: 'case_requests', label: 'Case requests', group: 'Cases' },
   { table: 'case_request_items', label: 'Case request items', group: 'Cases' },
@@ -57,14 +62,24 @@ const DATASETS: DatasetSpec[] = [
   { table: 'treatment_plans', label: 'Treatment plans', group: 'Plans' },
   { table: 'plan_sections', label: 'Plan sections', group: 'Plans' },
   { table: 'plan_remarks', label: 'Plan remarks', group: 'Plans' },
+  { table: 'journeys', label: 'Journeys', group: 'Plans' },
+  { table: 'journey_steps', label: 'Journey steps', group: 'Plans' },
+  { table: 'entity_links', label: 'Entity links (relational graph)', group: 'Plans' },
 
   { table: 'production_jobs', label: 'Production jobs', group: 'Production' },
+  { table: 'production_stages', label: 'Production stages', group: 'Production' },
+  { table: 'production_batches', label: 'Production batches', group: 'Production' },
+  { table: 'aligner_lots', label: 'Aligner lots', group: 'Production' },
+  { table: 'device_lots', label: 'Device lots', group: 'Production' },
+  { table: 'vendor_orders', label: 'Vendor orders', group: 'Production' },
+  { table: 'shipments', label: 'Shipments', group: 'Production' },
   { table: 'aligner_treatments', label: 'Aligner treatments', group: 'Production' },
   { table: 'aligner_changes', label: 'Aligner changes', group: 'Production' },
   { table: 'inventory_items', label: 'Inventory items', group: 'Production' },
   { table: 'inventory_transactions', label: 'Inventory transactions', group: 'Production' },
 
   { table: 'invoices', label: 'Invoices', group: 'Billing' },
+  { table: 'receipts', label: 'Receipts (payments)', group: 'Billing' },
   { table: 'expenses', label: 'Expenses', group: 'Billing' },
   { table: 'presets', label: 'Presets (rate cards)', group: 'Billing' },
 
