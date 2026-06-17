@@ -31,7 +31,7 @@ export type CatalogKind =
   | 'request_type' | 'work_order' | 'plan_preset'
   | 'expense_item' | 'tag'
   | 'item' | 'consent' | 'procedure_bom'
-  | 'terminology' | 'preset_section';
+  | 'terminology';
 
 /** Normalised row that travels between sheet, validator, and writer. */
 export interface CatalogRow {
@@ -297,38 +297,6 @@ export const CATALOG_REGISTRY: Record<CatalogKind, CatalogKindDef> = {
       if (!scope) return 'scope is required (diagnosis / plan / notes / lab)';
       if (!['diagnosis','plan','notes','lab'].includes(scope)) return `unknown scope "${scope}"`;
       if (!String(r.name ?? '').trim()) return 'name is required';
-      return null;
-    },
-  },
-  // Section tree that powers the Catalogue + chip pickers per scope.
-  preset_section: {
-    kind: 'preset_section', sheet: 'Preset_Sections', keyCol: 'composite_key',
-    cols: ['composite_key','scope','key','label','sort_order','description','active'],
-    table: 'presets' /* placeholder — handled via custom branch below */, readFilter: {}, writeDefaults: {},
-    summary: 'Editable section tree for the Terminology Engine (per scope: diagnosis, plan, notes, lab).',
-    notes: "composite_key = scope/key (e.g. diagnosis/dental). Edit the label or sort_order to reshape pickers. Setting active=FALSE hides the section without deleting tagged history.",
-    toSheet: (s) => ({
-      composite_key: `${s.scope || ''}/${s.key || ''}`,
-      scope: s.scope || '',
-      key: s.key || '',
-      label: s.label || '',
-      sort_order: s.sort_order ?? 0,
-      description: s.description || '',
-      active: s.active !== false,
-    }),
-    toPayload: (r) => ({
-      scope: String(r.scope ?? '').trim().toLowerCase(),
-      key: String(r.key ?? '').trim(),
-      label: String(r.label ?? '').trim(),
-      sort_order: toNum(r.sort_order) ?? 0,
-      description: r.description ? String(r.description) : null,
-      active: toBool(r.active),
-    }),
-    validate: (r) => {
-      const scope = String(r.scope ?? '').trim().toLowerCase();
-      if (!scope || !['diagnosis','plan','notes','lab'].includes(scope)) return `scope must be diagnosis / plan / notes / lab (got "${r.scope}")`;
-      if (!String(r.key ?? '').trim())   return 'key is required';
-      if (!String(r.label ?? '').trim()) return 'label is required';
       return null;
     },
   },
