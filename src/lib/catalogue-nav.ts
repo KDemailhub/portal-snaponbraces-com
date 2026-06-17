@@ -107,10 +107,4 @@ export const CATALOG_NAV: Record<CatalogKind, KindNav> = {
     editorPath: '/admin/catalog?tab=terminology',
     editorLabel: 'Open Catalogue · Terminology',
   },
-  preset_section: {
-    usedBy: ['Section tree used by Terminology chip pickers'],
-    blurb: 'Editable section tree per scope (diagnosis / plan / notes / lab). Reorder, rename or archive without losing tagged history.',
-    editorPath: '/admin/catalog?tab=preset_section',
-    editorLabel: 'Open Catalogue · Sections',
-  },
 };
