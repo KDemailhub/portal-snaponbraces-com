@@ -1216,6 +1216,7 @@ export type Database = {
           notes: string | null
           parameters: Json
           preset_id: string | null
+          preset_tags: Json
           qty: number
           rate: number
           sort_order: number
@@ -1238,6 +1239,7 @@ export type Database = {
           notes?: string | null
           parameters?: Json
           preset_id?: string | null
+          preset_tags?: Json
           qty?: number
           rate?: number
           sort_order?: number
@@ -1260,6 +1262,7 @@ export type Database = {
           notes?: string | null
           parameters?: Json
           preset_id?: string | null
+          preset_tags?: Json
           qty?: number
           rate?: number
           sort_order?: number
@@ -1457,6 +1460,7 @@ export type Database = {
           id: string
           is_deleted: boolean | null
           patient_id: string
+          preset_tags: Json
           provider_id: string
           scope_kind: string
           scope_tokens: Json
@@ -1476,6 +1480,7 @@ export type Database = {
           id?: string
           is_deleted?: boolean | null
           patient_id: string
+          preset_tags?: Json
           provider_id: string
           scope_kind?: string
           scope_tokens?: Json
@@ -1495,6 +1500,7 @@ export type Database = {
           id?: string
           is_deleted?: boolean | null
           patient_id?: string
+          preset_tags?: Json
           provider_id?: string
           scope_kind?: string
           scope_tokens?: Json
@@ -1519,6 +1525,7 @@ export type Database = {
           objective: string | null
           patient_id: string
           plan_text: string | null
+          preset_tags: Json
           provider_id: string
           subjective: string | null
           updated_at: string | null
@@ -1537,6 +1544,7 @@ export type Database = {
           objective?: string | null
           patient_id: string
           plan_text?: string | null
+          preset_tags?: Json
           provider_id: string
           subjective?: string | null
           updated_at?: string | null
@@ -1555,6 +1563,7 @@ export type Database = {
           objective?: string | null
           patient_id?: string
           plan_text?: string | null
+          preset_tags?: Json
           provider_id?: string
           subjective?: string | null
           updated_at?: string | null
@@ -2209,6 +2218,59 @@ export type Database = {
           to_kind?: string
         }
         Relationships: []
+      }
+      entity_preset_tags: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          entity_id: string
+          entity_type: string
+          id: string
+          patient_id: string | null
+          preset_code: string | null
+          preset_id: string | null
+          preset_label: string | null
+          scope: string | null
+          section: string | null
+          version: number | null
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          entity_id: string
+          entity_type: string
+          id?: string
+          patient_id?: string | null
+          preset_code?: string | null
+          preset_id?: string | null
+          preset_label?: string | null
+          scope?: string | null
+          section?: string | null
+          version?: number | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          entity_id?: string
+          entity_type?: string
+          id?: string
+          patient_id?: string | null
+          preset_code?: string | null
+          preset_id?: string | null
+          preset_label?: string | null
+          scope?: string | null
+          section?: string | null
+          version?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "entity_preset_tags_preset_id_fkey"
+            columns: ["preset_id"]
+            isOneToOne: false
+            referencedRelation: "presets"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       event_reaction_runs: {
         Row: {
@@ -3083,6 +3145,7 @@ export type Database = {
           is_deleted: boolean
           is_edited: boolean
           patient_id: string
+          preset_tags: Json
           retention_days: number | null
           source: string
           source_ref_id: string | null
@@ -3097,6 +3160,7 @@ export type Database = {
           is_deleted?: boolean
           is_edited?: boolean
           patient_id: string
+          preset_tags?: Json
           retention_days?: number | null
           source?: string
           source_ref_id?: string | null
@@ -3111,6 +3175,7 @@ export type Database = {
           is_deleted?: boolean
           is_edited?: boolean
           patient_id?: string
+          preset_tags?: Json
           retention_days?: number | null
           source?: string
           source_ref_id?: string | null
@@ -3308,6 +3373,7 @@ export type Database = {
           patient_id: string
           phase_name: string
           phase_order: number
+          preset_tags: Json
           share_token: string | null
           share_token_expires_at: string | null
           share_token_revoked_at: string | null
@@ -3323,6 +3389,7 @@ export type Database = {
           patient_id: string
           phase_name: string
           phase_order?: number
+          preset_tags?: Json
           share_token?: string | null
           share_token_expires_at?: string | null
           share_token_revoked_at?: string | null
@@ -3338,6 +3405,7 @@ export type Database = {
           patient_id?: string
           phase_name?: string
           phase_order?: number
+          preset_tags?: Json
           share_token?: string | null
           share_token_expires_at?: string | null
           share_token_revoked_at?: string | null
@@ -3397,6 +3465,7 @@ export type Database = {
           file_url: string | null
           id: string
           plan_id: string
+          preset_tags: Json
           section_type: string
           sort_order: number
         }
@@ -3407,6 +3476,7 @@ export type Database = {
           file_url?: string | null
           id?: string
           plan_id: string
+          preset_tags?: Json
           section_type: string
           sort_order?: number
         }
@@ -3417,6 +3487,7 @@ export type Database = {
           file_url?: string | null
           id?: string
           plan_id?: string
+          preset_tags?: Json
           section_type?: string
           sort_order?: number
         }
@@ -3430,9 +3501,92 @@ export type Database = {
           },
         ]
       }
+      preset_sections: {
+        Row: {
+          active: boolean
+          created_at: string
+          description: string | null
+          id: string
+          key: string
+          label: string
+          parent_id: string | null
+          scope: string
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          description?: string | null
+          id?: string
+          key: string
+          label: string
+          parent_id?: string | null
+          scope: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          description?: string | null
+          id?: string
+          key?: string
+          label?: string
+          parent_id?: string | null
+          scope?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "preset_sections_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "preset_sections"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      preset_versions: {
+        Row: {
+          changed_at: string
+          changed_by: string | null
+          id: string
+          preset_id: string
+          snapshot: Json
+          version: number
+        }
+        Insert: {
+          changed_at?: string
+          changed_by?: string | null
+          id?: string
+          preset_id: string
+          snapshot: Json
+          version: number
+        }
+        Update: {
+          changed_at?: string
+          changed_by?: string | null
+          id?: string
+          preset_id?: string
+          snapshot?: Json
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "preset_versions_preset_id_fkey"
+            columns: ["preset_id"]
+            isOneToOne: false
+            referencedRelation: "presets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       presets: {
         Row: {
           active: boolean
+          aliases: string[] | null
           applicable_modules: string[]
           applies_to: Json | null
           category: string | null
@@ -3447,21 +3601,32 @@ export type Database = {
           discount_value: number | null
           fee_usd: number | null
           fields: Json | null
+          followup_preset_ids: string[] | null
           id: string
           is_deleted: boolean
+          long_note_template: string | null
           mappings: Json
           name: string
           parent_id: string | null
+          remarks_template: string | null
+          scope: string | null
+          search_tsv: unknown
+          section: string | null
+          sort_order: number | null
+          specialty: string | null
           specialty_group: string | null
           subcategory: string | null
+          subsection: string | null
           tax_rate: number | null
           type: string | null
           unit: string | null
           unit_price: number | null
           user_id: string | null
+          version: number | null
         }
         Insert: {
           active?: boolean
+          aliases?: string[] | null
           applicable_modules?: string[]
           applies_to?: Json | null
           category?: string | null
@@ -3476,21 +3641,32 @@ export type Database = {
           discount_value?: number | null
           fee_usd?: number | null
           fields?: Json | null
+          followup_preset_ids?: string[] | null
           id?: string
           is_deleted?: boolean
+          long_note_template?: string | null
           mappings?: Json
           name: string
           parent_id?: string | null
+          remarks_template?: string | null
+          scope?: string | null
+          search_tsv?: unknown
+          section?: string | null
+          sort_order?: number | null
+          specialty?: string | null
           specialty_group?: string | null
           subcategory?: string | null
+          subsection?: string | null
           tax_rate?: number | null
           type?: string | null
           unit?: string | null
           unit_price?: number | null
           user_id?: string | null
+          version?: number | null
         }
         Update: {
           active?: boolean
+          aliases?: string[] | null
           applicable_modules?: string[]
           applies_to?: Json | null
           category?: string | null
@@ -3505,18 +3681,28 @@ export type Database = {
           discount_value?: number | null
           fee_usd?: number | null
           fields?: Json | null
+          followup_preset_ids?: string[] | null
           id?: string
           is_deleted?: boolean
+          long_note_template?: string | null
           mappings?: Json
           name?: string
           parent_id?: string | null
+          remarks_template?: string | null
+          scope?: string | null
+          search_tsv?: unknown
+          section?: string | null
+          sort_order?: number | null
+          specialty?: string | null
           specialty_group?: string | null
           subcategory?: string | null
+          subsection?: string | null
           tax_rate?: number | null
           type?: string | null
           unit?: string | null
           unit_price?: number | null
           user_id?: string | null
+          version?: number | null
         }
         Relationships: [
           {
