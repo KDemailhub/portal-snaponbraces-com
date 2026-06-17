@@ -43,6 +43,8 @@ const TAB_LABELS: Record<CatalogKind, string> = {
   request_type: 'Request types', work_order: 'Work orders', plan_preset: 'Plan presets',
   expense_item: 'Expenses', tag: 'Tags', item: 'Inventory', consent: 'Consents',
   procedure_bom: 'Procedure BOM',
+  terminology: 'Terminology',
+  preset_section: 'Sections',
 };
 
 function Stat({ label, n }: { label: string; n: number }) {
