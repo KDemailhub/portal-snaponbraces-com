@@ -18,6 +18,9 @@ import { format } from 'date-fns';
 import EditHistoryPopover from '../EditHistoryPopover';
 import { sendNotification } from '@/lib/notifications';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
+import TerminologyChipBar from '@/components/terminology/TerminologyChipBar';
+import TermChipStrip from '@/components/terminology/TermChipStrip';
+import type { PresetTag } from '@/lib/terminology';
 
 // Permanent teeth
 const UPPER_TEETH = ['18','17','16','15','14','13','12','11','21','22','23','24','25','26','27','28'];
@@ -80,6 +83,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
   const selectedTeeth = hasExternalTeeth ? externalSelectedTeeth : internalSelectedTeeth;
   const setSelectedTeeth = hasExternalTeeth ? (onExternalTeethChange || (() => {})) : setInternalSelectedTeeth;
   const [description, setDescription] = useState('');
+  const [presetTags, setPresetTags] = useState<PresetTag[]>([]);
   const [severity, setSeverity] = useState('moderate');
   const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
   const [codeSearch, setCodeSearch] = useState('');
@@ -154,6 +158,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
       severity,
       status: 'active',
       created_by: providerId,
+      preset_tags: presetTags as any,
     };
     const { error } = await supabase.from('clinical_findings').insert(payload).select().single();
     if (error) toast.error('Failed to save finding');
@@ -166,7 +171,7 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
         patientId,
       });
       if (!embedded) setShowForm(false);
-      setSelectedTeeth([]); setDescription(''); setSeverity('moderate'); setSelectedCodes([]);
+      setSelectedTeeth([]); setDescription(''); setSeverity('moderate'); setSelectedCodes([]); setPresetTags([]);
       invalidateClinical(patientId);
     }
     setSaving(false);
