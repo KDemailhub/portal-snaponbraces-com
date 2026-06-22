@@ -18,6 +18,7 @@ import KpiTile from './KpiTile';
 import InboxPreview from './InboxPreview';
 import ModuleHealthStrip from './ModuleHealthStrip';
 import QuickActions from './QuickActions';
+import RecentActivityFeed from '@/components/feed/RecentActivityFeed';
 import { formatBase } from '@/lib/money';
 import {
   AlertTriangle, CalendarDays, ClipboardCheck, Stethoscope, Wrench,
@@ -88,6 +89,7 @@ export default function RoleDashboardOverview() {
         <div className="lg:col-span-2"><QuickActions /></div>
         <InboxPreview />
       </div>
+      <RecentActivityFeed />
     </div>
   );
 }
