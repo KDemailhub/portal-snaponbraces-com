@@ -21,6 +21,7 @@ import type { IntentChip } from '@/lib/intent-chips';
 import type { HubSearchPick } from '@/components/hub/HubLiveSearch';
 import { routeForModuleKey } from '@/lib/route-resolver';
 import BackButton from '@/components/BackButton';
+import RecentActivityFeed from '@/components/feed/RecentActivityFeed';
 
 const CommandCenter = lazy(() => import('@/pages/CommandCenter'));
 
@@ -219,6 +220,10 @@ export default function CommandHub() {
         onClose={closeCard}
         onTogglePin={togglePin}
       />
+
+      <div className="relative mx-auto max-w-7xl px-4 pb-16">
+        <RecentActivityFeed />
+      </div>
     </div>
   );
 }
