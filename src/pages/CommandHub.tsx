@@ -22,6 +22,8 @@ import type { HubSearchPick } from '@/components/hub/HubLiveSearch';
 import { routeForModuleKey } from '@/lib/route-resolver';
 import BackButton from '@/components/BackButton';
 import RecentActivityFeed from '@/components/feed/RecentActivityFeed';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { Activity } from 'lucide-react';
 
 const CommandCenter = lazy(() => import('@/pages/CommandCenter'));
 
@@ -204,7 +206,7 @@ export default function CommandHub() {
           </div>
         </div>
 
-        <aside className="hidden lg:block sticky top-12 self-start">
+        <aside className="hidden lg:flex sticky top-12 self-start flex-col gap-4 max-h-[calc(100vh-3rem)] overflow-y-auto pr-1">
           {pinned ? (
             <HubContextRail entity={pinned} onUnpin={() => setPinned(null)} onAction={handleRailAction} />
           ) : (
@@ -212,6 +214,7 @@ export default function CommandHub() {
               Click a patient in search results to pin them here for one-tap actions.
             </div>
           )}
+          <RecentActivityFeed />
         </aside>
       </div>
 
@@ -221,8 +224,23 @@ export default function CommandHub() {
         onTogglePin={togglePin}
       />
 
-      <div className="relative mx-auto max-w-7xl px-4 pb-16">
-        <RecentActivityFeed />
+      {/* Mobile: floating Activity panel (PWA-safe, respects safe-area) */}
+      <div className="lg:hidden fixed right-4 z-40" style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 1rem)' }}>
+        <Sheet>
+          <SheetTrigger asChild>
+            <Button size="icon" className="h-12 w-12 rounded-full shadow-lg" aria-label="Recent activity">
+              <Activity className="h-5 w-5" />
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="right" className="w-[92vw] sm:max-w-md overflow-y-auto">
+            <SheetHeader>
+              <SheetTitle>Recent activity</SheetTitle>
+            </SheetHeader>
+            <div className="mt-4">
+              <RecentActivityFeed />
+            </div>
+          </SheetContent>
+        </Sheet>
       </div>
     </div>
   );
