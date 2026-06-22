@@ -199,7 +199,7 @@ export default function RelationshipNetwork({ patientId }: Props) {
             key: parentKey, group: 'commercial',
             label: caseId ? `Case #${idx + 1}` : 'General',
             sub: `${list?.length ?? 0} invoice${(list?.length ?? 0) === 1 ? '' : 's'}`,
-            entityType: caseId ? 'case_request' : undefined,
+            entityType: caseId ? 'case' : undefined,
             entityId: caseId ?? undefined,
             icon: FileText,
           });
