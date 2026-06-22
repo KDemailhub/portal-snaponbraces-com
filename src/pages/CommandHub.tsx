@@ -155,8 +155,8 @@ export default function CommandHub() {
         </div>
       )}
 
-      <div className="relative mx-auto grid min-h-screen max-w-7xl grid-cols-1 lg:grid-cols-[1fr_360px] gap-6 px-4 pt-12 pb-24">
-        <div className="flex flex-col items-center gap-8">
+      <div className="relative mx-auto grid lg:min-h-screen max-w-7xl grid-cols-1 lg:grid-cols-[1fr_360px] gap-6 px-4 pt-6 pb-6 lg:pt-12 lg:pb-24">
+        <div className="flex flex-col items-center gap-4 lg:gap-8">
           <header className="text-center space-y-2">
             <div className="inline-flex items-center gap-2 text-xs uppercase tracking-wider text-muted-foreground">
               <Sparkles className="h-3.5 w-3.5" /> Command Hub
@@ -223,7 +223,7 @@ export default function CommandHub() {
       />
 
       {/* Mobile: feed below command centre */}
-      <div className="lg:hidden relative mx-auto max-w-7xl px-4 pb-16">
+      <div className="lg:hidden relative mx-auto max-w-7xl px-4 pb-16 -mt-2">
         <RecentActivityFeed />
       </div>
     </div>
