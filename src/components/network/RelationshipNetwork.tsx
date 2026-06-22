@@ -98,7 +98,7 @@ export default function RelationshipNetwork({ patientId }: Props) {
         showProduction ? supabase.from('production_jobs')
           .select('id, job_type, display_id, current_stage, status').eq('patient_id', patientId).eq('is_deleted', false).limit(40) : Promise.resolve({ data: [] as any[] }),
         showInvoices ? supabase.from('invoices')
-          .select('id, invoice_number, status, balance_due, amount_usd').eq('patient_id', patientId).eq('is_deleted', false).limit(40) : Promise.resolve({ data: [] as any[] }),
+          .select('id, invoice_number, status, balance_due, amount_usd, case_request_id').eq('patient_id', patientId).eq('is_deleted', false).limit(40) : Promise.resolve({ data: [] as any[] }),
         showJourneys ? supabase.from('journeys')
           .select('id, kind, status, owner_user_id').eq('patient_id', patientId).limit(20) : Promise.resolve({ data: [] as any[] }),
         showProduction ? supabase.from('device_lots')
@@ -179,11 +179,40 @@ export default function RelationshipNetwork({ patientId }: Props) {
       });
 
       // Commercial
+      // Group invoices by case_request_id so a project with multiple cases
+      // shows a "Case N" intermediate bubble parenting its invoices.
+      const invByCase = new Map<string | null, typeof invoices.data>();
       (invoices.data ?? []).forEach((inv) => {
-        const k = `inv:${inv.id}`;
-        const balance = Number(inv.balance_due ?? inv.amount_usd ?? 0);
-        add({ key: k, group: 'commercial', label: inv.invoice_number || 'Invoice', sub: balance > 0 ? `Bal $${balance.toFixed(0)}` : inv.status || undefined, entityType: 'invoice', entityId: inv.id, icon: Receipt });
-        e.push({ from: CENTER, to: k });
+        const key = (inv as { case_request_id?: string | null }).case_request_id ?? null;
+        const bucket = invByCase.get(key) ?? [];
+        bucket.push(inv);
+        invByCase.set(key, bucket);
+      });
+      const caseEntries = Array.from(invByCase.entries());
+      const showCaseGrouping = caseEntries.length > 1
+        || (caseEntries.length === 1 && caseEntries[0][0] != null && (caseEntries[0][1]?.length ?? 0) > 1);
+      caseEntries.forEach(([caseId, list], idx) => {
+        let parentKey = CENTER;
+        if (showCaseGrouping) {
+          parentKey = caseId ? `caseGroup:${caseId}` : `caseGroup:general`;
+          add({
+            key: parentKey, group: 'commercial',
+            label: caseId ? `Case #${idx + 1}` : 'General',
+            sub: `${list?.length ?? 0} invoice${(list?.length ?? 0) === 1 ? '' : 's'}`,
+            entityType: caseId ? 'case_request' : undefined,
+            entityId: caseId ?? undefined,
+            icon: FileText,
+          });
+          e.push({ from: CENTER, to: parentKey, rel: 'case' });
+        }
+        (list ?? []).forEach((inv) => {
+          const k = `inv:${inv.id}`;
+          const balance = Number((inv as { balance_due?: number }).balance_due ?? (inv as { amount_usd?: number }).amount_usd ?? 0);
+          add({ key: k, group: 'commercial', label: inv.invoice_number || 'Invoice',
+                sub: balance > 0 ? `Bal $${balance.toFixed(0)}` : inv.status || undefined,
+                entityType: 'invoice', entityId: inv.id, icon: Receipt });
+          e.push({ from: parentKey, to: k });
+        });
       });
       (journeys.data ?? []).forEach((j) => {
         const k = `journey:${j.id}`;
