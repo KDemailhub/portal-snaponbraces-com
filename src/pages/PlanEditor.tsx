@@ -261,7 +261,6 @@ export default function PlanEditor() {
     // Each element becomes one plan-section row; if it came from a multi-element
     // builder section, prefix its caption with the section title so users see the
     // grouping in the editor.
-    const { normalizeFields, flattenForLegacy } = require('@/lib/form-builder') as typeof import('@/lib/form-builder');
     const sections = normalizeFields(rawFields);
     const flat = flattenForLegacy(sections);
     flat.forEach((f: any) => {
