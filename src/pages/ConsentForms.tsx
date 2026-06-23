@@ -22,12 +22,15 @@ import ConsentSignDialog from '@/components/clinical/ConsentSignDialog';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import PlaceholderPicker from '@/components/consent/PlaceholderPicker';
 import ConsentGenerateDialog from '@/components/consent/ConsentGenerateDialog';
+import FormBuilder from '@/components/preset/FormBuilder';
+import type { BuilderSection } from '@/lib/form-builder';
 
 interface ConsentTemplate {
   id: string;
   name: string;
   category: string;
   body_html: string;
+  fields?: unknown;
   is_active: boolean;
   created_at: string;
 }
@@ -48,6 +51,7 @@ export default function ConsentForms() {
   const [name, setName] = useState('');
   const [category, setCategory] = useState('general');
   const [bodyHtml, setBodyHtml] = useState('');
+  const [fields, setFields] = useState<BuilderSection[]>([]);
   const [saving, setSaving] = useState(false);
   const [patients, setPatients] = useState<PatientOption[]>([]);
   const [selectedPatientId, setSelectedPatientId] = useState('');
@@ -78,18 +82,22 @@ export default function ConsentForms() {
 
   const openEdit = (tpl: ConsentTemplate) => {
     setEditId(tpl.id); setName(tpl.name); setCategory(tpl.category); setBodyHtml(tpl.body_html);
+    setFields(Array.isArray((tpl as any).fields) ? (tpl as any).fields : []);
     setDialogOpen(true);
   };
 
   const openNew = () => {
-    setEditId(null); setName(''); setCategory('general'); setBodyHtml('');
+    setEditId(null); setName(''); setCategory('general'); setBodyHtml(''); setFields([]);
     setDialogOpen(true);
   };
 
   const save = async () => {
-    if (!name.trim() || !bodyHtml.trim()) { toast.error('Name and body required'); return; }
+    if (!name.trim() || (!bodyHtml.trim() && fields.length === 0)) {
+      toast.error('Name plus body HTML or at least one structured section is required');
+      return;
+    }
     setSaving(true);
-    const payload = { name, category, body_html: bodyHtml, is_active: true };
+    const payload = { name, category, body_html: bodyHtml, fields: fields as any, is_active: true };
     const { error } = editId
       ? await supabase.from('consent_templates').update(payload).eq('id', editId)
       : await supabase.from('consent_templates').insert(payload);
