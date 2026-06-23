@@ -160,27 +160,30 @@ export const CATALOG_REGISTRY: Record<CatalogKind, CatalogKindDef> = {
   },
   request_type: {
     kind: 'request_type', sheet: 'Request_Types', keyCol: 'name',
-    cols: ['name','code','category','unit_price','active'],
+    cols: ['name','code','category','unit_price','active','fields_json'],
     table: 'presets', readFilter: { category: 'request_type' }, writeDefaults: { type: 'case', category: 'request_type' },
     summary: 'Case-request templates. Drives the New Case form and default routing.',
-    toSheet: (p) => ({ name: p.name || '', code: p.code || '', category: p.category || 'request_type', unit_price: p.unit_price ?? p.fee_usd ?? '', active: p.active !== false }),
-    toPayload: (r) => presetPayloadBase(r, { type: 'case', category: 'request_type' }),
+    notes: 'fields_json (optional) is the JSON form-builder structure (sections + elements). Leave blank to keep existing.',
+    toSheet: (p) => ({ name: p.name || '', code: p.code || '', category: p.category || 'request_type', unit_price: p.unit_price ?? p.fee_usd ?? '', active: p.active !== false, fields_json: serializeFields(p.fields) }),
+    toPayload: (r) => ({ ...presetPayloadBase(r, { type: 'case', category: 'request_type' }), ...parseFieldsJson(r.fields_json) }),
   },
   work_order: {
     kind: 'work_order', sheet: 'Work_Order_Presets', keyCol: 'name',
-    cols: ['name','code','description','active'],
+    cols: ['name','code','description','active','fields_json'],
     table: 'presets', readFilter: { type: 'case', category: 'work_order' }, writeDefaults: { type: 'case', category: 'work_order' },
     summary: 'Work-order templates linkable from request types (lab side).',
-    toSheet: (p) => ({ name: p.name || '', code: p.code || '', description: p.description || '', active: p.active !== false }),
-    toPayload: (r) => presetPayloadBase(r, { type: 'case', category: 'work_order' }),
+    notes: 'fields_json (optional) carries the form-builder structure for this work order.',
+    toSheet: (p) => ({ name: p.name || '', code: p.code || '', description: p.description || '', active: p.active !== false, fields_json: serializeFields(p.fields) }),
+    toPayload: (r) => ({ ...presetPayloadBase(r, { type: 'case', category: 'work_order' }), ...parseFieldsJson(r.fields_json) }),
   },
   plan_preset: {
     kind: 'plan_preset', sheet: 'Plan_Presets', keyCol: 'name',
-    cols: ['name','code','description','active'],
+    cols: ['name','code','description','active','fields_json'],
     table: 'presets', readFilter: { type: 'case', category: 'plan_preset' }, writeDefaults: { type: 'case', category: 'plan_preset' },
     summary: 'Treatment-plan templates used by clinicians to start a new plan.',
-    toSheet: (p) => ({ name: p.name || '', code: p.code || '', description: p.description || '', active: p.active !== false }),
-    toPayload: (r) => presetPayloadBase(r, { type: 'case', category: 'plan_preset' }),
+    notes: 'fields_json carries the renamable sections + elements (FormBuilder shape).',
+    toSheet: (p) => ({ name: p.name || '', code: p.code || '', description: p.description || '', active: p.active !== false, fields_json: serializeFields(p.fields) }),
+    toPayload: (r) => ({ ...presetPayloadBase(r, { type: 'case', category: 'plan_preset' }), ...parseFieldsJson(r.fields_json) }),
   },
   expense_item: {
     kind: 'expense_item', sheet: 'Expense_Items', keyCol: 'name',
@@ -221,12 +224,17 @@ export const CATALOG_REGISTRY: Record<CatalogKind, CatalogKindDef> = {
   },
   consent: {
     kind: 'consent', sheet: 'Consent_Templates', keyCol: 'name',
-    cols: ['name','category','body_html','active'],
+    cols: ['name','category','body_html','active','fields_json'],
     table: 'consent_templates', readFilter: {}, writeDefaults: {},
     summary: 'Printable consent forms. body_html is the full HTML body; placeholders are resolved at print time.',
-    notes: 'Available tokens: {{patient_name}}, {{patient_age}}, {{patient_gender}}, {{patient_dob}}, {{patient_phone}}, {{doctor_name}}, {{clinic_name}}, {{clinic_address}}, {{clinic_phone}}, {{procedure_list}}, {{tooth_numbers}}, {{plan_name}}, {{total_estimate}}, {{print_date}}, {{print_time}}, {{printed_by}}, {{today}}.',
-    toSheet: (t) => ({ name: t.name || '', category: t.category || 'general', body_html: t.body_html || '', active: t.is_active !== false }),
-    toPayload: (r) => ({ name: txt(r.name).trim(), category: r.category ? String(r.category) : 'general', body_html: r.body_html ? String(r.body_html) : '', is_active: toBool(r.active) }),
+    notes: 'fields_json (optional) carries the structured consent form (sections + signature element). Tokens supported: {{patient_name}}, {{patient_age}}, {{patient_gender}}, {{patient_dob}}, {{patient_phone}}, {{doctor_name}}, {{clinic_name}}, {{clinic_address}}, {{clinic_phone}}, {{procedure_list}}, {{tooth_numbers}}, {{plan_name}}, {{total_estimate}}, {{print_date}}, {{print_time}}, {{printed_by}}, {{today}}.',
+    toSheet: (t) => ({ name: t.name || '', category: t.category || 'general', body_html: t.body_html || '', active: t.is_active !== false, fields_json: serializeFields((t as any).fields) }),
+    toPayload: (r) => {
+      const base: any = { name: txt(r.name).trim(), category: r.category ? String(r.category) : 'general', body_html: r.body_html ? String(r.body_html) : '', is_active: toBool(r.active) };
+      const parsed = parseFieldsJson(r.fields_json);
+      if (parsed.fields !== undefined) base.fields = parsed.fields;
+      return base;
+    },
   },
   // procedure_bom is a SYNTHETIC kind: it expands `presets.mappings.bom` into
   // one sheet row per (procedure, inventory item) line and rebuilds the jsonb
