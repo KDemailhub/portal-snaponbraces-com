@@ -177,7 +177,7 @@ export default function RecentActivityFeed({ limit = 10 }: { limit?: number }) {
                       <span className="block text-xs font-medium truncate">{m.title}</span>
                       <span className="flex items-center gap-1.5 mt-0.5">
                         {m.chip && (
-                          <Badge variant="secondary" className="h-4 px-1.5 text-[10px] font-normal max-w-[140px] truncate">
+                          <Badge variant="secondary" className="h-4 px-1.5 text-[10px] font-normal max-w-[220px] truncate">
                             {m.chip}
                           </Badge>
                         )}
