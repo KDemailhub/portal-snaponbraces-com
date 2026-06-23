@@ -81,6 +81,31 @@ const toNum = (v: any): number | null => {
 };
 const txt = (v: any): string => (v == null ? '' : String(v));
 
+/** Serialize a FormBuilder sections-or-fields array for an Excel cell. */
+function serializeFields(fields: any): string {
+  if (!fields) return '';
+  if (Array.isArray(fields) && fields.length === 0) return '';
+  try { return JSON.stringify(fields); } catch { return ''; }
+}
+
+/** Parse the optional `fields_json` Excel column back into a JSON array.
+ *  Returns `{}` when blank so callers can spread it without writing the column,
+ *  or `{ fields: <array> }` when present. Invalid JSON is silently ignored. */
+function parseFieldsJson(value: any): { fields?: any } {
+  if (value == null || value === '') return {};
+  if (Array.isArray(value)) return { fields: value };
+  if (typeof value !== 'string') return {};
+  const s = value.trim();
+  if (!s) return {};
+  try {
+    const parsed = JSON.parse(s);
+    if (Array.isArray(parsed)) return { fields: parsed };
+    return {};
+  } catch {
+    return {};
+  }
+}
+
 /** Build a presets payload from common sheet columns. */
 function presetPayloadBase(row: Record<string, any>, defaults: Record<string, any>): Record<string, any> {
   const payload: any = {
