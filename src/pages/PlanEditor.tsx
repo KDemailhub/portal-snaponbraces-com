@@ -52,6 +52,7 @@ import HtmlDocFrame from '@/components/HtmlDocFrame';
 import PdfEmbed from '@/components/PdfEmbed';
 import TableSectionEditor, { emptyTableData } from '@/components/TableSectionEditor';
 import { undoToast } from '@/lib/undo-toast';
+import { normalizeFields, flattenForLegacy } from '@/lib/form-builder';
 
 interface SectionItem {
   id?: string;
@@ -256,19 +257,44 @@ export default function PlanEditor() {
     toast.success(`Loaded preset: ${preset.name}`);
   };
 
-  const applyPresetSections = (fields: { label: string; type: string }[]) => {
-    fields.forEach(f => {
-      const item: SectionItem = { section_type: '', data_json: null, file_url: null, caption: f.label, sort_order: 0 };
+  const applyPresetSections = (rawFields: unknown) => {
+    // Tolerate both legacy flat shape and new sectioned shape from FormBuilder.
+    // Each element becomes one plan-section row; if it came from a multi-element
+    // builder section, prefix its caption with the section title so users see the
+    // grouping in the editor.
+    const sections = normalizeFields(rawFields);
+    const flat = flattenForLegacy(sections);
+    flat.forEach((f: any) => {
+      const sectionTitle = String(f.section_title || '');
+      const elementLabel = String(f.label || '');
+      const caption = sectionTitle && sectionTitle !== elementLabel
+        ? `${sectionTitle} — ${elementLabel || ''}`.replace(/ — $/, '')
+        : elementLabel || sectionTitle;
+      const item: SectionItem = { section_type: '', data_json: null, file_url: null, caption, sort_order: 0 };
       switch (f.type) {
         case 'ipr_data': item.section_type = 'ipr'; setIprSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, ipr: true })); break;
+        case 'ipr_only': item.section_type = 'ipr'; setIprSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, ipr: true })); break;
         case 'tooth_movement': item.section_type = 'movement'; setMovementSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, movement: true })); break;
+        case 'movement_only': item.section_type = 'movement'; setMovementSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, movement: true })); break;
+        case 'ipr_combined':
+          setIprSections(prev => [...prev, { ...item, section_type: 'ipr', sort_order: prev.length }]);
+          setMovementSections(prev => [...prev, { ...item, section_type: 'movement', sort_order: prev.length }]);
+          setOpenSections(p => ({ ...p, ipr: true, movement: true }));
+          break;
         case 'feasibility': item.section_type = 'feasibility'; setFeasibilitySections(prev => [...prev, { ...item, data_json: {}, sort_order: prev.length }]); setOpenSections(p => ({ ...p, feasibility: true })); break;
+        case 'image':
         case 'images': item.section_type = 'image'; setImageSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, images: true })); break;
+        case 'gallery': item.section_type = 'image'; setImageSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, images: true })); break;
         case 'video': item.section_type = 'video'; setVideoSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, videos: true })); break;
         case 'audio': item.section_type = 'audio'; setAudioSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, audio: true })); break;
         case 'model_analysis': item.section_type = 'model_analysis'; setModelSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, model: true })); break;
         case 'cephalometric': item.section_type = 'cephalometric'; setCephSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, ceph: true })); break;
-        case 'table': item.section_type = 'table'; setTableSections(prev => [...prev, { ...item, data_json: emptyTableData(), sort_order: prev.length }]); setOpenSections(p => ({ ...p, tables: true })); break;
+        case 'table':
+        case 'key_value_table':
+          item.section_type = 'table'; setTableSections(prev => [...prev, { ...item, data_json: emptyTableData(), sort_order: prev.length }]); setOpenSections(p => ({ ...p, tables: true })); break;
+        // Form primitives / docs / notes fall through into a notes/table-ish bucket if no native renderer exists yet.
+        // Unknown types are intentionally skipped so they don't pollute the plan editor.
+        default: break;
       }
     });
   };

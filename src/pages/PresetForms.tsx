@@ -21,6 +21,8 @@ import { Link } from 'react-router-dom';
 import ToothChartSelector, { ToothSelection } from '@/components/ToothChartSelector';
 import ItemSpecEditor from '@/components/preset/ItemSpecEditor';
 import ProcedureBOMDialog from '@/components/inventory/ProcedureBOMDialog';
+import FormBuilder from '@/components/preset/FormBuilder';
+import type { BuilderSection } from '@/lib/form-builder';
 import { useQueryClient } from '@tanstack/react-query';
 import { colorForKey } from '@/lib/clinical-color-map';
 
@@ -1008,7 +1010,10 @@ export default function PresetForms(props: PresetFormsProps = {}) {
           <TabsContent value="plan_preset">
             <Card>
               <CardHeader><CardTitle className="text-base">Plan Presets</CardTitle>
-                <p className="text-xs text-muted-foreground">Create plan templates with dental-specific sections. These auto-apply when linked work order types are selected.</p>
+                <p className="text-xs text-muted-foreground">
+                  Build plan templates with renamable sections and the elements inside them
+                  (clinical widgets, form fields, media, tables). These auto-apply when linked work order types are selected.
+                </p>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid grid-cols-2 gap-3">
@@ -1032,95 +1037,12 @@ export default function PresetForms(props: PresetFormsProps = {}) {
                   </div>
                 </div>
 
-                {/* Quick-add section types */}
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-xs font-semibold">Quick Add Sections</Label>
-                    <span className="text-[10px] text-muted-foreground">Tip: section names are just suggestions — rename freely after adding.</span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5 p-3 bg-muted/30 rounded-lg border border-border/50">
-                    {[
-                      { label: '🦷 Dental Chart', type: 'tooth_chart' as const },
-                      { label: '📊 IPR (chart only)', type: 'ipr_only' as const },
-                      { label: '🦷 Movement (parser only)', type: 'movement_only' as const },
-                      { label: '🔀 Combined IPR + Movement', type: 'ipr_combined' as const },
-                      { label: '🔬 Feasibility', type: 'feasibility' as const },
-                      { label: '📝 Single line text', type: 'single_line' as const },
-                      { label: '📄 Multi line text', type: 'multi_line' as const },
-                      { label: '🅰️ Rich text (WYSIWYG)', type: 'wysiwyg' as const },
-                      { label: '🔢 Number', type: 'number' as const },
-                      { label: '📅 Date', type: 'date' as const },
-                      { label: '⬇️ Dropdown', type: 'dropdown' as const },
-                      { label: '🔘 Radio (single choice)', type: 'radio' as const },
-                      { label: '☑️ Checkbox (one or many)', type: 'checkbox' as const },
-                      { label: '✅ Yes / No', type: 'yes_no' as const },
-                      { label: '📷 Images', type: 'images' as const },
-                      { label: '🖼️ Gallery', type: 'gallery' as const },
-                      { label: '🎥 Video', type: 'video' as const },
-                      { label: '🎙️ Audio', type: 'audio' as const },
-                      { label: '📐 Model Analysis', type: 'model_analysis' as const },
-                      { label: '📏 Cephalometric', type: 'cephalometric' as const },
-                      { label: '📝 Notes', type: 'notes' as const },
-                      { label: '🧮 Table', type: 'table' as const },
-                      { label: '🗂️ Key/Value table', type: 'key_value_table' as const },
-                      { label: '📄 PDF Document', type: 'pdf_doc' as const },
-                      { label: '🌐 HTML Document', type: 'html_doc' as const },
-                      { label: '📎 File attachment', type: 'file' as const },
-                    ].map(s => (
-                      <Badge key={s.type} variant="outline" className="cursor-pointer hover:bg-accent text-xs py-1 gap-1"
-                        onClick={() => addField({ label: s.label.replace(/^[^\s]+ /, ''), type: s.type, required: false })}>
-                        <Plus className="w-2.5 h-2.5" /> {s.label}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-xs font-semibold">Plan Sections ({newFields.length})</Label>
-                    <Button size="sm" variant="outline" onClick={() => addField({ label: '', type: 'notes', required: false })}><Plus className="w-3 h-3 mr-1" /> Custom Section</Button>
-                  </div>
-                  {newFields.map((field, idx) => (
-                    <div key={field.id} className="flex items-start gap-2 p-2 rounded border border-border/50 bg-muted/20">
-                      <GripVertical className="w-4 h-4 text-muted-foreground mt-2 shrink-0" />
-                      <div className="flex-1 grid grid-cols-2 gap-2">
-                        <Input value={field.label} onChange={e => updateField(idx, { label: e.target.value })} placeholder="Section name (rename freely)" className="h-8 text-xs" title="Section name — fully renamable" />
-                        <Select value={field.type} onValueChange={v => updateField(idx, { type: v as any })}>
-                          <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="ipr_only">📊 IPR (chart only)</SelectItem>
-                            <SelectItem value="movement_only">🦷 Movement (parser only)</SelectItem>
-                            <SelectItem value="ipr_combined">🔀 Combined IPR + Movement</SelectItem>
-                            <SelectItem value="tooth_chart">🦷 Dental / Palmer chart</SelectItem>
-                            <SelectItem value="feasibility">🔬 Feasibility</SelectItem>
-                            <SelectItem value="single_line">📝 Single line text</SelectItem>
-                            <SelectItem value="multi_line">📄 Multi line text</SelectItem>
-                            <SelectItem value="wysiwyg">🅰️ Rich text (WYSIWYG)</SelectItem>
-                            <SelectItem value="number">🔢 Number</SelectItem>
-                            <SelectItem value="date">📅 Date</SelectItem>
-                            <SelectItem value="dropdown">⬇️ Dropdown</SelectItem>
-                            <SelectItem value="radio">🔘 Radio (single)</SelectItem>
-                            <SelectItem value="checkbox">☑️ Checkbox (one/many)</SelectItem>
-                            <SelectItem value="yes_no">✅ Yes / No</SelectItem>
-                            <SelectItem value="images">📷 Images</SelectItem>
-                            <SelectItem value="gallery">🖼️ Gallery</SelectItem>
-                            <SelectItem value="video">🎥 Video</SelectItem>
-                            <SelectItem value="audio">🎙️ Audio</SelectItem>
-                            <SelectItem value="model_analysis">📐 Model Analysis</SelectItem>
-                            <SelectItem value="cephalometric">📏 Cephalometric</SelectItem>
-                            <SelectItem value="notes">📝 Notes</SelectItem>
-                            <SelectItem value="table">🧮 Table</SelectItem>
-                            <SelectItem value="key_value_table">🗂️ Key/Value table</SelectItem>
-                            <SelectItem value="pdf_doc">📄 PDF Document</SelectItem>
-                            <SelectItem value="html_doc">🌐 HTML Document</SelectItem>
-                            <SelectItem value="file">📎 File attachment</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" onClick={() => removeField(idx)}><Trash2 className="w-3 h-3" /></Button>
-                    </div>
-                  ))}
-                </div>
+                {/* Nested Section → Elements builder */}
+                <FormBuilder
+                  kind="plan"
+                  value={newFields}
+                  onChange={(sections) => setNewFields(sections as unknown as PresetField[])}
+                />
                 <Button onClick={addPreset} size="sm" className="gap-1"><Plus className="w-3 h-3" /> {editingPresetId ? 'Update Plan Preset' : 'Save Plan Preset'}</Button>
                 {editingPresetId && <Button variant="ghost" size="sm" onClick={resetForm} className="text-xs">Cancel Edit</Button>}
               </CardContent>
