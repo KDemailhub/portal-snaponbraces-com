@@ -39,9 +39,19 @@ const TAB_TO_CATALOG: Record<string, string> = {
 interface PresetField {
   id: string;
   label: string;
-  type: 'text' | 'textarea' | 'radio' | 'checkbox' | 'dropdown' | 'tooth_chart' | 'ipr_data' | 'tooth_movement' | 'feasibility' | 'images' | 'video' | 'audio' | 'model_analysis' | 'cephalometric' | 'notes' | 'table' | 'html_doc' | 'pdf_doc';
+  type:
+    | 'text' | 'textarea' | 'radio' | 'checkbox' | 'dropdown'
+    | 'tooth_chart' | 'ipr_data' | 'tooth_movement' | 'feasibility'
+    | 'images' | 'video' | 'audio' | 'model_analysis' | 'cephalometric'
+    | 'notes' | 'table' | 'html_doc' | 'pdf_doc'
+    // Extended form-builder element types (see src/lib/form-builder.ts).
+    | 'single_line' | 'multi_line' | 'wysiwyg' | 'number' | 'date' | 'yes_no'
+    | 'image' | 'gallery' | 'file' | 'key_value_table'
+    | 'ipr_only' | 'movement_only' | 'ipr_combined' | 'signature';
   options?: string[];
   required: boolean;
+  /** Allow multi-select (checkbox). */
+  allow_multiple?: boolean;
   /** Canonical name — links a plan-preset field to a Service/Item preset. */
   linked_service_preset_id?: string;
   /** @deprecated back-compat alias for linked_service_preset_id. */
