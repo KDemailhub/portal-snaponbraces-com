@@ -1,95 +1,123 @@
-# External Signup Requests — Admin Approval Workflow
-
 ## Goal
-Let external users request access (not auto-create accounts). Admin/super admin reviews each request in a dedicated section, can ask for more info via email, approve (which creates the user + sends first-time password-setup link), or reject. Keep this activity out of the main notification stream so admins don't get flooded.
 
-## 1. Data model (one migration)
+Today every "section" in a plan preset (Feasibility, IPR, Cephalometry, Model Analysis…) is a single hard-coded element. The section's name is technically the field `label`, but the UI doesn't make that obvious and you can't put multiple input elements *inside* a section. You also want the same builder to drive consent templates.
 
-New table `public.signup_requests`:
-- `id uuid pk`, `created_at`, `updated_at`
-- Applicant-submitted (all required): `full_name`, `email` (unique citext), `phone_country_code` (e.g. `+91`), `phone_number`, `address`, `city`, `title` (e.g. Dr., Mr., Ms., Custom)
-- Optional applicant: `organization`, `notes`
-- Workflow: `status` enum `signup_request_status` = `pending | info_requested | approved | rejected | cancelled`
-- Admin fields (filled on approve): `assigned_role app_role`, `assigned_company_id`, `admin_notes`
-- Audit: `reviewed_by uuid`, `reviewed_at`, `info_request_message text`, `info_request_count int default 0`, `created_user_id uuid` (set after user creation)
-- Anti-spam: `ip_hash text`, `user_agent text`
+The fix is to introduce one shared **Form Builder** with two levels — **Sections** (renamable containers) and **Elements** (the inputs/media/clinical widgets inside) — and make Plan Presets and Consent Templates two flavours of the same builder, fully backward compatible.
 
-RLS + GRANTs:
-- `anon` + `authenticated` INSERT only (rate-limited via edge function, not direct)
-- `authenticated` SELECT/UPDATE only if `has_role(uid,'admin')`
-- `service_role` ALL
+## What you get
 
-New feature flag rows in `app_feature_flags`:
-- `external_signup_requests_enabled` (default true) — gates the public request form
-- `notify_admins_on_signup_request` (default false) — toggle for whether admins get in-app + email pings on new requests (default OFF per user's "should not get cluttered" note)
+1. **Every section title is freely renamable.** "Feasibility", "IPR", "Ceph", "Model Analysis" become *suggested* templates you can rename to anything ("Pre-treatment Feasibility — Dr. Iyer", "Combined IPR & Movement", etc.).
+2. **One preset type can hold many sections, each with multiple elements.**
+3. **Element palette** (used inside any section):
+    - Form primitives: single-line text, multi-line text, WYSIWYG (rich text), number, date, dropdown, radio (single-choice), checkbox (single or multi with min/max), yes/no toggle.
+    - Media: image, gallery, video, audio, PDF embed, HTML embed, file attachment.
+    - Tables: free-form table, key-value table.
+    - Clinical specials (kept exactly as today, just relocatable inside sections): Dental/Palmer chart, **IPR chart only**, **Movement chart parser only**, **Combined IPR+Movement parser**, Feasibility widget, Cephalometric, Model Analysis, Notes.
+4. **Conditional logic (light)**: an element can be shown only when another element equals a value (e.g. show "IPR amount per arch" only when "IPR required = Yes").
+5. **Reusable across modules**: Plan Preset, Consent Template, Case Request Form, Clinical Note Template all use the same builder. Pick "Builder kind = consent" and you also get the consent placeholders (`{{patient_name}}`, etc.) and a signature element.
 
-## 2. Public request form
+## Where it lives in the app
 
-Replace current "Sign Up" tab on `/auth` (which currently calls `signUp` directly) with a "Request Access" form when `external_signup_requests_enabled` is on. Submits via new edge function `signup-request-submit` (no auth, validates with zod, dedupes by email, writes row with status `pending`, hashes IP). Shows success screen: "Request received. You'll get an email when it's reviewed." Sign-In tab unchanged.
+- Builder UI: refactored `PresetForms.tsx` → new `<FormBuilder/>` component reused by Plan Presets, Consent Templates, Request Types, and (optional) Clinical Note templates.
+- Runtime renderers: `PlanEditor.tsx` and `ConsentForms.tsx` get a single `<SectionRenderer/>` that walks the new shape.
 
-If both `signups_enabled` and `external_signup_requests_enabled` are off → existing invitation-only message.
+## Data model (backward compatible, no destructive migration)
 
-## 3. Admin section — `/admin/signup-requests`
+Today `presets.fields` is a flat array of `{id,label,type,options,…}`. We keep it, but evolve the shape:
 
-New page (admin only, role-gated via `usePermissions`). Reachable from Admin nav + a small badge in Settings → Users. Sections:
-- **Pending** (default tab) — list with applicant card (name, email, phone with country code chip, city, title, address tooltip), submitted timestamp, action buttons: **Approve**, **Request more info**, **Reject**.
-- **Info requested**, **Approved**, **Rejected**, **All** — filter tabs.
-- Search by name/email/city.
+```text
+presets.fields = [
+  {
+    id, kind:'section',
+    title: "Feasibility",      // freely renamed
+    description?: "...",
+    collapsed?: false,
+    elements: [
+      { id, kind:'element', type:'wysiwyg',   label:'Notes',          required:false, ... },
+      { id, kind:'element', type:'ipr_combined', label:'IPR + Movement', required:true, ... },
+      { id, kind:'element', type:'radio', label:'IPR Needed', options:['Yes','No'],
+        visible_when?: { element_id:'<id>', equals:'Yes' } },
+    ],
+  },
+  ...
+]
+```
 
-Actions invoke edge functions (all admin-only via JWT + `has_role`):
-- **`signup-request-decide`** — body `{ id, action: 'approve'|'reject'|'request_info', role?, company_id?, message?, admin_notes? }`.
-  - `approve`: calls existing `create-user` (or inlined logic) to create auth user (no password), insert `profiles` row with applicant fields + admin-filled role/company, mark request `approved`, then mint password-setup link via `supabase.auth.admin.generateLink({ type: 'invite' })` and enqueue `signup-approved` email containing that link. Sets `created_user_id`.
-  - `reject`: marks rejected, enqueues `signup-rejected` email with optional reason.
-  - `request_info`: marks `info_requested`, increments counter, enqueues `signup-info-requested` email with admin's message. Reply-to is the admin's email so applicant can respond directly.
+Plus on the preset row:
+- `applies_to.builder_kind` = `'plan' | 'consent' | 'request' | 'note'` — drives which element types are offered and how the output is rendered/stored.
+- `applies_to.signature_required` (consent only).
 
-Approve dialog: shows a form pre-filled from request (applicant fields locked, read-only) + admin fields **Role** (required), **Company** (required if role scope demands), **Internal notes** (optional). Submit triggers the edge function.
+**Compatibility shim**: a `normalizeFields()` helper auto-wraps any *legacy* flat `[{type:'feasibility',…}, {type:'ipr_data',…}]` array into a single implicit section per element on read, so every existing plan preset, request type, and consent template keeps working without a data migration. Saving from the new UI writes the new shape; reading tolerates both forever.
 
-## 4. Emails (uses existing transactional infra)
+`plan_sections` and consent storage keep their current columns — `section_type` stays the element type, `data_json` keeps the same payload. We just add `element_id` (nullable) to map back to the builder element when present, so multi-element sections can hydrate cleanly.
 
-Add 4 React Email templates in `supabase/functions/_shared/transactional-email-templates/` (register in `registry.ts`):
-- `signup-request-received` — to admins. Sent only if `notify_admins_on_signup_request` flag is on. Recipients: all users with `admin` role (loop server-side, one queued email per admin = standard transactional pattern).
-- `signup-info-requested` — to applicant. Includes admin's message + a reply note.
-- `signup-approved` — to applicant. Contains password-setup link (expires in 7 days), plus assigned role label.
-- `signup-rejected` — to applicant. Optional reason.
+### Migration (small, additive only)
 
-All sent via `send-transactional-email` with idempotency keys derived from `signup_request_id + template + info_request_count`. Deploy templates.
+- Add `element_id uuid null` to `plan_sections`. No backfill required.
+- Add `kind text` to `consent_drafts.data_json` keys via app-level handling (no schema change needed; payload is jsonb).
+- No new tables. `preset_sections` (the per-tenant scope catalog) is left alone — it complements, not replaces, this work.
 
-## 5. Notification wiring (anti-clutter)
+## Wiring & compatibility (the "no gaps" part)
 
-- **In-app notifications**: new `notifications.kind` values `signup_request_new`, `signup_request_decided`. The `signup-request-submit` edge function inserts a `signup_request_new` notification for each admin ONLY when the `notify_admins_on_signup_request` flag is on. The Admin nav shows the pending count as a badge regardless of the flag (cheap count query in `useNavCounts`), so admins still see it without toast/notification spam.
-- **Email gating**: same flag also gates the `signup-request-received` admin email.
-- Toggle UI lives in **Settings → Notifications** (admin tab): single switch "Notify admins of new signup requests" — writes both `app_feature_flags` row updates + admin-level mute is unnecessary because the flag already gates send/insert at source.
-- Applicant emails (info_requested / approved / rejected) are always sent — they are the user-facing core of the flow.
-- The post-approval password-setup link goes through the existing Supabase auth invite mail flow, not the regular notification system, so it stays out of in-app notification noise.
+| Area | What changes | Risk |
+|---|---|---|
+| `PlanEditor.tsx` hydration from preset | Reads sections → elements; if legacy flat preset, normalizer wraps each item into its own section | None — same payloads under the hood |
+| Case → Plan conversion (`case-conversion.ts`) | Uses `plan_preset_id` lookup; passes through normalized sections | None |
+| Billing links (`linked_service_preset_id`, fees) | Element-level field, preserved on every element | None |
+| `consent-placeholders.ts` + `ConsentForms.tsx` | Renderer now walks sections; signature element saved into existing `signed_consents` schema | Low — wrap existing template into one section on first edit |
+| Clinical specials (IPR, Movement, Combined parser, Feasibility, Ceph, Model) | Identical components, just mounted by the new `<SectionRenderer/>` | None |
+| `usePresetsLive` / cache | Unchanged — still keyed on `presets` table | None |
+| RLS / Permissions | No new tables; existing `presets` and `consent_templates` policies cover it. Builder is gated by the existing `presets:write` permission, consent flavour additionally by `consents:write` | None |
+| Realtime | Same `presets` channel, no extra subs | None |
+| Bulk import (`AdminCatalogIO`) | XLSX columns unchanged; a new optional `fields_json` column accepts the new shape | None |
+| Search / printing (`case-pdf.ts`, `ReportView.tsx`) | Walks sections then elements; legacy path unchanged | Low |
+| Versioning (`preset_versions`) | Snapshots full `presets` row → automatically captures the new fields shape | None |
 
-## 6. Files to add/touch
+## UI / UX
 
-Add:
-- `supabase/migrations/<ts>_signup_requests.sql` — table, enum, RLS, grants, flag seeds, notification kinds.
-- `supabase/functions/signup-request-submit/index.ts` — public, zod-validated, rate-limited.
-- `supabase/functions/signup-request-decide/index.ts` — admin JWT, branches on action, mints invite link, enqueues emails.
-- `supabase/functions/_shared/transactional-email-templates/signup-request-received.tsx`
-- `supabase/functions/_shared/transactional-email-templates/signup-info-requested.tsx`
-- `supabase/functions/_shared/transactional-email-templates/signup-approved.tsx`
-- `supabase/functions/_shared/transactional-email-templates/signup-rejected.tsx`
-- `src/pages/AdminSignupRequests.tsx` — list + approve/reject/request-info modals.
-- `src/components/auth/RequestAccessForm.tsx` — public form, phone with country code from `src/lib/countries.ts`.
+`PresetForms.tsx` "Plan Preset" tab and the existing Consent Template editor are replaced by a single `<FormBuilder kind="plan|consent|request|note"/>`:
 
-Edit:
-- `src/pages/Auth.tsx` — swap signup tab to RequestAccessForm when flag on.
-- `supabase/functions/_shared/transactional-email-templates/registry.ts` — register 4 new templates.
-- `src/App.tsx` — register `/admin/signup-requests` route.
-- Admin nav (`src/components/...` sidebar) — add link + pending badge from `useNavCounts`.
-- `src/hooks/useNavCounts.tsx` — add `pendingSignupRequests` count.
-- `src/pages/NotificationSettings.tsx` (or admin settings page) — add the flag toggle.
+```text
+┌─ Preset: "Ortho — Adult Full Workup" (kind=plan) ──────────────────┐
+│ [+ Add section ▼]  Templates: Feasibility · IPR · Ceph · Model …   │
+│                                                                    │
+│ ▾ Section 1 ✎ "Pre-Treatment Feasibility"            [⇅] [⋯]       │
+│    • [Combined IPR+Movement parser] "IPR + Movement"    [edit][×]  │
+│    • [WYSIWYG]                       "Doctor notes"     [edit][×]  │
+│    [+ Add element ▼ Form / Media / Clinical]                       │
+│                                                                    │
+│ ▾ Section 2 ✎ "Cephalometric Analysis"               [⇅] [⋯]       │
+│    • [Cephalometric]  "Tracing"                          [edit][×] │
+│    • [Image gallery]  "Lateral / PA / Pano"              [edit][×] │
+│    [+ Add element ▼]                                                │
+│                                                                    │
+│ [Live Preview]   [Save]                                            │
+└────────────────────────────────────────────────────────────────────┘
+```
 
-## 7. Reset-password / first-login link
+- Section title is an inline editable text — renaming "Feasibility" → anything is one click.
+- "Quick add section" chips (Feasibility / IPR / Ceph / Model / Photos / Notes…) just seed a section *with a default title you can immediately rename* and the matching default element inside. They are templates, not fixed names.
+- Element add menu is grouped: **Form**, **Media**, **Tables**, **Clinical** (Clinical visible for `plan` & `note` kinds; **Signature** visible for `consent`).
 
-The approved email's CTA points to the existing `/reset-password` page (which already handles `type=recovery`/`invite`) so the applicant lands there, sets a password, and is signed in. No new auth route needed.
+## Roles / permissions
 
-## Technical notes
+- Builder is admin/coordinator-gated via the existing `presets` permission (no new permission keys).
+- Consent flavour additionally requires `consents` permission to publish.
+- No change to runtime read access — plan and consent renderers already use `can_access_patient`.
 
-- Phone is split into `phone_country_code` + `phone_number` so dial codes stay searchable and display consistently. UI uses a country-code combobox seeded from `src/lib/countries.ts`.
-- `signup-request-submit` includes a soft per-IP/email rate limit using `edge_rate_limit_hits` (already exists) to prevent abuse.
-- Approve flow is idempotent: if a user with that email already exists, the function returns a clear error and the request is moved to `rejected` with `admin_notes='duplicate'`.
-- All status changes write to `audit_logs` so super-admins can trace decisions.
+## Implementation phases
+
+1. **Foundation (no UI change yet)**: ship `normalizeFields()` + `<SectionRenderer/>` + types. Switch `PlanEditor` and `ConsentForms` to render via the new renderer (legacy data flows unchanged). Ship `plan_sections.element_id` migration.
+2. **Builder UI**: new `<FormBuilder/>` component; replace the Plan Preset tab and the Consent Template editor with it. Keep "kind" toggle.
+3. **Conditional logic & validation**: `visible_when`, `required`, min/max for checkboxes/numbers.
+4. **Polish**: drag-reorder of sections & elements, duplicate, copy section across presets, print/PDF parity for ReportView/case-pdf.
+
+Each phase is independently shippable and reversible because the data shape is additive and the renderer is backward compatible.
+
+## Out of scope (call out for sign-off)
+
+- Multi-step / page-by-page forms (current scope is single scrollable form with sections).
+- Cross-preset formulas / calculated fields beyond simple `visible_when`.
+- A separate visual theme per preset (uses current app theming).
+
+If you approve, I'll start with Phase 1 (compat layer + renderer + migration) so nothing breaks, then ship the builder UI in Phase 2.

@@ -3462,6 +3462,7 @@ export type Database = {
           caption: string | null
           created_at: string
           data_json: Json | null
+          element_id: string | null
           file_url: string | null
           id: string
           plan_id: string
@@ -3473,6 +3474,7 @@ export type Database = {
           caption?: string | null
           created_at?: string
           data_json?: Json | null
+          element_id?: string | null
           file_url?: string | null
           id?: string
           plan_id: string
@@ -3484,6 +3486,7 @@ export type Database = {
           caption?: string | null
           created_at?: string
           data_json?: Json | null
+          element_id?: string | null
           file_url?: string | null
           id?: string
           plan_id?: string
