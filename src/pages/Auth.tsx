@@ -15,6 +15,7 @@ import { toast } from 'sonner';
 import SnaponLogo from '@/components/SnaponLogo';
 import { HelpCircle, LogIn, KeyRound, UserPlus, Mail } from 'lucide-react';
 import { COUNTRIES, tzForCountry } from '@/lib/countries';
+import RequestAccessForm from '@/components/auth/RequestAccessForm';
 
 export default function Auth() {
   const [email, setEmail] = useState('');
@@ -46,6 +47,7 @@ export default function Auth() {
   const [totpCode, setTotpCode] = useState('');
   const [helpOpen, setHelpOpen] = useState(false);
   const [signupsEnabled, setSignupsEnabled] = useState<boolean>(true);
+  const [externalRequestsEnabled, setExternalRequestsEnabled] = useState<boolean>(true);
   const { signIn, signUp } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -59,15 +61,17 @@ export default function Auth() {
     let cancelled = false;
     supabase
       .from('app_feature_flags')
-      .select('enabled')
-      .eq('name', 'signups_enabled')
-      .maybeSingle()
+      .select('name, enabled')
+      .in('name', ['signups_enabled', 'external_signup_requests_enabled'])
       .then(({ data }) => {
-        if (cancelled) return;
-        if (data && data.enabled === false) {
-          setSignupsEnabled(false);
-          setTab('signin');
-        }
+        if (cancelled || !data) return;
+        const signups = data.find((d: any) => d.name === 'signups_enabled');
+        const ext = data.find((d: any) => d.name === 'external_signup_requests_enabled');
+        const signupsOn = signups ? signups.enabled !== false : true;
+        const extOn = ext ? ext.enabled !== false : true;
+        setSignupsEnabled(signupsOn || extOn);
+        setExternalRequestsEnabled(extOn);
+        if (!signupsOn && !extOn) setTab('signin');
       });
     return () => { cancelled = true; };
   }, []);
@@ -199,7 +203,7 @@ export default function Auth() {
             <Tabs value={tab} onValueChange={v => setTab(v as 'signin' | 'signup')}>
               <TabsList className={`grid w-full ${signupsEnabled ? 'grid-cols-2' : 'grid-cols-1'} mb-4`}>
                 <TabsTrigger value="signin">Sign In</TabsTrigger>
-                {signupsEnabled && <TabsTrigger value="signup">Sign Up</TabsTrigger>}
+                {signupsEnabled && <TabsTrigger value="signup">{externalRequestsEnabled ? 'Request Access' : 'Sign Up'}</TabsTrigger>}
               </TabsList>
             </Tabs>
 
@@ -249,6 +253,8 @@ export default function Auth() {
                   Sign in with Google
                 </Button>
               </div>
+            ) : externalRequestsEnabled ? (
+              <RequestAccessForm />
             ) : (
               <form onSubmit={handleSignUp} className="space-y-4">
                 <div className="space-y-2">
