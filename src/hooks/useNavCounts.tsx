@@ -32,6 +32,8 @@ export interface NavCounts {
   awaitingReceptionCount: number;
   /** Inventory items where current_stock <= min_stock (and not deleted). */
   lowStockCount: number;
+  /** Pending external signup requests — admin badge. */
+  pendingSignupRequests: number;
 }
 
 export function useNavCounts(): NavCounts {
@@ -161,6 +163,21 @@ export function useNavCounts(): NavCounts {
     },
   });
 
+  // Pending signup requests — admins only. Drives the badge on
+  // /admin/signup-requests even when admin-notifications are muted.
+  const { data: pendingSignupRequests = 0 } = useQuery({
+    queryKey: ['nav-counts', 'pending-signup-requests'],
+    enabled: !!user && isAdmin,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { count } = await supabase
+        .from('signup_requests')
+        .select('id', { count: 'exact', head: true })
+        .in('status', ['pending', 'info_requested']);
+      return count || 0;
+    },
+  });
+
   // Appointments inbox count: pending_confirmation appointments + open
   // change-requests + open booking-requests. Drives the sidebar badge so
   // staff see at a glance that the appointments module needs attention.
@@ -241,6 +258,9 @@ export function useNavCounts(): NavCounts {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'inventory_transactions' }, () => {
         qc.invalidateQueries({ queryKey: ['nav-counts', 'low-stock'] });
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'signup_requests' }, () => {
+        qc.invalidateQueries({ queryKey: ['nav-counts', 'pending-signup-requests'] });
+      })
       .subscribe();
     return () => { supabase.removeChannel(channel); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -265,5 +285,6 @@ export function useNavCounts(): NavCounts {
     billingOpenCount,
     awaitingReceptionCount,
     lowStockCount,
+    pendingSignupRequests,
   };
 }
