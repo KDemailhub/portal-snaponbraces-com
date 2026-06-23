@@ -344,6 +344,19 @@ export default function ConsentForms() {
               </div>
               <Textarea id="consent-body-textarea" className="text-xs font-mono" rows={12} value={bodyHtml} onChange={e => setBodyHtml(e.target.value)} />
             </div>
+            <div className="space-y-1 pt-2 border-t border-border/40">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-semibold">Structured form (optional)</Label>
+                <span className="text-[10px] text-muted-foreground">
+                  Build fillable sections (signature, checkboxes, fields) alongside the printable body.
+                </span>
+              </div>
+              <FormBuilder
+                kind="consent"
+                value={fields}
+                onChange={(next) => setFields(next)}
+              />
+            </div>
             {bodyHtml && (
               <div>
                 <Label className="text-xs">Preview</Label>
