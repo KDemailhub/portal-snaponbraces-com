@@ -52,6 +52,7 @@ import HtmlDocFrame from '@/components/HtmlDocFrame';
 import PdfEmbed from '@/components/PdfEmbed';
 import TableSectionEditor, { emptyTableData } from '@/components/TableSectionEditor';
 import { undoToast } from '@/lib/undo-toast';
+import { normalizeFields, flattenForLegacy } from '@/lib/form-builder';
 
 interface SectionItem {
   id?: string;
