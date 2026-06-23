@@ -40,6 +40,10 @@ import { template as lotStatusUpdate } from './lot-status-update.tsx'
 import { template as vendorOrderUpdate } from './vendor-order-update.tsx'
 import { template as treatmentPlanStatus } from './treatment-plan-status.tsx'
 import { template as roleGranted } from './role-granted.tsx'
+import { template as signupRequestReceived } from './signup-request-received.tsx'
+import { template as signupInfoRequested } from './signup-info-requested.tsx'
+import { template as signupApproved } from './signup-approved.tsx'
+import { template as signupRejected } from './signup-rejected.tsx'
 
 export const TEMPLATES: Record<string, TemplateEntry> = {
   'case-submitted': caseSubmitted,
@@ -73,4 +77,8 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   'vendor-order-update': vendorOrderUpdate,
   'treatment-plan-status': treatmentPlanStatus,
   'role-granted': roleGranted,
+  'signup-request-received': signupRequestReceived,
+  'signup-info-requested': signupInfoRequested,
+  'signup-approved': signupApproved,
+  'signup-rejected': signupRejected,
 }

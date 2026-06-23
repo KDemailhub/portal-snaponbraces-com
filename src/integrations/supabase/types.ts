@@ -4702,6 +4702,84 @@ export type Database = {
           },
         ]
       }
+      signup_requests: {
+        Row: {
+          address: string
+          admin_notes: string | null
+          assigned_company_id: string | null
+          assigned_role: string | null
+          city: string
+          created_at: string
+          created_user_id: string | null
+          email: string
+          full_name: string
+          id: string
+          info_request_count: number
+          info_request_message: string | null
+          ip_hash: string | null
+          notes: string | null
+          organization: string | null
+          phone_country_code: string
+          phone_number: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: Database["public"]["Enums"]["signup_request_status"]
+          title: string
+          updated_at: string
+          user_agent: string | null
+        }
+        Insert: {
+          address: string
+          admin_notes?: string | null
+          assigned_company_id?: string | null
+          assigned_role?: string | null
+          city: string
+          created_at?: string
+          created_user_id?: string | null
+          email: string
+          full_name: string
+          id?: string
+          info_request_count?: number
+          info_request_message?: string | null
+          ip_hash?: string | null
+          notes?: string | null
+          organization?: string | null
+          phone_country_code: string
+          phone_number: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["signup_request_status"]
+          title: string
+          updated_at?: string
+          user_agent?: string | null
+        }
+        Update: {
+          address?: string
+          admin_notes?: string | null
+          assigned_company_id?: string | null
+          assigned_role?: string | null
+          city?: string
+          created_at?: string
+          created_user_id?: string | null
+          email?: string
+          full_name?: string
+          id?: string
+          info_request_count?: number
+          info_request_message?: string | null
+          ip_hash?: string | null
+          notes?: string | null
+          organization?: string | null
+          phone_country_code?: string
+          phone_number?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["signup_request_status"]
+          title?: string
+          updated_at?: string
+          user_agent?: string | null
+        }
+        Relationships: []
+      }
       suppressed_emails: {
         Row: {
           created_at: string
@@ -5863,7 +5941,12 @@ export type Database = {
       verify_signed_consent: { Args: { _id: string }; Returns: Json }
     }
     Enums: {
-      [_ in never]: never
+      signup_request_status:
+        | "pending"
+        | "info_requested"
+        | "approved"
+        | "rejected"
+        | "cancelled"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -5990,6 +6073,14 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      signup_request_status: [
+        "pending",
+        "info_requested",
+        "approved",
+        "rejected",
+        "cancelled",
+      ],
+    },
   },
 } as const

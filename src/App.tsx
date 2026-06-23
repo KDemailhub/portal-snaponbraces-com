@@ -52,6 +52,7 @@ const AuditLogs = lazy(() => import("./pages/AuditLogs"));
 const CaseSubmission = lazy(() => import("./pages/CaseSubmission"));
 const SubmittedCases = lazy(() => import("./pages/SubmittedCases"));
 const AdminArchives = lazy(() => import("./pages/AdminArchives"));
+const AdminSignupRequests = lazy(() => import("./pages/AdminSignupRequests"));
 const AdminShareAudit = lazy(() => import("./pages/AdminShareAudit"));
 const AdminExports = lazy(() => import("./pages/AdminExports"));
 const Profile = lazy(() => import("./pages/Profile"));
@@ -274,6 +275,7 @@ const App = () => (
                       } />
                       <Route path="archives" element={<ProtectedRoute requireAdmin><AdminArchives /></ProtectedRoute>} />
                       <Route path="admin/exports" element={<ProtectedRoute requireAdmin><AdminExports /></ProtectedRoute>} />
+                      <Route path="admin/signup-requests" element={<ProtectedRoute requireAdmin><AdminSignupRequests /></ProtectedRoute>} />
                       <Route path="profile" element={<Profile />} />
                       <Route path="billing" element={
                         <ProtectedRoute
