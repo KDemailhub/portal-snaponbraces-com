@@ -217,6 +217,10 @@ export interface PresetFormsProps {
 
 export default function PresetForms(props: PresetFormsProps = {}) {
   const { embed = false, initialTab, initialEditId, onSaved } = props;
+  /** Focused mode — when launched from Catalogue with a forced tab,
+   *  hide the tab switcher and the existing-presets list so admins only see
+   *  the row they actually clicked Edit on. */
+  const focused = embed && !!initialTab;
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [presets, setPresets] = useState<PresetRecord[]>([]);
