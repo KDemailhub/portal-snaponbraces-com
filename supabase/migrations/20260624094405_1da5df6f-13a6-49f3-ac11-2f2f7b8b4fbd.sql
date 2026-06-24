@@ -1,1 +1,1 @@
-ALTER TABLE public.consent_drafts ADD COLUMN IF NOT EXISTS fields_response jsonb;
+-- consent_drafts retired; consolidated onto patient_consents (see later migration)
