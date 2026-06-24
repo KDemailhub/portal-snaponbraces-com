@@ -1006,7 +1006,7 @@ export default function PlanEditor() {
         return next;
       }),
     });
-  }, [isEditing, iprSections, movementSections, imageSections, videoSections, audioSections, feasibilitySections, modelSections, cephSections, toothChartSections, tableSections]);
+  }, [isEditing, iprSections, movementSections, imageSections, videoSections, audioSections, feasibilitySections, modelSections, cephSections, toothChartSections, tableSections, formSections]);
 
   const updateSectionCaption = (type: string, index: number, caption: string) => {
     const updater = (prev: SectionItem[]) => prev.map((s, i) => i === index ? { ...s, caption } : s);
@@ -1021,6 +1021,7 @@ export default function PlanEditor() {
       case 'cephalometric': setCephSections(updater); break;
       case 'tooth_chart': setToothChartSections(updater); break;
       case 'table': setTableSections(updater); break;
+      case 'form': setFormSections(updater); break;
     }
   };
 
