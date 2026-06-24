@@ -16,6 +16,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { resolveConsentContext, applyPlaceholders } from '@/lib/consent-placeholders';
 import { toast } from 'sonner';
+import { format } from 'date-fns';
 
 interface Props {
   open: boolean;
@@ -32,6 +33,10 @@ export default function ConsentGenerateDialog({ open, onOpenChange, patientId, t
   const [mode, setMode] = useState<'preview' | 'edit'>('preview');
   const [resolving, setResolving] = useState(false);
   const [printing, setPrinting] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [printedAt, setPrintedAt] = useState<string | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
   const taRef = useRef<HTMLTextAreaElement>(null);
 
@@ -39,6 +44,7 @@ export default function ConsentGenerateDialog({ open, onOpenChange, patientId, t
     if (!open || !template) return;
     let alive = true;
     setResolving(true);
+    setDraftId(null); setSavedAt(null); setPrintedAt(null);
     (async () => {
       const printedByName = user?.email || '';
       const ctx = await resolveConsentContext({ patientId, treatmentOptionId, printedByName });
@@ -53,33 +59,80 @@ export default function ConsentGenerateDialog({ open, onOpenChange, patientId, t
 
   const safeHtml = useMemo(() => sanitizeHtml(html), [html]);
 
+  const saveDraft = async () => {
+    if (!template || !html) return;
+    setSavingDraft(true);
+    try {
+      const nowIso = new Date().toISOString();
+      if (draftId) {
+        const { error } = await supabase.from('consent_drafts').update({
+          html, placeholders_resolved: values,
+        }).eq('id', draftId);
+        if (error) throw error;
+      } else {
+        const { data, error } = await supabase.from('consent_drafts').insert({
+          patient_id: patientId,
+          template_id: template.id,
+          title: template.name,
+          html,
+          placeholders_resolved: values,
+          printed_by: null,
+          printed_at: null,
+        }).select('id').single();
+        if (error) throw error;
+        setDraftId(data?.id || null);
+      }
+      setSavedAt(format(new Date(nowIso), 'dd/MM/yyyy HH:mm'));
+      toast.success('Draft saved');
+    } catch (e: any) {
+      console.error(e);
+      toast.error(e?.message || 'Could not save draft');
+    } finally {
+      setSavingDraft(false);
+    }
+  };
+
   const print = async () => {
     if (!template || !html) return;
     setPrinting(true);
     try {
+      const nowIso = new Date().toISOString();
       // Persist a draft snapshot.
-      const { data: draft, error } = await supabase.from('consent_drafts').insert({
-        patient_id: patientId,
-        template_id: template.id,
-        title: template.name,
-        html,
-        placeholders_resolved: values,
-        printed_by: user?.id || null,
-        printed_at: new Date().toISOString(),
-      }).select('id').single();
-      if (error) throw error;
+      let draftRowId = draftId;
+      if (draftRowId) {
+        const { error } = await supabase.from('consent_drafts').update({
+          html, placeholders_resolved: values,
+          printed_by: user?.id || null, printed_at: nowIso,
+        }).eq('id', draftRowId);
+        if (error) throw error;
+      } else {
+        const { data: draft, error } = await supabase.from('consent_drafts').insert({
+          patient_id: patientId,
+          template_id: template.id,
+          title: template.name,
+          html,
+          placeholders_resolved: values,
+          printed_by: user?.id || null,
+          printed_at: nowIso,
+        }).select('id').single();
+        if (error) throw error;
+        draftRowId = draft?.id || null;
+        setDraftId(draftRowId);
+      }
+      const printedStr = format(new Date(nowIso), 'dd/MM/yyyy HH:mm');
+      setPrintedAt(printedStr);
 
       // Reconciliation ledger entry.
       const { data: note } = await supabase.from('patient_notes').insert({
         patient_id: patientId,
         source: 'consent_printed',
-        source_ref_id: draft?.id || null,
-        body: `Printed consent: ${template.name}`,
+        source_ref_id: draftRowId,
+        body: `Printed consent: ${template.name} · ${printedStr}`,
         author_id: user?.id || null,
         tags: { template_id: template.id, template_name: template.name },
       } as any).select('id').single();
-      if (note?.id && draft?.id) {
-        await supabase.from('consent_drafts').update({ ledger_note_id: note.id }).eq('id', draft.id);
+      if (note?.id && draftRowId) {
+        await supabase.from('consent_drafts').update({ ledger_note_id: note.id }).eq('id', draftRowId);
       }
 
       // Trigger print.
@@ -98,8 +151,8 @@ export default function ConsentGenerateDialog({ open, onOpenChange, patientId, t
         w.focus();
         w.print();
       }
-      toast.success('Consent draft saved and sent to printer');
-      onPrinted?.(draft.id);
+      toast.success(`Consent saved and sent to printer (${printedStr})`);
+      if (draftRowId) onPrinted?.(draftRowId);
       onOpenChange(false);
     } catch (e: any) {
       console.error(e);
@@ -122,6 +175,8 @@ export default function ConsentGenerateDialog({ open, onOpenChange, patientId, t
             </DialogTitle>
             <p className="text-[11px] text-muted-foreground truncate">
               {values.patient_name || ''} · {values.today_date} {values.today_time}
+              {savedAt && <span className="ml-2 text-emerald-600">· Saved {savedAt}</span>}
+              {printedAt && <span className="ml-2 text-primary">· Printed {printedAt}</span>}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -131,8 +186,12 @@ export default function ConsentGenerateDialog({ open, onOpenChange, patientId, t
                 <TabsTrigger value="edit" className="text-xs gap-1"><Code2 className="w-3 h-3" />Edit HTML</TabsTrigger>
               </TabsList>
             </Tabs>
-            <Button size="sm" variant="outline" className="gap-1" disabled={printing} onClick={() => onOpenChange(false)}>
-              <Save className="w-3.5 h-3.5" />Close
+            <Button size="sm" variant="outline" className="gap-1" disabled={printing || savingDraft || resolving || !html} onClick={saveDraft}>
+              {savingDraft ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+              Save draft
+            </Button>
+            <Button size="sm" variant="ghost" className="gap-1" disabled={printing} onClick={() => onOpenChange(false)}>
+              Close
             </Button>
             <Button size="sm" className="gap-1" disabled={!html || printing || resolving} onClick={print}>
               {printing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Printer className="w-3.5 h-3.5" />}
