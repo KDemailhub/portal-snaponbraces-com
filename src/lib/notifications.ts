@@ -6,6 +6,9 @@ interface NotificationParams {
   placeholders: Record<string, string>;
   link?: string;
   patientId?: string;
+  /** Optional override — when caller knows the actor (the user who triggered
+   *  the event), pass them here so the template's "Notify actor" toggle works. */
+  actorUserId?: string;
 }
 
 // Map notification event types to transactional email template names
@@ -108,7 +111,7 @@ const EMAIL_TEMPLATE_MAP: Record<string, string> = {
  * demographic email (patients.contact_email) is also emailed directly so that they are
  * notified before they sign up.
  */
-export async function sendNotification({ userId, eventType, placeholders, link, patientId }: NotificationParams) {
+export async function sendNotification({ userId, eventType, placeholders, link, patientId, actorUserId }: NotificationParams) {
   try {
     const resolvedPlaceholders = { ...placeholders };
     const { data: templates } = await supabase
@@ -120,12 +123,24 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
     let titleTemplate = eventType;
     let bodyTemplate = 'An event has occurred.';
     let isEmailEnabled = false;
+    let isInappEnabled = true;
+    // Routing defaults: related parties on, admins off, actor off, no extra roles.
+    let notifyRelatedParties = true;
+    let notifyAdmins = false;
+    let notifyActor = false;
+    let recipientRoles: string[] = [];
 
     if (templates && templates.length > 0) {
       const template = templates[0];
       titleTemplate = template.title_template;
       bodyTemplate = template.body_template;
       isEmailEnabled = template.is_email_enabled ?? false;
+      isInappEnabled = (template as any).is_inapp_enabled ?? true;
+      notifyRelatedParties = (template as any).notify_related_parties ?? true;
+      notifyAdmins = (template as any).notify_admins ?? false;
+      notifyActor = (template as any).notify_actor ?? false;
+      const rr = (template as any).recipient_roles;
+      if (Array.isArray(rr)) recipientRoles = rr.map((r: any) => String(r)).filter(Boolean);
     }
 
     const applyPlaceholders = (text: string) => {
@@ -151,9 +166,13 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
     let patientName: string | null = null;
     let patientHasAuthUser = false;
 
+    // Explicit per-call userId: caller knows exactly who should be notified.
+    // This is preserved regardless of routing (specific overrides general).
     if (userId) recipientIds.push(userId);
 
-    if (patientId) {
+    // Related parties (patient + linked auth + assigned coordinators) only when
+    // the template opts in. Demographic email fallback follows the same toggle.
+    if (patientId && notifyRelatedParties) {
       const { data: patient } = await supabase
         .from('patients')
         .select('user_id, primary_user_id, secondary_user_id, contact_email, patient_name')
@@ -185,7 +204,27 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
       }
     }
 
-    const uniqueRecipients = [...new Set(recipientIds)];
+    // Fan out to admins / role-scoped recipients only when the template opts in.
+    const wantedRoles = new Set<string>();
+    if (notifyAdmins) wantedRoles.add('admin');
+    recipientRoles.forEach((r) => wantedRoles.add(r));
+    if (wantedRoles.size > 0) {
+      const { data: rolesRows } = await supabase
+        .from('user_roles')
+        .select('user_id, role')
+        .in('role', Array.from(wantedRoles) as any);
+      (rolesRows || []).forEach((r: any) => {
+        if (r?.user_id && !recipientIds.includes(r.user_id)) recipientIds.push(r.user_id);
+      });
+    }
+
+    // Suppress the triggering actor unless the template asked to include them.
+    let finalRecipients = [...new Set(recipientIds)];
+    if (actorUserId && !notifyActor) {
+      finalRecipients = finalRecipients.filter((id) => id !== actorUserId);
+    }
+
+    const uniqueRecipients = finalRecipients;
     let title = applyPlaceholders(titleTemplate);
     let body = applyPlaceholders(bodyTemplate);
 
@@ -213,13 +252,15 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
 
     // 1. In-app + email per resolved recipient
     for (const recipientId of uniqueRecipients) {
-      await supabase.from('notifications').insert({
-        user_id: recipientId,
-        title,
-        body,
-        is_read: false,
-        link: link || '',
-      });
+      if (isInappEnabled) {
+        await supabase.from('notifications').insert({
+          user_id: recipientId,
+          title,
+          body,
+          is_read: false,
+          link: link || '',
+        });
+      }
 
       if (isEmailEnabled) {
         try {
@@ -255,7 +296,7 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
     }
 
     // 2. Demographic-email fallback — patient has no linked auth user yet but we have an email
-    if (isEmailEnabled && patientId && !patientHasAuthUser && patientEmail) {
+    if (isEmailEnabled && notifyRelatedParties && patientId && !patientHasAuthUser && patientEmail) {
       try {
         const templateName = EMAIL_TEMPLATE_MAP[eventType] || 'event-update';
         await supabase.functions.invoke('send-transactional-email', {
