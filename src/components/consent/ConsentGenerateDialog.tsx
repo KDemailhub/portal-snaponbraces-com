@@ -17,12 +17,15 @@ import { useAuth } from '@/hooks/useAuth';
 import { resolveConsentContext, applyPlaceholders } from '@/lib/consent-placeholders';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
+import BuilderForm from '@/components/form/BuilderForm';
+import { renderFormToHtml, RENDER_FORM_CSS } from '@/lib/render-form-html';
+import { normalizeFields } from '@/lib/form-builder';
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   patientId: string;
-  template: { id: string; name: string; body_html: string } | null;
+  template: { id: string; name: string; body_html: string; fields?: unknown } | null;
   treatmentOptionId?: string | null;
   onPrinted?: (draftId: string) => void;
 }
@@ -38,6 +41,7 @@ export default function ConsentGenerateDialog({ open, onOpenChange, patientId, t
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [printedAt, setPrintedAt] = useState<string | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
+  const [fieldsResponse, setFieldsResponse] = useState<Record<string, unknown>>({});
   const taRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -45,6 +49,7 @@ export default function ConsentGenerateDialog({ open, onOpenChange, patientId, t
     let alive = true;
     setResolving(true);
     setDraftId(null); setSavedAt(null); setPrintedAt(null);
+    setFieldsResponse({});
     (async () => {
       const printedByName = user?.email || '';
       const ctx = await resolveConsentContext({ patientId, treatmentOptionId, printedByName });
@@ -58,6 +63,7 @@ export default function ConsentGenerateDialog({ open, onOpenChange, patientId, t
   }, [open, template, patientId, treatmentOptionId, user?.email]);
 
   const safeHtml = useMemo(() => sanitizeHtml(html), [html]);
+  const templateSections = useMemo(() => normalizeFields(template?.fields ?? []), [template?.fields]);
 
   const saveDraft = async () => {
     if (!template || !html) return;
@@ -66,7 +72,7 @@ export default function ConsentGenerateDialog({ open, onOpenChange, patientId, t
       const nowIso = new Date().toISOString();
       if (draftId) {
         const { error } = await supabase.from('consent_drafts').update({
-          html, placeholders_resolved: values,
+          html, placeholders_resolved: values, fields_response: fieldsResponse,
         }).eq('id', draftId);
         if (error) throw error;
       } else {
@@ -76,6 +82,7 @@ export default function ConsentGenerateDialog({ open, onOpenChange, patientId, t
           title: template.name,
           html,
           placeholders_resolved: values,
+          fields_response: fieldsResponse,
           printed_by: null,
           printed_at: null,
         }).select('id').single();
@@ -101,7 +108,7 @@ export default function ConsentGenerateDialog({ open, onOpenChange, patientId, t
       let draftRowId = draftId;
       if (draftRowId) {
         const { error } = await supabase.from('consent_drafts').update({
-          html, placeholders_resolved: values,
+          html, placeholders_resolved: values, fields_response: fieldsResponse,
           printed_by: user?.id || null, printed_at: nowIso,
         }).eq('id', draftRowId);
         if (error) throw error;
@@ -112,6 +119,7 @@ export default function ConsentGenerateDialog({ open, onOpenChange, patientId, t
           title: template.name,
           html,
           placeholders_resolved: values,
+          fields_response: fieldsResponse,
           printed_by: user?.id || null,
           printed_at: nowIso,
         }).select('id').single();
@@ -138,14 +146,17 @@ export default function ConsentGenerateDialog({ open, onOpenChange, patientId, t
       // Trigger print.
       const w = window.open('', '_blank');
       if (w) {
+        const formHtml = renderFormToHtml(templateSections, fieldsResponse);
         w.document.write(`<html><head><title>${template.name}</title><style>
           @page{size:A4;margin:18mm}
           body{font-family:Arial,sans-serif;color:#111;line-height:1.55;max-width:820px;margin:0 auto;padding:8px}
           h1,h2,h3{margin:.5em 0}
           .brand{font-size:11px;color:#666;border-bottom:1px solid #ddd;padding-bottom:6px;margin-bottom:14px;display:flex;justify-content:space-between}
+          ${RENDER_FORM_CSS}
         </style></head><body>
           <div class="brand"><span>${values.clinic_name || ''}</span><span>${values.printed_at || ''}</span></div>
           ${safeHtml}
+          ${formHtml}
         </body></html>`);
         w.document.close();
         w.focus();
@@ -207,10 +218,22 @@ export default function ConsentGenerateDialog({ open, onOpenChange, patientId, t
             </div>
           ) : mode === 'preview' ? (
             <div className="h-full overflow-y-auto p-4 sm:p-8">
-              <div
-                className="prose prose-sm sm:prose-base max-w-[820px] mx-auto bg-white text-black shadow-lg rounded p-6 sm:p-10 min-h-full"
-                dangerouslySetInnerHTML={{ __html: safeHtml }}
-              />
+              <div className="max-w-[820px] mx-auto bg-white text-black shadow-lg rounded p-6 sm:p-10 min-h-full space-y-4">
+                <div
+                  className="prose prose-sm sm:prose-base max-w-none"
+                  dangerouslySetInnerHTML={{ __html: safeHtml }}
+                />
+                {templateSections.length > 0 && (
+                  <div className="pt-3 border-t border-border/40">
+                    <BuilderForm
+                      sections={templateSections}
+                      mode="fill"
+                      values={fieldsResponse}
+                      onChange={setFieldsResponse}
+                    />
+                  </div>
+                )}
+              </div>
             </div>
           ) : (
             <Textarea
