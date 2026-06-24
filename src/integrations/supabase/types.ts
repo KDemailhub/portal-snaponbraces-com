@@ -2955,6 +2955,11 @@ export type Database = {
           event_type: string
           id: string
           is_email_enabled: boolean | null
+          is_inapp_enabled: boolean
+          notify_actor: boolean
+          notify_admins: boolean
+          notify_related_parties: boolean
+          recipient_roles: Json
           title_template: string
         }
         Insert: {
@@ -2963,6 +2968,11 @@ export type Database = {
           event_type: string
           id?: string
           is_email_enabled?: boolean | null
+          is_inapp_enabled?: boolean
+          notify_actor?: boolean
+          notify_admins?: boolean
+          notify_related_parties?: boolean
+          recipient_roles?: Json
           title_template: string
         }
         Update: {
@@ -2971,6 +2981,11 @@ export type Database = {
           event_type?: string
           id?: string
           is_email_enabled?: boolean | null
+          is_inapp_enabled?: boolean
+          notify_actor?: boolean
+          notify_admins?: boolean
+          notify_related_parties?: boolean
+          recipient_roles?: Json
           title_template?: string
         }
         Relationships: []

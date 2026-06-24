@@ -1,123 +1,137 @@
-## Goal
+Implement a production-wiring pass across three areas: plan preset rendering, catalogue edit flow, and notification recipient routing.
 
-Today every "section" in a plan preset (Feasibility, IPR, Cephalometry, Model Analysis…) is a single hard-coded element. The section's name is technically the field `label`, but the UI doesn't make that obvious and you can't put multiple input elements *inside* a section. You also want the same builder to drive consent templates.
+## 1. Fix plan presets so every builder element actually loads into plans
 
-The fix is to introduce one shared **Form Builder** with two levels — **Sections** (renamable containers) and **Elements** (the inputs/media/clinical widgets inside) — and make Plan Presets and Consent Templates two flavours of the same builder, fully backward compatible.
+**Problem found:** the current Plan Editor only converts a subset of preset element types into plan sections. Clinical widgets like feasibility/IPR/model analysis load, but form primitives such as yes/no, radio, checkbox, dropdown, single-line, multiline, number, date, WYSIWYG, notes, file/PDF/HTML placeholders, etc. are currently skipped.
 
-## What you get
+**Plan:**
+- Add a generic structured-form section type in the Plan Editor for builder elements that are not one of the existing clinical/media widgets.
+- When a preset is loaded, preserve:
+  - builder section id/title
+  - element id
+  - element label
+  - element type
+  - options
+  - required/mandatory flag
+  - min/max rules
+  - visible_when conditional rule
+  - current value
+- Render and save these element types in the plan:
+  - single line text
+  - multiline text
+  - WYSIWYG rich text
+  - number
+  - date
+  - yes/no
+  - radio
+  - checkbox / multi-checkbox
+  - dropdown
+  - notes
+  - file attachment placeholder
+  - PDF document placeholder
+  - HTML document placeholder
+  - image/gallery/video/audio placeholders where appropriate
+  - key/value table and table
+  - tooth chart
+  - signature only where relevant to consent flows, not normal plan editing unless explicitly used
+- Store `plan_sections.element_id` when sections are created from a preset, so future edits/traceability can link a filled plan field back to the preset element.
+- Keep existing clinical widgets unchanged, but initialize them with their preset metadata instead of losing the element context.
+- Add validation before Save/Publish:
+  - required text/rich text fields cannot be blank
+  - required yes/no/radio/dropdown must have a selected value
+  - required checkbox must satisfy at least one selection, plus min/max if configured
+  - required files/media must have an uploaded/selected asset
+  - required table/key-value table must have at least one filled row
+  - required clinical widgets must have meaningful data where applicable
+- Show clear inline mandatory markers and block publish/save with a concise list of missing required fields.
 
-1. **Every section title is freely renamable.** "Feasibility", "IPR", "Ceph", "Model Analysis" become *suggested* templates you can rename to anything ("Pre-treatment Feasibility — Dr. Iyer", "Combined IPR & Movement", etc.).
-2. **One preset type can hold many sections, each with multiple elements.**
-3. **Element palette** (used inside any section):
-    - Form primitives: single-line text, multi-line text, WYSIWYG (rich text), number, date, dropdown, radio (single-choice), checkbox (single or multi with min/max), yes/no toggle.
-    - Media: image, gallery, video, audio, PDF embed, HTML embed, file attachment.
-    - Tables: free-form table, key-value table.
-    - Clinical specials (kept exactly as today, just relocatable inside sections): Dental/Palmer chart, **IPR chart only**, **Movement chart parser only**, **Combined IPR+Movement parser**, Feasibility widget, Cephalometric, Model Analysis, Notes.
-4. **Conditional logic (light)**: an element can be shown only when another element equals a value (e.g. show "IPR amount per arch" only when "IPR required = Yes").
-5. **Reusable across modules**: Plan Preset, Consent Template, Case Request Form, Clinical Note Template all use the same builder. Pick "Builder kind = consent" and you also get the consent placeholders (`{{patient_name}}`, etc.) and a signature element.
+## 2. Make mandatory/not mandatory fully editable in the preset builder
 
-## Where it lives in the app
+**Problem found:** the builder already has a required switch inside element settings, but it is too hidden and not consistently enforced downstream.
 
-- Builder UI: refactored `PresetForms.tsx` → new `<FormBuilder/>` component reused by Plan Presets, Consent Templates, Request Types, and (optional) Clinical Note templates.
-- Runtime renderers: `PlanEditor.tsx` and `ConsentForms.tsx` get a single `<SectionRenderer/>` that walks the new shape.
+**Plan:**
+- Keep the existing required switch, but make it visible enough per element row so admins can quickly mark each element mandatory/optional.
+- Ensure required state is saved in `presets.fields`, imported/exported in `fields_json`, and respected by Plan Editor and Consent Forms.
+- Add preview indicators so admins can confirm mandatory fields before using a preset.
 
-## Data model (backward compatible, no destructive migration)
+## 3. Fix Catalogue → Plan preset edit so it edits the selected preset directly
 
-Today `presets.fields` is a flat array of `{id,label,type,options,…}`. We keep it, but evolve the shape:
+**Problem found:** Catalogue opens an embedded PresetForms sheet, but the embedded view still behaves like the whole Preset Forms page: it shows tabs/search/all presets and requires another Edit click. That is why selecting one catalogue row does not feel like editing that row.
 
-```text
-presets.fields = [
-  {
-    id, kind:'section',
-    title: "Feasibility",      // freely renamed
-    description?: "...",
-    collapsed?: false,
-    elements: [
-      { id, kind:'element', type:'wysiwyg',   label:'Notes',          required:false, ... },
-      { id, kind:'element', type:'ipr_combined', label:'IPR + Movement', required:true, ... },
-      { id, kind:'element', type:'radio', label:'IPR Needed', options:['Yes','No'],
-        visible_when?: { element_id:'<id>', equals:'Yes' } },
-    ],
-  },
-  ...
-]
-```
+**Plan:**
+- Add a focused embedded edit mode for Catalogue.
+- When Catalogue passes `kind=plan_preset` and `editId=<preset id>`:
+  - load only that row into the form
+  - hide the tab bar
+  - hide the existing preset list/search
+  - show only the selected preset editor
+  - save closes the sheet and refreshes Catalogue
+- For Add new from Catalogue:
+  - open the same focused editor with the matching preset type preselected
+  - no duplicate tab/list UI
+- Apply this to request types/work orders/procedures/fees/taxes/discounts/tags too where they use PresetForms, so Catalogue behaves consistently.
+- Keep full PresetForms page unchanged for users who want broad preset browsing.
 
-Plus on the preset row:
-- `applies_to.builder_kind` = `'plan' | 'consent' | 'request' | 'note'` — drives which element types are offered and how the output is rendered/stored.
-- `applies_to.signature_required` (consent only).
+## 4. Strengthen Catalogue import/export wiring for form-builder data
 
-**Compatibility shim**: a `normalizeFields()` helper auto-wraps any *legacy* flat `[{type:'feasibility',…}, {type:'ipr_data',…}]` array into a single implicit section per element on read, so every existing plan preset, request type, and consent template keeps working without a data migration. Saving from the new UI writes the new shape; reading tolerates both forever.
+**Current state:** `fields_json` already exists for plan presets, work orders, request types, and consents.
 
-`plan_sections` and consent storage keep their current columns — `section_type` stays the element type, `data_json` keeps the same payload. We just add `element_id` (nullable) to map back to the builder element when present, so multi-element sections can hydrate cleanly.
+**Plan:**
+- Validate `fields_json` on import instead of silently ignoring malformed JSON.
+- Normalize legacy flat fields and new sectioned fields consistently on import.
+- Keep round-trip export/import stable for:
+  - section titles
+  - element ids
+  - element types
+  - options
+  - required flags
+  - conditional visibility
+  - min/max
+- Show imported section/element counts in Catalogue rows so admins can visually confirm they imported the full preset, not just the preset name.
 
-### Migration (small, additive only)
+## 5. Add configurable notification recipients instead of always involving admin
 
-- Add `element_id uuid null` to `plan_sections`. No backfill required.
-- Add `kind text` to `consent_drafts.data_json` keys via app-level handling (no schema change needed; payload is jsonb).
-- No new tables. `preset_sections` (the per-tenant scope catalog) is left alone — it complements, not replaces, this work.
+**Problem found:** some call sites directly broadcast to admin/coordinator/customer-agent or critical-event recipients. Notification templates currently only control text and email on/off, not who receives the notification.
 
-## Wiring & compatibility (the "no gaps" part)
+**Plan:**
+- Extend notification template settings with recipient routing controls:
+  - Related parties
+  - Triggering user/actor
+  - Admins
+  - Coordinators
+  - Customer agents
+  - Custom roles
+  - Email enabled/disabled
+  - In-app notification enabled/disabled
+- Default production-safe rules:
+  - patient/project updates: related parties only unless explicitly configured
+  - appointment requests: selected provider + configured staff roles, not all admins by default
+  - critical/security events: admins on by default
+  - billing/payment events: accounts + related parties as configured
+  - production/dispatch events: production/dispatch/related parties as configured
+- Update the central notification helper so all modules resolve recipients through the template’s routing policy.
+- Replace hardcoded admin broadcasts where appropriate with the central routing helper.
+- Preserve explicit user-targeted notifications where the caller clearly passes a specific recipient.
+- Deduplicate recipients before inserting in-app notifications or sending emails.
+- Keep patient demographic email fallback only for events configured to notify related patient parties.
 
-| Area | What changes | Risk |
-|---|---|---|
-| `PlanEditor.tsx` hydration from preset | Reads sections → elements; if legacy flat preset, normalizer wraps each item into its own section | None — same payloads under the hood |
-| Case → Plan conversion (`case-conversion.ts`) | Uses `plan_preset_id` lookup; passes through normalized sections | None |
-| Billing links (`linked_service_preset_id`, fees) | Element-level field, preserved on every element | None |
-| `consent-placeholders.ts` + `ConsentForms.tsx` | Renderer now walks sections; signature element saved into existing `signed_consents` schema | Low — wrap existing template into one section on first edit |
-| Clinical specials (IPR, Movement, Combined parser, Feasibility, Ceph, Model) | Identical components, just mounted by the new `<SectionRenderer/>` | None |
-| `usePresetsLive` / cache | Unchanged — still keyed on `presets` table | None |
-| RLS / Permissions | No new tables; existing `presets` and `consent_templates` policies cover it. Builder is gated by the existing `presets:write` permission, consent flavour additionally by `consents:write` | None |
-| Realtime | Same `presets` channel, no extra subs | None |
-| Bulk import (`AdminCatalogIO`) | XLSX columns unchanged; a new optional `fields_json` column accepts the new shape | None |
-| Search / printing (`case-pdf.ts`, `ReportView.tsx`) | Walks sections then elements; legacy path unchanged | Low |
-| Versioning (`preset_versions`) | Snapshots full `presets` row → automatically captures the new fields shape | None |
+## 6. Permission and production-readiness checks
 
-## UI / UX
+**Plan:**
+- Ensure only admins or users with the appropriate settings permission can edit preset/catalogue/notification routing.
+- Confirm existing RLS still allows normal users to receive their notifications and does not expose other users’ notifications.
+- Ensure no new unauthenticated write paths are introduced.
+- Run targeted validation:
+  - create a test plan preset with yes/no, radio, checkbox, WYSIWYG, single-line, number, required fields
+  - load it into an existing plan and a new plan
+  - verify all fields appear, can be filled, saved, reopened, and published
+  - verify required fields block save/publish when empty
+  - edit the same preset from Catalogue and confirm it opens directly in edit mode
+  - export/import Catalogue workbook and confirm `fields_json` round-trips
+  - test notification routing with admin on/off and related parties on/off
 
-`PresetForms.tsx` "Plan Preset" tab and the existing Consent Template editor are replaced by a single `<FormBuilder kind="plan|consent|request|note"/>`:
+## Technical notes
 
-```text
-┌─ Preset: "Ortho — Adult Full Workup" (kind=plan) ──────────────────┐
-│ [+ Add section ▼]  Templates: Feasibility · IPR · Ceph · Model …   │
-│                                                                    │
-│ ▾ Section 1 ✎ "Pre-Treatment Feasibility"            [⇅] [⋯]       │
-│    • [Combined IPR+Movement parser] "IPR + Movement"    [edit][×]  │
-│    • [WYSIWYG]                       "Doctor notes"     [edit][×]  │
-│    [+ Add element ▼ Form / Media / Clinical]                       │
-│                                                                    │
-│ ▾ Section 2 ✎ "Cephalometric Analysis"               [⇅] [⋯]       │
-│    • [Cephalometric]  "Tracing"                          [edit][×] │
-│    • [Image gallery]  "Lateral / PA / Pano"              [edit][×] │
-│    [+ Add element ▼]                                                │
-│                                                                    │
-│ [Live Preview]   [Save]                                            │
-└────────────────────────────────────────────────────────────────────┘
-```
-
-- Section title is an inline editable text — renaming "Feasibility" → anything is one click.
-- "Quick add section" chips (Feasibility / IPR / Ceph / Model / Photos / Notes…) just seed a section *with a default title you can immediately rename* and the matching default element inside. They are templates, not fixed names.
-- Element add menu is grouped: **Form**, **Media**, **Tables**, **Clinical** (Clinical visible for `plan` & `note` kinds; **Signature** visible for `consent`).
-
-## Roles / permissions
-
-- Builder is admin/coordinator-gated via the existing `presets` permission (no new permission keys).
-- Consent flavour additionally requires `consents` permission to publish.
-- No change to runtime read access — plan and consent renderers already use `can_access_patient`.
-
-## Implementation phases
-
-1. **Foundation (no UI change yet)**: ship `normalizeFields()` + `<SectionRenderer/>` + types. Switch `PlanEditor` and `ConsentForms` to render via the new renderer (legacy data flows unchanged). Ship `plan_sections.element_id` migration.
-2. **Builder UI**: new `<FormBuilder/>` component; replace the Plan Preset tab and the Consent Template editor with it. Keep "kind" toggle.
-3. **Conditional logic & validation**: `visible_when`, `required`, min/max for checkboxes/numbers.
-4. **Polish**: drag-reorder of sections & elements, duplicate, copy section across presets, print/PDF parity for ReportView/case-pdf.
-
-Each phase is independently shippable and reversible because the data shape is additive and the renderer is backward compatible.
-
-## Out of scope (call out for sign-off)
-
-- Multi-step / page-by-page forms (current scope is single scrollable form with sections).
-- Cross-preset formulas / calculated fields beyond simple `visible_when`.
-- A separate visual theme per preset (uses current app theming).
-
-If you approve, I'll start with Phase 1 (compat layer + renderer + migration) so nothing breaks, then ship the builder UI in Phase 2.
+- No new backend table is required for the form builder fix; `plan_sections.data_json` plus existing `element_id` can store filled values and builder metadata.
+- Notification routing can be added to `notification_templates` as JSON/boolean columns to avoid a larger table migration unless the implementation reveals a separate policy table is cleaner.
+- The implementation will avoid changing unrelated modules, but will update the shared notification path so hardcoded admin spam does not continue through existing call sites.
