@@ -399,7 +399,8 @@ export default function PlanEditor() {
     if (sections) {
       const ipr: SectionItem[] = [], mov: SectionItem[] = [], img: SectionItem[] = [],
         vid: SectionItem[] = [], aud: SectionItem[] = [], feas: SectionItem[] = [],
-        model: SectionItem[] = [], ceph: SectionItem[] = [], tooth: SectionItem[] = [], tbl: SectionItem[] = [];
+        model: SectionItem[] = [], ceph: SectionItem[] = [], tooth: SectionItem[] = [], tbl: SectionItem[] = [],
+        frm: SectionItem[] = [];
 
       sections.forEach(s => {
         // Resolve media URL from storage_path if file_url is missing/blob
@@ -416,6 +417,7 @@ export default function PlanEditor() {
           case 'cephalometric': ceph.push(item); break;
           case 'tooth_chart': tooth.push(item); break;
           case 'table': tbl.push(item); break;
+          case 'form': frm.push(item); break;
         }
       });
 
@@ -447,6 +449,7 @@ export default function PlanEditor() {
       setVideoSections(vid); setAudioSections(aud); setFeasibilitySections(feas);
       setModelSections(model); setCephSections(ceph); setToothChartSections(tooth);
       setTableSections(tbl);
+      setFormSections(frm);
 
       setOpenSections(prev => ({
         ...prev,
@@ -460,6 +463,7 @@ export default function PlanEditor() {
         ceph: ceph.length > 0,
         tooth_chart: tooth.length > 0,
         tables: tbl.length > 0,
+        form: frm.length > 0,
       }));
     }
   };
@@ -496,6 +500,7 @@ export default function PlanEditor() {
         ...cephSections.map((s, i) => ({ ...s, sort_order: 400 + i })),
         ...toothChartSections.map((s, i) => ({ ...s, sort_order: 450 + i })),
         ...tableSections.map((s, i) => ({ ...s, sort_order: 500 + i })),
+        ...formSections.map((s, i) => ({ ...s, sort_order: 600 + i })),
       ];
 
       if (!currentPlanId) throw new Error('Failed to save plan.');
@@ -980,6 +985,7 @@ export default function PlanEditor() {
       cephalometric: [cephSections, setCephSections as any],
       tooth_chart: [toothChartSections, setToothChartSections as any],
       table: [tableSections, setTableSections as any],
+      form: [formSections, setFormSections as any],
     };
     const entry = setterMap[type];
     if (!entry) return;
