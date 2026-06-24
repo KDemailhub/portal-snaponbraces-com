@@ -6,6 +6,7 @@
  */
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import PresetForms from '@/pages/PresetForms';
+import ConsentForms from '@/pages/ConsentForms';
 import type { CatalogKind } from '@/lib/catalog-xlsx';
 import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
@@ -56,7 +57,7 @@ export default function CatalogueEditSheet({ kind, editId, open, onOpenChange, o
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full sm:max-w-2xl overflow-y-auto p-0">
+      <SheetContent side="right" className="w-full sm:max-w-5xl overflow-y-auto p-0">
         <SheetHeader className="px-4 pt-4 pb-2 border-b sticky top-0 bg-background z-10">
           <SheetTitle className="text-base">
             {editId ? 'Edit' : 'Add'} {KIND_LABELS[kind]}
@@ -83,14 +84,12 @@ export default function CatalogueEditSheet({ kind, editId, open, onOpenChange, o
               </Button>
             </div>
           ) : kind === 'consent' ? (
-            <div className="space-y-3 text-sm">
-              <p>Consent templates have a dedicated editor with HTML preview and placeholders.</p>
-              <Button asChild size="sm" className="gap-1">
-                <Link to="/consent-forms" onClick={() => onOpenChange(false)}>
-                  <ExternalLink className="h-3.5 w-3.5" /> Open Consent Forms
-                </Link>
-              </Button>
-            </div>
+            <ConsentForms
+              embed
+              focused
+              initialEditId={editId}
+              onSaved={() => { onSaved?.(); onOpenChange(false); }}
+            />
           ) : (
             <div className="text-sm text-muted-foreground">No inline editor for this kind.</div>
           )}
