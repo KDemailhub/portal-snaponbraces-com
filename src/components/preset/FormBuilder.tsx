@@ -306,12 +306,12 @@ function ElementRow({ element, allElementsInSection, onChange, onRemove, onMoveU
             </SelectContent>
           </Select>
           {showOptions && (
-            <Input
-              className="col-span-12 h-7 text-xs"
-              placeholder="Options (comma separated)"
-              value={element.options?.join(', ') || ''}
-              onChange={(e) => onChange({ options: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })}
-            />
+            <div className="col-span-12">
+              <OptionListEditor
+                options={element.options || []}
+                onChange={(opts) => onChange({ options: opts })}
+              />
+            </div>
           )}
         </div>
         <div className="flex items-center gap-0.5 mt-0.5">
@@ -394,6 +394,85 @@ function ElementRow({ element, allElementsInSection, onChange, onRemove, onMoveU
           </div>
         </CollapsibleContent>
       </Collapsible>
+    </div>
+  );
+}
+
+/** Per-row option editor for dropdown / radio / checkbox elements. */
+function OptionListEditor({
+  options,
+  onChange,
+}: {
+  options: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const [paste, setPaste] = useState(false);
+  const [pasteVal, setPasteVal] = useState('');
+
+  const setAt = (i: number, v: string) => {
+    const next = [...options];
+    next[i] = v;
+    onChange(next);
+  };
+  const removeAt = (i: number) => onChange(options.filter((_, idx) => idx !== i));
+  const add = () => onChange([...options, `Option ${options.length + 1}`]);
+  const move = (i: number, dir: -1 | 1) => {
+    const j = i + dir;
+    if (j < 0 || j >= options.length) return;
+    const next = [...options];
+    [next[i], next[j]] = [next[j], next[i]];
+    onChange(next);
+  };
+  const applyPaste = () => {
+    const parts = pasteVal.split(/[,\n]/).map((s) => s.trim()).filter(Boolean);
+    if (parts.length) onChange([...options, ...parts]);
+    setPasteVal('');
+    setPaste(false);
+  };
+
+  return (
+    <div className="space-y-1 rounded border border-border/40 bg-background/60 p-1.5">
+      <div className="flex items-center justify-between">
+        <Label className="text-[10px] text-muted-foreground">Options</Label>
+        <button
+          type="button"
+          className="text-[10px] text-primary hover:underline"
+          onClick={() => setPaste((p) => !p)}
+        >
+          {paste ? 'Cancel paste' : 'Paste comma / lines'}
+        </button>
+      </div>
+      {paste && (
+        <div className="flex gap-1">
+          <Textarea
+            rows={2}
+            value={pasteVal}
+            onChange={(e) => setPasteVal(e.target.value)}
+            placeholder="A, B, C  (or one per line)"
+            className="text-xs"
+          />
+          <Button size="sm" className="h-7 text-xs self-end" onClick={applyPaste}>Append</Button>
+        </div>
+      )}
+      {options.length === 0 && (
+        <p className="text-[10px] text-muted-foreground italic px-1">No options yet — add one below.</p>
+      )}
+      {options.map((opt, i) => (
+        <div key={i} className="flex items-center gap-1">
+          <Input
+            value={opt}
+            onChange={(e) => setAt(i, e.target.value)}
+            placeholder={`Option ${i + 1}`}
+            className="h-7 text-xs flex-1"
+          />
+          <Button variant="ghost" size="icon" className="h-6 w-6" title="Move up" onClick={() => move(i, -1)}><ChevronUp className="w-3 h-3" /></Button>
+          <Button variant="ghost" size="icon" className="h-6 w-6" title="Move down" onClick={() => move(i, 1)}><ChevronDown className="w-3 h-3" /></Button>
+          <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive" title="Remove" onClick={() => removeAt(i)}><Trash2 className="w-3 h-3" /></Button>
+        </div>
+      ))}
+      <Button variant="outline" size="sm" className="h-6 text-[11px] gap-1" onClick={add}>
+        <Plus className="w-3 h-3" /> Add option
+      </Button>
     </div>
   );
 }
