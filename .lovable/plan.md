@@ -1,59 +1,82 @@
+## Problem
+
+The consent editor's right-side preview only renders the **Body HTML** with placeholders substituted. The **Structured form** sections (Yes/No, signature, checkboxes, etc.) added below are stored to `consent_templates.fields` but never appear in:
+
+- the editor's live preview
+- the `ConsentGenerateDialog` clinical preview / print output
+- shareable / printable HTML
+
+So the "Structured form" tab feels disconnected. Separately, the same form-builder shape is already used by plan presets and request types but each surface ships its own renderer (`PlanEditor` rolls its own), so we duplicate logic and can't reliably export a form as a standalone HTML.
 
 ## Goal
 
-Make consent management behave exactly like every other catalogue item (edit / save / save-as / delete from `/admin/catalog`), give the builder a real preview with both structured elements and free-text `{{placeholders}}`, and have the clinical-side "Generate" surface both Save-with-timestamp and Print-auto-saves-with-timestamp behave consistently.
+One **`BuilderForm` renderer** that takes `BuilderSection[]` + an optional `values` map and renders the form in three modes — `preview` (sample values, non-interactive), `fill` (interactive, captures responses), and `print` (server-style static HTML). Wire it into:
 
-## 1. Consent builder (`/admin/catalog` → Consents tab)
+1. Consent editor preview pane (right side, below the HTML preview)
+2. `ConsentGenerateDialog` (preview + print include both HTML body and structured form)
+3. Consent draft persistence (`consent_drafts.placeholders_resolved` already exists; add `fields_response` jsonb to capture filled values)
+4. Request types & plan presets reuse the same renderer for preview (no behavior change for save paths)
+5. HTML export: a `renderFormToHtml(sections, values)` pure function powers preview, print window, and a new "Download HTML" action
 
-Fix the current `ConsentForms` editor and reuse it inside the Catalogue Sheet so editing a consent row from `/admin/catalog?tab=consent` opens the same slide-over the other presets use.
+No DB migration is needed for the core fix; we only add **one** optional column (`consent_drafts.fields_response jsonb`) which is additive and nullable.
+
+## Scope of edits
+
+### New files
+
+- **`src/components/form/BuilderForm.tsx`** — React renderer for `BuilderSection[]`.
+  - Props: `{ sections, mode: 'preview'|'fill'|'print', values?, onChange?, sampleValues? }`.
+  - Switch on `element.type` and render the matching control (single_line → Input, multi_line → Textarea, yes_no → radio pair, checkbox → Checkbox(es), radio → RadioGroup, dropdown → Select, date → date Input, number → number Input, signature → SignaturePad placeholder line, image/gallery/video/audio/pdf/file → muted placeholder card with element label, wysiwyg → contenteditable div / sanitized HTML in preview, tooth_chart/ipr/movement/feasibility/cephalometric/model_analysis/notes → small "Clinical widget: <label>" placeholder in preview mode, full clinical components only inside PlanEditor as today).
+  - Respects `visible_when` against `values`.
+  - In `mode='preview'` uses `sampleValues` (falls back to label) and disables inputs.
+  - Pure presentational — no Supabase calls.
+
+- **`src/lib/render-form-html.ts`** — pure function `renderFormToHtml(sections, values?)` returning a string suitable for the print window / HTML export. Mirrors `BuilderForm` switch in plain HTML/CSS.
+
+### Edits
 
 - **`src/pages/ConsentForms.tsx`**
-  - When `editId` is set, hydrate `bodyHtml` AND `fields` from the row up-front (already does) but also reset preview state so opening Edit shows the current saved structure immediately.
-  - Replace the bare `<Textarea>` body editor with a 2-pane layout:
-    - Left: textarea + `PlaceholderPicker` (existing) — inserts `{{token}}` at cursor (already works) plus a new "Insert element marker" button that drops `{{element:<element_id>}}` so structured-form answers can be inline-rendered inside the printed body.
-    - Right: live Preview pane (sanitised HTML) that updates as the user types, using sample placeholder values from `consent-placeholders.ts` SAMPLE map.
-  - Add **"Save as new"** + **"Cancel edit"** buttons alongside Save when `editId` is set, matching the pattern just shipped for plan / request presets.
-  - Add a "focused" prop (mirrors `PresetForms.embed/initialEditId`) so this editor renders cleanly inside the Catalogue Sheet (no PageHeader, no list, no clinic sign+print card).
+  - Right preview pane: render `previewHtml` *and* `<BuilderForm sections={fields} mode="preview" sampleValues={SAMPLE_VALUES} />` underneath.
+  - Add "Download HTML" button (uses `renderFormToHtml` + sanitized body) so a template can be exported as a standalone file.
 
-- **`src/components/preset/FormBuilder.tsx`**
-  - No behavioural change required; controlled-mode fix already shipped. Verify the `consent` palette already includes `signature` + Form + Media + Tables (it does — `paletteFor('consent')`).
+- **`src/components/consent/ConsentGenerateDialog.tsx`**
+  - Load the template's `fields` along with `body_html`.
+  - In preview mode show body HTML, then `<BuilderForm sections={fields} mode="fill" values={fieldsResponse} onChange={setFieldsResponse} />` so the clinic can fill it before printing.
+  - On Save draft / Print, write `fields_response` into `consent_drafts`.
+  - Print window: append `renderFormToHtml(fields, fieldsResponse)` after the HTML body so the printed page includes the structured fields with the captured values.
 
-## 2. Make Consent a Catalogue tab (not a sidebar entry)
+- **`src/pages/PlanEditor.tsx`** *(non-destructive)* — keep the existing inline renderer; only swap the *non-clinical* element rendering (single_line, multi_line, dropdown, radio, checkbox, yes_no, number, date, wysiwyg, signature, file/media placeholders) to delegate to `BuilderForm` so behavior matches everywhere. Clinical widgets (tooth chart, IPR, etc.) stay as today.
 
-Catalogue already has Consents bulk import/export. Wire the per-row Edit action to open the new focused `ConsentForms` editor inside a Sheet, exactly like `CatalogueTabList` already does for `presets`.
+- **`src/pages/PresetForms.tsx`** — add a small "Preview" tab beside the existing Edit form that renders `<BuilderForm sections={normalizeFields(currentFields)} mode="preview" />` so users editing a plan-preset/request-type see exactly what an end-user will see, without leaving the page.
 
-- **`src/pages/admin/CatalogueTabList.tsx`**
-  - When `kind === 'consent'`, the Edit button opens a `<Sheet>` containing `<ConsentForms focused initialEditId={row.id} onSaved={refresh} />` instead of routing to `/consent-forms`.
-  - Delete remains soft (`is_active = false` — already wired).
-  - "Add new" button opens the same Sheet in create mode.
+### DB
 
-- **Sidebar**
-  - `src/components/AppSidebar.tsx` / `nav-catalogue.ts`: keep the `/consent-forms` route reachable (back-compat, search jumps) but **demote it from the primary Clinical sidebar group** — surface it only via Catalogue + global search + the per-patient Generate dialog. Existing nav-catalogue entry `m.consents` stays so cmd-K still finds it.
+One additive migration:
 
-## 3. Clinical-side Generate / Print / Save with timestamp
+```sql
+ALTER TABLE public.consent_drafts
+  ADD COLUMN IF NOT EXISTS fields_response jsonb;
+```
 
-`ConsentGenerateDialog.tsx` already saves a `consent_drafts` row + `patient_notes` ledger entry on Print. Tighten it so:
+(GRANTs/RLS already exist for `consent_drafts`.)
 
-- Add an explicit **"Save draft"** button next to Print that persists the same `consent_drafts` row with `printed_at = null, draft_saved_at = now()` (column already exists as `printed_at`; reuse `created_at` for save timestamp). UI shows "Saved 24/06/2026 13:06" below the title.
-- Print already auto-saves; surface the printed timestamp as a toast and in the post-print ledger entry body.
-- Allow re-opening a saved draft from the patient Consents tab so the user can edit before final print.
+### Cross-wiring kept intact
 
-No DB migration needed — `consent_drafts` already has `printed_at`, `placeholders_resolved`, `html`, `ledger_note_id`.
+- `usePresetsLive('consent_templates')` already realtime-syncs editor → catalogue → patient picker.
+- `catalog-xlsx.ts` already round-trips `fields_json` + `body_html` → no change needed; structured forms exported/imported continue to work.
+- Share/public views (`PatientPortalPublic`, `JourneyView`) consume the same `presets.fields`; once they use `BuilderForm` for read-only preview, renamed section/element labels propagate automatically to public links — which addresses the prior "field names in share links should match preset names" requirement.
+- Notifications, calendar, aligner tracking, change-request loop, RBAC, email infra: untouched.
 
-## 4. Cross-wiring sanity sweep (no code change unless a gap is found)
+## Out of scope (call out so we don't silently expand)
 
-- `catalog-xlsx.ts` Consents sheet already round-trips `fields_json` + `body_html` — verify.
-- `usePresetsLive('consent_templates')` already powers realtime — verify both `ConsentForms` and the new Catalogue Sheet subscribe so edits in one surface refresh the other.
-- Public share / journey view + plan editor are untouched — they don't read consent fields.
-- Notifications, calendar, aligner tracking, change-request loop, RBAC, email infra (`info.inkd.snaponbraces.com`) — **untouched**.
+- Building a full WYSIWYG signature image-upload pad — `signature` element renders as a signature line in print and an upload placeholder in fill mode; persisted-signature feature can come later.
+- Auto-mapping structured form responses into `patient_notes`/billing — current ledger entry on print already records the printed event; deeper wiring belongs in a separate pass.
 
-## Acceptance
+## Acceptance checks
 
-- Open `/admin/catalog?tab=consent` → click Edit on a row → slide-over opens with body HTML + structured elements pre-filled, live preview on the right, placeholder picker works, `{{patient_name}}` rendered with sample value in preview.
-- "Save as new" creates a copy; "Cancel edit" reverts; Delete deactivates.
-- From a patient page, Generate consent → preview/edit slide-over → "Save draft" persists with timestamp; "Print" auto-saves + opens print dialog; toast confirms.
-- Sidebar no longer lists Consent Forms in Clinical group; cmd-K still finds it; Catalogue is the canonical edit surface.
-
-## Out of scope
-
-Anything outside the consent surface: aligner tracking, appointment calendar, notifications routing, billing, RBAC, email domain — all already wired and left alone.
+1. Open `/admin/catalog?tab=consent` → Edit a template → add a Yes/No element. Right preview pane shows the question with the Yes/No control immediately.
+2. From a patient, Generate Consent → preview shows body HTML *and* the structured fields, both fillable; Print produces a single page with HTML body followed by filled fields and timestamps; Save draft stores `fields_response`.
+3. `/admin/preset-forms` → editing a plan preset shows a Preview tab matching what PlanEditor renders.
+4. Share link to a plan/journey shows renamed section/element labels (no stale labels).
+5. `consent_drafts.fields_response` is nullable, so existing drafts continue to load.
+6. No regressions in plan preset save, request type save, or Excel round-trip.

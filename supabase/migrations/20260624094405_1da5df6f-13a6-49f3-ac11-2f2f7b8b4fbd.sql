@@ -1,0 +1,1 @@
+ALTER TABLE public.consent_drafts ADD COLUMN IF NOT EXISTS fields_response jsonb;

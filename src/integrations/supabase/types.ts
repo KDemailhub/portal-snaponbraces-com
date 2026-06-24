@@ -1626,6 +1626,7 @@ export type Database = {
       consent_drafts: {
         Row: {
           created_at: string
+          fields_response: Json | null
           html: string
           id: string
           ledger_note_id: string | null
@@ -1639,6 +1640,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          fields_response?: Json | null
           html: string
           id?: string
           ledger_note_id?: string | null
@@ -1652,6 +1654,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          fields_response?: Json | null
           html?: string
           id?: string
           ledger_note_id?: string | null
