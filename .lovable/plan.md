@@ -1,137 +1,42 @@
-Implement a production-wiring pass across three areas: plan preset rendering, catalogue edit flow, and notification recipient routing.
+## Problem
 
-## 1. Fix plan presets so every builder element actually loads into plans
+When you click **Edit** on a Plan Preset (or any preset that uses the section/element builder), the slide-over opens with the correct name and linked service, but the FormBuilder shows "No sections yet" — the existing sections and elements are not displayed. As a result, editing always feels like starting over and saving wipes the preset's previous structure.
 
-**Problem found:** the current Plan Editor only converts a subset of preset element types into plan sections. Clinical widgets like feasibility/IPR/model analysis load, but form primitives such as yes/no, radio, checkbox, dropdown, single-line, multiline, number, date, WYSIWYG, notes, file/PDF/HTML placeholders, etc. are currently skipped.
+Root cause: `src/components/preset/FormBuilder.tsx` seeds its internal `useState(sections)` from `normalizeFields(value)` only on **mount**. The Sheet mounts FormBuilder before `loadPresetForEdit` has hydrated `newFields` from the row, so the prop change after mount is ignored. The same stale-state issue causes "Save as new" to silently overwrite the original.
 
-**Plan:**
-- Add a generic structured-form section type in the Plan Editor for builder elements that are not one of the existing clinical/media widgets.
-- When a preset is loaded, preserve:
-  - builder section id/title
-  - element id
-  - element label
-  - element type
-  - options
-  - required/mandatory flag
-  - min/max rules
-  - visible_when conditional rule
-  - current value
-- Render and save these element types in the plan:
-  - single line text
-  - multiline text
-  - WYSIWYG rich text
-  - number
-  - date
-  - yes/no
-  - radio
-  - checkbox / multi-checkbox
-  - dropdown
-  - notes
-  - file attachment placeholder
-  - PDF document placeholder
-  - HTML document placeholder
-  - image/gallery/video/audio placeholders where appropriate
-  - key/value table and table
-  - tooth chart
-  - signature only where relevant to consent flows, not normal plan editing unless explicitly used
-- Store `plan_sections.element_id` when sections are created from a preset, so future edits/traceability can link a filled plan field back to the preset element.
-- Keep existing clinical widgets unchanged, but initialize them with their preset metadata instead of losing the element context.
-- Add validation before Save/Publish:
-  - required text/rich text fields cannot be blank
-  - required yes/no/radio/dropdown must have a selected value
-  - required checkbox must satisfy at least one selection, plus min/max if configured
-  - required files/media must have an uploaded/selected asset
-  - required table/key-value table must have at least one filled row
-  - required clinical widgets must have meaningful data where applicable
-- Show clear inline mandatory markers and block publish/save with a concise list of missing required fields.
+## Fix Plan (small, focused, no behaviour changes elsewhere)
 
-## 2. Make mandatory/not mandatory fully editable in the preset builder
+### 1. Make FormBuilder a controlled component
+`src/components/preset/FormBuilder.tsx`
+- Remove internal `useState` for sections. Derive `sections` directly from `normalizeFields(value)` each render.
+- `commit(next)` now just calls `onChange(next)` — parent owns the source of truth.
+- Result: opening Edit on any existing preset immediately renders every saved section + element with full configuration (label, type, required, options, help text, conditional visibility, linked service, etc.), exactly as stored. Adding/removing/renaming continues to work because each edit flows through `onChange` → `setNewFields` in `PresetForms.tsx`.
 
-**Problem found:** the builder already has a required switch inside element settings, but it is too hidden and not consistently enforced downstream.
+### 2. Add explicit "Save as new" alongside "Update"
+`src/pages/PresetForms.tsx` (Plan Presets tab + Consent Templates tab + Request Types tab where `editingPresetId` is set)
+- When `editingPresetId` is set, show two buttons: **Update <Type>** (current behaviour) and **Save as new** (inserts a new row with the current name+sections, leaves the original untouched, then loads the new row for further edits).
+- Implementation: small helper `saveAsNew()` that clears `editingPresetId`, suffixes name with " (copy)" if it collides, calls existing `addPreset()`, then re-selects the inserted row.
 
-**Plan:**
-- Keep the existing required switch, but make it visible enough per element row so admins can quickly mark each element mandatory/optional.
-- Ensure required state is saved in `presets.fields`, imported/exported in `fields_json`, and respected by Plan Editor and Consent Forms.
-- Add preview indicators so admins can confirm mandatory fields before using a preset.
+### 3. Confirm section-rename → downstream rendering already works (no code change)
+Spot-checked:
+- `flattenForLegacy()` already stamps `section_title` onto every element it emits.
+- `PlanEditor.tsx` renders each plan field's caption as `"<section_title> — <element label>"` (line 273–277) and stores `section_title` back into `plan_sections.data_json.element` (line 289) so shareable plan/phase/journey public views (`JourneyView`, `PatientPortalPublic`, `get-shared-report`) read the renamed title verbatim — no migration needed.
+- Catalogue XLSX export/import already round-trips `fields_json` end-to-end, preserving sectioned shape.
 
-## 3. Fix Catalogue → Plan preset edit so it edits the selected preset directly
+### 4. Untouched on purpose
+- Aligner tracking, AppointmentCalendar, change-request loop, notification routing, email infra (`info.inkd.snaponbraces.com`), RBAC, relational nav, tags/chips — none of these read FormBuilder internals; only the Edit-Preset rendering bug is fixed. No DB migration, no schema change.
 
-**Problem found:** Catalogue opens an embedded PresetForms sheet, but the embedded view still behaves like the whole Preset Forms page: it shows tabs/search/all presets and requires another Edit click. That is why selecting one catalogue row does not feel like editing that row.
+## Acceptance Checklist
 
-**Plan:**
-- Add a focused embedded edit mode for Catalogue.
-- When Catalogue passes `kind=plan_preset` and `editId=<preset id>`:
-  - load only that row into the form
-  - hide the tab bar
-  - hide the existing preset list/search
-  - show only the selected preset editor
-  - save closes the sheet and refreshes Catalogue
-- For Add new from Catalogue:
-  - open the same focused editor with the matching preset type preselected
-  - no duplicate tab/list UI
-- Apply this to request types/work orders/procedures/fees/taxes/discounts/tags too where they use PresetForms, so Catalogue behaves consistently.
-- Keep full PresetForms page unchanged for users who want broad preset browsing.
+1. Open Catalogue → Plan_Presets → Edit "Orthodontic Plan" → slide-over shows all original sections with their elements and config.
+2. Rename "Feasibility" → "Clinical Feasibility", click **Update**. Reopen plan in Workbench → caption reads "Clinical Feasibility — …". Public share link of the published plan shows the same renamed title.
+3. Click **Save as new** on the same edit → new "Orthodontic Plan (copy)" appears in the list; original unchanged.
+4. Create/edit Consent Template and Request Type the same way — same fix applies because they reuse FormBuilder.
+5. Aligner tracking, Calendar, notifications, share links, and `info.inkd.snaponbraces.com` config remain unchanged.
 
-## 4. Strengthen Catalogue import/export wiring for form-builder data
+## Files Touched
 
-**Current state:** `fields_json` already exists for plan presets, work orders, request types, and consents.
+- `src/components/preset/FormBuilder.tsx` — turn into controlled component (remove internal state).
+- `src/pages/PresetForms.tsx` — add `Save as new` button next to the existing Update button on Plan Presets / Consent / Request Type editors.
 
-**Plan:**
-- Validate `fields_json` on import instead of silently ignoring malformed JSON.
-- Normalize legacy flat fields and new sectioned fields consistently on import.
-- Keep round-trip export/import stable for:
-  - section titles
-  - element ids
-  - element types
-  - options
-  - required flags
-  - conditional visibility
-  - min/max
-- Show imported section/element counts in Catalogue rows so admins can visually confirm they imported the full preset, not just the preset name.
-
-## 5. Add configurable notification recipients instead of always involving admin
-
-**Problem found:** some call sites directly broadcast to admin/coordinator/customer-agent or critical-event recipients. Notification templates currently only control text and email on/off, not who receives the notification.
-
-**Plan:**
-- Extend notification template settings with recipient routing controls:
-  - Related parties
-  - Triggering user/actor
-  - Admins
-  - Coordinators
-  - Customer agents
-  - Custom roles
-  - Email enabled/disabled
-  - In-app notification enabled/disabled
-- Default production-safe rules:
-  - patient/project updates: related parties only unless explicitly configured
-  - appointment requests: selected provider + configured staff roles, not all admins by default
-  - critical/security events: admins on by default
-  - billing/payment events: accounts + related parties as configured
-  - production/dispatch events: production/dispatch/related parties as configured
-- Update the central notification helper so all modules resolve recipients through the template’s routing policy.
-- Replace hardcoded admin broadcasts where appropriate with the central routing helper.
-- Preserve explicit user-targeted notifications where the caller clearly passes a specific recipient.
-- Deduplicate recipients before inserting in-app notifications or sending emails.
-- Keep patient demographic email fallback only for events configured to notify related patient parties.
-
-## 6. Permission and production-readiness checks
-
-**Plan:**
-- Ensure only admins or users with the appropriate settings permission can edit preset/catalogue/notification routing.
-- Confirm existing RLS still allows normal users to receive their notifications and does not expose other users’ notifications.
-- Ensure no new unauthenticated write paths are introduced.
-- Run targeted validation:
-  - create a test plan preset with yes/no, radio, checkbox, WYSIWYG, single-line, number, required fields
-  - load it into an existing plan and a new plan
-  - verify all fields appear, can be filled, saved, reopened, and published
-  - verify required fields block save/publish when empty
-  - edit the same preset from Catalogue and confirm it opens directly in edit mode
-  - export/import Catalogue workbook and confirm `fields_json` round-trips
-  - test notification routing with admin on/off and related parties on/off
-
-## Technical notes
-
-- No new backend table is required for the form builder fix; `plan_sections.data_json` plus existing `element_id` can store filled values and builder metadata.
-- Notification routing can be added to `notification_templates` as JSON/boolean columns to avoid a larger table migration unless the implementation reveals a separate policy table is cleaner.
-- The implementation will avoid changing unrelated modules, but will update the shared notification path so hardcoded admin spam does not continue through existing call sites.
+No migrations, no edge function changes, no `.env`, no `supabase/config.toml` changes.

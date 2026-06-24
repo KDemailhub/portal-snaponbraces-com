@@ -42,12 +42,12 @@ interface Props {
 }
 
 export default function FormBuilder({ kind, value, onChange, className }: Props) {
-  const initial = useMemo(() => normalizeFields(value), [value]);
-  const [sections, setSections] = useState<BuilderSection[]>(initial.length ? initial : []);
+  // Controlled: always derive from the parent's value so opening Edit on an
+  // existing preset immediately reflects its saved sections/elements.
+  const sections = useMemo(() => normalizeFields(value), [value]);
   const groups = paletteFor(kind);
 
   const commit = (next: BuilderSection[]) => {
-    setSections(next);
     onChange(next);
   };
 
