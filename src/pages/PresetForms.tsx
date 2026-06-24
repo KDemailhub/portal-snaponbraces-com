@@ -975,6 +975,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
                   </Button>
                 )}
                 <Button onClick={addPreset} size="sm" className="gap-1"><Plus className="w-3 h-3" /> {editingPresetId ? 'Update Preset' : 'Add Preset'}</Button>
+                {editingPresetId && <Button variant="outline" size="sm" onClick={saveAsNew} className="text-xs">Save as new</Button>}
                 {editingPresetId && <Button variant="ghost" size="sm" onClick={resetForm} className="text-xs">Cancel Edit</Button>}
               </CardContent>
             </Card>
@@ -1072,6 +1073,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
                   onChange={(sections) => setNewFields(sections as unknown as PresetField[])}
                 />
                 <Button onClick={addPreset} size="sm" className="gap-1"><Plus className="w-3 h-3" /> {editingPresetId ? 'Update Plan Preset' : 'Save Plan Preset'}</Button>
+                {editingPresetId && <Button variant="outline" size="sm" onClick={saveAsNew} className="text-xs">Save as new</Button>}
                 {editingPresetId && <Button variant="ghost" size="sm" onClick={resetForm} className="text-xs">Cancel Edit</Button>}
               </CardContent>
             </Card>
@@ -1118,6 +1120,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
                 </div>
 
                 <Button onClick={addPreset} size="sm" className="gap-1"><Plus className="w-3 h-3" /> {editingPresetId ? 'Update Request Type' : 'Add Request Type'}</Button>
+                {editingPresetId && <Button variant="outline" size="sm" onClick={saveAsNew} className="text-xs">Save as new</Button>}
                 {editingPresetId && <Button variant="ghost" size="sm" onClick={resetForm} className="text-xs">Cancel Edit</Button>}
                 <ColourField />
               </CardContent>
