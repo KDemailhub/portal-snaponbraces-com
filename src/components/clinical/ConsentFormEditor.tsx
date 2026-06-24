@@ -3,14 +3,14 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Textarea } from '@/components/ui/textarea';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { CheckCircle, Printer, FileText, Plus, Stethoscope, X } from 'lucide-react';
+import { CheckCircle, Printer, FileText, Plus, Stethoscope, X, Pencil, Trash2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
-import { sanitizeHtml } from '@/lib/sanitize';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
+import ConsentGenerateDialog from '@/components/consent/ConsentGenerateDialog';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 interface ConsentFormEditorProps {
   patientId: string;
@@ -27,10 +27,15 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
   const [selectedTemplate, setSelectedTemplate] = useState('');
   const [selectedPlanOption, setSelectedPlanOption] = useState('');
   const [selectedFindingIds, setSelectedFindingIds] = useState<string[]>([]);
-  const [editingConsent, setEditingConsent] = useState<string | null>(null);
-  const [editableHtml, setEditableHtml] = useState('');
   const [loading, setLoading] = useState(true);
-  const [generating, setGenerating] = useState(false);
+  // Fullscreen dialog state
+  const [dialogTemplate, setDialogTemplate] = useState<any>(null);
+  const [dialogConsentId, setDialogConsentId] = useState<string | null>(null);
+  const [dialogTreatmentOptionId, setDialogTreatmentOptionId] = useState<string | null>(null);
+  const [dialogFindingIds, setDialogFindingIds] = useState<string[]>([]);
+  const [dialogAutoPrint, setDialogAutoPrint] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
   const consentTick = usePresetsLive('consent_templates');
 
   useEffect(() => {
@@ -52,14 +57,28 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
       setPlanOptions(plansRes.data || []);
       setFindings(findingsRes.data || []);
 
-      // Enrich consents with template names via separate lookup
+      // Enrich consents with template names + author names
       const consentData = consentsRes.data || [];
       if (consentData.length > 0) {
         const templateIds = [...new Set(consentData.map(c => c.template_id).filter(Boolean))];
-        const { data: templateNames } = await supabase.from('consent_templates').select('id, name, category').in('id', templateIds);
+        const userIds = [...new Set(consentData.flatMap((c: any) => [c.author_id, c.printed_by]).filter(Boolean))];
+        const [{ data: templateNames }, { data: profs }] = await Promise.all([
+          supabase.from('consent_templates').select('id, name, category').in('id', templateIds),
+          userIds.length
+            ? (supabase as any).from('profiles').select('id, full_name, email').in('id', userIds)
+            : Promise.resolve({ data: [] as any[] }),
+        ]);
         const tMap: Record<string, { name: string; category: string }> = {};
         (templateNames || []).forEach(t => { tMap[t.id] = { name: t.name, category: t.category }; });
-        setConsents(consentData.map(c => ({ ...c, template_name: tMap[c.template_id]?.name || 'Consent Form', template_category: tMap[c.template_id]?.category || '' })));
+        const uMap: Record<string, string> = {};
+        (profs || []).forEach((p: any) => { uMap[p.id] = p.full_name || p.email || ''; });
+        setConsents(consentData.map((c: any) => ({
+          ...c,
+          template_name: tMap[c.template_id]?.name || 'Consent Form',
+          template_category: tMap[c.template_id]?.category || '',
+          author_label: uMap[c.author_id] || '',
+          printer_label: uMap[c.printed_by] || '',
+        })));
       } else {
         setConsents([]);
       }
@@ -70,96 +89,44 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
     setLoading(false);
   };
 
-  const generateConsent = async () => {
+  const generateConsent = () => {
     if (!selectedTemplate) return;
     const template = templates.find(t => t.id === selectedTemplate);
     if (!template) return;
-
-    setGenerating(true);
-
-    // Get procedure info from selected plan option
-    let procedureText = '';
-    let toothText = '';
-    let planName = '';
     const linkedOptionId = selectedPlanOption && selectedPlanOption !== 'none' ? selectedPlanOption : null;
-
-    if (linkedOptionId) {
-      const opt = planOptions.find(p => p.id === linkedOptionId);
-      if (opt) {
-        planName = opt.option_name || '';
-        const procs = (opt.procedures as any[]) || [];
-        procedureText = procs.map((p: any) => p.procedure_name).join(', ');
-        toothText = procs.flatMap((p: any) => p.tooth_numbers || []).join(', ');
-      }
-    }
-
-    // Compose finding-derived placeholders from any explicitly picked findings.
-    // Falls back to active/open findings if none picked, so {{finding_keywords}}
-    // and {{icd10_codes}} never render literally on the consent.
-    const sourceFindings = selectedFindingIds.length
-      ? findings.filter(f => selectedFindingIds.includes(f.id))
-      : findings.filter(f => f.status === 'active' || f.status === 'open');
-    const findingKeywords = sourceFindings
-      .map(f => (f.finding_description || '').trim())
-      .filter(Boolean)
-      .join('; ');
-    const icd10Codes = sourceFindings
-      .flatMap(f => (Array.isArray(f.icd10_codes) ? f.icd10_codes : []))
-      .map((c: any) => typeof c === 'string' ? c : (c?.code || ''))
-      .filter(Boolean)
-      .join(', ');
-
-    const now = new Date();
-    const html = template.body_html
-      .replace(/\{\{patient_name\}\}/g, patientName)
-      .replace(/\{\{doctor_name\}\}/g, doctorName || 'Dr.')
-      .replace(/\{\{date\}\}/g, format(now, 'dd/MM/yyyy'))
-      .replace(/\{\{patient_age\}\}/g, patientAge || '')
-      .replace(/\{\{tooth_numbers\}\}/g, toothText)
-      .replace(/\{\{procedures?\}\}/g, procedureText)
-      .replace(/\{\{treatment_plan\}\}/g, planName)
-      .replace(/\{\{finding_keywords\}\}/g, findingKeywords || '—')
-      .replace(/\{\{icd10_codes\}\}/g, icd10Codes || '—');
-
-    const { data, error } = await supabase.from('patient_consents').insert({
-      patient_id: patientId,
-      template_id: selectedTemplate,
-      generated_html: html,
-      editable_html: html,
-      treatment_option_id: linkedOptionId,
-      finding_ids: selectedFindingIds,
-      status: 'draft',
-    }).select().single();
-
-    if (error) {
-      console.error('Consent generation error:', error);
-      toast.error(`Failed to generate consent: ${error.message}`);
-    } else if (data) {
-      const enriched = {
-        ...data,
-        template_name: template.name,
-        template_category: template.category,
-      };
-      setConsents(prev => [enriched, ...prev]);
-      setSelectedTemplate('');
-      setSelectedPlanOption('');
-      setSelectedFindingIds([]);
-      toast.success('Consent form generated');
-    }
-    setGenerating(false);
+    setDialogTemplate(template);
+    setDialogConsentId(null);
+    setDialogTreatmentOptionId(linkedOptionId);
+    setDialogFindingIds(selectedFindingIds);
+    setDialogAutoPrint(false);
+    setDialogOpen(true);
   };
 
-  const startEditing = (consent: any) => {
-    setEditingConsent(consent.id);
-    setEditableHtml(consent.editable_html || consent.generated_html || '');
+  const openExisting = (consent: any, autoPrint = false) => {
+    const template = templates.find(t => t.id === consent.template_id)
+      || { id: consent.template_id, name: consent.template_name || 'Consent', body_html: consent.editable_html || consent.generated_html || '', fields: [] };
+    setDialogTemplate(template);
+    setDialogConsentId(consent.id);
+    setDialogTreatmentOptionId(consent.treatment_option_id || null);
+    setDialogFindingIds(Array.isArray(consent.finding_ids) ? consent.finding_ids : []);
+    setDialogAutoPrint(autoPrint);
+    setDialogOpen(true);
   };
 
-  const saveEditable = async (consentId: string) => {
-    const { error } = await supabase.from('patient_consents').update({ editable_html: editableHtml, generated_html: editableHtml }).eq('id', consentId);
-    if (error) { toast.error('Failed to save'); return; }
-    setConsents(prev => prev.map(c => c.id === consentId ? { ...c, editable_html: editableHtml, generated_html: editableHtml } : c));
-    setEditingConsent(null);
-    toast.success('Consent form updated');
+  const onPersisted = () => {
+    setSelectedTemplate('');
+    setSelectedPlanOption('');
+    setSelectedFindingIds([]);
+    loadData();
+  };
+
+  const deleteConsent = async () => {
+    if (!deleteId) return;
+    const { error } = await supabase.from('patient_consents').delete().eq('id', deleteId);
+    if (error) { toast.error(error.message || 'Could not delete'); return; }
+    setConsents(prev => prev.filter(c => c.id !== deleteId));
+    setDeleteId(null);
+    toast.success('Draft removed');
   };
 
   const markSigned = async (consentId: string) => {
@@ -167,15 +134,6 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
     if (error) { toast.error('Failed to sign'); return; }
     setConsents(prev => prev.map(c => c.id === consentId ? { ...c, status: 'signed', signed_at: new Date().toISOString() } : c));
     toast.success('Consent marked as signed');
-  };
-
-  const printConsent = (html: string) => {
-    const w = window.open('', '_blank');
-    if (w) {
-      w.document.write(`<html><head><title>Consent Form</title><style>body{font-family:Arial,sans-serif;padding:40px;max-width:800px;margin:0 auto}h2{margin-bottom:16px}p{margin:8px 0;line-height:1.6}</style></head><body>${html}</body></html>`);
-      w.document.close();
-      w.print();
-    }
   };
 
   if (loading) return <div className="text-sm text-muted-foreground animate-pulse p-4">Loading consents...</div>;
@@ -210,8 +168,8 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
                 </SelectContent>
               </Select>
             )}
-            <Button size="sm" onClick={generateConsent} disabled={!selectedTemplate || generating} className="gap-1">
-              <Plus className="w-3 h-3" /> {generating ? 'Generating...' : 'Generate'}
+            <Button size="sm" onClick={generateConsent} disabled={!selectedTemplate} className="gap-1">
+              <Plus className="w-3 h-3" /> Generate
             </Button>
           </div>
 
@@ -299,50 +257,59 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
                       {c.template_name || 'Consent Form'}
                     </p>
                     <div className="flex items-center gap-2 mt-1">
-                      <span className="text-xs text-muted-foreground">{format(new Date(c.created_at), 'dd/MM/yyyy HH:mm')}</span>
+                      <span className="text-xs text-muted-foreground">{format(new Date(c.created_at), 'dd/MM/yyyy HH:mm')}{c.author_label ? ` · ${c.author_label}` : ''}</span>
                       <Badge variant={c.status === 'signed' ? 'default' : 'secondary'} className="text-[10px]">{c.status}</Badge>
                       {c.treatment_option_id && <Badge variant="outline" className="text-[9px]">📋 Linked Plan</Badge>}
+                      {c.printed_at && <Badge variant="outline" className="text-[9px]">🖨 {format(new Date(c.printed_at), 'dd/MM/yyyy HH:mm')}{c.printer_label ? ` · ${c.printer_label}` : ''}</Badge>}
                     </div>
                   </div>
                   <div className="flex gap-1">
-                    {c.status === 'draft' && editingConsent !== c.id && (
+                    {c.status === 'draft' && (
                       <>
-                        <Button size="sm" variant="outline" className="text-xs h-7" onClick={() => startEditing(c)}>Edit</Button>
+                        <Button size="sm" variant="outline" className="text-xs h-7 gap-1" onClick={() => openExisting(c)}>
+                          <Pencil className="w-3 h-3" /> Edit
+                        </Button>
                         <Button size="sm" variant="outline" className="text-xs h-7 gap-1" onClick={() => markSigned(c.id)}>
                           <CheckCircle className="w-3 h-3" /> Sign
                         </Button>
                       </>
                     )}
-                    {c.generated_html && (
-                      <Button size="sm" variant="ghost" className="text-xs h-7 gap-1" onClick={() => printConsent(c.generated_html)}>
-                        <Printer className="w-3 h-3" /> Print
+                    <Button size="sm" variant="ghost" className="text-xs h-7 gap-1" onClick={() => openExisting(c, true)}>
+                      <Printer className="w-3 h-3" /> Print
+                    </Button>
+                    {c.status === 'draft' && !c.printed_at && !c.signed_at && (
+                      <Button size="sm" variant="ghost" className="text-xs h-7 gap-1 text-destructive" onClick={() => setDeleteId(c.id)}>
+                        <Trash2 className="w-3 h-3" />
                       </Button>
                     )}
                   </div>
                 </div>
-
-                {editingConsent === c.id ? (
-                  <div className="space-y-2">
-                    <Textarea className="text-xs font-mono" rows={10} value={editableHtml} onChange={e => setEditableHtml(e.target.value)} />
-                    <div className="flex gap-2">
-                      <Button size="sm" className="text-xs h-7" onClick={() => saveEditable(c.id)}>Save Changes</Button>
-                      <Button size="sm" variant="ghost" className="text-xs h-7" onClick={() => setEditingConsent(null)}>Cancel</Button>
-                    </div>
-                    {editableHtml && (
-                      <div>
-                        <p className="text-xs font-medium mb-1">Preview</p>
-                        <div className="prose prose-sm max-w-none border rounded p-3 bg-white text-black" dangerouslySetInnerHTML={{ __html: sanitizeHtml(editableHtml) }} />
-                      </div>
-                    )}
-                  </div>
-                ) : c.status === 'signed' && c.generated_html ? (
-                  <div className="prose prose-sm max-w-none border rounded p-3 bg-muted/30 max-h-40 overflow-y-auto text-xs" dangerouslySetInnerHTML={{ __html: sanitizeHtml(c.generated_html) }} />
-                ) : null}
               </CardContent>
             </Card>
           ))}
         </div>
       )}
+
+      <ConsentGenerateDialog
+        open={dialogOpen}
+        onOpenChange={(o) => { setDialogOpen(o); if (!o) setDialogAutoPrint(false); }}
+        patientId={patientId}
+        template={dialogTemplate ? { id: dialogTemplate.id, name: dialogTemplate.name, body_html: dialogTemplate.body_html, fields: dialogTemplate.fields ?? [] } : null}
+        treatmentOptionId={dialogTreatmentOptionId}
+        consentId={dialogConsentId}
+        findingIds={dialogFindingIds}
+        autoPrint={dialogAutoPrint}
+        onPersisted={onPersisted}
+      />
+      <ConfirmDialog
+        open={!!deleteId}
+        onOpenChange={(o) => { if (!o) setDeleteId(null); }}
+        title="Delete this consent draft?"
+        description="It has not been printed or signed. This cannot be undone."
+        confirmLabel="Delete"
+        destructive
+        onConfirm={deleteConsent}
+      />
     </div>
   );
 }
