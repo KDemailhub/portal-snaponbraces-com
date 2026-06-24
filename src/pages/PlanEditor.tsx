@@ -136,6 +136,11 @@ export default function PlanEditor() {
   const [cephSections, setCephSections] = useState<SectionItem[]>([]);
   const [toothChartSections, setToothChartSections] = useState<SectionItem[]>([]);
   const [tableSections, setTableSections] = useState<SectionItem[]>([]);
+  /** Generic form elements coming from FormBuilder presets — yes/no, radio,
+   *  checkbox, dropdown, single/multi line, WYSIWYG, number, date, notes.
+   *  Each item stores element metadata in data_json so required/options/etc.
+   *  flow through unchanged on save and reload. */
+  const [formSections, setFormSections] = useState<SectionItem[]>([]);
 
   // Active indices
   const [activeIprIndex, setActiveIprIndex] = useState(0);
@@ -144,7 +149,7 @@ export default function PlanEditor() {
   // Collapsible state
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     info: true, feasibility: true, ipr: true, movement: true,
-    images: false, videos: false, audio: false, model: false, ceph: false, tooth_chart: false, tables: false,
+    images: false, videos: false, audio: false, model: false, ceph: false, tooth_chart: false, tables: false, form: true,
   });
 
   // Editing section name
@@ -271,6 +276,27 @@ export default function PlanEditor() {
         ? `${sectionTitle} — ${elementLabel || ''}`.replace(/ — $/, '')
         : elementLabel || sectionTitle;
       const item: SectionItem = { section_type: '', data_json: null, file_url: null, caption, sort_order: 0 };
+      /** Build the generic form-element payload: required/options/min/max are
+       *  preserved in data_json.element so the renderer can show mandatory marks,
+       *  render checkboxes/dropdowns with the right options, and the saver can
+       *  validate against the original preset rules. `value` is null on first apply. */
+      const pushForm = (formType: string) => {
+        setFormSections(prev => [...prev, {
+          ...item,
+          section_type: 'form',
+          data_json: {
+            element: {
+              id: f.id, section_id: f.section_id, section_title: f.section_title,
+              type: formType, label: f.label, description: f.description,
+              required: !!f.required, options: f.options, allow_multiple: !!f.allow_multiple,
+              min: f.min, max: f.max, visible_when: f.visible_when,
+            },
+            value: null,
+          },
+          sort_order: prev.length,
+        }]);
+        setOpenSections(p => ({ ...p, form: true }));
+      };
       switch (f.type) {
         case 'ipr_data': item.section_type = 'ipr'; setIprSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, ipr: true })); break;
         case 'ipr_only': item.section_type = 'ipr'; setIprSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, ipr: true })); break;
@@ -289,11 +315,32 @@ export default function PlanEditor() {
         case 'audio': item.section_type = 'audio'; setAudioSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, audio: true })); break;
         case 'model_analysis': item.section_type = 'model_analysis'; setModelSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, model: true })); break;
         case 'cephalometric': item.section_type = 'cephalometric'; setCephSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, ceph: true })); break;
+        case 'tooth_chart':
+          setToothChartSections(prev => [...prev, { ...item, section_type: 'tooth_chart', data_json: { teeth: [], notes: '' }, sort_order: prev.length }]);
+          setOpenSections(p => ({ ...p, tooth_chart: true }));
+          break;
         case 'table':
         case 'key_value_table':
           item.section_type = 'table'; setTableSections(prev => [...prev, { ...item, data_json: emptyTableData(), sort_order: prev.length }]); setOpenSections(p => ({ ...p, tables: true })); break;
-        // Form primitives / docs / notes fall through into a notes/table-ish bucket if no native renderer exists yet.
-        // Unknown types are intentionally skipped so they don't pollute the plan editor.
+        // All FormBuilder form primitives become rows in the new generic Form section
+        // so admins actually see them in the plan after picking a preset.
+        case 'single_line': case 'text':
+        case 'multi_line': case 'textarea':
+        case 'wysiwyg':
+        case 'number':
+        case 'date':
+        case 'yes_no':
+        case 'radio':
+        case 'checkbox':
+        case 'dropdown':
+        case 'notes':
+        case 'file':
+        case 'pdf_doc':
+        case 'html_doc':
+        case 'key_value_table':
+        case 'signature':
+          pushForm(String(f.type));
+          break;
         default: break;
       }
     });
@@ -352,7 +399,8 @@ export default function PlanEditor() {
     if (sections) {
       const ipr: SectionItem[] = [], mov: SectionItem[] = [], img: SectionItem[] = [],
         vid: SectionItem[] = [], aud: SectionItem[] = [], feas: SectionItem[] = [],
-        model: SectionItem[] = [], ceph: SectionItem[] = [], tooth: SectionItem[] = [], tbl: SectionItem[] = [];
+        model: SectionItem[] = [], ceph: SectionItem[] = [], tooth: SectionItem[] = [], tbl: SectionItem[] = [],
+        frm: SectionItem[] = [];
 
       sections.forEach(s => {
         // Resolve media URL from storage_path if file_url is missing/blob
@@ -369,6 +417,7 @@ export default function PlanEditor() {
           case 'cephalometric': ceph.push(item); break;
           case 'tooth_chart': tooth.push(item); break;
           case 'table': tbl.push(item); break;
+          case 'form': frm.push(item); break;
         }
       });
 
@@ -400,6 +449,7 @@ export default function PlanEditor() {
       setVideoSections(vid); setAudioSections(aud); setFeasibilitySections(feas);
       setModelSections(model); setCephSections(ceph); setToothChartSections(tooth);
       setTableSections(tbl);
+      setFormSections(frm);
 
       setOpenSections(prev => ({
         ...prev,
@@ -413,6 +463,7 @@ export default function PlanEditor() {
         ceph: ceph.length > 0,
         tooth_chart: tooth.length > 0,
         tables: tbl.length > 0,
+        form: frm.length > 0,
       }));
     }
   };
@@ -449,6 +500,7 @@ export default function PlanEditor() {
         ...cephSections.map((s, i) => ({ ...s, sort_order: 400 + i })),
         ...toothChartSections.map((s, i) => ({ ...s, sort_order: 450 + i })),
         ...tableSections.map((s, i) => ({ ...s, sort_order: 500 + i })),
+        ...formSections.map((s, i) => ({ ...s, sort_order: 600 + i })),
       ];
 
       if (!currentPlanId) throw new Error('Failed to save plan.');
@@ -519,6 +571,19 @@ export default function PlanEditor() {
   };
 
   const publishPlan = async () => {
+    // Block publish when any required preset field is empty.
+    const missing: string[] = [];
+    formSections.forEach((s) => {
+      const el = s.data_json?.element;
+      if (!el?.required) return;
+      const v = s.data_json?.value;
+      const empty = v == null || v === '' || (Array.isArray(v) && v.length === 0);
+      if (empty) missing.push(el.label || s.caption || 'Field');
+    });
+    if (missing.length > 0) {
+      toast.error(`Fill required fields before publishing: ${missing.slice(0, 4).join(', ')}${missing.length > 4 ? ` and ${missing.length - 4} more` : ''}`);
+      return;
+    }
     const currentPlanId = await savePlan();
     if (!currentPlanId) return;
     // Ensure share_token exists
@@ -933,6 +998,7 @@ export default function PlanEditor() {
       cephalometric: [cephSections, setCephSections as any],
       tooth_chart: [toothChartSections, setToothChartSections as any],
       table: [tableSections, setTableSections as any],
+      form: [formSections, setFormSections as any],
     };
     const entry = setterMap[type];
     if (!entry) return;
@@ -953,7 +1019,7 @@ export default function PlanEditor() {
         return next;
       }),
     });
-  }, [isEditing, iprSections, movementSections, imageSections, videoSections, audioSections, feasibilitySections, modelSections, cephSections, toothChartSections, tableSections]);
+  }, [isEditing, iprSections, movementSections, imageSections, videoSections, audioSections, feasibilitySections, modelSections, cephSections, toothChartSections, tableSections, formSections]);
 
   const updateSectionCaption = (type: string, index: number, caption: string) => {
     const updater = (prev: SectionItem[]) => prev.map((s, i) => i === index ? { ...s, caption } : s);
@@ -968,6 +1034,7 @@ export default function PlanEditor() {
       case 'cephalometric': setCephSections(updater); break;
       case 'tooth_chart': setToothChartSections(updater); break;
       case 'table': setTableSections(updater); break;
+      case 'form': setFormSections(updater); break;
     }
   };
 
@@ -1231,7 +1298,7 @@ export default function PlanEditor() {
     </CollapsibleTrigger>
   );
 
-  const totalSections = feasibilitySections.length + iprSections.length + movementSections.length + imageSections.length + videoSections.length + audioSections.length + modelSections.length + cephSections.length + toothChartSections.length + tableSections.length;
+  const totalSections = feasibilitySections.length + iprSections.length + movementSections.length + imageSections.length + videoSections.length + audioSections.length + modelSections.length + cephSections.length + toothChartSections.length + tableSections.length + formSections.length;
 
   const addToothChart = () => {
     setToothChartSections(prev => [...prev, { section_type: 'tooth_chart', data_json: { teeth: [], notes: '' }, file_url: null, caption: `Tooth Chart ${prev.length + 1}`, sort_order: prev.length }]);
@@ -2095,6 +2162,109 @@ export default function PlanEditor() {
         </Collapsible>
 
 
+        {formSections.length > 0 && (
+          <Collapsible open={openSections.form}>
+            <Card>
+              <SectionHeader sectionKey="form" icon={<FileText className="w-4 h-4 text-primary" />} title="Form fields" count={formSections.length} />
+              <CollapsibleContent>
+                <CardContent className="pt-0 space-y-3">
+                  {Object.entries(formSections.reduce<Record<string, { idx: number; section: SectionItem }[]>>((acc, s, idx) => {
+                    const title = (s.data_json?.element?.section_title as string) || 'Form';
+                    (acc[title] ||= []).push({ idx, section: s });
+                    return acc;
+                  }, {})).map(([groupTitle, items]) => (
+                    <div key={groupTitle} className="rounded-md border border-border/50 p-3 space-y-3">
+                      <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{groupTitle}</div>
+                      {items.map(({ idx, section }) => {
+                        const el = section.data_json?.element || {};
+                        const val = section.data_json?.value;
+                        const setValue = (next: any) => setFormSections(prev => prev.map((s, i) => i === idx ? { ...s, data_json: { ...(s.data_json || {}), value: next } } : s));
+                        return (
+                          <div key={`${section.id || idx}-${el.id || idx}`} className="space-y-1">
+                            <Label className="text-xs flex items-center gap-1">
+                              {el.label || section.caption || 'Field'}
+                              {el.required && <span className="text-destructive" title="Required">*</span>}
+                            </Label>
+                            {el.description && <p className="text-[10px] text-muted-foreground">{el.description}</p>}
+                            {(() => {
+                              switch (el.type) {
+                                case 'single_line':
+                                case 'text':
+                                  return <Input value={val ?? ''} onChange={(e) => setValue(e.target.value)} disabled={!isEditing} className="h-8 text-xs" />;
+                                case 'multi_line':
+                                case 'textarea':
+                                case 'notes':
+                                  return <Textarea value={val ?? ''} onChange={(e) => setValue(e.target.value)} disabled={!isEditing} rows={3} className="text-xs" />;
+                                case 'wysiwyg':
+                                  return isEditing
+                                    ? <RichTextEditor value={val ?? ''} onChange={setValue} placeholder={el.label} minHeight="90px" />
+                                    : <div className="rounded-md border border-input bg-background px-3 py-2"><RichTextView html={val ?? ''} /></div>;
+                                case 'number':
+                                  return <Input type="number" value={val ?? ''} min={el.min} max={el.max} onChange={(e) => setValue(e.target.value === '' ? null : Number(e.target.value))} disabled={!isEditing} className="h-8 text-xs" />;
+                                case 'date':
+                                  return <Input type="date" value={val ?? ''} onChange={(e) => setValue(e.target.value)} disabled={!isEditing} className="h-8 text-xs" />;
+                                case 'yes_no':
+                                  return (
+                                    <Select value={val ?? ''} onValueChange={setValue} disabled={!isEditing}>
+                                      <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select..." /></SelectTrigger>
+                                      <SelectContent>
+                                        <SelectItem value="yes">Yes</SelectItem>
+                                        <SelectItem value="no">No</SelectItem>
+                                      </SelectContent>
+                                    </Select>
+                                  );
+                                case 'radio':
+                                case 'dropdown':
+                                  return (
+                                    <Select value={val ?? ''} onValueChange={setValue} disabled={!isEditing}>
+                                      <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select..." /></SelectTrigger>
+                                      <SelectContent>
+                                        {(el.options || []).map((o: string) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+                                      </SelectContent>
+                                    </Select>
+                                  );
+                                case 'checkbox': {
+                                  const arr: string[] = Array.isArray(val) ? val : (val ? [val] : []);
+                                  const allowMulti = el.allow_multiple !== false;
+                                  return (
+                                    <div className="flex flex-wrap gap-2">
+                                      {(el.options || []).map((o: string) => {
+                                        const checked = arr.includes(o);
+                                        return (
+                                          <label key={o} className="flex items-center gap-1 text-xs cursor-pointer">
+                                            <input
+                                              type={allowMulti ? 'checkbox' : 'radio'}
+                                              checked={checked}
+                                              disabled={!isEditing}
+                                              onChange={() => {
+                                                if (!allowMulti) { setValue([o]); return; }
+                                                const next = new Set(arr);
+                                                if (checked) next.delete(o); else next.add(o);
+                                                setValue(Array.from(next));
+                                              }}
+                                            />
+                                            {o}
+                                          </label>
+                                        );
+                                      })}
+                                    </div>
+                                  );
+                                }
+                                default:
+                                  return <Textarea value={val ?? ''} onChange={(e) => setValue(e.target.value)} disabled={!isEditing} rows={2} className="text-xs" placeholder={`(${el.type})`} />;
+                              }
+                            })()}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ))}
+                </CardContent>
+              </CollapsibleContent>
+            </Card>
+          </Collapsible>
+        )}
+
         {/* Summary footer */}
         {totalSections > 0 && (
           <div className="flex flex-wrap gap-2 text-xs">
@@ -2108,6 +2278,7 @@ export default function PlanEditor() {
             {videoSections.length > 0 && <Badge variant="secondary">✓ {videoSections.length} Videos</Badge>}
             {audioSections.length > 0 && <Badge variant="secondary">✓ {audioSections.length} Audio</Badge>}
             {tableSections.length > 0 && <Badge variant="secondary">✓ {tableSections.length} Tables</Badge>}
+            {formSections.length > 0 && <Badge variant="secondary">✓ {formSections.length} Form fields</Badge>}
           </div>
         )}
       </main>

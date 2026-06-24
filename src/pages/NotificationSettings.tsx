@@ -19,7 +19,26 @@ interface Template {
   title_template: string;
   body_template: string;
   is_email_enabled: boolean;
+  is_inapp_enabled?: boolean;
+  notify_related_parties?: boolean;
+  notify_actor?: boolean;
+  notify_admins?: boolean;
+  recipient_roles?: string[];
 }
+
+const ROLE_OPTIONS: { value: string; label: string }[] = [
+  { value: 'admin', label: 'Admins' },
+  { value: 'coordinator', label: 'Coordinators' },
+  { value: 'customer_agent', label: 'Customer agents' },
+  { value: 'accounts', label: 'Accounts' },
+  { value: 'doctor', label: 'Doctors' },
+  { value: 'clinic', label: 'Clinic users' },
+  { value: 'lab', label: 'Lab users' },
+  { value: 'production', label: 'Production' },
+  { value: 'designer', label: 'Designers' },
+  { value: 'dispatch', label: 'Dispatch' },
+  { value: 'sales', label: 'Sales' },
+];
 
 const EVENT_TYPES = [
   { value: 'new_case', label: 'New Case Submitted' },
@@ -214,6 +233,12 @@ export default function NotificationSettings() {
     setTemplates(prev => prev.map(t => t.id === id ? { ...t, is_email_enabled: value } : t));
   };
 
+  /** Patch routing/channel columns on a template. Optimistic, then persists. */
+  const updateRouting = async (id: string, patch: Partial<Template>) => {
+    setTemplates(prev => prev.map(t => t.id === id ? { ...t, ...patch } : t));
+    await supabase.from('notification_templates').update(patch as any).eq('id', id);
+  };
+
   const sendTestEmail = async (template: Template) => {
     if (!testEmailTarget) { toast.error('Enter a test email address'); return; }
     setSendingTest(template.id);
@@ -338,11 +363,56 @@ export default function NotificationSettings() {
                     <Badge variant="secondary" className="text-[9px]">{t.event_type}</Badge>
                   </div>
                   <div className="flex items-center gap-2">
-                    <div className="flex items-center gap-1 text-xs">
-                      <span>Email</span>
-                      <Switch checked={t.is_email_enabled} onCheckedChange={v => toggleEmailEnabled(t.id, v)} />
-                    </div>
                     <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => deleteTemplate(t.id)}><Trash2 className="w-3 h-3" /></Button>
+                  </div>
+                </div>
+
+                {/* Channel + recipient routing — admins control who hears about this event.
+                    Defaults are tuned so events go to related parties only, NOT all admins. */}
+                <div className="rounded-md border border-border/50 bg-muted/20 p-2 space-y-2">
+                  <div className="grid grid-cols-2 gap-2 text-[11px]">
+                    <label className="flex items-center gap-1.5">
+                      <Switch checked={t.is_inapp_enabled !== false} onCheckedChange={(v) => updateRouting(t.id, { is_inapp_enabled: v })} />
+                      <span>In-app notification</span>
+                    </label>
+                    <label className="flex items-center gap-1.5">
+                      <Switch checked={t.is_email_enabled} onCheckedChange={(v) => updateRouting(t.id, { is_email_enabled: v })} />
+                      <span>Email</span>
+                    </label>
+                    <label className="flex items-center gap-1.5">
+                      <Switch checked={t.notify_related_parties !== false} onCheckedChange={(v) => updateRouting(t.id, { notify_related_parties: v })} />
+                      <span>Related parties (patient, providers, assigned)</span>
+                    </label>
+                    <label className="flex items-center gap-1.5">
+                      <Switch checked={!!t.notify_actor} onCheckedChange={(v) => updateRouting(t.id, { notify_actor: v })} />
+                      <span>Also notify the triggering user</span>
+                    </label>
+                    <label className="flex items-center gap-1.5">
+                      <Switch checked={!!t.notify_admins} onCheckedChange={(v) => updateRouting(t.id, { notify_admins: v })} />
+                      <span>Admins</span>
+                    </label>
+                  </div>
+                  <div>
+                    <p className="text-[10px] text-muted-foreground mb-1">Also notify these roles:</p>
+                    <div className="flex flex-wrap gap-1">
+                      {ROLE_OPTIONS.filter(r => r.value !== 'admin').map((r) => {
+                        const selected = (t.recipient_roles || []).includes(r.value);
+                        return (
+                          <Badge
+                            key={r.value}
+                            variant={selected ? 'default' : 'outline'}
+                            className="cursor-pointer text-[9px]"
+                            onClick={() => {
+                              const next = new Set(t.recipient_roles || []);
+                              if (selected) next.delete(r.value); else next.add(r.value);
+                              updateRouting(t.id, { recipient_roles: Array.from(next) });
+                            }}
+                          >
+                            {r.label}
+                          </Badge>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
 
