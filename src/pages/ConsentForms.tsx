@@ -25,6 +25,9 @@ import ConsentGenerateDialog from '@/components/consent/ConsentGenerateDialog';
 import FormBuilder from '@/components/preset/FormBuilder';
 import type { BuilderSection } from '@/lib/form-builder';
 import { CONSENT_PLACEHOLDERS, applyPlaceholders } from '@/lib/consent-placeholders';
+import BuilderForm from '@/components/form/BuilderForm';
+import { buildStandaloneHtml } from '@/lib/render-form-html';
+import { Download } from 'lucide-react';
 
 interface ConsentTemplate {
   id: string;
@@ -275,6 +278,21 @@ export default function ConsentForms(props: ConsentFormsProps = {}) {
   // Sample-rendered preview for the editor.
   const previewHtml = useMemo(() => sanitizeHtml(applyPlaceholders(bodyHtml || '', SAMPLE_VALUES)), [bodyHtml]);
 
+  const downloadHtml = () => {
+    const doc = buildStandaloneHtml({
+      title: name || 'Consent template',
+      bodyHtml: applyPlaceholders(bodyHtml || '', SAMPLE_VALUES),
+      sections: fields,
+      brandLine: 'Snap-on Braces · portal.snaponbraces.in',
+    });
+    const blob = new Blob([doc], { type: 'text/html;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${(name || 'consent').replace(/[^a-z0-9_-]+/gi, '_')}.html`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+
   // Focused form body (shared between Sheet-embed and Dialog).
   const editorBody = (
     <div className="space-y-3">
@@ -318,7 +336,18 @@ export default function ConsentForms(props: ConsentFormsProps = {}) {
         </div>
         <div className="space-y-1">
           <Label className="text-xs">Live preview <span className="text-[10px] text-muted-foreground">(sample values)</span></Label>
-          <div className="prose prose-sm max-w-none border rounded p-3 bg-white text-black min-h-[420px] max-h-[480px] overflow-y-auto" dangerouslySetInnerHTML={{ __html: previewHtml || '<p class="text-muted-foreground text-xs">Type body HTML on the left — preview updates live.</p>' }} />
+          <div className="border rounded bg-white text-black min-h-[420px] max-h-[560px] overflow-y-auto p-3 space-y-3">
+            <div
+              className="prose prose-sm max-w-none"
+              dangerouslySetInnerHTML={{ __html: previewHtml || '<p class="text-muted-foreground text-xs">Type body HTML on the left — preview updates live.</p>' }}
+            />
+            {fields.length > 0 && (
+              <div className="pt-2 border-t border-border/40">
+                <div className="text-[10px] uppercase tracking-wide text-muted-foreground mb-1">Structured fields</div>
+                <BuilderForm sections={fields} mode="preview" />
+              </div>
+            )}
+          </div>
         </div>
       </div>
       <div className="space-y-1 pt-2 border-t border-border/40">
@@ -336,6 +365,9 @@ export default function ConsentForms(props: ConsentFormsProps = {}) {
       </div>
       <div className="flex flex-wrap gap-2 justify-end pt-2 border-t border-border/40">
         <Button variant="ghost" size="sm" onClick={cancelEdit}>{editId ? 'Cancel edit' : 'Cancel'}</Button>
+        <Button variant="outline" size="sm" className="gap-1" onClick={downloadHtml} disabled={!bodyHtml && fields.length === 0}>
+          <Download className="w-3 h-3" /> Download HTML
+        </Button>
         {editId && (
           <Button variant="outline" size="sm" onClick={saveAsNew} disabled={saving}>Save as new</Button>
         )}
@@ -485,7 +517,7 @@ export default function ConsentForms(props: ConsentFormsProps = {}) {
         open={generateOpen}
         onOpenChange={setGenerateOpen}
         patientId={selectedPatientId}
-        template={selectedRenderTemplate ? { id: selectedRenderTemplate.id, name: selectedRenderTemplate.name, body_html: selectedRenderTemplate.body_html } : null}
+        template={selectedRenderTemplate ? { id: selectedRenderTemplate.id, name: selectedRenderTemplate.name, body_html: selectedRenderTemplate.body_html, fields: (selectedRenderTemplate as any).fields ?? [] } : null}
       />
     </div>
   );
