@@ -571,6 +571,19 @@ export default function PlanEditor() {
   };
 
   const publishPlan = async () => {
+    // Block publish when any required preset field is empty.
+    const missing: string[] = [];
+    formSections.forEach((s) => {
+      const el = s.data_json?.element;
+      if (!el?.required) return;
+      const v = s.data_json?.value;
+      const empty = v == null || v === '' || (Array.isArray(v) && v.length === 0);
+      if (empty) missing.push(el.label || s.caption || 'Field');
+    });
+    if (missing.length > 0) {
+      toast.error(`Fill required fields before publishing: ${missing.slice(0, 4).join(', ')}${missing.length > 4 ? ` and ${missing.length - 4} more` : ''}`);
+      return;
+    }
     const currentPlanId = await savePlan();
     if (!currentPlanId) return;
     // Ensure share_token exists
