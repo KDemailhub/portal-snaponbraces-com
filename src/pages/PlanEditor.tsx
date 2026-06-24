@@ -149,7 +149,7 @@ export default function PlanEditor() {
   // Collapsible state
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     info: true, feasibility: true, ipr: true, movement: true,
-    images: false, videos: false, audio: false, model: false, ceph: false, tooth_chart: false, tables: false,
+    images: false, videos: false, audio: false, model: false, ceph: false, tooth_chart: false, tables: false, form: true,
   });
 
   // Editing section name
@@ -276,6 +276,27 @@ export default function PlanEditor() {
         ? `${sectionTitle} — ${elementLabel || ''}`.replace(/ — $/, '')
         : elementLabel || sectionTitle;
       const item: SectionItem = { section_type: '', data_json: null, file_url: null, caption, sort_order: 0 };
+      /** Build the generic form-element payload: required/options/min/max are
+       *  preserved in data_json.element so the renderer can show mandatory marks,
+       *  render checkboxes/dropdowns with the right options, and the saver can
+       *  validate against the original preset rules. `value` is null on first apply. */
+      const pushForm = (formType: string) => {
+        setFormSections(prev => [...prev, {
+          ...item,
+          section_type: 'form',
+          data_json: {
+            element: {
+              id: f.id, section_id: f.section_id, section_title: f.section_title,
+              type: formType, label: f.label, description: f.description,
+              required: !!f.required, options: f.options, allow_multiple: !!f.allow_multiple,
+              min: f.min, max: f.max, visible_when: f.visible_when,
+            },
+            value: null,
+          },
+          sort_order: prev.length,
+        }]);
+        setOpenSections(p => ({ ...p, form: true }));
+      };
       switch (f.type) {
         case 'ipr_data': item.section_type = 'ipr'; setIprSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, ipr: true })); break;
         case 'ipr_only': item.section_type = 'ipr'; setIprSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, ipr: true })); break;
@@ -294,11 +315,32 @@ export default function PlanEditor() {
         case 'audio': item.section_type = 'audio'; setAudioSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, audio: true })); break;
         case 'model_analysis': item.section_type = 'model_analysis'; setModelSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, model: true })); break;
         case 'cephalometric': item.section_type = 'cephalometric'; setCephSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, ceph: true })); break;
+        case 'tooth_chart':
+          setToothChartSections(prev => [...prev, { ...item, section_type: 'tooth_chart', data_json: { teeth: [], notes: '' }, sort_order: prev.length }]);
+          setOpenSections(p => ({ ...p, tooth_chart: true }));
+          break;
         case 'table':
         case 'key_value_table':
           item.section_type = 'table'; setTableSections(prev => [...prev, { ...item, data_json: emptyTableData(), sort_order: prev.length }]); setOpenSections(p => ({ ...p, tables: true })); break;
-        // Form primitives / docs / notes fall through into a notes/table-ish bucket if no native renderer exists yet.
-        // Unknown types are intentionally skipped so they don't pollute the plan editor.
+        // All FormBuilder form primitives become rows in the new generic Form section
+        // so admins actually see them in the plan after picking a preset.
+        case 'single_line': case 'text':
+        case 'multi_line': case 'textarea':
+        case 'wysiwyg':
+        case 'number':
+        case 'date':
+        case 'yes_no':
+        case 'radio':
+        case 'checkbox':
+        case 'dropdown':
+        case 'notes':
+        case 'file':
+        case 'pdf_doc':
+        case 'html_doc':
+        case 'key_value_table':
+        case 'signature':
+          pushForm(String(f.type));
+          break;
         default: break;
       }
     });
