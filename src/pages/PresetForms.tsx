@@ -629,6 +629,30 @@ export default function PresetForms(props: PresetFormsProps = {}) {
     toast.success('Preset deleted');
   };
 
+  /** Save the current editor as a brand-new preset, leaving the original
+   *  row untouched. Used by the "Save as new" button next to Update. */
+  const saveAsNew = async () => {
+    if (!editingPresetId) return;
+    const existingNames = new Set(presets.map((p) => p.name.toLowerCase()));
+    let candidate = newName?.trim() || 'Untitled';
+    if (existingNames.has(candidate.toLowerCase())) {
+      let n = 2;
+      while (existingNames.has(`${candidate} (copy${n > 2 ? ' ' + n : ''})`.toLowerCase())) n++;
+      candidate = `${candidate} (copy${n > 2 ? ' ' + n : ''})`;
+    }
+    // Flip into insert-mode for this one save, then restore.
+    const prevId = editingPresetId;
+    setEditingPresetId(null);
+    const prevName = newName;
+    setNewName(candidate);
+    // addPreset reads state, so defer one tick to let setState flush.
+    await new Promise((r) => setTimeout(r, 0));
+    await addPreset();
+    // After insert, addPreset() calls resetForm(); restore neither — user
+    // intentionally created a new row and the list is refreshed.
+    void prevId; void prevName;
+  };
+
   const addField = (template?: Omit<PresetField, 'id'>) => {
     const field: PresetField = template
       ? { ...template, id: crypto.randomUUID() }
