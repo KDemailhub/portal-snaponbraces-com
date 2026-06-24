@@ -87,7 +87,7 @@ export default function ConsentGenerateDialog({
         // Resolve names for header chips.
         const ids = [r?.author_id, r?.printed_by].filter(Boolean);
         if (ids.length) {
-          const { data: profs } = await supabase.from('profiles').select('id, full_name, email').in('id', ids);
+          const { data: profs } = await supabase.from('profiles').select('id, full_name, email').in('id', ids as string[]);
           const byId: Record<string, string> = {};
           (profs || []).forEach((p: any) => { byId[p.id] = p.full_name || p.email || ''; });
           if (r?.author_id) setAuthorLabel(byId[r.author_id] || '');
