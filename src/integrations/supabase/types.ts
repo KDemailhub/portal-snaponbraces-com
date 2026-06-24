@@ -1623,59 +1623,6 @@ export type Database = {
         }
         Relationships: []
       }
-      consent_drafts: {
-        Row: {
-          created_at: string
-          fields_response: Json | null
-          html: string
-          id: string
-          ledger_note_id: string | null
-          patient_id: string
-          placeholders_resolved: Json | null
-          printed_at: string
-          printed_by: string | null
-          template_id: string | null
-          title: string
-          updated_at: string
-        }
-        Insert: {
-          created_at?: string
-          fields_response?: Json | null
-          html: string
-          id?: string
-          ledger_note_id?: string | null
-          patient_id: string
-          placeholders_resolved?: Json | null
-          printed_at?: string
-          printed_by?: string | null
-          template_id?: string | null
-          title: string
-          updated_at?: string
-        }
-        Update: {
-          created_at?: string
-          fields_response?: Json | null
-          html?: string
-          id?: string
-          ledger_note_id?: string | null
-          patient_id?: string
-          placeholders_resolved?: Json | null
-          printed_at?: string
-          printed_by?: string | null
-          template_id?: string | null
-          title?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "consent_drafts_template_id_fkey"
-            columns: ["template_id"]
-            isOneToOne: false
-            referencedRelation: "consent_templates"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       consent_otps: {
         Row: {
           channel: string
@@ -3108,48 +3055,66 @@ export type Database = {
       }
       patient_consents: {
         Row: {
+          author_id: string | null
+          body_html_snapshot: string | null
           created_at: string | null
           editable_html: string | null
+          fields_response: Json | null
           finding_ids: Json
           generated_html: string | null
           id: string
           is_deleted: boolean | null
           patient_id: string
+          printed_at: string | null
+          printed_by: string | null
           procedure_id: string | null
           signed_at: string | null
           status: string | null
           template_id: string
           treatment_option_id: string | null
+          updated_at: string | null
           witness_name: string | null
         }
         Insert: {
+          author_id?: string | null
+          body_html_snapshot?: string | null
           created_at?: string | null
           editable_html?: string | null
+          fields_response?: Json | null
           finding_ids?: Json
           generated_html?: string | null
           id?: string
           is_deleted?: boolean | null
           patient_id: string
+          printed_at?: string | null
+          printed_by?: string | null
           procedure_id?: string | null
           signed_at?: string | null
           status?: string | null
           template_id: string
           treatment_option_id?: string | null
+          updated_at?: string | null
           witness_name?: string | null
         }
         Update: {
+          author_id?: string | null
+          body_html_snapshot?: string | null
           created_at?: string | null
           editable_html?: string | null
+          fields_response?: Json | null
           finding_ids?: Json
           generated_html?: string | null
           id?: string
           is_deleted?: boolean | null
           patient_id?: string
+          printed_at?: string | null
+          printed_by?: string | null
           procedure_id?: string | null
           signed_at?: string | null
           status?: string | null
           template_id?: string
           treatment_option_id?: string | null
+          updated_at?: string | null
           witness_name?: string | null
         }
         Relationships: []

@@ -15,7 +15,7 @@ const ALLOWED_TABLES = new Set<string>([
   'production_jobs','production_stages','production_batches',
   'invoices','receipts','expenses',
   'clinical_findings','clinical_notes','procedure_records',
-  'appointments','patient_consents','consent_templates','consent_drafts','signed_consents',
+  'appointments','patient_consents','consent_templates','signed_consents',
   'aligner_treatments','aligner_changes','aligner_lots','aligner_progress_photos',
   'communications','notifications','tasks','quick_captures',
   'inventory_items','inventory_transactions',

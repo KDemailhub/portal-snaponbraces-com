@@ -1,8 +1,10 @@
 /**
  * ConsentGenerateDialog — fullscreen generate / edit / print surface.
- * Resolves placeholders against live patient context, lets the user
- * tweak the rendered HTML before printing, and saves a `consent_drafts`
- * row + a `patient_notes` ledger entry whenever Print is invoked.
+ *
+ * Single source of truth: `patient_consents`. No row is created on open.
+ * Inserts happen only on Save draft or Print & save. Reopening an existing
+ * consent rehydrates editable_html + fields_response so users can keep
+ * iterating until the consent is printed or signed.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -27,40 +29,78 @@ interface Props {
   patientId: string;
   template: { id: string; name: string; body_html: string; fields?: unknown } | null;
   treatmentOptionId?: string | null;
-  onPrinted?: (draftId: string) => void;
+  /** When set, open an existing patient_consents row instead of generating new. */
+  consentId?: string | null;
+  /** Optional pre-selected findings to record on insert. */
+  findingIds?: string[];
+  /** Auto-trigger print once the editor has rehydrated (used by list-row "Print"). */
+  autoPrint?: boolean;
+  /** Called after a draft is saved OR printed so parent lists refresh. */
+  onPersisted?: (consentId: string) => void;
 }
 
-export default function ConsentGenerateDialog({ open, onOpenChange, patientId, template, treatmentOptionId, onPrinted }: Props) {
+export default function ConsentGenerateDialog({
+  open, onOpenChange, patientId, template, treatmentOptionId,
+  consentId = null, findingIds, autoPrint = false, onPersisted,
+}: Props) {
   const { user } = useAuth();
   const [html, setHtml] = useState('');
   const [mode, setMode] = useState<'preview' | 'edit'>('preview');
   const [resolving, setResolving] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [savingDraft, setSavingDraft] = useState(false);
-  const [draftId, setDraftId] = useState<string | null>(null);
+  const [rowId, setRowId] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [printedAt, setPrintedAt] = useState<string | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
   const [fieldsResponse, setFieldsResponse] = useState<Record<string, unknown>>({});
+  const [authorLabel, setAuthorLabel] = useState<string>('');
+  const [printerLabel, setPrinterLabel] = useState<string>('');
   const taRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (!open || !template) return;
     let alive = true;
     setResolving(true);
-    setDraftId(null); setSavedAt(null); setPrintedAt(null);
+    setRowId(consentId);
+    setSavedAt(null); setPrintedAt(null);
     setFieldsResponse({});
+    setAuthorLabel(''); setPrinterLabel('');
     (async () => {
       const printedByName = user?.email || '';
       const ctx = await resolveConsentContext({ patientId, treatmentOptionId, printedByName });
       if (!alive) return;
       setValues(ctx.values);
-      setHtml(applyPlaceholders(template.body_html, ctx.values));
+      // If reopening an existing row, hydrate from DB instead of regenerating.
+      if (consentId) {
+        const { data: row } = await supabase
+          .from('patient_consents')
+          .select('id, editable_html, generated_html, fields_response, author_id, printed_by, printed_at, created_at, updated_at')
+          .eq('id', consentId)
+          .maybeSingle();
+        if (!alive) return;
+        const r = row as any;
+        setHtml(r?.editable_html || r?.generated_html || applyPlaceholders(template.body_html, ctx.values));
+        setFieldsResponse((r?.fields_response as Record<string, unknown>) || {});
+        if (r?.updated_at) setSavedAt(format(new Date(r.updated_at), 'dd/MM/yyyy HH:mm'));
+        if (r?.printed_at) setPrintedAt(format(new Date(r.printed_at), 'dd/MM/yyyy HH:mm'));
+        // Resolve names for header chips.
+        const ids = [r?.author_id, r?.printed_by].filter(Boolean);
+        if (ids.length) {
+          const { data: profs } = await (supabase as any).from('profiles').select('id, full_name, email').in('id', ids);
+          const byId: Record<string, string> = {};
+          (profs || []).forEach((p: any) => { byId[p.id] = p.full_name || p.email || ''; });
+          if (r?.author_id) setAuthorLabel(byId[r.author_id] || '');
+          if (r?.printed_by) setPrinterLabel(byId[r.printed_by] || '');
+        }
+      } else {
+        setHtml(applyPlaceholders(template.body_html, ctx.values));
+      }
       setMode('preview');
       setResolving(false);
     })();
     return () => { alive = false; };
-  }, [open, template, patientId, treatmentOptionId, user?.email]);
+  }, [open, template, patientId, treatmentOptionId, user?.email, consentId]);
 
   const safeHtml = useMemo(() => sanitizeHtml(html), [html]);
   const templateSections = useMemo(() => normalizeFields(template?.fields ?? []), [template?.fields]);
@@ -70,27 +110,34 @@ export default function ConsentGenerateDialog({ open, onOpenChange, patientId, t
     setSavingDraft(true);
     try {
       const nowIso = new Date().toISOString();
-      if (draftId) {
-        const { error } = await supabase.from('consent_drafts').update({
-          html, placeholders_resolved: values as any, fields_response: fieldsResponse as any,
-        } as any).eq('id', draftId);
+      let persistedId: string | null = rowId;
+      if (rowId) {
+        const { error } = await supabase.from('patient_consents').update({
+          editable_html: html,
+          generated_html: html,
+          fields_response: fieldsResponse as any,
+        } as any).eq('id', rowId);
         if (error) throw error;
       } else {
-        const { data, error } = await supabase.from('consent_drafts').insert({
+        const { data, error } = await supabase.from('patient_consents').insert({
           patient_id: patientId,
           template_id: template.id,
-          title: template.name,
-          html,
-          placeholders_resolved: values as any,
+          generated_html: html,
+          editable_html: html,
           fields_response: fieldsResponse as any,
-          printed_by: null,
-          printed_at: null,
+          treatment_option_id: treatmentOptionId || null,
+          finding_ids: (findingIds || []) as any,
+          status: 'draft',
+          author_id: user?.id || null,
         } as any).select('id').single();
         if (error) throw error;
-        setDraftId(data?.id || null);
+        persistedId = (data as any)?.id || null;
+        setRowId(persistedId);
       }
       setSavedAt(format(new Date(nowIso), 'dd/MM/yyyy HH:mm'));
+      if (user?.email) setAuthorLabel(authorLabel || user.email);
       toast.success('Draft saved');
+      if (persistedId) onPersisted?.(persistedId);
     } catch (e: any) {
       console.error(e);
       toast.error(e?.message || 'Could not save draft');
@@ -104,44 +151,51 @@ export default function ConsentGenerateDialog({ open, onOpenChange, patientId, t
     setPrinting(true);
     try {
       const nowIso = new Date().toISOString();
-      // Persist a draft snapshot.
-      let draftRowId = draftId;
-      if (draftRowId) {
-        const { error } = await supabase.from('consent_drafts').update({
-          html, placeholders_resolved: values as any, fields_response: fieldsResponse as any,
-          printed_by: user?.id || null, printed_at: nowIso,
-        } as any).eq('id', draftRowId);
+      // Persist a consent snapshot (insert if new, update if reopened).
+      let persistedId = rowId;
+      if (persistedId) {
+        const { error } = await supabase.from('patient_consents').update({
+          editable_html: html,
+          generated_html: html,
+          fields_response: fieldsResponse as any,
+          body_html_snapshot: html,
+          printed_by: user?.id || null,
+          printed_at: nowIso,
+        } as any).eq('id', persistedId);
         if (error) throw error;
       } else {
-        const { data: draft, error } = await supabase.from('consent_drafts').insert({
+        const { data: row, error } = await supabase.from('patient_consents').insert({
           patient_id: patientId,
           template_id: template.id,
-          title: template.name,
-          html,
-          placeholders_resolved: values as any,
+          generated_html: html,
+          editable_html: html,
           fields_response: fieldsResponse as any,
+          body_html_snapshot: html,
+          treatment_option_id: treatmentOptionId || null,
+          finding_ids: (findingIds || []) as any,
+          status: 'draft',
+          author_id: user?.id || null,
           printed_by: user?.id || null,
           printed_at: nowIso,
         } as any).select('id').single();
         if (error) throw error;
-        draftRowId = draft?.id || null;
-        setDraftId(draftRowId);
+        persistedId = (row as any)?.id || null;
+        setRowId(persistedId);
       }
       const printedStr = format(new Date(nowIso), 'dd/MM/yyyy HH:mm');
       setPrintedAt(printedStr);
+      setSavedAt(printedStr);
+      if (user?.email) setPrinterLabel(printerLabel || user.email);
 
       // Reconciliation ledger entry.
-      const { data: note } = await supabase.from('patient_notes').insert({
+      await supabase.from('patient_notes').insert({
         patient_id: patientId,
         source: 'consent_printed',
-        source_ref_id: draftRowId,
+        source_ref_id: persistedId,
         body: `Printed consent: ${template.name} · ${printedStr}`,
         author_id: user?.id || null,
-        tags: { template_id: template.id, template_name: template.name },
-      } as any).select('id').single();
-      if (note?.id && draftRowId) {
-        await supabase.from('consent_drafts').update({ ledger_note_id: note.id }).eq('id', draftRowId);
-      }
+        tags: { template_id: template.id, template_name: template.name } as any,
+      } as any);
 
       // Trigger print.
       const w = window.open('', '_blank');
@@ -163,7 +217,7 @@ export default function ConsentGenerateDialog({ open, onOpenChange, patientId, t
         w.print();
       }
       toast.success(`Consent saved and sent to printer (${printedStr})`);
-      if (draftRowId) onPrinted?.(draftRowId);
+      if (persistedId) onPersisted?.(persistedId);
       onOpenChange(false);
     } catch (e: any) {
       console.error(e);
@@ -172,6 +226,15 @@ export default function ConsentGenerateDialog({ open, onOpenChange, patientId, t
       setPrinting(false);
     }
   };
+
+  // Auto-print path: when list-row "Print" hands us an existing consent,
+  // wait for hydration to finish then fire print.
+  useEffect(() => {
+    if (!open || !autoPrint || resolving || printing || !html) return;
+    if (printedAt) return; // already printed in this session
+    print();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, autoPrint, resolving, html]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -182,12 +245,12 @@ export default function ConsentGenerateDialog({ open, onOpenChange, patientId, t
           <div className="min-w-0">
             <DialogTitle className="text-base truncate">
               {template?.name || 'Consent'}{' '}
-              <Badge variant="outline" className="ml-1 text-[10px]">Draft</Badge>
+              <Badge variant="outline" className="ml-1 text-[10px]">{printedAt ? 'Printed' : 'Draft'}</Badge>
             </DialogTitle>
             <p className="text-[11px] text-muted-foreground truncate">
               {values.patient_name || ''} · {values.today_date} {values.today_time}
-              {savedAt && <span className="ml-2 text-emerald-600">· Saved {savedAt}</span>}
-              {printedAt && <span className="ml-2 text-primary">· Printed {printedAt}</span>}
+              {savedAt && <span className="ml-2 text-emerald-600">· Saved {savedAt}{authorLabel ? ` by ${authorLabel}` : ''}</span>}
+              {printedAt && <span className="ml-2 text-primary">· Printed {printedAt}{printerLabel ? ` by ${printerLabel}` : ''}</span>}
             </p>
           </div>
           <div className="flex items-center gap-2">
