@@ -110,6 +110,7 @@ export default function ConsentGenerateDialog({
     setSavingDraft(true);
     try {
       const nowIso = new Date().toISOString();
+      let persistedId: string | null = rowId;
       if (rowId) {
         const { error } = await supabase.from('patient_consents').update({
           editable_html: html,
@@ -130,12 +131,12 @@ export default function ConsentGenerateDialog({
           author_id: user?.id || null,
         } as any).select('id').single();
         if (error) throw error;
-        setRowId((data as any)?.id || null);
+        persistedId = (data as any)?.id || null;
+        setRowId(persistedId);
       }
       setSavedAt(format(new Date(nowIso), 'dd/MM/yyyy HH:mm'));
       if (user?.email) setAuthorLabel(authorLabel || user.email);
       toast.success('Draft saved');
-      const persistedId = rowId || (await supabase.from('patient_consents').select('id').eq('patient_id', patientId).order('created_at', { ascending: false }).limit(1).single()).data?.id;
       if (persistedId) onPersisted?.(persistedId);
     } catch (e: any) {
       console.error(e);
