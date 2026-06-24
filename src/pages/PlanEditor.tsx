@@ -2149,6 +2149,109 @@ export default function PlanEditor() {
         </Collapsible>
 
 
+        {formSections.length > 0 && (
+          <Collapsible open={openSections.form}>
+            <Card>
+              <SectionHeader sectionKey="form" icon={<FileText className="w-4 h-4 text-primary" />} title="Form fields" count={formSections.length} />
+              <CollapsibleContent>
+                <CardContent className="pt-0 space-y-3">
+                  {Object.entries(formSections.reduce<Record<string, { idx: number; section: SectionItem }[]>>((acc, s, idx) => {
+                    const title = (s.data_json?.element?.section_title as string) || 'Form';
+                    (acc[title] ||= []).push({ idx, section: s });
+                    return acc;
+                  }, {})).map(([groupTitle, items]) => (
+                    <div key={groupTitle} className="rounded-md border border-border/50 p-3 space-y-3">
+                      <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{groupTitle}</div>
+                      {items.map(({ idx, section }) => {
+                        const el = section.data_json?.element || {};
+                        const val = section.data_json?.value;
+                        const setValue = (next: any) => setFormSections(prev => prev.map((s, i) => i === idx ? { ...s, data_json: { ...(s.data_json || {}), value: next } } : s));
+                        return (
+                          <div key={`${section.id || idx}-${el.id || idx}`} className="space-y-1">
+                            <Label className="text-xs flex items-center gap-1">
+                              {el.label || section.caption || 'Field'}
+                              {el.required && <span className="text-destructive" title="Required">*</span>}
+                            </Label>
+                            {el.description && <p className="text-[10px] text-muted-foreground">{el.description}</p>}
+                            {(() => {
+                              switch (el.type) {
+                                case 'single_line':
+                                case 'text':
+                                  return <Input value={val ?? ''} onChange={(e) => setValue(e.target.value)} disabled={!isEditing} className="h-8 text-xs" />;
+                                case 'multi_line':
+                                case 'textarea':
+                                case 'notes':
+                                  return <Textarea value={val ?? ''} onChange={(e) => setValue(e.target.value)} disabled={!isEditing} rows={3} className="text-xs" />;
+                                case 'wysiwyg':
+                                  return isEditing
+                                    ? <RichTextEditor value={val ?? ''} onChange={setValue} placeholder={el.label} minHeight="90px" />
+                                    : <div className="rounded-md border border-input bg-background px-3 py-2"><RichTextView html={val ?? ''} /></div>;
+                                case 'number':
+                                  return <Input type="number" value={val ?? ''} min={el.min} max={el.max} onChange={(e) => setValue(e.target.value === '' ? null : Number(e.target.value))} disabled={!isEditing} className="h-8 text-xs" />;
+                                case 'date':
+                                  return <Input type="date" value={val ?? ''} onChange={(e) => setValue(e.target.value)} disabled={!isEditing} className="h-8 text-xs" />;
+                                case 'yes_no':
+                                  return (
+                                    <Select value={val ?? ''} onValueChange={setValue} disabled={!isEditing}>
+                                      <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select..." /></SelectTrigger>
+                                      <SelectContent>
+                                        <SelectItem value="yes">Yes</SelectItem>
+                                        <SelectItem value="no">No</SelectItem>
+                                      </SelectContent>
+                                    </Select>
+                                  );
+                                case 'radio':
+                                case 'dropdown':
+                                  return (
+                                    <Select value={val ?? ''} onValueChange={setValue} disabled={!isEditing}>
+                                      <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Select..." /></SelectTrigger>
+                                      <SelectContent>
+                                        {(el.options || []).map((o: string) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+                                      </SelectContent>
+                                    </Select>
+                                  );
+                                case 'checkbox': {
+                                  const arr: string[] = Array.isArray(val) ? val : (val ? [val] : []);
+                                  const allowMulti = el.allow_multiple !== false;
+                                  return (
+                                    <div className="flex flex-wrap gap-2">
+                                      {(el.options || []).map((o: string) => {
+                                        const checked = arr.includes(o);
+                                        return (
+                                          <label key={o} className="flex items-center gap-1 text-xs cursor-pointer">
+                                            <input
+                                              type={allowMulti ? 'checkbox' : 'radio'}
+                                              checked={checked}
+                                              disabled={!isEditing}
+                                              onChange={() => {
+                                                if (!allowMulti) { setValue([o]); return; }
+                                                const next = new Set(arr);
+                                                if (checked) next.delete(o); else next.add(o);
+                                                setValue(Array.from(next));
+                                              }}
+                                            />
+                                            {o}
+                                          </label>
+                                        );
+                                      })}
+                                    </div>
+                                  );
+                                }
+                                default:
+                                  return <Textarea value={val ?? ''} onChange={(e) => setValue(e.target.value)} disabled={!isEditing} rows={2} className="text-xs" placeholder={`(${el.type})`} />;
+                              }
+                            })()}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ))}
+                </CardContent>
+              </CollapsibleContent>
+            </Card>
+          </Collapsible>
+        )}
+
         {/* Summary footer */}
         {totalSections > 0 && (
           <div className="flex flex-wrap gap-2 text-xs">
