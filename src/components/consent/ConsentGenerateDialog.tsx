@@ -72,8 +72,8 @@ export default function ConsentGenerateDialog({ open, onOpenChange, patientId, t
       const nowIso = new Date().toISOString();
       if (draftId) {
         const { error } = await supabase.from('consent_drafts').update({
-          html, placeholders_resolved: values, fields_response: fieldsResponse,
-        }).eq('id', draftId);
+          html, placeholders_resolved: values as any, fields_response: fieldsResponse as any,
+        } as any).eq('id', draftId);
         if (error) throw error;
       } else {
         const { data, error } = await supabase.from('consent_drafts').insert({
@@ -81,11 +81,11 @@ export default function ConsentGenerateDialog({ open, onOpenChange, patientId, t
           template_id: template.id,
           title: template.name,
           html,
-          placeholders_resolved: values,
-          fields_response: fieldsResponse,
+          placeholders_resolved: values as any,
+          fields_response: fieldsResponse as any,
           printed_by: null,
           printed_at: null,
-        }).select('id').single();
+        } as any).select('id').single();
         if (error) throw error;
         setDraftId(data?.id || null);
       }
@@ -108,9 +108,9 @@ export default function ConsentGenerateDialog({ open, onOpenChange, patientId, t
       let draftRowId = draftId;
       if (draftRowId) {
         const { error } = await supabase.from('consent_drafts').update({
-          html, placeholders_resolved: values, fields_response: fieldsResponse,
+          html, placeholders_resolved: values as any, fields_response: fieldsResponse as any,
           printed_by: user?.id || null, printed_at: nowIso,
-        }).eq('id', draftRowId);
+        } as any).eq('id', draftRowId);
         if (error) throw error;
       } else {
         const { data: draft, error } = await supabase.from('consent_drafts').insert({
@@ -118,11 +118,11 @@ export default function ConsentGenerateDialog({ open, onOpenChange, patientId, t
           template_id: template.id,
           title: template.name,
           html,
-          placeholders_resolved: values,
-          fields_response: fieldsResponse,
+          placeholders_resolved: values as any,
+          fields_response: fieldsResponse as any,
           printed_by: user?.id || null,
           printed_at: nowIso,
-        }).select('id').single();
+        } as any).select('id').single();
         if (error) throw error;
         draftRowId = draft?.id || null;
         setDraftId(draftRowId);
