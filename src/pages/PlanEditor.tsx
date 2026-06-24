@@ -136,6 +136,11 @@ export default function PlanEditor() {
   const [cephSections, setCephSections] = useState<SectionItem[]>([]);
   const [toothChartSections, setToothChartSections] = useState<SectionItem[]>([]);
   const [tableSections, setTableSections] = useState<SectionItem[]>([]);
+  /** Generic form elements coming from FormBuilder presets — yes/no, radio,
+   *  checkbox, dropdown, single/multi line, WYSIWYG, number, date, notes.
+   *  Each item stores element metadata in data_json so required/options/etc.
+   *  flow through unchanged on save and reload. */
+  const [formSections, setFormSections] = useState<SectionItem[]>([]);
 
   // Active indices
   const [activeIprIndex, setActiveIprIndex] = useState(0);

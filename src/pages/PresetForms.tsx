@@ -801,7 +801,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
           </Button>
         </div>}
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="flex flex-wrap h-auto gap-1 mb-6">
+          {!focused && (<TabsList className="flex flex-wrap h-auto gap-1 mb-6">
             <TabsTrigger value="request_type" className="text-xs">Services</TabsTrigger>
             <TabsTrigger value="plan_preset" className="text-xs">Plan Presets</TabsTrigger>
             <TabsTrigger value="procedure" className="text-xs">Procedures (CDT)</TabsTrigger>
@@ -813,7 +813,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
             <TabsTrigger value="discount" className="text-xs">Discounts</TabsTrigger>
             <TabsTrigger value="tax" className="text-xs">Taxes</TabsTrigger>
             <TabsTrigger value="email_templates" className="text-xs"><Mail className="w-3 h-3 mr-1" />Email</TabsTrigger>
-          </TabsList>
+          </TabsList>)}
 
           {/* Procedures (CDT) — editable catalog. Drives clinical fees, plan rows, and auto-invoice on completion. */}
           <TabsContent value="procedure">
@@ -1387,7 +1387,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
         </Tabs>
 
         {/* Existing Presets for active tab (not email_templates) */}
-        {activeTab !== 'email_templates' && (
+        {activeTab !== 'email_templates' && !focused && (
           <div className="mt-6 space-y-3">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <h3 className="text-sm font-semibold text-muted-foreground">Existing {activeTab.replace('_', ' ')} presets ({tabPresets.length}{currentSearch ? ` of ${baseTabPresets.length}` : ''})</h3>
