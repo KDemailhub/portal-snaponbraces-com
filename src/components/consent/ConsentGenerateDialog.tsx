@@ -12,8 +12,9 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
-import { Printer, Save, Loader2, Eye, Code2 } from 'lucide-react';
+import { Printer, Save, Loader2, Eye, Code2, Pencil } from 'lucide-react';
 import { sanitizeHtml } from '@/lib/sanitize';
+import { RichTextEditor } from '@/components/ui/rich-text-editor';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { resolveConsentContext, applyPlaceholders } from '@/lib/consent-placeholders';
@@ -45,7 +46,7 @@ export default function ConsentGenerateDialog({
 }: Props) {
   const { user } = useAuth();
   const [html, setHtml] = useState('');
-  const [mode, setMode] = useState<'preview' | 'edit'>('preview');
+  const [mode, setMode] = useState<'preview' | 'edit' | 'html'>('preview');
   const [resolving, setResolving] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [savingDraft, setSavingDraft] = useState(false);
@@ -96,7 +97,7 @@ export default function ConsentGenerateDialog({
       } else {
         setHtml(applyPlaceholders(template.body_html, ctx.values));
       }
-      setMode('preview');
+      setMode('edit');
       setResolving(false);
     })();
     return () => { alive = false; };
@@ -254,10 +255,11 @@ export default function ConsentGenerateDialog({
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <Tabs value={mode} onValueChange={(v) => setMode(v as 'preview' | 'edit')}>
+            <Tabs value={mode} onValueChange={(v) => setMode(v as 'preview' | 'edit' | 'html')}>
               <TabsList className="h-8">
+                <TabsTrigger value="edit" className="text-xs gap-1"><Pencil className="w-3 h-3" />Edit</TabsTrigger>
                 <TabsTrigger value="preview" className="text-xs gap-1"><Eye className="w-3 h-3" />Preview</TabsTrigger>
-                <TabsTrigger value="edit" className="text-xs gap-1"><Code2 className="w-3 h-3" />Edit HTML</TabsTrigger>
+                <TabsTrigger value="html" className="text-xs gap-1"><Code2 className="w-3 h-3" />HTML</TabsTrigger>
               </TabsList>
             </Tabs>
             <Button size="sm" variant="outline" className="gap-1" disabled={printing || savingDraft || resolving || !html} onClick={saveDraft}>
@@ -288,6 +290,23 @@ export default function ConsentGenerateDialog({
                 />
                 {templateSections.length > 0 && (
                   <div className="pt-3 border-t border-border/40">
+                    <BuilderForm
+                      sections={templateSections}
+                      mode="fill"
+                      values={fieldsResponse}
+                      onChange={setFieldsResponse}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : mode === 'edit' ? (
+            <div className="h-full overflow-y-auto p-4 sm:p-6">
+              <div className="max-w-[820px] mx-auto space-y-3">
+                <RichTextEditor value={html} onChange={setHtml} className="min-h-[60vh]" />
+                {templateSections.length > 0 && (
+                  <div className="pt-2">
+                    <p className="text-[11px] font-medium text-muted-foreground mb-1">Structured fields</p>
                     <BuilderForm
                       sections={templateSections}
                       mode="fill"
