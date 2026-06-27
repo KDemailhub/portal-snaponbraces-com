@@ -274,9 +274,15 @@ export default function SubmittedCases() {
                 <CardContent className="p-4 flex items-center gap-3">
                   {(() => {
                     const firstImg = (c.attachments || []).find((a: any) => (a.type || '').startsWith('image/') && a.url);
-                    return firstImg ? (
-                      <img src={(firstImg as any).url} alt="" className="w-12 h-12 rounded object-cover border shrink-0" loading="lazy" />
-                    ) : null;
+                    const url = firstImg ? (firstImg as any).url : undefined;
+                    return (
+                      <EntityAvatar
+                        patientId={(c as any).patient_id || c.id}
+                        name={c.patient_name}
+                        url={url ?? (((c as any).patient_id) ? undefined : null)}
+                        size={48}
+                      />
+                    );
                   })()}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
@@ -355,6 +361,21 @@ export default function SubmittedCases() {
             {filtered.map(c => (
               <Card key={c.id} className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => navigate(`/case-submission/${c.id}`)}>
                 <CardContent className="p-4 space-y-2">
+                  {(() => {
+                    const firstImg = (c.attachments || []).find((a: any) => (a.type || '').startsWith('image/') && a.url);
+                    const url = firstImg ? (firstImg as any).url : undefined;
+                    return (
+                      <div className="w-full aspect-video rounded overflow-hidden bg-muted flex items-center justify-center">
+                        <EntityAvatar
+                          patientId={(c as any).patient_id || c.id}
+                          name={c.patient_name}
+                          url={url ?? (((c as any).patient_id) ? undefined : null)}
+                          size={120}
+                          className="rounded-none w-full h-full"
+                        />
+                      </div>
+                    );
+                  })()}
                   <div className="flex items-center justify-between">
                     <span className="font-medium text-sm truncate">{c.patient_name}</span>
                     {statusBadge(c.status)}
