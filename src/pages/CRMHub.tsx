@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { ExportMenu } from '@/components/ExportMenu';
 import { EmptyState } from '@/components/ui/empty-state';
+import { EntityAvatar } from '@/components/ui/entity-avatar';
 import { useRole } from '@/hooks/useRole';
 import { usePermissions } from '@/hooks/usePermissions';
 import InquiryFunnel from '@/components/crm/InquiryFunnel';
