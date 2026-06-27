@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { ExportMenu } from '@/components/ExportMenu';
 import { EmptyState } from '@/components/ui/empty-state';
+import { EntityAvatar } from '@/components/ui/entity-avatar';
 import { useRole } from '@/hooks/useRole';
 import { usePermissions } from '@/hooks/usePermissions';
 import InquiryFunnel from '@/components/crm/InquiryFunnel';
@@ -503,8 +504,9 @@ export default function CRMHub() {
                         )}
                         {linkedProjects.length === 0 ? <p className="text-sm text-muted-foreground">No linked projects</p> : linkedProjects.map((p: any) => (
                           <Card key={p.id} className="cursor-pointer hover:shadow-sm" onClick={() => navigate(`/patient/${p.id}`)}>
-                            <CardContent className="p-3 flex items-center justify-between">
-                              <div>
+                            <CardContent className="p-3 flex items-center justify-between gap-3">
+                              <EntityAvatar patientId={p.id} name={p.patient_name} size={36} />
+                              <div className="flex-1 min-w-0">
                                 <p className="text-xs font-medium">{p.patient_name}</p>
                                 <p className="text-[10px] text-muted-foreground">{formatDate(p.created_at)}{p.clinic_name ? ` • ${p.clinic_name}` : ''}</p>
                               </div>

@@ -12,7 +12,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Search, Download, FileText, ImageIcon, Film, Eye, EyeOff, LayoutGrid, List, Trash2, CheckSquare, Share2 } from 'lucide-react';
+import { Search, Download, FileText, ImageIcon, Film, Eye, EyeOff, LayoutGrid, List, Trash2, CheckSquare, Share2, Star, Play } from 'lucide-react';
+import { isSystemTag } from '@/lib/tag-presets';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -42,6 +43,7 @@ interface AssetRow {
   source_detail?: string;
   tags?: string[];
   uploaded_by?: string | null;
+  is_thumbnail?: boolean;
 }
 
 const CATEGORIES = ['All', 'Photo', 'X-Ray', 'STL', 'Video', 'Document', 'Audio', 'Other', 'Plan Section', 'Case Attachment'];
@@ -232,6 +234,7 @@ export default function GlobalAssets() {
           source: 'Asset',
           tags: assetTags,
           uploaded_by: (a as any).uploaded_by || null,
+          is_thumbnail: (a as any).is_thumbnail || false,
         });
       });
     }
@@ -333,6 +336,30 @@ export default function GlobalAssets() {
     return { rows: allAssets, tags: [...tagSet].sort() };
   }
 
+  /** Toggle this asset as the pinned project thumbnail. Trigger clears siblings. */
+  const toggleThumbnail = async (asset: AssetRow) => {
+    if (!isDeletable(asset.id) || !asset.patient_id) return;
+    const next = !asset.is_thumbnail;
+    const { error } = await supabase.from('assets').update({ is_thumbnail: next } as any).eq('id', asset.id);
+    if (error) { toast.error(error.message); return; }
+    setAssets(prev => prev.map(a => {
+      if (a.id === asset.id) return { ...a, is_thumbnail: next };
+      // When pinning, clear siblings on the same project.
+      if (next && a.patient_id === asset.patient_id) return { ...a, is_thumbnail: false };
+      return a;
+    }));
+    qc.invalidateQueries({ queryKey: ['entity-thumbnails'] });
+    toast.success(next ? 'Set as project thumbnail' : 'Unpinned thumbnail');
+  };
+
+  // Tag visibility: hide noisy system/auto-id tags for non-admins.
+  const visibleAllTags = useMemo(
+    () => isAdmin ? allTags : allTags.filter(t => !isSystemTag(t)),
+    [allTags, isAdmin],
+  );
+  const filterTagsForUser = (tags: string[] | undefined) =>
+    isAdmin ? (tags || []) : (tags || []).filter(t => !isSystemTag(t));
+
   const filtered = useMemo(() => {
     let result = isAdmin ? assets : assets.filter(a => a.is_viewable);
     // Per-asset view gating: respect view_own / view_others.
@@ -354,7 +381,7 @@ export default function GlobalAssets() {
     if (filterCategory !== 'All') result = result.filter(a => a.category === filterCategory);
     if (filterTag !== 'All') result = result.filter(a => (a.tags || []).includes(filterTag));
     return result;
-  }, [assets, search, filterCategory, filterTag, isAdmin]);
+  }, [assets, search, filterCategory, filterTag, isAdmin, user?.id, policy]);
 
   // Reset render window whenever the filtered list changes shape.
   useEffect(() => { setRenderLimit(60); }, [search, filterCategory, filterTag]);
@@ -403,7 +430,7 @@ export default function GlobalAssets() {
               <SelectTrigger className="w-32 h-9 text-xs"><SelectValue placeholder="Tag" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="All">All Tags</SelectItem>
-                {allTags.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                {visibleAllTags.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
               </SelectContent>
             </Select>
           )}
@@ -550,13 +577,22 @@ export default function GlobalAssets() {
                   {asset.file_type.startsWith('image') ? (
                     <SignedImage src={asset.file_url} alt={asset.original_name || ''} className="w-full h-full object-cover" />
                   ) : asset.file_type.startsWith('video') ? (
-                    <SignedVideo
-                      src={asset.file_url}
-                      className="w-full h-full object-cover"
-                      preload="metadata"
-                      muted
-                      playsInline
-                    />
+                    <div className="relative w-full h-full">
+                      <SignedVideo
+                        src={asset.file_url}
+                        className="w-full h-full object-cover"
+                        preload="metadata"
+                        muted
+                        playsInline
+                      />
+                      <div className="absolute inset-0 flex items-center justify-center bg-black/20 pointer-events-none">
+                        <Play className="w-8 h-8 text-white drop-shadow" fill="currentColor" />
+                      </div>
+                    </div>
+                  ) : asset.file_type === 'application/pdf' || (asset.original_name || '').toLowerCase().endsWith('.pdf') ? (
+                    <object data={asset.file_url + '#toolbar=0&navpanes=0&view=FitH'} type="application/pdf" className="w-full h-full pointer-events-none">
+                      <FileText className="w-10 h-10 text-muted-foreground" />
+                    </object>
                   ) : (
                     <FileText className="w-10 h-10 text-muted-foreground" />
                   )}
@@ -564,6 +600,17 @@ export default function GlobalAssets() {
                     <Badge variant="destructive" className="absolute top-2 right-2 text-[9px]">
                       <EyeOff className="w-2.5 h-2.5 mr-0.5" /> Hidden
                     </Badge>
+                  )}
+                  {/* Pin-as-thumbnail star (top-right). Only for real, project-linked image assets. */}
+                  {isDeletable(asset.id) && asset.patient_id && asset.file_type.startsWith('image') && (
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); toggleThumbnail(asset); }}
+                      className={`absolute top-2 right-2 rounded-full p-1 transition-colors ${asset.is_thumbnail ? 'bg-amber-400 text-white' : 'bg-background/80 text-muted-foreground hover:text-amber-500'}`}
+                      title={asset.is_thumbnail ? 'Pinned as project thumbnail — click to unpin' : 'Pin as project thumbnail'}
+                    >
+                      <Star className="w-3.5 h-3.5" fill={asset.is_thumbnail ? 'currentColor' : 'none'} />
+                    </button>
                   )}
                 </div>
                 <CardContent className="p-3 space-y-1">
@@ -579,7 +626,7 @@ export default function GlobalAssets() {
                   {/* Tags */}
                   {isDeletable(asset.id) && (
                     <div className="flex flex-wrap gap-0.5 items-center" onClick={e => e.stopPropagation()}>
-                      {(asset.tags || []).map(t => (
+                      {filterTagsForUser(asset.tags).map(t => (
                         <Badge key={t} variant="secondary" className="text-[8px] h-4 px-1">{t}</Badge>
                       ))}
                       {editingTagId === asset.id ? (
@@ -650,11 +697,17 @@ export default function GlobalAssets() {
                       <span className="text-[10px] text-muted-foreground">{asset.patient_name}</span>
                       <Badge className={`text-[9px] ${sourceBadgeColor(asset.source)}`}>{asset.source}</Badge>
                       {asset.source_detail && <Badge variant="outline" className="text-[9px]">{asset.source_detail}</Badge>}
-                      {(asset.tags || []).map(t => <Badge key={t} variant="secondary" className="text-[8px] h-4 px-1">{t}</Badge>)}
+                      {filterTagsForUser(asset.tags).map(t => <Badge key={t} variant="secondary" className="text-[8px] h-4 px-1">{t}</Badge>)}
                       <span className="text-[10px] text-muted-foreground">{formatDate(asset.created_at)}</span>
+                      {asset.is_thumbnail && <Badge className="text-[8px] h-4 px-1 bg-amber-500 text-white">★ Thumbnail</Badge>}
                     </div>
                   </div>
                   <Badge variant="outline" className="text-[9px] shrink-0">{asset.category}</Badge>
+                  {isDeletable(asset.id) && asset.patient_id && asset.file_type.startsWith('image') && (
+                    <Button variant="ghost" size="icon" className={`h-6 w-6 shrink-0 ${asset.is_thumbnail ? 'text-amber-500' : 'text-muted-foreground hover:text-amber-500'}`} title={asset.is_thumbnail ? 'Unpin thumbnail' : 'Pin as project thumbnail'} onClick={(e) => { e.stopPropagation(); toggleThumbnail(asset); }}>
+                      <Star className="w-3 h-3" fill={asset.is_thumbnail ? 'currentColor' : 'none'} />
+                    </Button>
+                  )}
                   {asset.patient_id && (
                     <Button variant="ghost" size="icon" className="h-6 w-6 text-primary shrink-0" title="Share to companion" onClick={(e) => { e.stopPropagation(); shareToCompanion(asset); }}>
                       <Share2 className="w-3 h-3" />
