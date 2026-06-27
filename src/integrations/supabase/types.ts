@@ -848,6 +848,7 @@ export type Database = {
           id: string
           is_deleted: boolean | null
           is_downloadable: boolean | null
+          is_thumbnail: boolean
           is_viewable: boolean | null
           original_name: string | null
           related_id: string | null
@@ -865,6 +866,7 @@ export type Database = {
           id?: string
           is_deleted?: boolean | null
           is_downloadable?: boolean | null
+          is_thumbnail?: boolean
           is_viewable?: boolean | null
           original_name?: string | null
           related_id?: string | null
@@ -882,6 +884,7 @@ export type Database = {
           id?: string
           is_deleted?: boolean | null
           is_downloadable?: boolean | null
+          is_thumbnail?: boolean
           is_viewable?: boolean | null
           original_name?: string | null
           related_id?: string | null
