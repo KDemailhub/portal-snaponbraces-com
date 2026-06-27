@@ -22,10 +22,40 @@ export const CLINICAL_TAG_PRESETS: TagPresetCategory[] = [
     tags: ['Panoramic', 'Cephalometric', 'CBCT', 'Periapical'],
   },
   {
+    label: 'Stage',
+    tags: ['Before', 'Progress', 'After'],
+  },
+  {
     label: 'General',
     tags: ['Document', 'Report', 'Consent Form', 'Other'],
   },
 ];
+
+// Identifiers used by the thumbnail resolver — kept in priority order.
+export const THUMBNAIL_FALLBACK_TAGS = [
+  'Extraoral Frontal',
+  'Lateral Cephalogram',
+  'Cephalometric',
+  'Intraoral Frontal',
+];
+
+/**
+ * Detect "system" / auto-generated tags that are noise for non-admins
+ * in the Global Assets tag picker (display ids, internal scopes, UUIDs).
+ */
+export function isSystemTag(tag: string): boolean {
+  if (!tag) return false;
+  const t = tag.trim();
+  // UUID
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(t)) return true;
+  // Conventional internal prefixes (display ids).
+  if (/^(PT|CA|PL|PH|INV|RCT|JRN|JOB|LOT|VO|SHP|EXP|TASK|CONS|REQ)[-_:][A-Z0-9-]+$/i.test(t)) return true;
+  // Anything starting with sys: / internal: / id:
+  if (/^(sys|internal|id|ref|uuid|scope)[:=]/i.test(t)) return true;
+  // 16+ char hex strings
+  if (/^[0-9a-f]{16,}$/i.test(t)) return true;
+  return false;
+}
 
 /** Flat list of all default preset tag names */
 export const ALL_PRESET_TAGS: string[] = CLINICAL_TAG_PRESETS.flatMap(c => c.tags);
