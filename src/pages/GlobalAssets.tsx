@@ -12,7 +12,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Search, Download, FileText, ImageIcon, Film, Eye, EyeOff, LayoutGrid, List, Trash2, CheckSquare, Share2 } from 'lucide-react';
+import { Search, Download, FileText, ImageIcon, Film, Eye, EyeOff, LayoutGrid, List, Trash2, CheckSquare, Share2, Star, Play } from 'lucide-react';
+import { isSystemTag } from '@/lib/tag-presets';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -42,6 +43,7 @@ interface AssetRow {
   source_detail?: string;
   tags?: string[];
   uploaded_by?: string | null;
+  is_thumbnail?: boolean;
 }
 
 const CATEGORIES = ['All', 'Photo', 'X-Ray', 'STL', 'Video', 'Document', 'Audio', 'Other', 'Plan Section', 'Case Attachment'];
@@ -232,6 +234,7 @@ export default function GlobalAssets() {
           source: 'Asset',
           tags: assetTags,
           uploaded_by: (a as any).uploaded_by || null,
+          is_thumbnail: (a as any).is_thumbnail || false,
         });
       });
     }
@@ -333,6 +336,30 @@ export default function GlobalAssets() {
     return { rows: allAssets, tags: [...tagSet].sort() };
   }
 
+  /** Toggle this asset as the pinned project thumbnail. Trigger clears siblings. */
+  const toggleThumbnail = async (asset: AssetRow) => {
+    if (!isDeletable(asset.id) || !asset.patient_id) return;
+    const next = !asset.is_thumbnail;
+    const { error } = await supabase.from('assets').update({ is_thumbnail: next } as any).eq('id', asset.id);
+    if (error) { toast.error(error.message); return; }
+    setAssets(prev => prev.map(a => {
+      if (a.id === asset.id) return { ...a, is_thumbnail: next };
+      // When pinning, clear siblings on the same project.
+      if (next && a.patient_id === asset.patient_id) return { ...a, is_thumbnail: false };
+      return a;
+    }));
+    qc.invalidateQueries({ queryKey: ['entity-thumbnails'] });
+    toast.success(next ? 'Set as project thumbnail' : 'Unpinned thumbnail');
+  };
+
+  // Tag visibility: hide noisy system/auto-id tags for non-admins.
+  const visibleAllTags = useMemo(
+    () => isAdmin ? allTags : allTags.filter(t => !isSystemTag(t)),
+    [allTags, isAdmin],
+  );
+  const filterTagsForUser = (tags: string[] | undefined) =>
+    isAdmin ? (tags || []) : (tags || []).filter(t => !isSystemTag(t));
+
   const filtered = useMemo(() => {
     let result = isAdmin ? assets : assets.filter(a => a.is_viewable);
     // Per-asset view gating: respect view_own / view_others.
@@ -354,7 +381,7 @@ export default function GlobalAssets() {
     if (filterCategory !== 'All') result = result.filter(a => a.category === filterCategory);
     if (filterTag !== 'All') result = result.filter(a => (a.tags || []).includes(filterTag));
     return result;
-  }, [assets, search, filterCategory, filterTag, isAdmin]);
+  }, [assets, search, filterCategory, filterTag, isAdmin, user?.id, policy]);
 
   // Reset render window whenever the filtered list changes shape.
   useEffect(() => { setRenderLimit(60); }, [search, filterCategory, filterTag]);
