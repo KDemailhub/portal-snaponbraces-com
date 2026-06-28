@@ -170,8 +170,14 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
     const labelFor = (tab: string) => {
       const sectionType = TAB_TO_SECTION_TYPE[tab];
       if (sectionType) {
+        // Captions are stored as "<Section Title> — <Element Label>" when
+        // produced via the form-builder preset. For the tab label we want
+        // only the user-renamed section title, not the per-element label.
         const sec = planSections.find(s => s.section_type === sectionType && s.caption && s.caption.trim());
-        if (sec?.caption) return sec.caption;
+        if (sec?.caption) {
+          const prefix = sec.caption.split(' — ')[0]?.trim();
+          if (prefix) return prefix;
+        }
       }
       return TAB_LABELS[tab] || tab;
     };
