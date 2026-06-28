@@ -25,6 +25,7 @@ import { format } from 'date-fns';
 import SnaponLogo from '@/components/SnaponLogo';
 import ThemeToggle from '@/components/ThemeToggle';
 import BulkImportDialog from '@/components/BulkImportDialog';
+import { EntityAvatar } from '@/components/ui/entity-avatar';
 
 interface PatientRow {
   id: string;
@@ -401,7 +402,8 @@ export default function Dashboard() {
     return (
       <Card key={p.id} className={`group hover:shadow-md transition-shadow ${isArchived ? 'opacity-70' : ''}`}>
         <CardHeader className="pb-2 cursor-pointer" onClick={() => !isArchived && navigate(`/patient/${p.id}`)}>
-          <div className="flex items-start justify-between">
+          <div className="flex items-start justify-between gap-3">
+            <EntityAvatar patientId={p.id} name={p.patient_name} size={44} />
             <div className="flex-1 min-w-0">
               <CardTitle className="text-base truncate">{p.patient_name}</CardTitle>
               <CardDescription className="text-xs space-x-2">
@@ -742,9 +744,14 @@ export default function Dashboard() {
                           <React.Fragment key={p.id}>
                           <tr className={`border-b border-border/50 hover:bg-muted/30 cursor-pointer transition-colors ${isArchived ? 'opacity-70' : ''}`} onClick={() => !isArchived && navigate(`/patient/${p.id}`)}>
                             <td className="py-2 px-3">
-                              <div className="font-medium">{p.patient_name}</div>
-                              <div className="text-xs text-muted-foreground">
-                                {p.patient_id_label}{p.patient_age ? ` • ${p.patient_age}y` : ''}{p.patient_sex ? ` ${p.patient_sex}` : ''}
+                              <div className="flex items-center gap-2">
+                                <EntityAvatar patientId={p.id} name={p.patient_name} size={32} />
+                                <div className="min-w-0">
+                                  <div className="font-medium truncate">{p.patient_name}</div>
+                                  <div className="text-xs text-muted-foreground">
+                                    {p.patient_id_label}{p.patient_age ? ` • ${p.patient_age}y` : ''}{p.patient_sex ? ` ${p.patient_sex}` : ''}
+                                  </div>
+                                </div>
                               </div>
                             </td>
                             <td className="py-2 px-3 text-muted-foreground hidden md:table-cell">{p.doctor_name || '—'}</td>
