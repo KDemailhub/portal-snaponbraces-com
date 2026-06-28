@@ -8,7 +8,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { isSystemTag } from '@/lib/tag-presets';
 
-interface AssetLite { id: string; tags: string[] | null }
+interface AssetLite { id: string; tags?: string[] | null }
 
 interface Props {
   allTags: string[];
