@@ -39,6 +39,13 @@ const TAB_LABELS: Record<string, string> = {
   model: 'Model Analysis', ceph: 'Cephalometric', tables: 'Tables', remarks: 'Remarks',
 };
 
+// Tab key -> section_type stored in plan_sections.
+const TAB_TO_SECTION_TYPE: Record<string, string> = {
+  feasibility: 'feasibility', ipr: 'ipr', movement: 'movement',
+  images: 'image', video: 'video', audio: 'audio', tooth_chart: 'tooth_chart',
+  model: 'model_analysis', ceph: 'cephalometric', tables: 'table',
+};
+
 export default function JourneyView({ shareType }: { shareType?: 'journey' | 'phase' } = {}) {
   const { token } = useParams();
   const [patient, setPatient] = useState<PatientInfo | null>(null);
