@@ -166,6 +166,16 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
 
     if (tabs.length === 0) return <p className="text-sm text-muted-foreground py-2">No content</p>;
 
+    // Prefer the author-renamed section caption (from preset/plan builder) over default tab label.
+    const labelFor = (tab: string) => {
+      const sectionType = TAB_TO_SECTION_TYPE[tab];
+      if (sectionType) {
+        const sec = planSections.find(s => s.section_type === sectionType && s.caption && s.caption.trim());
+        if (sec?.caption) return sec.caption;
+      }
+      return TAB_LABELS[tab] || tab;
+    };
+
     return (
       <div className="space-y-3">
         {tabs.length > 1 && (
@@ -180,7 +190,7 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
                     : 'text-muted-foreground hover:bg-muted'
                 }`}
               >
-                {TAB_LABELS[tab] || tab}
+                {labelFor(tab)}
               </button>
             ))}
           </div>
