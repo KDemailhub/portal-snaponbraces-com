@@ -39,6 +39,13 @@ export const THUMBNAIL_FALLBACK_TAGS = [
   'Intraoral Frontal',
 ];
 
+/** Known auto-generated system tag names the app writes on ingestion. */
+const SYSTEM_TAG_NAMES = new Set([
+  'plan', 'plan-section', 'patient-upload', 'companion-link',
+  'clinical-voice', 'case-request', 'case_request', 'reconciliation',
+  'phase', 'phase-section', 'voice-note', 'voice_note',
+]);
+
 /**
  * Detect "system" / auto-generated tags that are noise for non-admins
  * in the Global Assets tag picker (display ids, internal scopes, UUIDs).
@@ -51,9 +58,11 @@ export function isSystemTag(tag: string): boolean {
   // Conventional internal prefixes (display ids).
   if (/^(PT|CA|PL|PH|INV|RCT|JRN|JOB|LOT|VO|SHP|EXP|TASK|CONS|REQ)[-_:][A-Z0-9-]+$/i.test(t)) return true;
   // Anything starting with sys: / internal: / id:
-  if (/^(sys|internal|id|ref|uuid|scope)[:=]/i.test(t)) return true;
+  if (/^(sys|internal|id|ref|uuid|scope|sha|sha1|sha256|md5|hash|plan|phase|case|patient|companion|voice|section|inv|invoice|receipt|job|lot|shipment|expense|task|consent|request|rct|exp|jrn|ph|pt|pl|ca|cons|req|shp|vo)[:=]/i.test(t)) return true;
   // 16+ char hex strings
   if (/^[0-9a-f]{16,}$/i.test(t)) return true;
+  // Known auto-tag slugs.
+  if (SYSTEM_TAG_NAMES.has(t.toLowerCase())) return true;
   return false;
 }
 
