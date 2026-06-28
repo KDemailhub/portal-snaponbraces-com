@@ -477,73 +477,27 @@ export default function GlobalAssets() {
           )}
         </div>
 
-        {/* Admin Tag Management */}
+        {/* Admin Tag Management — slide-over to avoid cluttering the page */}
         {isAdmin && allTags.length > 0 && (
-          <div className="mb-3 p-3 rounded-lg border bg-muted/20">
-            <p className="text-[10px] font-medium text-muted-foreground mb-2">Manage Tags ({allTags.length})</p>
-            <div className="flex flex-wrap gap-1.5">
-              {allTags.map(tag => (
-                <div key={tag} className="flex items-center gap-0.5">
-                  {renameTagOld === tag ? (
-                    <Input
-                      value={renameTagNew}
-                      onChange={e => setRenameTagNew(e.target.value)}
-                      onKeyDown={async e => {
-                        if (e.key === 'Enter' && renameTagNew.trim() && renameTagNew !== tag) {
-                          // Rename tag across all assets
-                          const toUpdate = assets.filter(a => (a.tags || []).includes(tag) && isDeletable(a.id));
-                          for (const a of toUpdate) {
-                            const newTags = (a.tags || []).map(t => t === tag ? renameTagNew.trim() : t);
-                            await supabase.from('assets').update({ tags: newTags } as any).eq('id', a.id);
-                          }
-                          setAssets(prev => prev.map(a => (a.tags || []).includes(tag)
-                            ? { ...a, tags: (a.tags || []).map(t => t === tag ? renameTagNew.trim() : t) }
-                            : a
-                          ));
-                          setAllTags(prev => prev.map(t => t === tag ? renameTagNew.trim() : t).sort());
-                          setRenameTagOld(null);
-                          toast.success(`Tag "${tag}" renamed to "${renameTagNew.trim()}"`);
-                        }
-                        if (e.key === 'Escape') setRenameTagOld(null);
-                      }}
-                      onBlur={() => setRenameTagOld(null)}
-                      className="h-5 w-24 text-[9px] px-1"
-                      autoFocus
-                    />
-                  ) : (
-                    <Badge
-                      variant="secondary"
-                      className="text-[9px] h-5 px-1.5 cursor-pointer hover:bg-accent group"
-                      onClick={() => { setRenameTagOld(tag); setRenameTagNew(tag); }}
-                    >
-                      {tag}
-                      <button
-                        className="ml-1 text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
-                        onClick={async (e) => {
-                          e.stopPropagation();
-                          // Remove tag from all assets
-                          const toUpdate = assets.filter(a => (a.tags || []).includes(tag) && isDeletable(a.id));
-                          for (const a of toUpdate) {
-                            const newTags = (a.tags || []).filter(t => t !== tag);
-                            await supabase.from('assets').update({ tags: newTags } as any).eq('id', a.id);
-                          }
-                          setAssets(prev => prev.map(a => (a.tags || []).includes(tag)
-                            ? { ...a, tags: (a.tags || []).filter(t => t !== tag) }
-                            : a
-                          ));
-                          setAllTags(prev => prev.filter(t => t !== tag));
-                          toast.success(`Tag "${tag}" removed from all assets`);
-                        }}
-                      >
-                        ×
-                      </button>
-                    </Badge>
-                  )}
-                </div>
-              ))}
-            </div>
-            <p className="text-[9px] text-muted-foreground mt-1">Click tag to rename • Hover × to delete from all assets</p>
-          </div>
+          <TagManagerSheet
+            allTags={allTags}
+            assets={assets}
+            isDeletable={isDeletable}
+            onRename={(oldTag, newTag) => {
+              setAssets(prev => prev.map(a => (a.tags || []).includes(oldTag)
+                ? { ...a, tags: (a.tags || []).map(t => t === oldTag ? newTag : t) }
+                : a
+              ));
+              setAllTags(prev => Array.from(new Set(prev.map(t => t === oldTag ? newTag : t))).sort());
+            }}
+            onDelete={(tag) => {
+              setAssets(prev => prev.map(a => (a.tags || []).includes(tag)
+                ? { ...a, tags: (a.tags || []).filter(t => t !== tag) }
+                : a
+              ));
+              setAllTags(prev => prev.filter(t => t !== tag));
+            }}
+          />
         )}
 
         <p className="text-sm text-muted-foreground mb-3">{filtered.length} file{filtered.length !== 1 ? 's' : ''}{selectedIds.size > 0 ? ` • ${selectedIds.size} selected` : ''}</p>
