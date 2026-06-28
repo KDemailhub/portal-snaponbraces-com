@@ -16,6 +16,7 @@ import { Search, Download, FileText, ImageIcon, Film, Eye, EyeOff, LayoutGrid, L
 import { isSystemTag } from '@/lib/tag-presets';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Tags } from 'lucide-react';
+import { TagManagerSheet } from '@/components/assets/TagManagerSheet';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
