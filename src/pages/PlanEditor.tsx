@@ -257,7 +257,7 @@ export default function PlanEditor() {
     // Clear existing sections
     setIprSections([]); setMovementSections([]); setImageSections([]);
     setVideoSections([]); setAudioSections([]); setFeasibilitySections([]);
-    setModelSections([]); setCephSections([]); setTableSections([]);
+    setModelSections([]); setCephSections([]); setToothChartSections([]); setTableSections([]); setFormSections([]);
     setSelectedPresetId(presetId);
     applyPresetSections(preset.fields || []);
     toast.success(`Loaded preset: ${preset.name}`);
