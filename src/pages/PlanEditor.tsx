@@ -263,6 +263,21 @@ export default function PlanEditor() {
     toast.success(`Loaded preset: ${preset.name}`);
   };
 
+  const builderMetaFor = (f: any) => ({
+    section_id: f.section_id,
+    section_title: f.section_title,
+    section_sort_order: typeof f.section_sort_order === 'number' ? f.section_sort_order : 0,
+    element_id: f.id,
+    element_label: f.label,
+    element_type: f.type,
+    element_sort_order: typeof f.element_sort_order === 'number' ? f.element_sort_order : 0,
+  });
+
+  const withBuilderMeta = (data: any, f: any) => ({ ...(data || {}), _builder: builderMetaFor(f), section_title: f.section_title });
+
+  const emptyIprDataFor = (f: any) => withBuilderMeta({ maxilla: { headers: [], steps: [] }, mandible: { headers: [], steps: [] } }, f);
+  const emptyMovementDataFor = (f: any) => withBuilderMeta({ maxilla: { teeth: [], parameters: {} }, mandible: { teeth: [], parameters: {} }, extractions: { maxilla: [], mandible: [] } }, f);
+
   const applyPresetSections = (rawFields: unknown) => {
     // Tolerate both legacy flat shape and new sectioned shape from FormBuilder.
     // Each element becomes one plan-section row; if it came from a multi-element
@@ -276,7 +291,7 @@ export default function PlanEditor() {
       const caption = sectionTitle && sectionTitle !== elementLabel
         ? `${sectionTitle} — ${elementLabel || ''}`.replace(/ — $/, '')
         : elementLabel || sectionTitle;
-      const item: SectionItem = { section_type: '', data_json: null, file_url: null, caption, sort_order: 0 };
+      const item: SectionItem = { section_type: '', data_json: withBuilderMeta(null, f), file_url: null, caption, sort_order: 0 };
       /** Build the generic form-element payload: required/options/min/max are
        *  preserved in data_json.element so the renderer can show mandatory marks,
        *  render checkboxes/dropdowns with the right options, and the saver can
@@ -286,6 +301,8 @@ export default function PlanEditor() {
           ...item,
           section_type: 'form',
           data_json: {
+            _builder: builderMetaFor(f),
+            section_title: f.section_title,
             element: {
               id: f.id, section_id: f.section_id, section_title: f.section_title,
               type: formType, label: f.label, description: f.description,
@@ -299,16 +316,16 @@ export default function PlanEditor() {
         setOpenSections(p => ({ ...p, form: true }));
       };
       switch (f.type) {
-        case 'ipr_data': item.section_type = 'ipr'; setIprSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, ipr: true })); break;
-        case 'ipr_only': item.section_type = 'ipr'; setIprSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, ipr: true })); break;
-        case 'tooth_movement': item.section_type = 'movement'; setMovementSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, movement: true })); break;
-        case 'movement_only': item.section_type = 'movement'; setMovementSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, movement: true })); break;
+        case 'ipr_data': item.section_type = 'ipr'; setIprSections(prev => [...prev, { ...item, data_json: emptyIprDataFor(f), sort_order: prev.length }]); setOpenSections(p => ({ ...p, ipr: true })); break;
+        case 'ipr_only': item.section_type = 'ipr'; setIprSections(prev => [...prev, { ...item, data_json: emptyIprDataFor(f), sort_order: prev.length }]); setOpenSections(p => ({ ...p, ipr: true })); break;
+        case 'tooth_movement': item.section_type = 'movement'; setMovementSections(prev => [...prev, { ...item, data_json: emptyMovementDataFor(f), sort_order: prev.length }]); setOpenSections(p => ({ ...p, movement: true })); break;
+        case 'movement_only': item.section_type = 'movement'; setMovementSections(prev => [...prev, { ...item, data_json: emptyMovementDataFor(f), sort_order: prev.length }]); setOpenSections(p => ({ ...p, movement: true })); break;
         case 'ipr_combined':
-          setIprSections(prev => [...prev, { ...item, section_type: 'ipr', sort_order: prev.length }]);
-          setMovementSections(prev => [...prev, { ...item, section_type: 'movement', sort_order: prev.length }]);
+          setIprSections(prev => [...prev, { ...item, section_type: 'ipr', data_json: emptyIprDataFor(f), sort_order: prev.length }]);
+          setMovementSections(prev => [...prev, { ...item, section_type: 'movement', data_json: emptyMovementDataFor(f), sort_order: prev.length }]);
           setOpenSections(p => ({ ...p, ipr: true, movement: true }));
           break;
-        case 'feasibility': item.section_type = 'feasibility'; setFeasibilitySections(prev => [...prev, { ...item, data_json: {}, sort_order: prev.length }]); setOpenSections(p => ({ ...p, feasibility: true })); break;
+        case 'feasibility': item.section_type = 'feasibility'; setFeasibilitySections(prev => [...prev, { ...item, data_json: withBuilderMeta({}, f), sort_order: prev.length }]); setOpenSections(p => ({ ...p, feasibility: true })); break;
         case 'image':
         case 'images': item.section_type = 'image'; setImageSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, images: true })); break;
         case 'gallery': item.section_type = 'image'; setImageSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, images: true })); break;
@@ -317,12 +334,12 @@ export default function PlanEditor() {
         case 'model_analysis': item.section_type = 'model_analysis'; setModelSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, model: true })); break;
         case 'cephalometric': item.section_type = 'cephalometric'; setCephSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, ceph: true })); break;
         case 'tooth_chart':
-          setToothChartSections(prev => [...prev, { ...item, section_type: 'tooth_chart', data_json: { teeth: [], notes: '' }, sort_order: prev.length }]);
+          setToothChartSections(prev => [...prev, { ...item, section_type: 'tooth_chart', data_json: withBuilderMeta({ teeth: [], notes: '' }, f), sort_order: prev.length }]);
           setOpenSections(p => ({ ...p, tooth_chart: true }));
           break;
         case 'table':
         case 'key_value_table':
-          item.section_type = 'table'; setTableSections(prev => [...prev, { ...item, data_json: emptyTableData(), sort_order: prev.length }]); setOpenSections(p => ({ ...p, tables: true })); break;
+          item.section_type = 'table'; setTableSections(prev => [...prev, { ...item, data_json: withBuilderMeta(emptyTableData(), f), sort_order: prev.length }]); setOpenSections(p => ({ ...p, tables: true })); break;
         // All FormBuilder form primitives become rows in the new generic Form section
         // so admins actually see them in the plan after picking a preset.
         case 'single_line': case 'text':
