@@ -96,6 +96,7 @@ import { recordRecentView } from '@/hooks/useRecentlyViewed';
 import ProductionStatusStrip from '@/components/ProductionStatusStrip';
 import { ensureBlankIPRSections } from '@/lib/plan-section-normalization';
 import CreateInvoiceFromPlanButton from '@/components/billing/CreateInvoiceFromPlanButton';
+import PlanContentTabs from '@/components/plan/PlanContentTabs';
 import RecordPaymentDialog from '@/components/billing/RecordPaymentDialog';
 import { canRecordPayment, canEditInvoice, canDeleteInvoice, canViewInvoice } from '@/lib/billing-permissions';
 import { MoreVertical, Eye, Pencil } from 'lucide-react';
@@ -1243,79 +1244,13 @@ export default function PatientDetail() {
                                 </TabsList>
 
                                 <TabsContent value="details" className="p-4 space-y-4 mt-0">
-                                  {feasSecs.map((sec) => <div key={sec.id}>{renderFeasibilityCard(sec.data_json, sec.caption)}</div>)}
-                                  {iprSecs.map((sec) => {
-                              const iprData = sec.data_json as IPRData;
-                              if (!iprData) return null;
-                              return <Card key={sec.id} className="p-4 space-y-3"><h4 className="text-sm font-semibold">{sec.caption || 'IPR'}</h4><IPRQuadrantDiagram iprData={iprData} extractions={(sec.data_json as any)?.extractions} toothAnnotations={(sec.data_json as any)?.toothAnnotations} /></Card>;
-                            })}
-                                  {movSecs.map((sec) => <Card key={sec.id} className="p-4 space-y-3"><h4 className="text-sm font-semibold">{sec.caption || 'Tooth Movement'}</h4><ToothMovementChart data={sec.data_json as ToothMovementData} /></Card>)}
-                                  {modelSecs.map((sec) =>
-                            <Card key={sec.id} className="p-4 space-y-3">
-                                      <h4 className="text-sm font-semibold">{sec.caption || 'Model Analysis'}</h4>
-                                      {(() => {
-                                        const isPdf = !!sec.file_url && (sec.data_json?.embedded_pdf || /\.pdf(\?|$)/i.test(sec.file_url));
-                                        if (isPdf) {
-                                          return <PdfEmbed src={sec.file_url} title={sec.caption || 'Model Analysis'} height={560} />;
-                                        }
-                                        return null;
-                                      })()}
-                                      {!sec.data_json?.embedded_pdf && sec.data_json?.discrepancies &&
-                              <div className="overflow-x-auto">
-                                          <table className="w-full text-xs border-collapse">
-                                            <thead><tr className="border-b border-border"><th className="text-left py-1 px-2">Description</th><th className="text-center py-1 px-2">Norm</th><th className="text-center py-1 px-2">Value</th><th className="text-center py-1 px-2">Diff</th></tr></thead>
-                                            <tbody>{sec.data_json.discrepancies.map((d: any, i: number) =>
-                                    <tr key={i} className="border-b border-border/20"><td className="py-1 px-2">{d.description}</td><td className="py-1 px-2 text-center text-muted-foreground">{d.norm || '—'}</td><td className="py-1 px-2 text-center font-medium">{d.value || '—'}</td><td className="py-1 px-2 text-center">{d.diff || '—'}</td></tr>
-                                    )}</tbody>
-                                          </table>
-                                        </div>
-                              }
-                                    </Card>
-                            )}
-                                  {cephSecs.map((sec) =>
-                            <Card key={sec.id} className="p-4 space-y-3">
-                                      <h4 className="text-sm font-semibold">{sec.caption || 'Cephalometric'}</h4>
-                                      {sec.data_json?.cephSvg && !sec.data_json?.htmlDoc && !(sec as any).file_url && <div className="flex justify-center max-h-48 overflow-auto" dangerouslySetInnerHTML={{ __html: sanitizeSvg(sec.data_json.cephSvg) }} />}
-                                      {(sec.data_json?.htmlDoc || (sec as any).file_url) && (
-                                        <HtmlDocFrame
-                                          html={sec.data_json?.htmlDoc}
-                                          src={sec.data_json?.htmlDoc ? undefined : (sec as any).file_url}
-                                          downloadName={sec.caption ? `${sec.caption}.html` : 'cephalometric.html'}
-                                          maxHeight={700}
-                                        />
-                                      )}
-                                    </Card>
-                            )}
-                                  {tableSecs.map((sec) => (
-                                    <Card key={sec.id} className="p-4 space-y-2">
-                                      <TableSectionView data={sec.data_json} caption={sec.caption} />
-                                    </Card>
-                                  ))}
-                                  {imgSecs.length > 0 &&
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                      {imgSecs.map((sec) =>
-                              <Card key={sec.id} className="p-3 space-y-2">
-                                          {sec.file_url && <SignedImage src={sec.file_url} alt={sec.caption || ''} className="w-full rounded-lg object-cover max-h-64" />}
-                                          {sec.caption && <p className="text-xs text-muted-foreground">{sec.caption}</p>}
-                                        </Card>
-                              )}
-                                    </div>
-                            }
-                                  {vidSecs.map((sec) => <Card key={sec.id} className="p-4 space-y-2"><h4 className="text-sm font-semibold">{sec.caption || 'Video'}</h4>{sec.file_url && <SignedVideo src={sec.file_url} controls className="w-full rounded-lg" />}</Card>)}
-                                  {audSecs
-                                    .filter((sec) => sec.file_url || sec.data_json?.transcription || (sec.caption && sec.caption.trim() && sec.caption !== 'Audio'))
-                                    .map((sec) => {
-                                      const cap = (sec.caption || '').trim();
-                                      const transcript = sec.data_json?.transcription || (cap.length > 60 ? cap : '');
-                                      const header = cap && cap.length <= 60 ? cap : 'Audio';
-                                      return (
-                                        <Card key={sec.id} className="p-4 space-y-2">
-                                          <h4 className="text-sm font-semibold">{header}</h4>
-                                          {sec.file_url && <SignedAudio src={sec.file_url} />}
-                                          {transcript && <div className="p-2 bg-muted/50 rounded text-sm">{transcript}</div>}
-                                        </Card>
-                                      );
-                                    })}
+                                  <PlanContentTabs
+                                    planId={plan.id}
+                                    sections={planSections}
+                                    includeRemarks={false}
+                                    allowDownload
+                                    mediaMode="signed"
+                                  />
 
                                   {/* Remarks */}
                                   <div className="space-y-3">

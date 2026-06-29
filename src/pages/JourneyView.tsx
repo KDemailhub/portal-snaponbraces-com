@@ -26,6 +26,7 @@ import TableSectionView from '@/components/TableSectionView';
 import { sanitizeSvg } from '@/lib/sanitize';
 import { htmlToPlainPreview } from '@/lib/format';
 import { ensureBlankIPRSections } from '@/lib/plan-section-normalization';
+import PlanContentTabs from '@/components/plan/PlanContentTabs';
 
 interface PatientInfo { patient_name: string; patient_id_label: string | null; }
 interface PhaseInfo { id: string; phase_name: string; phase_order: number; }
@@ -58,9 +59,7 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
   const [revoked, setRevoked] = useState(false);
   const [openPhases, setOpenPhases] = useState<Set<string>>(new Set());
   const [openPlans, setOpenPlans] = useState<Set<string>>(new Set());
-  const [activeTabs, setActiveTabs] = useState<Record<string, string>>({});
   const [searchQuery, setSearchQuery] = useState('');
-  const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null);
   const [branding, setBranding] = useState<{ logo_url: string | null; allow_companion_download: boolean } | null>(null);
   const allowDownload = branding?.allow_companion_download !== false; // default true if no branding row
 
@@ -129,214 +128,17 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
 
   const totalPlans = plans.length;
 
-  const getPlanTabs = (planId: string) => {
-    const planSections = sections.filter(s => s.plan_id === planId);
-    const planRemarks = remarks.filter(r => r.plan_id === planId);
-    const tabs: string[] = [];
-    if (planSections.some(s => s.section_type === 'feasibility')) tabs.push('feasibility');
-    if (planSections.some(s => s.section_type === 'ipr')) tabs.push('ipr');
-    if (planSections.some(s => s.section_type === 'movement')) tabs.push('movement');
-    if (planSections.some(s => s.section_type === 'image')) tabs.push('images');
-    if (planSections.some(s => s.section_type === 'video')) tabs.push('video');
-    if (planSections.some(s => s.section_type === 'audio')) tabs.push('audio');
-    if (planSections.some(s => s.section_type === 'tooth_chart')) tabs.push('tooth_chart');
-    if (planSections.some(s => s.section_type === 'model_analysis')) tabs.push('model');
-    if (planSections.some(s => s.section_type === 'cephalometric')) tabs.push('ceph');
-    if (planSections.some(s => s.section_type === 'table')) tabs.push('tables');
-    if (planRemarks.length > 0) tabs.push('remarks');
-    return tabs;
-  };
-
-  const setActiveTab = (planId: string, tab: string) => {
-    setActiveTabs(prev => ({ ...prev, [planId]: tab }));
-  };
-
-  const MediaMissing = () => (
-    <div className="flex items-center gap-2 p-4 bg-muted/30 rounded-lg text-sm text-muted-foreground">
-      <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
-      <span>This content may have been modified or removed. Please contact the administrator if needed.</span>
-    </div>
-  );
-
   const renderPlanContent = (plan: PlanInfo) => {
     const planSections = sections.filter(s => s.plan_id === plan.id);
     const planRemarks = remarks.filter(r => r.plan_id === plan.id);
-    const tabs = getPlanTabs(plan.id);
-    const activeTab = activeTabs[plan.id] || tabs[0] || '';
-
-    if (tabs.length === 0) return <p className="text-sm text-muted-foreground py-2">No content</p>;
-
-    // Prefer the author-renamed section caption (from preset/plan builder) over default tab label.
-    const labelFor = (tab: string) => {
-      const sectionType = TAB_TO_SECTION_TYPE[tab];
-      if (sectionType) {
-        // Captions are stored as "<Section Title> — <Element Label>" when
-        // produced via the form-builder preset. For the tab label we want
-        // only the user-renamed section title, not the per-element label.
-        const sec = planSections.find(s => s.section_type === sectionType && s.caption && s.caption.trim());
-        if (sec?.caption) {
-          const prefix = sec.caption.split(' — ')[0]?.trim();
-          if (prefix) return prefix;
-        }
-      }
-      return TAB_LABELS[tab] || tab;
-    };
-
     return (
-      <div className="space-y-3">
-        {tabs.length > 1 && (
-          <div className="flex items-center gap-1 overflow-x-auto pb-1 sticky top-0 bg-background z-10 pt-1">
-            {tabs.map(tab => (
-              <button
-                key={tab}
-                onClick={() => setActiveTab(plan.id, tab)}
-                className={`text-xs px-3 py-1.5 rounded-full whitespace-nowrap transition-colors ${
-                  activeTab === tab
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-muted-foreground hover:bg-muted'
-                }`}
-              >
-                {labelFor(tab)}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {activeTab === 'feasibility' && planSections.filter(s => s.section_type === 'feasibility').map((sec, idx) => (
-          <div key={idx}><FeasibilityCard data={sec.data_json} caption={sec.caption} /></div>
-        ))}
-
-        {activeTab === 'ipr' && planSections.filter(s => s.section_type === 'ipr').map((sec, idx) => (
-          <div key={idx} className="space-y-2">
-            {sec.caption && <p className="text-sm font-medium">{sec.caption}</p>}
-            <IPRQuadrantDiagram iprData={sec.data_json as IPRData} extractions={(sec.data_json as any)?.extractions} toothAnnotations={(sec.data_json as any)?.toothAnnotations} />
-          </div>
-        ))}
-
-        {activeTab === 'movement' && planSections.filter(s => s.section_type === 'movement').map((sec, idx) => (
-          <div key={idx}>
-            {sec.caption && <p className="text-sm font-medium mb-2">{sec.caption}</p>}
-            <ToothMovementChart data={sec.data_json as ToothMovementData} />
-          </div>
-        ))}
-
-        {activeTab === 'images' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {planSections.filter(s => s.section_type === 'image').map((sec, idx) => (
-              <div key={idx} className="space-y-1">
-                {sec.file_url ? (
-                  <div
-                    className="w-full rounded-lg overflow-hidden cursor-pointer hover:opacity-90 transition-opacity"
-                    onClick={() => setPreviewFile({ name: sec.caption || 'Image', url: sec.file_url!, type: 'image/jpeg', size: 0 })}
-                  >
-                    <WatermarkedImage src={sec.file_url} alt={sec.caption || 'Illustration'} allowDownload={allowDownload} className="w-full" />
-                  </div>
-                ) : (
-                  <MediaMissing />
-                )}
-                {sec.caption && <p className="text-xs text-muted-foreground">{sec.caption}</p>}
-              </div>
-            ))}
-          </div>
-        )}
-
-        {activeTab === 'video' && planSections.filter(s => s.section_type === 'video').map((sec, idx) => (
-          <div key={idx}>
-            {sec.caption && <p className="text-sm text-muted-foreground mb-2">{sec.caption}</p>}
-            {sec.file_url ? (
-              <video src={sec.file_url} controls controlsList="nodownload" playsInline className="w-full rounded-lg">
-                Your browser does not support video playback.
-              </video>
-            ) : (
-              <MediaMissing />
-            )}
-          </div>
-        ))}
-
-        {activeTab === 'audio' && planSections.filter(s => s.section_type === 'audio').map((sec, idx) => (
-          <div key={idx} className="space-y-2">
-            {sec.file_url ? (
-              <audio src={sec.file_url} controls controlsList="nodownload" className="w-full">Your browser does not support audio playback.</audio>
-            ) : (
-              <MediaMissing />
-            )}
-            {sec.data_json?.transcription && <div className="p-3 bg-muted/50 rounded-lg text-sm">{sec.data_json.transcription}</div>}
-          </div>
-        ))}
-
-        {activeTab === 'tooth_chart' && planSections.filter(s => s.section_type === 'tooth_chart').map((sec, idx) => {
-          const teeth: string[] = sec.data_json?.teeth || [];
-          return (
-            <div key={idx} className="space-y-2">
-              {sec.caption && <p className="text-sm font-medium">{sec.caption}</p>}
-              <PalmerToothPicker selected={new Set(teeth)} onChange={() => {}} readOnly />
-              {sec.data_json?.notes && (
-                <div className="text-xs text-muted-foreground p-2 bg-muted/40 rounded">
-                  <RichTextView html={sec.data_json.notes} />
-                </div>
-              )}
-            </div>
-          );
-        })}
-
-        {activeTab === 'remarks' && planRemarks.length > 0 && (
-          <div className="space-y-2">
-            {planRemarks.map((r, i) => (
-              <div key={i} className="flex gap-2 text-sm">
-                <span className="text-xs text-muted-foreground shrink-0">{formatDateTime(r.created_at)}</span>
-                <RichTextView html={r.remark_text} className="text-sm" />
-              </div>
-            ))}
-          </div>
-        )}
-
-        {activeTab === 'model' && planSections.filter(s => s.section_type === 'model_analysis').map((sec, idx) => {
-          const isPdf = !!sec.file_url && (sec.data_json?.embedded_pdf || /\.pdf(\?|$)/i.test(sec.file_url));
-          return (
-            <div key={idx} className="space-y-2">
-              {sec.caption && <p className="text-sm font-medium">{sec.caption}</p>}
-              {isPdf ? (
-                <PdfEmbed src={sec.file_url} title={sec.caption || 'Model Analysis'} height={560} />
-              ) : sec.data_json?.discrepancies ? (
-                <div className="overflow-x-auto rounded-lg border border-border/50">
-                  <table className="min-w-full text-xs border-collapse">
-                    <thead><tr className="bg-muted/40"><th className="text-left p-1.5">Description</th><th className="text-center p-1.5">Norm</th><th className="text-center p-1.5">Value</th><th className="text-center p-1.5">Diff</th></tr></thead>
-                    <tbody>
-                      {sec.data_json.discrepancies.map((d: any, i: number) => (
-                        <tr key={i} className="border-t border-border/30"><td className="p-1.5">{d.description}</td><td className="p-1.5 text-center text-muted-foreground">{d.norm || '—'}</td><td className="p-1.5 text-center font-medium">{d.value || '—'}</td><td className="p-1.5 text-center">{d.diff || '—'}</td></tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : null}
-            </div>
-          );
-        })}
-
-        {activeTab === 'ceph' && planSections.filter(s => s.section_type === 'cephalometric').map((sec, idx) => (
-          <div key={idx} className="space-y-3">
-            {sec.caption && <p className="text-sm font-medium">{sec.caption}</p>}
-            {sec.data_json?.cephSvg && !sec.data_json?.htmlDoc && !sec.file_url && (
-              <div className="flex justify-center border border-border/30 rounded-lg p-2 bg-card max-h-72 overflow-auto" dangerouslySetInnerHTML={{ __html: sanitizeSvg(sec.data_json.cephSvg) }} />
-            )}
-            {(sec.data_json?.htmlDoc || sec.file_url) && (
-              <HtmlDocFrame
-                html={sec.data_json?.htmlDoc}
-                src={sec.data_json?.htmlDoc ? undefined : sec.file_url}
-                downloadName={sec.caption ? `${sec.caption}.html` : 'cephalometric.html'}
-                maxHeight={900}
-              />
-            )}
-            {!sec.data_json?.htmlDoc && !sec.data_json?.cephSvg && !sec.file_url && (
-              <p className="text-sm text-muted-foreground italic">No cephalometric content uploaded.</p>
-            )}
-          </div>
-        ))}
-
-        {activeTab === 'tables' && planSections.filter(s => s.section_type === 'table').map((sec, idx) => (
-          <TableSectionView key={idx} data={sec.data_json} caption={sec.caption} />
-        ))}
-      </div>
+      <PlanContentTabs
+        planId={plan.id}
+        sections={planSections}
+        remarks={planRemarks}
+        allowDownload={allowDownload}
+        mediaMode="public"
+      />
     );
   };
 
@@ -494,13 +296,6 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
         })}
         <div className="text-center text-xs text-muted-foreground pt-8 border-t border-border/50">Generated with Snapon Braces • {format(new Date(), 'yyyy')}</div>
       </main>
-
-      <FilePreviewModal
-        file={previewFile}
-        isOpen={!!previewFile}
-        onClose={() => setPreviewFile(null)}
-        allowDownload={allowDownload}
-      />
     </div>
   );
 }

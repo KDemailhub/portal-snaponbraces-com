@@ -32,9 +32,11 @@ export function ensureBlankIPRSections<T extends PlanSectionLike>(sections: T[])
     const blankIPR = createBlankIPRFromMovement(movement);
     if (!hasArchGrid(blankIPR)) return;
 
+    const existingMeta = iprSection?.data_json?._builder;
     const data_json = {
       ...blankIPR,
       extractions: movement.extractions || detectExtractions(movement),
+      ...(existingMeta ? { _builder: existingMeta, section_title: iprSection?.data_json?.section_title || existingMeta.section_title } : {}),
     };
 
     if (iprSection) {

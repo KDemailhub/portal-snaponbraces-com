@@ -53,6 +53,7 @@ import PdfEmbed from '@/components/PdfEmbed';
 import TableSectionEditor, { emptyTableData } from '@/components/TableSectionEditor';
 import { undoToast } from '@/lib/undo-toast';
 import { normalizeFields, flattenForLegacy } from '@/lib/form-builder';
+import PlanContentTabs from '@/components/plan/PlanContentTabs';
 
 interface SectionItem {
   id?: string;
@@ -256,10 +257,50 @@ export default function PlanEditor() {
     // Clear existing sections
     setIprSections([]); setMovementSections([]); setImageSections([]);
     setVideoSections([]); setAudioSections([]); setFeasibilitySections([]);
-    setModelSections([]); setCephSections([]); setTableSections([]);
+    setModelSections([]); setCephSections([]); setToothChartSections([]); setTableSections([]); setFormSections([]);
     setSelectedPresetId(presetId);
     applyPresetSections(preset.fields || []);
     toast.success(`Loaded preset: ${preset.name}`);
+  };
+
+  const builderMetaFor = (f: any) => ({
+    section_id: f.section_id,
+    section_title: f.section_title,
+    section_sort_order: typeof f.section_sort_order === 'number' ? f.section_sort_order : 0,
+    element_id: f.id,
+    element_label: f.label,
+    element_type: f.type,
+    element_sort_order: typeof f.element_sort_order === 'number' ? f.element_sort_order : 0,
+  });
+
+  const withBuilderMeta = (data: any, f: any) => ({ ...(data || {}), _builder: builderMetaFor(f), section_title: f.section_title });
+
+  const emptyIprDataFor = (f: any) => withBuilderMeta({ maxilla: { headers: [], steps: [] }, mandible: { headers: [], steps: [] } }, f);
+  const emptyMovementDataFor = (f: any) => withBuilderMeta({ maxilla: { teeth: [], parameters: {} }, mandible: { teeth: [], parameters: {} }, extractions: { maxilla: [], mandible: [] } }, f);
+
+  const preserveSectionMeta = (data: any, existing?: SectionItem) => {
+    const builder = existing?.data_json?._builder;
+    if (!builder) return data;
+    return { ...(data || {}), _builder: builder, section_title: existing?.data_json?.section_title || builder.section_title };
+  };
+
+  const isEmptyIPRSection = (section: SectionItem) => {
+    const data = section.data_json as IPRData | null;
+    return !data || ((data.maxilla?.steps?.length || 0) === 0 && (data.mandible?.steps?.length || 0) === 0);
+  };
+
+  const isEmptyMovementSection = (section: SectionItem) => {
+    const data = section.data_json as ToothMovementData | null;
+    return !data || ((data.maxilla?.teeth?.length || 0) === 0 && (data.mandible?.teeth?.length || 0) === 0);
+  };
+
+  const sectionSortValue = (section: SectionItem, fallback: number) => {
+    const meta = section.data_json?._builder;
+    if (!meta) return fallback;
+    const sectionOrder = typeof meta.section_sort_order === 'number' ? meta.section_sort_order : 999;
+    const elementOrder = typeof meta.element_sort_order === 'number' ? meta.element_sort_order : 0;
+    const typeOffset: Record<string, number> = { feasibility: 1, ipr: 2, movement: 3, image: 4, video: 5, audio: 6, model_analysis: 7, cephalometric: 8, tooth_chart: 9, table: 10, form: 11 };
+    return sectionOrder * 1000 + elementOrder * 20 + (typeOffset[section.section_type] || 19);
   };
 
   const applyPresetSections = (rawFields: unknown) => {
@@ -275,7 +316,7 @@ export default function PlanEditor() {
       const caption = sectionTitle && sectionTitle !== elementLabel
         ? `${sectionTitle} — ${elementLabel || ''}`.replace(/ — $/, '')
         : elementLabel || sectionTitle;
-      const item: SectionItem = { section_type: '', data_json: null, file_url: null, caption, sort_order: 0 };
+      const item: SectionItem = { section_type: '', data_json: withBuilderMeta(null, f), file_url: null, caption, sort_order: 0 };
       /** Build the generic form-element payload: required/options/min/max are
        *  preserved in data_json.element so the renderer can show mandatory marks,
        *  render checkboxes/dropdowns with the right options, and the saver can
@@ -285,6 +326,8 @@ export default function PlanEditor() {
           ...item,
           section_type: 'form',
           data_json: {
+            _builder: builderMetaFor(f),
+            section_title: f.section_title,
             element: {
               id: f.id, section_id: f.section_id, section_title: f.section_title,
               type: formType, label: f.label, description: f.description,
@@ -298,16 +341,16 @@ export default function PlanEditor() {
         setOpenSections(p => ({ ...p, form: true }));
       };
       switch (f.type) {
-        case 'ipr_data': item.section_type = 'ipr'; setIprSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, ipr: true })); break;
-        case 'ipr_only': item.section_type = 'ipr'; setIprSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, ipr: true })); break;
-        case 'tooth_movement': item.section_type = 'movement'; setMovementSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, movement: true })); break;
-        case 'movement_only': item.section_type = 'movement'; setMovementSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, movement: true })); break;
+        case 'ipr_data': item.section_type = 'ipr'; setIprSections(prev => [...prev, { ...item, data_json: emptyIprDataFor(f), sort_order: prev.length }]); setOpenSections(p => ({ ...p, ipr: true })); break;
+        case 'ipr_only': item.section_type = 'ipr'; setIprSections(prev => [...prev, { ...item, data_json: emptyIprDataFor(f), sort_order: prev.length }]); setOpenSections(p => ({ ...p, ipr: true })); break;
+        case 'tooth_movement': item.section_type = 'movement'; setMovementSections(prev => [...prev, { ...item, data_json: emptyMovementDataFor(f), sort_order: prev.length }]); setOpenSections(p => ({ ...p, movement: true })); break;
+        case 'movement_only': item.section_type = 'movement'; setMovementSections(prev => [...prev, { ...item, data_json: emptyMovementDataFor(f), sort_order: prev.length }]); setOpenSections(p => ({ ...p, movement: true })); break;
         case 'ipr_combined':
-          setIprSections(prev => [...prev, { ...item, section_type: 'ipr', sort_order: prev.length }]);
-          setMovementSections(prev => [...prev, { ...item, section_type: 'movement', sort_order: prev.length }]);
+          setIprSections(prev => [...prev, { ...item, section_type: 'ipr', data_json: emptyIprDataFor(f), sort_order: prev.length }]);
+          setMovementSections(prev => [...prev, { ...item, section_type: 'movement', data_json: emptyMovementDataFor(f), sort_order: prev.length }]);
           setOpenSections(p => ({ ...p, ipr: true, movement: true }));
           break;
-        case 'feasibility': item.section_type = 'feasibility'; setFeasibilitySections(prev => [...prev, { ...item, data_json: {}, sort_order: prev.length }]); setOpenSections(p => ({ ...p, feasibility: true })); break;
+        case 'feasibility': item.section_type = 'feasibility'; setFeasibilitySections(prev => [...prev, { ...item, data_json: withBuilderMeta({}, f), sort_order: prev.length }]); setOpenSections(p => ({ ...p, feasibility: true })); break;
         case 'image':
         case 'images': item.section_type = 'image'; setImageSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, images: true })); break;
         case 'gallery': item.section_type = 'image'; setImageSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, images: true })); break;
@@ -316,12 +359,12 @@ export default function PlanEditor() {
         case 'model_analysis': item.section_type = 'model_analysis'; setModelSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, model: true })); break;
         case 'cephalometric': item.section_type = 'cephalometric'; setCephSections(prev => [...prev, { ...item, sort_order: prev.length }]); setOpenSections(p => ({ ...p, ceph: true })); break;
         case 'tooth_chart':
-          setToothChartSections(prev => [...prev, { ...item, section_type: 'tooth_chart', data_json: { teeth: [], notes: '' }, sort_order: prev.length }]);
+          setToothChartSections(prev => [...prev, { ...item, section_type: 'tooth_chart', data_json: withBuilderMeta({ teeth: [], notes: '' }, f), sort_order: prev.length }]);
           setOpenSections(p => ({ ...p, tooth_chart: true }));
           break;
         case 'table':
         case 'key_value_table':
-          item.section_type = 'table'; setTableSections(prev => [...prev, { ...item, data_json: emptyTableData(), sort_order: prev.length }]); setOpenSections(p => ({ ...p, tables: true })); break;
+          item.section_type = 'table'; setTableSections(prev => [...prev, { ...item, data_json: withBuilderMeta(emptyTableData(), f), sort_order: prev.length }]); setOpenSections(p => ({ ...p, tables: true })); break;
         // All FormBuilder form primitives become rows in the new generic Form section
         // so admins actually see them in the plan after picking a preset.
         case 'single_line': case 'text':
@@ -432,14 +475,20 @@ export default function PlanEditor() {
           const movementData = movementWithTeeth.data_json as ToothMovementData;
           const blankIpr = createBlankIPRFromMovement(movementData);
           if (blankIpr.maxilla.steps.length || blankIpr.mandible.steps.length) {
+            const existingIpr = ipr[0];
+            const existingBuilder = existingIpr?.data_json?._builder;
             const fallbackIpr = {
               section_type: 'ipr',
-              data_json: { ...blankIpr, extractions: movementData.extractions || detectExtractions(movementData) },
+              data_json: {
+                ...blankIpr,
+                extractions: movementData.extractions || detectExtractions(movementData),
+                ...(existingBuilder ? { _builder: existingBuilder, section_title: existingIpr?.data_json?.section_title || existingBuilder.section_title } : {}),
+              },
               file_url: null,
-              caption: 'IPR 1 (combined)',
+              caption: existingIpr?.caption || 'IPR 1 (combined)',
               sort_order: 50,
             };
-            if (ipr.length > 0) ipr[0] = { ...ipr[0], ...fallbackIpr };
+            if (ipr.length > 0) ipr[0] = { ...existingIpr, ...fallbackIpr };
             else ipr.push(fallbackIpr);
           }
         }
@@ -490,18 +539,12 @@ export default function PlanEditor() {
       }
 
       const allSections: SectionItem[] = [
-       ...feasibilitySections.map((s, i) => ({ ...s, sort_order: i })),
-        ...iprSections.map((s, i) => ({ ...s, sort_order: 50 + i })),
-        ...movementSections.map((s, i) => ({ ...s, sort_order: 100 + i })),
-        ...imageSections.map((s, i) => ({ ...s, sort_order: 150 + i })),
-        ...videoSections.map((s, i) => ({ ...s, sort_order: 200 + i })),
-        ...audioSections.map((s, i) => ({ ...s, sort_order: 300 + i })),
-        ...modelSections.map((s, i) => ({ ...s, sort_order: 350 + i })),
-        ...cephSections.map((s, i) => ({ ...s, sort_order: 400 + i })),
-        ...toothChartSections.map((s, i) => ({ ...s, sort_order: 450 + i })),
-        ...tableSections.map((s, i) => ({ ...s, sort_order: 500 + i })),
-        ...formSections.map((s, i) => ({ ...s, sort_order: 600 + i })),
-      ];
+        ...feasibilitySections, ...iprSections, ...movementSections, ...imageSections,
+        ...videoSections, ...audioSections, ...modelSections, ...cephSections,
+        ...toothChartSections, ...tableSections, ...formSections,
+      ]
+        .map((s, i) => ({ ...s, sort_order: sectionSortValue(s, i * 10) }))
+        .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
 
       if (!currentPlanId) throw new Error('Failed to save plan.');
 
@@ -662,8 +705,17 @@ export default function PlanEditor() {
       let content: string;
       try { content = await readFileAsText(file); if (!content.includes('Maxilla') && !content.includes('maxilla') && !content.includes('Step')) content = await readFileAsTextUTF8(file); } catch { content = await readFileAsTextUTF8(file); }
       const parsed = parseIPRCSV(content);
-      setIprSections(prev => [...prev, { section_type: 'ipr', data_json: parsed, file_url: null, caption: `IPR ${prev.length + 1}`, sort_order: prev.length }]);
-      setActiveIprIndex(iprSections.length);
+      setIprSections(prev => {
+        const targetIndex = prev.findIndex((section, index) => index === activeIprIndex && isEmptyIPRSection(section));
+        if (targetIndex >= 0) {
+          const next = [...prev];
+          next[targetIndex] = { ...next[targetIndex], data_json: preserveSectionMeta(parsed, next[targetIndex]) };
+          setActiveIprIndex(targetIndex);
+          return next;
+        }
+        setActiveIprIndex(prev.length);
+        return [...prev, { section_type: 'ipr', data_json: parsed, file_url: null, caption: `IPR ${prev.length + 1}`, sort_order: prev.length }];
+      });
       setOpenSections(prev => ({ ...prev, ipr: true }));
       toast.success('IPR data parsed!');
     } catch { toast.error('Failed to parse IPR CSV'); }
@@ -677,8 +729,17 @@ export default function PlanEditor() {
       let content: string;
       try { content = await readFileAsText(file); if (!content.includes('Maxilla') && !content.includes('maxilla') && !content.includes('Tooth')) content = await readFileAsTextUTF8(file); } catch { content = await readFileAsTextUTF8(file); }
       const parsed = parseToothMovementCSV(content);
-      setMovementSections(prev => [...prev, { section_type: 'movement', data_json: parsed, file_url: null, caption: `Movement ${prev.length + 1}`, sort_order: prev.length }]);
-      setActiveMovementIndex(movementSections.length);
+      setMovementSections(prev => {
+        const targetIndex = prev.findIndex((section, index) => index === activeMovementIndex && isEmptyMovementSection(section));
+        if (targetIndex >= 0) {
+          const next = [...prev];
+          next[targetIndex] = { ...next[targetIndex], data_json: preserveSectionMeta(parsed, next[targetIndex]) };
+          setActiveMovementIndex(targetIndex);
+          return next;
+        }
+        setActiveMovementIndex(prev.length);
+        return [...prev, { section_type: 'movement', data_json: parsed, file_url: null, caption: `Movement ${prev.length + 1}`, sort_order: prev.length }];
+      });
       setOpenSections(prev => ({ ...prev, movement: true }));
       toast.success('Movement data parsed!');
     } catch { toast.error('Failed to parse movement CSV'); }
@@ -710,13 +771,32 @@ export default function PlanEditor() {
         Object.keys(movement[arch as 'maxilla' | 'mandible'].parameters).length > 0
       );
       if (hasIPRGrid) {
-        setIprSections(prev => [...prev, { section_type: 'ipr', data_json: { ...ipr, extractions }, file_url: null, caption: `IPR ${prev.length + 1} (combined)`, sort_order: prev.length }]);
-        setActiveIprIndex(iprSections.length);
+        setIprSections(prev => {
+          const targetIndex = prev.findIndex((section, index) => index === activeIprIndex && isEmptyIPRSection(section));
+          const data = { ...ipr, extractions };
+          if (targetIndex >= 0) {
+            const next = [...prev];
+            next[targetIndex] = { ...next[targetIndex], data_json: preserveSectionMeta(data, next[targetIndex]) };
+            setActiveIprIndex(targetIndex);
+            return next;
+          }
+          setActiveIprIndex(prev.length);
+          return [...prev, { section_type: 'ipr', data_json: data, file_url: null, caption: `IPR ${prev.length + 1} (combined)`, sort_order: prev.length }];
+        });
         setOpenSections(prev => ({ ...prev, ipr: true }));
       }
       if (hasMovement) {
-        setMovementSections(prev => [...prev, { section_type: 'movement', data_json: movement, file_url: null, caption: `Movement ${prev.length + 1} (combined)`, sort_order: prev.length }]);
-        setActiveMovementIndex(movementSections.length);
+        setMovementSections(prev => {
+          const targetIndex = prev.findIndex((section, index) => index === activeMovementIndex && isEmptyMovementSection(section));
+          if (targetIndex >= 0) {
+            const next = [...prev];
+            next[targetIndex] = { ...next[targetIndex], data_json: preserveSectionMeta(movement, next[targetIndex]) };
+            setActiveMovementIndex(targetIndex);
+            return next;
+          }
+          setActiveMovementIndex(prev.length);
+          return [...prev, { section_type: 'movement', data_json: movement, file_url: null, caption: `Movement ${prev.length + 1} (combined)`, sort_order: prev.length }];
+        });
         setOpenSections(prev => ({ ...prev, movement: true }));
       }
       // Auto-populate / update the active feasibility section with stage counts
@@ -1299,6 +1379,21 @@ export default function PlanEditor() {
   );
 
   const totalSections = feasibilitySections.length + iprSections.length + movementSections.length + imageSections.length + videoSections.length + audioSections.length + modelSections.length + cephSections.length + toothChartSections.length + tableSections.length + formSections.length;
+  const readonlyPlanSections: SectionItem[] = [
+    ...feasibilitySections,
+    ...iprSections,
+    ...movementSections,
+    ...imageSections,
+    ...videoSections,
+    ...audioSections,
+    ...modelSections,
+    ...cephSections,
+    ...toothChartSections,
+    ...tableSections,
+    ...formSections,
+  ]
+    .map((s, i) => ({ ...s, sort_order: sectionSortValue(s, s.sort_order ?? i * 10) }))
+    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
 
   const addToothChart = () => {
     setToothChartSections(prev => [...prev, { section_type: 'tooth_chart', data_json: { teeth: [], notes: '' }, file_url: null, caption: `Tooth Chart ${prev.length + 1}`, sort_order: prev.length }]);
@@ -1465,6 +1560,16 @@ export default function PlanEditor() {
           </Card>
         </Collapsible>
 
+        {!isEditing ? (
+          <PlanContentTabs
+            planId={planId || 'draft-plan'}
+            sections={readonlyPlanSections}
+            includeRemarks={false}
+            allowDownload
+            mediaMode="signed"
+          />
+        ) : (
+          <>
         {/* Feasibility */}
         <Collapsible open={openSections.feasibility}>
           <Card>
@@ -2263,6 +2368,9 @@ export default function PlanEditor() {
               </CollapsibleContent>
             </Card>
           </Collapsible>
+        )}
+
+          </>
         )}
 
         {/* Summary footer */}
