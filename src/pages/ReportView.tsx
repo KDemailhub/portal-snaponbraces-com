@@ -24,6 +24,7 @@ import HtmlDocFrame from '@/components/HtmlDocFrame';
 import PdfEmbed from '@/components/PdfEmbed';
 import TableSectionView from '@/components/TableSectionView';
 import { ensureBlankIPRSections } from '@/lib/plan-section-normalization';
+import PlanContentTabs from '@/components/plan/PlanContentTabs';
 
 interface PatientInfo { patient_name: string; patient_id_label: string | null; }
 interface PlanData { plan_name: string; plan_date: string | null; notes: string | null; }
@@ -39,7 +40,6 @@ export default function ReportView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [revoked, setRevoked] = useState(false);
-  const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null);
   const [branding, setBranding] = useState<{ logo_url: string | null; allow_companion_download: boolean } | null>(null);
   const allowDownload = branding?.allow_companion_download !== false;
 
@@ -153,246 +153,20 @@ export default function ReportView() {
         </div>
       </header>
 
-      {navItems.length > 1 && <ReportNav items={navItems} />}
 
       <main className="container mx-auto px-4 max-w-4xl py-8 space-y-8 print:py-4 print:space-y-4">
-        {feasibilitySections.length > 0 && (
-          <div id="feasibility" className="scroll-mt-20 space-y-6">
-            {feasibilitySections.map((section, idx) => (
-              <FeasibilityCard key={idx} data={section.data_json} caption={section.caption} />
-            ))}
-          </div>
-        )}
-
-        {iprSections.length > 0 && (
-          <div id="ipr" className="scroll-mt-20 space-y-6">
-            {iprSections.map((section, idx) => (
-              <Card key={idx} className="print:shadow-none print:border">
-                <CardHeader><CardTitle className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-primary" />{section.caption || `IPR ${iprSections.length > 1 ? `(${idx + 1})` : ''}`}</CardTitle></CardHeader>
-                <CardContent><IPRQuadrantDiagram iprData={section.data_json as IPRData} extractions={(section.data_json as any)?.extractions} toothAnnotations={(section.data_json as any)?.toothAnnotations} /></CardContent>
-              </Card>
-            ))}
-          </div>
-        )}
-
-        {movementSections.length > 0 && (
-          <div id="movement" className="scroll-mt-20 space-y-6">
-            {movementSections.map((section, idx) => (
-              <Card key={idx} className="print:shadow-none print:border">
-                <CardHeader><CardTitle className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-primary" />{section.caption || `Tooth Movement ${movementSections.length > 1 ? `(${idx + 1})` : ''}`}</CardTitle></CardHeader>
-                <CardContent><ToothMovementChart data={section.data_json as ToothMovementData} /></CardContent>
-              </Card>
-            ))}
-          </div>
-        )}
-
-        {modelSections.length > 0 && (
-          <div id="model" className="scroll-mt-20 space-y-6">
-            {modelSections.map((section, idx) => {
-              const isPdf = !!section.file_url && (section.data_json?.embedded_pdf || /\.pdf(\?|$)/i.test(section.file_url));
-              return (
-              <Card key={idx} className="print:shadow-none print:border">
-                <CardHeader><CardTitle className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-primary" />{section.caption || 'Model Analysis'}</CardTitle></CardHeader>
-                <CardContent>
-                  {isPdf && (
-                    <PdfEmbed src={section.file_url} title={section.caption || 'Model Analysis'} height={700} allowDownload={allowDownload} />
-                  )}
-                  {!isPdf && (<>
-                  {section.data_json?.discrepancies && (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-sm border-collapse">
-                        <thead>
-                          <tr className="border-b border-border">
-                            <th className="text-left py-1.5 px-2 text-muted-foreground font-medium">Description</th>
-                            <th className="text-center py-1.5 px-2 text-muted-foreground font-medium">Norm</th>
-                            <th className="text-center py-1.5 px-2 text-muted-foreground font-medium">Value</th>
-                            <th className="text-center py-1.5 px-2 text-muted-foreground font-medium">Diff</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {section.data_json.discrepancies.map((d: any, i: number) => (
-                            <tr key={i} className="border-b border-border/30">
-                              <td className="py-1 px-2">{d.description}</td>
-                              <td className="py-1 px-2 text-center text-muted-foreground">{d.norm || '—'}</td>
-                              <td className="py-1 px-2 text-center font-medium">{d.value || '—'}</td>
-                              <td className={`py-1 px-2 text-center ${d.diff && parseFloat(d.diff) < 0 ? 'text-destructive' : ''}`}>{d.diff || '—'}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                  {section.data_json?.anteriorRatio && (
-                    <div className="mt-3 flex gap-6 text-sm">
-                      <div><span className="text-muted-foreground">Anterior Ratio:</span> <span className="font-medium">{section.data_json.anteriorRatio.value}</span> <span className="text-muted-foreground text-xs">(norm: {section.data_json.anteriorRatio.norm})</span></div>
-                      <div><span className="text-muted-foreground">Overall Ratio:</span> <span className="font-medium">{section.data_json.overallRatio?.value}</span> <span className="text-muted-foreground text-xs">(norm: {section.data_json.overallRatio?.norm})</span></div>
-                    </div>
-                  )}
-                  </>)}
-                </CardContent>
-              </Card>
-            );
-          })}
-          </div>
-        )}
-
-        {cephSections.length > 0 && (
-          <div id="ceph" className="scroll-mt-20 space-y-6">
-            {cephSections.map((section, idx) => (
-              <Card key={idx} className="print:shadow-none print:border">
-                <CardHeader><CardTitle className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-primary" />{section.caption || 'Cephalometric Analysis'}</CardTitle></CardHeader>
-                <CardContent className="space-y-4">
-                  {section.data_json?.cephSvg && !section.data_json?.htmlDoc && !section.file_url && (
-                    <div className="flex justify-center" dangerouslySetInnerHTML={{ __html: sanitizeSvg(section.data_json.cephSvg) }} />
-                  )}
-                  {(section.data_json?.htmlDoc || section.file_url) && (
-                    <HtmlDocFrame
-                      html={section.data_json?.htmlDoc}
-                      src={section.data_json?.htmlDoc ? undefined : section.file_url}
-                      downloadName={section.caption ? `${section.caption}.html` : 'cephalometric.html'}
-                      maxHeight={1100}
-                    />
-                  )}
-                  {!section.data_json?.htmlDoc && !section.file_url && ['skeletal', 'dental', 'softTissue'].map(category => {
-                    const items = section.data_json?.[category];
-                    if (!items || items.length === 0) return null;
-                    return (
-                      <div key={category}>
-                        <h4 className="text-sm font-semibold capitalize mb-2">{category === 'softTissue' ? 'Soft Tissue' : category} Analysis</h4>
-                        <div className="overflow-x-auto">
-                          <table className="w-full text-sm border-collapse">
-                            <thead>
-                              <tr className="border-b border-border">
-                                <th className="text-left py-1 px-2 text-muted-foreground font-medium">Parameter</th>
-                                <th className="text-center py-1 px-2 text-muted-foreground font-medium">Norm</th>
-                                <th className="text-center py-1 px-2 text-muted-foreground font-medium">Value</th>
-                                <th className="text-left py-1 px-2 text-muted-foreground font-medium">Inference</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {items.map((item: any, i: number) => (
-                                <tr key={i} className="border-b border-border/30">
-                                  <td className="py-1 px-2">{item.parameter}</td>
-                                  <td className="py-1 px-2 text-center text-muted-foreground">{item.norm || '—'}</td>
-                                  <td className="py-1 px-2 text-center font-medium">{item.computed || item.value || '—'}</td>
-                                  <td className="py-1 px-2 text-muted-foreground text-xs">{item.inference || '—'}</td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        )}
-
-        {imageSections.length > 0 && (
-          <div id="images" className="scroll-mt-20 space-y-6">
-            <Card className="print:shadow-none print:border">
-              <CardHeader><CardTitle className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-primary" />Illustrations</CardTitle></CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {imageSections.map((section, idx) => (
-                    <div key={idx} className="space-y-2">
-                      {section.file_url && (
-                        <div
-                          className="w-full rounded-lg overflow-hidden cursor-pointer hover:opacity-90 transition-opacity"
-                          onClick={() => setPreviewFile({ name: section.caption || `Image ${idx + 1}`, url: section.file_url!, type: 'image/jpeg', size: 0 })}
-                        >
-                          <WatermarkedImage src={section.file_url} alt={section.caption || 'Illustration'} allowDownload={allowDownload} className="w-full" />
-                        </div>
-                      )}
-                      {section.caption && <p className="text-sm text-muted-foreground">{section.caption}</p>}
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        )}
-
-        {videoSections.length > 0 && (
-          <div id="video" className="scroll-mt-20 space-y-6 print:hidden">
-            {videoSections.map((section, idx) => (
-              <Card key={idx}>
-                <CardHeader><CardTitle className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-primary" />{section.caption || `Simulation ${videoSections.length > 1 ? `(${idx + 1})` : ''}`}</CardTitle></CardHeader>
-                <CardContent>
-                  <video src={section.file_url!} controls controlsList="nodownload" playsInline className="w-full rounded-lg">
-                    Your browser does not support video playback.
-                  </video>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        )}
-
-        {audioSections.length > 0 && (
-          <div id="audio" className="scroll-mt-20 space-y-6 print:hidden">
-            {audioSections.map((section, idx) => {
-              const transcript: string | undefined = section.data_json?.transcription;
-              // Legacy data wrote the full transcript into caption — collapse to
-               // a generic label so we never render the transcript twice.
-              const captionLooksLikeTranscript = !!transcript && !!section.caption && section.caption.trim() === transcript.trim();
-              const title = (!section.caption || captionLooksLikeTranscript)
-                ? `Audio Notes ${audioSections.length > 1 ? `(${idx + 1})` : ''}`
-                : section.caption;
-              return (
-                <Card key={idx}>
-                  <CardHeader><CardTitle className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-primary" />{title}</CardTitle></CardHeader>
-                  <CardContent className="space-y-3">
-                    {section.file_url && <audio src={section.file_url} controls controlsList="nodownload" className="w-full">Your browser does not support audio playback.</audio>}
-                    {transcript && <div className="p-3 bg-muted/50 rounded-lg text-sm whitespace-pre-wrap">{transcript}</div>}
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
-        )}
-
-        {tableSections.length > 0 && (
-          <div id="tables" className="scroll-mt-20 space-y-6">
-            {tableSections.map((section, idx) => (
-              <Card key={idx} className="print:shadow-none print:border">
-                <CardHeader><CardTitle className="flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-primary" />{section.caption || `Table ${idx + 1}`}</CardTitle></CardHeader>
-                <CardContent>
-                  <TableSectionView data={section.data_json} />
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        )}
-
-        {remarks.length > 0 && (
-          <div id="remarks" className="scroll-mt-20">
-            <Card className="print:shadow-none print:border">
-              <CardHeader><CardTitle>Remarks</CardTitle></CardHeader>
-              <CardContent className="space-y-3">
-                {remarks.map((r, i) => (
-                  <div key={i} className="flex items-start gap-3 text-sm">
-                    <span className="text-xs text-muted-foreground shrink-0 mt-0.5">{formatDateTime(r.created_at)}</span>
-                    <RichTextView html={r.remark_text} className="text-sm" />
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          </div>
-        )}
+        <PlanContentTabs
+          planId={token || 'report'}
+          sections={sections}
+          remarks={remarks}
+          allowDownload={allowDownload}
+          mediaMode="public"
+        />
 
         <div className="text-center text-xs text-muted-foreground pt-8 border-t border-border/50 print:pt-4">
           Generated with Snapon Braces • {format(new Date(), 'yyyy')}
         </div>
       </main>
-
-      <FilePreviewModal
-        file={previewFile}
-        isOpen={!!previewFile}
-        onClose={() => setPreviewFile(null)}
-        allowDownload={allowDownload}
-      />
     </div>
   );
 }
