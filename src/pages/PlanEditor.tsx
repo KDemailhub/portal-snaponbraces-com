@@ -475,14 +475,20 @@ export default function PlanEditor() {
           const movementData = movementWithTeeth.data_json as ToothMovementData;
           const blankIpr = createBlankIPRFromMovement(movementData);
           if (blankIpr.maxilla.steps.length || blankIpr.mandible.steps.length) {
+            const existingIpr = ipr[0];
+            const existingBuilder = existingIpr?.data_json?._builder;
             const fallbackIpr = {
               section_type: 'ipr',
-              data_json: { ...blankIpr, extractions: movementData.extractions || detectExtractions(movementData) },
+              data_json: {
+                ...blankIpr,
+                extractions: movementData.extractions || detectExtractions(movementData),
+                ...(existingBuilder ? { _builder: existingBuilder, section_title: existingIpr?.data_json?.section_title || existingBuilder.section_title } : {}),
+              },
               file_url: null,
-              caption: 'IPR 1 (combined)',
+              caption: existingIpr?.caption || 'IPR 1 (combined)',
               sort_order: 50,
             };
-            if (ipr.length > 0) ipr[0] = { ...ipr[0], ...fallbackIpr };
+            if (ipr.length > 0) ipr[0] = { ...existingIpr, ...fallbackIpr };
             else ipr.push(fallbackIpr);
           }
         }
