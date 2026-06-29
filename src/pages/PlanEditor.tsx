@@ -533,18 +533,12 @@ export default function PlanEditor() {
       }
 
       const allSections: SectionItem[] = [
-       ...feasibilitySections.map((s, i) => ({ ...s, sort_order: i })),
-        ...iprSections.map((s, i) => ({ ...s, sort_order: 50 + i })),
-        ...movementSections.map((s, i) => ({ ...s, sort_order: 100 + i })),
-        ...imageSections.map((s, i) => ({ ...s, sort_order: 150 + i })),
-        ...videoSections.map((s, i) => ({ ...s, sort_order: 200 + i })),
-        ...audioSections.map((s, i) => ({ ...s, sort_order: 300 + i })),
-        ...modelSections.map((s, i) => ({ ...s, sort_order: 350 + i })),
-        ...cephSections.map((s, i) => ({ ...s, sort_order: 400 + i })),
-        ...toothChartSections.map((s, i) => ({ ...s, sort_order: 450 + i })),
-        ...tableSections.map((s, i) => ({ ...s, sort_order: 500 + i })),
-        ...formSections.map((s, i) => ({ ...s, sort_order: 600 + i })),
-      ];
+        ...feasibilitySections, ...iprSections, ...movementSections, ...imageSections,
+        ...videoSections, ...audioSections, ...modelSections, ...cephSections,
+        ...toothChartSections, ...tableSections, ...formSections,
+      ]
+        .map((s, i) => ({ ...s, sort_order: sectionSortValue(s, i * 10) }))
+        .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
 
       if (!currentPlanId) throw new Error('Failed to save plan.');
 
@@ -1391,7 +1385,9 @@ export default function PlanEditor() {
     ...toothChartSections,
     ...tableSections,
     ...formSections,
-  ].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+  ]
+    .map((s, i) => ({ ...s, sort_order: sectionSortValue(s, s.sort_order ?? i * 10) }))
+    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
 
   const addToothChart = () => {
     setToothChartSections(prev => [...prev, { section_type: 'tooth_chart', data_json: { teeth: [], notes: '' }, file_url: null, caption: `Tooth Chart ${prev.length + 1}`, sort_order: prev.length }]);
