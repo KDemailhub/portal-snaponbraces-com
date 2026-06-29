@@ -705,8 +705,17 @@ export default function PlanEditor() {
       let content: string;
       try { content = await readFileAsText(file); if (!content.includes('Maxilla') && !content.includes('maxilla') && !content.includes('Step')) content = await readFileAsTextUTF8(file); } catch { content = await readFileAsTextUTF8(file); }
       const parsed = parseIPRCSV(content);
-      setIprSections(prev => [...prev, { section_type: 'ipr', data_json: parsed, file_url: null, caption: `IPR ${prev.length + 1}`, sort_order: prev.length }]);
-      setActiveIprIndex(iprSections.length);
+      setIprSections(prev => {
+        const targetIndex = prev.findIndex((section, index) => index === activeIprIndex && isEmptyIPRSection(section));
+        if (targetIndex >= 0) {
+          const next = [...prev];
+          next[targetIndex] = { ...next[targetIndex], data_json: preserveSectionMeta(parsed, next[targetIndex]) };
+          setActiveIprIndex(targetIndex);
+          return next;
+        }
+        setActiveIprIndex(prev.length);
+        return [...prev, { section_type: 'ipr', data_json: parsed, file_url: null, caption: `IPR ${prev.length + 1}`, sort_order: prev.length }];
+      });
       setOpenSections(prev => ({ ...prev, ipr: true }));
       toast.success('IPR data parsed!');
     } catch { toast.error('Failed to parse IPR CSV'); }
@@ -720,8 +729,17 @@ export default function PlanEditor() {
       let content: string;
       try { content = await readFileAsText(file); if (!content.includes('Maxilla') && !content.includes('maxilla') && !content.includes('Tooth')) content = await readFileAsTextUTF8(file); } catch { content = await readFileAsTextUTF8(file); }
       const parsed = parseToothMovementCSV(content);
-      setMovementSections(prev => [...prev, { section_type: 'movement', data_json: parsed, file_url: null, caption: `Movement ${prev.length + 1}`, sort_order: prev.length }]);
-      setActiveMovementIndex(movementSections.length);
+      setMovementSections(prev => {
+        const targetIndex = prev.findIndex((section, index) => index === activeMovementIndex && isEmptyMovementSection(section));
+        if (targetIndex >= 0) {
+          const next = [...prev];
+          next[targetIndex] = { ...next[targetIndex], data_json: preserveSectionMeta(parsed, next[targetIndex]) };
+          setActiveMovementIndex(targetIndex);
+          return next;
+        }
+        setActiveMovementIndex(prev.length);
+        return [...prev, { section_type: 'movement', data_json: parsed, file_url: null, caption: `Movement ${prev.length + 1}`, sort_order: prev.length }];
+      });
       setOpenSections(prev => ({ ...prev, movement: true }));
       toast.success('Movement data parsed!');
     } catch { toast.error('Failed to parse movement CSV'); }
@@ -753,13 +771,32 @@ export default function PlanEditor() {
         Object.keys(movement[arch as 'maxilla' | 'mandible'].parameters).length > 0
       );
       if (hasIPRGrid) {
-        setIprSections(prev => [...prev, { section_type: 'ipr', data_json: { ...ipr, extractions }, file_url: null, caption: `IPR ${prev.length + 1} (combined)`, sort_order: prev.length }]);
-        setActiveIprIndex(iprSections.length);
+        setIprSections(prev => {
+          const targetIndex = prev.findIndex((section, index) => index === activeIprIndex && isEmptyIPRSection(section));
+          const data = { ...ipr, extractions };
+          if (targetIndex >= 0) {
+            const next = [...prev];
+            next[targetIndex] = { ...next[targetIndex], data_json: preserveSectionMeta(data, next[targetIndex]) };
+            setActiveIprIndex(targetIndex);
+            return next;
+          }
+          setActiveIprIndex(prev.length);
+          return [...prev, { section_type: 'ipr', data_json: data, file_url: null, caption: `IPR ${prev.length + 1} (combined)`, sort_order: prev.length }];
+        });
         setOpenSections(prev => ({ ...prev, ipr: true }));
       }
       if (hasMovement) {
-        setMovementSections(prev => [...prev, { section_type: 'movement', data_json: movement, file_url: null, caption: `Movement ${prev.length + 1} (combined)`, sort_order: prev.length }]);
-        setActiveMovementIndex(movementSections.length);
+        setMovementSections(prev => {
+          const targetIndex = prev.findIndex((section, index) => index === activeMovementIndex && isEmptyMovementSection(section));
+          if (targetIndex >= 0) {
+            const next = [...prev];
+            next[targetIndex] = { ...next[targetIndex], data_json: preserveSectionMeta(movement, next[targetIndex]) };
+            setActiveMovementIndex(targetIndex);
+            return next;
+          }
+          setActiveMovementIndex(prev.length);
+          return [...prev, { section_type: 'movement', data_json: movement, file_url: null, caption: `Movement ${prev.length + 1} (combined)`, sort_order: prev.length }];
+        });
         setOpenSections(prev => ({ ...prev, movement: true }));
       }
       // Auto-populate / update the active feasibility section with stage counts
