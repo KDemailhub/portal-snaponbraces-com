@@ -148,9 +148,9 @@ function normalizeElement(f: any): BuilderElement {
 /** Flatten a section-tree into the legacy flat element list (for old call sites). */
 export function flattenForLegacy(sections: BuilderSection[]): Array<Record<string, unknown>> {
   const out: Array<Record<string, unknown>> = [];
-  for (const s of sections) {
-    for (const el of s.elements) {
-      out.push({ ...el, section_id: s.id, section_title: s.title });
+  for (const [sectionIndex, s] of sections.entries()) {
+    for (const [elementIndex, el] of s.elements.entries()) {
+      out.push({ ...el, section_id: s.id, section_title: s.title, section_sort_order: sectionIndex, element_sort_order: elementIndex });
     }
   }
   return out;
