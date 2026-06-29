@@ -61,12 +61,17 @@ const TYPE_LABELS: Record<string, string> = {
 
 function splitBuilderCaption(caption: string | null | undefined) {
   const raw = (caption || '').trim();
-  if (!raw.includes(' — ')) return { sectionTitle: '', elementLabel: raw };
-  const [sectionTitle, ...rest] = raw.split(' — ');
+  const delimiter = raw.includes(' — ') ? ' — ' : raw.includes(' – ') ? ' – ' : '';
+  if (!delimiter) return { sectionTitle: '', elementLabel: raw };
+  const [sectionTitle, ...rest] = raw.split(delimiter);
   return { sectionTitle: sectionTitle.trim(), elementLabel: rest.join(' — ').trim() };
 }
 
 function builderSectionTitle(section: PlanContentSection): string {
+  const fromBuilder = section.data_json?._builder?.section_title;
+  if (typeof fromBuilder === 'string' && fromBuilder.trim()) return fromBuilder.trim();
+  const fromRoot = section.data_json?.section_title || section.data_json?.builder_section_title;
+  if (typeof fromRoot === 'string' && fromRoot.trim()) return fromRoot.trim();
   const fromElement = section.data_json?.element?.section_title;
   if (typeof fromElement === 'string' && fromElement.trim()) return fromElement.trim();
   return splitBuilderCaption(section.caption).sectionTitle;
