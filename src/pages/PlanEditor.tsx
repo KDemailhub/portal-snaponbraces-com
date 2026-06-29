@@ -53,6 +53,7 @@ import PdfEmbed from '@/components/PdfEmbed';
 import TableSectionEditor, { emptyTableData } from '@/components/TableSectionEditor';
 import { undoToast } from '@/lib/undo-toast';
 import { normalizeFields, flattenForLegacy } from '@/lib/form-builder';
+import PlanContentTabs from '@/components/plan/PlanContentTabs';
 
 interface SectionItem {
   id?: string;
@@ -1299,6 +1300,19 @@ export default function PlanEditor() {
   );
 
   const totalSections = feasibilitySections.length + iprSections.length + movementSections.length + imageSections.length + videoSections.length + audioSections.length + modelSections.length + cephSections.length + toothChartSections.length + tableSections.length + formSections.length;
+  const readonlyPlanSections: SectionItem[] = [
+    ...feasibilitySections,
+    ...iprSections,
+    ...movementSections,
+    ...imageSections,
+    ...videoSections,
+    ...audioSections,
+    ...modelSections,
+    ...cephSections,
+    ...toothChartSections,
+    ...tableSections,
+    ...formSections,
+  ].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
 
   const addToothChart = () => {
     setToothChartSections(prev => [...prev, { section_type: 'tooth_chart', data_json: { teeth: [], notes: '' }, file_url: null, caption: `Tooth Chart ${prev.length + 1}`, sort_order: prev.length }]);
@@ -1465,6 +1479,16 @@ export default function PlanEditor() {
           </Card>
         </Collapsible>
 
+        {!isEditing ? (
+          <PlanContentTabs
+            planId={planId || 'draft-plan'}
+            sections={readonlyPlanSections}
+            includeRemarks={false}
+            allowDownload
+            mediaMode="signed"
+          />
+        ) : (
+          <>
         {/* Feasibility */}
         <Collapsible open={openSections.feasibility}>
           <Card>
@@ -2263,6 +2287,9 @@ export default function PlanEditor() {
               </CollapsibleContent>
             </Card>
           </Collapsible>
+        )}
+
+          </>
         )}
 
         {/* Summary footer */}
