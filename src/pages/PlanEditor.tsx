@@ -278,6 +278,31 @@ export default function PlanEditor() {
   const emptyIprDataFor = (f: any) => withBuilderMeta({ maxilla: { headers: [], steps: [] }, mandible: { headers: [], steps: [] } }, f);
   const emptyMovementDataFor = (f: any) => withBuilderMeta({ maxilla: { teeth: [], parameters: {} }, mandible: { teeth: [], parameters: {} }, extractions: { maxilla: [], mandible: [] } }, f);
 
+  const preserveSectionMeta = (data: any, existing?: SectionItem) => {
+    const builder = existing?.data_json?._builder;
+    if (!builder) return data;
+    return { ...(data || {}), _builder: builder, section_title: existing?.data_json?.section_title || builder.section_title };
+  };
+
+  const isEmptyIPRSection = (section: SectionItem) => {
+    const data = section.data_json as IPRData | null;
+    return !data || ((data.maxilla?.steps?.length || 0) === 0 && (data.mandible?.steps?.length || 0) === 0);
+  };
+
+  const isEmptyMovementSection = (section: SectionItem) => {
+    const data = section.data_json as ToothMovementData | null;
+    return !data || ((data.maxilla?.teeth?.length || 0) === 0 && (data.mandible?.teeth?.length || 0) === 0);
+  };
+
+  const sectionSortValue = (section: SectionItem, fallback: number) => {
+    const meta = section.data_json?._builder;
+    if (!meta) return fallback;
+    const sectionOrder = typeof meta.section_sort_order === 'number' ? meta.section_sort_order : 999;
+    const elementOrder = typeof meta.element_sort_order === 'number' ? meta.element_sort_order : 0;
+    const typeOffset: Record<string, number> = { feasibility: 1, ipr: 2, movement: 3, image: 4, video: 5, audio: 6, model_analysis: 7, cephalometric: 8, tooth_chart: 9, table: 10, form: 11 };
+    return sectionOrder * 1000 + elementOrder * 20 + (typeOffset[section.section_type] || 19);
+  };
+
   const applyPresetSections = (rawFields: unknown) => {
     // Tolerate both legacy flat shape and new sectioned shape from FormBuilder.
     // Each element becomes one plan-section row; if it came from a multi-element
