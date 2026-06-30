@@ -81,7 +81,7 @@ export default function ThumbnailPickerSheet({
     setBusy(true);
     try {
       const up = await uploadAsset(file, {
-        context: 'image',
+        context: table === 'patients' ? 'patient' : 'generic',
         caseId: patientId || (table === 'patients' ? entityId : null),
         folder: `thumbnails/${table}/${entityId}`,
         tags: ['thumbnail', `${table}:${entityId}`],
