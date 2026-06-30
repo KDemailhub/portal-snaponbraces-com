@@ -808,7 +808,7 @@ export default function PatientDetail() {
             {patient?.id && (
               <div className="relative group shrink-0">
                 <EntityAvatar key={thumbRefreshTick} patientId={patient.id} name={patientName} size={32} shape="circle" />
-                {(isAdmin || canEdit) && (
+                {(isAdmin || isCoordinator) && (
                   <button
                     type="button"
                     onClick={() => setThumbPickerOpen(true)}
