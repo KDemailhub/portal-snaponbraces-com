@@ -30,6 +30,8 @@ import { usePermissions } from '@/hooks/usePermissions';
 import InquiryFunnel from '@/components/crm/InquiryFunnel';
 import PageQuickFab from '@/components/PageQuickFab';
 import { Users as UsersIcon } from 'lucide-react';
+import ThumbnailPickerSheet from '@/components/ThumbnailPickerSheet';
+import { ImagePlus } from 'lucide-react';
 
 // Unified entity type for both users and settings_entities
 interface CRMEntity {
@@ -65,6 +67,8 @@ export default function CRMHub() {
   const [editing, setEditing] = useState(false);
   const [editForm, setEditForm] = useState<Partial<CRMEntity>>({});
   const [deleteTarget, setDeleteTarget] = useState<CRMEntity | null>(null);
+  const [thumbPickerOpen, setThumbPickerOpen] = useState(false);
+  const [entityThumbs, setEntityThumbs] = useState<Record<string, string | null>>({});
 
   // Linked data for selected entity
   const [linkedProjects, setLinkedProjects] = useState<any[]>([]);
