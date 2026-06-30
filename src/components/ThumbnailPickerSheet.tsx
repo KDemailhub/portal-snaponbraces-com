@@ -1,0 +1,160 @@
+/**
+ * ThumbnailPickerSheet — let admins/editors change a project's or
+ * settings-entity's thumbnail. Two tabs:
+ *   • Upload — pick a new image, uploaded through `uploadAsset`.
+ *   • From media — choose from any image already linked to that project.
+ * Persists the chosen URL to `<table>.thumbnail_url`.
+ */
+import { useEffect, useState } from 'react';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { Button } from '@/components/ui/button';
+import { Loader2, Upload, X } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
+import { uploadAsset } from '@/services/assets';
+import { toast } from 'sonner';
+import { useQueryClient } from '@tanstack/react-query';
+
+type TableName = 'patients' | 'settings_entities' | 'profiles';
+
+interface Props {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  entityId: string;
+  /** Which table holds the `thumbnail_url` column. */
+  table: TableName;
+  /** For 'profiles' the row key is `user_id`, otherwise `id`. */
+  idColumn?: 'id' | 'user_id';
+  /** Optional patient id — when set, the "From media" tab lists media linked to this patient. */
+  patientId?: string | null;
+  currentUrl?: string | null;
+  onSaved?: (url: string | null) => void;
+}
+
+export default function ThumbnailPickerSheet({
+  open, onOpenChange, entityId, table, idColumn = 'id', patientId, currentUrl, onSaved,
+}: Props) {
+  const queryClient = useQueryClient();
+  const [tab, setTab] = useState<'upload' | 'media'>('upload');
+  const [busy, setBusy] = useState(false);
+  const [mediaList, setMediaList] = useState<Array<{ id: string; file_url: string }>>([]);
+  const [loadingMedia, setLoadingMedia] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    if (tab !== 'media') return;
+    const caseId = patientId || (table === 'patients' ? entityId : null);
+    if (!caseId) { setMediaList([]); return; }
+    setLoadingMedia(true);
+    supabase
+      .from('assets')
+      .select('id, file_url, file_type')
+      .eq('case_id', caseId)
+      .eq('is_deleted', false)
+      .order('created_at', { ascending: false })
+      .limit(60)
+      .then(({ data }) => {
+        const imgs = (data || []).filter((r: any) => (r.file_type || '').startsWith('image/') && r.file_url);
+        setMediaList(imgs as any);
+        setLoadingMedia(false);
+      });
+  }, [open, tab, patientId, entityId, table]);
+
+  const persist = async (url: string | null) => {
+    setBusy(true);
+    try {
+      const { error } = await supabase
+        .from(table as any)
+        .update({ thumbnail_url: url } as any)
+        .eq(idColumn, entityId);
+      if (error) throw error;
+      toast.success(url ? 'Thumbnail updated' : 'Thumbnail cleared');
+      // Bust any cached thumbnails so list/card views refresh immediately.
+      queryClient.invalidateQueries({ queryKey: ['entity-thumbnails'] });
+      onSaved?.(url);
+      onOpenChange(false);
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to update thumbnail');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onFile = async (file: File | null | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const up = await uploadAsset(file, {
+        context: table === 'patients' ? 'patient' : 'generic',
+        caseId: patientId || (table === 'patients' ? entityId : null),
+        folder: `thumbnails/${table}/${entityId}`,
+        tags: ['thumbnail', `${table}:${entityId}`],
+      });
+      await persist(up.file_url);
+    } catch (err: any) {
+      toast.error(err.message || 'Upload failed');
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="right" className="w-[min(420px,100vw)] sm:max-w-md">
+        <SheetHeader>
+          <SheetTitle>Change thumbnail</SheetTitle>
+          <SheetDescription>Upload a new image or pick from this project's existing media.</SheetDescription>
+        </SheetHeader>
+
+        <div className="mt-4 space-y-4">
+          {currentUrl && (
+            <div className="flex items-center gap-2 text-xs">
+              <img src={currentUrl} alt="current" className="w-12 h-12 rounded object-cover border" />
+              <span className="text-muted-foreground">Current thumbnail</span>
+              <Button size="sm" variant="ghost" className="ml-auto h-7 text-destructive" onClick={() => persist(null)} disabled={busy}>
+                <X className="w-3 h-3 mr-1" /> Remove
+              </Button>
+            </div>
+          )}
+
+          <Tabs value={tab} onValueChange={(v) => setTab(v as any)}>
+            <TabsList className="grid grid-cols-2 w-full">
+              <TabsTrigger value="upload">Upload</TabsTrigger>
+              <TabsTrigger value="media">From media</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="upload" className="mt-3">
+              <label className="block">
+                <div className="border-2 border-dashed border-border rounded-lg p-6 text-center text-sm text-muted-foreground hover:bg-muted/40 cursor-pointer">
+                  {busy ? <Loader2 className="w-5 h-5 mx-auto animate-spin" /> : <><Upload className="w-5 h-5 mx-auto mb-2" />Click to choose an image</>}
+                </div>
+                <input type="file" accept="image/*" className="hidden" disabled={busy} onChange={(e) => onFile(e.target.files?.[0])} />
+              </label>
+            </TabsContent>
+
+            <TabsContent value="media" className="mt-3">
+              {loadingMedia ? (
+                <div className="py-8 text-center text-sm text-muted-foreground"><Loader2 className="w-4 h-4 mx-auto animate-spin" /></div>
+              ) : mediaList.length === 0 ? (
+                <p className="py-8 text-center text-sm text-muted-foreground">No images linked to this project yet.</p>
+              ) : (
+                <div className="grid grid-cols-3 gap-2 max-h-[60vh] overflow-y-auto">
+                  {mediaList.map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => persist(m.file_url)}
+                      className="aspect-square rounded overflow-hidden border hover:ring-2 hover:ring-primary transition disabled:opacity-50"
+                    >
+                      <img src={m.file_url} alt="" className="w-full h-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </TabsContent>
+          </Tabs>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}

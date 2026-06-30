@@ -97,6 +97,10 @@ import ProductionStatusStrip from '@/components/ProductionStatusStrip';
 import { ensureBlankIPRSections } from '@/lib/plan-section-normalization';
 import CreateInvoiceFromPlanButton from '@/components/billing/CreateInvoiceFromPlanButton';
 import PlanContentTabs from '@/components/plan/PlanContentTabs';
+import { resolvePresetFieldsForPlans } from '@/lib/plan-preset-resolver';
+import ThumbnailPickerSheet from '@/components/ThumbnailPickerSheet';
+import { EntityAvatar } from '@/components/ui/entity-avatar';
+import { ImagePlus } from 'lucide-react';
 import RecordPaymentDialog from '@/components/billing/RecordPaymentDialog';
 import { canRecordPayment, canEditInvoice, canDeleteInvoice, canViewInvoice } from '@/lib/billing-permissions';
 import { MoreVertical, Eye, Pencil } from 'lucide-react';
@@ -258,6 +262,9 @@ export default function PatientDetail() {
 
   const [phases, setPhases] = useState<Phase[]>([]);
   const [plans, setPlans] = useState<Plan[]>([]);
+  const [planPresetFields, setPlanPresetFields] = useState<Record<string, unknown | null>>({});
+  const [thumbPickerOpen, setThumbPickerOpen] = useState(false);
+  const [thumbRefreshTick, setThumbRefreshTick] = useState(0);
   const [sections, setSections] = useState<PlanSection[]>([]);
   const [remarks, setRemarks] = useState<Remark[]>([]);
   const [profiles, setProfiles] = useState<Record<string, string>>({});
@@ -469,6 +476,11 @@ export default function PatientDetail() {
     setSections(allSections);
     setRemarks(fetchedRemarkData);
     setLoading(false);
+
+    // Resolve renamed preset section titles in the background so legacy plans
+    // (created before builder metadata existed) still render with the current
+    // preset's tab labels.
+    void resolvePresetFieldsForPlans(fetchedPlanData.map((p: any) => ({ id: p.id, notes: p.notes }))).then(setPlanPresetFields);
 
     // Background enrichments: never block first usable paint
     void (async () => {
@@ -793,6 +805,21 @@ export default function PatientDetail() {
           <div className="items-center justify-start flex flex-row gap-[12px] shadow-none text-lg min-w-0">
             <BackButton fallback="/" />
             <SnaponLogo size={24} showText={false} />
+            {patient?.id && (
+              <div className="relative group shrink-0">
+                <EntityAvatar key={thumbRefreshTick} patientId={patient.id} name={patientName} size={32} shape="circle" />
+                {(isAdmin || isCoordinator) && (
+                  <button
+                    type="button"
+                    onClick={() => setThumbPickerOpen(true)}
+                    className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40 opacity-0 group-hover:opacity-100 transition"
+                    title="Change thumbnail"
+                  >
+                    <ImagePlus className="w-4 h-4 text-white" />
+                  </button>
+                )}
+              </div>
+            )}
             <span className="font-semibold shadow-none text-xl truncate">{patientName}</span>
             {patientIdLabel && <Badge variant="secondary" className="text-xs shrink-0">{patientIdLabel}</Badge>}
             {patientAge && <span className="text-xs text-muted-foreground shrink-0">{patientAge}y {patientSex}</span>}
@@ -1250,6 +1277,7 @@ export default function PatientDetail() {
                                     includeRemarks={false}
                                     allowDownload
                                     mediaMode="signed"
+                                    presetFields={planPresetFields[plan.id]}
                                   />
 
                                   {/* Remarks */}
@@ -1918,6 +1946,16 @@ export default function PatientDetail() {
           planName={sendToProductionPlan.name}
           isAlignerPlan={sendToProductionPlan.isAligner}
           createdBy={user.id}
+        />
+      )}
+      {patient?.id && (
+        <ThumbnailPickerSheet
+          open={thumbPickerOpen}
+          onOpenChange={setThumbPickerOpen}
+          entityId={patient.id}
+          table="patients"
+          patientId={patient.id}
+          onSaved={() => setThumbRefreshTick(t => t + 1)}
         />
       )}
     </div>);

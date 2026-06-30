@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { formatDateTime } from '@/lib/utils';
+import { normalizeFields, BuilderElementType } from '@/lib/form-builder';
 import { AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import FeasibilityCard from '@/components/FeasibilityCard';
@@ -43,6 +44,11 @@ interface Props {
   allowDownload?: boolean;
   mediaMode?: 'public' | 'signed';
   className?: string;
+  /** Raw `presets.fields` from the plan's source preset. When supplied, any
+   *  plan section missing `_builder.section_title` is overlaid with the
+   *  current preset's section title — so renaming a preset section in the
+   *  Catalogue updates legacy plan tabs without a re-save. */
+  presetFields?: unknown;
 }
 
 const TYPE_LABELS: Record<string, string> = {
@@ -76,6 +82,42 @@ function builderSectionTitle(section: PlanContentSection): string {
   if (typeof fromElement === 'string' && fromElement.trim()) return fromElement.trim();
   return splitBuilderCaption(section.caption).sectionTitle;
 }
+/** element.type -> plan section_type mapping (kept in sync with PlanEditor.applyPresetSections). */
+const ELEMENT_TO_SECTION_TYPE: Record<string, string[]> = {
+  ipr_data: ['ipr'], ipr_only: ['ipr'], ipr_combined: ['ipr', 'movement'],
+  tooth_movement: ['movement'], movement_only: ['movement'],
+  feasibility: ['feasibility'],
+  image: ['image'], images: ['image'], gallery: ['image'],
+  video: ['video'], audio: ['audio'],
+  model_analysis: ['model_analysis'], cephalometric: ['cephalometric'],
+  tooth_chart: ['tooth_chart'],
+  table: ['table'], key_value_table: ['table'],
+  single_line: ['form'], text: ['form'], multi_line: ['form'], textarea: ['form'],
+  wysiwyg: ['form'], number: ['form'], date: ['form'], yes_no: ['form'],
+  radio: ['form'], checkbox: ['form'], dropdown: ['form'], notes: ['form'],
+  file: ['form'], pdf_doc: ['form'], html_doc: ['form'], signature: ['form'],
+};
+
+/** Build, from a preset's fields, an ordered list of titles per section_type
+ *  AND an element-id → title map for direct lookups. */
+function buildPresetOverlay(presetFields: unknown) {
+  const byType: Record<string, string[]> = {};
+  const byElementId: Record<string, string> = {};
+  if (presetFields == null) return { byType, byElementId };
+  try {
+    const sections = normalizeFields(presetFields);
+    for (const s of sections) {
+      for (const el of s.elements) {
+        const types = ELEMENT_TO_SECTION_TYPE[el.type as BuilderElementType] || [];
+        for (const t of types) {
+          (byType[t] ||= []).push(s.title);
+        }
+        if (el.id) byElementId[el.id] = s.title;
+      }
+    }
+  } catch { /* ignore malformed presets */ }
+  return { byType, byElementId };
+}
 
 function sectionContentLabel(section: PlanContentSection): string {
   const parts = splitBuilderCaption(section.caption);
@@ -102,16 +144,34 @@ export default function PlanContentTabs({
   allowDownload = true,
   mediaMode = 'public',
   className,
+  presetFields,
 }: Props) {
   const [activeByPlan, setActiveByPlan] = useState<Record<string, string>>({});
   const [previewFile, setPreviewFile] = useState<PreviewFile | null>(null);
+
+  const overlay = useMemo(() => buildPresetOverlay(presetFields), [presetFields]);
+
+  const resolveSectionTitle = (section: PlanContentSection, indexOfType: number): string => {
+    // 1. Stored builder metadata wins.
+    const stored = builderSectionTitle(section);
+    if (stored) return stored;
+    // 2. Direct element-id match from the preset overlay.
+    const elId = section.data_json?._builder?.element_id || section.data_json?.element?.id;
+    if (elId && overlay.byElementId[elId]) return overlay.byElementId[elId];
+    // 3. Ordinal match within same section_type.
+    const list = overlay.byType[section.section_type];
+    if (list && list[indexOfType]) return list[indexOfType];
+    return '';
+  };
 
   const groups = useMemo(() => {
     const ordered = [...sections].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
     const map = new Map<string, { key: string; label: string; sections: PlanContentSection[] }>();
 
+    const typeCounts: Record<string, number> = {};
     for (const section of ordered) {
-      const renamedTitle = builderSectionTitle(section);
+      const idx = (typeCounts[section.section_type] = (typeCounts[section.section_type] ?? -1) + 1);
+      const renamedTitle = resolveSectionTitle(section, idx);
       const key = renamedTitle ? `section:${renamedTitle}` : `type:${section.section_type}`;
       const label = renamedTitle || tabFallback(section.section_type);
       const existing = map.get(key);
@@ -122,7 +182,7 @@ export default function PlanContentTabs({
     const list = Array.from(map.values()).filter((group) => group.sections.length > 0);
     if (includeRemarks && remarks.length > 0) list.push({ key: 'remarks', label: 'Remarks', sections: [] });
     return list;
-  }, [sections, remarks.length, includeRemarks]);
+  }, [sections, remarks.length, includeRemarks, overlay]);
 
   const activeKey = activeByPlan[planId] || groups[0]?.key || '';
   const activeGroup = groups.find((g) => g.key === activeKey) || groups[0];

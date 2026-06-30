@@ -42,19 +42,29 @@ export async function resolveThumbnails(patientIds: string[]): Promise<Record<st
   const out: Record<string, string | null> = {};
   const ids = [...new Set(patientIds.filter(Boolean))];
   if (ids.length === 0) return out;
+  // 0. Explicit per-project override (admin pinned a custom thumbnail).
+  const { data: pinnedRows } = await supabase
+    .from('patients')
+    .select('id, thumbnail_url')
+    .in('id', ids);
+  const pinnedMap: Record<string, string | null> = {};
+  (pinnedRows || []).forEach((r: any) => { if (r?.thumbnail_url) pinnedMap[r.id] = r.thumbnail_url; });
   const { data, error } = await supabase
     .from('assets')
     .select('id, case_id, file_url, file_type, tags, is_thumbnail, created_at')
     .in('case_id', ids)
     .eq('is_deleted', false)
     .order('created_at', { ascending: false });
-  if (error || !data) return out;
+  if (error || !data) {
+    ids.forEach(id => { out[id] = pinnedMap[id] ?? null; });
+    return out;
+  }
   const byCase: Record<string, AssetRow[]> = {};
   (data as any[]).forEach((r) => {
     if (!r.case_id) return;
     (byCase[r.case_id] ||= []).push(r as AssetRow);
   });
-  ids.forEach(id => { out[id] = pick(byCase[id] || []); });
+  ids.forEach(id => { out[id] = pinnedMap[id] ?? pick(byCase[id] || []); });
   return out;
 }
 

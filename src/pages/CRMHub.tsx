@@ -30,6 +30,8 @@ import { usePermissions } from '@/hooks/usePermissions';
 import InquiryFunnel from '@/components/crm/InquiryFunnel';
 import PageQuickFab from '@/components/PageQuickFab';
 import { Users as UsersIcon } from 'lucide-react';
+import ThumbnailPickerSheet from '@/components/ThumbnailPickerSheet';
+import { ImagePlus } from 'lucide-react';
 
 // Unified entity type for both users and settings_entities
 interface CRMEntity {
@@ -65,6 +67,8 @@ export default function CRMHub() {
   const [editing, setEditing] = useState(false);
   const [editForm, setEditForm] = useState<Partial<CRMEntity>>({});
   const [deleteTarget, setDeleteTarget] = useState<CRMEntity | null>(null);
+  const [thumbPickerOpen, setThumbPickerOpen] = useState(false);
+  const [entityThumbs, setEntityThumbs] = useState<Record<string, string | null>>({});
 
   // Linked data for selected entity
   const [linkedProjects, setLinkedProjects] = useState<any[]>([]);
@@ -104,6 +108,10 @@ export default function CRMHub() {
 
     // Fetch settings_entities
     const { data: settingsEntities } = await supabase.from('settings_entities').select('*').eq('is_deleted', false);
+    const thumbs: Record<string, string | null> = {};
+    (profiles || []).forEach((p: any) => { if (p.thumbnail_url) thumbs[p.user_id] = p.thumbnail_url; });
+    (settingsEntities || []).forEach((e: any) => { if (e.thumbnail_url) thumbs[e.id] = e.thumbnail_url; });
+    setEntityThumbs(thumbs);
     (settingsEntities || []).forEach(e => {
       allEntities.push({
         kind: e.entity_type as any,
@@ -405,8 +413,24 @@ export default function CRMHub() {
                 {/* Header */}
                 <div className="p-4 border-b flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className={`w-10 h-10 rounded-full flex items-center justify-center ${kindColor(selected.kind)}`}>
-                      {kindIcon(selected.kind)}
+                    <div className="relative group">
+                      {entityThumbs[selected.id] ? (
+                        <img src={entityThumbs[selected.id]!} alt="" className="w-10 h-10 rounded-full object-cover" />
+                      ) : (
+                        <div className={`w-10 h-10 rounded-full flex items-center justify-center ${kindColor(selected.kind)}`}>
+                          {kindIcon(selected.kind)}
+                        </div>
+                      )}
+                      {canEditCrm && (
+                        <button
+                          type="button"
+                          onClick={() => setThumbPickerOpen(true)}
+                          className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40 opacity-0 group-hover:opacity-100 transition"
+                          title="Change thumbnail"
+                        >
+                          <ImagePlus className="w-4 h-4 text-white" />
+                        </button>
+                      )}
                     </div>
                     <div>
                       <h2 className="font-semibold text-lg">{selected.name}</h2>
@@ -621,6 +645,17 @@ export default function CRMHub() {
         </AlertDialogContent>
       </AlertDialog>
       <PageQuickFab id="crm-new-team-member" label="Add Team Member" icon={UsersIcon} onClick={() => navigate('/team')} disabled={!isAdmin} />
+      {selected && (
+        <ThumbnailPickerSheet
+          open={thumbPickerOpen}
+          onOpenChange={setThumbPickerOpen}
+          entityId={selected.id}
+          table={selected.kind === 'user' ? 'profiles' : 'settings_entities'}
+          idColumn={selected.kind === 'user' ? 'user_id' : 'id'}
+          currentUrl={entityThumbs[selected.id] ?? null}
+          onSaved={(url) => setEntityThumbs((prev) => ({ ...prev, [selected.id]: url }))}
+        />
+      )}
     </div>
   );
 }

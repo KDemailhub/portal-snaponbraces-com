@@ -53,6 +53,7 @@ import PdfEmbed from '@/components/PdfEmbed';
 import TableSectionEditor, { emptyTableData } from '@/components/TableSectionEditor';
 import { undoToast } from '@/lib/undo-toast';
 import { normalizeFields, flattenForLegacy } from '@/lib/form-builder';
+import { resolvePresetFieldsForPlan } from '@/lib/plan-preset-resolver';
 import PlanContentTabs from '@/components/plan/PlanContentTabs';
 
 interface SectionItem {
@@ -173,6 +174,9 @@ export default function PlanEditor() {
   // Plan presets for selector
   const [planPresets, setPlanPresets] = useState<{ id: string; name: string; fields: any[] }[]>([]);
   const [selectedPresetId, setSelectedPresetId] = useState<string | null>(null);
+  /** Preset fields used to overlay renamed section titles in view mode when
+   *  the plan predates builder metadata. */
+  const [resolvedPresetFields, setResolvedPresetFields] = useState<unknown | null>(null);
 
   const planPresetsTick = usePresetsLive('presets');
   useEffect(() => {
@@ -261,6 +265,45 @@ export default function PlanEditor() {
     setSelectedPresetId(presetId);
     applyPresetSections(preset.fields || []);
     toast.success(`Loaded preset: ${preset.name}`);
+  };
+
+  /** Re-apply the current preset's section TITLES onto already-loaded plan
+   *  sections by ordinal match within section_type. Does not change data — only
+   *  updates `data_json._builder.section_title` so tab labels follow renames. */
+  const syncSectionTitlesFromPreset = () => {
+    const preset = planPresets.find(p => p.id === selectedPresetId);
+    if (!preset) { toast.error('Select a preset first'); return; }
+    const builderSections = normalizeFields(preset.fields as unknown);
+    const ELEMENT_TO_TYPE: Record<string, string[]> = {
+      ipr_data: ['ipr'], ipr_only: ['ipr'], ipr_combined: ['ipr', 'movement'],
+      tooth_movement: ['movement'], movement_only: ['movement'],
+      feasibility: ['feasibility'],
+      image: ['image'], images: ['image'], gallery: ['image'],
+      video: ['video'], audio: ['audio'],
+      model_analysis: ['model_analysis'], cephalometric: ['cephalometric'],
+      tooth_chart: ['tooth_chart'], table: ['table'], key_value_table: ['table'],
+    };
+    const byType: Record<string, string[]> = {};
+    builderSections.forEach((s) => s.elements.forEach((el) => {
+      (ELEMENT_TO_TYPE[el.type] || []).forEach((t) => { (byType[t] ||= []).push(s.title); });
+    }));
+    const overlay = (list: SectionItem[], typeKey: string): SectionItem[] => list.map((sec, i) => {
+      const newTitle = byType[typeKey]?.[i];
+      if (!newTitle) return sec;
+      const builder = { ...(sec.data_json?._builder || {}), section_title: newTitle };
+      return { ...sec, data_json: { ...(sec.data_json || {}), _builder: builder, section_title: newTitle } };
+    });
+    setIprSections((prev) => overlay(prev, 'ipr'));
+    setMovementSections((prev) => overlay(prev, 'movement'));
+    setFeasibilitySections((prev) => overlay(prev, 'feasibility'));
+    setImageSections((prev) => overlay(prev, 'image'));
+    setVideoSections((prev) => overlay(prev, 'video'));
+    setAudioSections((prev) => overlay(prev, 'audio'));
+    setModelSections((prev) => overlay(prev, 'model_analysis'));
+    setCephSections((prev) => overlay(prev, 'cephalometric'));
+    setToothChartSections((prev) => overlay(prev, 'tooth_chart'));
+    setTableSections((prev) => overlay(prev, 'table'));
+    toast.success('Section names synced — click Save to persist');
   };
 
   const builderMetaFor = (f: any) => ({
@@ -430,6 +473,9 @@ export default function PlanEditor() {
     setNotes(plan.notes || '');
     setPhaseId(plan.phase_id);
     setPlanStatus(plan.status || 'draft');
+    // Resolve renamed preset section titles so view-mode tabs reflect the
+    // latest preset rename even for legacy plans without _builder metadata.
+    void resolvePresetFieldsForPlan({ id: planId, notes: plan.notes }).then((f) => setResolvedPresetFields(f));
     // Respect an explicit `?edit=1` in the URL — otherwise saved/published
     // plans open read-only. Without this guard the Edit button click set
     // edit=true, then loadPlan() forced it back to false, producing the
@@ -1480,6 +1526,11 @@ export default function PlanEditor() {
               {selectedPresetId && (
                 <Badge variant="secondary" className="text-[10px]">Active: {planPresets.find(p => p.id === selectedPresetId)?.name}</Badge>
               )}
+              {selectedPresetId && !isNew && (
+                <Button size="sm" variant="outline" className="h-7 text-[10px] ml-auto" onClick={syncSectionTitlesFromPreset} title="Update section tab labels from the latest preset names">
+                  Sync section names
+                </Button>
+              )}
             </CardContent>
           </Card>
         )}
@@ -1567,6 +1618,7 @@ export default function PlanEditor() {
             includeRemarks={false}
             allowDownload
             mediaMode="signed"
+            presetFields={planPresets.find(p => p.id === selectedPresetId)?.fields ?? resolvedPresetFields}
           />
         ) : (
           <>

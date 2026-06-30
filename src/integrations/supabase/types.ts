@@ -3236,6 +3236,7 @@ export type Database = {
           share_token_pin_hash: string | null
           share_token_pin_set_at: string | null
           share_token_revoked_at: string | null
+          thumbnail_url: string | null
           updated_at: string
           user_id: string | null
         }
@@ -3263,6 +3264,7 @@ export type Database = {
           share_token_pin_hash?: string | null
           share_token_pin_set_at?: string | null
           share_token_revoked_at?: string | null
+          thumbnail_url?: string | null
           updated_at?: string
           user_id?: string | null
         }
@@ -3290,6 +3292,7 @@ export type Database = {
           share_token_pin_hash?: string | null
           share_token_pin_set_at?: string | null
           share_token_revoked_at?: string | null
+          thumbnail_url?: string | null
           updated_at?: string
           user_id?: string | null
         }
@@ -4066,6 +4069,7 @@ export type Database = {
           display_name: string | null
           email: string | null
           password_hint: string | null
+          thumbnail_url: string | null
           timezone: string
           user_id: string
         }
@@ -4076,6 +4080,7 @@ export type Database = {
           display_name?: string | null
           email?: string | null
           password_hint?: string | null
+          thumbnail_url?: string | null
           timezone?: string
           user_id: string
         }
@@ -4086,6 +4091,7 @@ export type Database = {
           display_name?: string | null
           email?: string | null
           password_hint?: string | null
+          thumbnail_url?: string | null
           timezone?: string
           user_id?: string
         }
@@ -4445,6 +4451,7 @@ export type Database = {
           notes: string | null
           phone: string | null
           state: string | null
+          thumbnail_url: string | null
           timezone: string | null
         }
         Insert: {
@@ -4464,6 +4471,7 @@ export type Database = {
           notes?: string | null
           phone?: string | null
           state?: string | null
+          thumbnail_url?: string | null
           timezone?: string | null
         }
         Update: {
@@ -4483,6 +4491,7 @@ export type Database = {
           notes?: string | null
           phone?: string | null
           state?: string | null
+          thumbnail_url?: string | null
           timezone?: string | null
         }
         Relationships: []
