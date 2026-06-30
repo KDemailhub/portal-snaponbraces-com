@@ -108,6 +108,10 @@ export default function CRMHub() {
 
     // Fetch settings_entities
     const { data: settingsEntities } = await supabase.from('settings_entities').select('*').eq('is_deleted', false);
+    const thumbs: Record<string, string | null> = {};
+    (profiles || []).forEach((p: any) => { if (p.thumbnail_url) thumbs[p.user_id] = p.thumbnail_url; });
+    (settingsEntities || []).forEach((e: any) => { if (e.thumbnail_url) thumbs[e.id] = e.thumbnail_url; });
+    setEntityThumbs(thumbs);
     (settingsEntities || []).forEach(e => {
       allEntities.push({
         kind: e.entity_type as any,
