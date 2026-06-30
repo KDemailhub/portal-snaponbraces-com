@@ -1519,6 +1519,11 @@ export default function PlanEditor() {
               {selectedPresetId && (
                 <Badge variant="secondary" className="text-[10px]">Active: {planPresets.find(p => p.id === selectedPresetId)?.name}</Badge>
               )}
+              {selectedPresetId && !isNew && (
+                <Button size="sm" variant="outline" className="h-7 text-[10px] ml-auto" onClick={syncSectionTitlesFromPreset} title="Update section tab labels from the latest preset names">
+                  Sync section names
+                </Button>
+              )}
             </CardContent>
           </Card>
         )}
