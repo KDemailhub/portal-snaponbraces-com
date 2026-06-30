@@ -174,6 +174,9 @@ export default function PlanEditor() {
   // Plan presets for selector
   const [planPresets, setPlanPresets] = useState<{ id: string; name: string; fields: any[] }[]>([]);
   const [selectedPresetId, setSelectedPresetId] = useState<string | null>(null);
+  /** Preset fields used to overlay renamed section titles in view mode when
+   *  the plan predates builder metadata. */
+  const [resolvedPresetFields, setResolvedPresetFields] = useState<unknown | null>(null);
 
   const planPresetsTick = usePresetsLive('presets');
   useEffect(() => {
