@@ -477,6 +477,11 @@ export default function PatientDetail() {
     setRemarks(fetchedRemarkData);
     setLoading(false);
 
+    // Resolve renamed preset section titles in the background so legacy plans
+    // (created before builder metadata existed) still render with the current
+    // preset's tab labels.
+    void resolvePresetFieldsForPlans(fetchedPlanData.map((p: any) => ({ id: p.id, notes: p.notes }))).then(setPlanPresetFields);
+
     // Background enrichments: never block first usable paint
     void (async () => {
       if (fetchedRemarkData.length > 0) {
