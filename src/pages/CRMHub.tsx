@@ -413,8 +413,24 @@ export default function CRMHub() {
                 {/* Header */}
                 <div className="p-4 border-b flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className={`w-10 h-10 rounded-full flex items-center justify-center ${kindColor(selected.kind)}`}>
-                      {kindIcon(selected.kind)}
+                    <div className="relative group">
+                      {entityThumbs[selected.id] ? (
+                        <img src={entityThumbs[selected.id]!} alt="" className="w-10 h-10 rounded-full object-cover" />
+                      ) : (
+                        <div className={`w-10 h-10 rounded-full flex items-center justify-center ${kindColor(selected.kind)}`}>
+                          {kindIcon(selected.kind)}
+                        </div>
+                      )}
+                      {canEditCrm && (
+                        <button
+                          type="button"
+                          onClick={() => setThumbPickerOpen(true)}
+                          className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40 opacity-0 group-hover:opacity-100 transition"
+                          title="Change thumbnail"
+                        >
+                          <ImagePlus className="w-4 h-4 text-white" />
+                        </button>
+                      )}
                     </div>
                     <div>
                       <h2 className="font-semibold text-lg">{selected.name}</h2>
