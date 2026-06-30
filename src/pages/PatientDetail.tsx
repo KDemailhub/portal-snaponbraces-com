@@ -1262,6 +1262,7 @@ export default function PatientDetail() {
                                     includeRemarks={false}
                                     allowDownload
                                     mediaMode="signed"
+                                    presetFields={planPresetFields[plan.id]}
                                   />
 
                                   {/* Remarks */}
