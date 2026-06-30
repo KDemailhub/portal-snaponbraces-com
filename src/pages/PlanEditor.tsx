@@ -1567,6 +1567,7 @@ export default function PlanEditor() {
             includeRemarks={false}
             allowDownload
             mediaMode="signed"
+            presetFields={planPresets.find(p => p.id === selectedPresetId)?.fields}
           />
         ) : (
           <>
