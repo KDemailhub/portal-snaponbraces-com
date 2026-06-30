@@ -805,6 +805,21 @@ export default function PatientDetail() {
           <div className="items-center justify-start flex flex-row gap-[12px] shadow-none text-lg min-w-0">
             <BackButton fallback="/" />
             <SnaponLogo size={24} showText={false} />
+            {patient?.id && (
+              <div className="relative group shrink-0">
+                <EntityAvatar key={thumbRefreshTick} patientId={patient.id} name={patientName} size={32} shape="circle" />
+                {(isAdmin || canEdit) && (
+                  <button
+                    type="button"
+                    onClick={() => setThumbPickerOpen(true)}
+                    className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40 opacity-0 group-hover:opacity-100 transition"
+                    title="Change thumbnail"
+                  >
+                    <ImagePlus className="w-4 h-4 text-white" />
+                  </button>
+                )}
+              </div>
+            )}
             <span className="font-semibold shadow-none text-xl truncate">{patientName}</span>
             {patientIdLabel && <Badge variant="secondary" className="text-xs shrink-0">{patientIdLabel}</Badge>}
             {patientAge && <span className="text-xs text-muted-foreground shrink-0">{patientAge}y {patientSex}</span>}
