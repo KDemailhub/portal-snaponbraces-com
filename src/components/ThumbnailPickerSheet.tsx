@@ -13,6 +13,7 @@ import { Loader2, Upload, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { uploadAsset } from '@/services/assets';
 import { toast } from 'sonner';
+import { useQueryClient } from '@tanstack/react-query';
 
 type TableName = 'patients' | 'settings_entities' | 'profiles';
 
@@ -33,6 +34,7 @@ interface Props {
 export default function ThumbnailPickerSheet({
   open, onOpenChange, entityId, table, idColumn = 'id', patientId, currentUrl, onSaved,
 }: Props) {
+  const queryClient = useQueryClient();
   const [tab, setTab] = useState<'upload' | 'media'>('upload');
   const [busy, setBusy] = useState(false);
   const [mediaList, setMediaList] = useState<Array<{ id: string; file_url: string }>>([]);
@@ -67,6 +69,8 @@ export default function ThumbnailPickerSheet({
         .eq(idColumn, entityId);
       if (error) throw error;
       toast.success(url ? 'Thumbnail updated' : 'Thumbnail cleared');
+      // Bust any cached thumbnails so list/card views refresh immediately.
+      queryClient.invalidateQueries({ queryKey: ['entity-thumbnails'] });
       onSaved?.(url);
       onOpenChange(false);
     } catch (err: any) {
