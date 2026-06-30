@@ -645,6 +645,17 @@ export default function CRMHub() {
         </AlertDialogContent>
       </AlertDialog>
       <PageQuickFab id="crm-new-team-member" label="Add Team Member" icon={UsersIcon} onClick={() => navigate('/team')} disabled={!isAdmin} />
+      {selected && (
+        <ThumbnailPickerSheet
+          open={thumbPickerOpen}
+          onOpenChange={setThumbPickerOpen}
+          entityId={selected.id}
+          table={selected.kind === 'user' ? 'profiles' : 'settings_entities'}
+          idColumn={selected.kind === 'user' ? 'user_id' : 'id'}
+          currentUrl={entityThumbs[selected.id] ?? null}
+          onSaved={(url) => setEntityThumbs((prev) => ({ ...prev, [selected.id]: url }))}
+        />
+      )}
     </div>
   );
 }
