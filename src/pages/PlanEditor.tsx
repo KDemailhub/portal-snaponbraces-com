@@ -263,6 +263,45 @@ export default function PlanEditor() {
     toast.success(`Loaded preset: ${preset.name}`);
   };
 
+  /** Re-apply the current preset's section TITLES onto already-loaded plan
+   *  sections by ordinal match within section_type. Does not change data — only
+   *  updates `data_json._builder.section_title` so tab labels follow renames. */
+  const syncSectionTitlesFromPreset = () => {
+    const preset = planPresets.find(p => p.id === selectedPresetId);
+    if (!preset) { toast.error('Select a preset first'); return; }
+    const builderSections = normalizeFields(preset.fields as unknown);
+    const ELEMENT_TO_TYPE: Record<string, string[]> = {
+      ipr_data: ['ipr'], ipr_only: ['ipr'], ipr_combined: ['ipr', 'movement'],
+      tooth_movement: ['movement'], movement_only: ['movement'],
+      feasibility: ['feasibility'],
+      image: ['image'], images: ['image'], gallery: ['image'],
+      video: ['video'], audio: ['audio'],
+      model_analysis: ['model_analysis'], cephalometric: ['cephalometric'],
+      tooth_chart: ['tooth_chart'], table: ['table'], key_value_table: ['table'],
+    };
+    const byType: Record<string, string[]> = {};
+    builderSections.forEach((s) => s.elements.forEach((el) => {
+      (ELEMENT_TO_TYPE[el.type] || []).forEach((t) => { (byType[t] ||= []).push(s.title); });
+    }));
+    const overlay = (list: SectionItem[], typeKey: string): SectionItem[] => list.map((sec, i) => {
+      const newTitle = byType[typeKey]?.[i];
+      if (!newTitle) return sec;
+      const builder = { ...(sec.data_json?._builder || {}), section_title: newTitle };
+      return { ...sec, data_json: { ...(sec.data_json || {}), _builder: builder, section_title: newTitle } };
+    });
+    setIprSections((prev) => overlay(prev, 'ipr'));
+    setMovementSections((prev) => overlay(prev, 'movement'));
+    setFeasibilitySections((prev) => overlay(prev, 'feasibility'));
+    setImageSections((prev) => overlay(prev, 'image'));
+    setVideoSections((prev) => overlay(prev, 'video'));
+    setAudioSections((prev) => overlay(prev, 'audio'));
+    setModelSections((prev) => overlay(prev, 'model_analysis'));
+    setCephSections((prev) => overlay(prev, 'cephalometric'));
+    setToothChartSections((prev) => overlay(prev, 'tooth_chart'));
+    setTableSections((prev) => overlay(prev, 'table'));
+    toast.success('Section names synced — click Save to persist');
+  };
+
   const builderMetaFor = (f: any) => ({
     section_id: f.section_id,
     section_title: f.section_title,
