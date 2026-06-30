@@ -1948,6 +1948,16 @@ export default function PatientDetail() {
           createdBy={user.id}
         />
       )}
+      {patient?.id && (
+        <ThumbnailPickerSheet
+          open={thumbPickerOpen}
+          onOpenChange={setThumbPickerOpen}
+          entityId={patient.id}
+          table="patients"
+          patientId={patient.id}
+          onSaved={() => setThumbRefreshTick(t => t + 1)}
+        />
+      )}
     </div>);
 
 }
