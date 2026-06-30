@@ -473,6 +473,9 @@ export default function PlanEditor() {
     setNotes(plan.notes || '');
     setPhaseId(plan.phase_id);
     setPlanStatus(plan.status || 'draft');
+    // Resolve renamed preset section titles so view-mode tabs reflect the
+    // latest preset rename even for legacy plans without _builder metadata.
+    void resolvePresetFieldsForPlan({ id: planId, notes: plan.notes }).then((f) => setResolvedPresetFields(f));
     // Respect an explicit `?edit=1` in the URL — otherwise saved/published
     // plans open read-only. Without this guard the Edit button click set
     // edit=true, then loadPlan() forced it back to false, producing the
