@@ -97,6 +97,10 @@ import ProductionStatusStrip from '@/components/ProductionStatusStrip';
 import { ensureBlankIPRSections } from '@/lib/plan-section-normalization';
 import CreateInvoiceFromPlanButton from '@/components/billing/CreateInvoiceFromPlanButton';
 import PlanContentTabs from '@/components/plan/PlanContentTabs';
+import { resolvePresetFieldsForPlans } from '@/lib/plan-preset-resolver';
+import ThumbnailPickerSheet from '@/components/ThumbnailPickerSheet';
+import { EntityAvatar } from '@/components/ui/entity-avatar';
+import { ImagePlus } from 'lucide-react';
 import RecordPaymentDialog from '@/components/billing/RecordPaymentDialog';
 import { canRecordPayment, canEditInvoice, canDeleteInvoice, canViewInvoice } from '@/lib/billing-permissions';
 import { MoreVertical, Eye, Pencil } from 'lucide-react';
@@ -258,6 +262,9 @@ export default function PatientDetail() {
 
   const [phases, setPhases] = useState<Phase[]>([]);
   const [plans, setPlans] = useState<Plan[]>([]);
+  const [planPresetFields, setPlanPresetFields] = useState<Record<string, unknown | null>>({});
+  const [thumbPickerOpen, setThumbPickerOpen] = useState(false);
+  const [thumbRefreshTick, setThumbRefreshTick] = useState(0);
   const [sections, setSections] = useState<PlanSection[]>([]);
   const [remarks, setRemarks] = useState<Remark[]>([]);
   const [profiles, setProfiles] = useState<Record<string, string>>({});
