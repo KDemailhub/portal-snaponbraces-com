@@ -53,6 +53,7 @@ import PdfEmbed from '@/components/PdfEmbed';
 import TableSectionEditor, { emptyTableData } from '@/components/TableSectionEditor';
 import { undoToast } from '@/lib/undo-toast';
 import { normalizeFields, flattenForLegacy } from '@/lib/form-builder';
+import { resolvePresetFieldsForPlan } from '@/lib/plan-preset-resolver';
 import PlanContentTabs from '@/components/plan/PlanContentTabs';
 
 interface SectionItem {
