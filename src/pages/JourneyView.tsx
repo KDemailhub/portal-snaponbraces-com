@@ -61,6 +61,7 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
   const [openPlans, setOpenPlans] = useState<Set<string>>(new Set());
   const [searchQuery, setSearchQuery] = useState('');
   const [branding, setBranding] = useState<{ logo_url: string | null; allow_companion_download: boolean } | null>(null);
+  const [presetFieldsByPlan, setPresetFieldsByPlan] = useState<Record<string, unknown>>({});
   const allowDownload = branding?.allow_companion_download !== false; // default true if no branding row
 
   useEffect(() => { if (token) loadJourney(token); }, [token, shareType]);
@@ -97,6 +98,7 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
       setOpenPlans(new Set((data.plans || []).map((p: any) => p.id)));
       setSections(ensureBlankIPRSections(data.sections || []));
       setRemarks(data.remarks || []);
+      setPresetFieldsByPlan(data.presetFieldsByPlan || {});
       if (data.branding) { setBranding(data.branding); primeBrandingCache(data.branding); }
       else {
         // Fallback: fetch branding directly (public SELECT policy allows anon).
@@ -138,6 +140,7 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
         remarks={planRemarks}
         allowDownload={allowDownload}
         mediaMode="public"
+        presetFields={presetFieldsByPlan[plan.id]}
       />
     );
   };

@@ -41,6 +41,7 @@ export default function ReportView() {
   const [error, setError] = useState<string | null>(null);
   const [revoked, setRevoked] = useState(false);
   const [branding, setBranding] = useState<{ logo_url: string | null; allow_companion_download: boolean } | null>(null);
+  const [presetFields, setPresetFields] = useState<unknown | null>(null);
   const allowDownload = branding?.allow_companion_download !== false;
 
   useEffect(() => { if (token) loadReport(token); }, [token]);
@@ -67,6 +68,7 @@ export default function ReportView() {
       setPlanData(data.plan);
       setSections(ensureBlankIPRSections(data.sections || []));
       setRemarks(data.remarks || []);
+      setPresetFields(data.presetFieldsByPlan ? Object.values(data.presetFieldsByPlan)[0] ?? null : null);
       if (data.branding) { setBranding(data.branding); primeBrandingCache(data.branding); }
       else {
         const { data: b } = await supabase.from('branding_settings').select('logo_url, allow_companion_download').eq('scope', 'global').maybeSingle();
@@ -161,6 +163,7 @@ export default function ReportView() {
           remarks={remarks}
           allowDownload={allowDownload}
           mediaMode="public"
+          presetFields={presetFields ?? undefined}
         />
 
         <div className="text-center text-xs text-muted-foreground pt-8 border-t border-border/50 print:pt-4">
