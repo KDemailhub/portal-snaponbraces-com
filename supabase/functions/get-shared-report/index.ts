@@ -482,6 +482,7 @@ Deno.serve(async (req) => {
         sections,
         remarks,
         branding,
+        presetFieldsByPlan: await loadPresetFieldsByPlan(supabase, plans),
       }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
