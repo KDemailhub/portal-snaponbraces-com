@@ -212,6 +212,50 @@ async function loadBranding(supabase: any) {
   return data || null;
 }
 
+/** Resolve each plan's source preset fields so shared views can overlay
+ *  renamed builder section titles onto plan tabs. */
+async function loadPresetFieldsByPlan(
+  supabase: any,
+  plans: Array<{ id: string; notes: string | null; phase_id?: string }>,
+): Promise<Record<string, unknown>> {
+  const out: Record<string, unknown> = {};
+  const planPresetIdByPlan: Record<string, string> = {};
+  const caseReqIdByPlan: Record<string, string> = {};
+  for (const p of plans) {
+    try {
+      const meta = p.notes ? JSON.parse(p.notes) : null;
+      if (meta?.plan_preset_id) planPresetIdByPlan[p.id] = meta.plan_preset_id;
+      else if (meta?.case_request_id) caseReqIdByPlan[p.id] = meta.case_request_id;
+    } catch { /* notes isn't JSON */ }
+  }
+  const reqIds = [...new Set(Object.values(caseReqIdByPlan))];
+  if (reqIds.length > 0) {
+    const { data: reqs } = await supabase.from("case_requests").select("id, request_type").in("id", reqIds);
+    const reqTypeById = new Map<string, string>();
+    for (const r of reqs || []) reqTypeById.set(r.id, r.request_type);
+    const { data: presets } = await supabase
+      .from("presets").select("id, name, description, category")
+      .in("category", ["request_type", "plan_preset"]);
+    for (const [planId, reqId] of Object.entries(caseReqIdByPlan)) {
+      const rt = reqTypeById.get(reqId);
+      if (!rt) continue;
+      const rtPreset = (presets || []).find((p: any) => p.category === "request_type" && p.name === rt);
+      const linkedId = rtPreset?.description;
+      if (linkedId) planPresetIdByPlan[planId] = linkedId;
+    }
+  }
+  const presetIds = [...new Set(Object.values(planPresetIdByPlan))];
+  if (presetIds.length === 0) return out;
+  const { data: presetRows } = await supabase.from("presets").select("id, fields").in("id", presetIds);
+  const fieldsById = new Map<string, unknown>();
+  for (const p of presetRows || []) fieldsById.set(p.id, p.fields);
+  for (const [planId, presetId] of Object.entries(planPresetIdByPlan)) {
+    const f = fieldsById.get(presetId);
+    if (f != null) out[planId] = f;
+  }
+  return out;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -306,6 +350,7 @@ Deno.serve(async (req) => {
         sections: resolvedSections,
         remarks: (remarks || []).map((r: any) => ({ remark_text: r.remark_text, created_at: r.created_at })),
         branding,
+        presetFieldsByPlan: await loadPresetFieldsByPlan(supabase, [{ id: plan.id, notes: plan.notes }]),
       }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -366,6 +411,7 @@ Deno.serve(async (req) => {
         sections,
         remarks,
         branding,
+        presetFieldsByPlan: await loadPresetFieldsByPlan(supabase, plans),
       }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
