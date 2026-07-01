@@ -5,6 +5,7 @@
 import { supabase } from '@/integrations/supabase/client';
 
 const cache = new Map<string, unknown | null>();
+const idCache = new Map<string, string | null>();
 
 function parseMeta(notes: string | null | undefined): any {
   if (!notes) return null;
@@ -12,11 +13,10 @@ function parseMeta(notes: string | null | undefined): any {
 }
 
 /** Try (a) embedded `plan_preset_id` (b) request_type -> plan_preset chain. */
-export async function resolvePresetFieldsForPlan(plan: { id: string; notes: string | null }): Promise<unknown | null> {
-  if (cache.has(plan.id)) return cache.get(plan.id) ?? null;
+export async function resolvePresetIdForPlan(plan: { id: string; notes: string | null }): Promise<string | null> {
+  if (idCache.has(plan.id)) return idCache.get(plan.id) ?? null;
   const meta = parseMeta(plan.notes);
   let presetId: string | null = meta?.plan_preset_id || null;
-
   if (!presetId && meta?.case_request_id) {
     const { data: req } = await supabase.from('case_requests').select('request_type').eq('id', meta.case_request_id).maybeSingle();
     if (req?.request_type) {
@@ -29,7 +29,13 @@ export async function resolvePresetFieldsForPlan(plan: { id: string; notes: stri
       if (linkedPlan) presetId = linkedPlan.id;
     }
   }
+  idCache.set(plan.id, presetId);
+  return presetId;
+}
 
+export async function resolvePresetFieldsForPlan(plan: { id: string; notes: string | null }): Promise<unknown | null> {
+  if (cache.has(plan.id)) return cache.get(plan.id) ?? null;
+  const presetId = await resolvePresetIdForPlan(plan);
   if (!presetId) { cache.set(plan.id, null); return null; }
 
   const { data: preset } = await supabase.from('presets').select('fields').eq('id', presetId).maybeSingle();
@@ -45,4 +51,4 @@ export async function resolvePresetFieldsForPlans(plans: Array<{ id: string; not
   return out;
 }
 
-export function clearPlanPresetCache() { cache.clear(); }
+export function clearPlanPresetCache() { cache.clear(); idCache.clear(); }
