@@ -41,6 +41,7 @@ export default function ReportView() {
   const [error, setError] = useState<string | null>(null);
   const [revoked, setRevoked] = useState(false);
   const [branding, setBranding] = useState<{ logo_url: string | null; allow_companion_download: boolean } | null>(null);
+  const [presetFields, setPresetFields] = useState<unknown | null>(null);
   const allowDownload = branding?.allow_companion_download !== false;
 
   useEffect(() => { if (token) loadReport(token); }, [token]);
