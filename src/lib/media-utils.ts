@@ -109,22 +109,39 @@ export async function syncMediaToAssets(params: {
   if (sectionType) autoTags.add(sectionType);
   const tagArray = [...autoTags].filter(Boolean);
 
-  // Upsert: check if asset with this media_key already exists
+  // Upsert: check if asset with this media_key already exists. If not, reuse
+  // the just-uploaded generic asset row for this same URL when possible so the
+  // project asset list is not cluttered with duplicates.
   const { data: existing } = await supabase
     .from('assets')
     .select('id')
     .eq('related_id', `media:${mediaKey}`)
     .maybeSingle();
 
-  if (existing) {
+  let targetId = existing?.id as string | undefined;
+  if (!targetId) {
+    const { data: urlMatch } = await supabase
+      .from('assets')
+      .select('id, case_id')
+      .eq('file_url', fileUrl)
+      .eq('is_deleted', false)
+      .or(`case_id.is.null,case_id.eq.${patientId}`)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    targetId = urlMatch?.id as string | undefined;
+  }
+
+  if (targetId) {
     // Update URL if changed
     await supabase.from('assets').update({
       file_url: fileUrl,
       case_id: patientId,
+      related_id: `media:${mediaKey}`,
       original_name: fileName || `${sectionType} — ${planName}`,
       is_deleted: false,
       tags: tagArray,
-    } as any).eq('id', existing.id);
+    } as any).eq('id', targetId);
   } else {
     await supabase.from('assets').insert({
       file_url: fileUrl,
