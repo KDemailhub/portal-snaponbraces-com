@@ -411,7 +411,7 @@ Deno.serve(async (req) => {
         sections: resolvedSections,
         remarks: (remarks || []).map((r: any) => ({ remark_text: r.remark_text, created_at: r.created_at })),
         branding,
-        presetFieldsByPlan: await loadPresetFieldsByPlan(supabase, [{ id: plan.id, notes: plan.notes }]),
+        presetFieldsByPlan: await loadPresetFieldsByPlan(supabase, [{ id: plan.id, notes: plan.notes, plan_preset_id: plan.plan_preset_id || null, case_request_id: plan.case_request_id || null }]),
       }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
