@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { ExternalLink, Download } from 'lucide-react';
+import { useAssetUrl } from '@/hooks/useAssetUrl';
 
 interface Props {
   /** Inline HTML markup (preferred — renders without a network call). */
@@ -19,15 +20,16 @@ interface Props {
  * shell. Scripts and top-level navigation are disabled by the sandbox.
  */
 export default function HtmlDocFrame({ html, src, downloadName, className, maxHeight = 1200 }: Props) {
+  const resolvedSrc = useAssetUrl(src);
   const ref = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(800);
   // Prefer a direct URL embed (raw, untouched HTML) when we have one. The
   // iframe sandbox below is what isolates the document — no pre-flight fetch
   // probe (those fail on CORS/Range and dropped users into a broken-looking
   // fallback card even when the HTML was perfectly valid).
-  const initialMode: 'inline' | 'src' | 'fallback' = src ? 'src' : html ? 'inline' : 'fallback';
+  const initialMode: 'inline' | 'src' | 'fallback' = resolvedSrc ? 'src' : html ? 'inline' : 'fallback';
   const [srcMode, setSrcMode] = useState<'inline' | 'src' | 'fallback'>(initialMode);
-  useEffect(() => { setSrcMode(src ? 'src' : html ? 'inline' : 'fallback'); }, [src, html]);
+  useEffect(() => { setSrcMode(resolvedSrc ? 'src' : html ? 'inline' : 'fallback'); }, [resolvedSrc, html]);
 
   const safeDoc = html || '';
 
@@ -46,16 +48,16 @@ export default function HtmlDocFrame({ html, src, downloadName, className, maxHe
     iframe.addEventListener('load', resize);
     const t = window.setInterval(resize, 800);
     return () => { iframe.removeEventListener('load', resize); window.clearInterval(t); };
-  }, [safeDoc, src, srcMode, maxHeight]);
+  }, [safeDoc, resolvedSrc, srcMode, maxHeight]);
 
-  if (srcMode === 'fallback' || (!safeDoc && !src)) {
-    if (!src) return null;
+  if (srcMode === 'fallback' || (!safeDoc && !resolvedSrc)) {
+    if (!resolvedSrc) return null;
     return (
       <div className={className} style={{ border: '1px solid hsl(var(--border))', borderRadius: 8, padding: 16, background: 'hsl(var(--card))' }}>
         <p className="text-sm text-muted-foreground mb-3">Preview unavailable. Open the report directly:</p>
         <div className="flex gap-2 flex-wrap">
-          <Button asChild variant="default" size="sm"><a href={src} target="_blank" rel="noreferrer"><ExternalLink className="w-3.5 h-3.5 mr-1.5" /> Open report</a></Button>
-          <Button asChild variant="outline" size="sm"><a href={src} download={downloadName || 'report.html'}><Download className="w-3.5 h-3.5 mr-1.5" /> Download</a></Button>
+          <Button asChild variant="default" size="sm"><a href={resolvedSrc} target="_blank" rel="noreferrer"><ExternalLink className="w-3.5 h-3.5 mr-1.5" /> Open report</a></Button>
+          <Button asChild variant="outline" size="sm"><a href={resolvedSrc} download={downloadName || 'report.html'}><Download className="w-3.5 h-3.5 mr-1.5" /> Download</a></Button>
         </div>
       </div>
     );
@@ -66,15 +68,15 @@ export default function HtmlDocFrame({ html, src, downloadName, className, maxHe
       <iframe
         ref={ref}
         title="Embedded report"
-        {...(srcMode === 'inline' ? { srcDoc: safeDoc } : { src: src! })}
+        {...(srcMode === 'inline' ? { srcDoc: safeDoc } : { src: resolvedSrc! })}
         sandbox="allow-same-origin"
-        onError={() => { if (src) setSrcMode('fallback'); }}
+        onError={() => { if (resolvedSrc) setSrcMode('fallback'); }}
         style={{ width: '100%', height, border: '1px solid hsl(var(--border))', borderRadius: 8, background: '#fff' }}
       />
-      {srcMode === 'src' && src && (
+      {srcMode === 'src' && resolvedSrc && (
         <div className="mt-2 flex gap-2 flex-wrap">
-          <Button asChild variant="outline" size="sm"><a href={src} target="_blank" rel="noreferrer"><ExternalLink className="w-3.5 h-3.5 mr-1.5" /> Open in new tab</a></Button>
-          <Button asChild variant="ghost" size="sm"><a href={src} download={downloadName || 'report.html'}><Download className="w-3.5 h-3.5 mr-1.5" /> Download</a></Button>
+          <Button asChild variant="outline" size="sm"><a href={resolvedSrc} target="_blank" rel="noreferrer"><ExternalLink className="w-3.5 h-3.5 mr-1.5" /> Open in new tab</a></Button>
+          <Button asChild variant="ghost" size="sm"><a href={resolvedSrc} download={downloadName || 'report.html'}><Download className="w-3.5 h-3.5 mr-1.5" /> Download</a></Button>
         </div>
       )}
     </div>
