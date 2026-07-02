@@ -216,7 +216,7 @@ async function loadBranding(supabase: any) {
  *  renamed builder section titles onto plan tabs. */
 async function loadPresetFieldsByPlan(
   supabase: any,
-  plans: Array<{ id: string; notes: string | null; phase_id?: string }>,
+  plans: Array<{ id: string; notes: string | null; phase_id?: string; plan_preset_id?: string | null; case_request_id?: string | null }>,
 ): Promise<Record<string, unknown>> {
   const out: Record<string, unknown> = {};
   const planPresetIdByPlan: Record<string, string> = {};
@@ -224,7 +224,9 @@ async function loadPresetFieldsByPlan(
   for (const p of plans) {
     try {
       const meta = p.notes ? JSON.parse(p.notes) : null;
-      if (meta?.plan_preset_id) planPresetIdByPlan[p.id] = meta.plan_preset_id;
+      if (p.plan_preset_id) planPresetIdByPlan[p.id] = p.plan_preset_id;
+      else if (meta?.plan_preset_id) planPresetIdByPlan[p.id] = meta.plan_preset_id;
+      else if (p.case_request_id) caseReqIdByPlan[p.id] = p.case_request_id;
       else if (meta?.case_request_id) caseReqIdByPlan[p.id] = meta.case_request_id;
     } catch { /* notes isn't JSON */ }
   }
@@ -384,7 +386,7 @@ Deno.serve(async (req) => {
 
       const { data: planData } = await supabase
         .from("treatment_plans")
-        .select("id, phase_id, plan_name, plan_date, notes, status")
+        .select("id, phase_id, plan_name, plan_date, notes, status, plan_preset_id, case_request_id")
         .eq("phase_id", phase.id)
         .or("is_deleted.is.null,is_deleted.eq.false")
         .order("sort_order");
@@ -453,7 +455,7 @@ Deno.serve(async (req) => {
         const phaseIds = phases.map((p: any) => p.id);
         const { data: planData } = await supabase
           .from("treatment_plans")
-          .select("id, phase_id, plan_name, plan_date, notes, status")
+          .select("id, phase_id, plan_name, plan_date, notes, status, plan_preset_id, case_request_id")
           .in("phase_id", phaseIds)
           .or("is_deleted.is.null,is_deleted.eq.false")
           .order("sort_order");
