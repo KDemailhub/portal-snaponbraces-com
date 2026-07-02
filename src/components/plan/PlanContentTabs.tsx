@@ -44,10 +44,9 @@ interface Props {
   allowDownload?: boolean;
   mediaMode?: 'public' | 'signed';
   className?: string;
-  /** Raw `presets.fields` from the plan's source preset. When supplied, any
-   *  plan section missing `_builder.section_title` is overlaid with the
-   *  current preset's section title — so renaming a preset section in the
-   *  Catalogue updates legacy plan tabs without a re-save. */
+  /** Raw `presets.fields` from the plan's source preset. When supplied, the
+   *  current preset section title is used for tab labels so Catalogue renames
+   *  update existing app/shared views without re-saving every plan. */
   presetFields?: unknown;
 }
 
@@ -98,15 +97,18 @@ const ELEMENT_TO_SECTION_TYPE: Record<string, string[]> = {
   file: ['form'], pdf_doc: ['form'], html_doc: ['form'], signature: ['form'],
 };
 
-/** Build, from a preset's fields, an ordered list of titles per section_type
- *  AND an element-id → title map for direct lookups. */
+/** Build, from a preset's fields, ordered and stable-id maps for resolving
+ *  section navigation titles. Section titles are the tab labels; element
+ *  labels remain content captions only. */
 function buildPresetOverlay(presetFields: unknown) {
   const byType: Record<string, string[]> = {};
+  const bySectionId: Record<string, string> = {};
   const byElementId: Record<string, string> = {};
   if (presetFields == null) return { byType, byElementId };
   try {
     const sections = normalizeFields(presetFields);
     for (const s of sections) {
+      if (s.id) bySectionId[s.id] = s.title;
       for (const el of s.elements) {
         const types = ELEMENT_TO_SECTION_TYPE[el.type as BuilderElementType] || [];
         for (const t of types) {
@@ -116,7 +118,7 @@ function buildPresetOverlay(presetFields: unknown) {
       }
     }
   } catch { /* ignore malformed presets */ }
-  return { byType, byElementId };
+  return { byType, bySectionId, byElementId };
 }
 
 function sectionContentLabel(section: PlanContentSection): string {
@@ -152,15 +154,20 @@ export default function PlanContentTabs({
   const overlay = useMemo(() => buildPresetOverlay(presetFields), [presetFields]);
 
   const resolveSectionTitle = (section: PlanContentSection, indexOfType: number): string => {
-    // 1. Stored builder metadata wins.
-    const stored = builderSectionTitle(section);
-    if (stored) return stored;
-    // 2. Direct element-id match from the preset overlay.
+    const sectionId = section.data_json?._builder?.section_id || section.data_json?.element?.section_id;
     const elId = section.data_json?._builder?.element_id || section.data_json?.element?.id;
+    // 1. Current preset section title wins by stable ids. This fixes existing
+    // plans whose saved _builder.section_title still says IPR/Movement/Video
+    // after the admin renamed the preset section.
+    if (sectionId && overlay.bySectionId[sectionId]) return overlay.bySectionId[sectionId];
     if (elId && overlay.byElementId[elId]) return overlay.byElementId[elId];
-    // 3. Ordinal match within same section_type.
+    // 2. Ordinal match within same section_type for older sections that only
+    // have type/caption data.
     const list = overlay.byType[section.section_type];
     if (list && list[indexOfType]) return list[indexOfType];
+    // 3. Stored metadata/caption fallback when no preset is available.
+    const stored = builderSectionTitle(section);
+    if (stored) return stored;
     return '';
   };
 
