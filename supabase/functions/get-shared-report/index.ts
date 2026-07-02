@@ -203,6 +203,17 @@ function sanitizeNotes(notes: string | null | undefined): string | null {
   return notes;
 }
 
+function publicPlan(plan: any) {
+  return {
+    id: plan.id,
+    phase_id: plan.phase_id,
+    plan_name: plan.plan_name,
+    plan_date: plan.plan_date,
+    notes: sanitizeNotes(plan.notes),
+    status: plan.status,
+  };
+}
+
 async function loadBranding(supabase: any) {
   const { data } = await supabase
     .from("branding_settings")
@@ -391,7 +402,7 @@ Deno.serve(async (req) => {
         .or("is_deleted.is.null,is_deleted.eq.false")
         .order("sort_order");
       const rawPlans = planData || [];
-      const plans = rawPlans.map((p: any) => ({ ...p, notes: sanitizeNotes(p.notes) }));
+      const plans = rawPlans.map(publicPlan);
 
       let sections: any[] = [];
       let remarks: any[] = [];
@@ -461,7 +472,7 @@ Deno.serve(async (req) => {
           .order("sort_order");
         const rawPlans = planData || [];
         rawPlansForPreset = rawPlans;
-        plans = rawPlans.map((p: any) => ({ ...p, notes: sanitizeNotes(p.notes) }));
+        plans = rawPlans.map(publicPlan);
 
         if (plans.length > 0) {
           const planIds = plans.map((p: any) => p.id);
