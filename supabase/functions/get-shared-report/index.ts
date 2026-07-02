@@ -232,6 +232,7 @@ async function loadPresetFieldsByPlan(
   const out: Record<string, unknown> = {};
   const planPresetIdByPlan: Record<string, string> = {};
   const caseReqIdByPlan: Record<string, string> = {};
+  const unresolvedPlanIds = new Set(plans.map((p) => p.id));
   for (const p of plans) {
     try {
       const meta = p.notes ? JSON.parse(p.notes) : null;
@@ -255,6 +256,53 @@ async function loadPresetFieldsByPlan(
       const rtPreset = (presets || []).find((p: any) => p.category === "request_type" && p.name === rt);
       const linkedId = rtPreset?.description;
       if (linkedId) planPresetIdByPlan[planId] = linkedId;
+    }
+  }
+  Object.keys(planPresetIdByPlan).forEach((id) => unresolvedPlanIds.delete(id));
+  if (unresolvedPlanIds.size > 0) {
+    const { data: sectionRows } = await supabase
+      .from("plan_sections")
+      .select("plan_id, data_json")
+      .in("plan_id", [...unresolvedPlanIds]);
+    const wantedByPlan = new Map<string, Set<string>>();
+    for (const row of sectionRows || []) {
+      const data = row.data_json || {};
+      const sectionId = data?._builder?.section_id || data?.element?.section_id;
+      const elementId = data?._builder?.element_id || data?.element?.id;
+      if (!sectionId && !elementId) continue;
+      const set = wantedByPlan.get(row.plan_id) || new Set<string>();
+      if (sectionId) set.add(`section:${sectionId}`);
+      if (elementId) set.add(`element:${elementId}`);
+      wantedByPlan.set(row.plan_id, set);
+    }
+    if (wantedByPlan.size > 0) {
+      const { data: allPlanPresets } = await supabase
+        .from("presets")
+        .select("id, fields")
+        .eq("category", "plan_preset")
+        .eq("is_deleted", false);
+      const idsForPreset = (fields: any): Set<string> => {
+        const ids = new Set<string>();
+        if (!Array.isArray(fields)) return ids;
+        const sections = fields.some((n: any) => n?.kind === "section")
+          ? fields.filter((n: any) => n?.kind === "section")
+          : fields.map((el: any) => ({ id: el?.section_id || `sec_${el?.id}`, elements: [el] }));
+        for (const section of sections) {
+          if (section?.id) ids.add(`section:${String(section.id)}`);
+          for (const el of section?.elements || []) if (el?.id) ids.add(`element:${String(el.id)}`);
+        }
+        return ids;
+      };
+      const presetIds = (allPlanPresets || []).map((p: any) => ({ id: p.id, ids: idsForPreset(p.fields) }));
+      for (const [planId, wanted] of wantedByPlan.entries()) {
+        let best: { id: string; score: number } | null = null;
+        for (const preset of presetIds) {
+          let score = 0;
+          wanted.forEach((id) => { if (preset.ids.has(id)) score += id.startsWith("section:") ? 2 : 1; });
+          if (score > (best?.score || 0)) best = { id: preset.id, score };
+        }
+        if (best?.score) planPresetIdByPlan[planId] = best.id;
+      }
     }
   }
   const presetIds = [...new Set(Object.values(planPresetIdByPlan))];
