@@ -353,13 +353,15 @@ export default function GlobalAssets() {
     toast.success(next ? 'Set as project thumbnail' : 'Unpinned thumbnail');
   };
 
-  // Tag visibility: hide noisy system/auto-id tags for non-admins.
+  // Tag visibility: hide noisy system/auto-id tags from the visible UI for
+  // everyone. Admins can still find those assets via the search box because
+  // filtering/search continues to use the full tag array.
   const visibleAllTags = useMemo(
-    () => isAdmin ? allTags : allTags.filter(t => !isSystemTag(t)),
-    [allTags, isAdmin],
+    () => allTags.filter(t => !isSystemTag(t)),
+    [allTags],
   );
   const filterTagsForUser = (tags: string[] | undefined) =>
-    isAdmin ? (tags || []) : (tags || []).filter(t => !isSystemTag(t));
+    (tags || []).filter(t => !isSystemTag(t));
 
   const filtered = useMemo(() => {
     let result = isAdmin ? assets : assets.filter(a => a.is_viewable);
