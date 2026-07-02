@@ -104,6 +104,8 @@ export async function syncMediaToAssets(params: {
   const fileType = sectionType === 'image' ? (ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : ext === 'gif' ? 'image/gif' : 'image/jpeg')
     : sectionType === 'video' ? (ext === 'webm' ? 'video/webm' : ext === 'mov' ? 'video/quicktime' : 'video/mp4')
     : sectionType === 'audio' ? (ext === 'wav' ? 'audio/wav' : ext === 'ogg' ? 'audio/ogg' : 'audio/mpeg')
+    : sectionType === 'model_analysis' || sectionType === 'pdf_doc' || ext === 'pdf' ? 'application/pdf'
+    : sectionType === 'cephalometric' || sectionType === 'html_doc' || ext === 'html' || ext === 'htm' ? 'text/html'
     : ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext) ? `image/${ext === 'jpg' ? 'jpeg' : ext}`
     : ['mp4', 'mov', 'webm'].includes(ext) ? (ext === 'mov' ? 'video/quicktime' : `video/${ext}`)
     : ['mp3', 'wav', 'ogg'].includes(ext) ? (ext === 'mp3' ? 'audio/mpeg' : `audio/${ext}`)
