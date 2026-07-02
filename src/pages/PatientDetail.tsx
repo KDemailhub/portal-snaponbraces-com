@@ -1515,7 +1515,7 @@ export default function PatientDetail() {
                   </Card>
               )}
                 {/* Plan section files */}
-                {allFiles.map((file) => {
+                {allFiles.filter((file) => !assets.some((asset) => asset.file_url === file.url)).map((file) => {
                   // Find relational context for plan section files
                   const section = sections.find(s => s.id === file.id);
                   const plan = section ? plans.find(p => p.id === section.plan_id) : null;
@@ -1523,9 +1523,9 @@ export default function PatientDetail() {
                   return (
               <Card key={file.id} className="p-3 space-y-2">
                     {file.type === 'image' && file.url ?
-                <img src={file.url} alt={file.caption || ''} className="w-full rounded-lg object-cover h-40" /> :
+                <SignedImage src={file.url} alt={file.caption || ''} className="w-full rounded-lg object-cover h-40" /> :
                 file.type === 'video' && file.url ?
-                <video src={file.url} className="w-full rounded-lg h-40 object-cover" /> :
+                <SignedVideo src={file.url} controls className="w-full rounded-lg h-40 object-cover" /> :
 
                 <div className="h-40 rounded-lg bg-muted/50 flex items-center justify-center">
                         <FileText className="w-8 h-8 text-muted-foreground" />
@@ -1534,7 +1534,7 @@ export default function PatientDetail() {
                     <div className="flex items-center justify-between">
                       <span className="text-xs text-muted-foreground truncate">{file.caption || file.type}</span>
                       <Button variant="ghost" size="icon" className="h-6 w-6" asChild>
-                        <a href={file.url} target="_blank" rel="noopener noreferrer"><Download className="w-3 h-3" /></a>
+                        <SignedLink href={file.url} target="_blank" rel="noopener noreferrer"><Download className="w-3 h-3" /></SignedLink>
                       </Button>
                     </div>
                     <div className="flex flex-wrap gap-1">
