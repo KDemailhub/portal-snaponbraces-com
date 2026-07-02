@@ -95,6 +95,7 @@ import { AssigneeOption, formatAssigneeLabel, loadAssignableProfiles } from '@/l
 import { recordRecentView } from '@/hooks/useRecentlyViewed';
 import ProductionStatusStrip from '@/components/ProductionStatusStrip';
 import { ensureBlankIPRSections } from '@/lib/plan-section-normalization';
+import { resolveMediaUrl } from '@/lib/media-utils';
 import CreateInvoiceFromPlanButton from '@/components/billing/CreateInvoiceFromPlanButton';
 import PlanContentTabs from '@/components/plan/PlanContentTabs';
 import { resolvePresetFieldsForPlans } from '@/lib/plan-preset-resolver';
@@ -459,16 +460,38 @@ export default function PatientDetail() {
         });
       });
     });
-    const mergedAssets = [...(assetData || []), ...caseReqAssets].filter((asset, index, collection) =>
-      collection.findIndex(candidate => candidate.file_url === asset.file_url) === index,
-    );
-    setAssets(mergedAssets);
-
     // Unpack the nested plan join
     const planRows = (planJoinData || []) as any[];
     const fetchedPlanData = planRows.map(({ phases: _ph, plan_sections, plan_remarks, ...plan }) => plan);
     const allSections = ensureBlankIPRSections(planRows.flatMap(p => (p.plan_sections || []) as PlanSection[]))
       .sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+    const sectionPlanName = new Map<string, string>();
+    planRows.forEach((plan: any) => (plan.plan_sections || []).forEach((section: any) => sectionPlanName.set(section.id, plan.plan_name || 'Plan')));
+    const planMediaAssets: AssetRow[] = allSections
+      .filter((section: any) => ['image', 'video', 'audio', 'model_analysis', 'cephalometric'].includes(section.section_type))
+      .map((section: any) => {
+        const url = resolveMediaUrl(section as any);
+        if (!url) return null;
+        const type = section.section_type === 'image' ? 'image/*'
+          : section.section_type === 'video' ? 'video/*'
+          : section.section_type === 'audio' ? 'audio/*'
+          : 'application/octet-stream';
+        return {
+          id: `plan-section-${section.id || section.plan_id}-${section.sort_order}`,
+          file_url: url,
+          file_type: type,
+          category: 'Plan Section',
+          original_name: section.caption || `${sectionPlanName.get(section.id) || 'Plan'} ${section.section_type}`,
+          is_viewable: true,
+          is_downloadable: true,
+          created_at: section.created_at || new Date().toISOString(),
+        } as AssetRow;
+      })
+      .filter(Boolean) as AssetRow[];
+    const mergedAssets = [...(assetData || []), ...caseReqAssets, ...planMediaAssets].filter((asset, index, collection) =>
+      collection.findIndex(candidate => candidate.file_url === asset.file_url || candidate.id === asset.id) === index,
+    );
+    setAssets(mergedAssets);
     const fetchedRemarkData = planRows.flatMap(p => (p.plan_remarks || []) as any[])
       .sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
