@@ -5033,6 +5033,7 @@ export type Database = {
           phase_id: string
           plan_date: string | null
           plan_name: string
+          plan_preset_id: string | null
           share_token: string | null
           share_token_expires_at: string | null
           share_token_revoked_at: string | null
@@ -5050,6 +5051,7 @@ export type Database = {
           phase_id: string
           plan_date?: string | null
           plan_name: string
+          plan_preset_id?: string | null
           share_token?: string | null
           share_token_expires_at?: string | null
           share_token_revoked_at?: string | null
@@ -5067,6 +5069,7 @@ export type Database = {
           phase_id?: string
           plan_date?: string | null
           plan_name?: string
+          plan_preset_id?: string | null
           share_token?: string | null
           share_token_expires_at?: string | null
           share_token_revoked_at?: string | null
