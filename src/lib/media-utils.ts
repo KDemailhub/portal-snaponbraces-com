@@ -114,15 +114,16 @@ export async function syncMediaToAssets(params: {
   // project asset list is not cluttered with duplicates.
   const { data: existing } = await supabase
     .from('assets')
-    .select('id')
+    .select('id, tags')
     .eq('related_id', `media:${mediaKey}`)
     .maybeSingle();
 
   let targetId = existing?.id as string | undefined;
+  let existingTags = Array.isArray((existing as any)?.tags) ? (existing as any).tags as string[] : [];
   if (!targetId) {
     const { data: urlMatch } = await supabase
       .from('assets')
-      .select('id, case_id')
+      .select('id, case_id, tags')
       .eq('file_url', fileUrl)
       .eq('is_deleted', false)
       .or(`case_id.is.null,case_id.eq.${patientId}`)
@@ -130,6 +131,7 @@ export async function syncMediaToAssets(params: {
       .limit(1)
       .maybeSingle();
     targetId = urlMatch?.id as string | undefined;
+    existingTags = Array.isArray((urlMatch as any)?.tags) ? (urlMatch as any).tags as string[] : [];
   }
 
   if (targetId) {
@@ -140,7 +142,7 @@ export async function syncMediaToAssets(params: {
       related_id: `media:${mediaKey}`,
       original_name: fileName || `${sectionType} — ${planName}`,
       is_deleted: false,
-      tags: tagArray,
+      tags: [...new Set([...existingTags, ...tagArray])],
     } as any).eq('id', targetId);
   } else {
     await supabase.from('assets').insert({
