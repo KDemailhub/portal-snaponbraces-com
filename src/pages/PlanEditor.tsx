@@ -444,7 +444,7 @@ export default function PlanEditor() {
 
   const isTemporaryMediaUrl = (url: string | null | undefined) => Boolean(url?.startsWith('blob:'));
 
-  const uploadSectionFile = async (section: SectionItem, currentPlanId: string): Promise<{ url: string | null; storage_path: string | null }> => {
+  const uploadSectionFile = async (section: SectionItem, currentPlanId: string, patientId: string | null): Promise<{ url: string | null; storage_path: string | null }> => {
     if (!section.file) {
       // No new file: keep existing permanent URL, clear blob URLs
       const existingUrl = isTemporaryUrl(section.file_url) ? null : section.file_url;
@@ -459,7 +459,7 @@ export default function PlanEditor() {
     try {
       const up = await uploadAsset(section.file, {
         context: 'plan',
-        caseId: null,
+        caseId: patientId,
         folder: `plans/${currentPlanId}/${section.section_type}`,
         tags: ['plan', `plan:${currentPlanId}`, section.section_type],
       });
@@ -606,16 +606,19 @@ export default function PlanEditor() {
 
       if (!currentPlanId) throw new Error('Failed to save plan.');
 
+      const { data: phaseData } = await supabase.from('phases').select('patient_id').eq('id', phaseId).single();
+      const patientId = phaseData?.patient_id || null;
+
       // Upload media and ensure stable identity
       const mediaKeys: string[] = [];
       for (const section of allSections) {
         // Ensure media sections have stable keys
-        if (['image', 'video', 'audio'].includes(section.section_type)) {
+        if (['image', 'video', 'audio', 'model_analysis', 'cephalometric', 'pdf_doc', 'html_doc', 'file', 'form'].includes(section.section_type)) {
           const { data_json, media_key } = ensureMediaKey(section.data_json);
           section.data_json = data_json;
           mediaKeys.push(media_key);
         }
-        const result = await uploadSectionFile(section, currentPlanId);
+        const result = await uploadSectionFile(section, currentPlanId, patientId);
         section.file_url = result.url;
         if (result.storage_path) {
           section.data_json = { ...(section.data_json || {}), storage_path: result.storage_path };
@@ -626,11 +629,9 @@ export default function PlanEditor() {
       const sectionInserts = allSections.map(s => ({ plan_id: currentPlanId, section_type: s.section_type, data_json: s.data_json, file_url: s.file_url, caption: s.caption || null, sort_order: s.sort_order }));
       if (sectionInserts.length > 0) await insertPlanSections(sectionInserts);
 
-      // Sync media to assets table and soft-delete removed media
-      const { data: phaseData } = await supabase.from('phases').select('patient_id').eq('id', phaseId).single();
       if (phaseData?.patient_id) {
         for (const section of allSections) {
-          if (['image', 'video', 'audio'].includes(section.section_type) && section.file_url && !isTemporaryUrl(section.file_url)) {
+          if (['image', 'video', 'audio', 'model_analysis', 'cephalometric', 'pdf_doc', 'html_doc', 'file', 'form'].includes(section.section_type) && section.file_url && !isTemporaryUrl(section.file_url)) {
             await syncMediaToAssets({
               fileUrl: section.file_url,
               fileName: section.caption || `${section.section_type} — ${planName}`,
