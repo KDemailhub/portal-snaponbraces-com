@@ -268,7 +268,7 @@ export default function PlanContentTabs({
             {label && <p className="text-xs text-muted-foreground">{label}</p>}
           </div>
         );
-      case 'video':
+      case 'video': {
         const videoUrl = resolveMediaUrl(section);
         return (
           <div key={section.id || idx} className="space-y-2">
@@ -280,7 +280,8 @@ export default function PlanContentTabs({
             ) : <MediaMissing />}
           </div>
         );
-      case 'audio':
+      }
+      case 'audio': {
         const audioUrl = resolveMediaUrl(section);
         return (
           <div key={section.id || idx} className="space-y-2">
@@ -292,6 +293,7 @@ export default function PlanContentTabs({
             {section.data_json?.transcription && <div className="p-3 bg-muted/50 rounded-lg text-sm whitespace-pre-wrap">{section.data_json.transcription}</div>}
           </div>
         );
+      }
       case 'tooth_chart': {
         const teeth: string[] = section.data_json?.teeth || [];
         return (
@@ -320,7 +322,7 @@ export default function PlanContentTabs({
           </div>
         );
       }
-      case 'cephalometric':
+      case 'cephalometric': {
         const cephUrl = resolveMediaUrl(section);
         return (
           <div key={section.id || idx} className="space-y-3">
@@ -330,6 +332,7 @@ export default function PlanContentTabs({
             {!section.data_json?.htmlDoc && !section.data_json?.cephSvg && !cephUrl && <p className="text-sm text-muted-foreground italic">No cephalometric content uploaded.</p>}
           </div>
         );
+      }
       case 'table':
         return <TableSectionView key={section.id || idx} data={section.data_json} caption={label} />;
       case 'form':
