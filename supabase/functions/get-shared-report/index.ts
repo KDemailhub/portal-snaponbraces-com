@@ -445,6 +445,7 @@ Deno.serve(async (req) => {
         .order("phase_order");
 
       let plans: any[] = [];
+      let rawPlansForPreset: any[] = [];
       let sections: any[] = [];
       let remarks: any[] = [];
 
@@ -457,6 +458,7 @@ Deno.serve(async (req) => {
           .or("is_deleted.is.null,is_deleted.eq.false")
           .order("sort_order");
         const rawPlans = planData || [];
+        rawPlansForPreset = rawPlans;
         plans = rawPlans.map((p: any) => ({ ...p, notes: sanitizeNotes(p.notes) }));
 
         if (plans.length > 0) {
@@ -484,12 +486,7 @@ Deno.serve(async (req) => {
         sections,
         remarks,
         branding,
-        presetFieldsByPlan: await loadPresetFieldsByPlan(supabase, phases && phases.length > 0 ? (await supabase
-          .from("treatment_plans")
-          .select("id, phase_id, notes")
-          .in("phase_id", phases.map((p: any) => p.id))
-          .or("is_deleted.is.null,is_deleted.eq.false"))
-          .data || [] : []),
+        presetFieldsByPlan: await loadPresetFieldsByPlan(supabase, rawPlansForPreset),
       }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
