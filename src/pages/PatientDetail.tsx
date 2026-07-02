@@ -316,13 +316,16 @@ export default function PatientDetail() {
   const [newTaskDue, setNewTaskDue] = useState('');
   const [showAddTask, setShowAddTask] = useState(false);
 
-  // All files across sections for Assets tab (plan_sections files) — exclude blob URLs
-  const allFiles = sections.filter((s) => s.file_url && !s.file_url.startsWith('blob:') && /^https?:\/\//i.test(s.file_url)).map((s) => ({
-    id: s.id,
-    url: s.file_url!,
-    type: s.section_type,
-    caption: s.caption
-  }));
+  // All files across sections for Assets tab — accepts legacy URLs and private
+  // storage paths, both rendered through Signed* components.
+  const allFiles = sections.map((s) => ({ section: s, url: resolveMediaUrl(s as any) }))
+    .filter((item) => item.url && !item.url.startsWith('blob:'))
+    .map(({ section, url }) => ({
+      id: section.id,
+      url: url!,
+      type: section.section_type,
+      caption: section.caption,
+    }));
 
   // Delete confirmation
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
