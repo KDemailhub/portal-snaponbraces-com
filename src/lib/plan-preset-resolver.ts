@@ -3,6 +3,7 @@
  * Used to overlay renamed builder section titles onto legacy plan_sections.
  */
 import { supabase } from '@/integrations/supabase/client';
+import { normalizeFields } from '@/lib/form-builder';
 
 const cache = new Map<string, unknown | null>();
 const idCache = new Map<string, string | null>();
@@ -10,6 +11,45 @@ const idCache = new Map<string, string | null>();
 function parseMeta(notes: string | null | undefined): any {
   if (!notes) return null;
   try { return JSON.parse(notes); } catch { return null; }
+}
+
+function idsFromPresetFields(fields: unknown): Set<string> {
+  const ids = new Set<string>();
+  for (const section of normalizeFields(fields)) {
+    if (section.id) ids.add(`section:${section.id}`);
+    for (const el of section.elements) if (el.id) ids.add(`element:${el.id}`);
+  }
+  return ids;
+}
+
+async function inferPresetIdFromPlanSections(planId: string): Promise<string | null> {
+  const { data: rows } = await supabase
+    .from('plan_sections')
+    .select('data_json')
+    .eq('plan_id', planId);
+  const wanted = new Set<string>();
+  for (const row of rows || []) {
+    const data = (row as any).data_json || {};
+    const sectionId = data?._builder?.section_id || data?.element?.section_id;
+    const elementId = data?._builder?.element_id || data?.element?.id;
+    if (sectionId) wanted.add(`section:${sectionId}`);
+    if (elementId) wanted.add(`element:${elementId}`);
+  }
+  if (wanted.size === 0) return null;
+
+  const { data: presets } = await supabase
+    .from('presets')
+    .select('id, fields')
+    .eq('category', 'plan_preset')
+    .eq('is_deleted', false as any);
+  let best: { id: string; score: number } | null = null;
+  for (const preset of presets || []) {
+    const ids = idsFromPresetFields((preset as any).fields);
+    let score = 0;
+    wanted.forEach((id) => { if (ids.has(id)) score += id.startsWith('section:') ? 2 : 1; });
+    if (score > (best?.score || 0)) best = { id: (preset as any).id, score };
+  }
+  return best?.score ? best.id : null;
 }
 
 type PlanPresetSource = { id: string; notes: string | null; plan_preset_id?: string | null; case_request_id?: string | null };
@@ -32,6 +72,7 @@ export async function resolvePresetIdForPlan(plan: PlanPresetSource): Promise<st
       if (linkedPlan) presetId = linkedPlan.id;
     }
   }
+  if (!presetId) presetId = await inferPresetIdFromPlanSections(plan.id);
   idCache.set(plan.id, presetId);
   return presetId;
 }
