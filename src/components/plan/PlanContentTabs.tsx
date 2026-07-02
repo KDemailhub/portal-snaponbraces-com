@@ -104,7 +104,7 @@ function buildPresetOverlay(presetFields: unknown) {
   const byType: Record<string, string[]> = {};
   const bySectionId: Record<string, string> = {};
   const byElementId: Record<string, string> = {};
-  if (presetFields == null) return { byType, byElementId };
+  if (presetFields == null) return { byType, bySectionId, byElementId };
   try {
     const sections = normalizeFields(presetFields);
     for (const s of sections) {
