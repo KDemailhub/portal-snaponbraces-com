@@ -203,6 +203,41 @@ function sanitizeNotes(notes: string | null | undefined): string | null {
   return notes;
 }
 
+function publicPlan(plan: any) {
+  return {
+    id: plan.id,
+    phase_id: plan.phase_id,
+    plan_name: plan.plan_name,
+    plan_date: plan.plan_date,
+    notes: sanitizeNotes(plan.notes),
+    status: plan.status,
+  };
+}
+
+function norm(v: unknown): string { return String(v || "").toLowerCase().replace(/\s+/g, " ").trim(); }
+
+function splitBuilderCaption(caption: unknown) {
+  const raw = String(caption || "").trim();
+  const delimiter = raw.includes(" — ") ? " — " : raw.includes(" – ") ? " – " : "";
+  if (!delimiter) return { sectionTitle: raw, elementLabel: raw };
+  const [sectionTitle, ...rest] = raw.split(delimiter);
+  return { sectionTitle: sectionTitle.trim(), elementLabel: rest.join(" — ").trim() };
+}
+
+function elementTypesToPlanTypes(type: string): string[] {
+  const map: Record<string, string[]> = {
+    ipr_data: ["ipr"], ipr_only: ["ipr"], ipr_combined: ["ipr", "movement"],
+    tooth_movement: ["movement"], movement_only: ["movement"], feasibility: ["feasibility"],
+    image: ["image"], images: ["image"], gallery: ["image"], video: ["video"], audio: ["audio"],
+    model_analysis: ["model_analysis"], cephalometric: ["cephalometric"], tooth_chart: ["tooth_chart"],
+    table: ["table"], key_value_table: ["table"], single_line: ["form"], text: ["form"],
+    multi_line: ["form"], textarea: ["form"], wysiwyg: ["form"], number: ["form"], date: ["form"],
+    yes_no: ["form"], radio: ["form"], checkbox: ["form"], dropdown: ["form"], notes: ["form"],
+    file: ["form"], pdf_doc: ["form"], html_doc: ["form"], signature: ["form"],
+  };
+  return map[type] || [];
+}
+
 async function loadBranding(supabase: any) {
   const { data } = await supabase
     .from("branding_settings")
@@ -216,15 +251,18 @@ async function loadBranding(supabase: any) {
  *  renamed builder section titles onto plan tabs. */
 async function loadPresetFieldsByPlan(
   supabase: any,
-  plans: Array<{ id: string; notes: string | null; phase_id?: string }>,
+  plans: Array<{ id: string; notes: string | null; phase_id?: string; plan_preset_id?: string | null; case_request_id?: string | null }>,
 ): Promise<Record<string, unknown>> {
   const out: Record<string, unknown> = {};
   const planPresetIdByPlan: Record<string, string> = {};
   const caseReqIdByPlan: Record<string, string> = {};
+  const unresolvedPlanIds = new Set(plans.map((p) => p.id));
   for (const p of plans) {
     try {
       const meta = p.notes ? JSON.parse(p.notes) : null;
-      if (meta?.plan_preset_id) planPresetIdByPlan[p.id] = meta.plan_preset_id;
+      if (p.plan_preset_id) planPresetIdByPlan[p.id] = p.plan_preset_id;
+      else if (meta?.plan_preset_id) planPresetIdByPlan[p.id] = meta.plan_preset_id;
+      else if (p.case_request_id) caseReqIdByPlan[p.id] = p.case_request_id;
       else if (meta?.case_request_id) caseReqIdByPlan[p.id] = meta.case_request_id;
     } catch { /* notes isn't JSON */ }
   }
@@ -242,6 +280,65 @@ async function loadPresetFieldsByPlan(
       const rtPreset = (presets || []).find((p: any) => p.category === "request_type" && p.name === rt);
       const linkedId = rtPreset?.description;
       if (linkedId) planPresetIdByPlan[planId] = linkedId;
+    }
+  }
+  Object.keys(planPresetIdByPlan).forEach((id) => unresolvedPlanIds.delete(id));
+  if (unresolvedPlanIds.size > 0) {
+    const { data: sectionRows } = await supabase
+      .from("plan_sections")
+      .select("plan_id, section_type, data_json, caption")
+      .in("plan_id", [...unresolvedPlanIds]);
+    const wantedByPlan = new Map<string, Set<string>>();
+    for (const row of sectionRows || []) {
+      const data = row.data_json || {};
+      const sectionId = data?._builder?.section_id || data?.element?.section_id;
+      const elementId = data?._builder?.element_id || data?.element?.id;
+      const sectionTitle = data?._builder?.section_title || data?.section_title || data?.element?.section_title || splitBuilderCaption(row.caption).sectionTitle;
+      const elementLabel = data?._builder?.element_label || data?.element?.label || splitBuilderCaption(row.caption).elementLabel;
+      if (!sectionId && !elementId && !sectionTitle && !elementLabel && !row.section_type) continue;
+      const set = wantedByPlan.get(row.plan_id) || new Set<string>();
+      if (sectionId) set.add(`section:${sectionId}`);
+      if (elementId) set.add(`element:${elementId}`);
+      if (row.section_type) set.add(`type:${row.section_type}`);
+      if (sectionTitle) set.add(`title:${norm(sectionTitle)}`);
+      if (elementLabel) set.add(`label:${norm(elementLabel)}`);
+      wantedByPlan.set(row.plan_id, set);
+    }
+    if (wantedByPlan.size > 0) {
+      const { data: allPlanPresets } = await supabase
+        .from("presets")
+        .select("id, fields")
+        .eq("category", "plan_preset")
+        .eq("is_deleted", false);
+      const idsForPreset = (fields: any): Set<string> => {
+        const ids = new Set<string>();
+        if (!Array.isArray(fields)) return ids;
+        const sections = fields.some((n: any) => n?.kind === "section")
+          ? fields.filter((n: any) => n?.kind === "section")
+          : fields.map((el: any) => ({ id: el?.section_id || `sec_${el?.id}`, elements: [el] }));
+        for (const section of sections) {
+          if (section?.id) ids.add(`section:${String(section.id)}`);
+          if (section?.title) ids.add(`title:${norm(section.title)}`);
+          for (const el of section?.elements || []) {
+            if (el?.id) ids.add(`element:${String(el.id)}`);
+            if (el?.label) ids.add(`label:${norm(el.label)}`);
+            for (const t of elementTypesToPlanTypes(String(el?.type || ""))) ids.add(`type:${t}`);
+          }
+        }
+        return ids;
+      };
+      const presetIds = (allPlanPresets || []).map((p: any) => ({ id: p.id, ids: idsForPreset(p.fields) }));
+      for (const [planId, wanted] of wantedByPlan.entries()) {
+        let best: { id: string; score: number } | null = null;
+        for (const preset of presetIds) {
+          let score = 0;
+          wanted.forEach((id) => {
+            if (preset.ids.has(id)) score += id.startsWith("section:") || id.startsWith("element:") ? 4 : id.startsWith("title:") || id.startsWith("label:") ? 2 : 1;
+          });
+          if (score > (best?.score || 0)) best = { id: preset.id, score };
+        }
+        if (best?.score) planPresetIdByPlan[planId] = best.id;
+      }
     }
   }
   const presetIds = [...new Set(Object.values(planPresetIdByPlan))];
@@ -350,7 +447,7 @@ Deno.serve(async (req) => {
         sections: resolvedSections,
         remarks: (remarks || []).map((r: any) => ({ remark_text: r.remark_text, created_at: r.created_at })),
         branding,
-        presetFieldsByPlan: await loadPresetFieldsByPlan(supabase, [{ id: plan.id, notes: plan.notes }]),
+        presetFieldsByPlan: await loadPresetFieldsByPlan(supabase, [{ id: plan.id, notes: plan.notes, plan_preset_id: plan.plan_preset_id || null, case_request_id: plan.case_request_id || null }]),
       }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -384,11 +481,12 @@ Deno.serve(async (req) => {
 
       const { data: planData } = await supabase
         .from("treatment_plans")
-        .select("id, phase_id, plan_name, plan_date, notes, status")
+        .select("id, phase_id, plan_name, plan_date, notes, status, plan_preset_id, case_request_id")
         .eq("phase_id", phase.id)
         .or("is_deleted.is.null,is_deleted.eq.false")
         .order("sort_order");
-      const plans = (planData || []).map((p: any) => ({ ...p, notes: sanitizeNotes(p.notes) }));
+      const rawPlans = planData || [];
+      const plans = rawPlans.map(publicPlan);
 
       let sections: any[] = [];
       let remarks: any[] = [];
@@ -411,7 +509,7 @@ Deno.serve(async (req) => {
         sections,
         remarks,
         branding,
-        presetFieldsByPlan: await loadPresetFieldsByPlan(supabase, plans),
+        presetFieldsByPlan: await loadPresetFieldsByPlan(supabase, rawPlans),
       }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -444,6 +542,7 @@ Deno.serve(async (req) => {
         .order("phase_order");
 
       let plans: any[] = [];
+      let rawPlansForPreset: any[] = [];
       let sections: any[] = [];
       let remarks: any[] = [];
 
@@ -451,11 +550,13 @@ Deno.serve(async (req) => {
         const phaseIds = phases.map((p: any) => p.id);
         const { data: planData } = await supabase
           .from("treatment_plans")
-          .select("id, phase_id, plan_name, plan_date, notes, status")
+          .select("id, phase_id, plan_name, plan_date, notes, status, plan_preset_id, case_request_id")
           .in("phase_id", phaseIds)
           .or("is_deleted.is.null,is_deleted.eq.false")
           .order("sort_order");
-        plans = (planData || []).map((p: any) => ({ ...p, notes: sanitizeNotes(p.notes) }));
+        const rawPlans = planData || [];
+        rawPlansForPreset = rawPlans;
+        plans = rawPlans.map(publicPlan);
 
         if (plans.length > 0) {
           const planIds = plans.map((p: any) => p.id);
@@ -482,7 +583,7 @@ Deno.serve(async (req) => {
         sections,
         remarks,
         branding,
-        presetFieldsByPlan: await loadPresetFieldsByPlan(supabase, plans),
+        presetFieldsByPlan: await loadPresetFieldsByPlan(supabase, rawPlansForPreset),
       }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });

@@ -95,6 +95,8 @@ import { AssigneeOption, formatAssigneeLabel, loadAssignableProfiles } from '@/l
 import { recordRecentView } from '@/hooks/useRecentlyViewed';
 import ProductionStatusStrip from '@/components/ProductionStatusStrip';
 import { ensureBlankIPRSections } from '@/lib/plan-section-normalization';
+import { resolveMediaUrl } from '@/lib/media-utils';
+import { extractCaseFilesPath } from '@/lib/asset-url';
 import CreateInvoiceFromPlanButton from '@/components/billing/CreateInvoiceFromPlanButton';
 import PlanContentTabs from '@/components/plan/PlanContentTabs';
 import { resolvePresetFieldsForPlans } from '@/lib/plan-preset-resolver';
@@ -315,13 +317,16 @@ export default function PatientDetail() {
   const [newTaskDue, setNewTaskDue] = useState('');
   const [showAddTask, setShowAddTask] = useState(false);
 
-  // All files across sections for Assets tab (plan_sections files) — exclude blob URLs
-  const allFiles = sections.filter((s) => s.file_url && !s.file_url.startsWith('blob:') && /^https?:\/\//i.test(s.file_url)).map((s) => ({
-    id: s.id,
-    url: s.file_url!,
-    type: s.section_type,
-    caption: s.caption
-  }));
+  // All files across sections for Assets tab — accepts legacy URLs and private
+  // storage paths, both rendered through Signed* components.
+  const allFiles = sections.map((s) => ({ section: s, url: resolveMediaUrl(s as any) }))
+    .filter((item) => item.url && !item.url.startsWith('blob:'))
+    .map(({ section, url }) => ({
+      id: section.id,
+      url: url!,
+      type: section.section_type,
+      caption: section.caption,
+    }));
 
   // Delete confirmation
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -459,16 +464,42 @@ export default function PatientDetail() {
         });
       });
     });
-    const mergedAssets = [...(assetData || []), ...caseReqAssets].filter((asset, index, collection) =>
-      collection.findIndex(candidate => candidate.file_url === asset.file_url) === index,
-    );
-    setAssets(mergedAssets);
-
     // Unpack the nested plan join
     const planRows = (planJoinData || []) as any[];
     const fetchedPlanData = planRows.map(({ phases: _ph, plan_sections, plan_remarks, ...plan }) => plan);
     const allSections = ensureBlankIPRSections(planRows.flatMap(p => (p.plan_sections || []) as PlanSection[]))
       .sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+    const sectionPlanName = new Map<string, string>();
+    planRows.forEach((plan: any) => (plan.plan_sections || []).forEach((section: any) => sectionPlanName.set(section.id, plan.plan_name || 'Plan')));
+    const planMediaAssets: AssetRow[] = allSections
+      .filter((section: any) => ['image', 'video', 'audio', 'model_analysis', 'cephalometric', 'pdf_doc', 'html_doc', 'file', 'form'].includes(section.section_type))
+      .map((section: any) => {
+        const url = resolveMediaUrl(section as any);
+        if (!url) return null;
+        const elementType = section.data_json?.element?.type || section.data_json?._builder?.element_type || '';
+        const lower = String(url).split('?')[0].split('#')[0].toLowerCase();
+        const type = section.section_type === 'image' ? 'image/jpeg'
+          : section.section_type === 'video' ? 'video/mp4'
+          : section.section_type === 'audio' ? 'audio/mpeg'
+          : section.section_type === 'model_analysis' || elementType === 'pdf_doc' || lower.endsWith('.pdf') ? 'application/pdf'
+          : section.section_type === 'cephalometric' || elementType === 'html_doc' || lower.endsWith('.html') || lower.endsWith('.htm') ? 'text/html'
+          : 'application/octet-stream';
+        return {
+          id: `plan-section-${section.id || section.plan_id}-${section.sort_order}`,
+          file_url: url,
+          file_type: type,
+          category: 'Plan Section',
+          original_name: section.caption || `${sectionPlanName.get(section.id) || 'Plan'} ${section.section_type}`,
+          is_viewable: true,
+          is_downloadable: true,
+          created_at: section.created_at || new Date().toISOString(),
+        } as AssetRow;
+      })
+      .filter(Boolean) as AssetRow[];
+    const mergedAssets = [...(assetData || []), ...caseReqAssets, ...planMediaAssets].filter((asset, index, collection) =>
+      collection.findIndex(candidate => candidate.file_url === asset.file_url || candidate.id === asset.id) === index,
+    );
+    setAssets(mergedAssets);
     const fetchedRemarkData = planRows.flatMap(p => (p.plan_remarks || []) as any[])
       .sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
@@ -480,7 +511,7 @@ export default function PatientDetail() {
     // Resolve renamed preset section titles in the background so legacy plans
     // (created before builder metadata existed) still render with the current
     // preset's tab labels.
-    void resolvePresetFieldsForPlans(fetchedPlanData.map((p: any) => ({ id: p.id, notes: p.notes }))).then(setPlanPresetFields);
+    void resolvePresetFieldsForPlans(fetchedPlanData.map((p: any) => ({ id: p.id, notes: p.notes, plan_preset_id: p.plan_preset_id || null, case_request_id: p.case_request_id || null }))).then(setPlanPresetFields);
 
     // Background enrichments: never block first usable paint
     void (async () => {
@@ -1463,7 +1494,7 @@ export default function PatientDetail() {
                             <SignedLink href={asset.file_url} target="_blank" rel="noopener noreferrer" download><Download className="w-3 h-3" /></SignedLink>
                           </Button>
                     }
-                        {isAdmin &&
+                        {isAdmin && !String(asset.id).startsWith('plan-section-') && !String(asset.id).startsWith('cr-att-') &&
                     <div className="flex items-center gap-3">
                             <label className="flex items-center gap-1 text-[10px] text-muted-foreground cursor-pointer">
                               <input type="checkbox" checked={asset.is_viewable} onChange={async (e) => {
@@ -1486,7 +1517,7 @@ export default function PatientDetail() {
                   </Card>
               )}
                 {/* Plan section files */}
-                {allFiles.map((file) => {
+                {allFiles.filter((file) => !assets.some((asset) => (extractCaseFilesPath(asset.file_url) || asset.file_url) === (extractCaseFilesPath(file.url) || file.url))).map((file) => {
                   // Find relational context for plan section files
                   const section = sections.find(s => s.id === file.id);
                   const plan = section ? plans.find(p => p.id === section.plan_id) : null;
@@ -1494,9 +1525,9 @@ export default function PatientDetail() {
                   return (
               <Card key={file.id} className="p-3 space-y-2">
                     {file.type === 'image' && file.url ?
-                <img src={file.url} alt={file.caption || ''} className="w-full rounded-lg object-cover h-40" /> :
+                <SignedImage src={file.url} alt={file.caption || ''} className="w-full rounded-lg object-cover h-40" /> :
                 file.type === 'video' && file.url ?
-                <video src={file.url} className="w-full rounded-lg h-40 object-cover" /> :
+                <SignedVideo src={file.url} controls className="w-full rounded-lg h-40 object-cover" /> :
 
                 <div className="h-40 rounded-lg bg-muted/50 flex items-center justify-center">
                         <FileText className="w-8 h-8 text-muted-foreground" />
@@ -1505,7 +1536,7 @@ export default function PatientDetail() {
                     <div className="flex items-center justify-between">
                       <span className="text-xs text-muted-foreground truncate">{file.caption || file.type}</span>
                       <Button variant="ghost" size="icon" className="h-6 w-6" asChild>
-                        <a href={file.url} target="_blank" rel="noopener noreferrer"><Download className="w-3 h-3" /></a>
+                        <SignedLink href={file.url} target="_blank" rel="noopener noreferrer"><Download className="w-3 h-3" /></SignedLink>
                       </Button>
                     </div>
                     <div className="flex flex-wrap gap-1">

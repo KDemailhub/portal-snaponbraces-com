@@ -284,11 +284,17 @@ export default function PlanEditor() {
       tooth_chart: ['tooth_chart'], table: ['table'], key_value_table: ['table'],
     };
     const byType: Record<string, string[]> = {};
+    const bySectionId: Record<string, string> = {};
+    const byElementId: Record<string, string> = {};
     builderSections.forEach((s) => s.elements.forEach((el) => {
+      if (s.id) bySectionId[s.id] = s.title;
+      if (el.id) byElementId[el.id] = s.title;
       (ELEMENT_TO_TYPE[el.type] || []).forEach((t) => { (byType[t] ||= []).push(s.title); });
     }));
     const overlay = (list: SectionItem[], typeKey: string): SectionItem[] => list.map((sec, i) => {
-      const newTitle = byType[typeKey]?.[i];
+      const sectionId = sec.data_json?._builder?.section_id || sec.data_json?.element?.section_id;
+      const elementId = sec.data_json?._builder?.element_id || sec.data_json?.element?.id;
+      const newTitle = (sectionId && bySectionId[sectionId]) || (elementId && byElementId[elementId]) || byType[typeKey]?.[i];
       if (!newTitle) return sec;
       const builder = { ...(sec.data_json?._builder || {}), section_title: newTitle };
       return { ...sec, data_json: { ...(sec.data_json || {}), _builder: builder, section_title: newTitle } };
@@ -438,7 +444,7 @@ export default function PlanEditor() {
 
   const isTemporaryMediaUrl = (url: string | null | undefined) => Boolean(url?.startsWith('blob:'));
 
-  const uploadSectionFile = async (section: SectionItem, currentPlanId: string): Promise<{ url: string | null; storage_path: string | null }> => {
+  const uploadSectionFile = async (section: SectionItem, currentPlanId: string, patientId: string | null): Promise<{ url: string | null; storage_path: string | null }> => {
     if (!section.file) {
       // No new file: keep existing permanent URL, clear blob URLs
       const existingUrl = isTemporaryUrl(section.file_url) ? null : section.file_url;
@@ -453,7 +459,7 @@ export default function PlanEditor() {
     try {
       const up = await uploadAsset(section.file, {
         context: 'plan',
-        caseId: null,
+        caseId: patientId,
         folder: `plans/${currentPlanId}/${section.section_type}`,
         tags: ['plan', `plan:${currentPlanId}`, section.section_type],
       });
@@ -475,10 +481,11 @@ export default function PlanEditor() {
     setPlanStatus(plan.status || 'draft');
     // Resolve renamed preset section titles so view-mode tabs reflect the
     // latest preset rename even for legacy plans without _builder metadata.
-    void resolvePresetFieldsForPlan({ id: planId, notes: plan.notes }).then((f) => setResolvedPresetFields(f));
+    const sourcePresetId = (plan as any).plan_preset_id || null;
+    void resolvePresetFieldsForPlan({ id: planId, notes: plan.notes, plan_preset_id: sourcePresetId }).then((f) => setResolvedPresetFields(f));
     // Auto-select the source preset so the "Sync section names" button appears
     // for legacy plans that don't already have selectedPresetId set.
-    void resolvePresetIdForPlan({ id: planId, notes: plan.notes }).then((pid) => {
+    void resolvePresetIdForPlan({ id: planId, notes: plan.notes, plan_preset_id: sourcePresetId }).then((pid) => {
       if (pid) setSelectedPresetId((prev) => prev || pid);
     });
     // Respect an explicit `?edit=1` in the URL — otherwise saved/published
@@ -581,12 +588,12 @@ export default function PlanEditor() {
       let currentPlanId = planId;
       const wasNewPlan = !currentPlanId;
       if (!currentPlanId) {
-        const { data, error } = await createTreatmentPlan({ phase_id: phaseId, plan_name: planName, plan_date: planDate || null, notes: notes || null });
+        const { data, error } = await createTreatmentPlan({ phase_id: phaseId, plan_name: planName, plan_date: planDate || null, notes: notes || null, plan_preset_id: selectedPresetId });
         if (error) throw error;
         currentPlanId = data.id;
         setPlanId(currentPlanId);
       } else {
-        await updateTreatmentPlanMeta(currentPlanId, { plan_name: planName, plan_date: planDate || null, notes: notes || null });
+        await updateTreatmentPlanMeta(currentPlanId, { plan_name: planName, plan_date: planDate || null, notes: notes || null, plan_preset_id: selectedPresetId });
       }
 
       const allSections: SectionItem[] = [
@@ -599,16 +606,19 @@ export default function PlanEditor() {
 
       if (!currentPlanId) throw new Error('Failed to save plan.');
 
+      const { data: phaseData } = await supabase.from('phases').select('patient_id').eq('id', phaseId).single();
+      const patientId = phaseData?.patient_id || null;
+
       // Upload media and ensure stable identity
       const mediaKeys: string[] = [];
       for (const section of allSections) {
         // Ensure media sections have stable keys
-        if (['image', 'video', 'audio'].includes(section.section_type)) {
+        if (['image', 'video', 'audio', 'model_analysis', 'cephalometric', 'pdf_doc', 'html_doc', 'file', 'form'].includes(section.section_type)) {
           const { data_json, media_key } = ensureMediaKey(section.data_json);
           section.data_json = data_json;
           mediaKeys.push(media_key);
         }
-        const result = await uploadSectionFile(section, currentPlanId);
+        const result = await uploadSectionFile(section, currentPlanId, patientId);
         section.file_url = result.url;
         if (result.storage_path) {
           section.data_json = { ...(section.data_json || {}), storage_path: result.storage_path };
@@ -619,11 +629,9 @@ export default function PlanEditor() {
       const sectionInserts = allSections.map(s => ({ plan_id: currentPlanId, section_type: s.section_type, data_json: s.data_json, file_url: s.file_url, caption: s.caption || null, sort_order: s.sort_order }));
       if (sectionInserts.length > 0) await insertPlanSections(sectionInserts);
 
-      // Sync media to assets table and soft-delete removed media
-      const { data: phaseData } = await supabase.from('phases').select('patient_id').eq('id', phaseId).single();
       if (phaseData?.patient_id) {
         for (const section of allSections) {
-          if (['image', 'video', 'audio'].includes(section.section_type) && section.file_url && !isTemporaryUrl(section.file_url)) {
+          if (['image', 'video', 'audio', 'model_analysis', 'cephalometric', 'pdf_doc', 'html_doc', 'file', 'form'].includes(section.section_type) && section.file_url && !isTemporaryUrl(section.file_url)) {
             await syncMediaToAssets({
               fileUrl: section.file_url,
               fileName: section.caption || `${section.section_type} — ${planName}`,

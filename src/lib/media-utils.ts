@@ -1,13 +1,13 @@
 import { supabase } from '@/integrations/supabase/client';
 import { getAssetUrl, extractCaseFilesPath } from '@/lib/asset-url';
 
-const MEDIA_SECTION_TYPES = new Set(['image', 'video', 'audio']);
+const MEDIA_SECTION_TYPES = new Set(['image', 'video', 'audio', 'model_analysis', 'cephalometric', 'pdf_doc', 'html_doc', 'file', 'form']);
 
 /**
  * Check if a URL is a temporary blob URL or invalid for permanent storage.
  */
 export const isTemporaryUrl = (url: string | null | undefined): boolean =>
-  !url || url.startsWith('blob:') || !/^https?:\/\//i.test(url);
+  !url || url.startsWith('blob:');
 
 /**
  * Given a section from plan_sections, resolve its media into a usable URL.
@@ -26,11 +26,17 @@ export function resolveMediaUrl(section: {
   // Prefer storage_path — stable identity, signed on demand
   const storagePath = section.data_json?.storage_path;
   if (storagePath && typeof storagePath === 'string') return storagePath;
+  const valueStoragePath = section.data_json?.value?.storage_path || section.data_json?.value?.path || section.data_json?.element?.storage_path;
+  if (valueStoragePath && typeof valueStoragePath === 'string') return valueStoragePath;
 
   // Fallback: legacy public URL — return it; getAssetUrl can extract & re-sign.
   if (section.file_url && !isTemporaryUrl(section.file_url)) {
     return extractCaseFilesPath(section.file_url) || section.file_url;
   }
+  const valueUrl = typeof section.data_json?.value === 'string'
+    ? section.data_json.value
+    : section.data_json?.value?.url || section.data_json?.value?.file_url;
+  if (typeof valueUrl === 'string' && !isTemporaryUrl(valueUrl)) return extractCaseFilesPath(valueUrl) || valueUrl;
 
   return null;
 }
@@ -94,10 +100,15 @@ export async function syncMediaToAssets(params: {
   const { fileUrl, fileName, sectionType, mediaKey, planId, patientId, planName, tags } = params;
   if (isTemporaryUrl(fileUrl)) return;
 
-  const ext = fileUrl.split('.').pop()?.toLowerCase() || '';
-  const fileType = ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext) ? `image/${ext}`
-    : ['mp4', 'mov', 'webm'].includes(ext) ? `video/${ext}`
-    : ['mp3', 'wav', 'ogg', 'webm'].includes(ext) ? `audio/${ext}`
+  const ext = fileUrl.split('?')[0].split('#')[0].split('.').pop()?.toLowerCase() || '';
+  const fileType = sectionType === 'image' ? (ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : ext === 'gif' ? 'image/gif' : 'image/jpeg')
+    : sectionType === 'video' ? (ext === 'webm' ? 'video/webm' : ext === 'mov' ? 'video/quicktime' : 'video/mp4')
+    : sectionType === 'audio' ? (ext === 'wav' ? 'audio/wav' : ext === 'ogg' ? 'audio/ogg' : 'audio/mpeg')
+    : sectionType === 'model_analysis' || sectionType === 'pdf_doc' || ext === 'pdf' ? 'application/pdf'
+    : sectionType === 'cephalometric' || sectionType === 'html_doc' || ext === 'html' || ext === 'htm' ? 'text/html'
+    : ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext) ? `image/${ext === 'jpg' ? 'jpeg' : ext}`
+    : ['mp4', 'mov', 'webm'].includes(ext) ? (ext === 'mov' ? 'video/quicktime' : `video/${ext}`)
+    : ['mp3', 'wav', 'ogg'].includes(ext) ? (ext === 'mp3' ? 'audio/mpeg' : `audio/${ext}`)
     : 'application/octet-stream';
 
   // Auto-generate context tags
@@ -106,21 +117,41 @@ export async function syncMediaToAssets(params: {
   if (sectionType) autoTags.add(sectionType);
   const tagArray = [...autoTags].filter(Boolean);
 
-  // Upsert: check if asset with this media_key already exists
+  // Upsert: check if asset with this media_key already exists. If not, reuse
+  // the just-uploaded generic asset row for this same URL when possible so the
+  // project asset list is not cluttered with duplicates.
   const { data: existing } = await supabase
     .from('assets')
-    .select('id')
+    .select('id, tags')
     .eq('related_id', `media:${mediaKey}`)
     .maybeSingle();
 
-  if (existing) {
+  let targetId = existing?.id as string | undefined;
+  let existingTags = Array.isArray((existing as any)?.tags) ? (existing as any).tags as string[] : [];
+  if (!targetId) {
+    const { data: urlMatch } = await supabase
+      .from('assets')
+      .select('id, case_id, tags')
+      .eq('file_url', fileUrl)
+      .eq('is_deleted', false)
+      .or(`case_id.is.null,case_id.eq.${patientId}`)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    targetId = urlMatch?.id as string | undefined;
+    existingTags = Array.isArray((urlMatch as any)?.tags) ? (urlMatch as any).tags as string[] : [];
+  }
+
+  if (targetId) {
     // Update URL if changed
     await supabase.from('assets').update({
       file_url: fileUrl,
+      case_id: patientId,
+      related_id: `media:${mediaKey}`,
       original_name: fileName || `${sectionType} — ${planName}`,
       is_deleted: false,
-      tags: tagArray,
-    } as any).eq('id', existing.id);
+      tags: [...new Set([...existingTags, ...tagArray])],
+    } as any).eq('id', targetId);
   } else {
     await supabase.from('assets').insert({
       file_url: fileUrl,

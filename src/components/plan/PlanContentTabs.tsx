@@ -17,6 +17,7 @@ import { SignedImage } from '@/components/SignedImage';
 import { SignedAudio, SignedVideo } from '@/components/SignedVideo';
 import { IPRData, ToothMovementData } from '@/lib/csv-parser';
 import { sanitizeSvg } from '@/lib/sanitize';
+import { resolveMediaUrl } from '@/lib/media-utils';
 
 export interface PlanContentSection {
   id?: string;
@@ -44,10 +45,9 @@ interface Props {
   allowDownload?: boolean;
   mediaMode?: 'public' | 'signed';
   className?: string;
-  /** Raw `presets.fields` from the plan's source preset. When supplied, any
-   *  plan section missing `_builder.section_title` is overlaid with the
-   *  current preset's section title — so renaming a preset section in the
-   *  Catalogue updates legacy plan tabs without a re-save. */
+  /** Raw `presets.fields` from the plan's source preset. When supplied, the
+   *  current preset section title is used for tab labels so Catalogue renames
+   *  update existing app/shared views without re-saving every plan. */
   presetFields?: unknown;
 }
 
@@ -98,15 +98,18 @@ const ELEMENT_TO_SECTION_TYPE: Record<string, string[]> = {
   file: ['form'], pdf_doc: ['form'], html_doc: ['form'], signature: ['form'],
 };
 
-/** Build, from a preset's fields, an ordered list of titles per section_type
- *  AND an element-id → title map for direct lookups. */
+/** Build, from a preset's fields, ordered and stable-id maps for resolving
+ *  section navigation titles. Section titles are the tab labels; element
+ *  labels remain content captions only. */
 function buildPresetOverlay(presetFields: unknown) {
   const byType: Record<string, string[]> = {};
+  const bySectionId: Record<string, string> = {};
   const byElementId: Record<string, string> = {};
-  if (presetFields == null) return { byType, byElementId };
+  if (presetFields == null) return { byType, bySectionId, byElementId };
   try {
     const sections = normalizeFields(presetFields);
     for (const s of sections) {
+      if (s.id) bySectionId[s.id] = s.title;
       for (const el of s.elements) {
         const types = ELEMENT_TO_SECTION_TYPE[el.type as BuilderElementType] || [];
         for (const t of types) {
@@ -116,7 +119,7 @@ function buildPresetOverlay(presetFields: unknown) {
       }
     }
   } catch { /* ignore malformed presets */ }
-  return { byType, byElementId };
+  return { byType, bySectionId, byElementId };
 }
 
 function sectionContentLabel(section: PlanContentSection): string {
@@ -152,15 +155,20 @@ export default function PlanContentTabs({
   const overlay = useMemo(() => buildPresetOverlay(presetFields), [presetFields]);
 
   const resolveSectionTitle = (section: PlanContentSection, indexOfType: number): string => {
-    // 1. Stored builder metadata wins.
-    const stored = builderSectionTitle(section);
-    if (stored) return stored;
-    // 2. Direct element-id match from the preset overlay.
+    const sectionId = section.data_json?._builder?.section_id || section.data_json?.element?.section_id;
     const elId = section.data_json?._builder?.element_id || section.data_json?.element?.id;
+    // 1. Current preset section title wins by stable ids. This fixes existing
+    // plans whose saved _builder.section_title still says IPR/Movement/Video
+    // after the admin renamed the preset section.
+    if (sectionId && overlay.bySectionId[sectionId]) return overlay.bySectionId[sectionId];
     if (elId && overlay.byElementId[elId]) return overlay.byElementId[elId];
-    // 3. Ordinal match within same section_type.
+    // 2. Ordinal match within same section_type for older sections that only
+    // have type/caption data.
     const list = overlay.byType[section.section_type];
     if (list && list[indexOfType]) return list[indexOfType];
+    // 3. Stored metadata/caption fallback when no preset is available.
+    const stored = builderSectionTitle(section);
+    if (stored) return stored;
     return '';
   };
 
@@ -198,16 +206,17 @@ export default function PlanContentTabs({
 
   const renderImage = (section: PlanContentSection, idx: number) => {
     const label = sectionContentLabel(section) || `Image ${idx + 1}`;
-    if (!section.file_url) return <MediaMissing />;
+    const mediaUrl = resolveMediaUrl(section);
+    if (!mediaUrl) return <MediaMissing />;
     return (
       <div
         className="w-full rounded-lg overflow-hidden cursor-pointer hover:opacity-90 transition-opacity"
-        onClick={() => setPreviewFile({ name: label, url: section.file_url!, type: 'image/jpeg', size: 0 })}
+        onClick={() => setPreviewFile({ name: label, url: mediaUrl, type: 'image/jpeg', size: 0 })}
       >
         {mediaMode === 'signed' ? (
-          <SignedImage src={section.file_url} alt={label} className="w-full rounded-lg object-cover" />
+          <SignedImage src={mediaUrl} alt={label} className="w-full rounded-lg object-cover" />
         ) : (
-          <WatermarkedImage src={section.file_url} alt={label} allowDownload={allowDownload} className="w-full" />
+          <WatermarkedImage src={mediaUrl} alt={label} allowDownload={allowDownload} className="w-full" />
         )}
       </div>
     );
@@ -259,28 +268,32 @@ export default function PlanContentTabs({
             {label && <p className="text-xs text-muted-foreground">{label}</p>}
           </div>
         );
-      case 'video':
+      case 'video': {
+        const videoUrl = resolveMediaUrl(section);
         return (
           <div key={section.id || idx} className="space-y-2">
             {label && <p className="text-sm text-muted-foreground">{label}</p>}
-            {section.file_url ? (
+            {videoUrl ? (
               mediaMode === 'signed'
-                ? <SignedVideo src={section.file_url} controls controlsList="nodownload" playsInline className="w-full rounded-lg" />
-                : <video src={section.file_url} controls controlsList="nodownload" playsInline className="w-full rounded-lg">Your browser does not support video playback.</video>
+                ? <SignedVideo src={videoUrl} controls controlsList="nodownload" playsInline className="w-full rounded-lg" />
+                : <video src={videoUrl} controls controlsList="nodownload" playsInline className="w-full rounded-lg">Your browser does not support video playback.</video>
             ) : <MediaMissing />}
           </div>
         );
-      case 'audio':
+      }
+      case 'audio': {
+        const audioUrl = resolveMediaUrl(section);
         return (
           <div key={section.id || idx} className="space-y-2">
-            {section.file_url ? (
+            {audioUrl ? (
               mediaMode === 'signed'
-                ? <SignedAudio src={section.file_url} controlsList="nodownload" />
-                : <audio src={section.file_url} controls controlsList="nodownload" className="w-full">Your browser does not support audio playback.</audio>
+                ? <SignedAudio src={audioUrl} controlsList="nodownload" />
+                : <audio src={audioUrl} controls controlsList="nodownload" className="w-full">Your browser does not support audio playback.</audio>
             ) : <MediaMissing />}
             {section.data_json?.transcription && <div className="p-3 bg-muted/50 rounded-lg text-sm whitespace-pre-wrap">{section.data_json.transcription}</div>}
           </div>
         );
+      }
       case 'tooth_chart': {
         const teeth: string[] = section.data_json?.teeth || [];
         return (
@@ -292,11 +305,12 @@ export default function PlanContentTabs({
         );
       }
       case 'model_analysis': {
-        const isPdf = !!section.file_url && (section.data_json?.embedded_pdf || /\.pdf(\?|$)/i.test(section.file_url));
+        const modelUrl = resolveMediaUrl(section);
+        const isPdf = !!modelUrl && (section.data_json?.embedded_pdf || /\.pdf(\?|$)/i.test(modelUrl));
         return (
           <div key={section.id || idx} className="space-y-2">
             {label && <p className="text-sm font-medium">{label}</p>}
-            {isPdf ? <PdfEmbed src={section.file_url} title={label || 'Model Analysis'} height={560} allowDownload={allowDownload} /> : null}
+            {isPdf ? <PdfEmbed src={modelUrl} title={label || 'Model Analysis'} height={560} allowDownload={allowDownload} /> : null}
             {!isPdf && section.data_json?.discrepancies && (
               <div className="overflow-x-auto rounded-lg border border-border/50">
                 <table className="min-w-full text-xs border-collapse">
@@ -308,15 +322,17 @@ export default function PlanContentTabs({
           </div>
         );
       }
-      case 'cephalometric':
+      case 'cephalometric': {
+        const cephUrl = resolveMediaUrl(section);
         return (
           <div key={section.id || idx} className="space-y-3">
             {label && <p className="text-sm font-medium">{label}</p>}
-            {section.data_json?.cephSvg && !section.data_json?.htmlDoc && !section.file_url && <div className="flex justify-center border border-border/30 rounded-lg p-2 bg-card max-h-72 overflow-auto" dangerouslySetInnerHTML={{ __html: sanitizeSvg(section.data_json.cephSvg) }} />}
-            {(section.data_json?.htmlDoc || section.file_url) && <HtmlDocFrame html={section.data_json?.htmlDoc} src={section.data_json?.htmlDoc ? undefined : section.file_url} downloadName={label ? `${label}.html` : 'cephalometric.html'} maxHeight={900} />}
-            {!section.data_json?.htmlDoc && !section.data_json?.cephSvg && !section.file_url && <p className="text-sm text-muted-foreground italic">No cephalometric content uploaded.</p>}
+            {section.data_json?.cephSvg && !section.data_json?.htmlDoc && !cephUrl && <div className="flex justify-center border border-border/30 rounded-lg p-2 bg-card max-h-72 overflow-auto" dangerouslySetInnerHTML={{ __html: sanitizeSvg(section.data_json.cephSvg) }} />}
+            {(section.data_json?.htmlDoc || cephUrl) && <HtmlDocFrame html={section.data_json?.htmlDoc} src={section.data_json?.htmlDoc ? undefined : cephUrl} downloadName={label ? `${label}.html` : 'cephalometric.html'} maxHeight={900} />}
+            {!section.data_json?.htmlDoc && !section.data_json?.cephSvg && !cephUrl && <p className="text-sm text-muted-foreground italic">No cephalometric content uploaded.</p>}
           </div>
         );
+      }
       case 'table':
         return <TableSectionView key={section.id || idx} data={section.data_json} caption={label} />;
       case 'form':

@@ -1,6 +1,7 @@
 import { Button } from '@/components/ui/button';
 import { Download, FileText, ExternalLink, AlertTriangle } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useAssetUrl } from '@/hooks/useAssetUrl';
 
 interface Props {
   src: string | null | undefined;
@@ -15,6 +16,7 @@ interface Props {
  * desktop browsers; mobile Safari & Chrome render via the same path.
  */
 export default function PdfEmbed({ src, title = 'Document', height = 720, allowDownload = true }: Props) {
+  const resolvedSrc = useAssetUrl(src);
   // Probe the URL for the %PDF magic bytes. If the server returns JSON / HTML
   // (typical for an expired or mis-resolved storage URL — e.g. the "Bucket
   // not found" 404), we render a clean fallback instead of letting the
@@ -23,10 +25,10 @@ export default function PdfEmbed({ src, title = 'Document', height = 720, allowD
   useEffect(() => {
     let cancelled = false;
     setOk(null);
-    if (!src) return;
+    if (!resolvedSrc) return;
     (async () => {
       try {
-        const res = await fetch(src, { headers: { Range: 'bytes=0-7' } });
+        const res = await fetch(resolvedSrc, { headers: { Range: 'bytes=0-7' } });
         if (!res.ok) { if (!cancelled) setOk(false); return; }
         const buf = await res.arrayBuffer();
         const head = new TextDecoder().decode(new Uint8Array(buf).slice(0, 5));
@@ -36,9 +38,9 @@ export default function PdfEmbed({ src, title = 'Document', height = 720, allowD
       }
     })();
     return () => { cancelled = true; };
-  }, [src]);
+  }, [resolvedSrc]);
 
-  if (!src) {
+  if (!resolvedSrc) {
     return (
       <div className="flex items-center justify-center p-8 border border-dashed border-border rounded-lg text-sm text-muted-foreground">
         <FileText className="w-4 h-4 mr-2" /> No PDF uploaded yet
@@ -58,11 +60,11 @@ export default function PdfEmbed({ src, title = 'Document', height = 720, allowD
         </div>
         <div className="flex items-center justify-end gap-2 text-xs">
           <Button asChild variant="outline" size="sm" className="h-7 text-xs">
-            <a href={src} target="_blank" rel="noopener noreferrer"><ExternalLink className="w-3 h-3 mr-1" /> Open</a>
+            <a href={resolvedSrc} target="_blank" rel="noopener noreferrer"><ExternalLink className="w-3 h-3 mr-1" /> Open</a>
           </Button>
           {allowDownload && (
             <Button asChild variant="outline" size="sm" className="h-7 text-xs">
-              <a href={src} download><Download className="w-3 h-3 mr-1" /> Download</a>
+              <a href={resolvedSrc} download><Download className="w-3 h-3 mr-1" /> Download</a>
             </Button>
           )}
         </div>
@@ -72,17 +74,17 @@ export default function PdfEmbed({ src, title = 'Document', height = 720, allowD
   return (
     <div className="space-y-2">
       <div className="rounded-lg border border-border/50 overflow-hidden bg-muted/20">
-        <object data={src} type="application/pdf" style={{ width: '100%', height: h }} aria-label={title}>
-          <iframe src={src} title={title} style={{ width: '100%', height: h, border: 0 }} />
+        <object data={resolvedSrc} type="application/pdf" style={{ width: '100%', height: h }} aria-label={title}>
+          <iframe src={resolvedSrc} title={title} style={{ width: '100%', height: h, border: 0 }} />
         </object>
       </div>
       <div className="flex items-center justify-end gap-2 text-xs">
         <Button asChild variant="ghost" size="sm" className="h-7 text-xs">
-          <a href={src} target="_blank" rel="noopener noreferrer"><ExternalLink className="w-3 h-3 mr-1" /> Open</a>
+          <a href={resolvedSrc} target="_blank" rel="noopener noreferrer"><ExternalLink className="w-3 h-3 mr-1" /> Open</a>
         </Button>
         {allowDownload && (
           <Button asChild variant="outline" size="sm" className="h-7 text-xs">
-            <a href={src} download><Download className="w-3 h-3 mr-1" /> Download</a>
+            <a href={resolvedSrc} download><Download className="w-3 h-3 mr-1" /> Download</a>
           </Button>
         )}
       </div>

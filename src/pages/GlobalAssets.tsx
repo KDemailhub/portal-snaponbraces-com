@@ -26,6 +26,7 @@ import { SignedImage } from '@/components/SignedImage';
 import { SignedVideo } from '@/components/SignedVideo';
 import { useAssetPolicy } from '@/hooks/useAssetPolicy';
 import { resolveAssetAccess } from '@/lib/asset-access';
+import { resolveMediaUrl } from '@/lib/media-utils';
 import { Lock } from 'lucide-react';
 
 interface AssetRow {
@@ -193,9 +194,8 @@ export default function GlobalAssets() {
         .order('created_at', { ascending: false }).limit(500),
       supabase.from('plan_sections')
         .select('id, section_type, file_url, created_at, plan_id, data_json')
-        .not('file_url', 'is', null)
         .order('created_at', { ascending: false })
-        .limit(300),
+        .limit(600),
       supabase.from('case_requests')
         .select('id, patient_name, request_type, attachments, created_at')
         .eq('is_deleted', false)
@@ -267,9 +267,10 @@ export default function GlobalAssets() {
       });
 
       sections.forEach(s => {
-        if (!s.file_url) return;
+        const resolvedUrl = resolveMediaUrl(s as any);
+        if (!resolvedUrl) return;
         // Skip blob URLs and sections already tracked via assets table
-        if (s.file_url.startsWith('blob:') || !/^https?:\/\//i.test(s.file_url)) return;
+        if (resolvedUrl.startsWith('blob:')) return;
         // Skip if this section's media is already tracked via assets table (by media_key)
         const sDataJson = s as any;
         const mediaKey = sDataJson.data_json?.media_key;
@@ -279,7 +280,7 @@ export default function GlobalAssets() {
         const phase = plan ? phaseMap[plan.phase_id] : null;
         if (phase && !scopedSectionPatientIds.has(phase.patient_id)) return;
         const patName = phase ? patMap[phase.patient_id] : 'Unknown';
-        const ext = s.file_url.split('.').pop()?.toLowerCase() || '';
+        const ext = resolvedUrl.split('?')[0].split('#')[0].split('.').pop()?.toLowerCase() || '';
         const ftype = ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext) ? 'image/' + ext
           : ['mp4', 'mov', 'webm'].includes(ext) ? 'video/' + ext
           : ['stl'].includes(ext) ? 'model/stl'
@@ -288,7 +289,7 @@ export default function GlobalAssets() {
 
         allAssets.push({
           id: `section-${s.id}`,
-          file_url: s.file_url,
+          file_url: resolvedUrl,
           file_type: ftype,
           category: 'Plan Section',
           original_name: `${s.section_type} — ${plan?.plan_name || 'Plan'}`,
@@ -351,13 +352,15 @@ export default function GlobalAssets() {
     toast.success(next ? 'Set as project thumbnail' : 'Unpinned thumbnail');
   };
 
-  // Tag visibility: hide noisy system/auto-id tags for non-admins.
+  // Tag visibility: hide noisy system/auto-id tags from the visible UI for
+  // everyone. Admins can still find those assets via the search box because
+  // filtering/search continues to use the full tag array.
   const visibleAllTags = useMemo(
-    () => isAdmin ? allTags : allTags.filter(t => !isSystemTag(t)),
-    [allTags, isAdmin],
+    () => allTags.filter(t => !isSystemTag(t)),
+    [allTags],
   );
   const filterTagsForUser = (tags: string[] | undefined) =>
-    isAdmin ? (tags || []) : (tags || []).filter(t => !isSystemTag(t));
+    (tags || []).filter(t => !isSystemTag(t));
 
   const filtered = useMemo(() => {
     let result = isAdmin ? assets : assets.filter(a => a.is_viewable);
