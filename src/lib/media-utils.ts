@@ -1,7 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import { getAssetUrl, extractCaseFilesPath } from '@/lib/asset-url';
 
-const MEDIA_SECTION_TYPES = new Set(['image', 'video', 'audio']);
+const MEDIA_SECTION_TYPES = new Set(['image', 'video', 'audio', 'model_analysis', 'cephalometric', 'pdf_doc', 'html_doc', 'file']);
 
 /**
  * Check if a URL is a temporary blob URL or invalid for permanent storage.
