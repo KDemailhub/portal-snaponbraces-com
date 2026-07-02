@@ -94,7 +94,7 @@ export async function syncMediaToAssets(params: {
   const { fileUrl, fileName, sectionType, mediaKey, planId, patientId, planName, tags } = params;
   if (isTemporaryUrl(fileUrl)) return;
 
-  const ext = fileUrl.split('.').pop()?.toLowerCase() || '';
+  const ext = fileUrl.split('?')[0].split('#')[0].split('.').pop()?.toLowerCase() || '';
   const fileType = ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext) ? `image/${ext}`
     : ['mp4', 'mov', 'webm'].includes(ext) ? `video/${ext}`
     : ['mp3', 'wav', 'ogg', 'webm'].includes(ext) ? `audio/${ext}`
