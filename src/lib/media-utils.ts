@@ -7,7 +7,7 @@ const MEDIA_SECTION_TYPES = new Set(['image', 'video', 'audio']);
  * Check if a URL is a temporary blob URL or invalid for permanent storage.
  */
 export const isTemporaryUrl = (url: string | null | undefined): boolean =>
-  !url || url.startsWith('blob:') || !/^https?:\/\//i.test(url);
+  !url || url.startsWith('blob:');
 
 /**
  * Given a section from plan_sections, resolve its media into a usable URL.
