@@ -249,6 +249,7 @@ export async function convertCaseToProject(
       notes: planNotesText,
       status: 'draft',
       case_request_id: caseReq.id,
+      plan_preset_id: planPresetId,
       sort_order: planIds.length,
     } as any).select('id').single();
     if (plan) {
