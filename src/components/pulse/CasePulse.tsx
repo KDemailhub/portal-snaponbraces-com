@@ -16,6 +16,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatProjectDate } from '@/lib/format';
+import { formatBase } from '@/lib/money';
 import {
   CheckSquare, FileText, Factory, Receipt as ReceiptIcon, CalendarClock, Activity,
 } from 'lucide-react';
@@ -73,7 +74,7 @@ export default function CasePulse({ patientId }: Props) {
           : Promise.resolve({ count: null as any }),
         showInvoices
           ? supabase.from('invoices')
-              .select('balance_due, status, is_deleted')
+              .select('balance_due, status, is_deleted, currency_local, exchange_rate')
               .eq('patient_id', patientId)
               .eq('is_deleted', false)
           : Promise.resolve({ data: [] as any[] }),
@@ -97,10 +98,13 @@ export default function CasePulse({ patientId }: Props) {
 
       if (cancelled) return;
 
-      const invoices = ((invRes as any).data ?? []) as Array<{ balance_due: number | null; status: string | null }>;
+      const invoices = ((invRes as any).data ?? []) as Array<{ balance_due: number | null; status: string | null; currency_local?: string | null; exchange_rate?: number | null }>;
       const outstanding = invoices.reduce((sum, inv) => {
         if (inv.status === 'void' || inv.status === 'cancelled') return sum;
-        return sum + Number(inv.balance_due ?? 0);
+        const bal = Number(inv.balance_due ?? 0);
+        const fx = Number(inv.exchange_rate ?? 1) || 1;
+        // balance_due is in invoice's local currency; convert to base (USD).
+        return sum + bal * fx;
       }, 0);
 
       setData({
@@ -151,7 +155,7 @@ export default function CasePulse({ patientId }: Props) {
       icon: ReceiptIcon,
       label: 'Outstanding',
       value: data.invoiceOutstanding != null
-        ? new Intl.NumberFormat(undefined, { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(data.invoiceOutstanding)
+        ? formatBase(data.invoiceOutstanding)
         : '—',
       tone: (data.invoiceOutstanding ?? 0) > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400',
     },
