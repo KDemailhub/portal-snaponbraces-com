@@ -480,7 +480,7 @@ export default function PatientDetail() {
     // Resolve renamed preset section titles in the background so legacy plans
     // (created before builder metadata existed) still render with the current
     // preset's tab labels.
-    void resolvePresetFieldsForPlans(fetchedPlanData.map((p: any) => ({ id: p.id, notes: p.notes }))).then(setPlanPresetFields);
+    void resolvePresetFieldsForPlans(fetchedPlanData.map((p: any) => ({ id: p.id, notes: p.notes, plan_preset_id: p.plan_preset_id || null, case_request_id: p.case_request_id || null }))).then(setPlanPresetFields);
 
     // Background enrichments: never block first usable paint
     void (async () => {
