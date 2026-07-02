@@ -214,6 +214,30 @@ function publicPlan(plan: any) {
   };
 }
 
+function norm(v: unknown): string { return String(v || "").toLowerCase().replace(/\s+/g, " ").trim(); }
+
+function splitBuilderCaption(caption: unknown) {
+  const raw = String(caption || "").trim();
+  const delimiter = raw.includes(" — ") ? " — " : raw.includes(" – ") ? " – " : "";
+  if (!delimiter) return { sectionTitle: raw, elementLabel: raw };
+  const [sectionTitle, ...rest] = raw.split(delimiter);
+  return { sectionTitle: sectionTitle.trim(), elementLabel: rest.join(" — ").trim() };
+}
+
+function elementTypesToPlanTypes(type: string): string[] {
+  const map: Record<string, string[]> = {
+    ipr_data: ["ipr"], ipr_only: ["ipr"], ipr_combined: ["ipr", "movement"],
+    tooth_movement: ["movement"], movement_only: ["movement"], feasibility: ["feasibility"],
+    image: ["image"], images: ["image"], gallery: ["image"], video: ["video"], audio: ["audio"],
+    model_analysis: ["model_analysis"], cephalometric: ["cephalometric"], tooth_chart: ["tooth_chart"],
+    table: ["table"], key_value_table: ["table"], single_line: ["form"], text: ["form"],
+    multi_line: ["form"], textarea: ["form"], wysiwyg: ["form"], number: ["form"], date: ["form"],
+    yes_no: ["form"], radio: ["form"], checkbox: ["form"], dropdown: ["form"], notes: ["form"],
+    file: ["form"], pdf_doc: ["form"], html_doc: ["form"], signature: ["form"],
+  };
+  return map[type] || [];
+}
+
 async function loadBranding(supabase: any) {
   const { data } = await supabase
     .from("branding_settings")
@@ -262,17 +286,22 @@ async function loadPresetFieldsByPlan(
   if (unresolvedPlanIds.size > 0) {
     const { data: sectionRows } = await supabase
       .from("plan_sections")
-      .select("plan_id, data_json")
+      .select("plan_id, section_type, data_json, caption")
       .in("plan_id", [...unresolvedPlanIds]);
     const wantedByPlan = new Map<string, Set<string>>();
     for (const row of sectionRows || []) {
       const data = row.data_json || {};
       const sectionId = data?._builder?.section_id || data?.element?.section_id;
       const elementId = data?._builder?.element_id || data?.element?.id;
-      if (!sectionId && !elementId) continue;
+      const sectionTitle = data?._builder?.section_title || data?.section_title || data?.element?.section_title || splitBuilderCaption(row.caption).sectionTitle;
+      const elementLabel = data?._builder?.element_label || data?.element?.label || splitBuilderCaption(row.caption).elementLabel;
+      if (!sectionId && !elementId && !sectionTitle && !elementLabel && !row.section_type) continue;
       const set = wantedByPlan.get(row.plan_id) || new Set<string>();
       if (sectionId) set.add(`section:${sectionId}`);
       if (elementId) set.add(`element:${elementId}`);
+      if (row.section_type) set.add(`type:${row.section_type}`);
+      if (sectionTitle) set.add(`title:${norm(sectionTitle)}`);
+      if (elementLabel) set.add(`label:${norm(elementLabel)}`);
       wantedByPlan.set(row.plan_id, set);
     }
     if (wantedByPlan.size > 0) {
@@ -289,7 +318,12 @@ async function loadPresetFieldsByPlan(
           : fields.map((el: any) => ({ id: el?.section_id || `sec_${el?.id}`, elements: [el] }));
         for (const section of sections) {
           if (section?.id) ids.add(`section:${String(section.id)}`);
-          for (const el of section?.elements || []) if (el?.id) ids.add(`element:${String(el.id)}`);
+          if (section?.title) ids.add(`title:${norm(section.title)}`);
+          for (const el of section?.elements || []) {
+            if (el?.id) ids.add(`element:${String(el.id)}`);
+            if (el?.label) ids.add(`label:${norm(el.label)}`);
+            for (const t of elementTypesToPlanTypes(String(el?.type || ""))) ids.add(`type:${t}`);
+          }
         }
         return ids;
       };
@@ -298,7 +332,9 @@ async function loadPresetFieldsByPlan(
         let best: { id: string; score: number } | null = null;
         for (const preset of presetIds) {
           let score = 0;
-          wanted.forEach((id) => { if (preset.ids.has(id)) score += id.startsWith("section:") ? 2 : 1; });
+          wanted.forEach((id) => {
+            if (preset.ids.has(id)) score += id.startsWith("section:") || id.startsWith("element:") ? 4 : id.startsWith("title:") || id.startsWith("label:") ? 2 : 1;
+          });
           if (score > (best?.score || 0)) best = { id: preset.id, score };
         }
         if (best?.score) planPresetIdByPlan[planId] = best.id;
