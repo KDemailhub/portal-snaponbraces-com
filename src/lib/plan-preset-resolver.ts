@@ -12,13 +12,16 @@ function parseMeta(notes: string | null | undefined): any {
   try { return JSON.parse(notes); } catch { return null; }
 }
 
-/** Try (a) embedded `plan_preset_id` (b) request_type -> plan_preset chain. */
-export async function resolvePresetIdForPlan(plan: { id: string; notes: string | null }): Promise<string | null> {
+type PlanPresetSource = { id: string; notes: string | null; plan_preset_id?: string | null; case_request_id?: string | null };
+
+/** Try (a) dedicated plan_preset_id (b) embedded metadata (c) request_type -> plan_preset chain. */
+export async function resolvePresetIdForPlan(plan: PlanPresetSource): Promise<string | null> {
   if (idCache.has(plan.id)) return idCache.get(plan.id) ?? null;
   const meta = parseMeta(plan.notes);
-  let presetId: string | null = meta?.plan_preset_id || null;
-  if (!presetId && meta?.case_request_id) {
-    const { data: req } = await supabase.from('case_requests').select('request_type').eq('id', meta.case_request_id).maybeSingle();
+  let presetId: string | null = plan.plan_preset_id || meta?.plan_preset_id || null;
+  const caseRequestId = plan.case_request_id || meta?.case_request_id || null;
+  if (!presetId && caseRequestId) {
+    const { data: req } = await supabase.from('case_requests').select('request_type').eq('id', caseRequestId).maybeSingle();
     if (req?.request_type) {
       const { data: presets } = await supabase
         .from('presets')
@@ -33,7 +36,7 @@ export async function resolvePresetIdForPlan(plan: { id: string; notes: string |
   return presetId;
 }
 
-export async function resolvePresetFieldsForPlan(plan: { id: string; notes: string | null }): Promise<unknown | null> {
+export async function resolvePresetFieldsForPlan(plan: PlanPresetSource): Promise<unknown | null> {
   if (cache.has(plan.id)) return cache.get(plan.id) ?? null;
   const presetId = await resolvePresetIdForPlan(plan);
   if (!presetId) { cache.set(plan.id, null); return null; }
@@ -45,7 +48,7 @@ export async function resolvePresetFieldsForPlan(plan: { id: string; notes: stri
 }
 
 /** Batch helper — resolves and returns a map keyed by plan id. */
-export async function resolvePresetFieldsForPlans(plans: Array<{ id: string; notes: string | null }>): Promise<Record<string, unknown | null>> {
+export async function resolvePresetFieldsForPlans(plans: PlanPresetSource[]): Promise<Record<string, unknown | null>> {
   const out: Record<string, unknown | null> = {};
   await Promise.all(plans.map(async (p) => { out[p.id] = await resolvePresetFieldsForPlan(p); }));
   return out;
