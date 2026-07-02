@@ -1,7 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import { getAssetUrl, extractCaseFilesPath } from '@/lib/asset-url';
 
-const MEDIA_SECTION_TYPES = new Set(['image', 'video', 'audio', 'model_analysis', 'cephalometric', 'pdf_doc', 'html_doc', 'file']);
+const MEDIA_SECTION_TYPES = new Set(['image', 'video', 'audio', 'model_analysis', 'cephalometric', 'pdf_doc', 'html_doc', 'file', 'form']);
 
 /**
  * Check if a URL is a temporary blob URL or invalid for permanent storage.
@@ -26,11 +26,17 @@ export function resolveMediaUrl(section: {
   // Prefer storage_path — stable identity, signed on demand
   const storagePath = section.data_json?.storage_path;
   if (storagePath && typeof storagePath === 'string') return storagePath;
+  const valueStoragePath = section.data_json?.value?.storage_path || section.data_json?.value?.path || section.data_json?.element?.storage_path;
+  if (valueStoragePath && typeof valueStoragePath === 'string') return valueStoragePath;
 
   // Fallback: legacy public URL — return it; getAssetUrl can extract & re-sign.
   if (section.file_url && !isTemporaryUrl(section.file_url)) {
     return extractCaseFilesPath(section.file_url) || section.file_url;
   }
+  const valueUrl = typeof section.data_json?.value === 'string'
+    ? section.data_json.value
+    : section.data_json?.value?.url || section.data_json?.value?.file_url;
+  if (typeof valueUrl === 'string' && !isTemporaryUrl(valueUrl)) return extractCaseFilesPath(valueUrl) || valueUrl;
 
   return null;
 }
