@@ -95,9 +95,12 @@ export async function syncMediaToAssets(params: {
   if (isTemporaryUrl(fileUrl)) return;
 
   const ext = fileUrl.split('?')[0].split('#')[0].split('.').pop()?.toLowerCase() || '';
-  const fileType = ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext) ? `image/${ext}`
-    : ['mp4', 'mov', 'webm'].includes(ext) ? `video/${ext}`
-    : ['mp3', 'wav', 'ogg', 'webm'].includes(ext) ? `audio/${ext}`
+  const fileType = sectionType === 'image' ? (ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : ext === 'gif' ? 'image/gif' : 'image/jpeg')
+    : sectionType === 'video' ? (ext === 'webm' ? 'video/webm' : ext === 'mov' ? 'video/quicktime' : 'video/mp4')
+    : sectionType === 'audio' ? (ext === 'wav' ? 'audio/wav' : ext === 'ogg' ? 'audio/ogg' : 'audio/mpeg')
+    : ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext) ? `image/${ext === 'jpg' ? 'jpeg' : ext}`
+    : ['mp4', 'mov', 'webm'].includes(ext) ? (ext === 'mov' ? 'video/quicktime' : `video/${ext}`)
+    : ['mp3', 'wav', 'ogg'].includes(ext) ? (ext === 'mp3' ? 'audio/mpeg' : `audio/${ext}`)
     : 'application/octet-stream';
 
   // Auto-generate context tags
@@ -117,6 +120,7 @@ export async function syncMediaToAssets(params: {
     // Update URL if changed
     await supabase.from('assets').update({
       file_url: fileUrl,
+      case_id: patientId,
       original_name: fileName || `${sectionType} — ${planName}`,
       is_deleted: false,
       tags: tagArray,
