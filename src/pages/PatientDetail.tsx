@@ -1492,7 +1492,7 @@ export default function PatientDetail() {
                             <SignedLink href={asset.file_url} target="_blank" rel="noopener noreferrer" download><Download className="w-3 h-3" /></SignedLink>
                           </Button>
                     }
-                        {isAdmin &&
+                        {isAdmin && !String(asset.id).startsWith('plan-section-') && !String(asset.id).startsWith('cr-att-') &&
                     <div className="flex items-center gap-3">
                             <label className="flex items-center gap-1 text-[10px] text-muted-foreground cursor-pointer">
                               <input type="checkbox" checked={asset.is_viewable} onChange={async (e) => {
