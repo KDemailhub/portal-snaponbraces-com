@@ -471,16 +471,17 @@ export default function PatientDetail() {
     const sectionPlanName = new Map<string, string>();
     planRows.forEach((plan: any) => (plan.plan_sections || []).forEach((section: any) => sectionPlanName.set(section.id, plan.plan_name || 'Plan')));
     const planMediaAssets: AssetRow[] = allSections
-      .filter((section: any) => ['image', 'video', 'audio', 'model_analysis', 'cephalometric'].includes(section.section_type))
+      .filter((section: any) => ['image', 'video', 'audio', 'model_analysis', 'cephalometric', 'pdf_doc', 'html_doc', 'file', 'form'].includes(section.section_type))
       .map((section: any) => {
         const url = resolveMediaUrl(section as any);
         if (!url) return null;
+        const elementType = section.data_json?.element?.type || section.data_json?._builder?.element_type || '';
         const lower = String(url).split('?')[0].split('#')[0].toLowerCase();
         const type = section.section_type === 'image' ? 'image/jpeg'
           : section.section_type === 'video' ? 'video/mp4'
           : section.section_type === 'audio' ? 'audio/mpeg'
-          : lower.endsWith('.pdf') ? 'application/pdf'
-          : lower.endsWith('.html') || lower.endsWith('.htm') ? 'text/html'
+          : section.section_type === 'model_analysis' || elementType === 'pdf_doc' || lower.endsWith('.pdf') ? 'application/pdf'
+          : section.section_type === 'cephalometric' || elementType === 'html_doc' || lower.endsWith('.html') || lower.endsWith('.htm') ? 'text/html'
           : 'application/octet-stream';
         return {
           id: `plan-section-${section.id || section.plan_id}-${section.sort_order}`,
