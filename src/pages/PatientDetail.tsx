@@ -472,9 +472,12 @@ export default function PatientDetail() {
       .map((section: any) => {
         const url = resolveMediaUrl(section as any);
         if (!url) return null;
-        const type = section.section_type === 'image' ? 'image/*'
-          : section.section_type === 'video' ? 'video/*'
-          : section.section_type === 'audio' ? 'audio/*'
+        const lower = String(url).split('?')[0].split('#')[0].toLowerCase();
+        const type = section.section_type === 'image' ? 'image/jpeg'
+          : section.section_type === 'video' ? 'video/mp4'
+          : section.section_type === 'audio' ? 'audio/mpeg'
+          : lower.endsWith('.pdf') ? 'application/pdf'
+          : lower.endsWith('.html') || lower.endsWith('.htm') ? 'text/html'
           : 'application/octet-stream';
         return {
           id: `plan-section-${section.id || section.plan_id}-${section.sort_order}`,
