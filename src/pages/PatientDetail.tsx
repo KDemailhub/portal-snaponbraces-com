@@ -96,6 +96,7 @@ import { recordRecentView } from '@/hooks/useRecentlyViewed';
 import ProductionStatusStrip from '@/components/ProductionStatusStrip';
 import { ensureBlankIPRSections } from '@/lib/plan-section-normalization';
 import { resolveMediaUrl } from '@/lib/media-utils';
+import { extractCaseFilesPath } from '@/lib/asset-url';
 import CreateInvoiceFromPlanButton from '@/components/billing/CreateInvoiceFromPlanButton';
 import PlanContentTabs from '@/components/plan/PlanContentTabs';
 import { resolvePresetFieldsForPlans } from '@/lib/plan-preset-resolver';
@@ -1516,7 +1517,7 @@ export default function PatientDetail() {
                   </Card>
               )}
                 {/* Plan section files */}
-                {allFiles.filter((file) => !assets.some((asset) => asset.file_url === file.url)).map((file) => {
+                {allFiles.filter((file) => !assets.some((asset) => (extractCaseFilesPath(asset.file_url) || asset.file_url) === (extractCaseFilesPath(file.url) || file.url))).map((file) => {
                   // Find relational context for plan section files
                   const section = sections.find(s => s.id === file.id);
                   const plan = section ? plans.find(p => p.id === section.plan_id) : null;
