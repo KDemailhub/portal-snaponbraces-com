@@ -284,11 +284,17 @@ export default function PlanEditor() {
       tooth_chart: ['tooth_chart'], table: ['table'], key_value_table: ['table'],
     };
     const byType: Record<string, string[]> = {};
+    const bySectionId: Record<string, string> = {};
+    const byElementId: Record<string, string> = {};
     builderSections.forEach((s) => s.elements.forEach((el) => {
+      if (s.id) bySectionId[s.id] = s.title;
+      if (el.id) byElementId[el.id] = s.title;
       (ELEMENT_TO_TYPE[el.type] || []).forEach((t) => { (byType[t] ||= []).push(s.title); });
     }));
     const overlay = (list: SectionItem[], typeKey: string): SectionItem[] => list.map((sec, i) => {
-      const newTitle = byType[typeKey]?.[i];
+      const sectionId = sec.data_json?._builder?.section_id || sec.data_json?.element?.section_id;
+      const elementId = sec.data_json?._builder?.element_id || sec.data_json?.element?.id;
+      const newTitle = (sectionId && bySectionId[sectionId]) || (elementId && byElementId[elementId]) || byType[typeKey]?.[i];
       if (!newTitle) return sec;
       const builder = { ...(sec.data_json?._builder || {}), section_title: newTitle };
       return { ...sec, data_json: { ...(sec.data_json || {}), _builder: builder, section_title: newTitle } };
@@ -581,12 +587,12 @@ export default function PlanEditor() {
       let currentPlanId = planId;
       const wasNewPlan = !currentPlanId;
       if (!currentPlanId) {
-        const { data, error } = await createTreatmentPlan({ phase_id: phaseId, plan_name: planName, plan_date: planDate || null, notes: notes || null });
+        const { data, error } = await createTreatmentPlan({ phase_id: phaseId, plan_name: planName, plan_date: planDate || null, notes: notes || null, plan_preset_id: selectedPresetId });
         if (error) throw error;
         currentPlanId = data.id;
         setPlanId(currentPlanId);
       } else {
-        await updateTreatmentPlanMeta(currentPlanId, { plan_name: planName, plan_date: planDate || null, notes: notes || null });
+        await updateTreatmentPlanMeta(currentPlanId, { plan_name: planName, plan_date: planDate || null, notes: notes || null, plan_preset_id: selectedPresetId });
       }
 
       const allSections: SectionItem[] = [
