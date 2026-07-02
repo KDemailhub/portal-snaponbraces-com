@@ -481,10 +481,11 @@ export default function PlanEditor() {
     setPlanStatus(plan.status || 'draft');
     // Resolve renamed preset section titles so view-mode tabs reflect the
     // latest preset rename even for legacy plans without _builder metadata.
-    void resolvePresetFieldsForPlan({ id: planId, notes: plan.notes }).then((f) => setResolvedPresetFields(f));
+    const sourcePresetId = (plan as any).plan_preset_id || null;
+    void resolvePresetFieldsForPlan({ id: planId, notes: plan.notes, plan_preset_id: sourcePresetId }).then((f) => setResolvedPresetFields(f));
     // Auto-select the source preset so the "Sync section names" button appears
     // for legacy plans that don't already have selectedPresetId set.
-    void resolvePresetIdForPlan({ id: planId, notes: plan.notes }).then((pid) => {
+    void resolvePresetIdForPlan({ id: planId, notes: plan.notes, plan_preset_id: sourcePresetId }).then((pid) => {
       if (pid) setSelectedPresetId((prev) => prev || pid);
     });
     // Respect an explicit `?edit=1` in the URL — otherwise saved/published
