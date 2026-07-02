@@ -8,11 +8,11 @@
  */
 import { supabase } from '@/integrations/supabase/client';
 
-export const createTreatmentPlan = (payload: { phase_id: string; plan_name: string; plan_date: string | null; notes: string | null }) =>
-  supabase.from('treatment_plans').insert(payload).select().single();
+export const createTreatmentPlan = (payload: { phase_id: string; plan_name: string; plan_date: string | null; notes: string | null; plan_preset_id?: string | null }) =>
+  supabase.from('treatment_plans').insert(payload as any).select().single();
 
-export const updateTreatmentPlanMeta = (planId: string, payload: { plan_name: string; plan_date: string | null; notes: string | null }) =>
-  supabase.from('treatment_plans').update(payload).eq('id', planId);
+export const updateTreatmentPlanMeta = (planId: string, payload: { plan_name: string; plan_date: string | null; notes: string | null; plan_preset_id?: string | null }) =>
+  supabase.from('treatment_plans').update(payload as any).eq('id', planId);
 
 export const deletePlanSections = (planId: string) =>
   supabase.from('plan_sections').delete().eq('plan_id', planId);
