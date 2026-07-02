@@ -5,10 +5,10 @@
  *   public URL of the shape `…/object/public/case-files/<path>`; from the
  *   latter we extract the path and re-sign.
  * - Caches results in memory keyed by path; TTL = expiresAt − 30s.
- * - For the public-share viewers (no auth), the server-side `get-shared-report`
- *   edge function continues to mint signed URLs with the service role and
- *   embeds them directly in the payload — those URLs are passed through here
- *   unchanged.
+ * - For public-share viewers (no auth), the server-side `get-shared-report`
+ *   edge function mints signed URLs. We still try to extract/re-sign first for
+ *   authenticated app views, then fall back to the supplied signed URL so
+ *   anonymous shared links keep working.
  */
 import { supabase } from '@/integrations/supabase/client';
 
@@ -36,13 +36,9 @@ export function extractCaseFilesPath(url: string | null | undefined): string | n
   }
 }
 
-/** Resolve a storage path or legacy public URL to a fresh signed URL (or null on denial). */
+/** Resolve a storage path or legacy public/signed URL to a fresh signed URL. */
 export async function getAssetUrl(input: string | null | undefined, ttl = 300): Promise<string | null> {
   if (!input) return null;
-
-  // If it's an already-signed URL with a token query param, just pass it through —
-  // it was minted server-side (typically by get-shared-report) for public viewers.
-  if (/^https?:\/\//i.test(input) && /[?&]token=/.test(input)) return input;
 
   const path = extractCaseFilesPath(input);
   if (!path) {
@@ -62,7 +58,9 @@ export async function getAssetUrl(input: string | null | undefined, ttl = 300): 
     const { data, error } = await supabase.storage.from('case-files').createSignedUrl(path, ttl);
     if (error || !data?.signedUrl) {
       inflight.delete(path);
-      return null;
+      // Anonymous shared pages cannot call storage directly; they receive a
+      // fresh signed URL from the edge function. Preserve that as a fallback.
+      return /^https?:\/\//i.test(input) && /[?&]token=/.test(input) ? input : null;
     }
     cache.set(path, { url: data.signedUrl, expiresAt: now + ttl * 1000 });
     inflight.delete(path);
