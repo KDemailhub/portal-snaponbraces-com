@@ -143,9 +143,11 @@ export async function syncMediaToAssets(params: {
   }
 
   if (targetId) {
-    // Update URL if changed
+    // Update URL/type if changed. Older uploads could leave video plan assets
+    // as application/octet-stream, which made asset grids show only a file card.
     await supabase.from('assets').update({
       file_url: fileUrl,
+      file_type: fileType,
       case_id: patientId,
       related_id: `media:${mediaKey}`,
       original_name: fileName || `${sectionType} — ${planName}`,

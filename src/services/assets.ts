@@ -35,6 +35,7 @@ async function sha256Hex(file: File): Promise<string> {
 
 function extractPath(url: string | null): string | null {
   if (!url) return null;
+  if (!/^https?:\/\//i.test(url)) return url.replace(/^\/+/, '');
   const m = url.match(/\/object\/(?:public|sign)\/case-files\/([^?]+)/i);
   if (!m) return null;
   try { return decodeURIComponent(m[1]); } catch { return m[1]; }
@@ -90,8 +91,8 @@ export async function uploadAsset(
     }
     return {
       asset_id: reuse.id,
-      storage_path: extractPath(reuse.file_url) || '',
-      file_url: reuse.file_url,
+      storage_path: extractPath(reuse.file_url) || reuse.file_url || '',
+      file_url: extractPath(reuse.file_url) || reuse.file_url,
       mime: reuse.file_type || file.type || 'application/octet-stream',
       size: reuse.file_size || file.size,
       name: reuse.original_name || file.name,
@@ -101,7 +102,7 @@ export async function uploadAsset(
 
   // 2) Upload new
   const ext = file.name.includes('.') ? file.name.split('.').pop()!.toLowerCase() : 'bin';
-  const folder = opts.folder ?? `${opts.context}/${caseId ?? 'global'}`;
+  const folder = opts.folder ?? `${opts.context}/${caseId ?? user.id}`;
   const path = `${folder}/${sha}.${ext}`;
 
   const { error: upErr } = await supabase.storage.from('case-files').upload(path, file, {
@@ -109,8 +110,7 @@ export async function uploadAsset(
   });
   if (upErr) throw upErr;
 
-  const { data: signed } = await supabase.storage.from('case-files').createSignedUrl(path, 60 * 60 * 24 * 7);
-  const fileUrl = signed?.signedUrl ?? path;
+  const fileUrl = path;
 
   const tags = Array.from(new Set([...(opts.tags || []), opts.context, `sha:${sha}`]));
   const { data: asset, error: insErr } = await supabase

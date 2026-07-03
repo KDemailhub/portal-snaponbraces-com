@@ -225,6 +225,19 @@ interface AssetRow {
   uploaded_by?: string | null;
 }
 
+function inferAssetFileType(fileType: string | null | undefined, fileUrl: string | null | undefined, name?: string, category?: string): string {
+  const current = (fileType || '').toLowerCase();
+  if (current && current !== 'application/octet-stream') return fileType || current;
+  const probe = `${fileUrl || ''} ${name || ''} ${category || ''}`.toLowerCase();
+  if (/\.(jpe?g|png|gif|webp|heic|bmp|svg)(\?|#|$|\s)/.test(probe)) return probe.includes('.png') ? 'image/png' : probe.includes('.webp') ? 'image/webp' : 'image/jpeg';
+  if (/\.(mp4|m4v)(\?|#|$|\s)/.test(probe) || /\bvideo\b/.test(probe)) return 'video/mp4';
+  if (/\.webm(\?|#|$|\s)/.test(probe)) return 'video/webm';
+  if (/\.mov(\?|#|$|\s)/.test(probe)) return 'video/quicktime';
+  if (/\.(mp3|m4a|wav|ogg|aac)(\?|#|$|\s)/.test(probe) || /\baudio\b/.test(probe)) return 'audio/mpeg';
+  if (/\.pdf(\?|#|$|\s)/.test(probe)) return 'application/pdf';
+  return fileType || 'application/octet-stream';
+}
+
 interface AuditRow {
   id: string;
   action: string;
@@ -496,7 +509,11 @@ export default function PatientDetail() {
         } as AssetRow;
       })
       .filter(Boolean) as AssetRow[];
-    const mergedAssets = [...(assetData || []), ...caseReqAssets, ...planMediaAssets].filter((asset, index, collection) =>
+    const normalizedAssetData = (assetData || []).map((asset: any) => ({
+      ...asset,
+      file_type: inferAssetFileType(asset.file_type, asset.file_url, asset.original_name, asset.category),
+    }));
+    const mergedAssets = [...normalizedAssetData, ...caseReqAssets, ...planMediaAssets].filter((asset, index, collection) =>
       collection.findIndex(candidate => candidate.file_url === asset.file_url || candidate.id === asset.id) === index,
     );
     setAssets(mergedAssets);

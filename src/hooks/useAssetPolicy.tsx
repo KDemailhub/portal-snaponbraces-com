@@ -17,7 +17,7 @@ export interface AssetPolicy {
 
 const FALLBACK: AssetPolicy = {
   view_own: true,
-  view_others: false,
+  view_others: true,
   download_own: false,
   download_others: false,
   force_watermark_on_download: true,

@@ -178,7 +178,7 @@ export default function FilePreviewModal({ file, allFiles, isOpen, onClose, onCa
 
   // Self-correct obvious type mismatches stored in `assets.file_type`
   // (e.g. audio recordings saved as `video/webm`, images saved as octet-stream).
-  const lowerName = (file?.name || file?.url || '').toLowerCase();
+  const lowerName = `${file?.name || ''} ${file?.url || ''}`.toLowerCase();
   const lowerType = (file?.type || '').toLowerCase();
   const looksAudio = /^audio_|\.(mp3|m4a|wav|ogg|aac)(\?|#|$)/.test(lowerName)
     || (/webm$/.test(lowerName) && /^audio_/.test(lowerName.split('/').pop() || ''));

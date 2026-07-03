@@ -4,7 +4,8 @@
  * blob:/data:/external URLs.
  */
 import { VideoHTMLAttributes } from 'react';
-import { useAssetUrl } from '@/hooks/useAssetUrl';
+import { FileWarning } from 'lucide-react';
+import { useAssetUrl, useResolvedAssetUrl } from '@/hooks/useAssetUrl';
 import { cn } from '@/lib/utils';
 
 interface Props extends Omit<VideoHTMLAttributes<HTMLVideoElement>, 'src'> {
@@ -12,9 +13,17 @@ interface Props extends Omit<VideoHTMLAttributes<HTMLVideoElement>, 'src'> {
 }
 
 export function SignedVideo({ src, className, ...rest }: Props) {
-  const resolved = useAssetUrl(src);
-  if (!resolved) return <div className={cn('bg-muted rounded-lg', className)} aria-label="loading" />;
-  return <video src={resolved} className={className} {...rest} />;
+  const { url, loading, error } = useResolvedAssetUrl(src);
+  if (loading) return <div className={cn('bg-muted animate-pulse rounded-lg', className)} aria-label="loading" />;
+  if (!url || error) {
+    return (
+      <div className={cn('bg-muted/40 flex flex-col items-center justify-center text-muted-foreground text-[10px] gap-1 p-2 rounded-lg', className)} title="File unavailable">
+        <FileWarning className="w-4 h-4 opacity-60" />
+        <span className="opacity-70">Unavailable</span>
+      </div>
+    );
+  }
+  return <video src={url} className={className} {...rest} />;
 }
 
 interface AudioProps extends Omit<React.AudioHTMLAttributes<HTMLAudioElement>, 'src'> {
