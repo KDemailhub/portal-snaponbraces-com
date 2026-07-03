@@ -22,6 +22,20 @@ const inflight = new Map<string, Promise<string | null>>();
 
 const PUBLIC_PATH_RE = /\/object\/(?:public|sign)\/case-files\/([^?]+)/i;
 
+function signedUrlStillLive(input: string): boolean {
+  try {
+    const token = new URL(input).searchParams.get('token');
+    if (!token) return false;
+    const [, payload] = token.split('.');
+    if (!payload) return false;
+    const normalized = payload.replace(/-/g, '+').replace(/_/g, '/');
+    const json = JSON.parse(atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '=')));
+    return typeof json.exp === 'number' && json.exp * 1000 > Date.now() + 30_000;
+  } catch {
+    return false;
+  }
+}
+
 /** Pull the storage path out of a Supabase public/signed URL. */
 export function extractCaseFilesPath(url: string | null | undefined): string | null {
   if (!url) return null;
@@ -64,8 +78,9 @@ export async function getAssetUrl(input: string | null | undefined, ttl = 300): 
         console.warn('[asset-url] createSignedUrl failed', { path, error: error?.message, input });
       }
       // Anonymous shared pages cannot call storage directly; they receive a
-      // fresh signed URL from the edge function. Preserve that as a fallback.
-      return /^https?:\/\//i.test(input) && /[?&]token=/.test(input) ? input : null;
+      // fresh signed URL from the edge function. Preserve only still-live
+      // signed URLs; never pass through expired persisted asset URLs.
+      return /^https?:\/\//i.test(input) && /[?&]token=/.test(input) && signedUrlStillLive(input) ? input : null;
     }
     cache.set(path, { url: data.signedUrl, expiresAt: now + ttl * 1000 });
     inflight.delete(path);

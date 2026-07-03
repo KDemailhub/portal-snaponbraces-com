@@ -50,6 +50,19 @@ interface AssetRow {
 
 const CATEGORIES = ['All', 'Photo', 'X-Ray', 'STL', 'Video', 'Document', 'Audio', 'Other', 'Plan Section', 'Case Attachment'];
 
+function inferAssetFileType(fileType: string | null | undefined, fileUrl: string | null | undefined, name?: string, tags?: string[], category?: string): string {
+  const current = (fileType || '').toLowerCase();
+  if (current && current !== 'application/octet-stream') return fileType || current;
+  const probe = `${fileUrl || ''} ${name || ''} ${(tags || []).join(' ')} ${category || ''}`.toLowerCase();
+  if (/\.(jpe?g|png|gif|webp|heic|bmp|svg)(\?|#|$|\s)/.test(probe)) return probe.includes('.png') ? 'image/png' : probe.includes('.webp') ? 'image/webp' : 'image/jpeg';
+  if (/\.(mp4|m4v)(\?|#|$|\s)/.test(probe) || /\bvideo\b/.test(probe)) return 'video/mp4';
+  if (/\.webm(\?|#|$|\s)/.test(probe)) return 'video/webm';
+  if (/\.mov(\?|#|$|\s)/.test(probe)) return 'video/quicktime';
+  if (/\.(mp3|m4a|wav|ogg|aac)(\?|#|$|\s)/.test(probe) || /\baudio\b/.test(probe)) return 'audio/mpeg';
+  if (/\.pdf(\?|#|$|\s)/.test(probe)) return 'application/pdf';
+  return fileType || 'application/octet-stream';
+}
+
 export default function GlobalAssets() {
   const { user } = useAuth();
   const { isAdmin } = useRole();
@@ -221,7 +234,7 @@ export default function GlobalAssets() {
         allAssets.push({
           id: a.id,
           file_url: a.file_url,
-          file_type: a.file_type || 'application/octet-stream',
+          file_type: inferAssetFileType(a.file_type, a.file_url, a.original_name || undefined, assetTags, a.category || undefined),
           category: a.category || 'Other',
           original_name: a.original_name || undefined,
           is_viewable: a.is_viewable ?? true,
@@ -281,8 +294,9 @@ export default function GlobalAssets() {
         if (phase && !scopedSectionPatientIds.has(phase.patient_id)) return;
         const patName = phase ? patMap[phase.patient_id] : 'Unknown';
         const ext = resolvedUrl.split('?')[0].split('#')[0].split('.').pop()?.toLowerCase() || '';
-        const ftype = ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext) ? 'image/' + ext
-          : ['mp4', 'mov', 'webm'].includes(ext) ? 'video/' + ext
+        const ftype = ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(ext) ? 'image/' + (ext === 'jpg' ? 'jpeg' : ext)
+          : ext === 'mov' ? 'video/quicktime'
+          : ['mp4', 'webm'].includes(ext) ? 'video/' + ext
           : ['stl'].includes(ext) ? 'model/stl'
           : ['mp3', 'wav', 'ogg'].includes(ext) ? 'audio/' + ext
           : 'application/octet-stream';

@@ -175,10 +175,16 @@ export default function PlanContentTabs({
       const label = overlay.byElementId[elId];
       return { id: `lbl:${norm(label)}`, label };
     }
-    // 3. Stored builder section title in data_json / caption.
+    // 3. Legacy rows without builder IDs can still inherit the current preset
+    //    section title by element type. Use the first matching preset section as
+    //    the bucket so multiple entries (Option A/B, multiple videos, etc.) stay
+    //    under one section tab instead of becoming repeated type tabs.
+    const byTypeLabel = overlay.byType[section.section_type]?.[0];
+    if (byTypeLabel) return { id: `lbl:${norm(byTypeLabel)}`, label: byTypeLabel };
+    // 4. Stored builder section title in data_json / caption.
     const stored = builderSectionTitle(section);
     if (stored) return { id: `lbl:${norm(stored)}`, label: stored };
-    // 4. Final fallback: one tab per section_type.
+    // 5. Final fallback: one tab per section_type.
     return { id: `type:${section.section_type}`, label: tabFallback(section.section_type) };
   };
 
