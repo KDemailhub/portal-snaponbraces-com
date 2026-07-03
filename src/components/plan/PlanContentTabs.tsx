@@ -73,6 +73,10 @@ function splitBuilderCaption(caption: string | null | undefined) {
   return { sectionTitle: sectionTitle.trim(), elementLabel: rest.join(' — ').trim() };
 }
 
+function norm(v: unknown): string {
+  return String(v || '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
 function builderSectionTitle(section: PlanContentSection): string {
   const fromBuilder = section.data_json?._builder?.section_title;
   if (typeof fromBuilder === 'string' && fromBuilder.trim()) return fromBuilder.trim();
@@ -154,37 +158,45 @@ export default function PlanContentTabs({
 
   const overlay = useMemo(() => buildPresetOverlay(presetFields), [presetFields]);
 
-  const resolveSectionTitle = (section: PlanContentSection, indexOfType: number): string => {
-    const sectionId = section.data_json?._builder?.section_id || section.data_json?.element?.section_id;
-    const elId = section.data_json?._builder?.element_id || section.data_json?.element?.id;
-    // 1. Current preset section title wins by stable ids. This fixes existing
-    // plans whose saved _builder.section_title still says IPR/Movement/Video
-    // after the admin renamed the preset section.
-    if (sectionId && overlay.bySectionId[sectionId]) return overlay.bySectionId[sectionId];
-    if (elId && overlay.byElementId[elId]) return overlay.byElementId[elId];
-    // 2. Ordinal match within same section_type for older sections that only
-    // have type/caption data.
-    const list = overlay.byType[section.section_type];
-    if (list && list[indexOfType]) return list[indexOfType];
-    // 3. Stored metadata/caption fallback when no preset is available.
+  const resolveSection = (section: PlanContentSection): { id: string; label: string } => {
+    const sectionId: string | undefined =
+      section.data_json?._builder?.section_id || section.data_json?.element?.section_id;
+    const elId: string | undefined =
+      section.data_json?._builder?.element_id || section.data_json?.element?.id;
+    // 1. Stable preset section id — one tab per preset section, regardless of
+    //    element type. Label follows the current preset section title so
+    //    Catalogue renames flow through instantly.
+    if (sectionId) {
+      const label = overlay.bySectionId[sectionId] || builderSectionTitle(section) || tabFallback(section.section_type);
+      return { id: `sid:${sectionId}`, label };
+    }
+    // 2. Element id -> preset section (legacy rows without section_id).
+    if (elId && overlay.byElementId[elId]) {
+      const label = overlay.byElementId[elId];
+      return { id: `lbl:${norm(label)}`, label };
+    }
+    // 3. Stored builder section title in data_json / caption.
     const stored = builderSectionTitle(section);
-    if (stored) return stored;
-    return '';
+    if (stored) return { id: `lbl:${norm(stored)}`, label: stored };
+    // 4. Final fallback: one tab per section_type.
+    return { id: `type:${section.section_type}`, label: tabFallback(section.section_type) };
   };
 
   const groups = useMemo(() => {
     const ordered = [...sections].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
     const map = new Map<string, { key: string; label: string; sections: PlanContentSection[] }>();
-
-    const typeCounts: Record<string, number> = {};
+    // Safety net: also dedupe by normalized label so two groups that resolved
+    // via different keys (id vs. label) but share the same visible title end
+    // up in a single tab.
+    const keyByLabel = new Map<string, string>();
     for (const section of ordered) {
-      const idx = (typeCounts[section.section_type] = (typeCounts[section.section_type] ?? -1) + 1);
-      const renamedTitle = resolveSectionTitle(section, idx);
-      const key = renamedTitle ? `section:${renamedTitle}` : `type:${section.section_type}`;
-      const label = renamedTitle || tabFallback(section.section_type);
-      const existing = map.get(key);
+      const { id, label } = resolveSection(section);
+      const labelKey = `lbl:${norm(label)}`;
+      const canonical = keyByLabel.get(labelKey) || id;
+      keyByLabel.set(labelKey, canonical);
+      const existing = map.get(canonical);
       if (existing) existing.sections.push(section);
-      else map.set(key, { key, label, sections: [section] });
+      else map.set(canonical, { key: canonical, label, sections: [section] });
     }
 
     const list = Array.from(map.values()).filter((group) => group.sections.length > 0);
