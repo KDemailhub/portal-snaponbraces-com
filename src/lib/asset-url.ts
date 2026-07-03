@@ -58,6 +58,11 @@ export async function getAssetUrl(input: string | null | undefined, ttl = 300): 
     const { data, error } = await supabase.storage.from('case-files').createSignedUrl(path, ttl);
     if (error || !data?.signedUrl) {
       inflight.delete(path);
+      if (import.meta.env?.DEV) {
+        // Surface the exact failing path so we can pinpoint RLS/URL-shape gaps.
+        // eslint-disable-next-line no-console
+        console.warn('[asset-url] createSignedUrl failed', { path, error: error?.message, input });
+      }
       // Anonymous shared pages cannot call storage directly; they receive a
       // fresh signed URL from the edge function. Preserve that as a fallback.
       return /^https?:\/\//i.test(input) && /[?&]token=/.test(input) ? input : null;
