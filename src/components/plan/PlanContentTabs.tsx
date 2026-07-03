@@ -73,6 +73,10 @@ function splitBuilderCaption(caption: string | null | undefined) {
   return { sectionTitle: sectionTitle.trim(), elementLabel: rest.join(' — ').trim() };
 }
 
+function norm(v: unknown): string {
+  return String(v || '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
 function builderSectionTitle(section: PlanContentSection): string {
   const fromBuilder = section.data_json?._builder?.section_title;
   if (typeof fromBuilder === 'string' && fromBuilder.trim()) return fromBuilder.trim();
@@ -199,10 +203,6 @@ export default function PlanContentTabs({
     if (includeRemarks && remarks.length > 0) list.push({ key: 'remarks', label: 'Remarks', sections: [] });
     return list;
   }, [sections, remarks.length, includeRemarks, overlay]);
-
-function norm(v: unknown): string {
-  return String(v || '').toLowerCase().replace(/\s+/g, ' ').trim();
-}
 
   const activeKey = activeByPlan[planId] || groups[0]?.key || '';
   const activeGroup = groups.find((g) => g.key === activeKey) || groups[0];
