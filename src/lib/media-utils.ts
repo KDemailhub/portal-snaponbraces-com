@@ -23,6 +23,19 @@ export function resolveMediaUrl(section: {
 }): string | null {
   if (!MEDIA_SECTION_TYPES.has(section.section_type)) return section.file_url;
 
+  // If the caller (e.g. get-shared-report edge fn) has already resolved this
+  // section to a fresh signed URL and placed it in `file_url`, prefer it —
+  // otherwise we'd hand a bare storage_path to <video>/<img> in public share
+  // mode where the client has no auth to sign it itself.
+  if (
+    section.file_url &&
+    /^https?:\/\//i.test(section.file_url) &&
+    !isTemporaryUrl(section.file_url) &&
+    /[?&](token|X-Amz-Signature)=/.test(section.file_url)
+  ) {
+    return section.file_url;
+  }
+
   // Prefer storage_path — stable identity, signed on demand
   const storagePath = section.data_json?.storage_path;
   if (storagePath && typeof storagePath === 'string') return storagePath;
