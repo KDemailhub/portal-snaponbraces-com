@@ -167,8 +167,8 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, pat
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
+      <DialogContent className="max-w-md max-h-[90vh] flex flex-col p-0 overflow-hidden">
+        <DialogHeader className="px-6 pt-6 pb-3 border-b shrink-0">
           <DialogTitle className="flex items-center gap-2">
             <ShieldCheck className="w-4 h-4" /> Companion link settings
           </DialogTitle>
@@ -177,6 +177,7 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, pat
           </DialogDescription>
         </DialogHeader>
 
+        <div className="flex-1 overflow-y-auto px-6 py-4">
         {loading ? (
           <div className="py-8 flex justify-center"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div>
         ) : (
@@ -345,6 +346,7 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, pat
             </div>
           </div>
         )}
+        </div>
       </DialogContent>
     </Dialog>
   );
