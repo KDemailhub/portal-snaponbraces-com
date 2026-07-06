@@ -444,11 +444,13 @@ export default function PlanEditor() {
 
   const isTemporaryMediaUrl = (url: string | null | undefined) => Boolean(url?.startsWith('blob:'));
 
-  const uploadSectionFile = async (section: SectionItem, currentPlanId: string, patientId: string | null): Promise<{ url: string | null; storage_path: string | null }> => {
+  const uploadSectionFile = async (section: SectionItem, currentPlanId: string, patientId: string | null): Promise<{ url: string | null; storage_path: string | null; asset_id?: string; mime?: string; size?: number; name?: string }> => {
     if (!section.file) {
       // No new file: keep existing permanent URL, clear blob URLs
-      const existingUrl = isTemporaryUrl(section.file_url) ? null : section.file_url;
-      const existingPath = section.data_json?.storage_path || null;
+      const value = section.data_json?.value;
+      const valueUrl = typeof value === 'string' ? value : value?.file_url || value?.url || null;
+      const existingUrl = isTemporaryUrl(section.file_url) ? (isTemporaryUrl(valueUrl) ? null : valueUrl) : section.file_url;
+      const existingPath = section.data_json?.storage_path || value?.storage_path || value?.path || null;
       return { url: existingUrl, storage_path: existingPath };
     }
     if (!user?.id) throw new Error('You must be signed in to upload media.');
@@ -464,7 +466,7 @@ export default function PlanEditor() {
         tags: ['plan', `plan:${currentPlanId}`, section.section_type],
       });
       await linkAssetTo(up.asset_id, 'plan', currentPlanId);
-      return { url: up.file_url, storage_path: up.storage_path };
+      return { url: up.file_url, storage_path: up.storage_path, asset_id: up.asset_id, mime: up.mime, size: up.size, name: up.name };
     } catch (e: any) {
       throw new Error(`Failed to upload ${section.caption || section.section_type}. Please try again.`);
     }
@@ -622,6 +624,24 @@ export default function PlanEditor() {
         section.file_url = result.url;
         if (result.storage_path) {
           section.data_json = { ...(section.data_json || {}), storage_path: result.storage_path };
+        }
+        if (section.section_type === 'form' && result.storage_path) {
+          const elementType = section.data_json?.element?.type;
+          if (['pdf_doc', 'html_doc', 'file', 'image', 'gallery', 'video', 'audio'].includes(elementType)) {
+            section.data_json = {
+              ...(section.data_json || {}),
+              value: {
+                ...(typeof section.data_json?.value === 'object' && section.data_json.value ? section.data_json.value : {}),
+                file_url: result.url,
+                url: result.url,
+                storage_path: result.storage_path,
+                asset_id: result.asset_id || section.data_json?.value?.asset_id,
+                name: result.name || section.data_json?.value?.name || section.caption,
+                mime: result.mime || section.data_json?.value?.mime,
+                size: result.size || section.data_json?.value?.size,
+              },
+            };
+          }
         }
       }
 
