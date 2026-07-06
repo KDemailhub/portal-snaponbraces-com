@@ -17,27 +17,39 @@ interface Props {
  */
 export default function PdfEmbed({ src, title = 'Document', height = 720, allowDownload = true }: Props) {
   const resolvedSrc = useAssetUrl(src);
-  // Probe the URL for the %PDF magic bytes. If the server returns JSON / HTML
-  // (typical for an expired or mis-resolved storage URL — e.g. the "Bucket
-  // not found" 404), we render a clean fallback instead of letting the
-  // browser display the error body inside the <object>.
+  // Fetch the PDF and render via a same-origin blob URL. This bypasses
+  // Chrome's PDF viewer restrictions inside nested iframes (e.g. the Lovable
+  // preview) which otherwise show "This page has been blocked by Chrome".
+  // It also lets us verify the response is a real PDF (%PDF header) before
+  // rendering, so we can show a clean fallback for missing files.
+  const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [ok, setOk] = useState<boolean | null>(null);
   useEffect(() => {
     let cancelled = false;
     setOk(null);
+    setBlobUrl(null);
     if (!resolvedSrc) return;
+    let createdUrl: string | null = null;
     (async () => {
       try {
-        const res = await fetch(resolvedSrc, { headers: { Range: 'bytes=0-7' } });
+        const res = await fetch(resolvedSrc);
         if (!res.ok) { if (!cancelled) setOk(false); return; }
         const buf = await res.arrayBuffer();
         const head = new TextDecoder().decode(new Uint8Array(buf).slice(0, 5));
-        if (!cancelled) setOk(head.startsWith('%PDF'));
+        if (!head.startsWith('%PDF')) { if (!cancelled) setOk(false); return; }
+        const blob = new Blob([buf], { type: 'application/pdf' });
+        createdUrl = URL.createObjectURL(blob);
+        if (cancelled) { URL.revokeObjectURL(createdUrl); return; }
+        setBlobUrl(createdUrl);
+        setOk(true);
       } catch {
         if (!cancelled) setOk(false);
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      if (createdUrl) URL.revokeObjectURL(createdUrl);
+    };
   }, [resolvedSrc]);
 
   if (!resolvedSrc) {
@@ -74,7 +86,13 @@ export default function PdfEmbed({ src, title = 'Document', height = 720, allowD
   return (
     <div className="space-y-2">
       <div className="rounded-lg border border-border/50 overflow-hidden bg-muted/20">
-        <iframe src={resolvedSrc} title={title} style={{ width: '100%', height: h, border: 0 }} />
+        {blobUrl ? (
+          <iframe src={blobUrl} title={title} style={{ width: '100%', height: h, border: 0 }} />
+        ) : (
+          <div style={{ height: h }} className="flex items-center justify-center text-xs text-muted-foreground">
+            Loading PDF…
+          </div>
+        )}
       </div>
       <div className="flex items-center justify-end gap-2 text-xs">
         <Button asChild variant="ghost" size="sm" className="h-7 text-xs">
