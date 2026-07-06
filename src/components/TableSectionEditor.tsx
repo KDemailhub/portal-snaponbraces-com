@@ -139,10 +139,10 @@ export default function TableSectionEditor({ data, onChange, disabled }: Props) 
     <div className="space-y-2">
       {!disabled && (
         <div className="flex flex-wrap gap-1 justify-end">
-          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={handlePaste}>
+          <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={handlePaste}>
             <ClipboardPaste className="w-3 h-3 mr-1" /> Paste from Excel
           </Button>
-          <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={handleCopy}>
+          <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleCopy(); }}>
             <Copy className="w-3 h-3 mr-1" /> Copy table
           </Button>
         </div>
