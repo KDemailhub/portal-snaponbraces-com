@@ -25,6 +25,7 @@ import FormBuilder from '@/components/preset/FormBuilder';
 import type { BuilderSection } from '@/lib/form-builder';
 import { useQueryClient } from '@tanstack/react-query';
 import { colorForKey } from '@/lib/clinical-color-map';
+import { clearPlanPresetCache } from '@/lib/plan-preset-resolver';
 
 // Maps PresetForms tabs → AdminCatalogIO `?tab=` slugs so the Bulk-edit
 // link deep-jumps to the matching sheet reference.
