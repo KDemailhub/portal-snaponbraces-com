@@ -29,7 +29,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { toast } from 'sonner';
 import { closeTab } from '@/hooks/useOpenTabs';
-import { ArrowLeft, Save, Upload, Eye, Trash2, FileText, Image, Pencil, ChevronDown, ChevronRight, Mic, Video, Plus, MousePointerClick, FlaskConical, Scan, Undo2, BookTemplate, Library, Sparkles, Loader2 } from 'lucide-react';
+import { ArrowLeft, Save, Upload, Eye, Trash2, FileText, Image, Pencil, ChevronDown, ChevronRight, ChevronUp, Mic, Video, Plus, MousePointerClick, FlaskConical, Scan, Undo2, BookTemplate, Library, Sparkles, Loader2 } from 'lucide-react';
 import { logAction } from '@/lib/audit';
 import SnaponLogo from '@/components/SnaponLogo';
 import { parseIPRCSV, parseToothMovementCSV, parseCombinedCSV, readFileAsText, readFileAsTextUTF8, detectExtractions, countStages, createBlankIPRFromMovement, IPRData, ToothMovementData } from '@/lib/csv-parser';
@@ -1222,6 +1222,42 @@ export default function PlanEditor() {
     });
   }, [isEditing, iprSections, movementSections, imageSections, videoSections, audioSections, feasibilitySections, modelSections, cephSections, toothChartSections, tableSections, formSections]);
 
+  /** Move a section item up (-1) or down (+1) within its typed list and renumber
+   *  `_builder.element_sort_order` so the new order survives save/reload
+   *  (see `sectionSortValue` which prefers builder metadata over array index). */
+  const moveSection = useCallback((type: string, index: number, dir: -1 | 1) => {
+    if (!isEditing) {
+      toast.error('Click "Edit" to make changes.');
+      return;
+    }
+    const setterMap: Record<string, (u: (p: SectionItem[]) => SectionItem[]) => void> = {
+      ipr: setIprSections, movement: setMovementSections, image: setImageSections,
+      video: setVideoSections, audio: setAudioSections, feasibility: setFeasibilitySections,
+      model_analysis: setModelSections, cephalometric: setCephSections,
+      tooth_chart: setToothChartSections, table: setTableSections, form: setFormSections,
+    };
+    const setter = setterMap[type];
+    if (!setter) return;
+    setter((prev) => {
+      const target = index + dir;
+      if (target < 0 || target >= prev.length) return prev;
+      const next = [...prev];
+      [next[index], next[target]] = [next[target], next[index]];
+      // Renumber element_sort_order for the whole list so ordering persists.
+      return next.map((s, i) => {
+        const builder = s.data_json?._builder;
+        if (!builder) return s;
+        return {
+          ...s,
+          data_json: {
+            ...(s.data_json || {}),
+            _builder: { ...builder, element_sort_order: i },
+          },
+        };
+      });
+    });
+  }, [isEditing]);
+
   const updateSectionCaption = (type: string, index: number, caption: string) => {
     const updater = (prev: SectionItem[]) => prev.map((s, i) => i === index ? { ...s, caption } : s);
     switch (type) {
@@ -1237,6 +1273,38 @@ export default function PlanEditor() {
       case 'table': setTableSections(updater); break;
       case 'form': setFormSections(updater); break;
     }
+  };
+
+  /** Small up/down reorder control shown beside the trash button in each
+   *  sub-section row. Rendered only when editing. */
+  const reorderCtrls = (type: string, index: number, total: number) => {
+    if (!isEditing || total <= 1) return null;
+    return (
+      <>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="h-7 w-7 text-muted-foreground disabled:opacity-30"
+          onClick={() => moveSection(type, index, -1)}
+          disabled={index === 0}
+          title="Move up"
+        >
+          <ChevronUp className="w-3 h-3" />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="h-7 w-7 text-muted-foreground disabled:opacity-30"
+          onClick={() => moveSection(type, index, 1)}
+          disabled={index === total - 1}
+          title="Move down"
+        >
+          <ChevronDown className="w-3 h-3" />
+        </Button>
+      </>
+    );
   };
 
   const startEditName = (key: string, currentName: string) => { setEditingSectionName(key); setEditNameValue(currentName); };
@@ -1724,7 +1792,10 @@ export default function PlanEditor() {
                         ) : (
                           <span className="text-sm font-semibold">{fs.caption || 'Feasibility Report'}</span>
                         )}
-                        {isEditing && <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('feasibility', idx)}><Trash2 className="w-3 h-3" /></Button>}
+                        <div className="flex items-center gap-0.5">
+                          {reorderCtrls('feasibility', idx, feasibilitySections.length)}
+                          {isEditing && <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('feasibility', idx)}><Trash2 className="w-3 h-3" /></Button>}
+                        </div>
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                         <FeasibilityField label="Complexity" field="complexity" value={data.complexity} onChange={onChange} type="select" options={['Mild', 'Moderate', 'Severe']} />
@@ -1978,7 +2049,10 @@ export default function PlanEditor() {
                         ) : (
                           <span className="text-sm font-semibold">{ms.caption || 'Model Analysis'}</span>
                         )}
-                        {isEditing && <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('model_analysis', idx)}><Trash2 className="w-3 h-3" /></Button>}
+                        <div className="flex items-center gap-0.5">
+                          {reorderCtrls('model_analysis', idx, modelSections.length)}
+                          {isEditing && <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('model_analysis', idx)}><Trash2 className="w-3 h-3" /></Button>}
+                        </div>
                       </div>
                       {isPdf && (
                         <PdfEmbed src={ms.file_url} title={ms.caption || 'Model Analysis'} height={640} />
@@ -2062,6 +2136,7 @@ export default function PlanEditor() {
                               <input type="file" accept=".html,.htm" className="hidden" onChange={e => handleCephHtmlUpload(e, idx)} />
                             </label>
                           )}
+                          {reorderCtrls('cephalometric', idx, cephSections.length)}
                           {isEditing && <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('cephalometric', idx)}><Trash2 className="w-3 h-3" /></Button>}
                         </div>
                       </div>
@@ -2152,7 +2227,17 @@ export default function PlanEditor() {
                     {imageSections.map((img, i) => (
                       <div key={i} className="relative group">
                         {img.file_url && <SignedImage src={img.file_url} alt={img.caption || ''} className="w-full rounded-lg border border-border object-cover aspect-square" />}
-                        {isEditing && <Button variant="destructive" size="icon" className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => removeSection('image', i)}><Trash2 className="w-3 h-3" /></Button>}
+                        {isEditing && (
+                          <div className="absolute top-1 right-1 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                            {imageSections.length > 1 && (
+                              <>
+                                <Button variant="secondary" size="icon" className="h-6 w-6" onClick={() => moveSection('image', i, -1)} disabled={i === 0} title="Move left"><ChevronUp className="w-3 h-3 -rotate-90" /></Button>
+                                <Button variant="secondary" size="icon" className="h-6 w-6" onClick={() => moveSection('image', i, 1)} disabled={i === imageSections.length - 1} title="Move right"><ChevronDown className="w-3 h-3 -rotate-90" /></Button>
+                              </>
+                            )}
+                            <Button variant="destructive" size="icon" className="h-6 w-6" onClick={() => removeSection('image', i)}><Trash2 className="w-3 h-3" /></Button>
+                          </div>
+                        )}
                         <Input readOnly={!isEditing} value={img.caption} onChange={e => updateSectionCaption('image', i, e.target.value)} placeholder="Caption" className="text-xs h-7 mt-1" />
                       </div>
                     ))}
@@ -2210,7 +2295,10 @@ export default function PlanEditor() {
                           {isEditing && <Pencil className="w-3 h-3 opacity-40 hover:opacity-100 cursor-pointer" onClick={() => startEditName(`video-${i}`, v.caption || `Video ${i + 1}`)} />}
                         </span>
                       )}
-                      {isEditing && <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('video', i)}><Trash2 className="w-3 h-3" /></Button>}
+                      <div className="flex items-center gap-0.5">
+                        {reorderCtrls('video', i, videoSections.length)}
+                        {isEditing && <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('video', i)}><Trash2 className="w-3 h-3" /></Button>}
+                      </div>
                     </div>
                     {v.file_url && <SignedVideo src={v.file_url} controls className="w-full rounded-lg border border-border" />}
                   </div>
@@ -2269,7 +2357,10 @@ export default function PlanEditor() {
                           {isEditing && <Pencil className="w-3 h-3 opacity-40 hover:opacity-100 cursor-pointer" onClick={() => startEditName(`audio-${i}`, a.caption || `Audio ${i + 1}`)} />}
                         </span>
                       )}
-                      {isEditing && <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('audio', i)}><Trash2 className="w-3 h-3" /></Button>}
+                      <div className="flex items-center gap-0.5">
+                        {reorderCtrls('audio', i, audioSections.length)}
+                        {isEditing && <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('audio', i)}><Trash2 className="w-3 h-3" /></Button>}
+                      </div>
                     </div>
                     {a.file_url && <audio src={a.file_url} controls className="w-full" />}
                     {a.data_json?.transcription && (
@@ -2306,11 +2397,14 @@ export default function PlanEditor() {
                           className="h-7 text-xs max-w-xs"
                           disabled={!isEditing}
                         />
-                        {isEditing && (
-                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('tooth_chart', idx)}>
-                            <Trash2 className="w-3 h-3" />
-                          </Button>
-                        )}
+                        <div className="flex items-center gap-0.5">
+                          {reorderCtrls('tooth_chart', idx, toothChartSections.length)}
+                          {isEditing && (
+                            <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('tooth_chart', idx)}>
+                              <Trash2 className="w-3 h-3" />
+                            </Button>
+                          )}
+                        </div>
                       </div>
                       <PalmerToothPicker
                         selected={teethSet}
@@ -2373,11 +2467,14 @@ export default function PlanEditor() {
                         className="h-7 text-sm font-semibold max-w-xs"
                         disabled={!isEditing}
                       />
-                      {isEditing && (
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('table', idx)}>
-                          <Trash2 className="w-3 h-3" />
-                        </Button>
-                      )}
+                      <div className="flex items-center gap-0.5">
+                        {reorderCtrls('table', idx, tableSections.length)}
+                        {isEditing && (
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => removeSection('table', idx)}>
+                            <Trash2 className="w-3 h-3" />
+                          </Button>
+                        )}
+                      </div>
                     </div>
                     <TableSectionEditor
                       data={ts.data_json}
