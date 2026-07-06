@@ -24,10 +24,12 @@ const EMAIL_TEMPLATE_MAP: Record<string, string> = {
   case_on_hold: 'event-update',
   // Plans
   plan_published: 'plan-published',
+  'plan.published': 'plan-published',
   plan_approved: 'plan-approved',
   plan_rejected: 'plan-rejected',
   'treatment_plan.approved': 'treatment-plan-status',
   'treatment_plan.completed': 'treatment-plan-status',
+  'treatment_plan_option.executed': 'treatment-plan-status',
   // Billing
   invoice_created: 'invoice-created',
   'invoice.created': 'invoice-created',
