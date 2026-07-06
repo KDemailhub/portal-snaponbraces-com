@@ -74,9 +74,7 @@ export default function PdfEmbed({ src, title = 'Document', height = 720, allowD
   return (
     <div className="space-y-2">
       <div className="rounded-lg border border-border/50 overflow-hidden bg-muted/20">
-        <object data={resolvedSrc} type="application/pdf" style={{ width: '100%', height: h }} aria-label={title}>
-          <iframe src={resolvedSrc} title={title} style={{ width: '100%', height: h, border: 0 }} />
-        </object>
+        <iframe src={resolvedSrc} title={title} style={{ width: '100%', height: h, border: 0 }} />
       </div>
       <div className="flex items-center justify-end gap-2 text-xs">
         <Button asChild variant="ghost" size="sm" className="h-7 text-xs">
