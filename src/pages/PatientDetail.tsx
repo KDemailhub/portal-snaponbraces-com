@@ -99,7 +99,7 @@ import { resolveMediaUrl } from '@/lib/media-utils';
 import { extractCaseFilesPath } from '@/lib/asset-url';
 import CreateInvoiceFromPlanButton from '@/components/billing/CreateInvoiceFromPlanButton';
 import PlanContentTabs from '@/components/plan/PlanContentTabs';
-import { resolvePresetFieldsForPlans } from '@/lib/plan-preset-resolver';
+import { resolvePresetFieldsForPlans, clearPlanPresetCache } from '@/lib/plan-preset-resolver';
 import ThumbnailPickerSheet from '@/components/ThumbnailPickerSheet';
 import { EntityAvatar } from '@/components/ui/entity-avatar';
 import { ImagePlus } from 'lucide-react';
