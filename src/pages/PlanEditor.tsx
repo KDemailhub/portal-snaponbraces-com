@@ -486,6 +486,15 @@ export default function PlanEditor() {
     setNotes(plan.notes || '');
     setPhaseId(plan.phase_id);
     setPlanStatus(plan.status || 'draft');
+    // Load owner (clinic / doctor) from the case for the header chips.
+    if (plan.phase_id) {
+      supabase.from('phases').select('patient_id').eq('id', plan.phase_id).single()
+        .then(({ data }) => {
+          if (!data?.patient_id) return;
+          supabase.from('patients').select('clinic_name, doctor_name').eq('id', data.patient_id).single()
+            .then(({ data: pt }) => { setOwnerClinic(pt?.clinic_name || null); setOwnerDoctor(pt?.doctor_name || null); });
+        });
+    }
     // Resolve renamed preset section titles so view-mode tabs reflect the
     // latest preset rename even for legacy plans without _builder metadata.
     const sourcePresetId = (plan as any).plan_preset_id || null;
