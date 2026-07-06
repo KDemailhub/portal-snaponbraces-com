@@ -1,7 +1,10 @@
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Plus, Trash2, ClipboardPaste, Copy } from 'lucide-react';
 import { toast } from 'sonner';
+import { useState } from 'react';
 
 export interface TableSectionData {
   columns: { id: string; label: string }[];
@@ -29,6 +32,8 @@ interface Props {
 
 export default function TableSectionEditor({ data, onChange, disabled }: Props) {
   const safe: TableSectionData = data && data.columns && data.rows ? data : emptyTableData();
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasteText, setPasteText] = useState('');
 
   const setCols = (columns: TableSectionData['columns']) => onChange({ ...safe, columns });
   const setRows = (rows: TableSectionData['rows']) => onChange({ ...safe, rows });
@@ -65,16 +70,26 @@ export default function TableSectionEditor({ data, onChange, disabled }: Props) 
     return { columns, rows };
   };
 
-  const handlePaste = async () => {
+  const applyPasted = (text: string) => {
+    const next = parseTabular(text);
+    if (!next) { toast.error('Clipboard is empty or not tabular data'); return false; }
+    onChange(next);
+    toast.success(`Imported ${next.rows.length} row(s) × ${next.columns.length} col(s)`);
+    return true;
+  };
+
+  // Try the async Clipboard API first (works when browser grants permission);
+  // if it throws (Safari, iframe, insecure context) open a small dialog with a
+  // textarea so users can Ctrl+V into it as a reliable fallback.
+  const handlePaste = async (e?: React.MouseEvent) => {
+    e?.preventDefault();
+    e?.stopPropagation();
     try {
       const text = await navigator.clipboard.readText();
-      const next = parseTabular(text);
-      if (!next) { toast.error('Clipboard is empty or not tabular data'); return; }
-      onChange(next);
-      toast.success(`Imported ${next.rows.length} row(s) × ${next.columns.length} col(s)`);
-    } catch {
-      toast.error('Could not read clipboard. Paste directly into a cell instead.');
-    }
+      if (text && applyPasted(text)) return;
+    } catch { /* fall through */ }
+    setPasteText('');
+    setPasteOpen(true);
   };
 
   const handleCopy = async () => {
