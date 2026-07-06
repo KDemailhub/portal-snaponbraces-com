@@ -25,6 +25,7 @@ import FormBuilder from '@/components/preset/FormBuilder';
 import type { BuilderSection } from '@/lib/form-builder';
 import { useQueryClient } from '@tanstack/react-query';
 import { colorForKey } from '@/lib/clinical-color-map';
+import { clearPlanPresetCache } from '@/lib/plan-preset-resolver';
 
 // Maps PresetForms tabs → AdminCatalogIO `?tab=` slugs so the Bulk-edit
 // link deep-jumps to the matching sheet reference.
@@ -605,6 +606,8 @@ export default function PresetForms(props: PresetFormsProps = {}) {
         setPresets(prev => prev.map(p => p.id === editingPresetId ? { ...p, ...payload, fields: payload.fields || p.fields } : p));
         resetForm();
         queryClient.invalidateQueries({ queryKey: ['clinical', 'presets', 'service-and-procedure'] });
+        // Section renames must reflect immediately in every open plan tab.
+        clearPlanPresetCache();
         toast.success('Preset updated');
         onSaved?.();
       } else {
@@ -616,6 +619,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
         setPresets(prev => [...prev, { ...data, fields: (data.fields as any) || [] } as PresetRecord]);
         resetForm();
         queryClient.invalidateQueries({ queryKey: ['clinical', 'presets', 'service-and-procedure'] });
+        clearPlanPresetCache();
         toast.success('Preset added');
         onSaved?.();
       }

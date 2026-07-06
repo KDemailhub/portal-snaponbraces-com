@@ -1,7 +1,10 @@
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Plus, Trash2, ClipboardPaste, Copy } from 'lucide-react';
 import { toast } from 'sonner';
+import { useState } from 'react';
 
 export interface TableSectionData {
   columns: { id: string; label: string }[];
@@ -29,6 +32,8 @@ interface Props {
 
 export default function TableSectionEditor({ data, onChange, disabled }: Props) {
   const safe: TableSectionData = data && data.columns && data.rows ? data : emptyTableData();
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasteText, setPasteText] = useState('');
 
   const setCols = (columns: TableSectionData['columns']) => onChange({ ...safe, columns });
   const setRows = (rows: TableSectionData['rows']) => onChange({ ...safe, rows });
@@ -65,16 +70,26 @@ export default function TableSectionEditor({ data, onChange, disabled }: Props) 
     return { columns, rows };
   };
 
-  const handlePaste = async () => {
+  const applyPasted = (text: string) => {
+    const next = parseTabular(text);
+    if (!next) { toast.error('Clipboard is empty or not tabular data'); return false; }
+    onChange(next);
+    toast.success(`Imported ${next.rows.length} row(s) × ${next.columns.length} col(s)`);
+    return true;
+  };
+
+  // Try the async Clipboard API first (works when browser grants permission);
+  // if it throws (Safari, iframe, insecure context) open a small dialog with a
+  // textarea so users can Ctrl+V into it as a reliable fallback.
+  const handlePaste = async (e?: React.MouseEvent) => {
+    e?.preventDefault();
+    e?.stopPropagation();
     try {
       const text = await navigator.clipboard.readText();
-      const next = parseTabular(text);
-      if (!next) { toast.error('Clipboard is empty or not tabular data'); return; }
-      onChange(next);
-      toast.success(`Imported ${next.rows.length} row(s) × ${next.columns.length} col(s)`);
-    } catch {
-      toast.error('Could not read clipboard. Paste directly into a cell instead.');
-    }
+      if (text && applyPasted(text)) return;
+    } catch { /* fall through */ }
+    setPasteText('');
+    setPasteOpen(true);
   };
 
   const handleCopy = async () => {
@@ -124,10 +139,10 @@ export default function TableSectionEditor({ data, onChange, disabled }: Props) 
     <div className="space-y-2">
       {!disabled && (
         <div className="flex flex-wrap gap-1 justify-end">
-          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={handlePaste}>
+          <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={handlePaste}>
             <ClipboardPaste className="w-3 h-3 mr-1" /> Paste from Excel
           </Button>
-          <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={handleCopy}>
+          <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleCopy(); }}>
             <Copy className="w-3 h-3 mr-1" /> Copy table
           </Button>
         </div>
@@ -176,10 +191,40 @@ export default function TableSectionEditor({ data, onChange, disabled }: Props) 
       </div>
       {!disabled && (
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={addRow}><Plus className="w-3 h-3 mr-1" /> Add Row</Button>
-          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={addCol}><Plus className="w-3 h-3 mr-1" /> Add Column</Button>
+          <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={(e) => { e.preventDefault(); addRow(); }}><Plus className="w-3 h-3 mr-1" /> Add Row</Button>
+          <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={(e) => { e.preventDefault(); addCol(); }}><Plus className="w-3 h-3 mr-1" /> Add Column</Button>
         </div>
       )}
+
+      <Dialog open={pasteOpen} onOpenChange={setPasteOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Paste from Excel / Sheets</DialogTitle>
+          </DialogHeader>
+          <p className="text-xs text-muted-foreground">
+            Copy your rows in Excel or Google Sheets, then press Ctrl/Cmd + V below. The first row becomes column headers; the first cell of each row becomes that row's label.
+          </p>
+          <Textarea
+            autoFocus
+            value={pasteText}
+            onChange={(e) => setPasteText(e.target.value)}
+            placeholder={'Row\\tCol A\\tCol B\\nR1\\t1\\t2'}
+            rows={8}
+            className="font-mono text-xs"
+          />
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setPasteOpen(false)}>Cancel</Button>
+            <Button
+              type="button"
+              onClick={() => {
+                if (applyPasted(pasteText)) setPasteOpen(false);
+              }}
+            >
+              Import
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
