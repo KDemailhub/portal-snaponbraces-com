@@ -245,7 +245,10 @@ export default function PlanContentTabs({
     const label = element.label || sectionContentLabel(section) || 'Field';
     const value = section.data_json?.value;
     const attachment = value && typeof value === 'object' && !Array.isArray(value) ? value : null;
-    const attachmentUrl = attachment?.file_url || attachment?.url || attachment?.storage_path || section.file_url;
+    const signedSectionUrl = section.file_url && /^https?:\/\//i.test(section.file_url) && /[?&]token=/.test(section.file_url)
+      ? section.file_url
+      : null;
+    const attachmentUrl = signedSectionUrl || attachment?.file_url || attachment?.url || attachment?.storage_path || section.file_url;
     return (
       <div key={section.id || idx} className="rounded-md border border-border/50 p-3 space-y-1">
         <div className="text-xs font-medium flex items-center gap-1">
