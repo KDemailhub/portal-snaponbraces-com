@@ -444,11 +444,13 @@ export default function PlanEditor() {
 
   const isTemporaryMediaUrl = (url: string | null | undefined) => Boolean(url?.startsWith('blob:'));
 
-  const uploadSectionFile = async (section: SectionItem, currentPlanId: string, patientId: string | null): Promise<{ url: string | null; storage_path: string | null }> => {
+  const uploadSectionFile = async (section: SectionItem, currentPlanId: string, patientId: string | null): Promise<{ url: string | null; storage_path: string | null; asset_id?: string; mime?: string; size?: number; name?: string }> => {
     if (!section.file) {
       // No new file: keep existing permanent URL, clear blob URLs
-      const existingUrl = isTemporaryUrl(section.file_url) ? null : section.file_url;
-      const existingPath = section.data_json?.storage_path || null;
+      const value = section.data_json?.value;
+      const valueUrl = typeof value === 'string' ? value : value?.file_url || value?.url || null;
+      const existingUrl = isTemporaryUrl(section.file_url) ? (isTemporaryUrl(valueUrl) ? null : valueUrl) : section.file_url;
+      const existingPath = section.data_json?.storage_path || value?.storage_path || value?.path || null;
       return { url: existingUrl, storage_path: existingPath };
     }
     if (!user?.id) throw new Error('You must be signed in to upload media.');
@@ -464,7 +466,7 @@ export default function PlanEditor() {
         tags: ['plan', `plan:${currentPlanId}`, section.section_type],
       });
       await linkAssetTo(up.asset_id, 'plan', currentPlanId);
-      return { url: up.file_url, storage_path: up.storage_path };
+      return { url: up.file_url, storage_path: up.storage_path, asset_id: up.asset_id, mime: up.mime, size: up.size, name: up.name };
     } catch (e: any) {
       throw new Error(`Failed to upload ${section.caption || section.section_type}. Please try again.`);
     }
@@ -622,6 +624,24 @@ export default function PlanEditor() {
         section.file_url = result.url;
         if (result.storage_path) {
           section.data_json = { ...(section.data_json || {}), storage_path: result.storage_path };
+        }
+        if (section.section_type === 'form' && result.storage_path) {
+          const elementType = section.data_json?.element?.type;
+          if (['pdf_doc', 'html_doc', 'file', 'image', 'gallery', 'video', 'audio'].includes(elementType)) {
+            section.data_json = {
+              ...(section.data_json || {}),
+              value: {
+                ...(typeof section.data_json?.value === 'object' && section.data_json.value ? section.data_json.value : {}),
+                file_url: result.url,
+                url: result.url,
+                storage_path: result.storage_path,
+                asset_id: result.asset_id || section.data_json?.value?.asset_id,
+                name: result.name || section.data_json?.value?.name || section.caption,
+                mime: result.mime || section.data_json?.value?.mime,
+                size: result.size || section.data_json?.value?.size,
+              },
+            };
+          }
         }
       }
 
@@ -2377,6 +2397,31 @@ export default function PlanEditor() {
                         const el = section.data_json?.element || {};
                         const val = section.data_json?.value;
                         const setValue = (next: any) => setFormSections(prev => prev.map((s, i) => i === idx ? { ...s, data_json: { ...(s.data_json || {}), value: next } } : s));
+                        const setAttachment = (file: File) => {
+                          const blobUrl = URL.createObjectURL(file);
+                          setFormSections(prev => prev.map((s, i) => i === idx ? {
+                            ...s,
+                            file,
+                            file_url: blobUrl,
+                            data_json: {
+                              ...(s.data_json || {}),
+                              value: {
+                                file_url: blobUrl,
+                                url: blobUrl,
+                                storage_path: null,
+                                name: file.name,
+                                mime: file.type || 'application/octet-stream',
+                                size: file.size,
+                              },
+                            },
+                          } : s));
+                        };
+                        const clearAttachment = () => setFormSections(prev => prev.map((s, i) => i === idx ? {
+                          ...s,
+                          file: undefined,
+                          file_url: null,
+                          data_json: { ...(s.data_json || {}), value: null, storage_path: undefined },
+                        } : s));
                         return (
                           <div key={`${section.id || idx}-${el.id || idx}`} className="space-y-1">
                             <Label className="text-xs flex items-center gap-1">
@@ -2445,6 +2490,47 @@ export default function PlanEditor() {
                                           </label>
                                         );
                                       })}
+                                    </div>
+                                  );
+                                }
+                                case 'pdf_doc': {
+                                  const attachment = typeof val === 'object' && val ? val : null;
+                                  const src = attachment?.file_url || attachment?.url || attachment?.storage_path || section.file_url;
+                                  return (
+                                    <div className="space-y-2">
+                                      {src ? <PdfEmbed src={src} title={attachment?.name || el.label || 'PDF document'} height={360} /> : <PdfEmbed src={null} height={160} />}
+                                      {isEditing && (
+                                        <div className="flex flex-wrap items-center gap-2">
+                                          <label className="cursor-pointer">
+                                            <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />{src ? 'Replace PDF' : 'Upload PDF'}</Badge>
+                                            <input type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) setAttachment(file); e.target.value = ''; }} />
+                                          </label>
+                                          {attachment?.name && <span className="text-[11px] text-muted-foreground truncate max-w-[260px]">{attachment.name}</span>}
+                                          {src && <Button type="button" variant="ghost" size="sm" className="h-7 text-[10px] text-destructive" onClick={clearAttachment}>Remove</Button>}
+                                        </div>
+                                      )}
+                                    </div>
+                                  );
+                                }
+                                case 'file':
+                                case 'html_doc': {
+                                  const attachment = typeof val === 'object' && val ? val : null;
+                                  const src = attachment?.file_url || attachment?.url || attachment?.storage_path || section.file_url;
+                                  return (
+                                    <div className="rounded-md border border-dashed border-border p-3 space-y-2">
+                                      <div className="flex items-center justify-between gap-3">
+                                        <span className="text-xs text-muted-foreground truncate">{attachment?.name || (src ? 'Attached file' : 'No file uploaded yet')}</span>
+                                        {src && <Button asChild type="button" variant="outline" size="sm" className="h-7 text-[10px]"><a href={src} target="_blank" rel="noopener noreferrer">Open</a></Button>}
+                                      </div>
+                                      {isEditing && (
+                                        <div className="flex flex-wrap items-center gap-2">
+                                          <label className="cursor-pointer">
+                                            <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />{src ? 'Replace' : 'Upload'}</Badge>
+                                            <input type="file" accept={el.type === 'html_doc' ? '.html,.htm,text/html' : undefined} className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) setAttachment(file); e.target.value = ''; }} />
+                                          </label>
+                                          {src && <Button type="button" variant="ghost" size="sm" className="h-7 text-[10px] text-destructive" onClick={clearAttachment}>Remove</Button>}
+                                        </div>
+                                      )}
                                     </div>
                                   );
                                 }

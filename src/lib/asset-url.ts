@@ -39,6 +39,7 @@ function signedUrlStillLive(input: string): boolean {
 /** Pull the storage path out of a Supabase public/signed URL. */
 export function extractCaseFilesPath(url: string | null | undefined): string | null {
   if (!url) return null;
+  if (url.startsWith('blob:') || url.startsWith('data:')) return null;
   // Already a bare path
   if (!/^https?:\/\//i.test(url)) return url.replace(/^\/+/, '');
   const m = url.match(PUBLIC_PATH_RE);
@@ -53,6 +54,12 @@ export function extractCaseFilesPath(url: string | null | undefined): string | n
 /** Resolve a storage path or legacy public/signed URL to a fresh signed URL. */
 export async function getAssetUrl(input: string | null | undefined, ttl = 300): Promise<string | null> {
   if (!input) return null;
+
+  // Local previews for newly selected files use blob:/data: URLs. These are
+  // valid only in the current browser session and must not be treated as
+  // private storage paths, otherwise createSignedUrl receives `blob:...` and
+  // the editor shows an empty PDF/image/video preview before Save.
+  if (input.startsWith('blob:') || input.startsWith('data:')) return input;
 
   const path = extractCaseFilesPath(input);
   if (!path) {

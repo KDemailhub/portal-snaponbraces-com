@@ -244,6 +244,11 @@ export default function PlanContentTabs({
     const element = section.data_json?.element || {};
     const label = element.label || sectionContentLabel(section) || 'Field';
     const value = section.data_json?.value;
+    const attachment = value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+    const signedSectionUrl = section.file_url && /^https?:\/\//i.test(section.file_url) && /[?&]token=/.test(section.file_url)
+      ? section.file_url
+      : null;
+    const attachmentUrl = signedSectionUrl || attachment?.file_url || attachment?.url || attachment?.storage_path || section.file_url;
     return (
       <div key={section.id || idx} className="rounded-md border border-border/50 p-3 space-y-1">
         <div className="text-xs font-medium flex items-center gap-1">
@@ -251,7 +256,11 @@ export default function PlanContentTabs({
           {element.required && <span className="text-destructive">*</span>}
         </div>
         {element.description && <p className="text-[10px] text-muted-foreground">{element.description}</p>}
-        {element.type === 'wysiwyg' ? (
+        {element.type === 'pdf_doc' ? (
+          attachmentUrl ? <PdfEmbed src={attachmentUrl} title={attachment?.name || label || 'PDF document'} height={520} allowDownload={allowDownload} /> : <p className="text-sm text-muted-foreground">No PDF uploaded yet</p>
+        ) : element.type === 'file' || element.type === 'html_doc' ? (
+          attachmentUrl ? <Button asChild variant="outline" size="sm" className="h-7 text-xs"><a href={attachmentUrl} target="_blank" rel="noopener noreferrer">Open {attachment?.name || label || 'file'}</a></Button> : <p className="text-sm text-muted-foreground">No file uploaded yet</p>
+        ) : element.type === 'wysiwyg' ? (
           value ? <RichTextView html={value} className="text-sm" /> : <p className="text-sm text-muted-foreground">—</p>
         ) : (
           <p className="text-sm whitespace-pre-wrap">{readonlyValue(value)}</p>
