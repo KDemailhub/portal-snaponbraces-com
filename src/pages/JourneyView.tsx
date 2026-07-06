@@ -133,15 +133,28 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
   const renderPlanContent = (plan: PlanInfo) => {
     const planSections = sections.filter(s => s.plan_id === plan.id);
     const planRemarks = remarks.filter(r => r.plan_id === plan.id);
+    // Render the plan's own narrative notes (e.g. Diagnostic Summary /
+    // Problem List) above the section tabs — the tab component only knows
+    // about plan_sections/remarks rows, so without this the plan header
+    // truncates notes to a 120-char preview.
+    const rawNotes = plan.notes?.trim() || '';
+    const showNotes = rawNotes && !rawNotes.startsWith('{') && !rawNotes.startsWith('[');
     return (
-      <PlanContentTabs
-        planId={plan.id}
-        sections={planSections}
-        remarks={planRemarks}
-        allowDownload={allowDownload}
-        mediaMode="public"
-        presetFields={presetFieldsByPlan[plan.id]}
-      />
+      <div className="space-y-4">
+        {showNotes && (
+          <div className="rounded-md border border-border/40 bg-muted/20 px-3 py-2">
+            <RichTextView html={plan.notes} className="text-sm" />
+          </div>
+        )}
+        <PlanContentTabs
+          planId={plan.id}
+          sections={planSections}
+          remarks={planRemarks}
+          allowDownload={allowDownload}
+          mediaMode="public"
+          presetFields={presetFieldsByPlan[plan.id]}
+        />
+      </div>
     );
   };
 
