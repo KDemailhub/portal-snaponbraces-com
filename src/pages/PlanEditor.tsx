@@ -1275,6 +1275,38 @@ export default function PlanEditor() {
     }
   };
 
+  /** Small up/down reorder control shown beside the trash button in each
+   *  sub-section row. Rendered only when editing. */
+  const reorderCtrls = (type: string, index: number, total: number) => {
+    if (!isEditing || total <= 1) return null;
+    return (
+      <>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="h-7 w-7 text-muted-foreground disabled:opacity-30"
+          onClick={() => moveSection(type, index, -1)}
+          disabled={index === 0}
+          title="Move up"
+        >
+          <ChevronUp className="w-3 h-3" />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="h-7 w-7 text-muted-foreground disabled:opacity-30"
+          onClick={() => moveSection(type, index, 1)}
+          disabled={index === total - 1}
+          title="Move down"
+        >
+          <ChevronDown className="w-3 h-3" />
+        </Button>
+      </>
+    );
+  };
+
   const startEditName = (key: string, currentName: string) => { setEditingSectionName(key); setEditNameValue(currentName); };
   const finishEditName = (type: string, index: number) => { if (editNameValue.trim()) updateSectionCaption(type, index, editNameValue.trim()); setEditingSectionName(null); };
 
