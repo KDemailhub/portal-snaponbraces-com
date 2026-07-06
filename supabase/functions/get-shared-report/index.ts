@@ -262,16 +262,19 @@ async function loadPresetFieldsByPlan(
   const caseReqIdByPlan: Record<string, string> = {};
   const unresolvedPlanIds = new Set(plans.map((p) => p.id));
   for (const p of plans) {
-    try {
-      const meta = p.notes ? JSON.parse(p.notes) : null;
-      if (p.plan_preset_id) planPresetIdByPlan[p.id] = p.plan_preset_id;
-      else if (meta?.plan_preset_id) planPresetIdByPlan[p.id] = meta.plan_preset_id;
-      else if (p.case_request_id) caseReqIdByPlan[p.id] = p.case_request_id;
-      else if (meta?.case_request_id) caseReqIdByPlan[p.id] = meta.case_request_id;
-    } catch { /* notes isn't JSON */ }
+    // notes is usually HTML, occasionally a JSON blob with embedded metadata.
+    // Parse it defensively — a JSON.parse throw must NOT skip the direct
+    // plan_preset_id assignment below (that was the bug that made every
+    // shared link fall through to fuzzy inference and pick the wrong preset).
+    let meta: any = null;
+    if (p.notes) {
+      try { meta = JSON.parse(p.notes); } catch { /* notes is HTML, not JSON */ }
+    }
+    if (p.plan_preset_id) planPresetIdByPlan[p.id] = p.plan_preset_id;
+    else if (meta?.plan_preset_id) planPresetIdByPlan[p.id] = meta.plan_preset_id;
+    else if (p.case_request_id) caseReqIdByPlan[p.id] = p.case_request_id;
+    else if (meta?.case_request_id) caseReqIdByPlan[p.id] = meta.case_request_id;
   }
-  console.log("[loadPresetFieldsByPlan] input plans:", plans.map((p) => ({ id: p.id, plan_preset_id: p.plan_preset_id, case_request_id: p.case_request_id })));
-  console.log("[loadPresetFieldsByPlan] planPresetIdByPlan after direct:", planPresetIdByPlan);
   const reqIds = [...new Set(Object.values(caseReqIdByPlan))];
   if (reqIds.length > 0) {
     const { data: reqs } = await supabase.from("case_requests").select("id, request_type").in("id", reqIds);
