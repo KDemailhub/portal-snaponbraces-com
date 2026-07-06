@@ -1222,6 +1222,42 @@ export default function PlanEditor() {
     });
   }, [isEditing, iprSections, movementSections, imageSections, videoSections, audioSections, feasibilitySections, modelSections, cephSections, toothChartSections, tableSections, formSections]);
 
+  /** Move a section item up (-1) or down (+1) within its typed list and renumber
+   *  `_builder.element_sort_order` so the new order survives save/reload
+   *  (see `sectionSortValue` which prefers builder metadata over array index). */
+  const moveSection = useCallback((type: string, index: number, dir: -1 | 1) => {
+    if (!isEditing) {
+      toast.error('Click "Edit" to make changes.');
+      return;
+    }
+    const setterMap: Record<string, (u: (p: SectionItem[]) => SectionItem[]) => void> = {
+      ipr: setIprSections, movement: setMovementSections, image: setImageSections,
+      video: setVideoSections, audio: setAudioSections, feasibility: setFeasibilitySections,
+      model_analysis: setModelSections, cephalometric: setCephSections,
+      tooth_chart: setToothChartSections, table: setTableSections, form: setFormSections,
+    };
+    const setter = setterMap[type];
+    if (!setter) return;
+    setter((prev) => {
+      const target = index + dir;
+      if (target < 0 || target >= prev.length) return prev;
+      const next = [...prev];
+      [next[index], next[target]] = [next[target], next[index]];
+      // Renumber element_sort_order for the whole list so ordering persists.
+      return next.map((s, i) => {
+        const builder = s.data_json?._builder;
+        if (!builder) return s;
+        return {
+          ...s,
+          data_json: {
+            ...(s.data_json || {}),
+            _builder: { ...builder, element_sort_order: i },
+          },
+        };
+      });
+    });
+  }, [isEditing]);
+
   const updateSectionCaption = (type: string, index: number, caption: string) => {
     const updater = (prev: SectionItem[]) => prev.map((s, i) => i === index ? { ...s, caption } : s);
     switch (type) {
