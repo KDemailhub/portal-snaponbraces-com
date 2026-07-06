@@ -21,15 +21,19 @@ or rebranding for a new clinic.
       `src/integrations/supabase/client.ts` and `.env` are regenerated
       automatically — do not edit them.
 - [ ] Rotate any secrets stored in the previous workspace's Secrets store
-      and re-add them to the new one (Lovable AI gateway key, Resend API
-      key, etc.). See `Settings → Cloud → Secrets`.
+      and re-add them to the new one (Lovable AI gateway key and any
+      third-party API keys the app uses). See `Settings → Cloud → Secrets`.
 
 ## 3. Email infrastructure
 
-- [ ] Confirm the new transactional sending domain (was
-      `notify.portal.snaponbraces.in`) is verified in Resend with SPF +
-      DKIM + DMARC records pointing at the new domain.
-- [ ] Update `RESEND_FROM_EMAIL` (or equivalent) secret if used.
+- [ ] Confirm the new app-email sending domain (previously
+      `info.inkd.snaponbraces.com`) is verified in Lovable Cloud → Emails.
+      Lovable manages SPF / DKIM / DMARC automatically via NS delegation —
+      see `docs/email-domain-handover.md` for the exact steps.
+- [ ] Update the sender constants at the top of
+      `supabase/functions/auth-email-hook/index.ts` and
+      `supabase/functions/send-transactional-email/index.ts` if the sending
+      domain changed, then redeploy those two edge functions.
 - [ ] In **Cloud → Auth → Email templates**, re-verify magic link / invite
       / password reset templates render with the new brand.
 - [ ] Trigger `process-email-queue` once manually after the swap to flush
