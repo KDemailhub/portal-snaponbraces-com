@@ -2397,6 +2397,31 @@ export default function PlanEditor() {
                         const el = section.data_json?.element || {};
                         const val = section.data_json?.value;
                         const setValue = (next: any) => setFormSections(prev => prev.map((s, i) => i === idx ? { ...s, data_json: { ...(s.data_json || {}), value: next } } : s));
+                        const setAttachment = (file: File) => {
+                          const blobUrl = URL.createObjectURL(file);
+                          setFormSections(prev => prev.map((s, i) => i === idx ? {
+                            ...s,
+                            file,
+                            file_url: blobUrl,
+                            data_json: {
+                              ...(s.data_json || {}),
+                              value: {
+                                file_url: blobUrl,
+                                url: blobUrl,
+                                storage_path: null,
+                                name: file.name,
+                                mime: file.type || 'application/octet-stream',
+                                size: file.size,
+                              },
+                            },
+                          } : s));
+                        };
+                        const clearAttachment = () => setFormSections(prev => prev.map((s, i) => i === idx ? {
+                          ...s,
+                          file: undefined,
+                          file_url: null,
+                          data_json: { ...(s.data_json || {}), value: null, storage_path: undefined },
+                        } : s));
                         return (
                           <div key={`${section.id || idx}-${el.id || idx}`} className="space-y-1">
                             <Label className="text-xs flex items-center gap-1">
@@ -2465,6 +2490,47 @@ export default function PlanEditor() {
                                           </label>
                                         );
                                       })}
+                                    </div>
+                                  );
+                                }
+                                case 'pdf_doc': {
+                                  const attachment = typeof val === 'object' && val ? val : null;
+                                  const src = attachment?.file_url || attachment?.url || attachment?.storage_path || section.file_url;
+                                  return (
+                                    <div className="space-y-2">
+                                      {src ? <PdfEmbed src={src} title={attachment?.name || el.label || 'PDF document'} height={360} /> : <PdfEmbed src={null} height={160} />}
+                                      {isEditing && (
+                                        <div className="flex flex-wrap items-center gap-2">
+                                          <label className="cursor-pointer">
+                                            <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />{src ? 'Replace PDF' : 'Upload PDF'}</Badge>
+                                            <input type="file" accept="application/pdf,.pdf" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) setAttachment(file); e.target.value = ''; }} />
+                                          </label>
+                                          {attachment?.name && <span className="text-[11px] text-muted-foreground truncate max-w-[260px]">{attachment.name}</span>}
+                                          {src && <Button type="button" variant="ghost" size="sm" className="h-7 text-[10px] text-destructive" onClick={clearAttachment}>Remove</Button>}
+                                        </div>
+                                      )}
+                                    </div>
+                                  );
+                                }
+                                case 'file':
+                                case 'html_doc': {
+                                  const attachment = typeof val === 'object' && val ? val : null;
+                                  const src = attachment?.file_url || attachment?.url || attachment?.storage_path || section.file_url;
+                                  return (
+                                    <div className="rounded-md border border-dashed border-border p-3 space-y-2">
+                                      <div className="flex items-center justify-between gap-3">
+                                        <span className="text-xs text-muted-foreground truncate">{attachment?.name || (src ? 'Attached file' : 'No file uploaded yet')}</span>
+                                        {src && <Button asChild type="button" variant="outline" size="sm" className="h-7 text-[10px]"><a href={src} target="_blank" rel="noopener noreferrer">Open</a></Button>}
+                                      </div>
+                                      {isEditing && (
+                                        <div className="flex flex-wrap items-center gap-2">
+                                          <label className="cursor-pointer">
+                                            <Badge variant="outline" className="cursor-pointer text-[10px] hover:bg-accent"><Upload className="w-3 h-3 mr-1" />{src ? 'Replace' : 'Upload'}</Badge>
+                                            <input type="file" accept={el.type === 'html_doc' ? '.html,.htm,text/html' : undefined} className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) setAttachment(file); e.target.value = ''; }} />
+                                          </label>
+                                          {src && <Button type="button" variant="ghost" size="sm" className="h-7 text-[10px] text-destructive" onClick={clearAttachment}>Remove</Button>}
+                                        </div>
+                                      )}
                                     </div>
                                   );
                                 }
