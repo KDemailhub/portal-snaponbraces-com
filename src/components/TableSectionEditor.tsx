@@ -191,10 +191,40 @@ export default function TableSectionEditor({ data, onChange, disabled }: Props) 
       </div>
       {!disabled && (
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={addRow}><Plus className="w-3 h-3 mr-1" /> Add Row</Button>
-          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={addCol}><Plus className="w-3 h-3 mr-1" /> Add Column</Button>
+          <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={(e) => { e.preventDefault(); addRow(); }}><Plus className="w-3 h-3 mr-1" /> Add Row</Button>
+          <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={(e) => { e.preventDefault(); addCol(); }}><Plus className="w-3 h-3 mr-1" /> Add Column</Button>
         </div>
       )}
+
+      <Dialog open={pasteOpen} onOpenChange={setPasteOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Paste from Excel / Sheets</DialogTitle>
+          </DialogHeader>
+          <p className="text-xs text-muted-foreground">
+            Copy your rows in Excel or Google Sheets, then press Ctrl/Cmd + V below. The first row becomes column headers; the first cell of each row becomes that row's label.
+          </p>
+          <Textarea
+            autoFocus
+            value={pasteText}
+            onChange={(e) => setPasteText(e.target.value)}
+            placeholder={'Row\\tCol A\\tCol B\\nR1\\t1\\t2'}
+            rows={8}
+            className="font-mono text-xs"
+          />
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setPasteOpen(false)}>Cancel</Button>
+            <Button
+              type="button"
+              onClick={() => {
+                if (applyPasted(pasteText)) setPasteOpen(false);
+              }}
+            >
+              Import
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
