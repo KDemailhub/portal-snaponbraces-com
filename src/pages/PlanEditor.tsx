@@ -55,6 +55,7 @@ import { undoToast } from '@/lib/undo-toast';
 import { normalizeFields, flattenForLegacy } from '@/lib/form-builder';
 import { resolvePresetFieldsForPlan, resolvePresetIdForPlan } from '@/lib/plan-preset-resolver';
 import PlanContentTabs from '@/components/plan/PlanContentTabs';
+import OwnerChips from '@/components/OwnerChips';
 
 interface SectionItem {
   id?: string;
