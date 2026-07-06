@@ -720,35 +720,63 @@ export default function PlanEditor() {
 
   const saveAsTemplate = async () => {
     if (!user) return;
-    const sectionTypes = [
-      ...feasibilitySections.map(s => ({ label: s.caption || 'Feasibility', type: 'feasibility' as const, required: false })),
-      ...iprSections.map(s => ({ label: s.caption || 'IPR Data', type: 'ipr_data' as const, required: false })),
-      ...movementSections.map(s => ({ label: s.caption || 'Tooth Movement', type: 'tooth_movement' as const, required: false })),
-      ...imageSections.map(s => ({ label: s.caption || 'Images', type: 'images' as const, required: false })),
-      ...videoSections.map(s => ({ label: s.caption || 'Video', type: 'video' as const, required: false })),
-      ...audioSections.map(s => ({ label: s.caption || 'Audio', type: 'audio' as const, required: false })),
-      ...modelSections.map(s => ({ label: s.caption || 'Model Analysis', type: 'model_analysis' as const, required: false })),
-      ...cephSections.map(s => ({ label: s.caption || 'Cephalometric', type: 'cephalometric' as const, required: false })),
-      ...tableSections.map(s => ({ label: s.caption || 'Table', type: 'table' as const, required: false })),
-    ].map(f => ({ ...f, id: crypto.randomUUID() }));
+    // Prompt for the exact preset name the user wants (no auto "Template" suffix).
+    const proposed = window.prompt('Save as preset — name:', planName || 'New Plan Preset');
+    if (proposed == null) return;
+    const presetName = proposed.trim();
+    if (!presetName) { toast.error('Preset name is required'); return; }
 
-    if (sectionTypes.length === 0) {
+    // Group live plan sections back into BuilderSection[] so the resulting
+    // preset opens cleanly in Presets → Plan Presets and keeps section titles.
+    type El = { id: string; kind: 'element'; type: string; label: string; required: false };
+    type Sec = { id: string; kind: 'section'; title: string; elements: El[] };
+    const sections: Sec[] = [];
+    const pushInto = (title: string, el: El) => {
+      const existing = sections.find(s => s.title === title);
+      if (existing) existing.elements.push(el);
+      else sections.push({ id: crypto.randomUUID(), kind: 'section', title, elements: [el] });
+    };
+    const asEl = (label: string, type: string): El => ({
+      id: crypto.randomUUID(), kind: 'element', type, label, required: false,
+    });
+    const sectionTitleOf = (s: SectionItem, fallback: string) =>
+      (s.data_json?._builder?.section_title as string | undefined)?.trim()
+      || (s.data_json?.element?.section_title as string | undefined)?.trim()
+      || fallback;
+
+    feasibilitySections.forEach(s => pushInto(sectionTitleOf(s, 'Feasibility'), asEl(s.caption || 'Feasibility', 'feasibility')));
+    iprSections.forEach(s => pushInto(sectionTitleOf(s, 'IPR'), asEl(s.caption || 'IPR Data', 'ipr_data')));
+    movementSections.forEach(s => pushInto(sectionTitleOf(s, 'Tooth Movement'), asEl(s.caption || 'Movement', 'tooth_movement')));
+    imageSections.forEach(s => pushInto(sectionTitleOf(s, 'Images'), asEl(s.caption || 'Image', 'image')));
+    videoSections.forEach(s => pushInto(sectionTitleOf(s, 'Videos'), asEl(s.caption || 'Video', 'video')));
+    audioSections.forEach(s => pushInto(sectionTitleOf(s, 'Audio'), asEl(s.caption || 'Audio', 'audio')));
+    modelSections.forEach(s => pushInto(sectionTitleOf(s, 'Model Analysis'), asEl(s.caption || 'Model Analysis', 'model_analysis')));
+    cephSections.forEach(s => pushInto(sectionTitleOf(s, 'Cephalometric'), asEl(s.caption || 'Cephalometric', 'cephalometric')));
+    tableSections.forEach(s => pushInto(sectionTitleOf(s, 'Tables'), asEl(s.caption || 'Table', 'table')));
+    toothChartSections.forEach(s => pushInto(sectionTitleOf(s, 'Tooth Chart'), asEl(s.caption || 'Tooth Chart', 'tooth_chart')));
+    formSections.forEach(s => {
+      const el = s.data_json?.element || {};
+      const title = sectionTitleOf(s, 'Form');
+      pushInto(title, asEl(el.label || s.caption || 'Field', el.type || 'single_line'));
+    });
+
+    if (sections.length === 0) {
       toast.error('No sections to save as template');
       return;
     }
 
     const { error } = await insertPlanPreset({
-      name: `${planName} Template`,
+      name: presetName,
       fee_usd: 0,
       type: 'case',
       category: 'plan_preset',
       user_id: user.id,
       description: `Template from plan: ${planName}`,
-      fields: sectionTypes as any,
+      fields: sections as any,
     });
 
     if (!error) {
-      toast.success('Plan saved as template! Find it in Presets → Plan Presets.');
+      toast.success(`Saved "${presetName}" to Presets → Plan Presets.`);
     } else {
       toast.error('Failed to save template');
     }
