@@ -952,7 +952,7 @@ export default function Billing() {
                   </div>
                 )}
                 <div className="md:col-span-2">
-                  <Label className="text-xs">Place of Supply *</Label>
+                  <Label className="text-xs">Place of Supply</Label>
                   <Input value={placeOfSupply} onChange={e => setPlaceOfSupply(e.target.value)} placeholder="e.g. Maharashtra, Dubai" disabled={!isEditable} />
                 </div>
                 <div><Label className="text-xs">GST Number</Label><Input value={gstNumber} onChange={e => setGstNumber(e.target.value)} placeholder="GSTIN" disabled={!isEditable} /></div>
