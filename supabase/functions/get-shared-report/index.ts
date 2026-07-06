@@ -270,6 +270,8 @@ async function loadPresetFieldsByPlan(
       else if (meta?.case_request_id) caseReqIdByPlan[p.id] = meta.case_request_id;
     } catch { /* notes isn't JSON */ }
   }
+  console.log("[loadPresetFieldsByPlan] input plans:", plans.map((p) => ({ id: p.id, plan_preset_id: p.plan_preset_id, case_request_id: p.case_request_id })));
+  console.log("[loadPresetFieldsByPlan] planPresetIdByPlan after direct:", planPresetIdByPlan);
   const reqIds = [...new Set(Object.values(caseReqIdByPlan))];
   if (reqIds.length > 0) {
     const { data: reqs } = await supabase.from("case_requests").select("id, request_type").in("id", reqIds);
