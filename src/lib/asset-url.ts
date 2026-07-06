@@ -54,6 +54,12 @@ export function extractCaseFilesPath(url: string | null | undefined): string | n
 export async function getAssetUrl(input: string | null | undefined, ttl = 300): Promise<string | null> {
   if (!input) return null;
 
+  // Local previews for newly selected files use blob:/data: URLs. These are
+  // valid only in the current browser session and must not be treated as
+  // private storage paths, otherwise createSignedUrl receives `blob:...` and
+  // the editor shows an empty PDF/image/video preview before Save.
+  if (input.startsWith('blob:') || input.startsWith('data:')) return input;
+
   const path = extractCaseFilesPath(input);
   if (!path) {
     // Not a case-files URL — return as-is (could be an external image, blob:, etc.)
