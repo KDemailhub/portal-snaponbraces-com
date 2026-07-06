@@ -44,7 +44,7 @@ async function logShareView(
 const MEDIA_SECTION_TYPES = new Set([
   "image", "video", "audio",
   "model_analysis", "cephalometric",
-  "pdf_doc", "html_doc",
+  "pdf_doc", "html_doc", "file", "form",
 ]);
 const SHARE_URL_TTL = 60 * 60 * 6; // 6 h — long enough for a single share-link viewing session
 const PUBLIC_PATH_RE = /\/object\/(?:public|sign)\/case-files\/([^?]+)/i;
@@ -69,20 +69,24 @@ async function resolveMediaUrlFromSection(
   assetByMediaKey?: Map<string, string>,
 ): Promise<string | null> {
   // Prefer storage_path → fresh signed URL
-  const storagePath = section.data_json?.storage_path;
+  const storagePath = section.data_json?.storage_path || section.data_json?.value?.storage_path || section.data_json?.value?.path;
   if (storagePath && typeof storagePath === "string") {
     const signed = await signPath(supabase, storagePath);
     if (signed) return signed;
   }
   // Fallback to legacy file_url — extract path & sign
-  if (section.file_url && /^https?:\/\//i.test(section.file_url) && !section.file_url.startsWith("blob:")) {
-    const path = pathFromUrl(section.file_url);
+  const valueUrl = typeof section.data_json?.value === "string"
+    ? section.data_json.value
+    : section.data_json?.value?.file_url || section.data_json?.value?.url;
+  const rawUrl = section.file_url || valueUrl;
+  if (rawUrl && /^https?:\/\//i.test(rawUrl) && !rawUrl.startsWith("blob:")) {
+    const path = pathFromUrl(rawUrl);
     if (path) {
       const signed = await signPath(supabase, path);
       if (signed) return signed;
     }
     // Already signed (has token)? pass through
-    if (/[?&]token=/.test(section.file_url)) return section.file_url;
+    if (/[?&]token=/.test(rawUrl)) return rawUrl;
   }
   // Last-resort: look up via assets table by media_key
   const mediaKey = section.data_json?.media_key;
