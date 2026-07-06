@@ -127,6 +127,10 @@ export default function PlanEditor() {
   const [planName, setPlanName] = useState('Treatment Plan');
   const [planDate, setPlanDate] = useState(new Date().toISOString().split('T')[0]);
   const [notes, setNotes] = useState('');
+  // Owner (clinic/doctor) shown as chips in the plan header for at-a-glance
+  // context. Loaded once from patients via the plan's phase.
+  const [ownerClinic, setOwnerClinic] = useState<string | null>(null);
+  const [ownerDoctor, setOwnerDoctor] = useState<string | null>(null);
 
   // Sections
   const [iprSections, setIprSections] = useState<SectionItem[]>([]);
