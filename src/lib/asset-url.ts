@@ -39,6 +39,7 @@ function signedUrlStillLive(input: string): boolean {
 /** Pull the storage path out of a Supabase public/signed URL. */
 export function extractCaseFilesPath(url: string | null | undefined): string | null {
   if (!url) return null;
+  if (url.startsWith('blob:') || url.startsWith('data:')) return null;
   // Already a bare path
   if (!/^https?:\/\//i.test(url)) return url.replace(/^\/+/, '');
   const m = url.match(PUBLIC_PATH_RE);
