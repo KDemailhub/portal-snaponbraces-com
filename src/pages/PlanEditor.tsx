@@ -1534,6 +1534,7 @@ export default function PlanEditor() {
             <SnaponLogo size={24} showText={false} />
             <span className="font-semibold text-sm">{isNew ? 'New Plan' : planName}</span>
             {!isNew && id && <PlanTrackingChip planId={id} />}
+            <OwnerChips clinicName={ownerClinic} doctorName={ownerDoctor} className="ml-1" />
           </div>
           <div className="flex items-center gap-2">
             {!isEditing && !isNew && (
