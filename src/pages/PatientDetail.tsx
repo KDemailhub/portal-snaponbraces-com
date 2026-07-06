@@ -2,6 +2,7 @@ import BackButton from '@/components/BackButton';
 import { useEffect, useState, lazy, Suspense } from 'react';
 import PatientQRSticker from '@/components/PatientQRSticker';
 import CasePulse from '@/components/pulse/CasePulse';
+import OwnerChips from '@/components/OwnerChips';
 import { Dialog as QRDialog, DialogContent as QRDialogContent, DialogHeader as QRDialogHeader, DialogTitle as QRDialogTitle } from '@/components/ui/dialog';
 import { QrCode } from 'lucide-react';
 import { useRealtimePatient } from '@/hooks/useRealtimePatient';
@@ -885,6 +886,7 @@ export default function PatientDetail() {
             <span className="font-semibold shadow-none text-xl truncate">{patientName}</span>
             {patientIdLabel && <Badge variant="secondary" className="text-xs shrink-0">{patientIdLabel}</Badge>}
             {patientAge && <span className="text-xs text-muted-foreground shrink-0">{patientAge}y {patientSex}</span>}
+            <OwnerChips clinicName={clinicName} doctorName={doctorName} className="ml-1 shrink-0" />
           </div>
           {/* Desktop: 2 primary + Share dropdown. Mobile: swipeable chip rail. */}
           <div className="hidden md:flex items-center gap-2 shrink-0">

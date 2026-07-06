@@ -56,8 +56,15 @@ export default function RichTextEditor({ value, onChange, placeholder, minHeight
 
   // Keep editor in sync if parent value changes externally (e.g. preset load).
   useEffect(() => {
-    if (editor && value !== editor.getHTML() && !editor.isFocused) {
-      editor.commands.setContent(value || '', { emitUpdate: false });
+    if (!editor || editor.isFocused) return;
+    // Wrap getHTML() in try/catch — tiptap's DOMSerializer throws
+    // "Cannot read properties of null (reading 'cached')" when the current
+    // document contains node types missing from the schema (e.g. legacy
+    // content). Fall back to always setting content in that case.
+    let current = '';
+    try { current = editor.getHTML(); } catch { current = ''; }
+    if (value !== current) {
+      try { editor.commands.setContent(value || '', { emitUpdate: false }); } catch { /* ignore */ }
     }
   }, [value, editor]);
 

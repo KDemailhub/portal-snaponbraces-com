@@ -55,6 +55,7 @@ import { undoToast } from '@/lib/undo-toast';
 import { normalizeFields, flattenForLegacy } from '@/lib/form-builder';
 import { resolvePresetFieldsForPlan, resolvePresetIdForPlan } from '@/lib/plan-preset-resolver';
 import PlanContentTabs from '@/components/plan/PlanContentTabs';
+import OwnerChips from '@/components/OwnerChips';
 
 interface SectionItem {
   id?: string;
@@ -126,6 +127,10 @@ export default function PlanEditor() {
   const [planName, setPlanName] = useState('Treatment Plan');
   const [planDate, setPlanDate] = useState(new Date().toISOString().split('T')[0]);
   const [notes, setNotes] = useState('');
+  // Owner (clinic/doctor) shown as chips in the plan header for at-a-glance
+  // context. Loaded once from patients via the plan's phase.
+  const [ownerClinic, setOwnerClinic] = useState<string | null>(null);
+  const [ownerDoctor, setOwnerDoctor] = useState<string | null>(null);
 
   // Sections
   const [iprSections, setIprSections] = useState<SectionItem[]>([]);
@@ -481,6 +486,15 @@ export default function PlanEditor() {
     setNotes(plan.notes || '');
     setPhaseId(plan.phase_id);
     setPlanStatus(plan.status || 'draft');
+    // Load owner (clinic / doctor) from the case for the header chips.
+    if (plan.phase_id) {
+      supabase.from('phases').select('patient_id').eq('id', plan.phase_id).single()
+        .then(({ data }) => {
+          if (!data?.patient_id) return;
+          supabase.from('patients').select('clinic_name, doctor_name').eq('id', data.patient_id).single()
+            .then(({ data: pt }) => { setOwnerClinic(pt?.clinic_name || null); setOwnerDoctor(pt?.doctor_name || null); });
+        });
+    }
     // Resolve renamed preset section titles so view-mode tabs reflect the
     // latest preset rename even for legacy plans without _builder metadata.
     const sourcePresetId = (plan as any).plan_preset_id || null;
@@ -1520,6 +1534,7 @@ export default function PlanEditor() {
             <SnaponLogo size={24} showText={false} />
             <span className="font-semibold text-sm">{isNew ? 'New Plan' : planName}</span>
             {!isNew && id && <PlanTrackingChip planId={id} />}
+            <OwnerChips clinicName={ownerClinic} doctorName={ownerDoctor} className="ml-1" />
           </div>
           <div className="flex items-center gap-2">
             {!isEditing && !isNew && (
