@@ -99,7 +99,7 @@ import { resolveMediaUrl } from '@/lib/media-utils';
 import { extractCaseFilesPath } from '@/lib/asset-url';
 import CreateInvoiceFromPlanButton from '@/components/billing/CreateInvoiceFromPlanButton';
 import PlanContentTabs from '@/components/plan/PlanContentTabs';
-import { resolvePresetFieldsForPlans } from '@/lib/plan-preset-resolver';
+import { resolvePresetFieldsForPlans, clearPlanPresetCache } from '@/lib/plan-preset-resolver';
 import ThumbnailPickerSheet from '@/components/ThumbnailPickerSheet';
 import { EntityAvatar } from '@/components/ui/entity-avatar';
 import { ImagePlus } from 'lucide-react';
@@ -378,6 +378,20 @@ export default function PatientDetail() {
         (payload) => {
           const sec = payload.new as PlanSection;
           setSections(prev => prev.some(s => s.id === sec.id) ? prev : [...prev, sec]);
+        })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'presets' },
+        () => {
+          // A preset's section titles may have changed — re-resolve overlay for
+          // every open plan so renamed tab labels appear without a page reload.
+          clearPlanPresetCache();
+          setPlans((current) => {
+            void resolvePresetFieldsForPlans(current.map((p: any) => ({
+              id: p.id, notes: p.notes,
+              plan_preset_id: p.plan_preset_id || null,
+              case_request_id: p.case_request_id || null,
+            }))).then(setPlanPresetFields);
+            return current;
+          });
         })
       .subscribe();
     return () => { supabase.removeChannel(ch); };
