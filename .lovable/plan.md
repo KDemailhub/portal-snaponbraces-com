@@ -1,56 +1,96 @@
-## Problem
 
-**1. Duplicated tabs in plan view (screenshot)**
-Tabs currently show: `Feasibility · Feasibility · IPR Data · IPR · Tooth Movement · Movement · Simulation · Video`.
-That's the same section repeated with slight name variants. The intent (and old behavior) is: **one tab per preset section**, and each element inside that section renders as its own block *under* that tab.
+# Fix Plan — Tiered
 
-Root cause in `PlanContentTabs.tsx`:
-- Grouping key is `section:<resolvedTitle>` OR `type:<section_type>`. When the resolver returns a title for one element but not another (or returns different labels for elements in the same preset section), the same visual section splits across two tabs.
-- `ipr_combined` elements map to *both* `ipr` and `movement` types, and `resolveSectionTitle` uses ordinal-by-type fallback, so titles drift.
-- Element labels (e.g. "IPR Data", "Tooth Movement") are leaking into tab labels instead of remaining inline captions.
+I'll deliver this in three waves. Each wave is committed independently so you can test between them.
 
-**2. Some project assets still not visible inside the project page** even though the same files render in shared links. Needs targeted investigation of `useAssetUrl` / `SignedImage` / RLS on `case-files` for the specific rows that don't render.
+---
 
-## Plan
+## WAVE 1 — Broken flows (P1)
 
-### A. One tab per preset section (primary fix)
+### 1.1 Plan preset section-name sync
+- Root cause is stale caches + `plan_sections.data_json._builder.section_title` snapshots overriding live preset titles.
+- Fix `PlanContentTabs.buildPresetOverlay` and `resolveSection` so the **current preset section title always wins** over snapshot, and clear `plan-preset-resolver` cache on preset save.
+- Add a realtime invalidation: when `presets` row updates, refetch overlays for open plans.
 
-Rewrite the grouping logic in `src/components/plan/PlanContentTabs.tsx`:
+### 1.2 PDF attach broken in plan preset builder
+- Investigate `PresetForms.tsx` / element type `pdf_doc` upload path. Currently uploads land but return no `storage_path` on the element because of the recent bare-path change in `services/assets.ts`.
+- Fix: normalize upload response to `{ asset_id, storage_path, url }` and store `asset_id` on the element config.
 
-1. **Group key = stable preset section id** (`data_json._builder.section_id`). Every element carrying the same `section_id` collapses into one tab, regardless of `section_type` or element type.
-2. **Tab label = current preset section title** (from `overlay.bySectionId`), so Catalogue renames flow through instantly. Fall back to stored `_builder.section_title`, then to `TYPE_LABELS[section_type]`.
-3. **Dedupe by label** as a safety net for legacy rows without `section_id`: two groups with identical resolved labels merge into one.
-4. **Remove the ordinal-by-type fallback** — it's what caused `ipr_combined` to produce two tabs. When a legacy row can't be tied to a preset section, fall back to `section_type` bucket (one tab per type), not per element.
-5. **Element labels stay inline** — `sectionContentLabel` continues to render the element label above each block (`Option A`, `Reboot Simulation`, etc.) so users still see the per-element context inside a single tab.
-6. Preserve the existing `remarks` pseudo-tab.
+### 1.3 Images not adding / not visible in preset builder
+- Same asset-service regression. `image` / `gallery` element uploads write `file_url = octet-stream` and skip `asset_links` for previews.
+- Fix media picker to force correct `file_type` from MIME and register `asset_links` row so preview thumbnails resolve.
 
-Result matches the pre-regression UI: tabs like `Feasibility · IPR · Movement · Simulation · Video · Remarks`, with multiple entries stacked under a tab when the preset section has multiple elements.
+### 1.4 "Save as template" from plan editor produces weird name/format
+- In `PlanEditor` the save-as-template flow reads the auto-generated `plan_name + timestamp` and writes a raw section blob.
+- Fix: prompt user for name (already prompts) → **use the entered name verbatim** as `presets.name`, set `category='plan_preset'`, and serialize sections through the same `normalizeFields` builder format used elsewhere so it opens cleanly in preset editor.
 
-### B. Apply the same grouping in shared links
+### 1.5 Table paste / Excel import broken in preset builder (application mode)
+- `TableSectionEditor` works in isolation; in application (patient plan) mode the wrapping form intercepts clipboard events.
+- Fix: stop propagation on paste inside `TableSectionEditor` and expose `handlePaste` via the toolbar even when parent form is `onKeyDown`-capturing.
 
-`supabase/functions/get-shared-report/index.ts` renders its own section list. Mirror the section-id-based grouping there so shared journey/phase/plan links show identical tabs to the app.
+### 1.6 Invoice — "Place of delivery" not mandatory
+- Remove required validation + asterisk from that field in the invoice form and its zod schema.
 
-### C. Asset visibility diagnosis (project view only)
+---
 
-Spawn an investigation to pinpoint why specific asset rows render in shared links but not in the authenticated project page:
-- Compare the `file_url` shape for a failing asset vs. a working one (bare path vs. legacy `/object/public/...` vs. signed URL with `token`).
-- Verify `extractCaseFilesPath` in `src/lib/asset-url.ts` handles every shape used in the DB.
-- Check `case-files` storage RLS: the authenticated user must be allowed via `can_access_storage_path` for the specific `patient_id` folder.
-- Check whether `SignedImage`/`SignedVideo` are receiving `null` from `useAssetUrl` (silent `createSignedUrl` failure). Add a one-line dev-only `console.warn` when the resolver returns null so the exact failing paths surface in the console for the user's next report.
+## WAVE 2 — Owner context chip + cross-module wiring (P2)
 
-Only apply fixes once the failing shape is confirmed — no speculative RLS or bucket changes.
+### 2.1 Primary owner chip = **referring clinic/doctor on the patient**
+- Source: `patients.referring_doctor_id` (fallback `patients.clinic_id`).
+- New shared component `PatientOwnerChip` wrapping `RelationalChip` with type `patient`-scoped icon → navigates to the doctor/clinic CRM page.
 
-### D. Verification
+### 2.2 Placement (add chip next to patient/project identity block on):
+- Patient detail header (right of age/gender) — primary target
+- Notifications list rows (any notif referencing patient/case/invoice)
+- Messages list + thread header
+- Billing list + invoice detail
+- Expenses list rows tied to a patient
+- Patient ledger header
+- Receipts list rows
+- Appointments list + calendar tooltip
+- Production dashboard job cards
+- Dispatch dashboard rows
+- Case requests list + detail
+- Kanban cards (Global + Production)
+- Action Center rows
 
-- Load `/patient/<id>` → Plan tabs match preset sections 1:1, multiple elements stack inside.
-- Rename a preset section in Catalogue → refresh plan view and shared link → tab label updates in both.
-- Open the shared journey link that previously showed `Feasibility · Feasibility · IPR Data · IPR · …` → confirm collapsed to one tab per section.
-- Open a project whose asset was missing → confirm image/video renders; if it still fails, the new warning tells us the exact path/URL to fix.
+### 2.3 Wiring audit
+- Sweep for entities that render patient info without a chip. Add via a single hook `usePatientOwner(patientId)` so we don't scatter joins.
+- Ensure every existing `RelationalChip` in these views has correct `type`/`id` so click → drawer/deeplink works.
+- Remove duplicate chips where both patient and owner already render.
 
-## Files touched
+---
 
-- `src/components/plan/PlanContentTabs.tsx` (grouping rewrite)
-- `supabase/functions/get-shared-report/index.ts` (mirror grouping)
-- `src/lib/asset-url.ts` / `src/hooks/useAssetUrl.ts` (dev warning + any shape fix confirmed by investigation)
+## WAVE 3 — Email audit + gap review (P3)
 
-No DB migration required for the tab fix. Any migration for assets will be proposed separately only if the investigation shows RLS is the cause.
+### 3.1 Provider audit
+- Confirm Lovable Emails is the only path. Grep for `resend`, `RESEND_API_KEY`, `@resend`, and any connector calls; remove if present. (Current infra uses `send-transactional-email` + `auth-email-hook` + `process-email-queue` — Lovable-native.)
+- Run `lint-notification-coverage.mjs` and add branded templates for any email-enabled events missing from `EMAIL_TEMPLATE_MAP`.
+
+### 3.2 Trigger wiring check
+For each notification event (invoice created/paid, case status change, appointment booked/changed, plan shared, production stage moved, receipt issued, signup approved, consent signed, etc.):
+- Verify producer calls `notify()` with correct `event_type`
+- Verify template exists and `is_email_enabled` is correct
+- Verify `send-transactional-email` receives matching `templateName`
+
+### 3.3 Runtime error sweep
+- Fix the current `Cannot read properties of undefined (reading 'phases')` runtime error surfacing on `/messages`.
+- Repro other console errors in Playwright and clean up.
+
+### 3.4 Redundancy sweep
+- Deduplicate any parallel email code paths, orphaned edge functions, and unused templates.
+
+---
+
+## Technical notes
+- No schema changes expected except possibly a `patients.referring_doctor_id` index if missing.
+- Caches to invalidate on preset save: `plan-preset-resolver` (both maps), react-query keys for `['preset', id]` and `['plan', id, 'sections']`.
+- `asset_links` insert must use the bucket-relative `storage_path` (not signed URL) so re-signing works in shared/report contexts.
+- All chip additions go through `RelationalChip` — no bespoke chip components.
+
+## Deliverables per wave
+- Wave 1: functional preset editor + fixed invoice validation. Ready to test uploads, table paste, template save, section rename sync.
+- Wave 2: owner chip visible & navigable across all listed surfaces.
+- Wave 3: audit report of email wiring + any removals + runtime error fixes.
+
+Approve to start Wave 1.
