@@ -1,96 +1,71 @@
+## Diagnosis
 
-# Fix Plan — Tiered
+### 1) Tab labels get "messed up" (Rhea Nair project, shared links)
+`PlanContentTabs.resolveSection` has 5 fallback layers. When a plan's source preset is resolved, tabs correctly show preset section titles (Analysis / Feasibility / Images / Simulation / Table — as in Ruqaiya's project). When resolution fails, it falls back to `builderSectionTitle()` which reads `data_json._builder.section_title` / `data_json.section_title` / `element.section_title` — and older plan rows saved these values from the *element caption* ("Option A — Mandibular advancement…"), not the parent section title. That is what surfaces as garbage tabs.
 
-I'll deliver this in three waves. Each wave is committed independently so you can test between them.
+The shared-report edge function also tries to auto-detect a preset via scoring — for plans whose original preset was deleted / renamed / cloned, no preset scores > 0, `presetFields` is empty, and the same bad fallback path kicks in.
 
----
+### 2) Tab order changes
+Groups are keyed by first-encounter section, but the map iteration order depends on which `plan_sections.sort_order` value each element had at save time — not the preset's current section order. So renaming/reordering sections in a preset never re-orders tabs in existing plans.
 
-## WAVE 1 — Broken flows (P1)
+### 3) PDF shows in shared link but not in app / edit mode
+`PdfEmbed` fetches the URL, verifies `%PDF` header, then renders via a blob URL. In shared mode `src` is already a signed public URL fetched with no auth. In app mode `src` is a storage path that goes through `useAssetUrl`; when the path came from a form-field save (`pdf_doc`), the value is stored under `data_json.value` (object with `file_url`) but the `<PdfEmbed src=…>` call sites in `PlanEditor.renderFormField` pass `section.file_url` OR `attachment.file_url` — inconsistently. On saved rows `section.file_url` is null and `attachment.file_url` is the storage path (or, on some rows, a stale `blob:` URL saved before the earlier fix). Result: `useAssetUrl` returns null → "No PDF uploaded yet" / empty player.
 
-### 1.1 Plan preset section-name sync
-- Root cause is stale caches + `plan_sections.data_json._builder.section_title` snapshots overriding live preset titles.
-- Fix `PlanContentTabs.buildPresetOverlay` and `resolveSection` so the **current preset section title always wins** over snapshot, and clear `plan-preset-resolver` cache on preset save.
-- Add a realtime invalidation: when `presets` row updates, refetch overlays for open plans.
-
-### 1.2 PDF attach broken in plan preset builder
-- Investigate `PresetForms.tsx` / element type `pdf_doc` upload path. Currently uploads land but return no `storage_path` on the element because of the recent bare-path change in `services/assets.ts`.
-- Fix: normalize upload response to `{ asset_id, storage_path, url }` and store `asset_id` on the element config.
-
-### 1.3 Images not adding / not visible in preset builder
-- Same asset-service regression. `image` / `gallery` element uploads write `file_url = octet-stream` and skip `asset_links` for previews.
-- Fix media picker to force correct `file_type` from MIME and register `asset_links` row so preview thumbnails resolve.
-
-### 1.4 "Save as template" from plan editor produces weird name/format
-- In `PlanEditor` the save-as-template flow reads the auto-generated `plan_name + timestamp` and writes a raw section blob.
-- Fix: prompt user for name (already prompts) → **use the entered name verbatim** as `presets.name`, set `category='plan_preset'`, and serialize sections through the same `normalizeFields` builder format used elsewhere so it opens cleanly in preset editor.
-
-### 1.5 Table paste / Excel import broken in preset builder (application mode)
-- `TableSectionEditor` works in isolation; in application (patient plan) mode the wrapping form intercepts clipboard events.
-- Fix: stop propagation on paste inside `TableSectionEditor` and expose `handlePaste` via the toolbar even when parent form is `onKeyDown`-capturing.
-
-### 1.6 Invoice — "Place of delivery" not mandatory
-- Remove required validation + asterisk from that field in the invoice form and its zod schema.
+### 4) Runtime error `Cannot read properties of null (reading 'cached')`
+Reported in current session; almost certainly the new realtime `presets` subscription in `PatientDetail` calling `resolvePresetFieldsForPlans` and setting state on unmounted component, or reading `cached` off a null lookup — needs a null guard.
 
 ---
 
-## WAVE 2 — Owner context chip + cross-module wiring (P2)
+## Plan (only what the user asked)
 
-### 2.1 Primary owner chip = **referring clinic/doctor on the patient**
-- Source: `patients.referring_doctor_id` (fallback `patients.clinic_id`).
-- New shared component `PatientOwnerChip` wrapping `RelationalChip` with type `patient`-scoped icon → navigates to the doctor/clinic CRM page.
+### Fix A — Tab labels always follow the preset (no more element-label leakage)
+`src/components/plan/PlanContentTabs.tsx`
+- Rewrite `resolveSection` priority to:
+  1. `overlay.bySectionId[sectionId]` → preset section title.
+  2. `overlay.byElementId[elId]` → preset section title.
+  3. Element-type → first matching preset section title (`overlay.byType`).
+  4. Only if the preset was resolved AND none matched: fall back to `builderSectionTitle`.
+  5. If no preset overlay at all: use `tabFallback(section.section_type)` (Analysis / Images / etc.) — never emit an element-label as a tab.
+- Drop the label-based dedupe (it hides misgroupings). Group strictly by preset-section id (or type when no overlay).
 
-### 2.2 Placement (add chip next to patient/project identity block on):
-- Patient detail header (right of age/gender) — primary target
-- Notifications list rows (any notif referencing patient/case/invoice)
-- Messages list + thread header
-- Billing list + invoice detail
-- Expenses list rows tied to a patient
-- Patient ledger header
-- Receipts list rows
-- Appointments list + calendar tooltip
-- Production dashboard job cards
-- Dispatch dashboard rows
-- Case requests list + detail
-- Kanban cards (Global + Production)
-- Action Center rows
+### Fix B — Preserve preset section order in tabs
+Same file:
+- Build a `presetOrder` array from `normalizeFields(presetFields)` (section titles in preset order).
+- After grouping, sort `groups` by `presetOrder.indexOf(label)`; items not in the preset go last in their original order. Remarks tab stays at the end.
 
-### 2.3 Wiring audit
-- Sweep for entities that render patient info without a chip. Add via a single hook `usePatientOwner(patientId)` so we don't scatter joins.
-- Ensure every existing `RelationalChip` in these views has correct `type`/`id` so click → drawer/deeplink works.
-- Remove duplicate chips where both patient and owner already render.
+### Fix C — Stop saving element captions as `section_title`
+`src/pages/PlanEditor.tsx`
+- Audit `builderMetaFor`, `withBuilderMeta`, and the save path (~lines 295–390 and 535–555) so `_builder.section_title` / `data_json.section_title` receive the *preset section* title from `sec.section_title` — never the element label. Where the current code copies `f.section_title` from a per-element form definition, resolve it to the parent preset section title instead (looked up via `presetFields`).
+- Add a small one-shot self-heal on plan load: if `data_json._builder.section_title` doesn't exist in the resolved preset's section titles, blank it so the overlay drives the tab.
 
----
+### Fix D — Broaden preset auto-match on shared reports (so overlay actually loads)
+`supabase/functions/get-shared-report/index.ts`
+- Lower the required score to 1 (currently anything > 0 wins but only if `wanted` matches; add a `title:` bonus and match on normalized/collapsed titles).
+- If still unresolved, do not send a partial `presetFieldsByPlan` entry — leave it undefined so the client uses Fix A's "no preset overlay" branch (type-based tabs), not the caption fallback.
 
-## WAVE 3 — Email audit + gap review (P3)
+### Fix E — PDF renders in app + edit mode
+`src/pages/PlanEditor.tsx` (`renderFormField` for `pdf_doc`, ~line 2496) and `src/components/plan/PlanContentTabs.tsx` (`renderFormField`)
+- Normalize the attachment shape once: `const attachmentPath = value?.storage_path || value?.file_url || section.file_url`.
+- Strip any legacy `blob:` / `data:` values (already excluded in `asset-url.ts`, but the editor still passes them; treat as empty).
+- Pass the normalized path to `PdfEmbed`; if the fetch-blob path fails (e.g. auth-header requirement on signed URL), fall back to a direct `<iframe src={resolvedSrc}>` before the "unavailable" state — matches how the shared page works.
+`src/components/PdfEmbed.tsx`
+- On `fetch()` failure or non-PDF header, try `<iframe src={resolvedSrc}>` once before showing the error card.
 
-### 3.1 Provider audit
-- Confirm Lovable Emails is the only path. Grep for `resend`, `RESEND_API_KEY`, `@resend`, and any connector calls; remove if present. (Current infra uses `send-transactional-email` + `auth-email-hook` + `process-email-queue` — Lovable-native.)
-- Run `lint-notification-coverage.mjs` and add branded templates for any email-enabled events missing from `EMAIL_TEMPLATE_MAP`.
+### Fix F — Runtime error `reading 'cached'`
+`src/hooks/useRealtimePatient.ts` or the new `presets` subscription in `PatientDetail.tsx`
+- Guard the `.cached` access with `?.` and null-check the subscription callback; ensure `setPlanPresetFields` isn't called after unmount (bail on stale ref).
 
-### 3.2 Trigger wiring check
-For each notification event (invoice created/paid, case status change, appointment booked/changed, plan shared, production stage moved, receipt issued, signup approved, consent signed, etc.):
-- Verify producer calls `notify()` with correct `event_type`
-- Verify template exists and `is_email_enabled` is correct
-- Verify `send-transactional-email` receives matching `templateName`
-
-### 3.3 Runtime error sweep
-- Fix the current `Cannot read properties of undefined (reading 'phases')` runtime error surfacing on `/messages`.
-- Repro other console errors in Playwright and clean up.
-
-### 3.4 Redundancy sweep
-- Deduplicate any parallel email code paths, orphaned edge functions, and unused templates.
-
----
+### Verification
+- Typecheck.
+- Playwright: load `/plan/b3d25438-fa37-4190-a6b0-a83051af294c` (app mode) — screenshot tabs order and PDF preview.
+- Load a shared journey URL for the same phase — screenshot tabs order.
+- Compare Rhea Nair vs Ruqaiya Dewji plans and confirm both show identical Analysis / Feasibility / Images / Simulation / Table order.
 
 ## Technical notes
-- No schema changes expected except possibly a `patients.referring_doctor_id` index if missing.
-- Caches to invalidate on preset save: `plan-preset-resolver` (both maps), react-query keys for `['preset', id]` and `['plan', id, 'sections']`.
-- `asset_links` insert must use the bucket-relative `storage_path` (not signed URL) so re-signing works in shared/report contexts.
-- All chip additions go through `RelationalChip` — no bespoke chip components.
+- Tab-label overlay is a pure client concern; no DB migration.
+- Fix C's self-heal only rewrites `data_json._builder` in memory. If we want persistence, we can also patch rows on next save (safe, idempotent).
+- Fix E does not change stored data; only rendering.
 
-## Deliverables per wave
-- Wave 1: functional preset editor + fixed invoice validation. Ready to test uploads, table paste, template save, section rename sync.
-- Wave 2: owner chip visible & navigable across all listed surfaces.
-- Wave 3: audit report of email wiring + any removals + runtime error fixes.
-
-Approve to start Wave 1.
+## Out of scope (until you confirm)
+- Backfilling old `_builder.section_title` values in the DB.
+- Any changes to editor drag-and-drop reordering (tabs will now always follow the preset — reordering must happen in the Preset).

@@ -109,11 +109,14 @@ function buildPresetOverlay(presetFields: unknown) {
   const byType: Record<string, string[]> = {};
   const bySectionId: Record<string, string> = {};
   const byElementId: Record<string, string> = {};
-  if (presetFields == null) return { byType, bySectionId, byElementId };
+  const orderedTitles: string[] = [];
+  const hasPreset = presetFields != null;
+  if (!hasPreset) return { byType, bySectionId, byElementId, orderedTitles, hasPreset };
   try {
     const sections = normalizeFields(presetFields);
     for (const s of sections) {
       if (s.id) bySectionId[s.id] = s.title;
+      if (s.title && !orderedTitles.includes(s.title)) orderedTitles.push(s.title);
       for (const el of s.elements) {
         const types = ELEMENT_TO_SECTION_TYPE[el.type as BuilderElementType] || [];
         for (const t of types) {
@@ -123,7 +126,7 @@ function buildPresetOverlay(presetFields: unknown) {
       }
     }
   } catch { /* ignore malformed presets */ }
-  return { byType, bySectionId, byElementId };
+  return { byType, bySectionId, byElementId, orderedTitles, hasPreset };
 }
 
 function sectionContentLabel(section: PlanContentSection): string {
@@ -163,28 +166,30 @@ export default function PlanContentTabs({
       section.data_json?._builder?.section_id || section.data_json?.element?.section_id;
     const elId: string | undefined =
       section.data_json?._builder?.element_id || section.data_json?.element?.id;
-    // 1. Stable preset section id — one tab per preset section, regardless of
-    //    element type. Label follows the current preset section title so
-    //    Catalogue renames flow through instantly.
-    if (sectionId) {
-      const label = overlay.bySectionId[sectionId] || builderSectionTitle(section) || tabFallback(section.section_type);
-      return { id: `sid:${sectionId}`, label };
+    // Priority (labels ALWAYS follow the preset section title — never element captions):
+    // 1. Stable preset section id.
+    if (sectionId && overlay.bySectionId[sectionId]) {
+      const label = overlay.bySectionId[sectionId];
+      return { id: `lbl:${norm(label)}`, label };
     }
-    // 2. Element id -> preset section (legacy rows without section_id).
+    // 2. Element id → preset section (legacy rows without section_id).
     if (elId && overlay.byElementId[elId]) {
       const label = overlay.byElementId[elId];
       return { id: `lbl:${norm(label)}`, label };
     }
-    // 3. Legacy rows without builder IDs can still inherit the current preset
-    //    section title by element type. Use the first matching preset section as
-    //    the bucket so multiple entries (Option A/B, multiple videos, etc.) stay
-    //    under one section tab instead of becoming repeated type tabs.
+    // 3. Element-type → first matching preset section.
     const byTypeLabel = overlay.byType[section.section_type]?.[0];
     if (byTypeLabel) return { id: `lbl:${norm(byTypeLabel)}`, label: byTypeLabel };
-    // 4. Stored builder section title in data_json / caption.
-    const stored = builderSectionTitle(section);
-    if (stored) return { id: `lbl:${norm(stored)}`, label: stored };
-    // 5. Final fallback: one tab per section_type.
+    // 4. Preset resolved but this row doesn't map — stored builder section title,
+    //    but only if it matches a real preset section (avoids element-label leakage).
+    if (overlay.hasPreset) {
+      const stored = builderSectionTitle(section);
+      if (stored && overlay.orderedTitles.some((t) => norm(t) === norm(stored))) {
+        return { id: `lbl:${norm(stored)}`, label: stored };
+      }
+      return { id: `type:${section.section_type}`, label: tabFallback(section.section_type) };
+    }
+    // 5. No preset overlay at all → type-based tab.
     return { id: `type:${section.section_type}`, label: tabFallback(section.section_type) };
   };
 
@@ -206,6 +211,16 @@ export default function PlanContentTabs({
     }
 
     const list = Array.from(map.values()).filter((group) => group.sections.length > 0);
+    // Sort by preset section order when we have an overlay. Groups whose labels
+    // don't appear in the preset go after preset-ordered groups, preserving
+    // their first-encounter order.
+    if (overlay.hasPreset && overlay.orderedTitles.length > 0) {
+      const orderIdx = (label: string) => {
+        const i = overlay.orderedTitles.findIndex((t) => norm(t) === norm(label));
+        return i === -1 ? overlay.orderedTitles.length + 1 : i;
+      };
+      list.sort((a, b) => orderIdx(a.label) - orderIdx(b.label));
+    }
     if (includeRemarks && remarks.length > 0) list.push({ key: 'remarks', label: 'Remarks', sections: [] });
     return list;
   }, [sections, remarks.length, includeRemarks, overlay]);
