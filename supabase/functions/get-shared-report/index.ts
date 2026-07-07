@@ -292,64 +292,11 @@ async function loadPresetFieldsByPlan(
     }
   }
   Object.keys(planPresetIdByPlan).forEach((id) => unresolvedPlanIds.delete(id));
-  if (unresolvedPlanIds.size > 0) {
-    const { data: sectionRows } = await supabase
-      .from("plan_sections")
-      .select("plan_id, section_type, data_json, caption")
-      .in("plan_id", [...unresolvedPlanIds]);
-    const wantedByPlan = new Map<string, Set<string>>();
-    for (const row of sectionRows || []) {
-      const data = row.data_json || {};
-      const sectionId = data?._builder?.section_id || data?.element?.section_id;
-      const elementId = data?._builder?.element_id || data?.element?.id;
-      const sectionTitle = data?._builder?.section_title || data?.section_title || data?.element?.section_title || splitBuilderCaption(row.caption).sectionTitle;
-      const elementLabel = data?._builder?.element_label || data?.element?.label || splitBuilderCaption(row.caption).elementLabel;
-      if (!sectionId && !elementId && !sectionTitle && !elementLabel && !row.section_type) continue;
-      const set = wantedByPlan.get(row.plan_id) || new Set<string>();
-      if (sectionId) set.add(`section:${sectionId}`);
-      if (elementId) set.add(`element:${elementId}`);
-      if (row.section_type) set.add(`type:${row.section_type}`);
-      if (sectionTitle) set.add(`title:${norm(sectionTitle)}`);
-      if (elementLabel) set.add(`label:${norm(elementLabel)}`);
-      wantedByPlan.set(row.plan_id, set);
-    }
-    if (wantedByPlan.size > 0) {
-      const { data: allPlanPresets } = await supabase
-        .from("presets")
-        .select("id, fields")
-        .eq("category", "plan_preset")
-        .eq("is_deleted", false);
-      const idsForPreset = (fields: any): Set<string> => {
-        const ids = new Set<string>();
-        if (!Array.isArray(fields)) return ids;
-        const sections = fields.some((n: any) => n?.kind === "section")
-          ? fields.filter((n: any) => n?.kind === "section")
-          : fields.map((el: any) => ({ id: el?.section_id || `sec_${el?.id}`, elements: [el] }));
-        for (const section of sections) {
-          if (section?.id) ids.add(`section:${String(section.id)}`);
-          if (section?.title) ids.add(`title:${norm(section.title)}`);
-          for (const el of section?.elements || []) {
-            if (el?.id) ids.add(`element:${String(el.id)}`);
-            if (el?.label) ids.add(`label:${norm(el.label)}`);
-            for (const t of elementTypesToPlanTypes(String(el?.type || ""))) ids.add(`type:${t}`);
-          }
-        }
-        return ids;
-      };
-      const presetIds = (allPlanPresets || []).map((p: any) => ({ id: p.id, ids: idsForPreset(p.fields) }));
-      for (const [planId, wanted] of wantedByPlan.entries()) {
-        let best: { id: string; score: number } | null = null;
-        for (const preset of presetIds) {
-          let score = 0;
-          wanted.forEach((id) => {
-            if (preset.ids.has(id)) score += id.startsWith("section:") || id.startsWith("element:") ? 4 : id.startsWith("title:") || id.startsWith("label:") ? 2 : 1;
-          });
-          if (score > (best?.score || 0)) best = { id: preset.id, score };
-        }
-        if (best?.score) planPresetIdByPlan[planId] = best.id;
-      }
-    }
-  }
+  // NOTE: Deliberately no fuzzy inference here. Fuzzy matching runs with
+  // service_role and can pick a preset the in-app viewer's client RLS can't
+  // see, producing different tab labels/order between the app and shared
+  // links. Only rely on explicit plan_preset_id / case_request_id chains so
+  // both surfaces resolve identically (or both fall back to type labels).
   const presetIds = [...new Set(Object.values(planPresetIdByPlan))];
   if (presetIds.length === 0) return out;
   const { data: presetRows } = await supabase.from("presets").select("id, fields").in("id", presetIds);
