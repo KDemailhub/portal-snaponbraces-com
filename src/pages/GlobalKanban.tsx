@@ -99,7 +99,7 @@ export default function GlobalKanban() {
           .eq('is_deleted', false)
           .order('sort_order')
           .limit(2000),
-        supabase.from('case_requests').select('id, patient_name, status, request_type, created_at, display_id, clinic_name, doctor_name, lab_name, notes, attachments, is_deleted, user_id').eq('is_deleted', false),
+        supabase.from('case_requests').select('id, patient_id, patient_name, status, request_type, created_at, display_id, clinic_name, doctor_name, lab_name, notes, attachments, is_deleted, user_id').eq('is_deleted', false),
         supabase.from('plan_remarks').select('plan_id'),
         supabase.from('aligner_treatments').select('id, patient_id, arch, status, current_aligner_number, total_aligners, start_date, days_per_aligner').order('created_at', { ascending: false }),
       ]);
