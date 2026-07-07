@@ -27,6 +27,7 @@ import { logAction } from '@/lib/audit';
 import ReAuthDialog, { requiresReAuth } from '@/components/ReAuthDialog';
 import { Plus, Search, Trash2, Receipt, FileText, User } from 'lucide-react';
 import { useRelationalNav } from '@/hooks/useRelationalNav';
+import RelationalChip from '@/components/RelationalChip';
 import { ExportMenu } from '@/components/ExportMenu';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
@@ -435,14 +436,20 @@ export default function ExpensesList() {
                       {exp.vendor_name && <span>{exp.vendor_name} •</span>}
                       <span>{formatDate(exp.created_at)}</span>
                       {exp.invoice_id && (
-                        <Badge variant="outline" className="text-[9px] cursor-pointer hover:bg-accent h-4 px-1" onClick={(e) => { e.stopPropagation(); navigate(`/billing/${exp.invoice_id}?view=true`); }}>
-                          <FileText className="w-2.5 h-2.5 mr-0.5" /> Invoice
-                        </Badge>
+                        <RelationalChip
+                          type="invoice"
+                          id={exp.invoice_id}
+                          label="Invoice"
+                          className="text-[9px] h-4 px-1"
+                        />
                       )}
                       {exp.patient_id && (
-                        <Badge variant="outline" className="text-[9px] cursor-pointer hover:bg-accent h-4 px-1" onClick={(e) => { e.stopPropagation(); openPreview('patient', exp.patient_id!); }}>
-                          <User className="w-2.5 h-2.5 mr-0.5" /> {patientMap[exp.patient_id] || 'Project'}
-                        </Badge>
+                        <RelationalChip
+                          type="patient"
+                          id={exp.patient_id}
+                          label={patientMap[exp.patient_id] || 'Project'}
+                          className="text-[9px] h-4 px-1"
+                        />
                       )}
                       {exp.assigned_user_id && profileMap[exp.assigned_user_id] && (
                         <span className="text-[10px]">• Client: {profileMap[exp.assigned_user_id]}</span>

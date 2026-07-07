@@ -33,6 +33,7 @@ import CardHistoryDrawer from '@/components/kanban/CardHistoryDrawer';
 import LedgerBoardToggle from '@/components/kanban/LedgerBoardToggle';
 import KanbanHelpPopover from '@/components/kanban/KanbanHelpPopover';
 import type { EntityKind } from '@/lib/kanban-transfer';
+import RelationalChip from '@/components/RelationalChip';
 
 const PLAN_COLUMNS = [
   { id: 'draft', title: 'Draft', color: 'bg-muted-foreground' },
@@ -46,6 +47,7 @@ const PLAN_COLUMNS = [
 
 interface CaseItem {
   id: string;
+  patient_id?: string | null;
   patient_name: string;
   status: string;
   request_type: string;
@@ -97,7 +99,7 @@ export default function GlobalKanban() {
           .eq('is_deleted', false)
           .order('sort_order')
           .limit(2000),
-        supabase.from('case_requests').select('id, patient_name, status, request_type, created_at, display_id, clinic_name, doctor_name, lab_name, notes, attachments, is_deleted, user_id').eq('is_deleted', false),
+        supabase.from('case_requests').select('id, patient_id, patient_name, status, request_type, created_at, display_id, clinic_name, doctor_name, lab_name, notes, attachments, is_deleted, user_id').eq('is_deleted', false),
         supabase.from('plan_remarks').select('plan_id'),
         supabase.from('aligner_treatments').select('id, patient_id, arch, status, current_aligner_number, total_aligners, start_date, days_per_aligner').order('created_at', { ascending: false }),
       ]);
@@ -475,7 +477,11 @@ export default function GlobalKanban() {
                                     onClick={() => navigate(`/patient/${a.patient_id}?tab=aligners`)}>
                                     <CardContent className="p-3 space-y-2">
                                       <div className="flex items-center justify-between gap-1">
-                                        <h4 className="font-bold text-sm truncate">{a.patient_name}</h4>
+                                        {a.patient_id ? (
+                                          <RelationalChip type="patient" id={a.patient_id} label={a.patient_name} variant="secondary" className="font-bold text-xs max-w-full" />
+                                        ) : (
+                                          <h4 className="font-bold text-sm truncate">{a.patient_name}</h4>
+                                        )}
                                         <div className="flex items-center gap-1 shrink-0">
                                           <Badge variant="outline" className="text-[9px] uppercase">{a.arch}</Badge>
                                           <KanbanTransferPopover
@@ -538,7 +544,11 @@ export default function GlobalKanban() {
                                     onClick={() => navigate(`/plan/${plan.id}`)}>
                                     <CardContent className="p-3 space-y-2">
                                       <div className="flex items-center justify-between gap-1">
-                                        <h4 className="font-bold text-sm truncate">{plan.patient_name}</h4>
+                                        {plan.patient_id ? (
+                                          <RelationalChip type="patient" id={plan.patient_id} label={plan.patient_name} variant="secondary" className="font-bold text-xs max-w-full" />
+                                        ) : (
+                                          <h4 className="font-bold text-sm truncate">{plan.patient_name}</h4>
+                                        )}
                                       <div className="flex items-center gap-1 shrink-0">
                                         {plan.is_finalized && <Lock className="w-3 h-3 text-yellow-500" />}
                                         {sla.daysLeft <= 2 && sla.pct < 100 && <AlertTriangle className="w-3 h-3 text-yellow-500" />}
@@ -556,7 +566,7 @@ export default function GlobalKanban() {
                                     </div>
                                       <div className="flex flex-wrap gap-1">
                                         <Badge variant="outline" className="text-[9px] h-4">{plan.phase_name}</Badge>
-                                        <span className="text-[10px] text-muted-foreground truncate">{plan.plan_name}</span>
+                                        <RelationalChip type="plan" id={plan.id} label={plan.plan_name} className="text-[9px] h-4" />
                                       </div>
                                       {plan.doctor_name && (
                                         <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
@@ -623,10 +633,16 @@ export default function GlobalKanban() {
                 <Card key={c.id} className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => navigate(`/work-order/${c.id}`)}>
                   <CardContent className="p-4 space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="font-medium text-sm truncate">{c.patient_name}</span>
+                      {c.patient_id ? (
+                        <RelationalChip type="patient" id={c.patient_id} label={c.patient_name} variant="secondary" className="text-xs max-w-full" />
+                      ) : (
+                        <span className="font-medium text-sm truncate">{c.patient_name}</span>
+                      )}
                       <div className={`w-2 h-2 rounded-full ${statusColor(c.status)}`} />
                     </div>
-                    <Badge variant="outline" className="text-[10px]">{c.status.replace('_', ' ')}</Badge>
+                    <div className="flex flex-wrap gap-1">
+                      <RelationalChip type="case" id={c.id} label={c.display_id || c.status.replace('_', ' ')} className="text-[10px]" />
+                    </div>
                     <p className="text-xs text-muted-foreground">{c.request_type}</p>
                     <p className="text-[10px] text-muted-foreground">{formatDate(c.created_at)}</p>
                     {c.doctor_name && <p className="text-[10px] text-muted-foreground">{c.doctor_name}</p>}

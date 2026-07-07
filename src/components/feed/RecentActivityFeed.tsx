@@ -17,6 +17,7 @@ import {
   Activity, Receipt, FileText, CalendarDays, MessageSquare, Stethoscope,
   Factory, Truck, Wallet, ClipboardCheck, AlertTriangle, type LucideIcon,
 } from 'lucide-react';
+import RelationalChip from '@/components/RelationalChip';
 
 interface Row {
   id: string;
@@ -176,11 +177,19 @@ export default function RecentActivityFeed({ limit = 10 }: { limit?: number }) {
                     <span className="flex-1 min-w-0">
                       <span className="block text-xs font-medium truncate">{m.title}</span>
                       <span className="flex items-center gap-1.5 mt-0.5">
-                        {m.chip && (
+                        {m.chip && (row.patient_id ? (
+                          <RelationalChip
+                            type="patient"
+                            id={row.patient_id}
+                            label={m.chip}
+                            variant="secondary"
+                            className="h-4 px-1.5 text-[10px] max-w-[220px]"
+                          />
+                        ) : (
                           <Badge variant="secondary" className="h-4 px-1.5 text-[10px] font-normal max-w-[220px] truncate">
                             {m.chip}
                           </Badge>
-                        )}
+                        ))}
                         <span className="text-[10px] text-muted-foreground">
                           {formatDistanceToNow(new Date(row.occurred_at), { addSuffix: true })}
                         </span>

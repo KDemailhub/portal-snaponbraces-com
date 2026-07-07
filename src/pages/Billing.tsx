@@ -37,6 +37,7 @@ import { Invoice, Receipt, Preset } from '@/types';
 import ReAuthDialog, { requiresReAuth } from '@/components/ReAuthDialog';
 import { format } from 'date-fns';
 import { useRelationalNav } from '@/hooks/useRelationalNav';
+import RelationalChip from '@/components/RelationalChip';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
 
 const CURRENCIES = [
@@ -773,14 +774,10 @@ export default function Billing() {
               <Badge variant="outline">{status.replace('_', ' ')}</Badge>
             )}
             {patientId && (
-              <Badge variant="outline" className="cursor-pointer hover:bg-accent" onClick={() => openPreview('patient', patientId!)}>
-                👤 {patientName}
-              </Badge>
+              <RelationalChip type="patient" id={patientId} label={patientName || 'Project'} />
             )}
             {caseRequestId && (
-              <Badge variant="outline" className="cursor-pointer hover:bg-accent text-[10px]" onClick={() => openPreview('case', caseRequestId!)}>
-                📋 Case
-              </Badge>
+              <RelationalChip type="case" id={caseRequestId} label="Case" className="text-[10px]" />
             )}
             {phaseId && (
               <Badge variant="outline" className="text-[10px]">
@@ -791,9 +788,7 @@ export default function Billing() {
               const planIdParam = searchParams.get('planId');
               const planForChip = patientPlans.find(p => p.id === planIdParam);
               return planForChip ? (
-                <Badge variant="outline" className="text-[10px] cursor-pointer hover:bg-accent" onClick={() => openPreview('plan', planForChip.id)}>
-                  📄 {planForChip.plan_name}
-                </Badge>
+                <RelationalChip type="plan" id={planForChip.id} label={planForChip.plan_name} className="text-[10px]" />
               ) : null;
             })()}
             {primaryUserId && (
@@ -875,9 +870,7 @@ export default function Billing() {
                         <Label className="text-xs">Plan (for reference)</Label>
                         <div className="flex flex-wrap gap-1 mt-1">
                           {patientPlans.filter(p => p.phase_id === phaseId).map(pl => (
-                            <Badge key={pl.id} variant="outline" className="text-[10px] cursor-pointer hover:bg-accent" onClick={() => openPreview('plan', pl.id)}>
-                              {pl.plan_name}
-                            </Badge>
+                            <RelationalChip key={pl.id} type="plan" id={pl.id} label={pl.plan_name} className="text-[10px]" />
                           ))}
                         </div>
                       </div>

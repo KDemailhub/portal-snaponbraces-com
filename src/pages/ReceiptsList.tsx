@@ -20,6 +20,7 @@ import { format } from 'date-fns';
 import { Search, Receipt, FileText, User } from 'lucide-react';
 import { ExportMenu } from '@/components/ExportMenu';
 import { useRelationalNav } from '@/hooks/useRelationalNav';
+import RelationalChip from '@/components/RelationalChip';
 import { capped } from '@/lib/query-cap';
 
 interface ReceiptRow {
@@ -165,13 +166,19 @@ export default function ReceiptsList() {
                     <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1 flex-wrap">
                       <span>{formatDate(rec.payment_date)}</span>
                       {rec.reference_number && <span>• Ref: {rec.reference_number}</span>}
-                      <Badge variant="outline" className="text-[9px] cursor-pointer hover:bg-accent h-4 px-1" onClick={(e) => { e.stopPropagation(); navigate(`/billing/${rec.invoice_id}?view=true`); }}>
-                        <FileText className="w-2.5 h-2.5 mr-0.5" /> Invoice
-                      </Badge>
+                      <RelationalChip
+                        type="invoice"
+                        id={rec.invoice_id}
+                        label={rec.invoice_number ? `#${rec.invoice_number}` : 'Invoice'}
+                        className="text-[9px] h-4 px-1"
+                      />
                       {rec.patient_id && (
-                        <Badge variant="outline" className="text-[9px] cursor-pointer hover:bg-accent h-4 px-1" onClick={(e) => { e.stopPropagation(); openPreview('patient', rec.patient_id!); }}>
-                          <User className="w-2.5 h-2.5 mr-0.5" /> Project
-                        </Badge>
+                        <RelationalChip
+                          type="patient"
+                          id={rec.patient_id}
+                          label={rec.patient_name || 'Project'}
+                          className="text-[9px] h-4 px-1"
+                        />
                       )}
                     </div>
                   </div>

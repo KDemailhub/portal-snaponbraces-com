@@ -20,6 +20,7 @@ import RichTextEditor from '@/components/RichTextEditor';
 import MessageAttachmentsBar from '@/components/messages/MessageAttachmentsBar';
 import { MessageAttachment, linkAssetToMessage } from '@/lib/message-attachments';
 import { useRelationalNav } from '@/hooks/useRelationalNav';
+import RelationalChip from '@/components/RelationalChip';
 import { formatDistanceToNow } from 'date-fns';
 import { MessageSquare, Search, Plus, X } from 'lucide-react';
 import { commKey, getAllReadMap, markRead } from '@/lib/comm-read-state';
@@ -322,9 +323,11 @@ export default function Messages() {
               <Card><CardContent className="p-0">
                 <div className="p-3 border-b border-border/50 flex items-center justify-between">
                   {selected.case_id ? (
-                    <Badge variant="outline" className="cursor-pointer hover:bg-accent" onClick={() => openPreview('patient', selected.case_id!)}>
-                      👤 {selected.patient_name}
-                    </Badge>
+                    <RelationalChip
+                      type="patient"
+                      id={(selected as any).patient_id ?? selected.case_id!}
+                      label={selected.patient_name}
+                    />
                   ) : (
                     <Badge variant="secondary">📌 {selected.subject || 'Direct Message'}</Badge>
                   )}

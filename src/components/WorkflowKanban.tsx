@@ -43,6 +43,7 @@ interface Card {
   expected_ship_date?: string | null;
   due_date?: string | null;
   plan_name?: string | null;
+  plan_id?: string | null;
   phase_name?: string | null;
   finding_description?: string | null;
   severity?: string | null;
@@ -115,6 +116,7 @@ export default function WorkflowKanban({ lane, search }: Props) {
           expected_ship_date: j.expected_ship_date,
           due_date: j.due_date,
           plan_name: planMap.get(j.treatment_plan_id) || null,
+          plan_id: j.treatment_plan_id || null,
           phase_name: phaseMap.get(j.phase_id) || null,
           raw: j,
         })));
@@ -337,7 +339,12 @@ export default function WorkflowKanban({ lane, search }: Props) {
                                 </div>
                                 <div className="flex items-center gap-1 shrink-0">
                                   {c.display_id && (
-                                    <Badge variant="outline" className="text-[9px] uppercase">{c.display_id}</Badge>
+                                  <RelationalChip
+                                    type={cardKind === 'production_job' ? 'production_job' : 'case'}
+                                    id={c.id}
+                                    label={c.display_id}
+                                    className="text-[9px] uppercase"
+                                  />
                                   )}
                                   <KanbanTransferPopover
                                     kind={cardKind}
@@ -365,7 +372,16 @@ export default function WorkflowKanban({ lane, search }: Props) {
                                   <Badge variant="outline" className="text-[9px] border-primary/40 text-primary">Phase: {c.phase_name}</Badge>
                                 )}
                                 {c.plan_name && (
-                                  <Badge variant="outline" className="text-[9px] border-blue-500/40 text-blue-600 dark:text-blue-400">Plan: {c.plan_name}</Badge>
+                                  c.plan_id ? (
+                                    <RelationalChip
+                                      type="plan"
+                                      id={c.plan_id}
+                                      label={`Plan: ${c.plan_name}`}
+                                      className="text-[9px] border-blue-500/40 text-blue-600 dark:text-blue-400"
+                                    />
+                                  ) : (
+                                    <Badge variant="outline" className="text-[9px] border-blue-500/40 text-blue-600 dark:text-blue-400">Plan: {c.plan_name}</Badge>
+                                  )
                                 )}
                                 {c.severity && (
                                   <Badge
