@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Clock, AlertTriangle } from 'lucide-react';
 import { format } from 'date-fns';
+import RelationalChip from '@/components/RelationalChip';
 
 export interface ProductionJobCardData {
   id: string;
@@ -69,10 +70,26 @@ function ProductionJobCardImpl({ job, onOpen, onMove, canMove, isFirstStage, isL
     >
       <CardContent className={density === 'ledger' ? 'p-3 sm:p-4 space-y-2' : 'p-3 space-y-2'}>
         <div className="flex items-start justify-between gap-2">
-          <span className="text-xs font-medium truncate flex-1">{getJobDisplayName(job)}</span>
+          {job.patient_id ? (
+            <RelationalChip
+              type="patient"
+              id={job.patient_id}
+              label={getJobDisplayName(job)}
+              variant="secondary"
+              className="text-[10px] h-5 max-w-full flex-1"
+            />
+          ) : (
+            <span className="text-xs font-medium truncate flex-1">{getJobDisplayName(job)}</span>
+          )}
           {isOverdue && <AlertTriangle className="h-3 w-3 text-destructive shrink-0" aria-label="Overdue" />}
         </div>
         <div className="flex flex-wrap gap-1">
+          <RelationalChip
+            type="production_job"
+            id={job.id}
+            label={job.display_id || 'Job'}
+            className="text-[9px]"
+          />
           <Badge variant="outline" className="text-[9px] capitalize">{job.job_type}</Badge>
           <Badge variant="outline" className="text-[9px] capitalize">{job.arch}</Badge>
           {job.material && <Badge variant="outline" className="text-[9px]">{job.material}</Badge>}
