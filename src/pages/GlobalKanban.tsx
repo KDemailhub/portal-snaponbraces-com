@@ -33,6 +33,7 @@ import CardHistoryDrawer from '@/components/kanban/CardHistoryDrawer';
 import LedgerBoardToggle from '@/components/kanban/LedgerBoardToggle';
 import KanbanHelpPopover from '@/components/kanban/KanbanHelpPopover';
 import type { EntityKind } from '@/lib/kanban-transfer';
+import RelationalChip from '@/components/RelationalChip';
 
 const PLAN_COLUMNS = [
   { id: 'draft', title: 'Draft', color: 'bg-muted-foreground' },
