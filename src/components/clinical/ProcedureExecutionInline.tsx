@@ -17,6 +17,7 @@ import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import EditHistoryPopover from '../EditHistoryPopover';
+import RelationalChip from '@/components/RelationalChip';
 import { sendNotification } from '@/lib/notifications';
 import { logStateChange } from '@/lib/state-change';
 // ProcedureExecutionVoice was removed in favor of the unified Voice-to-Clinical
@@ -476,9 +477,7 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
                           <Badge className={`text-[9px] ${billingColor(proc.billing_status)}`}>{proc.billing_status}</Badge>
                         )}
                         {proc.invoice_id && (
-                          <Badge variant="outline" className="text-[9px] cursor-pointer" onClick={() => navigate(`/billing/${proc.invoice_id}?view=true`)}>
-                            📄 Invoice
-                          </Badge>
+                          <RelationalChip type="invoice" id={proc.invoice_id} label="Invoice" className="text-[9px]" />
                         )}
                         <EditHistoryPopover entityType="procedure" entityId={proc.id} />
                       </div>
