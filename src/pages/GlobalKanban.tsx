@@ -47,6 +47,7 @@ const PLAN_COLUMNS = [
 
 interface CaseItem {
   id: string;
+  patient_id?: string | null;
   patient_name: string;
   status: string;
   request_type: string;
