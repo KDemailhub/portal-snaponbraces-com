@@ -439,7 +439,7 @@ export default function ExpensesList() {
                         <RelationalChip
                           type="invoice"
                           id={exp.invoice_id}
-                          label={exp.invoice_display_id ? `#${exp.invoice_display_id}` : 'Invoice'}
+                          label="Invoice"
                           className="text-[9px] h-4 px-1"
                         />
                       )}
