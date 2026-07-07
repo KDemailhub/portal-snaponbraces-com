@@ -37,6 +37,7 @@ import { Invoice, Receipt, Preset } from '@/types';
 import ReAuthDialog, { requiresReAuth } from '@/components/ReAuthDialog';
 import { format } from 'date-fns';
 import { useRelationalNav } from '@/hooks/useRelationalNav';
+import RelationalChip from '@/components/RelationalChip';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
 
 const CURRENCIES = [
