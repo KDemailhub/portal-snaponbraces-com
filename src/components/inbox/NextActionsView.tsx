@@ -13,6 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useInbox, type InboxItem, type InboxSource } from '@/hooks/useInbox';
 import { formatProjectDateTime } from '@/lib/format';
+import RelationalChip from '@/components/RelationalChip';
 
 const SOURCE_META: Record<InboxSource, { label: string; icon: typeof InboxIcon; tint: string }> = {
   journey_step:               { label: 'Journey',     icon: CheckCircle2,  tint: 'text-primary' },
@@ -131,6 +132,14 @@ export default function NextActionsView() {
                         {meta.label}
                       </Badge>
                       <p className="text-sm font-medium truncate">{item.title}</p>
+                      {item.patient_id && (
+                        <RelationalChip
+                          type="patient"
+                          id={item.patient_id}
+                          label={item.title}
+                          className="text-[10px] h-4 px-1.5 ml-auto"
+                        />
+                      )}
                     </div>
                     {item.detail && (
                       <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{item.detail}</p>
