@@ -632,10 +632,16 @@ export default function GlobalKanban() {
                 <Card key={c.id} className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => navigate(`/work-order/${c.id}`)}>
                   <CardContent className="p-4 space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="font-medium text-sm truncate">{c.patient_name}</span>
+                      {c.patient_id ? (
+                        <RelationalChip type="patient" id={c.patient_id} label={c.patient_name} variant="secondary" className="text-xs max-w-full" />
+                      ) : (
+                        <span className="font-medium text-sm truncate">{c.patient_name}</span>
+                      )}
                       <div className={`w-2 h-2 rounded-full ${statusColor(c.status)}`} />
                     </div>
-                    <Badge variant="outline" className="text-[10px]">{c.status.replace('_', ' ')}</Badge>
+                    <div className="flex flex-wrap gap-1">
+                      <RelationalChip type="case" id={c.id} label={c.display_id || c.status.replace('_', ' ')} className="text-[10px]" />
+                    </div>
                     <p className="text-xs text-muted-foreground">{c.request_type}</p>
                     <p className="text-[10px] text-muted-foreground">{formatDate(c.created_at)}</p>
                     {c.doctor_name && <p className="text-[10px] text-muted-foreground">{c.doctor_name}</p>}
