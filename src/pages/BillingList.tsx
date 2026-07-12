@@ -82,6 +82,7 @@ export default function BillingList() {
   const [filterClinic, setFilterClinic] = useState('all');
   const [filterLab, setFilterLab] = useState('all');
   const [filterCompany, setFilterCompany] = useState('all');
+  const [filterDoctor, setFilterDoctor] = useState('all');
   const [filterProject, setFilterProject] = useState('all');
   const [ledgerPatient, setLedgerPatient] = useState<{ name: string; id: string } | null>(null);
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
@@ -93,6 +94,7 @@ export default function BillingList() {
   const [clinics, setClinics] = useState<string[]>([]);
   const [labs, setLabs] = useState<string[]>([]);
   const [companies, setCompanies] = useState<string[]>([]);
+  const [doctors, setDoctors] = useState<string[]>([]);
 
   const deleteInvoice = (id: string) => {
     setDeleteTargetId(id);
