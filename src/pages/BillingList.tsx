@@ -55,6 +55,7 @@ interface InvoiceRow {
   clinic_name?: string;
   lab_name?: string;
   company_name?: string;
+  doctor_name?: string;
   awaiting_reception?: boolean;
 }
 
