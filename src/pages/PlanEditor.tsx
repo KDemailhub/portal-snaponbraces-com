@@ -114,6 +114,7 @@ export default function PlanEditor() {
   const [isEditing, setIsEditing] = useState(isNew || searchParams.get('edit') === '1');
   const [planStatus, setPlanStatus] = useState<string>('draft');
   const [confirmUnpublishOpen, setConfirmUnpublishOpen] = useState(false);
+  const [shareSettingsOpen, setShareSettingsOpen] = useState(false);
 
   // Keep edit mode in sync with the URL. The Edit button writes `?edit=1`,
   // Save/Cancel strip it. Without this, navigating between plans or back/
