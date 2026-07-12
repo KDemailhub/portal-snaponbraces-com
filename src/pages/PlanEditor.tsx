@@ -2,6 +2,8 @@ import BackButton from '@/components/BackButton';
 import { uploadAsset, linkAssetTo } from '@/services/assets';
 import ProductionStatusStrip from '@/components/ProductionStatusStrip';
 import { useState, useEffect, useCallback, useRef } from 'react';
+import ShareSettingsDialog from '@/components/ShareSettingsDialog';
+import { Share2 } from 'lucide-react';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
 import { SHARE_BASE_URL } from '@/lib/share-utils';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
