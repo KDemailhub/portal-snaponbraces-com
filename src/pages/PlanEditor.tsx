@@ -1631,6 +1631,11 @@ export default function PlanEditor() {
                     <Undo2 className="w-3 h-3 mr-1" /> Unpublish
                   </Button>
                 )}
+                {planStatus === 'published' && planId && (
+                  <Button variant="outline" size="sm" onClick={() => setShareSettingsOpen(true)}>
+                    <Share2 className="w-3 h-3 mr-1" /> Share settings
+                  </Button>
+                )}
                 {isAdmin && (
                   <Button variant="outline" size="sm" onClick={saveAsTemplate}>
                     <BookTemplate className="w-3 h-3 mr-1" /> Save as Template
