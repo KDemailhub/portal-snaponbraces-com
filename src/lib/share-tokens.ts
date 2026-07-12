@@ -27,3 +27,56 @@ export async function setShareTokenExpiry(target: ShareTarget, id: string, days:
     .eq('id', id);
   if (error) throw error;
 }
+
+/**
+ * Regenerate the share token — mints a fresh UUID, clears any revoked flag,
+ * leaves expiry untouched. Any old link stops working immediately.
+ */
+export async function regenerateShareToken(target: ShareTarget, id: string) {
+  const newToken = (globalThis.crypto as Crypto).randomUUID();
+  const { error } = await supabase
+    .from(TABLE[target])
+    .update({
+      share_token: newToken,
+      share_token_revoked_at: null,
+    })
+    .eq('id', id);
+  if (error) throw error;
+  return newToken;
+}
+
+export async function fetchShareTokenState(target: ShareTarget, id: string) {
+  const { data, error } = await supabase
+    .from(TABLE[target])
+    .select('share_token, share_token_revoked_at, share_token_expires_at')
+    .eq('id', id)
+    .maybeSingle();
+  if (error) throw error;
+  return {
+    token: (data as any)?.share_token ?? null,
+    revoked_at: (data as any)?.share_token_revoked_at ?? null,
+    expires_at: (data as any)?.share_token_expires_at ?? null,
+  };
+}
+
+export interface ShareViewRow {
+  id: string;
+  viewed_at: string;
+  ip_hash: string | null;
+  user_agent: string | null;
+  referrer: string | null;
+  token_type: string | null;
+}
+
+/** Fetch the last N view-log entries for the given share token. */
+export async function fetchShareLinkViews(token: string, limit = 100): Promise<ShareViewRow[]> {
+  if (!token) return [];
+  const { data, error } = await supabase
+    .from('share_link_views')
+    .select('id, viewed_at, ip_hash, user_agent, referrer, token_type')
+    .eq('token', token)
+    .order('viewed_at', { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return (data || []) as ShareViewRow[];
+}
