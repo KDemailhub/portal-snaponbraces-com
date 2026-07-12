@@ -105,7 +105,15 @@ export default function ReceiptsList() {
   }, [user, effectiveUserId, isAdmin, canAccessPatient]);
 
   const filtered = receipts.filter(r => {
-    if (search && !(r.patient_name || '').toLowerCase().includes(search.toLowerCase()) && !(r.invoice_number || '').toLowerCase().includes(search.toLowerCase()) && !(r.reference_number || '').toLowerCase().includes(search.toLowerCase())) return false;
+    const q = search.trim().toLowerCase();
+    if (q) {
+      const hay = [
+        r.patient_name, r.invoice_number, r.reference_number,
+        (r as any).clinic_name, (r as any).lab_name, (r as any).doctor_name, (r as any).company_name,
+        (r as any).payer_name,
+      ].filter(Boolean).join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
     if (filterMethod !== 'all' && r.payment_method !== filterMethod) return false;
     return true;
   });
