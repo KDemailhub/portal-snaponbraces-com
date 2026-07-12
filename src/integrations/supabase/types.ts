@@ -4068,6 +4068,7 @@ export type Database = {
           created_at: string
           display_name: string | null
           email: string | null
+          is_internal: boolean
           password_hint: string | null
           thumbnail_url: string | null
           timezone: string
@@ -4079,6 +4080,7 @@ export type Database = {
           created_at?: string
           display_name?: string | null
           email?: string | null
+          is_internal?: boolean
           password_hint?: string | null
           thumbnail_url?: string | null
           timezone?: string
@@ -4090,6 +4092,7 @@ export type Database = {
           created_at?: string
           display_name?: string | null
           email?: string | null
+          is_internal?: boolean
           password_hint?: string | null
           thumbnail_url?: string | null
           timezone?: string
