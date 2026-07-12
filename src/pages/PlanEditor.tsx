@@ -2,6 +2,8 @@ import BackButton from '@/components/BackButton';
 import { uploadAsset, linkAssetTo } from '@/services/assets';
 import ProductionStatusStrip from '@/components/ProductionStatusStrip';
 import { useState, useEffect, useCallback, useRef } from 'react';
+import ShareSettingsDialog from '@/components/ShareSettingsDialog';
+import { Share2 } from 'lucide-react';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
 import { SHARE_BASE_URL } from '@/lib/share-utils';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -112,6 +114,7 @@ export default function PlanEditor() {
   const [isEditing, setIsEditing] = useState(isNew || searchParams.get('edit') === '1');
   const [planStatus, setPlanStatus] = useState<string>('draft');
   const [confirmUnpublishOpen, setConfirmUnpublishOpen] = useState(false);
+  const [shareSettingsOpen, setShareSettingsOpen] = useState(false);
 
   // Keep edit mode in sync with the URL. The Edit button writes `?edit=1`,
   // Save/Cancel strip it. Without this, navigating between plans or back/
@@ -1628,6 +1631,11 @@ export default function PlanEditor() {
                     <Undo2 className="w-3 h-3 mr-1" /> Unpublish
                   </Button>
                 )}
+                {planStatus === 'published' && planId && (
+                  <Button variant="outline" size="sm" onClick={() => setShareSettingsOpen(true)}>
+                    <Share2 className="w-3 h-3 mr-1" /> Share settings
+                  </Button>
+                )}
                 {isAdmin && (
                   <Button variant="outline" size="sm" onClick={saveAsTemplate}>
                     <BookTemplate className="w-3 h-3 mr-1" /> Save as Template
@@ -2740,6 +2748,15 @@ export default function PlanEditor() {
         destructive
         onConfirm={() => unpublishPlan()}
       />
+      {planId && (
+        <ShareSettingsDialog
+          open={shareSettingsOpen}
+          onOpenChange={setShareSettingsOpen}
+          target="plan"
+          targetId={planId}
+          entityLabel={planName || 'this plan'}
+        />
+      )}
     </div>
   );
 }

@@ -1,71 +1,72 @@
-## Diagnosis
+## Scope (from your answers)
 
-### 1) Tab labels get "messed up" (Rhea Nair project, shared links)
-`PlanContentTabs.resolveSection` has 5 fallback layers. When a plan's source preset is resolved, tabs correctly show preset section titles (Analysis / Feasibility / Images / Simulation / Table — as in Ruqaiya's project). When resolution fails, it falls back to `builderSectionTitle()` which reads `data_json._builder.section_title` / `data_json.section_title` / `element.section_title` — and older plan rows saved these values from the *element caption* ("Option A — Mandibular advancement…"), not the parent section title. That is what surfaces as garbage tabs.
-
-The shared-report edge function also tries to auto-detect a preset via scoring — for plans whose original preset was deleted / renamed / cloned, no preset scores > 0, `presetFields` is empty, and the same bad fallback path kicks in.
-
-### 2) Tab order changes
-Groups are keyed by first-encounter section, but the map iteration order depends on which `plan_sections.sort_order` value each element had at save time — not the preset's current section order. So renaming/reordering sections in a preset never re-orders tabs in existing plans.
-
-### 3) PDF shows in shared link but not in app / edit mode
-`PdfEmbed` fetches the URL, verifies `%PDF` header, then renders via a blob URL. In shared mode `src` is already a signed public URL fetched with no auth. In app mode `src` is a storage path that goes through `useAssetUrl`; when the path came from a form-field save (`pdf_doc`), the value is stored under `data_json.value` (object with `file_url`) but the `<PdfEmbed src=…>` call sites in `PlanEditor.renderFormField` pass `section.file_url` OR `attachment.file_url` — inconsistently. On saved rows `section.file_url` is null and `attachment.file_url` is the storage path (or, on some rows, a stale `blob:` URL saved before the earlier fix). Result: `useAssetUrl` returns null → "No PDF uploaded yet" / empty player.
-
-### 4) Runtime error `Cannot read properties of null (reading 'cached')`
-Reported in current session; almost certainly the new realtime `presets` subscription in `PatientDetail` calling `resolvePresetFieldsForPlans` and setting state on unmounted component, or reading `cached` off a null lookup — needs a null guard.
+1. **Chips**: keep drawer, add explicit "Open" button inside the drawer.
+2. **Share links** for Journey/Phase/Plan: Revoke, Regenerate, Expiry presets, Access log — reusing existing DB columns.
+3. **Members**: add `is_internal` flag on `profiles`; Team page filters to internal only; CRM stays external-only.
+4. **Emails/notifications**: audit + fix critical gaps for appointments, billing, plans, cases.
 
 ---
 
-## Plan (only what the user asked)
+## 1. Chip navigation — add "Open" action in preview drawer
 
-### Fix A — Tab labels always follow the preset (no more element-label leakage)
-`src/components/plan/PlanContentTabs.tsx`
-- Rewrite `resolveSection` priority to:
-  1. `overlay.bySectionId[sectionId]` → preset section title.
-  2. `overlay.byElementId[elId]` → preset section title.
-  3. Element-type → first matching preset section title (`overlay.byType`).
-  4. Only if the preset was resolved AND none matched: fall back to `builderSectionTitle`.
-  5. If no preset overlay at all: use `tabFallback(section.section_type)` (Analysis / Images / etc.) — never emit an element-label as a tab.
-- Drop the label-based dedupe (it hides misgroupings). Group strictly by preset-section id (or type when no overlay).
+- `RelationalPreviewDrawer.tsx`: add a primary "Open" button in the drawer header that navigates via `react-router` to `ENTITY_ROUTES[type](id)` (already exported from `RelationalChip.tsx`), then calls `closePreview()`.
+- Keep current behaviors: hover preview, shift/ctrl-click new tab, back-stack.
+- Extend `useRelationalNav` with an `openFull(type, id)` helper that uses `useNavigate` inside the drawer (drawer is inside Router).
+- No change to `RelationalChip` click semantics.
 
-### Fix B — Preserve preset section order in tabs
-Same file:
-- Build a `presetOrder` array from `normalizeFields(presetFields)` (section titles in preset order).
-- After grouping, sort `groups` by `presetOrder.indexOf(label)`; items not in the preset go last in their original order. Remarks tab stays at the end.
+## 2. Share-link management (Journey / Phase / Plan)
 
-### Fix C — Stop saving element captions as `section_title`
-`src/pages/PlanEditor.tsx`
-- Audit `builderMetaFor`, `withBuilderMeta`, and the save path (~lines 295–390 and 535–555) so `_builder.section_title` / `data_json.section_title` receive the *preset section* title from `sec.section_title` — never the element label. Where the current code copies `f.section_title` from a per-element form definition, resolve it to the parent preset section title instead (looked up via `presetFields`).
-- Add a small one-shot self-heal on plan load: if `data_json._builder.section_title` doesn't exist in the resolved preset's section titles, blank it so the overlay drives the tab.
+Existing columns on `patients`, `phases`, `treatment_plans`: `share_token`, `share_token_expires_at`, `share_token_revoked_at`. Existing `share_link_views` table already captures access.
 
-### Fix D — Broaden preset auto-match on shared reports (so overlay actually loads)
-`supabase/functions/get-shared-report/index.ts`
-- Lower the required score to 1 (currently anything > 0 wins but only if `wanted` matches; add a `title:` bonus and match on normalized/collapsed titles).
-- If still unresolved, do not send a partial `presetFieldsByPlan` entry — leave it undefined so the client uses Fix A's "no preset overlay" branch (type-based tabs), not the caption fallback.
+- Extend `src/lib/share-tokens.ts`:
+  - `regenerateShareToken(target, id)` — sets a fresh `gen_random_uuid()` token, clears `revoked_at`, keeps or resets expiry.
+  - Keep `revokeShareToken` and `setShareTokenExpiry`.
+- Generalize `ShareSettingsDialog.tsx` to accept `target: 'patient' | 'phase' | 'plan'` (currently hardcoded to patient). Preserve patient-only fields (PIN, companion sections, self-booking) behind a target check so phase/plan don't render them.
+- Add "Access log" tab: list latest N rows from `share_link_views` filtered by the current `share_token`, showing viewed_at, user_agent, referrer, ip_hash (masked). Cap at 100 rows.
+- Wire dialog into:
+  - `PlanEditor.tsx` — "Share settings" button next to existing share/copy link.
+  - `PatientDetail` phase card — "Share settings" on each phase's share link menu.
+  - `JourneyView.tsx` — "Share settings" on journey (patient share).
+- Server-side validation already lives in `get-shared-report`, `PatientPortalPublic`, `JourneyView` public path — verify each checks `share_token_revoked_at` and `share_token_expires_at`; patch any that don't.
 
-### Fix E — PDF renders in app + edit mode
-`src/pages/PlanEditor.tsx` (`renderFormField` for `pdf_doc`, ~line 2496) and `src/components/plan/PlanContentTabs.tsx` (`renderFormField`)
-- Normalize the attachment shape once: `const attachmentPath = value?.storage_path || value?.file_url || section.file_url`.
-- Strip any legacy `blob:` / `data:` values (already excluded in `asset-url.ts`, but the editor still passes them; treat as empty).
-- Pass the normalized path to `PdfEmbed`; if the fetch-blob path fails (e.g. auth-header requirement on signed URL), fall back to a direct `<iframe src={resolvedSrc}>` before the "unavailable" state — matches how the shared page works.
-`src/components/PdfEmbed.tsx`
-- On `fetch()` failure or non-PDF header, try `<iframe src={resolvedSrc}>` once before showing the error card.
+## 3. Internal vs external members
 
-### Fix F — Runtime error `reading 'cached'`
-`src/hooks/useRealtimePatient.ts` or the new `presets` subscription in `PatientDetail.tsx`
-- Guard the `.cached` access with `?.` and null-check the subscription callback; ensure `setPlanPresetFields` isn't called after unmount (bail on stale ref).
+- **Migration**: add `is_internal boolean not null default true` to `public.profiles`. Backfill:
+  - `true` for anyone in `user_roles` (existing staff already have roles).
+  - `false` for profiles created via patient portal signup (has patient link via `user_assignments.assignment_type='patient'` on themselves, and no role).
+- **TeamManagement page**: filter list to `is_internal = true`. Invite flow already creates internal staff — set `is_internal=true` on create.
+- **CRM Hub**: no change — it already scopes to `patients/clinics/doctors/labs/vendors` entities (not `profiles`). Add a small "Linked user" badge on CRM records where the entity has a profile with `is_internal=false`, so admins can see the app account behind an external contact.
+- **Signup requests flow** (`signup-request-decide`): sets `is_internal=false` by default for patient-portal signups; `true` when admin grants a staff role.
+- No architectural change; single boolean gate + one migration.
 
-### Verification
-- Typecheck.
-- Playwright: load `/plan/b3d25438-fa37-4190-a6b0-a83051af294c` (app mode) — screenshot tabs order and PDF preview.
-- Load a shared journey URL for the same phase — screenshot tabs order.
-- Compare Rhea Nair vs Ruqaiya Dewji plans and confirm both show identical Analysis / Feasibility / Images / Simulation / Table order.
+## 4. Email + notification wiring — critical gaps
 
-## Technical notes
-- Tab-label overlay is a pure client concern; no DB migration.
-- Fix C's self-heal only rewrites `data_json._builder` in memory. If we want persistence, we can also patch rows on next save (safe, idempotent).
-- Fix E does not change stored data; only rendering.
+Focus on appointments, billing, plans, cases (per your choice).
 
-## Out of scope (until you confirm)
-- Backfilling old `_builder.section_title` values in the DB.
-- Any changes to editor drag-and-drop reordering (tabs will now always follow the preset — reordering must happen in the Preset).
+Audit method (in-code, no runtime queries required):
+- Cross-reference `EMAIL_TEMPLATE_MAP` in `src/lib/notifications.ts` against `notification_templates` rows in DB.
+- Cross-reference `TEMPLATES` registry in `supabase/functions/_shared/transactional-email-templates/registry.ts` against `EMAIL_TEMPLATE_MAP` values.
+- Grep `sendNotification({...eventType:...})` call sites to confirm every critical event actually fires.
+
+Known-gap fixes to include in this pass:
+- **Appointments**: verify `appointment.rescheduled`, `appointment.cancelled`, `appointment.checked_in` all trigger `sendNotification` from the mutation sites (`useAppointmentChangeRequests`, `AppointmentCalendar`, `KioskCheckIn`, `appointment-change-decide` edge fn). Add missing calls.
+- **Billing**: `invoice.created`, `invoice.paid`/`payment_recorded`, credit-note issued — confirm `Billing.tsx`, `PatientLedger.tsx`, and `useBillingMutations` fire these. Add template rows if missing.
+- **Plans**: `plan.published`, `treatment_plan.approved`, `treatment_plan.completed`, `treatment_plan_option.executed` — confirm PlanEditor publish + approval mutation paths call `sendNotification`.
+- **Cases**: `case_request.submitted`, `case_request.converted`, `case_accepted`, `case_rejected` — confirm `CaseSubmission`, `SubmittedCases`, `case-conversion.ts` fire notifications.
+- Ensure every event's template exists in `notification_templates` and its mapped transactional template exists in `registry.ts`; add missing rows via `insert` and any missing `.tsx` files.
+- Do NOT touch email infrastructure/queue — already working per prior sessions.
+
+Deliverable: a short in-chat table of "audited → OK / added → template + call site" so you can see coverage.
+
+## Technical details
+
+- Migration adds one column and a backfill UPDATE; RLS unchanged (profiles policies already scope by user_id).
+- `share_link_views` insert already happens server-side in `get-shared-report`; verified reused by phase/plan share targets via the same edge function or `PatientPortalPublic`. If phase/plan share doesn't currently log views, add a small insert in the respective public loaders.
+- Regeneration uses `crypto.randomUUID()` client-side then `.update({ share_token, share_token_revoked_at: null })`.
+- No changes to `RelationalChip` API, so all chip refactors from previous pass remain valid.
+
+## Out of scope this pass
+
+- Full email/notification coverage for non-critical modules (inventory, aligners, KB, etc.) — can follow up.
+- Migrating CRM entities into `profiles`. External contacts remain in CRM tables; only the internal/external flag is added.
+- Redesign of drawer or navigation UX beyond adding the Open button.

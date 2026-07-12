@@ -79,7 +79,10 @@ export default function TeamManagement() {
   };
 
   const fetchTeam = async () => {
-    const { data: profiles } = await supabase.from('profiles').select('user_id, display_name, password_hint, created_at, country, timezone');
+    const { data: profiles } = await supabase
+      .from('profiles')
+      .select('user_id, display_name, password_hint, created_at, country, timezone, is_internal')
+      .neq('is_internal', false); // internal staff only; external contacts live in the CRM
     const { data: roles } = await supabase.from('user_roles').select('user_id, role');
     const { data: assignments } = await supabase.from('user_assignments').select('*');
 
