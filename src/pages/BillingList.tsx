@@ -243,12 +243,27 @@ export default function BillingList() {
   const projectNames = useMemo(() => [...new Set(invoices.map(i => i.patient_name))].sort(), [invoices]);
 
   const filtered = useMemo(() => {
-    let result = invoices.filter(i => !search || i.patient_name.toLowerCase().includes(search.toLowerCase()) || (i.invoice_number || '').toLowerCase().includes(search.toLowerCase()));
+    const q = search.trim().toLowerCase();
+    let result = invoices.filter(i => {
+      if (!q) return true;
+      const hay = [
+        i.patient_name,
+        i.invoice_number,
+        i.display_id,
+        i.clinic_name,
+        i.lab_name,
+        i.company_name,
+        i.doctor_name,
+        i.client_entity_name,
+      ].filter(Boolean).join(' ').toLowerCase();
+      return hay.includes(q);
+    });
     if (filterStatus !== 'all') result = result.filter(i => i.status === filterStatus);
     if (showAwaitingOnly) result = result.filter(i => i.awaiting_reception && i.status === 'draft');
     if (filterClinic !== 'all') result = result.filter(i => i.clinic_name === filterClinic);
     if (filterLab !== 'all') result = result.filter(i => i.lab_name === filterLab);
     if (filterCompany !== 'all') result = result.filter(i => i.company_name === filterCompany);
+    if (filterDoctor !== 'all') result = result.filter(i => i.doctor_name === filterDoctor);
     if (filterProject !== 'all') result = result.filter(i => i.patient_name === filterProject);
     result.sort((a, b) => {
       switch (sortBy) {
@@ -261,7 +276,7 @@ export default function BillingList() {
       }
     });
     return result;
-  }, [invoices, search, sortBy, filterStatus, filterClinic, filterLab, filterCompany, filterProject, showAwaitingOnly]);
+  }, [invoices, search, sortBy, filterStatus, filterClinic, filterLab, filterCompany, filterDoctor, filterProject, showAwaitingOnly]);
 
   const pendingReceptionCount = useMemo(
     () => invoices.filter(i => i.awaiting_reception && i.status === 'draft').length,
@@ -292,12 +307,13 @@ export default function BillingList() {
     { key: 'lab_name' as const, label: 'Lab' },
   ];
 
-  const hasActiveFilters = filterClinic !== 'all' || filterLab !== 'all' || filterCompany !== 'all' || filterProject !== 'all';
+  const hasActiveFilters = filterClinic !== 'all' || filterLab !== 'all' || filterCompany !== 'all' || filterDoctor !== 'all' || filterProject !== 'all';
 
   const clearEntityFilters = () => {
     setFilterClinic('all');
     setFilterLab('all');
     setFilterCompany('all');
+    setFilterDoctor('all');
     setFilterProject('all');
   };
 
