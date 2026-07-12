@@ -2748,6 +2748,15 @@ export default function PlanEditor() {
         destructive
         onConfirm={() => unpublishPlan()}
       />
+      {planId && (
+        <ShareSettingsDialog
+          open={shareSettingsOpen}
+          onOpenChange={setShareSettingsOpen}
+          target="plan"
+          targetId={planId}
+          entityLabel={planName || 'this plan'}
+        />
+      )}
     </div>
   );
 }
