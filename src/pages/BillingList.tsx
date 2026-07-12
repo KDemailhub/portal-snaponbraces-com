@@ -124,6 +124,7 @@ export default function BillingList() {
         setClinics([...new Set(entities.filter(e => e.entity_type === 'clinic').map(e => e.entity_name))]);
         setLabs([...new Set(entities.filter(e => e.entity_type === 'lab').map(e => e.entity_name))]);
         setCompanies([...new Set(entities.filter(e => e.entity_type === 'company').map(e => e.entity_name))]);
+        setDoctors([...new Set(entities.filter(e => e.entity_type === 'doctor').map(e => e.entity_name))]);
       }
 
       // Fetch invoices (capped to 200; warn in dev if truncated)
@@ -142,7 +143,7 @@ export default function BillingList() {
           .select('id, clinic_name, lab_name, company_name, doctor_name, user_id, primary_user_id, secondary_user_id')
           .in('id', patientIds);
         (patients || []).forEach(p => {
-          patientEntityMap[p.id] = { clinic_name: p.clinic_name || undefined, lab_name: p.lab_name || undefined, company_name: p.company_name || undefined };
+          (patientEntityMap as any)[p.id] = { clinic_name: p.clinic_name || undefined, lab_name: p.lab_name || undefined, company_name: p.company_name || undefined, doctor_name: (p as any).doctor_name || undefined };
         });
       }
 
@@ -160,6 +161,7 @@ export default function BillingList() {
           clinic_name: pe?.clinic_name || d.client_details?.clinic_name || undefined,
           lab_name: pe?.lab_name || d.client_details?.lab_name || undefined,
           company_name: pe?.company_name || d.client_details?.company_name || undefined,
+          doctor_name: (pe as any)?.doctor_name || d.client_details?.doctor_name || undefined,
           awaiting_reception: !!d.awaiting_reception,
           user_id: d.user_id,
           secondary_user_ids: d.secondary_user_ids,
