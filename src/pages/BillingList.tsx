@@ -438,6 +438,15 @@ export default function BillingList() {
               </SelectContent>
             </Select>
           )}
+          {doctors.length > 0 && (
+            <Select value={filterDoctor} onValueChange={setFilterDoctor}>
+              <SelectTrigger className="w-32 h-7 text-[10px]"><SelectValue placeholder="Doctor" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Doctors</SelectItem>
+                {doctors.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          )}
           {companies.length > 0 && (
             <Select value={filterCompany} onValueChange={setFilterCompany}>
               <SelectTrigger className="w-32 h-7 text-[10px]"><SelectValue placeholder="Company" /></SelectTrigger>
