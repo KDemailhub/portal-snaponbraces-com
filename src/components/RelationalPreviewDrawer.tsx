@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, User, Receipt, FileText, ClipboardList, ExternalLink, Factory } from 'lucide-react';
 import { useRelationalNav, EntityType } from '@/hooks/useRelationalNav';
+import { ENTITY_ROUTES } from '@/components/RelationalChip';
 import { supabase } from '@/integrations/supabase/client';
 import { formatDistanceToNow } from 'date-fns';
 
@@ -75,6 +76,21 @@ export default function RelationalPreviewDrawer() {
 
   const Icon = previewState.entityType ? entityIcons[previewState.entityType] : User;
 
+  const handleOpenFull = () => {
+    if (!previewState.entityType || !previewState.entityId) return;
+    const route = ENTITY_ROUTES[previewState.entityType]?.(previewState.entityId);
+    if (route) {
+      closePreview();
+      navigate(route);
+    }
+  };
+
+  const handleOpenNewTab = () => {
+    if (!previewState.entityType || !previewState.entityId) return;
+    const route = ENTITY_ROUTES[previewState.entityType]?.(previewState.entityId);
+    if (route) window.open(route, '_blank', 'noopener,noreferrer');
+  };
+
   return (
     <Sheet open={previewState.isOpen} onOpenChange={(open) => { if (!open) closePreview(); }}>
       <SheetContent side="right" className="w-[380px] sm:w-[420px] p-0">
@@ -86,9 +102,29 @@ export default function RelationalPreviewDrawer() {
               </Button>
             )}
             <Icon className="h-4 w-4 text-muted-foreground" />
-            <SheetTitle className="text-sm">
+            <SheetTitle className="text-sm flex-1">
               {previewState.entityType ? entityLabels[previewState.entityType] : ''} Preview
             </SheetTitle>
+            {previewState.entityType && previewState.entityId && (
+              <>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 px-2 text-xs"
+                  title="Open in new tab"
+                  onClick={handleOpenNewTab}
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </Button>
+                <Button
+                  size="sm"
+                  className="h-7 px-3 text-xs"
+                  onClick={handleOpenFull}
+                >
+                  Open
+                </Button>
+              </>
+            )}
           </div>
         </SheetHeader>
 
