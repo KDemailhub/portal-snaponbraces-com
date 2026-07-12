@@ -166,7 +166,15 @@ export default function ExpensesList() {
   }, [clientSearch, clientSearchFocused]);
 
   const filtered = expenses.filter(e => {
-    if (search && !e.description.toLowerCase().includes(search.toLowerCase()) && !e.vendor_name.toLowerCase().includes(search.toLowerCase())) return false;
+    const q = search.trim().toLowerCase();
+    if (q) {
+      const hay = [
+        e.description, e.vendor_name, (e as any).category,
+        (e as any).clinic_name, (e as any).lab_name, (e as any).doctor_name, (e as any).company_name,
+        (e as any).notes,
+      ].filter(Boolean).join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
     if (filterCat !== 'all' && e.category !== filterCat) return false;
     return true;
   });

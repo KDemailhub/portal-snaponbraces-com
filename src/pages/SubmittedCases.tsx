@@ -105,8 +105,15 @@ export default function SubmittedCases() {
   }, [user, isAdmin, scopeLoading, canAccessPatient]);
 
   const filtered = useMemo(() => {
-    let result = cases.filter(c => !search || c.patient_name.toLowerCase().includes(search.toLowerCase())
-      || (c.request_type || '').toLowerCase().includes(search.toLowerCase()));
+    const q = search.trim().toLowerCase();
+    let result = cases.filter(c => {
+      if (!q) return true;
+      const hay = [
+        c.patient_name, c.request_type, (c as any).display_id,
+        (c as any).clinic_name, (c as any).lab_name, (c as any).doctor_name, (c as any).company_name,
+      ].filter(Boolean).join(' ').toLowerCase();
+      return hay.includes(q);
+    });
     if (filterStatus !== 'all') result = result.filter(c => c.status === filterStatus);
     result.sort((a, b) => {
       switch (sortBy) {

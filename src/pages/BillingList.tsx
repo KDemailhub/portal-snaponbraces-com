@@ -55,6 +55,7 @@ interface InvoiceRow {
   clinic_name?: string;
   lab_name?: string;
   company_name?: string;
+  doctor_name?: string;
   awaiting_reception?: boolean;
 }
 
@@ -81,6 +82,7 @@ export default function BillingList() {
   const [filterClinic, setFilterClinic] = useState('all');
   const [filterLab, setFilterLab] = useState('all');
   const [filterCompany, setFilterCompany] = useState('all');
+  const [filterDoctor, setFilterDoctor] = useState('all');
   const [filterProject, setFilterProject] = useState('all');
   const [ledgerPatient, setLedgerPatient] = useState<{ name: string; id: string } | null>(null);
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
@@ -92,6 +94,7 @@ export default function BillingList() {
   const [clinics, setClinics] = useState<string[]>([]);
   const [labs, setLabs] = useState<string[]>([]);
   const [companies, setCompanies] = useState<string[]>([]);
+  const [doctors, setDoctors] = useState<string[]>([]);
 
   const deleteInvoice = (id: string) => {
     setDeleteTargetId(id);
@@ -121,6 +124,7 @@ export default function BillingList() {
         setClinics([...new Set(entities.filter(e => e.entity_type === 'clinic').map(e => e.entity_name))]);
         setLabs([...new Set(entities.filter(e => e.entity_type === 'lab').map(e => e.entity_name))]);
         setCompanies([...new Set(entities.filter(e => e.entity_type === 'company').map(e => e.entity_name))]);
+        setDoctors([...new Set(entities.filter(e => e.entity_type === 'doctor').map(e => e.entity_name))]);
       }
 
       // Fetch invoices (capped to 200; warn in dev if truncated)
@@ -139,7 +143,7 @@ export default function BillingList() {
           .select('id, clinic_name, lab_name, company_name, doctor_name, user_id, primary_user_id, secondary_user_id')
           .in('id', patientIds);
         (patients || []).forEach(p => {
-          patientEntityMap[p.id] = { clinic_name: p.clinic_name || undefined, lab_name: p.lab_name || undefined, company_name: p.company_name || undefined };
+          (patientEntityMap as any)[p.id] = { clinic_name: p.clinic_name || undefined, lab_name: p.lab_name || undefined, company_name: p.company_name || undefined, doctor_name: (p as any).doctor_name || undefined };
         });
       }
 
@@ -157,6 +161,7 @@ export default function BillingList() {
           clinic_name: pe?.clinic_name || d.client_details?.clinic_name || undefined,
           lab_name: pe?.lab_name || d.client_details?.lab_name || undefined,
           company_name: pe?.company_name || d.client_details?.company_name || undefined,
+          doctor_name: (pe as any)?.doctor_name || d.client_details?.doctor_name || undefined,
           awaiting_reception: !!d.awaiting_reception,
           user_id: d.user_id,
           secondary_user_ids: d.secondary_user_ids,
@@ -238,12 +243,27 @@ export default function BillingList() {
   const projectNames = useMemo(() => [...new Set(invoices.map(i => i.patient_name))].sort(), [invoices]);
 
   const filtered = useMemo(() => {
-    let result = invoices.filter(i => !search || i.patient_name.toLowerCase().includes(search.toLowerCase()) || (i.invoice_number || '').toLowerCase().includes(search.toLowerCase()));
+    const q = search.trim().toLowerCase();
+    let result = invoices.filter(i => {
+      if (!q) return true;
+      const hay = [
+        i.patient_name,
+        i.invoice_number,
+        i.display_id,
+        i.clinic_name,
+        i.lab_name,
+        i.company_name,
+        i.doctor_name,
+        i.client_entity_name,
+      ].filter(Boolean).join(' ').toLowerCase();
+      return hay.includes(q);
+    });
     if (filterStatus !== 'all') result = result.filter(i => i.status === filterStatus);
     if (showAwaitingOnly) result = result.filter(i => i.awaiting_reception && i.status === 'draft');
     if (filterClinic !== 'all') result = result.filter(i => i.clinic_name === filterClinic);
     if (filterLab !== 'all') result = result.filter(i => i.lab_name === filterLab);
     if (filterCompany !== 'all') result = result.filter(i => i.company_name === filterCompany);
+    if (filterDoctor !== 'all') result = result.filter(i => i.doctor_name === filterDoctor);
     if (filterProject !== 'all') result = result.filter(i => i.patient_name === filterProject);
     result.sort((a, b) => {
       switch (sortBy) {
@@ -256,7 +276,7 @@ export default function BillingList() {
       }
     });
     return result;
-  }, [invoices, search, sortBy, filterStatus, filterClinic, filterLab, filterCompany, filterProject, showAwaitingOnly]);
+  }, [invoices, search, sortBy, filterStatus, filterClinic, filterLab, filterCompany, filterDoctor, filterProject, showAwaitingOnly]);
 
   const pendingReceptionCount = useMemo(
     () => invoices.filter(i => i.awaiting_reception && i.status === 'draft').length,
@@ -287,12 +307,13 @@ export default function BillingList() {
     { key: 'lab_name' as const, label: 'Lab' },
   ];
 
-  const hasActiveFilters = filterClinic !== 'all' || filterLab !== 'all' || filterCompany !== 'all' || filterProject !== 'all';
+  const hasActiveFilters = filterClinic !== 'all' || filterLab !== 'all' || filterCompany !== 'all' || filterDoctor !== 'all' || filterProject !== 'all';
 
   const clearEntityFilters = () => {
     setFilterClinic('all');
     setFilterLab('all');
     setFilterCompany('all');
+    setFilterDoctor('all');
     setFilterProject('all');
   };
 
@@ -414,6 +435,15 @@ export default function BillingList() {
               <SelectContent>
                 <SelectItem value="all">All Labs</SelectItem>
                 {labs.map(l => <SelectItem key={l} value={l}>{l}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          )}
+          {doctors.length > 0 && (
+            <Select value={filterDoctor} onValueChange={setFilterDoctor}>
+              <SelectTrigger className="w-32 h-7 text-[10px]"><SelectValue placeholder="Doctor" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Doctors</SelectItem>
+                {doctors.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}
               </SelectContent>
             </Select>
           )}
