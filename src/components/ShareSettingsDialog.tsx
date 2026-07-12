@@ -13,10 +13,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Loader2, ShieldAlert, ShieldCheck, KeyRound, Trash2, Save, CalendarClock, Droplet, Settings as SettingsIcon } from 'lucide-react';
+import { Loader2, ShieldAlert, ShieldCheck, KeyRound, Trash2, Save, CalendarClock, Droplet, Settings as SettingsIcon, RefreshCcw, Eye, Copy } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { supabase } from '@/integrations/supabase/client';
-import { revokeShareToken, setShareTokenExpiry } from '@/lib/share-tokens';
+import { revokeShareToken, setShareTokenExpiry, regenerateShareToken, fetchShareLinkViews, type ShareViewRow, type ShareTarget } from '@/lib/share-tokens';
 import { useRole } from '@/hooks/useRole';
 import { formatProjectDate, formatProjectDateTime } from '@/lib/format';
 import { toast } from 'sonner';
@@ -24,8 +24,14 @@ import { toast } from 'sonner';
 interface Props {
   open: boolean;
   onOpenChange: (v: boolean) => void;
-  patientId: string;
+  /** Backwards-compatible: when target is 'patient' (default), pass patientId. */
+  patientId?: string;
+  /** For phase / plan share links, pass the entity id here and set target accordingly. */
+  targetId?: string;
+  target?: ShareTarget;
   patientName?: string;
+  /** Label for the entity being shared, used in dialog copy (e.g. "Phase 2", "Plan A"). */
+  entityLabel?: string;
 }
 
 interface State {
@@ -50,66 +56,84 @@ const SECTION_LABELS: Array<{ key: string; label: string; desc: string }> = [
 ];
 
 
-export default function ShareSettingsDialog({ open, onOpenChange, patientId, patientName }: Props) {
+export default function ShareSettingsDialog({ open, onOpenChange, patientId, targetId, target = 'patient', patientName, entityLabel }: Props) {
   const { isAdmin } = useRole();
+  const rowId = (target === 'patient' ? patientId : targetId) || patientId || targetId || '';
+  const tableName: 'patients' | 'phases' | 'treatment_plans' =
+    target === 'patient' ? 'patients' : target === 'phase' ? 'phases' : 'treatment_plans';
+  const isPatient = target === 'patient';
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [state, setState] = useState<State>({ revoked_at: null, expires_at: null, pin_set_at: null, allow_self_booking: false, companion_sections: DEFAULT_SECTIONS });
+  const [currentToken, setCurrentToken] = useState<string | null>(null);
   const [days, setDays] = useState<string>('');
   const [pin, setPin] = useState('');
   const [branding, setBranding] = useState<{ watermark_text: string; watermark_position: string; watermark_opacity: number; allow_companion_download: boolean; logo_url: string | null } | null>(null);
+  const [views, setViews] = useState<ShareViewRow[]>([]);
+  const [viewsLoading, setViewsLoading] = useState(false);
+  const [showLog, setShowLog] = useState(false);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !rowId) return;
     setLoading(true);
-    supabase.from('patients')
-      .select('share_token_revoked_at, share_token_expires_at, share_token_pin_set_at, share_token_allow_self_booking, companion_sections')
-      .eq('id', patientId)
+    const patientCols = 'share_token, share_token_revoked_at, share_token_expires_at, share_token_pin_set_at, share_token_allow_self_booking, companion_sections';
+    const nonPatientCols = 'share_token, share_token_revoked_at, share_token_expires_at';
+    supabase.from(tableName as any)
+      .select(isPatient ? patientCols : nonPatientCols)
+      .eq('id', rowId)
       .maybeSingle()
       .then(({ data }) => {
         setState({
           revoked_at: (data as any)?.share_token_revoked_at ?? null,
           expires_at: (data as any)?.share_token_expires_at ?? null,
-          pin_set_at: (data as any)?.share_token_pin_set_at ?? null,
-          allow_self_booking: !!(data as any)?.share_token_allow_self_booking,
+          pin_set_at: isPatient ? ((data as any)?.share_token_pin_set_at ?? null) : null,
+          allow_self_booking: isPatient ? !!(data as any)?.share_token_allow_self_booking : false,
           companion_sections: { ...DEFAULT_SECTIONS, ...((data as any)?.companion_sections || {}) },
         });
+        setCurrentToken((data as any)?.share_token ?? null);
         setLoading(false);
       });
-    supabase.from('branding_settings')
-      .select('watermark_text, watermark_position, watermark_opacity, allow_companion_download, logo_url')
-      .eq('scope', 'global')
-      .maybeSingle()
-      .then(({ data }) => setBranding(data as any));
-  }, [open, patientId]);
+    if (isPatient) {
+      supabase.from('branding_settings')
+        .select('watermark_text, watermark_position, watermark_opacity, allow_companion_download, logo_url')
+        .eq('scope', 'global')
+        .maybeSingle()
+        .then(({ data }) => setBranding(data as any));
+    }
+  }, [open, rowId, tableName, isPatient]);
 
   const refresh = async () => {
-    const { data } = await supabase.from('patients')
-      .select('share_token_revoked_at, share_token_expires_at, share_token_pin_set_at, share_token_allow_self_booking, companion_sections')
-      .eq('id', patientId).maybeSingle();
+    const patientCols = 'share_token, share_token_revoked_at, share_token_expires_at, share_token_pin_set_at, share_token_allow_self_booking, companion_sections';
+    const nonPatientCols = 'share_token, share_token_revoked_at, share_token_expires_at';
+    const { data } = await supabase.from(tableName as any)
+      .select(isPatient ? patientCols : nonPatientCols)
+      .eq('id', rowId).maybeSingle();
     setState({
       revoked_at: (data as any)?.share_token_revoked_at ?? null,
       expires_at: (data as any)?.share_token_expires_at ?? null,
-      pin_set_at: (data as any)?.share_token_pin_set_at ?? null,
-      allow_self_booking: !!(data as any)?.share_token_allow_self_booking,
+      pin_set_at: isPatient ? ((data as any)?.share_token_pin_set_at ?? null) : null,
+      allow_self_booking: isPatient ? !!(data as any)?.share_token_allow_self_booking : false,
       companion_sections: { ...DEFAULT_SECTIONS, ...((data as any)?.companion_sections || {}) },
     });
+    setCurrentToken((data as any)?.share_token ?? null);
   };
 
   const toggleSection = async (key: string, next: boolean) => {
+    if (!isPatient) return;
     const updated = { ...state.companion_sections, [key]: next };
     setState((s) => ({ ...s, companion_sections: updated }));
     const { error } = await supabase.from('patients')
-      .update({ companion_sections: updated } as any).eq('id', patientId);
+      .update({ companion_sections: updated } as any).eq('id', rowId);
     if (error) toast.error(error.message);
   };
 
   const toggleSelfBooking = async (next: boolean) => {
+    if (!isPatient) return;
     setBusy(true);
     try {
       const { error } = await supabase.from('patients')
         .update({ share_token_allow_self_booking: next } as any)
-        .eq('id', patientId);
+        .eq('id', rowId);
       if (error) throw error;
       toast.success(next ? 'Self-booking enabled' : 'Self-booking disabled');
       await refresh();
@@ -120,8 +144,8 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, pat
   const handleRevoke = async () => {
     setBusy(true);
     try {
-      await revokeShareToken('patient', patientId);
-      toast.success('Companion link revoked');
+      await revokeShareToken(target, rowId);
+      toast.success('Link revoked');
       await refresh();
     } catch (e: any) { toast.error(e?.message || 'Failed'); }
     setBusy(false);
@@ -130,8 +154,8 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, pat
   const handleReenable = async () => {
     setBusy(true);
     try {
-      await setShareTokenExpiry('patient', patientId, days ? parseInt(days, 10) : null);
-      toast.success('Companion link re-enabled');
+      await setShareTokenExpiry(target, rowId, days ? parseInt(days, 10) : null);
+      toast.success('Link re-enabled');
       await refresh();
     } catch (e: any) { toast.error(e?.message || 'Failed'); }
     setBusy(false);
@@ -140,18 +164,54 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, pat
   const handleSaveExpiry = async () => {
     setBusy(true);
     try {
-      await setShareTokenExpiry('patient', patientId, days ? parseInt(days, 10) : null);
+      await setShareTokenExpiry(target, rowId, days ? parseInt(days, 10) : null);
       toast.success(days ? `Link expires in ${days} day(s)` : 'Expiry cleared');
       await refresh();
     } catch (e: any) { toast.error(e?.message || 'Failed'); }
     setBusy(false);
   };
 
+  const handleRegenerate = async () => {
+    if (!confirm('Regenerate this share link? Anyone with the old link will lose access immediately.')) return;
+    setBusy(true);
+    try {
+      await regenerateShareToken(target, rowId);
+      toast.success('New share link issued — old link no longer works');
+      await refresh();
+    } catch (e: any) { toast.error(e?.message || 'Failed'); }
+    setBusy(false);
+  };
+
+  const handleCopyLink = async () => {
+    if (!currentToken) return;
+    const origin = window.location.origin;
+    const path =
+      target === 'patient' ? `/p/${currentToken}` :
+      target === 'phase' ? `/journey/${currentToken}` :
+      `/plan/share/${currentToken}`;
+    const url = `${origin}${path}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success('Link copied');
+    } catch { toast.error('Copy failed'); }
+  };
+
+  const loadViews = async () => {
+    if (!currentToken) { setViews([]); return; }
+    setViewsLoading(true);
+    try {
+      const rows = await fetchShareLinkViews(currentToken, 100);
+      setViews(rows);
+    } catch (e: any) { toast.error(e?.message || 'Failed to load log'); }
+    setViewsLoading(false);
+  };
+
   const handleSavePin = async (clear = false) => {
+    if (!isPatient) return;
     setBusy(true);
     try {
       const { error } = await supabase.rpc('set_patient_portal_pin', {
-        _patient_id: patientId,
+        _patient_id: rowId,
         _pin: clear ? '' : pin.trim(),
       });
       if (error) throw error;
@@ -170,10 +230,12 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, pat
       <DialogContent className="max-w-md max-h-[90vh] flex flex-col p-0 overflow-hidden">
         <DialogHeader className="px-6 pt-6 pb-3 border-b shrink-0">
           <DialogTitle className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4" /> Companion link settings
+            <ShieldCheck className="w-4 h-4" /> {isPatient ? 'Companion link settings' : `${target === 'phase' ? 'Phase' : 'Plan'} share link settings`}
           </DialogTitle>
           <DialogDescription className="text-xs">
-            Control public access for {patientName || 'this project'}'s companion mini-app.
+            {isPatient
+              ? `Control public access for ${patientName || 'this project'}'s companion mini-app.`
+              : `Control public access for ${entityLabel || patientName || 'this shared view'}.`}
           </DialogDescription>
         </DialogHeader>
 
@@ -208,15 +270,28 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, pat
             {/* Revoke / re-enable */}
             <div className="space-y-2 border rounded-md p-3">
               <p className="text-xs font-medium">Access</p>
-              {isRevoked ? (
-                <Button size="sm" onClick={handleReenable} disabled={busy} className="w-full">
-                  Re-enable link
+              <div className="grid grid-cols-2 gap-2">
+                {isRevoked ? (
+                  <Button size="sm" onClick={handleReenable} disabled={busy} className="col-span-2">
+                    Re-enable link
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="destructive" onClick={handleRevoke} disabled={busy} className="gap-1">
+                    <Trash2 className="w-3 h-3" /> Revoke
+                  </Button>
+                )}
+                <Button size="sm" variant="outline" onClick={handleRegenerate} disabled={busy} className="gap-1">
+                  <RefreshCcw className="w-3 h-3" /> Regenerate
                 </Button>
-              ) : (
-                <Button size="sm" variant="destructive" onClick={handleRevoke} disabled={busy} className="w-full gap-1">
-                  <Trash2 className="w-3 h-3" /> Revoke link
+              </div>
+              {currentToken && (
+                <Button size="sm" variant="ghost" onClick={handleCopyLink} className="w-full h-7 text-[11px] gap-1">
+                  <Copy className="w-3 h-3" /> Copy current link
                 </Button>
               )}
+              <p className="text-[10px] text-muted-foreground leading-snug">
+                Regenerate replaces the token — old links stop working immediately. Revoke keeps the token but blocks all access until re-enabled.
+              </p>
             </div>
 
             {/* Expiry */}
@@ -230,7 +305,7 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, pat
                 </Button>
               </div>
               <div className="flex gap-1 flex-wrap items-center">
-                {[7, 30, 90, 180].map(d => (
+                {[1, 7, 30, 90, 180].map(d => (
                   <Button key={d} variant="outline" size="sm" className="h-6 text-[10px] px-2"
                     onClick={() => setDays(String(d))}>{d}d</Button>
                 ))}
@@ -243,6 +318,40 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, pat
               </div>
             </div>
 
+            {/* Access log */}
+            <div className="space-y-2 border rounded-md p-3">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs flex items-center gap-1"><Eye className="w-3 h-3" /> Access log</Label>
+                <Button size="sm" variant="ghost" className="h-6 text-[11px]" onClick={() => { const next = !showLog; setShowLog(next); if (next) loadViews(); }}>
+                  {showLog ? 'Hide' : 'Show'}
+                </Button>
+              </div>
+              {showLog && (
+                <div className="max-h-48 overflow-y-auto text-[11px] space-y-1">
+                  {viewsLoading ? (
+                    <div className="py-2 flex justify-center"><Loader2 className="w-4 h-4 animate-spin text-muted-foreground" /></div>
+                  ) : views.length === 0 ? (
+                    <p className="text-muted-foreground italic py-2">No recorded views yet.</p>
+                  ) : (
+                    views.map(v => (
+                      <div key={v.id} className="flex items-center justify-between gap-2 border-b border-border/50 py-1 last:border-0">
+                        <span title={formatProjectDateTime(v.viewed_at)}>{formatProjectDateTime(v.viewed_at)}</span>
+                        <span className="text-muted-foreground truncate max-w-[160px]" title={v.user_agent || ''}>
+                          {v.user_agent?.split(' ')[0] || '—'}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+              <p className="text-[10px] text-muted-foreground leading-snug">
+                Latest 100 recorded views. IP addresses are stored hashed for privacy.
+              </p>
+            </div>
+
+            {/* Patient-only controls below */}
+            {isPatient && (
+            <>
             {/* PIN */}
             <div className="space-y-2 border rounded-md p-3">
               <Label className="text-xs flex items-center gap-1"><KeyRound className="w-3 h-3" /> PIN protection (4–12 chars)</Label>
@@ -344,6 +453,8 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, pat
                 Applies to all share links (companion, journey, phase, plan, report). Not per-link.
               </p>
             </div>
+            </>
+            )}
           </div>
         )}
         </div>
