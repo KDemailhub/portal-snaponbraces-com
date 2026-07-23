@@ -2493,6 +2493,7 @@ export type Database = {
           case_request_id: string | null
           case_request_item_id: string | null
           client_details: Json | null
+          client_selection_locked_at: string | null
           created_at: string
           currency_local: string | null
           deleted_at: string | null
@@ -2506,9 +2507,11 @@ export type Database = {
           id: string
           invoice_number: string | null
           is_deleted: boolean | null
+          is_dynamic: boolean
           is_locked: boolean | null
           items: Json | null
           merchant_details: Json | null
+          parent_invoice_id: string | null
           patient_id: string | null
           patient_name: string
           phase_id: string | null
@@ -2518,6 +2521,9 @@ export type Database = {
           production_job_id: string | null
           receipt_url: string | null
           secondary_user_ids: Json | null
+          share_expires_at: string | null
+          share_pin: string | null
+          share_token: string | null
           status: string
           tax_data: Json | null
           type: string | null
@@ -2532,6 +2538,7 @@ export type Database = {
           case_request_id?: string | null
           case_request_item_id?: string | null
           client_details?: Json | null
+          client_selection_locked_at?: string | null
           created_at?: string
           currency_local?: string | null
           deleted_at?: string | null
@@ -2545,9 +2552,11 @@ export type Database = {
           id?: string
           invoice_number?: string | null
           is_deleted?: boolean | null
+          is_dynamic?: boolean
           is_locked?: boolean | null
           items?: Json | null
           merchant_details?: Json | null
+          parent_invoice_id?: string | null
           patient_id?: string | null
           patient_name: string
           phase_id?: string | null
@@ -2557,6 +2566,9 @@ export type Database = {
           production_job_id?: string | null
           receipt_url?: string | null
           secondary_user_ids?: Json | null
+          share_expires_at?: string | null
+          share_pin?: string | null
+          share_token?: string | null
           status?: string
           tax_data?: Json | null
           type?: string | null
@@ -2571,6 +2583,7 @@ export type Database = {
           case_request_id?: string | null
           case_request_item_id?: string | null
           client_details?: Json | null
+          client_selection_locked_at?: string | null
           created_at?: string
           currency_local?: string | null
           deleted_at?: string | null
@@ -2584,9 +2597,11 @@ export type Database = {
           id?: string
           invoice_number?: string | null
           is_deleted?: boolean | null
+          is_dynamic?: boolean
           is_locked?: boolean | null
           items?: Json | null
           merchant_details?: Json | null
+          parent_invoice_id?: string | null
           patient_id?: string | null
           patient_name?: string
           phase_id?: string | null
@@ -2596,13 +2611,24 @@ export type Database = {
           production_job_id?: string | null
           receipt_url?: string | null
           secondary_user_ids?: Json | null
+          share_expires_at?: string | null
+          share_pin?: string | null
+          share_token?: string | null
           status?: string
           tax_data?: Json | null
           type?: string | null
           updated_at?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "invoices_parent_invoice_id_fkey"
+            columns: ["parent_invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       journey_steps: {
         Row: {
@@ -3813,6 +3839,113 @@ export type Database = {
           },
         ]
       }
+      product_categories: {
+        Row: {
+          created_at: string
+          id: string
+          image_url: string | null
+          is_active: boolean
+          name: string
+          parent_id: string | null
+          slug: string | null
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          name: string
+          parent_id?: string | null
+          slug?: string | null
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          name?: string
+          parent_id?: string | null
+          slug?: string | null
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_categories_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "product_categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      product_variants: {
+        Row: {
+          attributes: Json
+          created_at: string
+          freight_override: number | null
+          id: string
+          inventory_item_id: string | null
+          is_active: boolean
+          name: string
+          price_override: number | null
+          product_id: string
+          sku: string | null
+          sort_order: number
+          stock_qty: number | null
+          updated_at: string
+        }
+        Insert: {
+          attributes?: Json
+          created_at?: string
+          freight_override?: number | null
+          id?: string
+          inventory_item_id?: string | null
+          is_active?: boolean
+          name: string
+          price_override?: number | null
+          product_id: string
+          sku?: string | null
+          sort_order?: number
+          stock_qty?: number | null
+          updated_at?: string
+        }
+        Update: {
+          attributes?: Json
+          created_at?: string
+          freight_override?: number | null
+          id?: string
+          inventory_item_id?: string | null
+          is_active?: boolean
+          name?: string
+          price_override?: number | null
+          product_id?: string
+          sku?: string | null
+          sort_order?: number
+          stock_qty?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_variants_inventory_item_id_fkey"
+            columns: ["inventory_item_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_variants_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       production_batches: {
         Row: {
           batch_no: number
@@ -4057,6 +4190,62 @@ export type Database = {
             columns: ["job_id"]
             isOneToOne: false
             referencedRelation: "production_jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      products: {
+        Row: {
+          base_price: number
+          category_id: string | null
+          created_at: string
+          description: string | null
+          freight_per_unit: number
+          id: string
+          images: Json
+          is_active: boolean
+          kind: string
+          name: string
+          sort_order: number
+          tax_rule: Json
+          updated_at: string
+        }
+        Insert: {
+          base_price?: number
+          category_id?: string | null
+          created_at?: string
+          description?: string | null
+          freight_per_unit?: number
+          id?: string
+          images?: Json
+          is_active?: boolean
+          kind?: string
+          name: string
+          sort_order?: number
+          tax_rule?: Json
+          updated_at?: string
+        }
+        Update: {
+          base_price?: number
+          category_id?: string | null
+          created_at?: string
+          description?: string | null
+          freight_per_unit?: number
+          id?: string
+          images?: Json
+          is_active?: boolean
+          kind?: string
+          name?: string
+          sort_order?: number
+          tax_rule?: Json
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "products_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "product_categories"
             referencedColumns: ["id"]
           },
         ]
