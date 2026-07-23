@@ -68,6 +68,9 @@ const ExpensesList = lazy(() => import("./pages/ExpensesList"));
 const ReceiptsList = lazy(() => import("./pages/ReceiptsList"));
 const CRMHub = lazy(() => import("./pages/CRMHub"));
 const ProductionDashboard = lazy(() => import("./pages/ProductionDashboard"));
+const Storefront = lazy(() => import("./pages/Storefront"));
+const EstimateBuilder = lazy(() => import("./pages/EstimateBuilder"));
+const PublicEstimate = lazy(() => import("./pages/PublicEstimate"));
 
 const ProductionJobEntry = lazy(() => import("./pages/ProductionJobEntry"));
 const DispatchDashboard = lazy(() => import("./pages/DispatchDashboard"));
@@ -190,6 +193,7 @@ const App = () => (
                     <Route path="/book/:token" element={<PublicBooking />} />
                     <Route path="/b/:token" element={<PublicBookV2 />} />
                     <Route path="/snap/:token" element={<SnapCapture />} />
+                    <Route path="/estimate/:token" element={<PublicEstimate />} />
                     <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
                       <Route index element={<Index />} />
                       <Route path="home" element={<ProtectedRoute><RoleHome /></ProtectedRoute>} />
@@ -293,6 +297,16 @@ const App = () => (
                           <Billing />
                         </ProtectedRoute>
                       } />
+                    <Route path="billing/estimate/new" element={
+                      <ProtectedRoute allowedRoles={['admin', 'accounts', 'receptionist', 'sales']}>
+                        <EstimateBuilder />
+                      </ProtectedRoute>
+                    } />
+                    <Route path="storefront" element={
+                      <ProtectedRoute allowedRoles={['admin', 'accounts', 'receptionist', 'sales']}>
+                        <Storefront />
+                      </ProtectedRoute>
+                    } />
                       <Route path="billing/:invoiceId" element={
                         <ProtectedRoute
                           allowedRoles={['admin', 'accounts', 'sales', 'coordinator', 'customer_agent', 'receptionist', 'lab', 'clinic', 'doctor', 'user']}
