@@ -1,72 +1,88 @@
-## Scope (from your answers)
 
-1. **Chips**: keep drawer, add explicit "Open" button inside the drawer.
-2. **Share links** for Journey/Phase/Plan: Revoke, Regenerate, Expiry presets, Access log — reusing existing DB columns.
-3. **Members**: add `is_internal` flag on `profiles`; Team page filters to internal only; CRM stays external-only.
-4. **Emails/notifications**: audit + fix critical gaps for appointments, billing, plans, cases.
+# Product Catalog & Estimate Pipeline
+
+Build a sellable-product catalog (separate from the clinical Catalogue of presets/procedures) and a lifecycle Estimate → Proforma → Final Invoice, delivered to clients via a public share link and closed by staff recording payment.
 
 ---
 
-## 1. Chip navigation — add "Open" action in preview drawer
+## 1. Data model (hybrid)
 
-- `RelationalPreviewDrawer.tsx`: add a primary "Open" button in the drawer header that navigates via `react-router` to `ENTITY_ROUTES[type](id)` (already exported from `RelationalChip.tsx`), then calls `closePreview()`.
-- Keep current behaviors: hover preview, shift/ctrl-click new tab, back-stack.
-- Extend `useRelationalNav` with an `openFull(type, id)` helper that uses `useNavigate` inside the drawer (drawer is inside Router).
-- No change to `RelationalChip` click semantics.
+New tables, all with the standard four-step (create → grants → RLS → policies) and `updated_at` trigger. `inventory_items` stays as-is; variants can optionally link to it so stock decrement reuses `inventory_transactions`.
 
-## 2. Share-link management (Journey / Phase / Plan)
+- `product_categories` — `id`, `parent_id` (self-FK, nullable → hierarchical tree), `name`, `slug`, `sort_order`, `is_active`, `image_url`.
+- `products` — `id`, `category_id`, `name`, `description`, `kind` ('physical' | 'service'), `base_price`, `freight_per_unit`, `tax_rule` (jsonb: `{mode: 'inclusive'|'exclusive', rates: [...]}`), `images` (jsonb array of storage paths), `is_active`, `sort_order`.
+- `product_variants` — `id`, `product_id`, `name` (e.g. "Large / Blue / Tier 2"), `attributes` (jsonb), `price_override` (nullable → falls back to `products.base_price`), `freight_override` (nullable), `sku`, `stock_qty` (nullable — used when `inventory_item_id` is null), `inventory_item_id` (nullable FK to `inventory_items`), `is_active`, `sort_order`.
 
-Existing columns on `patients`, `phases`, `treatment_plans`: `share_token`, `share_token_expires_at`, `share_token_revoked_at`. Existing `share_link_views` table already captures access.
+Estimate lifecycle **reuses `invoices`** (cleaner: existing print engine, credit tracking, receipts, RLS, financial-module wiring all keep working). Additions:
 
-- Extend `src/lib/share-tokens.ts`:
-  - `regenerateShareToken(target, id)` — sets a fresh `gen_random_uuid()` token, clears `revoked_at`, keeps or resets expiry.
-  - Keep `revokeShareToken` and `setShareTokenExpiry`.
-- Generalize `ShareSettingsDialog.tsx` to accept `target: 'patient' | 'phase' | 'plan'` (currently hardcoded to patient). Preserve patient-only fields (PIN, companion sections, self-booking) behind a target check so phase/plan don't render them.
-- Add "Access log" tab: list latest N rows from `share_link_views` filtered by the current `share_token`, showing viewed_at, user_agent, referrer, ip_hash (masked). Cap at 100 rows.
-- Wire dialog into:
-  - `PlanEditor.tsx` — "Share settings" button next to existing share/copy link.
-  - `PatientDetail` phase card — "Share settings" on each phase's share link menu.
-  - `JourneyView.tsx` — "Share settings" on journey (patient share).
-- Server-side validation already lives in `get-shared-report`, `PatientPortalPublic`, `JourneyView` public path — verify each checks `share_token_revoked_at` and `share_token_expires_at`; patch any that don't.
+- `invoices.type` gains values: `'estimate' | 'proforma' | 'final'` (existing `'standard'` stays for legacy).
+- New columns: `parent_invoice_id` (uuid, self-FK — links proforma → source estimate, final → source proforma), `is_dynamic` (boolean — client can edit selections), `client_selection_locked_at` (timestamptz), `share_token` (text, unique) with `share_expires_at` and `share_pin` (reuses existing share-token helper pattern).
+- `invoices.items` (jsonb) line shape extended: each row can carry `product_id`, `variant_id`, `qty`, `unit_price`, `freight_per_unit`, `tax_rate`, `optional` (boolean — client can toggle in dynamic mode), `selected` (boolean — client's pick).
 
-## 3. Internal vs external members
+Number series: `EST-YYYY-####`, `PRO-YYYY-####`, `INV-YYYY-####` (existing invoice series unchanged).
 
-- **Migration**: add `is_internal boolean not null default true` to `public.profiles`. Backfill:
-  - `true` for anyone in `user_roles` (existing staff already have roles).
-  - `false` for profiles created via patient portal signup (has patient link via `user_assignments.assignment_type='patient'` on themselves, and no role).
-- **TeamManagement page**: filter list to `is_internal = true`. Invite flow already creates internal staff — set `is_internal=true` on create.
-- **CRM Hub**: no change — it already scopes to `patients/clinics/doctors/labs/vendors` entities (not `profiles`). Add a small "Linked user" badge on CRM records where the entity has a profile with `is_internal=false`, so admins can see the app account behind an external contact.
-- **Signup requests flow** (`signup-request-decide`): sets `is_internal=false` by default for patient-portal signups; `true` when admin grants a staff role.
-- No architectural change; single boolean gate + one migration.
+Migration also seeds a top-level `Uncategorised` category and adds indexes on `products.category_id`, `product_variants.product_id`, `invoices.parent_invoice_id`, `invoices.share_token`.
 
-## 4. Email + notification wiring — critical gaps
+## 2. Admin UI
 
-Focus on appointments, billing, plans, cases (per your choice).
+- **New route `/storefront`** with three tabs: **Categories** (tree view, drag-reorder), **Products** (list + editor sheet: images uploader → private storage, base price, freight, tax rule, kind), **Variants** (inline under each product with price/freight overrides and optional link-to-inventory picker).
+- **Estimate builder** at `/billing/estimate/new` (extends existing `Billing.tsx` pattern):
+  - Client picker (existing patient/entity picker), billing-address placeholders auto-fill from CRM.
+  - Product/variant search modal pulling from `products` (fuzzy on name/SKU).
+  - **Type toggle**: Static (fixed) vs Dynamic (client-editable).
+  - For Dynamic: per-line `optional` checkbox and "suggested qty" to seed the client view.
+  - Live totals: subtotal + freight + tax → grand total (reuses `src/lib/money.ts` helpers).
+- **Lifecycle actions** on the estimate detail:
+  - "Send to client" → generates `share_token`, opens `ShareSettingsDialog` (already generalized) with expiry + PIN.
+  - When status flips to `approved`: locks lines, creates child `type='proforma'` invoice (copy of selected lines only), emits `estimate.approved` domain event.
+  - On proforma "Mark paid" (existing `RecordPaymentDialog`): once balance ≤ 0, auto-creates child `type='final'` invoice, decrements stock (via `inventory_transactions` when variant is inventory-linked; otherwise `product_variants.stock_qty`), emits `proforma.paid` + `invoice.final.created`.
 
-Audit method (in-code, no runtime queries required):
-- Cross-reference `EMAIL_TEMPLATE_MAP` in `src/lib/notifications.ts` against `notification_templates` rows in DB.
-- Cross-reference `TEMPLATES` registry in `supabase/functions/_shared/transactional-email-templates/registry.ts` against `EMAIL_TEMPLATE_MAP` values.
-- Grep `sendNotification({...eventType:...})` call sites to confirm every critical event actually fires.
+## 3. Public client experience
 
-Known-gap fixes to include in this pass:
-- **Appointments**: verify `appointment.rescheduled`, `appointment.cancelled`, `appointment.checked_in` all trigger `sendNotification` from the mutation sites (`useAppointmentChangeRequests`, `AppointmentCalendar`, `KioskCheckIn`, `appointment-change-decide` edge fn). Add missing calls.
-- **Billing**: `invoice.created`, `invoice.paid`/`payment_recorded`, credit-note issued — confirm `Billing.tsx`, `PatientLedger.tsx`, and `useBillingMutations` fire these. Add template rows if missing.
-- **Plans**: `plan.published`, `treatment_plan.approved`, `treatment_plan.completed`, `treatment_plan_option.executed` — confirm PlanEditor publish + approval mutation paths call `sendNotification`.
-- **Cases**: `case_request.submitted`, `case_request.converted`, `case_accepted`, `case_rejected` — confirm `CaseSubmission`, `SubmittedCases`, `case-conversion.ts` fire notifications.
-- Ensure every event's template exists in `notification_templates` and its mapped transactional template exists in `registry.ts`; add missing rows via `insert` and any missing `.tsx` files.
-- Do NOT touch email infrastructure/queue — already working per prior sessions.
+- **New public route `/estimate/:token`** (unauth, mirrors journey/plan share pages).
+  - Static mode: read-only line list + Approve / Reject buttons + optional PIN gate.
+  - Dynamic mode: interactive catalog card grid, variant dropdowns, qty steppers, optional-line toggles; totals recalc in real-time; Approve locks selections; Reject sends back with a note.
+  - Approval path posts to a new edge function `estimate-decide` that verifies token+PIN, snapshots selections into a locked `items` jsonb, flips status → `approved`, and triggers the proforma creation server-side (avoids client tampering).
+- Public page hides all internal chrome (matches existing shared-report page look-and-feel).
 
-Deliverable: a short in-chat table of "audited → OK / added → template + call site" so you can see coverage.
+## 4. Edge functions
 
-## Technical details
+- `estimate-decide` — verifies token/PIN, applies client selections, transitions estimate → approved, spawns proforma. Uses service role.
+- Reuses existing `send-transactional-email` + `EMAIL_TEMPLATE_MAP` — new template keys added: `estimate.sent`, `estimate.approved`, `estimate.rejected`, `proforma.created`, `proforma.paid`, `invoice.final.created`. Templates follow the existing branded React Email pattern under `_shared/transactional-email-templates/`.
 
-- Migration adds one column and a backfill UPDATE; RLS unchanged (profiles policies already scope by user_id).
-- `share_link_views` insert already happens server-side in `get-shared-report`; verified reused by phase/plan share targets via the same edge function or `PatientPortalPublic`. If phase/plan share doesn't currently log views, add a small insert in the respective public loaders.
-- Regeneration uses `crypto.randomUUID()` client-side then `.update({ share_token, share_token_revoked_at: null })`.
-- No changes to `RelationalChip` API, so all chip refactors from previous pass remain valid.
+## 5. Notifications & events
 
-## Out of scope this pass
+- New `domain_events` types wired through `event-dispatcher`: `estimate.created|sent|approved|rejected`, `proforma.created|paid`, `invoice.final.created`.
+- In-app notifications go to the assigned staff owner (creator + primary_user_id); emails go to the client contact captured on the estimate. Admin-copy toggle honours the existing `AdminSignupRequests`-style per-event admin CC flag.
 
-- Full email/notification coverage for non-critical modules (inventory, aligners, KB, etc.) — can follow up.
-- Migrating CRM entities into `profiles`. External contacts remain in CRM tables; only the internal/external flag is added.
-- Redesign of drawer or navigation UX beyond adding the Open button.
+## 6. Financial module integration
+
+- Final invoices land in the existing Billing list with `type='final'`; existing receipts, credit-tracking, print, and analytics keep working unchanged because we reuse the `invoices` table.
+- New Analytics tile "Estimate → Invoice conversion" (count + $ volume) added to `Analytics.tsx` — small, additive.
+
+## 7. Permissions
+
+- New `permissions` rows: `storefront.view|manage`, `estimate.create|send|approve_override|delete`. Seeded into `role_permissions` for `admin`, `accounts`, `receptionist` (create/send/edit), `sales` (create/send), and view-only for `doctor`/`coordinator`. Enforced via existing `<Can>` component and RLS `has_role`/`has_permission` helpers.
+
+## 8. Wiring & guardrails
+
+- `RelationalChip` gains `product` and `estimate` types so line-level chips deep-link back to catalog and lifecycle docs.
+- `catalogue-dependencies.ts` extended: deleting a product/variant checks references in `invoices.items` and blocks hard delete when used (offers Archive).
+- Reuses existing `src/services/billing.ts` for all invoice mutations (adds `createEstimate`, `approveEstimate`, `convertToProforma`, `finalizeInvoice`) so `domain_events` emission stays centralized.
+- Surface linter registry gets the new storefront + estimate pages so future contributors can't bypass the service layer.
+
+---
+
+## Technical notes
+
+- **No changes** to `presets`, `procedures`, `inventory_items` schemas — variants optionally reference `inventory_items.id`; stock decrement uses `inventory_transactions` with `transaction_type='sale'`.
+- Migration order per new table: CREATE → GRANT (authenticated + service_role; no anon since RLS scopes to workspace/role) → ENABLE RLS → CREATE POLICY (admin/sales/accounts full, others read-only).
+- Public share endpoints validate `share_token` server-side only; token/PIN never bypass RLS because the edge function uses service role after explicit checks.
+- All money math routed through `src/lib/money.ts` to keep currency + FX consistent with the rest of Billing.
+- No Lovable Payments enabled per your answer — manual mark-paid only; the door is left open (a webhook could later call the same `finalizeInvoice` service function).
+
+## Out of scope (flag for later)
+
+- Online payment collection (Stripe/Paddle) — deferred.
+- Client-authenticated portal — using public share link only.
+- Multi-store / per-store inventory partitioning — single-store scope for now (Store ID linkage recorded on the invoice via existing `merchant_details` jsonb; no new table).
