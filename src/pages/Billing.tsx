@@ -823,6 +823,22 @@ export default function Billing() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* LEFT: Invoice editor (8/12) */}
           <div className="lg:col-span-8 space-y-4">
+            {/* Internal notes carried in from an estimate approval / rejection.
+                Never printed; visible only to staff. */}
+            {Array.isArray((clientDetails as any).internal_notes) && (clientDetails as any).internal_notes.length > 0 && (
+              <Card className="border-amber-300/60 bg-amber-50/40 dark:bg-amber-950/20">
+                <CardHeader className="pb-2"><CardTitle className="text-sm">Client notes (internal)</CardTitle></CardHeader>
+                <CardContent className="space-y-1.5">
+                  {(clientDetails as any).internal_notes.map((n: any, i: number) => (
+                    <div key={i} className="text-xs">
+                      <span className="font-medium capitalize">{n.decision || 'note'}</span>
+                      {n.at && <span className="text-muted-foreground"> · {format(new Date(n.at), 'dd MMM yyyy HH:mm')}</span>}
+                      <div className="whitespace-pre-wrap">{n.text}</div>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            )}
             {/* Patient / Client */}
             <Card>
               <CardHeader className="pb-3"><CardTitle className="text-sm">Client Details</CardTitle></CardHeader>
