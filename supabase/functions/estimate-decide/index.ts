@@ -3,7 +3,9 @@
  *
  * Verifies the share_token (+ optional PIN), applies client selections in
  * dynamic mode, flips the estimate to approved/rejected, and — on approve —
- * spawns a child proforma invoice with only the selected lines.
+ * spawns a child *final* invoice with only the selected lines. The client's
+ * note is captured on both the estimate and the child invoice as an internal
+ * note (never exposed on the public share view).
  */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
@@ -54,6 +56,7 @@ Deno.serve(async (req) => {
         status: 'rejected',
         client_selection_locked_at: new Date().toISOString(),
         items,
+        client_details: appendInternalNote(est.client_details, body.note, 'reject'),
       }).eq('id', est.id);
       if (ue) return json({ error: 'update_failed', detail: ue.message }, 500);
 
@@ -66,37 +69,39 @@ Deno.serve(async (req) => {
     const selectedLines = items.filter((l: any) => !l.optional || l.selected !== false);
     const totals = computeTotals(selectedLines);
 
-    const proformaNumber = await nextNumber(admin, 'PRO');
+    const invoiceNumber = await nextNumber(admin, 'INV');
+    const rate = Number(est.exchange_rate) || 1;
     const { data: pro, error: pe } = await admin.from('invoices').insert({
       user_id: est.user_id,
       patient_id: est.patient_id,
       patient_name: est.patient_name,
       primary_user_id: est.primary_user_id,
-      type: 'proforma',
+      type: 'standard',
       status: 'sent',
       parent_invoice_id: est.id,
       currency_local: est.currency_local,
-      exchange_rate: est.exchange_rate,
-      invoice_number: proformaNumber,
-      display_id: proformaNumber,
+      exchange_rate: rate,
+      invoice_number: invoiceNumber,
+      display_id: invoiceNumber,
       items: selectedLines,
-      client_details: est.client_details,
+      client_details: appendInternalNote(est.client_details, body.note, 'approve'),
       merchant_details: est.merchant_details,
-      amount_usd: totals.grand_total / Number(est.exchange_rate || 1),
+      amount_usd: Number((totals.grand_total / rate).toFixed(2)) || 0,
       balance_due: totals.grand_total,
     }).select().single();
-    if (pe) return json({ error: 'proforma_failed', detail: pe.message }, 500);
+    if (pe) return json({ error: 'invoice_failed', detail: pe.message }, 500);
 
     await admin.from('invoices').update({
       status: 'approved',
       client_selection_locked_at: new Date().toISOString(),
       items,
+      client_details: appendInternalNote(est.client_details, body.note, 'approve'),
     }).eq('id', est.id);
 
-    await emit(admin, 'estimate.approved', est.id, est.patient_id, { proforma_id: pro.id });
-    await emit(admin, 'proforma.created', pro.id, est.patient_id, { estimate_id: est.id, total: totals.grand_total });
+    await emit(admin, 'estimate.approved', est.id, est.patient_id, { invoice_id: pro.id });
+    await emit(admin, 'invoice.created', pro.id, est.patient_id, { estimate_id: est.id, total: totals.grand_total, invoice_number: invoiceNumber });
 
-    return json({ ok: true, decision: 'approved', proforma_id: pro.id });
+    return json({ ok: true, decision: 'approved', invoice_id: pro.id, invoice_number: invoiceNumber });
   } catch (e) {
     return json({ error: 'internal', detail: String(e) }, 500);
   }
@@ -133,6 +138,21 @@ async function nextNumber(admin: any, prefix: 'PRO' | 'INV') {
   const last = data?.[0]?.invoice_number as string | undefined;
   const n = last ? parseInt(last.split('-').pop() || '0', 10) + 1 : 1;
   return `${prefix}-${year}-${String(n).padStart(4, '0')}`;
+}
+
+function appendInternalNote(clientDetails: any, note: string | undefined | null, decision: 'approve' | 'reject') {
+  const base = (clientDetails && typeof clientDetails === 'object') ? { ...clientDetails } : {};
+  const trimmed = (note ?? '').trim();
+  if (!trimmed) return base;
+  const existing: any[] = Array.isArray(base.internal_notes) ? base.internal_notes : [];
+  existing.push({
+    at: new Date().toISOString(),
+    source: 'client_share',
+    decision,
+    text: trimmed,
+  });
+  base.internal_notes = existing;
+  return base;
 }
 
 async function emit(admin: any, eventType: string, aggregateId: string, patientId: string | null, payload: Record<string, unknown>) {
