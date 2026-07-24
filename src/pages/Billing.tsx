@@ -1336,6 +1336,13 @@ export default function Billing() {
             <p className="text-sm whitespace-pre-wrap">{merchantDetails.bank_details}</p>
           </div>
         )}
+        {/* Terms & conditions (carried from estimate) */}
+        {(merchantDetails as any).terms_conditions && (
+          <div className="mt-4 pt-3 border-t">
+            <p className="text-sm font-bold">Terms &amp; Conditions:</p>
+            <p className="text-xs whitespace-pre-wrap">{(merchantDetails as any).terms_conditions}</p>
+          </div>
+        )}
 
         <div className="mt-8 text-center text-xs text-muted-foreground">
           <p>This is a computer-generated invoice.</p>

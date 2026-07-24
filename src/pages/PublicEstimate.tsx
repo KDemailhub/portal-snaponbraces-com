@@ -99,7 +99,7 @@ export default function PublicEstimate() {
         <h2 className="text-lg font-semibold">{decided === 'approve' ? 'Estimate approved' : 'Estimate rejected'}</h2>
         <p className="text-xs text-muted-foreground">
           {decided === 'approve'
-            ? 'Thank you — a proforma invoice will be sent to you shortly.'
+            ? 'Thank you — a final invoice will be sent to you shortly.'
             : 'Thanks for the feedback. The team has been notified.'}
         </p>
       </Card>
