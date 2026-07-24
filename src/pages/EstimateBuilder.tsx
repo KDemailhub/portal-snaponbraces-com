@@ -205,6 +205,7 @@ function ProductPicker({ open, onClose, onPick, allowOptional }: {
       unit_price: eff.unit_price,
       freight_per_unit: eff.freight_per_unit,
       tax_rate: 0,
+      images: p.images ?? [],
       optional: allowOptional ? false : undefined,
       selected: true,
     }]);
