@@ -113,8 +113,8 @@ export default function EstimateBuilder() {
         lines,
         currency_local: currency,
         due_date: dueDate || null,
-        client_details: { ...clientDetails, name: clientDetails.name || patientName },
-        merchant_details: merchantDetails,
+        client_details: { ...clientDetails, name: clientDetails.name || patientName } as Record<string, unknown>,
+        merchant_details: { ...merchantDetails } as Record<string, unknown>,
       });
       if (andSend) {
         const sent = await sendEstimate(inv.id, { expiresInDays: 30 });
