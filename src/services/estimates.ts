@@ -25,6 +25,9 @@ export interface EstimateLine {
   unit_price: number;
   freight_per_unit: number;
   tax_rate: number;
+  /** Snapshot of the product images at estimate time so the share link
+   *  keeps working even if the catalog is edited later. */
+  images?: string[];
   /** Dynamic mode: line can be toggled off by the client. */
   optional?: boolean;
   /** Dynamic mode: client's current selection state. */
