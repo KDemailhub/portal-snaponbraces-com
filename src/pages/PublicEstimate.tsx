@@ -82,7 +82,7 @@ export default function PublicEstimate() {
         pin: row?.share_pin ? pin : null,
         decision,
         selections: row?.is_dynamic ? Object.entries(selections).map(([id, s]) => ({ id, selected: s.selected, qty: s.qty })) : undefined,
-        note: decision === 'reject' ? note : undefined,
+        note: note?.trim() ? note.trim() : undefined,
       });
       setDecided(decision);
     } catch (e: any) { toast.error(e.message); }
@@ -181,7 +181,7 @@ export default function PublicEstimate() {
                 <Input placeholder="Enter PIN to confirm" value={pin} onChange={e => setPin(e.target.value)} className="max-w-xs" />
               </div>
             )}
-            <Textarea placeholder="Optional note for your team…" value={note} onChange={e => setNote(e.target.value)} />
+            <Textarea placeholder="Optional note for the team (kept private — not shown on the invoice)…" value={note} onChange={e => setNote(e.target.value)} />
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => submit('reject')} disabled={busy}>Reject</Button>
               <Button onClick={() => submit('approve')} disabled={busy}>{busy ? 'Submitting…' : 'Approve'}</Button>
