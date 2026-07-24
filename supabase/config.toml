@@ -16,3 +16,6 @@ verify_jwt = false
 
 [functions.get-shared-report]
 verify_jwt = false
+
+[functions.estimate-decide]
+verify_jwt = false
