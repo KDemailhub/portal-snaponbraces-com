@@ -15,6 +15,7 @@ import { Loader2, ShieldCheck, XCircle, CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { computeTotals, decideEstimate, type EstimateLine } from '@/services/estimates';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
 
 interface EstimateRow {
   id: string;
@@ -40,6 +41,7 @@ export default function PublicEstimate() {
   const [selections, setSelections] = useState<Record<string, { selected: boolean; qty: number }>>({});
   const [busy, setBusy] = useState(false);
   const [decided, setDecided] = useState<null | 'approve' | 'reject'>(null);
+  const [gallery, setGallery] = useState<{ images: string[]; idx: number; name: string } | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -129,9 +131,24 @@ export default function PublicEstimate() {
                   {row.is_dynamic && l.optional && (
                     <input type="checkbox" checked={sel.selected} onChange={e => setSelections(s => ({ ...s, [l.id]: { ...sel, selected: e.target.checked } }))} />
                   )}
+                  {l.images && l.images.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setGallery({ images: l.images!, idx: 0, name: l.name })}
+                      className="h-10 w-10 rounded border overflow-hidden bg-muted shrink-0 hover:ring-2 hover:ring-primary/40"
+                      aria-label={`View images for ${l.name}`}
+                    >
+                      <img src={l.images[0]} alt="" className="h-full w-full object-cover" loading="lazy" />
+                    </button>
+                  )}
                   <div>
                     <div className="text-sm">{l.name}</div>
                     {l.description && <div className="text-[11px] text-muted-foreground">{l.description}</div>}
+                    {l.images && l.images.length > 1 && (
+                      <button type="button" onClick={() => setGallery({ images: l.images!, idx: 0, name: l.name })} className="text-[11px] text-primary hover:underline">
+                        View {l.images.length} images
+                      </button>
+                    )}
                   </div>
                 </div>
                 {row.is_dynamic ? (
@@ -172,6 +189,28 @@ export default function PublicEstimate() {
           </Card>
         )}
       </div>
+      <Dialog open={!!gallery} onOpenChange={o => !o && setGallery(null)}>
+        <DialogContent className="max-w-3xl">
+          {gallery && (
+            <div className="space-y-2">
+              <div className="text-sm font-medium">{gallery.name}</div>
+              <div className="w-full max-h-[70vh] flex items-center justify-center bg-muted rounded overflow-hidden">
+                <img src={gallery.images[gallery.idx]} alt={gallery.name} className="max-h-[70vh] object-contain" />
+              </div>
+              {gallery.images.length > 1 && (
+                <div className="flex gap-2 overflow-x-auto">
+                  {gallery.images.map((src, i) => (
+                    <button key={i} type="button" onClick={() => setGallery(g => g && ({ ...g, idx: i }))}
+                      className={`h-14 w-14 rounded border overflow-hidden shrink-0 ${i === gallery.idx ? 'ring-2 ring-primary' : ''}`}>
+                      <img src={src} alt="" className="h-full w-full object-cover" loading="lazy" />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

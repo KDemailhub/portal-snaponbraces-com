@@ -20,8 +20,9 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, Trash2, Package, FolderTree, FileText } from 'lucide-react';
+import { Plus, Trash2, Package, FolderTree, FileText, Upload, ImagePlus } from 'lucide-react';
 import { toast } from 'sonner';
+import { supabase } from '@/integrations/supabase/client';
 import {
   listCategories, upsertCategory, deleteCategory,
   listProducts, upsertProduct, deleteProduct,
@@ -143,6 +144,13 @@ function ProductsTab() {
       <div className="grid gap-2">
         {filtered.map(p => (
           <Card key={p.id} className="p-2 flex items-center gap-3 cursor-pointer hover:bg-accent/30" onClick={() => setEditId(p.id)}>
+            {p.images?.[0] ? (
+              <img src={p.images[0]} alt="" className="h-10 w-10 rounded object-cover border" />
+            ) : (
+              <div className="h-10 w-10 rounded border bg-muted flex items-center justify-center text-muted-foreground">
+                <ImagePlus className="h-4 w-4" />
+              </div>
+            )}
             <div className="flex-1">
               <div className="text-sm font-medium">{p.name}</div>
               <div className="text-[11px] text-muted-foreground">{catName(p.category_id)} · {p.kind} · {p.is_active ? 'Active' : 'Inactive'}</div>
@@ -216,6 +224,22 @@ function ProductEditor({ open, productId, categories, onClose, onSaved }: {
 
   const addVariant = () => setVariants(vs => [...vs, { id: crypto.randomUUID(), product_id: productId ?? '', name: '', attributes: {}, price_override: null, freight_override: null, sku: null, stock_qty: null, inventory_item_id: null, is_active: true, sort_order: vs.length } as ProductVariant]);
 
+  const uploadImages = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    const urls: string[] = [];
+    for (const f of Array.from(files)) {
+      const ext = f.name.split('.').pop() || 'jpg';
+      const key = `products/${productId ?? 'new'}/${crypto.randomUUID()}.${ext}`;
+      const { error } = await supabase.storage.from('product-images').upload(key, f, { cacheControl: '3600', upsert: false });
+      if (error) { toast.error(error.message); continue; }
+      const { data } = supabase.storage.from('product-images').getPublicUrl(key);
+      urls.push(data.publicUrl);
+    }
+    if (urls.length) setP(prev => ({ ...prev, images: [ ...(prev.images ?? []), ...urls ] }));
+  };
+
+  const removeImage = (url: string) => setP(prev => ({ ...prev, images: (prev.images ?? []).filter(u => u !== url) }));
+
   return (
     <Sheet open={open} onOpenChange={o => !o && onClose()}>
       <SheetContent side="right" className="w-full sm:max-w-2xl overflow-y-auto">
@@ -223,6 +247,24 @@ function ProductEditor({ open, productId, categories, onClose, onSaved }: {
         <div className="space-y-3 py-3">
           <div><Label>Name</Label><Input value={p.name ?? ''} onChange={e => setP({ ...p, name: e.target.value })} /></div>
           <div><Label>Description</Label><Textarea value={p.description ?? ''} onChange={e => setP({ ...p, description: e.target.value })} /></div>
+          <div>
+            <Label>Images</Label>
+            <p className="text-[11px] text-muted-foreground mb-1">Shown as thumbnails on estimates &amp; proformas — click expands the full gallery. Not part of Global Assets.</p>
+            <div className="flex flex-wrap gap-2">
+              {(p.images ?? []).map(src => (
+                <div key={src} className="relative h-16 w-16 rounded border overflow-hidden group">
+                  <img src={src} alt="" className="h-full w-full object-cover" />
+                  <button type="button" onClick={() => removeImage(src)} className="absolute top-0 right-0 bg-background/80 rounded-bl p-0.5 opacity-0 group-hover:opacity-100" aria-label="Remove">
+                    <Trash2 className="h-3 w-3 text-destructive" />
+                  </button>
+                </div>
+              ))}
+              <label className="h-16 w-16 rounded border border-dashed flex items-center justify-center cursor-pointer hover:bg-accent/40" title="Upload images">
+                <Upload className="h-4 w-4 text-muted-foreground" />
+                <input type="file" accept="image/*" multiple className="hidden" onChange={e => uploadImages(e.target.files)} />
+              </label>
+            </div>
+          </div>
           <div className="grid grid-cols-2 gap-2">
             <div>
               <Label>Category</Label>
