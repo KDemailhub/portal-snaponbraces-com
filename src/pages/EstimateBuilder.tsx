@@ -16,6 +16,7 @@ import { Switch } from '@/components/ui/switch';
 import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Plus, Trash2, Search } from 'lucide-react';
+import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { listProducts, listVariants, effectivePrice, type Product, type ProductVariant } from '@/services/storefront';
 import { createEstimate, computeTotals, sendEstimate, type EstimateLine } from '@/services/estimates';
@@ -26,20 +27,51 @@ export default function EstimateBuilder() {
   const [patientId, setPatientId] = useState<string | null>(null);
   const [patientName, setPatientName] = useState('');
   const [patientQuery, setPatientQuery] = useState('');
-  const [patientResults, setPatientResults] = useState<Array<{ id: string; display_id: string | null; patient_name: string }>>([]);
+  const [patientResults, setPatientResults] = useState<Array<PatientHit>>([]);
   const [isDynamic, setIsDynamic] = useState(false);
   const [lines, setLines] = useState<EstimateLine[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [clientDetails, setClientDetails] = useState<ClientDetails>({ name: '', email: '', phone: '', address: '', doctor_name: '', clinic_name: '', company_name: '' });
+  const [merchantDetails, setMerchantDetails] = useState<MerchantDetails>({ name: '', email: '', phone: '', address: '', gst_number: '', bank_details: '', terms_conditions: '' });
+  const [currency, setCurrency] = useState('USD');
+  const [dueDate, setDueDate] = useState<string>('');
 
-  // Simple patient/case lookup so the estimate has a target.
+  // Load merchant defaults from app_settings.org_profile once.
+  useEffect(() => {
+    (async () => {
+      const { data } = await supabase.from('app_settings').select('value').eq('key', 'org_profile').maybeSingle();
+      const v: any = data?.value || {};
+      setMerchantDetails(m => ({
+        name: m.name || v.brand_name || v.clinic_name || v.company_name || '',
+        email: m.email || v.email || '',
+        phone: m.phone || v.phone || '',
+        address: m.address || v.address || '',
+        gst_number: m.gst_number || v.gst_number || '',
+        bank_details: m.bank_details || v.bank_details || '',
+        terms_conditions: m.terms_conditions || v.terms_conditions || v.invoice_terms || '',
+      }));
+    })();
+  }, []);
+
+  // Live patient search across name / display id / doctor / clinic / lab / company / email.
   useEffect(() => {
     if (!patientQuery.trim()) { setPatientResults([]); return; }
     const t = setTimeout(async () => {
+      const q = patientQuery.replace(/[,()]/g, ' ').trim();
+      const like = `%${q}%`;
       const { data } = await supabase
         .from('patients')
-        .select('id, display_id, patient_name')
-        .or(`patient_name.ilike.%${patientQuery}%,display_id.ilike.%${patientQuery}%`)
+        .select('id, display_id, patient_name, doctor_name, clinic_name, lab_name, company_name, contact_email, contact_phone')
+        .or([
+          `patient_name.ilike.${like}`,
+          `display_id.ilike.${like}`,
+          `doctor_name.ilike.${like}`,
+          `clinic_name.ilike.${like}`,
+          `lab_name.ilike.${like}`,
+          `company_name.ilike.${like}`,
+          `contact_email.ilike.${like}`,
+        ].join(','))
         .limit(8);
       setPatientResults((data as any) || []);
     }, 250);
@@ -53,6 +85,22 @@ export default function EstimateBuilder() {
     setLines(ls => ls.map(l => l.id === id ? { ...l, ...patch } : l));
   const removeLine = (id: string) => setLines(ls => ls.filter(l => l.id !== id));
 
+  const pickPatient = (r: PatientHit) => {
+    setPatientId(r.id);
+    setPatientName(r.patient_name);
+    setClientDetails(cd => ({
+      ...cd,
+      name: r.patient_name || cd.name,
+      email: r.contact_email || cd.email,
+      phone: r.contact_phone || cd.phone,
+      doctor_name: r.doctor_name || cd.doctor_name,
+      clinic_name: r.clinic_name || cd.clinic_name,
+      company_name: r.company_name || cd.company_name,
+    }));
+    setPatientResults([]);
+    setPatientQuery('');
+  };
+
   const save = async (andSend: boolean) => {
     if (!patientName.trim()) { toast.error('Pick a client / project'); return; }
     if (lines.length === 0) { toast.error('Add at least one line'); return; }
@@ -63,6 +111,10 @@ export default function EstimateBuilder() {
         patient_name: patientName,
         is_dynamic: isDynamic,
         lines,
+        currency_local: currency,
+        due_date: dueDate || null,
+        client_details: { ...clientDetails, name: clientDetails.name || patientName } as Record<string, unknown>,
+        merchant_details: { ...merchantDetails } as Record<string, unknown>,
       });
       if (andSend) {
         const sent = await sendEstimate(inv.id, { expiresInDays: 30 });
@@ -82,7 +134,7 @@ export default function EstimateBuilder() {
     <div className="p-4 space-y-4 max-w-5xl mx-auto">
       <div>
         <h1 className="text-xl font-semibold">New Estimate</h1>
-        <p className="text-xs text-muted-foreground">Draft a quote from the product catalog, share it with your client, and it converts into a proforma on approval and a final invoice on payment.</p>
+        <p className="text-xs text-muted-foreground">Draft a quote from the product catalog, share it with your client. On approval it becomes a final invoice — record payments and expenses on it like any other invoice.</p>
       </div>
 
       {/* Client picker */}
@@ -90,21 +142,29 @@ export default function EstimateBuilder() {
         <Label>Client / Project</Label>
         {patientId ? (
           <div className="flex items-center gap-2">
-            <div className="flex-1 text-sm">{patientName}</div>
+            <div className="flex-1 text-sm">
+              <div className="font-medium">{patientName}</div>
+              <div className="text-[11px] text-muted-foreground">
+                {[clientDetails.doctor_name && `Dr. ${clientDetails.doctor_name}`, clientDetails.clinic_name, clientDetails.company_name].filter(Boolean).join(' · ')}
+              </div>
+            </div>
             <Button size="sm" variant="ghost" onClick={() => { setPatientId(null); setPatientName(''); }}>Change</Button>
           </div>
         ) : (
           <>
             <div className="relative">
               <Search className="absolute left-2 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-              <Input className="pl-8" placeholder="Search projects…" value={patientQuery} onChange={e => setPatientQuery(e.target.value)} />
+              <Input className="pl-8" placeholder="Search projects, doctor, clinic, company, email…" value={patientQuery} onChange={e => setPatientQuery(e.target.value)} />
             </div>
             {patientResults.length > 0 && (
-              <div className="border rounded-md divide-y">
+              <div className="border rounded-md divide-y max-h-64 overflow-y-auto">
                 {patientResults.map(r => (
                   <button key={r.id} type="button" className="w-full text-left px-2 py-1.5 hover:bg-accent text-sm"
-                    onClick={() => { setPatientId(r.id); setPatientName(r.patient_name); setPatientResults([]); setPatientQuery(''); }}>
-                    {r.patient_name} <span className="text-xs text-muted-foreground">{r.display_id}</span>
+                    onClick={() => pickPatient(r)}>
+                    <div className="font-medium">{r.patient_name} <span className="text-xs text-muted-foreground">{r.display_id}</span></div>
+                    <div className="text-[11px] text-muted-foreground">
+                      {[r.doctor_name && `Dr. ${r.doctor_name}`, r.clinic_name, r.lab_name, r.company_name].filter(Boolean).join(' · ')}
+                    </div>
                   </button>
                 ))}
               </div>
@@ -114,6 +174,47 @@ export default function EstimateBuilder() {
             </div>
           </>
         )}
+      </Card>
+
+      {/* Client details */}
+      <Card className="p-3 space-y-2">
+        <div className="text-sm font-medium">Client details <span className="text-[11px] text-muted-foreground">(auto-filled from project — edit as needed)</span></div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+          <Input placeholder="Client name" value={clientDetails.name} onChange={e => setClientDetails(c => ({ ...c, name: e.target.value }))} />
+          <Input placeholder="Email" value={clientDetails.email} onChange={e => setClientDetails(c => ({ ...c, email: e.target.value }))} />
+          <Input placeholder="Phone" value={clientDetails.phone} onChange={e => setClientDetails(c => ({ ...c, phone: e.target.value }))} />
+          <Input placeholder="Doctor" value={clientDetails.doctor_name} onChange={e => setClientDetails(c => ({ ...c, doctor_name: e.target.value }))} />
+          <Input placeholder="Clinic" value={clientDetails.clinic_name} onChange={e => setClientDetails(c => ({ ...c, clinic_name: e.target.value }))} />
+          <Input placeholder="Company" value={clientDetails.company_name} onChange={e => setClientDetails(c => ({ ...c, company_name: e.target.value }))} />
+        </div>
+        <Textarea placeholder="Address" value={clientDetails.address} onChange={e => setClientDetails(c => ({ ...c, address: e.target.value }))} rows={2} />
+      </Card>
+
+      {/* Merchant details */}
+      <Card className="p-3 space-y-2">
+        <div className="text-sm font-medium">Your company details <span className="text-[11px] text-muted-foreground">(defaults from org profile — carry to final invoice)</span></div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+          <Input placeholder="Company name" value={merchantDetails.name} onChange={e => setMerchantDetails(m => ({ ...m, name: e.target.value }))} />
+          <Input placeholder="Email" value={merchantDetails.email} onChange={e => setMerchantDetails(m => ({ ...m, email: e.target.value }))} />
+          <Input placeholder="Phone" value={merchantDetails.phone} onChange={e => setMerchantDetails(m => ({ ...m, phone: e.target.value }))} />
+          <Input placeholder="GST / Tax ID" value={merchantDetails.gst_number} onChange={e => setMerchantDetails(m => ({ ...m, gst_number: e.target.value }))} />
+        </div>
+        <Textarea placeholder="Company address" value={merchantDetails.address} onChange={e => setMerchantDetails(m => ({ ...m, address: e.target.value }))} rows={2} />
+        <Textarea placeholder="Bank / UPI details (shown on printed invoice)" value={merchantDetails.bank_details} onChange={e => setMerchantDetails(m => ({ ...m, bank_details: e.target.value }))} rows={2} />
+        <div>
+          <Label className="text-xs">Terms &amp; conditions</Label>
+          <Textarea placeholder="Payment terms, warranties, etc. — carried to the final invoice." value={merchantDetails.terms_conditions} onChange={e => setMerchantDetails(m => ({ ...m, terms_conditions: e.target.value }))} rows={3} />
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <Label className="text-xs">Currency</Label>
+            <Input value={currency} onChange={e => setCurrency(e.target.value.toUpperCase())} />
+          </div>
+          <div>
+            <Label className="text-xs">Valid until</Label>
+            <Input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} />
+          </div>
+        </div>
       </Card>
 
       {/* Mode + Lines */}
@@ -166,6 +267,27 @@ export default function EstimateBuilder() {
   );
 }
 
+interface PatientHit {
+  id: string;
+  display_id: string | null;
+  patient_name: string;
+  doctor_name?: string | null;
+  clinic_name?: string | null;
+  lab_name?: string | null;
+  company_name?: string | null;
+  contact_email?: string | null;
+  contact_phone?: string | null;
+}
+
+interface ClientDetails {
+  name: string; email: string; phone: string; address: string;
+  doctor_name: string; clinic_name: string; company_name: string;
+}
+interface MerchantDetails {
+  name: string; email: string; phone: string; address: string;
+  gst_number: string; bank_details: string; terms_conditions: string;
+}
+
 /* ------------------------- Product picker dialog ------------------------- */
 
 function ProductPicker({ open, onClose, onPick, allowOptional }: {
@@ -213,10 +335,10 @@ function ProductPicker({ open, onClose, onPick, allowOptional }: {
 
   return (
     <Dialog open={open} onOpenChange={o => !o && onClose()}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col">
         <DialogHeader><DialogTitle>Add from catalog</DialogTitle></DialogHeader>
         <Input placeholder="Search…" value={q} onChange={e => setQ(e.target.value)} />
-        <div className="max-h-[400px] overflow-y-auto space-y-1">
+        <div className="flex-1 min-h-0 overflow-y-auto space-y-1 pr-1">
           {filtered.map(p => (
             <div key={p.id} className="border rounded p-2">
               <div className="flex items-center justify-between">

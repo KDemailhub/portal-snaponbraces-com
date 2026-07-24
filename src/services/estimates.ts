@@ -112,7 +112,7 @@ export async function createEstimate(input: CreateEstimateInput) {
     items: input.lines,
     client_details: input.client_details ?? {},
     merchant_details: input.merchant_details ?? {},
-    amount_usd: totals.grand_total * (input.exchange_rate ?? 1 ? 1 / (input.exchange_rate ?? 1) : 1),
+    amount_usd: Number((totals.grand_total / (input.exchange_rate || 1)).toFixed(2)) || 0,
     balance_due: totals.grand_total,
     due_date: input.due_date ?? null,
   };
