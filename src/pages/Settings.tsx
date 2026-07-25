@@ -18,6 +18,7 @@ import SnaponLogo from '@/components/SnaponLogo';
 import ThemeToggle from '@/components/ThemeToggle';
 import FeatureFlagsCard from '@/components/FeatureFlagsCard';
 import BrandingCard from '@/components/admin/BrandingCard';
+import OrgProfileCard from '@/components/admin/OrgProfileCard';
 import AssetAccessPoliciesCard from '@/components/admin/AssetAccessPoliciesCard';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
@@ -452,6 +453,8 @@ export default function Settings() {
         )}
 
         {isAdmin && <FeatureFlagsCard />}
+
+        {isAdmin && <OrgProfileCard />}
 
         {isAdmin && <div id="branding" className="scroll-mt-20"><BrandingCard /></div>}
 
