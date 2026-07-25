@@ -62,10 +62,10 @@ export default function EstimateBuilder() {
       const like = `%${q}%`;
       const { data } = await supabase
         .from('patients')
-        .select('id, display_id, patient_name, doctor_name, clinic_name, lab_name, company_name, contact_email, contact_phone')
+        .select('id, patient_id_label, patient_name, doctor_name, clinic_name, lab_name, company_name, contact_email, contact_phone')
         .or([
           `patient_name.ilike.${like}`,
-          `display_id.ilike.${like}`,
+          `patient_id_label.ilike.${like}`,
           `doctor_name.ilike.${like}`,
           `clinic_name.ilike.${like}`,
           `lab_name.ilike.${like}`,
@@ -161,7 +161,7 @@ export default function EstimateBuilder() {
                 {patientResults.map(r => (
                   <button key={r.id} type="button" className="w-full text-left px-2 py-1.5 hover:bg-accent text-sm"
                     onClick={() => pickPatient(r)}>
-                    <div className="font-medium">{r.patient_name} <span className="text-xs text-muted-foreground">{r.display_id}</span></div>
+                    <div className="font-medium">{r.patient_name} <span className="text-xs text-muted-foreground">{r.patient_id_label}</span></div>
                     <div className="text-[11px] text-muted-foreground">
                       {[r.doctor_name && `Dr. ${r.doctor_name}`, r.clinic_name, r.lab_name, r.company_name].filter(Boolean).join(' · ')}
                     </div>
@@ -269,7 +269,7 @@ export default function EstimateBuilder() {
 
 interface PatientHit {
   id: string;
-  display_id: string | null;
+  patient_id_label: string | null;
   patient_name: string;
   doctor_name?: string | null;
   clinic_name?: string | null;
