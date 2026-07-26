@@ -8,37 +8,83 @@
  * existing invoice flow finalises it. The Billing list surfaces every stage.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Plus, Trash2, Search } from 'lucide-react';
+import { Plus, Trash2, Search, Loader2, Copy, ExternalLink } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { listProducts, listVariants, effectivePrice, type Product, type ProductVariant } from '@/services/storefront';
-import { createEstimate, computeTotals, sendEstimate, type EstimateLine } from '@/services/estimates';
+import {
+  createEstimate, updateEstimate, getEstimate, computeTotals, sendEstimate,
+  isEstimateLocked, shareUrlFor, type EstimateLine,
+} from '@/services/estimates';
 import { supabase } from '@/integrations/supabase/client';
 
 export default function EstimateBuilder() {
   const navigate = useNavigate();
+  const { estimateId } = useParams<{ estimateId: string }>();
+  const isEdit = !!estimateId;
+  const [loading, setLoading] = useState(isEdit);
+  const [status, setStatus] = useState<string>('draft');
+  const [shareToken, setShareToken] = useState<string | null>(null);
+  const [internalNotes, setInternalNotes] = useState<any[]>([]);
+  const locked = isEstimateLocked(status);
   const [patientId, setPatientId] = useState<string | null>(null);
   const [patientName, setPatientName] = useState('');
   const [patientQuery, setPatientQuery] = useState('');
   const [patientResults, setPatientResults] = useState<Array<PatientHit>>([]);
+  const [clientQuery, setClientQuery] = useState('');
+  const [clientResults, setClientResults] = useState<EntityHit[]>([]);
   const [isDynamic, setIsDynamic] = useState(false);
   const [lines, setLines] = useState<EstimateLine[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [clientDetails, setClientDetails] = useState<ClientDetails>({ name: '', email: '', phone: '', address: '', doctor_name: '', clinic_name: '', company_name: '' });
+  const [clientDetails, setClientDetails] = useState<ClientDetails>({ name: '', email: '', phone: '', address: '', doctor_name: '', clinic_name: '', company_name: '', gst_number: '', contact_person: '', entity_type: '', entity_id: '' });
   const [merchantDetails, setMerchantDetails] = useState<MerchantDetails>({ name: '', email: '', phone: '', address: '', gst_number: '', bank_details: '', terms_conditions: '' });
   const [currency, setCurrency] = useState('USD');
   const [dueDate, setDueDate] = useState<string>('');
 
+  // Edit mode — hydrate from the existing estimate row.
+  useEffect(() => {
+    if (!estimateId) return;
+    (async () => {
+      try {
+        const row = await getEstimate(estimateId);
+        setStatus(row.status);
+        setShareToken(row.share_token);
+        setPatientId(row.patient_id);
+        setPatientName(row.patient_name || '');
+        setIsDynamic(!!row.is_dynamic);
+        setLines((row.items || []) as EstimateLine[]);
+        setCurrency(row.currency_local || 'USD');
+        setDueDate(row.due_date ? String(row.due_date).slice(0, 10) : '');
+        const cd: any = row.client_details || {};
+        setInternalNotes(Array.isArray(cd.internal_notes) ? cd.internal_notes : []);
+        setClientDetails({
+          name: cd.name || '', email: cd.email || '', phone: cd.phone || '', address: cd.address || '',
+          doctor_name: cd.doctor_name || '', clinic_name: cd.clinic_name || '', company_name: cd.company_name || '',
+          gst_number: cd.gst_number || '', contact_person: cd.contact_person || '',
+          entity_type: cd.entity_type || '', entity_id: cd.entity_id || '',
+        });
+        const md: any = row.merchant_details || {};
+        setMerchantDetails({
+          name: md.name || '', email: md.email || '', phone: md.phone || '', address: md.address || '',
+          gst_number: md.gst_number || '', bank_details: md.bank_details || '', terms_conditions: md.terms_conditions || '',
+        });
+      } catch (e: any) { toast.error(e.message); }
+      finally { setLoading(false); }
+    })();
+  }, [estimateId]);
+
   // Load merchant defaults from app_settings.org_profile once.
   useEffect(() => {
+    if (isEdit) return; // edit mode keeps the snapshot taken at creation time
     (async () => {
       const { data } = await supabase.from('app_settings').select('value').eq('key', 'org_profile').maybeSingle();
       const v: any = data?.value || {};
@@ -52,7 +98,49 @@ export default function EstimateBuilder() {
         terms_conditions: m.terms_conditions || v.terms_conditions || v.invoice_terms || '',
       }));
     })();
-  }, []);
+  }, [isEdit]);
+
+  // Live client search over CRM entities (company / clinic / doctor / lab).
+  useEffect(() => {
+    if (!clientQuery.trim()) { setClientResults([]); return; }
+    const t = setTimeout(async () => {
+      const like = `%${clientQuery.trim()}%`;
+      const { data } = await supabase
+        .from('settings_entities')
+        .select('id, entity_name, entity_type, contact_person, email, phone, address, city, state, country, gst_number')
+        .eq('is_deleted', false)
+        .or([
+          `entity_name.ilike.${like}`,
+          `contact_person.ilike.${like}`,
+          `email.ilike.${like}`,
+          `phone.ilike.${like}`,
+        ].join(','))
+        .limit(8);
+      setClientResults((data as any) || []);
+    }, 250);
+    return () => clearTimeout(t);
+  }, [clientQuery]);
+
+  const pickClient = (e: EntityHit) => {
+    const addr = [e.address, e.city, e.state, e.country].filter(Boolean).join(', ');
+    setClientDetails(cd => ({
+      ...cd,
+      name: e.entity_name || cd.name,
+      email: e.email || cd.email,
+      phone: e.phone || cd.phone,
+      address: addr || cd.address,
+      gst_number: e.gst_number || cd.gst_number,
+      contact_person: e.contact_person || cd.contact_person,
+      entity_type: e.entity_type,
+      entity_id: e.id,
+      doctor_name: e.entity_type === 'doctor' ? e.entity_name : cd.doctor_name,
+      clinic_name: e.entity_type === 'clinic' ? e.entity_name : cd.clinic_name,
+      company_name: e.entity_type === 'company' ? e.entity_name : cd.company_name,
+    }));
+    if (!patientName.trim()) setPatientName(e.entity_name);
+    setClientQuery('');
+    setClientResults([]);
+  };
 
   // Live patient search across name / display id / doctor / clinic / lab / company / email.
   useEffect(() => {
