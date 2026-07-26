@@ -1,23 +1,27 @@
 /**
  * PublicEstimate — unauthenticated share page for an Estimate.
  *
- * Reads the invoice row via anon RLS (`share_token IS NOT NULL AND unexpired`)
- * and posts approve/reject to the `estimate-decide` edge function which does
- * the actual state transition + proforma spawn under service role.
+ * Renders a branded document (merchant block, client block, line items,
+ * terms & conditions) and lets the client accept/decline individual lines in
+ * dynamic mode with ✓ / ✗ toggles. Decisions post to the `estimate-decide`
+ * edge function, which flips the estimate and spawns the unpaid invoice under
+ * service role. After approval the same link keeps working and shows the
+ * printable invoice with only the accepted items.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Card } from '@/components/ui/card';
-import { Loader2, ShieldCheck, XCircle, CheckCircle2 } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Loader2, ShieldCheck, Check, X, Printer } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { computeTotals, decideEstimate, type EstimateLine } from '@/services/estimates';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 
-interface EstimateRow {
+interface DocRow {
   id: string;
   invoice_number: string | null;
   patient_name: string;
@@ -25,41 +29,60 @@ interface EstimateRow {
   type: string | null;
   is_dynamic: boolean;
   currency_local: string | null;
+  exchange_rate: number | null;
   items: EstimateLine[];
   share_pin: string | null;
+  share_expires_at: string | null;
+  due_date: string | null;
+  created_at: string;
+  balance_due: number | null;
   merchant_details: any;
   client_details: any;
 }
 
 export default function PublicEstimate() {
   const { token } = useParams<{ token: string }>();
-  const [row, setRow] = useState<EstimateRow | null>(null);
+  const [row, setRow] = useState<DocRow | null>(null);
+  const [invoice, setInvoice] = useState<DocRow | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [pin, setPin] = useState('');
   const [note, setNote] = useState('');
   const [selections, setSelections] = useState<Record<string, { selected: boolean; qty: number }>>({});
   const [busy, setBusy] = useState(false);
-  const [decided, setDecided] = useState<null | 'approve' | 'reject'>(null);
   const [gallery, setGallery] = useState<{ images: string[]; idx: number; name: string } | null>(null);
 
-  useEffect(() => {
-    (async () => {
-      if (!token) return;
-      const { data, error } = await supabase
+  const SELECT = 'id, invoice_number, patient_name, status, type, is_dynamic, currency_local, exchange_rate, items, share_pin, share_expires_at, due_date, created_at, balance_due, merchant_details, client_details';
+
+  const load = useCallback(async () => {
+    if (!token) return;
+    const { data, error } = await supabase
+      .from('invoices')
+      .select(SELECT)
+      .eq('share_token', token)
+      .maybeSingle();
+    if (error || !data) { setError(error?.message ?? 'Not found'); setLoading(false); return; }
+    const r = data as any as DocRow;
+    setRow(r);
+    const init: Record<string, { selected: boolean; qty: number }> = {};
+    for (const l of (r.items || [])) init[l.id] = { selected: l.selected !== false, qty: Number(l.qty) || 1 };
+    setSelections(init);
+
+    // Approved estimates carry a child invoice — anon can read it because the
+    // edge function mints its own share_token.
+    if (r.status === 'approved') {
+      const { data: child } = await supabase
         .from('invoices')
-        .select('id, invoice_number, patient_name, status, type, is_dynamic, currency_local, items, share_pin, merchant_details, client_details')
-        .eq('share_token', token)
+        .select(SELECT)
+        .eq('parent_invoice_id', r.id)
+        .not('share_token', 'is', null)
         .maybeSingle();
-      if (error || !data) { setError(error?.message ?? 'Not found'); setLoading(false); return; }
-      const r = data as any as EstimateRow;
-      setRow(r);
-      const init: Record<string, { selected: boolean; qty: number }> = {};
-      for (const l of (r.items || [])) init[l.id] = { selected: l.selected !== false && (l.optional ? true : true), qty: Number(l.qty) || 1 };
-      setSelections(init);
-      setLoading(false);
-    })();
+      if (child) setInvoice(child as any);
+    }
+    setLoading(false);
   }, [token]);
+
+  useEffect(() => { load(); }, [load]);
 
   const displayedLines = useMemo<EstimateLine[]>(() => {
     if (!row) return [];
@@ -84,52 +107,94 @@ export default function PublicEstimate() {
         selections: row?.is_dynamic ? Object.entries(selections).map(([id, s]) => ({ id, selected: s.selected, qty: s.qty })) : undefined,
         note: note?.trim() ? note.trim() : undefined,
       });
-      setDecided(decision);
+      toast.success(decision === 'approve' ? 'Estimate approved' : 'Estimate declined');
+      setLoading(true);
+      await load();
     } catch (e: any) { toast.error(e.message); }
     finally { setBusy(false); }
   };
 
   if (loading) return <div className="min-h-screen flex items-center justify-center"><Loader2 className="h-6 w-6 animate-spin" /></div>;
-  if (error || !row) return <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground">This estimate link is invalid or has expired.</div>;
+  if (error || !row) return <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground">This link is invalid or has expired.</div>;
 
-  if (decided) return (
-    <div className="min-h-screen flex items-center justify-center p-6">
-      <Card className="p-6 text-center max-w-md space-y-2">
-        {decided === 'approve' ? <CheckCircle2 className="h-10 w-10 text-primary mx-auto" /> : <XCircle className="h-10 w-10 text-destructive mx-auto" />}
-        <h2 className="text-lg font-semibold">{decided === 'approve' ? 'Estimate approved' : 'Estimate rejected'}</h2>
-        <p className="text-xs text-muted-foreground">
-          {decided === 'approve'
-            ? 'Thank you — a final invoice will be sent to you shortly.'
-            : 'Thanks for the feedback. The team has been notified.'}
-        </p>
-      </Card>
-    </div>
-  );
-
-  const currency = row.currency_local ?? 'USD';
+  const doc = invoice ?? row;
+  const isInvoice = !!invoice;
+  const currency = doc.currency_local ?? 'USD';
+  const merchant = doc.merchant_details || {};
+  const client = doc.client_details || {};
+  const docLines: EstimateLine[] = isInvoice ? (doc.items || []) : displayedLines;
+  const docTotals = isInvoice ? computeTotals(docLines) : totals;
+  const editable = !isInvoice && row.status !== 'approved' && row.status !== 'rejected';
+  const expired = !!row.share_expires_at && new Date(row.share_expires_at).getTime() < Date.now();
 
   return (
-    <div className="min-h-screen bg-muted/20 p-4">
-      <div className="max-w-3xl mx-auto space-y-4">
-        <div className="text-center py-3">
-          <h1 className="text-2xl font-semibold">Estimate {row.invoice_number}</h1>
-          <p className="text-xs text-muted-foreground">Prepared for {row.patient_name}</p>
-        </div>
+    <div className="min-h-screen bg-muted/20 p-4 print:bg-background print:p-0">
+      <div className="max-w-3xl mx-auto space-y-4 print:max-w-none print:space-y-2">
+        {/* Document header */}
+        <Card className="p-5 print:border-0 print:shadow-none">
+          <div className="flex items-start justify-between gap-4 flex-wrap">
+            <div className="space-y-0.5">
+              <div className="text-lg font-semibold">{merchant.name || 'Estimate'}</div>
+              {merchant.address && <div className="text-xs text-muted-foreground whitespace-pre-line">{merchant.address}</div>}
+              <div className="text-xs text-muted-foreground">
+                {[merchant.email, merchant.phone].filter(Boolean).join(' · ')}
+              </div>
+              {merchant.gst_number && <div className="text-xs text-muted-foreground">GST/Tax ID: {merchant.gst_number}</div>}
+            </div>
+            <div className="text-right space-y-1">
+              <h1 className="text-xl font-semibold">{isInvoice ? 'Invoice' : 'Estimate'}</h1>
+              <div className="text-sm">{doc.invoice_number}</div>
+              <div className="text-[11px] text-muted-foreground">
+                Date {new Date(doc.created_at).toLocaleDateString('en-GB')}
+                {doc.due_date ? ` · ${isInvoice ? 'Due' : 'Valid until'} ${new Date(doc.due_date).toLocaleDateString('en-GB')}` : ''}
+              </div>
+              <Badge variant={isInvoice ? 'default' : row.status === 'rejected' ? 'destructive' : 'secondary'} className="capitalize print:hidden">
+                {isInvoice ? (doc.status === 'paid' ? 'Paid' : 'Unpaid') : expired && editable ? 'Expired' : row.status}
+              </Badge>
+            </div>
+          </div>
 
-        <Card className="p-3">
-          <div className="hidden md:grid grid-cols-[1fr,60px,90px,90px,80px,110px] gap-1 text-[11px] uppercase text-muted-foreground pb-1 border-b">
+          <div className="mt-4 pt-3 border-t text-sm">
+            <div className="text-[11px] uppercase text-muted-foreground">Billed to</div>
+            <div className="font-medium">{client.name || doc.patient_name}</div>
+            {client.contact_person && <div className="text-xs">Attn: {client.contact_person}</div>}
+            {client.address && <div className="text-xs text-muted-foreground whitespace-pre-line">{client.address}</div>}
+            <div className="text-xs text-muted-foreground">{[client.email, client.phone].filter(Boolean).join(' · ')}</div>
+            {client.gst_number && <div className="text-xs text-muted-foreground">GST/Tax ID: {client.gst_number}</div>}
+            {[client.doctor_name && `Dr. ${client.doctor_name}`, client.clinic_name, client.company_name].filter(Boolean).length > 0 && (
+              <div className="text-xs text-muted-foreground">
+                {[client.doctor_name && `Dr. ${client.doctor_name}`, client.clinic_name, client.company_name].filter(Boolean).join(' · ')}
+              </div>
+            )}
+          </div>
+        </Card>
+
+        {/* Lines */}
+        <Card className="p-3 print:border-0 print:shadow-none">
+          <div className="hidden md:grid grid-cols-[1fr,70px,90px,90px,80px,110px] gap-1 text-[11px] uppercase text-muted-foreground pb-1 border-b">
             <div>Item</div><div>Qty</div><div>Unit</div><div>Freight</div><div>Tax %</div><div className="text-right">Line total</div>
           </div>
-          {row.items.map(l => {
+          {docLines.map(l => {
             const sel = selections[l.id] ?? { selected: true, qty: l.qty };
-            const active = !l.optional || sel.selected;
-            const qty = sel.qty;
+            const active = isInvoice || !l.optional || sel.selected;
+            const qty = isInvoice ? l.qty : sel.qty;
             const lineTotal = active ? (qty * l.unit_price + qty * l.freight_per_unit) * (1 + l.tax_rate / 100) : 0;
             return (
-              <div key={l.id} className={`grid grid-cols-1 md:grid-cols-[1fr,60px,90px,90px,80px,110px] gap-1 items-center py-1.5 border-b last:border-0 ${active ? '' : 'opacity-40'}`}>
+              <div key={l.id} className={`grid grid-cols-1 md:grid-cols-[1fr,70px,90px,90px,80px,110px] gap-1 items-center py-1.5 border-b last:border-0 ${active ? '' : 'opacity-40'}`}>
                 <div className="flex items-center gap-2">
-                  {row.is_dynamic && l.optional && (
-                    <input type="checkbox" checked={sel.selected} onChange={e => setSelections(s => ({ ...s, [l.id]: { ...sel, selected: e.target.checked } }))} />
+                  {editable && row.is_dynamic && l.optional && (
+                    <div className="flex items-center gap-1 print:hidden">
+                      <button
+                        type="button" aria-label={`Accept ${l.name}`}
+                        onClick={() => setSelections(s => ({ ...s, [l.id]: { ...sel, selected: true } }))}
+                        className={`h-6 w-6 rounded border flex items-center justify-center ${sel.selected ? 'bg-primary text-primary-foreground border-primary' : 'text-muted-foreground'}`}
+                      ><Check className="h-3.5 w-3.5" /></button>
+                      <button
+                        type="button" aria-label={`Decline ${l.name}`}
+                        onClick={() => setSelections(s => ({ ...s, [l.id]: { ...sel, selected: false } }))}
+                        className={`h-6 w-6 rounded border flex items-center justify-center ${!sel.selected ? 'bg-destructive text-destructive-foreground border-destructive' : 'text-muted-foreground'}`}
+                      ><X className="h-3.5 w-3.5" /></button>
+                    </div>
                   )}
                   {l.images && l.images.length > 0 && (
                     <button
@@ -142,18 +207,20 @@ export default function PublicEstimate() {
                     </button>
                   )}
                   <div>
-                    <div className="text-sm">{l.name}</div>
+                    <div className="text-sm">{l.name}{l.optional && !isInvoice ? <span className="text-[10px] text-muted-foreground ml-1">(optional)</span> : null}</div>
                     {l.description && <div className="text-[11px] text-muted-foreground">{l.description}</div>}
                     {l.images && l.images.length > 1 && (
-                      <button type="button" onClick={() => setGallery({ images: l.images!, idx: 0, name: l.name })} className="text-[11px] text-primary hover:underline">
+                      <button type="button" onClick={() => setGallery({ images: l.images!, idx: 0, name: l.name })} className="text-[11px] text-primary hover:underline print:hidden">
                         View {l.images.length} images
                       </button>
                     )}
                   </div>
                 </div>
-                {row.is_dynamic ? (
-                  <Input className="h-7" type="number" min={1} value={sel.qty} onChange={e => setSelections(s => ({ ...s, [l.id]: { ...sel, qty: Math.max(1, Number(e.target.value)) } }))} disabled={!active} />
-                ) : <div className="text-sm">{l.qty}</div>}
+                {editable && row.is_dynamic ? (
+                  <Input className="h-7 print:hidden" type="number" min={1} value={sel.qty}
+                    onChange={e => setSelections(s => ({ ...s, [l.id]: { ...sel, qty: Math.max(1, Number(e.target.value)) } }))}
+                    disabled={!active} />
+                ) : <div className="text-sm">{qty}</div>}
                 <div className="text-sm">{l.unit_price.toFixed(2)}</div>
                 <div className="text-sm">{l.freight_per_unit.toFixed(2)}</div>
                 <div className="text-sm">{l.tax_rate}%</div>
@@ -163,32 +230,60 @@ export default function PublicEstimate() {
           })}
           <div className="border-t pt-2 mt-2 flex justify-end">
             <div className="text-right space-y-1">
-              <div className="text-xs text-muted-foreground">Subtotal {totals.subtotal.toFixed(2)} · Freight {totals.freight.toFixed(2)} · Tax {totals.tax.toFixed(2)}</div>
-              <div className="text-lg font-semibold">{currency} {totals.grand_total.toFixed(2)}</div>
+              <div className="text-xs text-muted-foreground">
+                Subtotal {docTotals.subtotal.toFixed(2)} · Freight {docTotals.freight.toFixed(2)} · Tax {docTotals.tax.toFixed(2)}
+              </div>
+              <div className="text-lg font-semibold">{currency} {docTotals.grand_total.toFixed(2)}</div>
             </div>
           </div>
         </Card>
 
-        {row.status === 'approved' ? (
-          <Card className="p-4 text-center text-sm text-muted-foreground">This estimate has already been approved.</Card>
+        {(merchant.terms_conditions || merchant.bank_details) && (
+          <Card className="p-4 space-y-2 text-xs print:border-0 print:shadow-none">
+            {merchant.bank_details && (
+              <div>
+                <div className="font-medium">Payment details</div>
+                <div className="text-muted-foreground whitespace-pre-line">{merchant.bank_details}</div>
+              </div>
+            )}
+            {merchant.terms_conditions && (
+              <div>
+                <div className="font-medium">Terms &amp; conditions</div>
+                <div className="text-muted-foreground whitespace-pre-line">{merchant.terms_conditions}</div>
+              </div>
+            )}
+          </Card>
+        )}
+
+        {isInvoice ? (
+          <Card className="p-4 flex items-center justify-between gap-3 flex-wrap print:hidden">
+            <div className="text-sm">
+              <div className="font-medium">Your estimate was approved and converted to invoice {doc.invoice_number}.</div>
+              <div className="text-xs text-muted-foreground">Print or save this page as PDF and use it for payment.</div>
+            </div>
+            <Button onClick={() => window.print()} className="gap-1"><Printer className="h-4 w-4" /> Print / Save PDF</Button>
+          </Card>
         ) : row.status === 'rejected' ? (
-          <Card className="p-4 text-center text-sm text-muted-foreground">This estimate was rejected.</Card>
+          <Card className="p-4 text-center text-sm text-muted-foreground print:hidden">This estimate was declined. Please contact us if you would like a revision.</Card>
+        ) : expired ? (
+          <Card className="p-4 text-center text-sm text-muted-foreground print:hidden">This estimate has expired. Please request a fresh quote.</Card>
         ) : (
-          <Card className="p-3 space-y-2">
+          <Card className="p-3 space-y-2 print:hidden">
             {row.share_pin && (
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-muted-foreground" />
                 <Input placeholder="Enter PIN to confirm" value={pin} onChange={e => setPin(e.target.value)} className="max-w-xs" />
               </div>
             )}
-            <Textarea placeholder="Optional note for the team (kept private — not shown on the invoice)…" value={note} onChange={e => setNote(e.target.value)} />
+            <Textarea placeholder="Comments for the team (kept private — not shown on the invoice)…" value={note} onChange={e => setNote(e.target.value)} />
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => submit('reject')} disabled={busy}>Reject</Button>
-              <Button onClick={() => submit('approve')} disabled={busy}>{busy ? 'Submitting…' : 'Approve'}</Button>
+              <Button variant="outline" onClick={() => submit('reject')} disabled={busy}>Decline</Button>
+              <Button onClick={() => submit('approve')} disabled={busy}>{busy ? 'Submitting…' : 'Approve & generate invoice'}</Button>
             </div>
           </Card>
         )}
       </div>
+
       <Dialog open={!!gallery} onOpenChange={o => !o && setGallery(null)}>
         <DialogContent className="max-w-3xl">
           {gallery && (
