@@ -70,6 +70,7 @@ const CRMHub = lazy(() => import("./pages/CRMHub"));
 const ProductionDashboard = lazy(() => import("./pages/ProductionDashboard"));
 const Storefront = lazy(() => import("./pages/Storefront"));
 const EstimateBuilder = lazy(() => import("./pages/EstimateBuilder"));
+const EstimatesList = lazy(() => import("./pages/EstimatesList"));
 const PublicEstimate = lazy(() => import("./pages/PublicEstimate"));
 
 const ProductionJobEntry = lazy(() => import("./pages/ProductionJobEntry"));
@@ -298,6 +299,16 @@ const App = () => (
                         </ProtectedRoute>
                       } />
                     <Route path="billing/estimate/new" element={
+                      <ProtectedRoute allowedRoles={['admin', 'accounts', 'receptionist', 'sales']}>
+                        <EstimateBuilder />
+                      </ProtectedRoute>
+                    } />
+                    <Route path="billing/estimates" element={
+                      <ProtectedRoute allowedRoles={['admin', 'accounts', 'receptionist', 'sales']}>
+                        <EstimatesList />
+                      </ProtectedRoute>
+                    } />
+                    <Route path="billing/estimate/:estimateId" element={
                       <ProtectedRoute allowedRoles={['admin', 'accounts', 'receptionist', 'sales']}>
                         <EstimateBuilder />
                       </ProtectedRoute>

@@ -8,37 +8,83 @@
  * existing invoice flow finalises it. The Billing list surfaces every stage.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Plus, Trash2, Search } from 'lucide-react';
+import { Plus, Trash2, Search, Loader2, Copy, ExternalLink } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { listProducts, listVariants, effectivePrice, type Product, type ProductVariant } from '@/services/storefront';
-import { createEstimate, computeTotals, sendEstimate, type EstimateLine } from '@/services/estimates';
+import {
+  createEstimate, updateEstimate, getEstimate, computeTotals, sendEstimate,
+  isEstimateLocked, shareUrlFor, type EstimateLine,
+} from '@/services/estimates';
 import { supabase } from '@/integrations/supabase/client';
 
 export default function EstimateBuilder() {
   const navigate = useNavigate();
+  const { estimateId } = useParams<{ estimateId: string }>();
+  const isEdit = !!estimateId;
+  const [loading, setLoading] = useState(isEdit);
+  const [status, setStatus] = useState<string>('draft');
+  const [shareToken, setShareToken] = useState<string | null>(null);
+  const [internalNotes, setInternalNotes] = useState<any[]>([]);
+  const locked = isEstimateLocked(status);
   const [patientId, setPatientId] = useState<string | null>(null);
   const [patientName, setPatientName] = useState('');
   const [patientQuery, setPatientQuery] = useState('');
   const [patientResults, setPatientResults] = useState<Array<PatientHit>>([]);
+  const [clientQuery, setClientQuery] = useState('');
+  const [clientResults, setClientResults] = useState<EntityHit[]>([]);
   const [isDynamic, setIsDynamic] = useState(false);
   const [lines, setLines] = useState<EstimateLine[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [clientDetails, setClientDetails] = useState<ClientDetails>({ name: '', email: '', phone: '', address: '', doctor_name: '', clinic_name: '', company_name: '' });
+  const [clientDetails, setClientDetails] = useState<ClientDetails>({ name: '', email: '', phone: '', address: '', doctor_name: '', clinic_name: '', company_name: '', gst_number: '', contact_person: '', entity_type: '', entity_id: '' });
   const [merchantDetails, setMerchantDetails] = useState<MerchantDetails>({ name: '', email: '', phone: '', address: '', gst_number: '', bank_details: '', terms_conditions: '' });
   const [currency, setCurrency] = useState('USD');
   const [dueDate, setDueDate] = useState<string>('');
 
+  // Edit mode — hydrate from the existing estimate row.
+  useEffect(() => {
+    if (!estimateId) return;
+    (async () => {
+      try {
+        const row = await getEstimate(estimateId);
+        setStatus(row.status);
+        setShareToken(row.share_token);
+        setPatientId(row.patient_id);
+        setPatientName(row.patient_name || '');
+        setIsDynamic(!!row.is_dynamic);
+        setLines((row.items || []) as EstimateLine[]);
+        setCurrency(row.currency_local || 'USD');
+        setDueDate(row.due_date ? String(row.due_date).slice(0, 10) : '');
+        const cd: any = row.client_details || {};
+        setInternalNotes(Array.isArray(cd.internal_notes) ? cd.internal_notes : []);
+        setClientDetails({
+          name: cd.name || '', email: cd.email || '', phone: cd.phone || '', address: cd.address || '',
+          doctor_name: cd.doctor_name || '', clinic_name: cd.clinic_name || '', company_name: cd.company_name || '',
+          gst_number: cd.gst_number || '', contact_person: cd.contact_person || '',
+          entity_type: cd.entity_type || '', entity_id: cd.entity_id || '',
+        });
+        const md: any = row.merchant_details || {};
+        setMerchantDetails({
+          name: md.name || '', email: md.email || '', phone: md.phone || '', address: md.address || '',
+          gst_number: md.gst_number || '', bank_details: md.bank_details || '', terms_conditions: md.terms_conditions || '',
+        });
+      } catch (e: any) { toast.error(e.message); }
+      finally { setLoading(false); }
+    })();
+  }, [estimateId]);
+
   // Load merchant defaults from app_settings.org_profile once.
   useEffect(() => {
+    if (isEdit) return; // edit mode keeps the snapshot taken at creation time
     (async () => {
       const { data } = await supabase.from('app_settings').select('value').eq('key', 'org_profile').maybeSingle();
       const v: any = data?.value || {};
@@ -52,7 +98,49 @@ export default function EstimateBuilder() {
         terms_conditions: m.terms_conditions || v.terms_conditions || v.invoice_terms || '',
       }));
     })();
-  }, []);
+  }, [isEdit]);
+
+  // Live client search over CRM entities (company / clinic / doctor / lab).
+  useEffect(() => {
+    if (!clientQuery.trim()) { setClientResults([]); return; }
+    const t = setTimeout(async () => {
+      const like = `%${clientQuery.trim()}%`;
+      const { data } = await supabase
+        .from('settings_entities')
+        .select('id, entity_name, entity_type, contact_person, email, phone, address, city, state, country, gst_number')
+        .eq('is_deleted', false)
+        .or([
+          `entity_name.ilike.${like}`,
+          `contact_person.ilike.${like}`,
+          `email.ilike.${like}`,
+          `phone.ilike.${like}`,
+        ].join(','))
+        .limit(8);
+      setClientResults((data as any) || []);
+    }, 250);
+    return () => clearTimeout(t);
+  }, [clientQuery]);
+
+  const pickClient = (e: EntityHit) => {
+    const addr = [e.address, e.city, e.state, e.country].filter(Boolean).join(', ');
+    setClientDetails(cd => ({
+      ...cd,
+      name: e.entity_name || cd.name,
+      email: e.email || cd.email,
+      phone: e.phone || cd.phone,
+      address: addr || cd.address,
+      gst_number: e.gst_number || cd.gst_number,
+      contact_person: e.contact_person || cd.contact_person,
+      entity_type: e.entity_type,
+      entity_id: e.id,
+      doctor_name: e.entity_type === 'doctor' ? e.entity_name : cd.doctor_name,
+      clinic_name: e.entity_type === 'clinic' ? e.entity_name : cd.clinic_name,
+      company_name: e.entity_type === 'company' ? e.entity_name : cd.company_name,
+    }));
+    if (!patientName.trim()) setPatientName(e.entity_name);
+    setClientQuery('');
+    setClientResults([]);
+  };
 
   // Live patient search across name / display id / doctor / clinic / lab / company / email.
   useEffect(() => {
@@ -104,42 +192,103 @@ export default function EstimateBuilder() {
   const save = async (andSend: boolean) => {
     if (!patientName.trim()) { toast.error('Pick a client / project'); return; }
     if (lines.length === 0) { toast.error('Add at least one line'); return; }
+    if (locked) { toast.error('This estimate is locked — duplicate it to make changes'); return; }
     setBusy(true);
     try {
-      const inv = await createEstimate({
+      const payload = {
         patient_id: patientId,
         patient_name: patientName,
         is_dynamic: isDynamic,
         lines,
         currency_local: currency,
         due_date: dueDate || null,
-        client_details: { ...clientDetails, name: clientDetails.name || patientName } as Record<string, unknown>,
+        client_details: { ...clientDetails, name: clientDetails.name || patientName, internal_notes: internalNotes } as Record<string, unknown>,
         merchant_details: { ...merchantDetails } as Record<string, unknown>,
-      });
+      };
+      const inv = estimateId
+        ? await updateEstimate(estimateId, payload)
+        : await createEstimate(payload);
       if (andSend) {
         const sent = await sendEstimate(inv.id, { expiresInDays: 30 });
         toast.success('Estimate sent');
-        const url = `${window.location.origin}/estimate/${sent.share_token}`;
+        const url = shareUrlFor(sent.share_token);
         navigator.clipboard?.writeText(url).catch(() => {});
         toast.message('Share link copied', { description: url });
+        navigate('/billing/estimates');
+        return;
       } else {
-        toast.success('Estimate saved as draft');
+        toast.success(estimateId ? 'Estimate updated' : 'Estimate saved as draft');
       }
-      navigate(`/billing/${inv.id}`);
+      navigate('/billing/estimates');
     } catch (e: any) { toast.error(e.message); }
     finally { setBusy(false); }
   };
 
+  if (loading) return <div className="p-10 flex justify-center"><Loader2 className="h-6 w-6 animate-spin" /></div>;
+
   return (
     <div className="p-4 space-y-4 max-w-5xl mx-auto">
-      <div>
-        <h1 className="text-xl font-semibold">New Estimate</h1>
-        <p className="text-xs text-muted-foreground">Draft a quote from the product catalog, share it with your client. On approval it becomes a final invoice — record payments and expenses on it like any other invoice.</p>
+      <div className="flex items-start justify-between gap-3 flex-wrap">
+        <div>
+          <h1 className="text-xl font-semibold flex items-center gap-2">
+            {isEdit ? 'Edit Estimate' : 'New Estimate'}
+            {isEdit && <Badge variant="outline" className="capitalize">{status}</Badge>}
+          </h1>
+          <p className="text-xs text-muted-foreground">Draft a quote from the product catalog, share it with your client. On approval it becomes a final invoice — record payments and expenses on it like any other invoice.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="sm" onClick={() => navigate('/billing/estimates')}>All estimates</Button>
+          {shareToken && (
+            <>
+              <Button variant="outline" size="sm" onClick={() => { navigator.clipboard?.writeText(shareUrlFor(shareToken)); toast.success('Share link copied'); }}>
+                <Copy className="h-3.5 w-3.5 mr-1" /> Copy link
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => window.open(shareUrlFor(shareToken), '_blank')}>
+                <ExternalLink className="h-3.5 w-3.5 mr-1" /> Open
+              </Button>
+            </>
+          )}
+        </div>
       </div>
+
+      {locked && (
+        <Card className="p-3 text-sm bg-muted/40">
+          This estimate has been {status} by the client and is read-only. Use <strong>Duplicate</strong> from the estimates list to build a revised version.
+        </Card>
+      )}
+
+      {internalNotes.length > 0 && (
+        <Card className="p-3 space-y-1.5">
+          <div className="text-sm font-medium">Client notes (internal)</div>
+          <p className="text-[11px] text-muted-foreground">Captured from the share link. Never printed on the estimate or invoice.</p>
+          {internalNotes.map((n, i) => (
+            <div key={i} className="text-xs border rounded p-2">
+              <div className="text-[11px] text-muted-foreground">{new Date(n.at).toLocaleString()} · {n.decision}</div>
+              <div>{n.text}</div>
+            </div>
+          ))}
+        </Card>
+      )}
 
       {/* Client picker */}
       <Card className="p-3 space-y-2">
-        <Label>Client / Project</Label>
+        <Label>Client</Label>
+        <div className="relative">
+          <Search className="absolute left-2 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+          <Input className="pl-8" placeholder="Search clients — company, clinic, doctor, lab, contact, email…" value={clientQuery} onChange={e => setClientQuery(e.target.value)} />
+        </div>
+        {clientResults.length > 0 && (
+          <div className="border rounded-md divide-y max-h-64 overflow-y-auto">
+            {clientResults.map(r => (
+              <button key={r.id} type="button" className="w-full text-left px-2 py-1.5 hover:bg-accent text-sm" onClick={() => pickClient(r)}>
+                <div className="font-medium">{r.entity_name} <Badge variant="secondary" className="ml-1 text-[10px] capitalize">{r.entity_type}</Badge></div>
+                <div className="text-[11px] text-muted-foreground">{[r.contact_person, r.email, r.phone, r.city].filter(Boolean).join(' · ')}</div>
+              </button>
+            ))}
+          </div>
+        )}
+
+        <Label className="pt-2 block">Project (optional)</Label>
         {patientId ? (
           <div className="flex items-center gap-2">
             <div className="flex-1 text-sm">
@@ -186,6 +335,8 @@ export default function EstimateBuilder() {
           <Input placeholder="Doctor" value={clientDetails.doctor_name} onChange={e => setClientDetails(c => ({ ...c, doctor_name: e.target.value }))} />
           <Input placeholder="Clinic" value={clientDetails.clinic_name} onChange={e => setClientDetails(c => ({ ...c, clinic_name: e.target.value }))} />
           <Input placeholder="Company" value={clientDetails.company_name} onChange={e => setClientDetails(c => ({ ...c, company_name: e.target.value }))} />
+          <Input placeholder="Contact person" value={clientDetails.contact_person} onChange={e => setClientDetails(c => ({ ...c, contact_person: e.target.value }))} />
+          <Input placeholder="GST / Tax ID" value={clientDetails.gst_number} onChange={e => setClientDetails(c => ({ ...c, gst_number: e.target.value }))} />
         </div>
         <Textarea placeholder="Address" value={clientDetails.address} onChange={e => setClientDetails(c => ({ ...c, address: e.target.value }))} rows={2} />
       </Card>
@@ -258,8 +409,8 @@ export default function EstimateBuilder() {
       </Card>
 
       <div className="flex justify-end gap-2">
-        <Button variant="outline" onClick={() => save(false)} disabled={busy}>Save draft</Button>
-        <Button onClick={() => save(true)} disabled={busy}>{busy ? 'Saving…' : 'Save & share'}</Button>
+        <Button variant="outline" onClick={() => save(false)} disabled={busy || locked}>{isEdit ? 'Save changes' : 'Save draft'}</Button>
+        <Button onClick={() => save(true)} disabled={busy || locked}>{busy ? 'Saving…' : shareToken ? 'Save & re-share' : 'Save & share'}</Button>
       </div>
 
       <ProductPicker open={pickerOpen} onClose={() => setPickerOpen(false)} onPick={addLines} allowOptional={isDynamic} />
@@ -282,6 +433,22 @@ interface PatientHit {
 interface ClientDetails {
   name: string; email: string; phone: string; address: string;
   doctor_name: string; clinic_name: string; company_name: string;
+  gst_number: string; contact_person: string;
+  entity_type: string; entity_id: string;
+}
+
+interface EntityHit {
+  id: string;
+  entity_name: string;
+  entity_type: string;
+  contact_person?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  city?: string | null;
+  state?: string | null;
+  country?: string | null;
+  gst_number?: string | null;
 }
 interface MerchantDetails {
   name: string; email: string; phone: string; address: string;

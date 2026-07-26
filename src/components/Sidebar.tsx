@@ -390,7 +390,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
                   {awaitingReceptionCount > 0 && renderNavLink({ to: '/billing?awaiting=1', icon: FileText, label: `Awaiting reception (${awaitingReceptionCount})` })}
                   {renderNavLink({ to: '/billing/expenses', icon: DollarSign, label: 'Expenses' })}
                   {renderNavLink({ to: '/billing/receipts', icon: Receipt, label: 'Receipts' })}
-                  {isAdmin && renderNavLink({ to: '/billing/estimate/new', icon: FilePlus, label: 'New Estimate' })}
+                  {isAdmin && renderNavLink({ to: '/billing/estimates', icon: FilePlus, label: 'Estimates' })}
                   {isAdmin && renderNavLink({ to: '/storefront', icon: Package, label: 'Storefront' })}
                   {(isAdmin || isAccounts || isCoordinator) && renderNavLink({ to: '/finance', icon: BarChart3, label: 'Financial Ledger' })}
                 </div>

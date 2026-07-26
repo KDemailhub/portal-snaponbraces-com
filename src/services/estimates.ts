@@ -148,3 +148,143 @@ export async function decideEstimate(input: {
   if (error) throw error;
   return data;
 }
+
+/* -------------------------------------------------------------------------
+ * List / read / update / duplicate / delete
+ * -----------------------------------------------------------------------*/
+
+export interface EstimateRow {
+  id: string;
+  invoice_number: string | null;
+  display_id: string | null;
+  patient_id: string | null;
+  patient_name: string;
+  status: string;
+  is_dynamic: boolean;
+  currency_local: string | null;
+  exchange_rate: number | null;
+  amount_usd: number | null;
+  balance_due: number | null;
+  items: EstimateLine[];
+  client_details: any;
+  merchant_details: any;
+  share_token: string | null;
+  share_pin: string | null;
+  share_expires_at: string | null;
+  due_date: string | null;
+  created_at: string;
+  parent_invoice_id: string | null;
+  /** Child invoice spawned on approval (resolved separately). */
+  child?: { id: string; invoice_number: string | null; status: string } | null;
+}
+
+/** Terminal stages can no longer be edited or deleted — the invoice owns them. */
+export const isEstimateLocked = (status: string) =>
+  status === 'approved' || status === 'rejected';
+
+export function estimateStage(row: Pick<EstimateRow, 'status' | 'share_expires_at'>) {
+  if (row.status === 'approved') return 'approved';
+  if (row.status === 'rejected') return 'rejected';
+  if (row.share_expires_at && new Date(row.share_expires_at).getTime() < Date.now()) return 'expired';
+  if (row.status === 'draft') return 'draft';
+  return 'sent';
+}
+
+export async function listEstimates(): Promise<EstimateRow[]> {
+  const { data, error } = await sb
+    .from('invoices')
+    .select('*')
+    .eq('type', 'estimate')
+    .eq('is_deleted', false)
+    .order('created_at', { ascending: false })
+    .limit(300);
+  if (error) throw error;
+  const rows = (data || []) as EstimateRow[];
+  const ids = rows.map(r => r.id);
+  if (ids.length) {
+    const { data: kids } = await sb
+      .from('invoices')
+      .select('id, invoice_number, status, parent_invoice_id')
+      .in('parent_invoice_id', ids)
+      .eq('is_deleted', false);
+    const byParent = new Map<string, any>();
+    for (const k of (kids || [])) byParent.set(k.parent_invoice_id, k);
+    for (const r of rows) r.child = byParent.get(r.id) ?? null;
+  }
+  return rows;
+}
+
+export async function getEstimate(id: string): Promise<EstimateRow> {
+  const { data, error } = await sb.from('invoices').select('*').eq('id', id).maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('Estimate not found');
+  return data as EstimateRow;
+}
+
+export interface UpdateEstimateInput extends Omit<CreateEstimateInput, 'patient_name'> {
+  patient_name: string;
+}
+
+export async function updateEstimate(id: string, input: UpdateEstimateInput) {
+  const totals = computeTotals(input.lines);
+  const rate = input.exchange_rate ?? 1;
+  const { data, error } = await sb.from('invoices').update({
+    patient_id: input.patient_id ?? null,
+    patient_name: input.patient_name,
+    is_dynamic: input.is_dynamic,
+    currency_local: input.currency_local ?? 'USD',
+    exchange_rate: rate,
+    items: input.lines,
+    client_details: input.client_details ?? {},
+    merchant_details: input.merchant_details ?? {},
+    amount_usd: Number((totals.grand_total / rate).toFixed(2)) || 0,
+    balance_due: totals.grand_total,
+    due_date: input.due_date ?? null,
+  }).eq('id', id).select().single();
+  if (error) throw error;
+  await emit('estimate.updated', id, input.patient_id ?? null, { total: totals.grand_total });
+  return data;
+}
+
+/** Clone an estimate into a fresh draft (no share token, no parent chain). */
+export async function duplicateEstimate(id: string) {
+  const src = await getEstimate(id);
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) throw new Error('Not authenticated');
+  const invoice_number = await nextNumber('EST');
+  const totals = computeTotals(src.items || []);
+  const rate = Number(src.exchange_rate) || 1;
+  const client_details = { ...(src.client_details || {}) };
+  delete (client_details as any).internal_notes; // notes belong to the original
+  const { data, error } = await sb.from('invoices').insert({
+    user_id: user.id,
+    patient_id: src.patient_id,
+    patient_name: src.patient_name,
+    type: 'estimate',
+    status: 'draft',
+    is_dynamic: src.is_dynamic,
+    currency_local: src.currency_local ?? 'USD',
+    exchange_rate: rate,
+    invoice_number,
+    display_id: invoice_number,
+    items: (src.items || []).map(l => ({ ...l, selected: true })),
+    client_details,
+    merchant_details: src.merchant_details ?? {},
+    amount_usd: Number((totals.grand_total / rate).toFixed(2)) || 0,
+    balance_due: totals.grand_total,
+    due_date: null,
+  }).select().single();
+  if (error) throw error;
+  await emit('estimate.created', data.id, src.patient_id, { invoice_number, duplicated_from: id });
+  return data;
+}
+
+export async function deleteEstimate(id: string) {
+  const row = await getEstimate(id);
+  if (isEstimateLocked(row.status)) throw new Error('Approved or rejected estimates cannot be deleted');
+  const { error } = await sb.from('invoices').update({ is_deleted: true, deleted_at: new Date().toISOString() }).eq('id', id);
+  if (error) throw error;
+  await emit('estimate.deleted', id, row.patient_id, { invoice_number: row.invoice_number });
+}
+
+export const shareUrlFor = (token: string) => `${window.location.origin}/estimate/${token}`;

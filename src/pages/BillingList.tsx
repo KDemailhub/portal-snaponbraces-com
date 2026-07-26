@@ -129,8 +129,10 @@ export default function BillingList() {
 
       // Fetch invoices (capped to 200; warn in dev if truncated)
       const { data } = await capped<any>(
+        // Estimates live in their own register (/billing/estimates) — they are
+        // not money yet, so they must not skew invoice KPIs here.
         supabase.from('invoices').select('id, patient_name, patient_id, amount_usd, amount_base, currency_local, exchange_rate, balance_due, status, created_at, type, display_id, invoice_number, due_date, case_request_id, is_deleted, user_id, secondary_user_ids, client_details, awaiting_reception')
-          .eq('is_deleted', false).order('created_at', { ascending: false }),
+          .eq('is_deleted', false).or('type.is.null,type.neq.estimate').order('created_at', { ascending: false }),
         200,
         'BillingList.invoices'
       );

@@ -8,7 +8,7 @@
  * what the user can already reach.
  */
 import { NavLink, useLocation } from 'react-router-dom';
-import { FileText, DollarSign, Receipt, BarChart3 } from 'lucide-react';
+import { FileText, DollarSign, Receipt, BarChart3, FileSignature } from 'lucide-react';
 import { useRole } from '@/hooks/useRole';
 
 type Tab = { to: string; label: string; icon: typeof FileText; show: boolean };
@@ -23,6 +23,7 @@ export default function BillingTabs() {
 
   const tabs: Tab[] = [
     { to: '/billing',          label: 'Invoices',  icon: FileText,    show: true },
+    { to: '/billing/estimates', label: 'Estimates', icon: FileSignature, show: isAdmin || isAccounts || isReceptionist || isSales },
     { to: '/billing/expenses', label: 'Expenses',  icon: DollarSign,  show: isAdmin || isAccounts || isCoordinator },
     { to: '/billing/receipts', label: 'Receipts',  icon: Receipt,     show: true },
     { to: '/finance',          label: 'Ledger',    icon: BarChart3,   show: isAdmin || isAccounts || isCoordinator },
@@ -35,7 +36,9 @@ export default function BillingTabs() {
           {tabs.filter((t) => t.show).map((t) => {
             const active =
               t.to === '/billing'
-                ? pathname === '/billing' || (pathname.startsWith('/billing/') && !pathname.startsWith('/billing/expenses') && !pathname.startsWith('/billing/receipts'))
+                ? pathname === '/billing' || (pathname.startsWith('/billing/') && !pathname.startsWith('/billing/expenses') && !pathname.startsWith('/billing/receipts') && !pathname.startsWith('/billing/estimate'))
+                : t.to === '/billing/estimates'
+                ? pathname.startsWith('/billing/estimate')
                 : pathname.startsWith(t.to);
             return (
               <NavLink
