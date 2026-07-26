@@ -47,7 +47,9 @@ Deno.serve(async (req) => {
       items = items.map((l: any) => {
         const sel = map.get(l.id);
         if (!sel) return l;
-        return { ...l, selected: sel.selected, qty: sel.qty ?? l.qty };
+        // Non-optional lines can never be dropped, and quantities stay sane.
+        const qty = Math.max(1, Number(sel.qty ?? l.qty) || 1);
+        return { ...l, selected: l.optional ? sel.selected : true, qty };
       });
     }
 
@@ -65,19 +67,21 @@ Deno.serve(async (req) => {
     }
 
     // ---- Approve path -----------------------------------------------------
-    // Snapshot the estimate lines (only the selected ones flow to the proforma).
+    // Snapshot the estimate lines (only accepted ones flow to the invoice).
     const selectedLines = items.filter((l: any) => !l.optional || l.selected !== false);
+    if (selectedLines.length === 0) return json({ error: 'no_items_selected' }, 400);
     const totals = computeTotals(selectedLines);
 
     const invoiceNumber = await nextNumber(admin, 'INV');
     const rate = Number(est.exchange_rate) || 1;
+    const childToken = crypto.randomUUID();
     const { data: pro, error: pe } = await admin.from('invoices').insert({
       user_id: est.user_id,
       patient_id: est.patient_id,
       patient_name: est.patient_name,
       primary_user_id: est.primary_user_id,
       type: 'standard',
-      status: 'sent',
+      status: 'unpaid',
       parent_invoice_id: est.id,
       currency_local: est.currency_local,
       exchange_rate: rate,
@@ -86,6 +90,10 @@ Deno.serve(async (req) => {
       items: selectedLines,
       client_details: appendInternalNote(est.client_details, body.note, 'approve'),
       merchant_details: est.merchant_details,
+      place_of_supply: est.place_of_supply,
+      due_date: est.due_date,
+      // The client keeps a printable copy on the same link they approved from.
+      share_token: childToken,
       amount_usd: Number((totals.grand_total / rate).toFixed(2)) || 0,
       balance_due: totals.grand_total,
     }).select().single();
@@ -101,7 +109,7 @@ Deno.serve(async (req) => {
     await emit(admin, 'estimate.approved', est.id, est.patient_id, { invoice_id: pro.id });
     await emit(admin, 'invoice.created', pro.id, est.patient_id, { estimate_id: est.id, total: totals.grand_total, invoice_number: invoiceNumber });
 
-    return json({ ok: true, decision: 'approved', invoice_id: pro.id, invoice_number: invoiceNumber });
+    return json({ ok: true, decision: 'approved', invoice_id: pro.id, invoice_number: invoiceNumber, invoice_share_token: childToken });
   } catch (e) {
     return json({ error: 'internal', detail: String(e) }, 500);
   }
