@@ -370,6 +370,22 @@ interface PatientHit {
 interface ClientDetails {
   name: string; email: string; phone: string; address: string;
   doctor_name: string; clinic_name: string; company_name: string;
+  gst_number: string; contact_person: string;
+  entity_type: string; entity_id: string;
+}
+
+interface EntityHit {
+  id: string;
+  entity_name: string;
+  entity_type: string;
+  contact_person?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  address?: string | null;
+  city?: string | null;
+  state?: string | null;
+  country?: string | null;
+  gst_number?: string | null;
 }
 interface MerchantDetails {
   name: string; email: string; phone: string; address: string;
