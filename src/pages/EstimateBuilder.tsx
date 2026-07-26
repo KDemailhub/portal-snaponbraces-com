@@ -335,6 +335,8 @@ export default function EstimateBuilder() {
           <Input placeholder="Doctor" value={clientDetails.doctor_name} onChange={e => setClientDetails(c => ({ ...c, doctor_name: e.target.value }))} />
           <Input placeholder="Clinic" value={clientDetails.clinic_name} onChange={e => setClientDetails(c => ({ ...c, clinic_name: e.target.value }))} />
           <Input placeholder="Company" value={clientDetails.company_name} onChange={e => setClientDetails(c => ({ ...c, company_name: e.target.value }))} />
+          <Input placeholder="Contact person" value={clientDetails.contact_person} onChange={e => setClientDetails(c => ({ ...c, contact_person: e.target.value }))} />
+          <Input placeholder="GST / Tax ID" value={clientDetails.gst_number} onChange={e => setClientDetails(c => ({ ...c, gst_number: e.target.value }))} />
         </div>
         <Textarea placeholder="Address" value={clientDetails.address} onChange={e => setClientDetails(c => ({ ...c, address: e.target.value }))} rows={2} />
       </Card>
@@ -407,8 +409,8 @@ export default function EstimateBuilder() {
       </Card>
 
       <div className="flex justify-end gap-2">
-        <Button variant="outline" onClick={() => save(false)} disabled={busy}>Save draft</Button>
-        <Button onClick={() => save(true)} disabled={busy}>{busy ? 'Saving…' : 'Save & share'}</Button>
+        <Button variant="outline" onClick={() => save(false)} disabled={busy || locked}>{isEdit ? 'Save changes' : 'Save draft'}</Button>
+        <Button onClick={() => save(true)} disabled={busy || locked}>{busy ? 'Saving…' : shareToken ? 'Save & re-share' : 'Save & share'}</Button>
       </div>
 
       <ProductPicker open={pickerOpen} onClose={() => setPickerOpen(false)} onPick={addLines} allowOptional={isDynamic} />
