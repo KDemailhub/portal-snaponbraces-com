@@ -302,6 +302,16 @@ const App = () => (
                         <EstimateBuilder />
                       </ProtectedRoute>
                     } />
+                    <Route path="billing/estimates" element={
+                      <ProtectedRoute allowedRoles={['admin', 'accounts', 'receptionist', 'sales']}>
+                        <EstimatesList />
+                      </ProtectedRoute>
+                    } />
+                    <Route path="billing/estimate/:estimateId" element={
+                      <ProtectedRoute allowedRoles={['admin', 'accounts', 'receptionist', 'sales']}>
+                        <EstimateBuilder />
+                      </ProtectedRoute>
+                    } />
                     <Route path="storefront" element={
                       <ProtectedRoute allowedRoles={['admin', 'accounts', 'receptionist', 'sales']}>
                         <Storefront />
