@@ -192,42 +192,103 @@ export default function EstimateBuilder() {
   const save = async (andSend: boolean) => {
     if (!patientName.trim()) { toast.error('Pick a client / project'); return; }
     if (lines.length === 0) { toast.error('Add at least one line'); return; }
+    if (locked) { toast.error('This estimate is locked — duplicate it to make changes'); return; }
     setBusy(true);
     try {
-      const inv = await createEstimate({
+      const payload = {
         patient_id: patientId,
         patient_name: patientName,
         is_dynamic: isDynamic,
         lines,
         currency_local: currency,
         due_date: dueDate || null,
-        client_details: { ...clientDetails, name: clientDetails.name || patientName } as Record<string, unknown>,
+        client_details: { ...clientDetails, name: clientDetails.name || patientName, internal_notes: internalNotes } as Record<string, unknown>,
         merchant_details: { ...merchantDetails } as Record<string, unknown>,
-      });
+      };
+      const inv = estimateId
+        ? await updateEstimate(estimateId, payload)
+        : await createEstimate(payload);
       if (andSend) {
         const sent = await sendEstimate(inv.id, { expiresInDays: 30 });
         toast.success('Estimate sent');
-        const url = `${window.location.origin}/estimate/${sent.share_token}`;
+        const url = shareUrlFor(sent.share_token);
         navigator.clipboard?.writeText(url).catch(() => {});
         toast.message('Share link copied', { description: url });
+        navigate('/billing/estimates');
+        return;
       } else {
-        toast.success('Estimate saved as draft');
+        toast.success(estimateId ? 'Estimate updated' : 'Estimate saved as draft');
       }
-      navigate(`/billing/${inv.id}`);
+      navigate('/billing/estimates');
     } catch (e: any) { toast.error(e.message); }
     finally { setBusy(false); }
   };
 
+  if (loading) return <div className="p-10 flex justify-center"><Loader2 className="h-6 w-6 animate-spin" /></div>;
+
   return (
     <div className="p-4 space-y-4 max-w-5xl mx-auto">
-      <div>
-        <h1 className="text-xl font-semibold">New Estimate</h1>
-        <p className="text-xs text-muted-foreground">Draft a quote from the product catalog, share it with your client. On approval it becomes a final invoice — record payments and expenses on it like any other invoice.</p>
+      <div className="flex items-start justify-between gap-3 flex-wrap">
+        <div>
+          <h1 className="text-xl font-semibold flex items-center gap-2">
+            {isEdit ? 'Edit Estimate' : 'New Estimate'}
+            {isEdit && <Badge variant="outline" className="capitalize">{status}</Badge>}
+          </h1>
+          <p className="text-xs text-muted-foreground">Draft a quote from the product catalog, share it with your client. On approval it becomes a final invoice — record payments and expenses on it like any other invoice.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="sm" onClick={() => navigate('/billing/estimates')}>All estimates</Button>
+          {shareToken && (
+            <>
+              <Button variant="outline" size="sm" onClick={() => { navigator.clipboard?.writeText(shareUrlFor(shareToken)); toast.success('Share link copied'); }}>
+                <Copy className="h-3.5 w-3.5 mr-1" /> Copy link
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => window.open(shareUrlFor(shareToken), '_blank')}>
+                <ExternalLink className="h-3.5 w-3.5 mr-1" /> Open
+              </Button>
+            </>
+          )}
+        </div>
       </div>
+
+      {locked && (
+        <Card className="p-3 text-sm bg-muted/40">
+          This estimate has been {status} by the client and is read-only. Use <strong>Duplicate</strong> from the estimates list to build a revised version.
+        </Card>
+      )}
+
+      {internalNotes.length > 0 && (
+        <Card className="p-3 space-y-1.5">
+          <div className="text-sm font-medium">Client notes (internal)</div>
+          <p className="text-[11px] text-muted-foreground">Captured from the share link. Never printed on the estimate or invoice.</p>
+          {internalNotes.map((n, i) => (
+            <div key={i} className="text-xs border rounded p-2">
+              <div className="text-[11px] text-muted-foreground">{new Date(n.at).toLocaleString()} · {n.decision}</div>
+              <div>{n.text}</div>
+            </div>
+          ))}
+        </Card>
+      )}
 
       {/* Client picker */}
       <Card className="p-3 space-y-2">
-        <Label>Client / Project</Label>
+        <Label>Client</Label>
+        <div className="relative">
+          <Search className="absolute left-2 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+          <Input className="pl-8" placeholder="Search clients — company, clinic, doctor, lab, contact, email…" value={clientQuery} onChange={e => setClientQuery(e.target.value)} />
+        </div>
+        {clientResults.length > 0 && (
+          <div className="border rounded-md divide-y max-h-64 overflow-y-auto">
+            {clientResults.map(r => (
+              <button key={r.id} type="button" className="w-full text-left px-2 py-1.5 hover:bg-accent text-sm" onClick={() => pickClient(r)}>
+                <div className="font-medium">{r.entity_name} <Badge variant="secondary" className="ml-1 text-[10px] capitalize">{r.entity_type}</Badge></div>
+                <div className="text-[11px] text-muted-foreground">{[r.contact_person, r.email, r.phone, r.city].filter(Boolean).join(' · ')}</div>
+              </button>
+            ))}
+          </div>
+        )}
+
+        <Label className="pt-2 block">Project (optional)</Label>
         {patientId ? (
           <div className="flex items-center gap-2">
             <div className="flex-1 text-sm">
