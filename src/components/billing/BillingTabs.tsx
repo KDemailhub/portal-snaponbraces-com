@@ -37,6 +37,8 @@ export default function BillingTabs() {
             const active =
               t.to === '/billing'
                 ? pathname === '/billing' || (pathname.startsWith('/billing/') && !pathname.startsWith('/billing/expenses') && !pathname.startsWith('/billing/receipts') && !pathname.startsWith('/billing/estimate'))
+                : t.to === '/billing/estimates'
+                ? pathname.startsWith('/billing/estimate')
                 : pathname.startsWith(t.to);
             return (
               <NavLink
