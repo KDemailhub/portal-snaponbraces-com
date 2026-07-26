@@ -81,7 +81,8 @@ Deno.serve(async (req) => {
       patient_name: est.patient_name,
       primary_user_id: est.primary_user_id,
       type: 'standard',
-      status: 'unpaid',
+      // 'sent' is this app's unpaid/receivable state (mark-paid flips it to 'paid').
+      status: 'sent',
       parent_invoice_id: est.id,
       currency_local: est.currency_local,
       exchange_rate: rate,
