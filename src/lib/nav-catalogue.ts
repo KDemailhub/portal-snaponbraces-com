@@ -50,6 +50,8 @@ const MODULES: NavEntry[] = [
     suggests: ['a.invoice-overdue', 'a.invoice-draft', 'r.financial'] },
   { id: 'm.estimates.new', label: 'New Estimate', keywords: ['estimate', 'estimates', 'quote', 'quotation', 'proforma'],
     route: '/billing/estimate/new', group: 'module', icon: 'invoice' },
+  { id: 'm.estimates.list', label: 'Estimates', keywords: ['estimate', 'estimates', 'quotes', 'quotations', 'register'],
+    route: '/billing/estimates', group: 'module', icon: 'invoice' },
   { id: 'm.storefront', label: 'Storefront', keywords: ['storefront', 'products', 'catalog', 'variants', 'shop', 'sellable'],
     route: '/storefront', group: 'module', icon: 'module' },
   { id: 'm.expenses', label: 'Expenses', keywords: ['expense', 'expenses', 'spend', 'spending', 'costs'],
