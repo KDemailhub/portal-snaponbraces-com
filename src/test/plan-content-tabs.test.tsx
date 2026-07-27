@@ -41,19 +41,21 @@ describe('PlanContentTabs preset overlay', () => {
     expect(labels).toEqual(['Feasibility', 'Images Analysis', 'Simulation Table']);
   });
 
-  it('resolves legacy rows that only carry an element id', () => {
+  it('resolves legacy rows that only carry an element id, keeping preset order', () => {
     const legacy: PlanContentSection[] = [
-      { id: 'l1', section_type: 'image', data_json: { element: { id: 'el_img' } }, file_url: 'https://example.com/a.jpg', caption: 'Intraoral photos', sort_order: 1 },
+      { id: 'l1', section_type: 'image', data_json: { element: { id: 'el_img' } }, file_url: 'https://example.com/a.jpg', caption: 'Intraoral photos', sort_order: 2 },
+      { id: 'l2', section_type: 'feasibility', data_json: { element: { id: 'el_feas' } }, file_url: null, caption: 'Feasibility grid', sort_order: 1 },
     ];
     render(<PlanContentTabs planId="p2" sections={legacy} presetFields={presetFields} includeRemarks={false} />);
-    expect(tabLabels()).toEqual(['Images Analysis']);
+    expect(tabLabels()).toEqual(['Feasibility', 'Images Analysis']);
   });
 
   it('falls back to type labels when no preset is available', () => {
     const orphan: PlanContentSection[] = [
       { id: 'o1', section_type: 'image', data_json: {}, file_url: 'https://example.com/a.jpg', caption: 'Something custom', sort_order: 1 },
+      { id: 'o2', section_type: 'table', data_json: { rows: [] }, file_url: null, caption: 'Another thing', sort_order: 2 },
     ];
     render(<PlanContentTabs planId="p3" sections={orphan} includeRemarks={false} />);
-    expect(tabLabels()).toEqual(['Images']);
+    expect(tabLabels()).toEqual(['Images', 'Tables']);
   });
 });
