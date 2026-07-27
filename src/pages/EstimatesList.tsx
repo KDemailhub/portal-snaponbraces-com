@@ -25,6 +25,7 @@ import {
   shareUrlFor, computeTotals, type EstimateRow,
 } from '@/services/estimates';
 import { supabase } from '@/integrations/supabase/client';
+import { formatMoney } from '@/lib/money';
 
 const STAGE_VARIANT: Record<string, 'default' | 'secondary' | 'outline' | 'destructive'> = {
   draft: 'outline',
