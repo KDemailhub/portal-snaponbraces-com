@@ -25,6 +25,8 @@ import {
   isEstimateLocked, shareUrlFor, type EstimateLine,
 } from '@/services/estimates';
 import { supabase } from '@/integrations/supabase/client';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { CURRENCY_LIST, formatMoney } from '@/lib/money';
 
 export default function EstimateBuilder() {
   const navigate = useNavigate();
@@ -359,7 +361,14 @@ export default function EstimateBuilder() {
         <div className="grid grid-cols-2 gap-2">
           <div>
             <Label className="text-xs">Currency</Label>
-            <Input value={currency} onChange={e => setCurrency(e.target.value.toUpperCase())} />
+            <Select value={currency} onValueChange={setCurrency}>
+              <SelectTrigger><SelectValue placeholder="Currency" /></SelectTrigger>
+              <SelectContent>
+                {CURRENCY_LIST.map(c => (
+                  <SelectItem key={c.code} value={c.code}>{c.symbol} {c.code} — {c.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div>
             <Label className="text-xs">Valid until</Label>
@@ -401,10 +410,10 @@ export default function EstimateBuilder() {
         </div>
 
         <div className="border-t pt-2 grid grid-cols-4 gap-2 text-sm">
-          <div><div className="text-[11px] text-muted-foreground">Subtotal</div>{totals.subtotal.toFixed(2)}</div>
-          <div><div className="text-[11px] text-muted-foreground">Freight</div>{totals.freight.toFixed(2)}</div>
-          <div><div className="text-[11px] text-muted-foreground">Tax</div>{totals.tax.toFixed(2)}</div>
-          <div className="font-semibold"><div className="text-[11px] text-muted-foreground">Grand total</div>{totals.grand_total.toFixed(2)}</div>
+          <div><div className="text-[11px] text-muted-foreground">Subtotal</div>{formatMoney(totals.subtotal, currency)}</div>
+          <div><div className="text-[11px] text-muted-foreground">Freight</div>{formatMoney(totals.freight, currency)}</div>
+          <div><div className="text-[11px] text-muted-foreground">Tax</div>{formatMoney(totals.tax, currency)}</div>
+          <div className="font-semibold"><div className="text-[11px] text-muted-foreground">Grand total</div>{formatMoney(totals.grand_total, currency)}</div>
         </div>
       </Card>
 

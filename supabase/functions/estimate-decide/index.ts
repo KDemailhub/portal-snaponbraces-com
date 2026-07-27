@@ -110,11 +110,69 @@ Deno.serve(async (req) => {
     await emit(admin, 'estimate.approved', est.id, est.patient_id, { invoice_id: pro.id });
     await emit(admin, 'invoice.created', pro.id, est.patient_id, { estimate_id: est.id, total: totals.grand_total, invoice_number: invoiceNumber });
 
+    // Stock ledger: decrement any catalog variants linked to inventory items.
+    await consumeInventory(admin, selectedLines, invoiceNumber);
+
     return json({ ok: true, decision: 'approved', invoice_id: pro.id, invoice_number: invoiceNumber, invoice_share_token: childToken });
   } catch (e) {
     return json({ error: 'internal', detail: String(e) }, 500);
   }
 });
+
+/**
+ * consumeInventory — when an approved estimate becomes an invoice, any line
+ * whose catalog variant is linked to an `inventory_items` row is consumed
+ * through the same `inventory_transactions` ledger the Inventory page uses
+ * ('use' rows carry a positive qty; stock is decremented on the item).
+ */
+async function consumeInventory(admin: any, lines: any[], invoiceNumber: string) {
+  try {
+    const variantIds = [...new Set(lines.map((l: any) => l.variant_id).filter(Boolean))];
+    if (variantIds.length === 0) return;
+    const { data: variants } = await admin
+      .from('product_variants')
+      .select('id, inventory_item_id')
+      .in('id', variantIds);
+    const linked = new Map<string, string>();
+    for (const v of variants || []) if (v.inventory_item_id) linked.set(v.id, v.inventory_item_id);
+    if (linked.size === 0) return;
+
+    // Aggregate quantities per inventory item (a line can repeat a variant).
+    const perItem = new Map<string, number>();
+    for (const l of lines) {
+      const itemId = l.variant_id ? linked.get(l.variant_id) : null;
+      if (!itemId) continue;
+      const qty = Math.max(0, Number(l.qty) || 0);
+      if (!qty) continue;
+      perItem.set(itemId, (perItem.get(itemId) || 0) + qty);
+    }
+    if (perItem.size === 0) return;
+
+    const { data: items } = await admin
+      .from('inventory_items')
+      .select('id, name, current_stock, min_stock')
+      .in('id', [...perItem.keys()]);
+
+    for (const item of items || []) {
+      const qty = perItem.get(item.id) || 0;
+      await admin.from('inventory_transactions').insert({
+        item_id: item.id,
+        qty,
+        transaction_type: 'use',
+        notes: `Auto-consumed by invoice ${invoiceNumber}`,
+      });
+      const next = Number(item.current_stock || 0) - qty;
+      await admin.from('inventory_items').update({ current_stock: next }).eq('id', item.id);
+      if (item.min_stock != null && next <= Number(item.min_stock)) {
+        await emit(admin, 'inventory.low_stock', item.id, null, {
+          item_name: item.name, current_stock: next, min_stock: item.min_stock,
+        }, 'inventory_item');
+      }
+    }
+  } catch (e) {
+    console.warn('[estimate-decide.consumeInventory]', e);
+  }
+}
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -164,11 +222,11 @@ function appendInternalNote(clientDetails: any, note: string | undefined | null,
   return base;
 }
 
-async function emit(admin: any, eventType: string, aggregateId: string, patientId: string | null, payload: Record<string, unknown>) {
+async function emit(admin: any, eventType: string, aggregateId: string, patientId: string | null, payload: Record<string, unknown>, aggregateType = 'invoice') {
   try {
     await admin.rpc('emit_event', {
       _event_type: eventType,
-      _aggregate_type: 'invoice',
+      _aggregate_type: aggregateType,
       _aggregate_id: aggregateId,
       _patient_id: patientId ?? null,
       _payload: payload,

@@ -325,7 +325,7 @@ export default function ExpensesList() {
                         </div>
                       ))}
                       <div className="text-[10px] text-right text-muted-foreground pt-1 border-t">
-                        Subtotal: <span className="font-mono font-semibold text-foreground">{currency} {safeNum(itemsSubtotal).toFixed(2)}</span>
+                        Subtotal: <span className="font-mono font-semibold text-foreground">{formatMoney(safeNum(itemsSubtotal), currency)}</span>
                       </div>
                     </div>
                   )}
@@ -375,7 +375,7 @@ export default function ExpensesList() {
                         onChange={e => setFxRate(e.target.value)} />
                     </div>
                     <div className="col-span-2 text-[10px] text-muted-foreground">
-                      Stored as <span className="font-mono font-semibold">{baseCurrency} {safeNum(baseAmount).toFixed(2)}</span>
+                      Stored as <span className="font-mono font-semibold">{formatMoney(safeNum(baseAmount), baseCurrency)}</span>
                     </div>
                   </div>
                 )}
