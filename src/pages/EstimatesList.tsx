@@ -146,7 +146,7 @@ export default function EstimatesList() {
                       </div>
                     </div>
                     <div className="text-right space-y-2">
-                      <div className="text-sm font-semibold tabular-nums">{r.currency_local || 'USD'} {totals.grand_total.toFixed(2)}</div>
+                      <div className="text-sm font-semibold tabular-nums">{formatMoney(totals.grand_total, r.currency_local || 'USD')}</div>
                       <div className="flex items-center gap-1 justify-end flex-wrap">
                         {r.share_token && (
                           <>
