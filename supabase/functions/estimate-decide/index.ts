@@ -166,7 +166,7 @@ async function consumeInventory(admin: any, lines: any[], invoiceNumber: string)
       if (item.min_stock != null && next <= Number(item.min_stock)) {
         await emit(admin, 'inventory.low_stock', item.id, null, {
           item_name: item.name, current_stock: next, min_stock: item.min_stock,
-        });
+        }, 'inventory_item');
       }
     }
   } catch (e) {
@@ -222,11 +222,11 @@ function appendInternalNote(clientDetails: any, note: string | undefined | null,
   return base;
 }
 
-async function emit(admin: any, eventType: string, aggregateId: string, patientId: string | null, payload: Record<string, unknown>) {
+async function emit(admin: any, eventType: string, aggregateId: string, patientId: string | null, payload: Record<string, unknown>, aggregateType = 'invoice') {
   try {
     await admin.rpc('emit_event', {
       _event_type: eventType,
-      _aggregate_type: 'invoice',
+      _aggregate_type: aggregateType,
       _aggregate_id: aggregateId,
       _patient_id: patientId ?? null,
       _payload: payload,
