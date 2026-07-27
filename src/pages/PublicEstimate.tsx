@@ -19,6 +19,7 @@ import { Loader2, ShieldCheck, Check, X, Printer } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { computeTotals, decideEstimate, type EstimateLine } from '@/services/estimates';
+import { formatMoney } from '@/lib/money';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 
 interface DocRow {
@@ -221,19 +222,19 @@ export default function PublicEstimate() {
                     onChange={e => setSelections(s => ({ ...s, [l.id]: { ...sel, qty: Math.max(1, Number(e.target.value)) } }))}
                     disabled={!active} />
                 ) : <div className="text-sm">{qty}</div>}
-                <div className="text-sm">{l.unit_price.toFixed(2)}</div>
-                <div className="text-sm">{l.freight_per_unit.toFixed(2)}</div>
+                <div className="text-sm">{formatMoney(l.unit_price, currency)}</div>
+                <div className="text-sm">{formatMoney(l.freight_per_unit, currency)}</div>
                 <div className="text-sm">{l.tax_rate}%</div>
-                <div className="text-sm text-right tabular-nums">{lineTotal.toFixed(2)}</div>
+                <div className="text-sm text-right tabular-nums">{formatMoney(lineTotal, currency)}</div>
               </div>
             );
           })}
           <div className="border-t pt-2 mt-2 flex justify-end">
             <div className="text-right space-y-1">
               <div className="text-xs text-muted-foreground">
-                Subtotal {docTotals.subtotal.toFixed(2)} · Freight {docTotals.freight.toFixed(2)} · Tax {docTotals.tax.toFixed(2)}
+                Subtotal {formatMoney(docTotals.subtotal, currency)} · Freight {formatMoney(docTotals.freight, currency)} · Tax {formatMoney(docTotals.tax, currency)}
               </div>
-              <div className="text-lg font-semibold">{currency} {docTotals.grand_total.toFixed(2)}</div>
+              <div className="text-lg font-semibold">{formatMoney(docTotals.grand_total, currency)}</div>
             </div>
           </div>
         </Card>

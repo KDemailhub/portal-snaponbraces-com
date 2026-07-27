@@ -50,6 +50,7 @@ const EMAIL_TEMPLATE_MAP: Record<string, string> = {
   appointment_confirmed: 'appointment-confirmed',
   appointment_rejected: 'appointment-rejected',
   appointment_cancelled: 'appointment-cancelled',
+  'appointment.cancelled': 'appointment-cancelled',
   appointment_created: 'appointment-requested',
   'appointment.rescheduled': 'appointment-rescheduled',
   appointment_rescheduled: 'appointment-rescheduled',
