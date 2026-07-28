@@ -23,6 +23,7 @@ import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from 'sonner';
 import { ArrowLeft, Printer, Save, Plus, Trash2, Receipt as ReceiptIcon, Loader2, Lock, DollarSign, AlertTriangle } from 'lucide-react';
+import CancelExitButton from '@/components/CancelExitButton';
 import { sendNotification } from '@/lib/notifications';
 import { logAction } from '@/lib/audit';
 import {
