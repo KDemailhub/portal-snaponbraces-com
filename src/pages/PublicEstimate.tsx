@@ -170,8 +170,54 @@ export default function PublicEstimate() {
           </div>
         </Card>
 
-        {/* Lines */}
-        <Card className="p-3 print:border-0 print:shadow-none">
+        {/* Lines — print uses a real table so columns never stack on A4 */}
+        <div className="hidden print:block">
+          <table className="w-full border-collapse" style={{ fontSize: '10pt' }}>
+            <thead>
+              <tr className="border-b-2 border-foreground">
+                <th className="text-left py-1 px-1">#</th>
+                <th className="text-left py-1 px-1">Item &amp; description</th>
+                <th className="text-center py-1 px-1">Qty</th>
+                <th className="text-right py-1 px-1">Unit</th>
+                <th className="text-right py-1 px-1">Freight</th>
+                <th className="text-center py-1 px-1">Tax %</th>
+                <th className="text-right py-1 px-1">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              {docLines
+                .filter(l => isInvoice || !l.optional || (selections[l.id]?.selected ?? true))
+                .map((l, i) => {
+                  const qty = isInvoice ? l.qty : (selections[l.id]?.qty ?? l.qty);
+                  const amount = (qty * l.unit_price + qty * l.freight_per_unit) * (1 + l.tax_rate / 100);
+                  return (
+                    <tr key={l.id} className="border-b border-muted align-top">
+                      <td className="py-1 px-1">{i + 1}</td>
+                      <td className="py-1 px-1">
+                        <div>{l.name}</div>
+                        {l.description && <div style={{ fontSize: '8.5pt' }} className="text-muted-foreground">{l.description}</div>}
+                      </td>
+                      <td className="py-1 px-1 text-center">{qty}</td>
+                      <td className="py-1 px-1 text-right">{formatMoney(l.unit_price, currency)}</td>
+                      <td className="py-1 px-1 text-right">{formatMoney(l.freight_per_unit, currency)}</td>
+                      <td className="py-1 px-1 text-center">{l.tax_rate}%</td>
+                      <td className="py-1 px-1 text-right">{formatMoney(amount, currency)}</td>
+                    </tr>
+                  );
+                })}
+            </tbody>
+          </table>
+          <div className="flex justify-end mt-2" style={{ fontSize: '10pt' }}>
+            <div className="w-64 space-y-1">
+              <div className="flex justify-between"><span>Subtotal</span><span>{formatMoney(docTotals.subtotal, currency)}</span></div>
+              <div className="flex justify-between"><span>Freight</span><span>{formatMoney(docTotals.freight, currency)}</span></div>
+              <div className="flex justify-between"><span>Tax</span><span>{formatMoney(docTotals.tax, currency)}</span></div>
+              <div className="flex justify-between border-t-2 border-foreground pt-1 font-bold"><span>Grand Total</span><span>{formatMoney(docTotals.grand_total, currency)}</span></div>
+            </div>
+          </div>
+        </div>
+
+        <Card className="p-3 print:hidden">
           <div className="hidden md:grid grid-cols-[1fr,70px,90px,90px,80px,110px] gap-1 text-[11px] uppercase text-muted-foreground pb-1 border-b">
             <div>Item</div><div>Qty</div><div>Unit</div><div>Freight</div><div>Tax %</div><div className="text-right">Line total</div>
           </div>
