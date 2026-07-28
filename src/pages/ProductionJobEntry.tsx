@@ -19,6 +19,7 @@ import JobStageStrip from '@/components/production/JobStageStrip';
 import ExecutionLifecycle from '@/components/lifecycle/ExecutionLifecycle';
 import CommunicationHub from '@/components/CommunicationHub';
 import CreateInvoiceFromJobButton from '@/components/billing/CreateInvoiceFromJobButton';
+import CancelExitButton from '@/components/CancelExitButton';
 
 const JOB_TYPES = [
   'aligner', 'retainer', 'splint', 'model',
@@ -374,9 +375,12 @@ export default function ProductionJobEntry() {
             </div>
 
             {!isReadOnly && (
-              <Button className="w-full" onClick={handleSave} disabled={saving}>
-                <Save className="h-4 w-4 mr-2" /> {isEdit ? 'Update Job' : 'Create Job'}
-              </Button>
+              <div className="flex flex-col-reverse sm:flex-row gap-2">
+                <CancelExitButton to="/production" size="default" className="w-full sm:w-auto" disabled={saving} />
+                <Button className="w-full" onClick={handleSave} disabled={saving}>
+                  <Save className="h-4 w-4 mr-2" /> {isEdit ? 'Update Job' : 'Create Job'}
+                </Button>
+              </div>
             )}
           </CardContent>
         </Card>
