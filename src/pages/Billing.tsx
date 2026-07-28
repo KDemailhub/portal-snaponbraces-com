@@ -39,6 +39,7 @@ import { format } from 'date-fns';
 import { useRelationalNav } from '@/hooks/useRelationalNav';
 import RelationalChip from '@/components/RelationalChip';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
+import { normalizeInvoiceLines } from '@/lib/invoice-lines';
 
 const CURRENCIES = [
   { code: 'INR', symbol: '₹', name: 'Indian Rupee' },
@@ -323,7 +324,10 @@ export default function Billing() {
           setExchangeRate(Number((inv as any).exchange_rate ?? 1) || 1);
           setMerchantDetails((inv.merchant_details as any) || { name: '', email: '', address: '', bank_details: '' });
           setClientDetails((inv.client_details as any) || { name: '', email: '', address: '' });
-          setItems((inv.items as any as LineItem[]) || [emptyItem()]);
+          {
+            const normalized = normalizeInvoiceLines(inv.items);
+            setItems(normalized.length ? normalized : [emptyItem()]);
+          }
           setCaseRequestId(inv.case_request_id);
           setPrimaryUserId(inv.primary_user_id);
           setSecondaryUserIds((inv.secondary_user_ids as string[]) || []);
