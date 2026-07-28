@@ -27,6 +27,7 @@ import {
 import { supabase } from '@/integrations/supabase/client';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CURRENCY_LIST, formatMoney } from '@/lib/money';
+import CancelExitButton from '@/components/CancelExitButton';
 
 export default function EstimateBuilder() {
   const navigate = useNavigate();
@@ -392,8 +393,8 @@ export default function EstimateBuilder() {
 
         <div className="space-y-2">
           {lines.map(l => (
-            <div key={l.id} className="grid grid-cols-[1fr,70px,90px,90px,80px,40px,40px] gap-1 items-center">
-              <Input value={l.name} onChange={e => updateLine(l.id, { name: e.target.value })} />
+            <div key={l.id} className="grid grid-cols-2 sm:grid-cols-[1fr,70px,90px,90px,80px,40px,40px] gap-1 items-center border-b sm:border-0 pb-2 sm:pb-0">
+              <Input className="col-span-2 sm:col-span-1" value={l.name} onChange={e => updateLine(l.id, { name: e.target.value })} />
               <Input type="number" value={l.qty} onChange={e => updateLine(l.id, { qty: Number(e.target.value) })} placeholder="Qty" />
               <Input type="number" value={l.unit_price} onChange={e => updateLine(l.id, { unit_price: Number(e.target.value) })} placeholder="Unit" />
               <Input type="number" value={l.freight_per_unit} onChange={e => updateLine(l.id, { freight_per_unit: Number(e.target.value) })} placeholder="Freight" />
@@ -417,9 +418,10 @@ export default function EstimateBuilder() {
         </div>
       </Card>
 
-      <div className="flex justify-end gap-2">
-        <Button variant="outline" onClick={() => save(false)} disabled={busy || locked}>{isEdit ? 'Save changes' : 'Save draft'}</Button>
-        <Button onClick={() => save(true)} disabled={busy || locked}>{busy ? 'Saving…' : shareToken ? 'Save & re-share' : 'Save & share'}</Button>
+      <div className="sticky bottom-0 z-20 -mx-4 px-4 py-3 bg-background/95 backdrop-blur border-t flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+        <CancelExitButton to="/billing/estimates" size="default" className="w-full sm:w-auto" disabled={busy} />
+        <Button variant="outline" className="w-full sm:w-auto" onClick={() => save(false)} disabled={busy || locked}>{isEdit ? 'Save changes' : 'Save draft'}</Button>
+        <Button className="w-full sm:w-auto" onClick={() => save(true)} disabled={busy || locked}>{busy ? 'Saving…' : shareToken ? 'Save & re-share' : 'Save & share'}</Button>
       </div>
 
       <ProductPicker open={pickerOpen} onClose={() => setPickerOpen(false)} onPick={addLines} allowOptional={isDynamic} />

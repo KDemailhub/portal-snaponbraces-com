@@ -49,6 +49,7 @@ import { useDraftAutosave } from '@/hooks/useDraftAutosave';
 import { Check, Cloud, CloudOff, Loader2 as Loader2Icon, Sparkles } from 'lucide-react';
 import { undoToast } from '@/lib/undo-toast';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
+import CancelExitButton from '@/components/CancelExitButton';
 
 const normalizePresetForCaseRequest = (preset: any): Preset => ({
   ...preset,
@@ -1480,11 +1481,12 @@ export default function CaseSubmission() {
               )}
             </div>
 
-            <div className="flex gap-2 pt-2">
-              <Button variant="outline" onClick={() => handleSubmit(false)} disabled={isSubmitting}>
+            <div className="flex flex-col-reverse sm:flex-row gap-2 pt-2">
+              <CancelExitButton to="/submitted-cases" size="default" className="w-full sm:w-auto" disabled={isSubmitting} />
+              <Button variant="outline" className="w-full sm:w-auto" onClick={() => handleSubmit(false)} disabled={isSubmitting}>
                 {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : null} Save Draft
               </Button>
-              <Button onClick={() => handleSubmit(true)} disabled={isSubmitting}>
+              <Button className="w-full sm:w-auto" onClick={() => handleSubmit(true)} disabled={isSubmitting}>
                 {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : null} Submit for Review
               </Button>
             </div>
