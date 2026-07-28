@@ -72,6 +72,24 @@ Deno.serve(async (req) => {
     if (selectedLines.length === 0) return json({ error: 'no_items_selected' }, 400);
     const totals = computeTotals(selectedLines);
 
+    // The billing screen reads { description, hsn, qty, rate, disc_pct, gst_pct }.
+    // Keep the estimate keys too so the public share page still renders images,
+    // freight and per-line taxes exactly as approved.
+    const invoiceLines = selectedLines.map((l: any) => {
+      const qty = Math.max(1, Number(l.qty) || 1);
+      const unit = Number(l.unit_price) || 0;
+      const freight = Number(l.freight_per_unit) || 0;
+      return {
+        ...l,
+        qty,
+        description: [l.name, l.description].filter(Boolean).join(' — ') || 'Item',
+        hsn: l.hsn ?? '',
+        rate: unit + freight,
+        disc_pct: Number(l.disc_pct) || 0,
+        gst_pct: Number(l.tax_rate) || 0,
+      };
+    });
+
     const invoiceNumber = await nextNumber(admin, 'INV');
     const rate = Number(est.exchange_rate) || 1;
     const childToken = crypto.randomUUID();
@@ -88,7 +106,7 @@ Deno.serve(async (req) => {
       exchange_rate: rate,
       invoice_number: invoiceNumber,
       display_id: invoiceNumber,
-      items: selectedLines,
+      items: invoiceLines,
       client_details: appendInternalNote(est.client_details, body.note, 'approve'),
       merchant_details: est.merchant_details,
       place_of_supply: est.place_of_supply,
