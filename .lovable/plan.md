@@ -1,53 +1,63 @@
-## Goal
+## What I verified first
 
-Run a systematic verification pass across the app, then fix what the checks actually show is broken — no speculative rewrites.
+Queried the actual rows for `EST-2026-0003` / `INV-2026-0024`:
 
-## Confirmed so far (from reads this turn)
+- The converted invoice **does exist** (`type: standard`, `status: sent`, `is_deleted: false`, `amount_base: 180`) and is **not** excluded by the invoice list query (which only excludes `type = 'estimate'`).
+- Its `items` are stored in **estimate shape** — `{ name, qty, unit_price, freight_per_unit, tax_rate, description, images, product_id }`.
+- `src/pages/Billing.tsx` reads `inv.items` as **invoice shape** — `{ description, hsn, qty, rate, disc_pct, gst_pct }` and computes totals from `qty * rate`.
 
-- Shared-link plan tabs already resolve through the same preset overlay as the app: `get-shared-report` returns `presetFieldsByPlan`, and `JourneyView` / `ReportView` pass it into `PlanContentTabs`, which orders tabs by `overlay.orderedTitles`. So the naming/sequence path is wired; what remains is verifying it end-to-end against a real share link and covering plans whose rows carry no `plan_preset_id` (those still fall through to type-based tabs).
-- Currency rendering is inconsistent. `BillingList` uses `formatMoney(amount, currency_local)` correctly, but:
-  - `PublicEstimate.tsx` prints `{currency} {total.toFixed(2)}` (raw code, e.g. "USD 1200.00", no symbol).
-  - `EstimateBuilder.tsx` totals print bare numbers with no symbol at all, and currency is a free-text `Input` rather than a picker from `CURRENCIES`.
-  - `Billing.tsx` uses a local `currencySymbol` string variable rather than the shared `formatMoney` helper in several places.
+That mismatch is the confirmed root cause of the blank particulars and ₹0/$0 totals when opening the converted invoice. `unit_price` is never read, so every line renders empty with amount 0.
 
-Everything else below is stated as *to verify*, not as known-broken.
+The print layout in the attached screenshot is the `/estimate/:token` page: line rows use a `md:grid-cols-[...]` grid. A print page is ~794px wide, below the `md` (768px+ with margins) breakpoint, so every column stacks vertically — which is exactly the broken stack in the screenshot.
 
 ## Plan
 
-### 1. Verification sweep (first, before edits)
-Drive the running app with a headless browser and query the database read-only to capture actual state:
-- Open a real published journey/report share link and the same plan in-app; diff tab labels and order. Include a plan with no explicit preset link to see the fallback behaviour.
-- Open an estimate share link, a booking link, an appointment QR target, and a consent/capture token link; record HTTP status, rendered content, and console errors.
-- Check assets: plan images, product images, PDF sections — in-app and via share link; confirm signed URLs resolve and watermark policy is applied for non-owners.
-- Read `notification_templates` + `EMAIL_TEMPLATE_MAP` and cross-check every emitted `domain_events` type has a matching template; list any orphans in both directions.
-- Run the linter/security scan and the repo's custom lint scripts (notification coverage, project surfaces, uncapped queries) and read the output in full.
+### 1. One canonical invoice line shape (root fix)
 
-Produce a findings list. Only confirmed findings get fixed.
+- Add `src/lib/invoice-lines.ts` with `normalizeInvoiceLines(items)` — accepts either shape and returns the invoice shape, carrying `description`, `hsn`, `qty`, `rate`, `disc_pct`, `gst_pct`, plus preserved extras (`images`, `product_id`, `variant_id`, `freight_per_unit`, long `description` as a sub-line).
+- `estimate-decide` writes invoice-shaped lines on conversion (name → description title, unit_price → rate, tax_rate → gst_pct, freight folded into the line), keeping the estimate's own `items` untouched.
+- `Billing.tsx` runs every loaded invoice through `normalizeInvoiceLines`, so already-converted invoices (like `INV-2026-0024`) render correctly with no data migration required.
+- Data backfill migration to rewrite existing converted invoices into the canonical shape so totals/exports/ledger agree.
 
-### 2. Currency normalisation (already-confirmed work)
-- Single source of truth: `formatMoney(amount, currency)` from `@/lib/money` everywhere money is displayed.
-- `PublicEstimate`: symbol-formatted line totals, subtotal, freight, tax, grand total, and the converted-invoice view.
-- `EstimateBuilder`: replace free-text currency input with a select bound to `CURRENCY_LIST`; format all totals; keep the frozen `exchange_rate` behaviour.
-- `Billing.tsx`: route display values through `formatMoney` while leaving stored amounts and FX freezing untouched.
-- Sweep receipts, expenses, ledger, financial dashboard, production/vendor costs for bare `toFixed(2)` money strings.
+### 2. Estimates register: finalised state
 
-### 3. Shared-link plan sections
-- Confirm parity in the sweep. If a gap appears, fix it in `PlanContentTabs` / `get-shared-report` only — same resolution code path for both surfaces, no server-side fuzzy inference reintroduced.
-- Add a small unit test asserting label + order resolution from a preset fixture, so this stops regressing.
+- On an approved estimate, replace the "Open invoice" button with a clear **"Finalised → converted to invoice"** state plus a navigable `RelationalChip` (invoice number) that opens `/billing/:id`.
+- The reverse link too: the invoice detail shows a "Converted from EST-xxxx" chip back to the estimate.
+- Rejected estimates show a terminal state with no invoice affordance.
 
-### 4. Wiring gaps found in the sweep
-Fix in place, grouped by module: estimates ↔ invoices ↔ receipts ↔ ledger, inventory ↔ estimate lines ↔ job consumption, appointments ↔ booking links ↔ QR ↔ change requests, assets ↔ watermark policy, catalogue ↔ estimate item snapshots. Each fix is scoped to a confirmed finding.
+### 3. Invoice visibility check
 
-### 5. Email / notifications / access requests
-- Confirm the project uses Lovable email infrastructure only; remove any leftover second path if one is still present.
-- Backfill missing `notification_templates` for uncovered event types; remove duplicates.
-- Verify the signup/request-access flow end to end: submit → admin queue → approve/reject → notification + email.
+After the line-shape fix, verify in the browser that the converted invoice appears in `/billing` with the correct amount and status, and that KPI totals (billed / outstanding) pick it up. If the record is present in data but filtered out of the UI for non-admin roles, fix the scope filter in the same pass.
 
-### 6. Report
-A written findings-and-fixes summary at the end: what was checked, what was broken, what changed, and anything deliberately left alone.
+### 4. Proper printable invoice document
+
+Rebuild the print output (used by both `/billing/:id` print view and the public `/estimate/:token` invoice view) as a real `<table>` so print never collapses:
+
+```text
+#  Particulars (name + description, optional thumbnail)  HSN  Qty  Rate  Disc  Tax  Amount
+```
+
+with: merchant block + logo, invoice no/date/due, Bill-To block, per-line subtotal, freight, tax summary, grand total, **amount in words**, bank/payment details, T&Cs from org profile, page footer. Print CSS pinned to A4 with fixed column widths and no responsive breakpoints. Applied consistently to invoice, estimate and receipt printing so all three read as one document family.
+
+### 5. Shared-link plan section order
+
+`PlanContentTabs` already sorts by the preset's `orderedTitles`; the shared link passes `presetFieldsByPlan` from `get-shared-report`. I'll trace the specific journey in your screenshot (`Images / Model Analysis / Feasibility`) against its preset to see whether the preset row is resolving at all for that plan, and fix the resolution (rather than the ordering code) so shared order matches preset order exactly.
+
+### 6. Cross-module sweep (no gaps)
+
+- Ledger, receipts, financial dashboard and exports all read the same normalized line shape.
+- Inventory consumption on approval already writes `inventory_transactions`; confirm the invoice detail surfaces those linked stock movements.
+- Notification/email triggers for `estimate.approved` → `invoice.created` fire once each, no duplicates.
+
+## Suggestions worth folding in (same pass)
+
+- **Estimate revisions**: instead of duplicate-and-rename, a "Revise" action creating `EST-xxxx-R2` chained to the original, so the register shows a version history.
+- **Estimate validity + auto-expire**: a nightly sweep flipping past-validity estimates to `expired` so the register is truthful without opening each one.
+- **Deposit on approval**: optionally convert an approved estimate into an invoice with a configured advance % due immediately, which is the usual next step for lab work.
+- **Estimate → production**: approved lines that map to catalog products can auto-open production jobs, closing the loop with the production module.
+
+Tell me if you want any of the four suggestions in scope; otherwise I'll build items 1–6.
 
 ## Technical notes
 
-- No schema changes are anticipated; if the sweep reveals a missing column or policy, that becomes a separate migration for approval.
-- Money display changes are presentation-only — stored `amount_base` / `exchange_rate` snapshots stay untouched so historical totals don't drift.
-- Edge functions touched (if any) will be redeployed in the same pass.
+Files touched: `src/lib/invoice-lines.ts` (new), `src/pages/Billing.tsx`, `src/pages/BillingList.tsx`, `src/pages/EstimatesList.tsx`, `src/pages/PublicEstimate.tsx`, `supabase/functions/estimate-decide/index.ts`, plus one data-backfill migration and a unit test covering both line shapes through `normalizeInvoiceLines`.
