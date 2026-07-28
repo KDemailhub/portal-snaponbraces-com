@@ -802,9 +802,10 @@ export default function Billing() {
             )}
             {isLocked && <Lock className="w-4 h-4 text-yellow-500" />}
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {isEditable && (
               <>
+                <CancelExitButton to="/billing" />
                 <Button variant="outline" size="sm" onClick={() => saveInvoice()} disabled={saving}>
                   {saving ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Save className="w-3 h-3 mr-1" />} Save Draft
                 </Button>
