@@ -123,14 +123,14 @@ export default function WorkspaceForceGraph() {
       ((jobs.data ?? []) as Array<{ id: string; display_id: string|null; job_type: string|null; current_stage: string|null; status: string|null; patient_id: string|null }>).forEach((j) => {
         const id = `job:${j.id}`;
         add({ id, ring: 'production', label: j.display_id || j.job_type || 'Job', sub: j.current_stage || j.status || undefined, radius: 11, route: `/production?focus=${j.id}`, preview: { type: 'production_job', id: j.id } });
-        ls.push({ source: j.patient_id ? `proj:${j.patient_id}` : 'workspace', target: id });
+        ls.push({ source: parentOf(j.patient_id), target: id });
       });
 
       ((invoices.data ?? []) as Array<{ id: string; invoice_number: string|null; status: string|null; balance_due: number|null; patient_id: string|null }>).forEach((iv) => {
         const id = `inv:${iv.id}`;
         const bal = Number(iv.balance_due ?? 0);
         add({ id, ring: 'billing', label: iv.invoice_number || 'Invoice', sub: bal > 0 ? `Bal $${bal.toFixed(0)}` : (iv.status ?? undefined), radius: 11, route: `/billing/${iv.id}`, preview: { type: 'invoice', id: iv.id } });
-        ls.push({ source: iv.patient_id ? `proj:${iv.patient_id}` : 'workspace', target: id });
+        ls.push({ source: parentOf(iv.patient_id), target: id });
       });
 
       ((inv.data ?? []) as Array<{ id: string; name: string|null; sku: string|null; quantity_on_hand: number|null }>).forEach((it) => {
@@ -154,7 +154,9 @@ export default function WorkspaceForceGraph() {
       });
 
       setNodes(ns);
-      setLinks(ls);
+      // d3-force throws "node not found: <id>" if a link references a missing
+      // node — drop any dangling edge before handing links to the simulation.
+      setLinks(ls.filter((l) => seen.has(String(l.source)) && seen.has(String(l.target))));
       setLoading(false);
     })();
     return () => { cancelled = true; };
