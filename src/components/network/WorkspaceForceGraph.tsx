@@ -105,6 +105,10 @@ export default function WorkspaceForceGraph() {
       const ls: GLink[] = [];
       const seen = new Set<string>();
       const add = (n: GNode) => { if (!seen.has(n.id)) { seen.add(n.id); ns.push(n); } };
+      // Link children to their project only when that project node exists in
+      // this (capped) slice — otherwise attach to the workspace anchor.
+      const parentOf = (patientId: string | null | undefined) =>
+        patientId && seen.has(`proj:${patientId}`) ? `proj:${patientId}` : 'workspace';
       // central workspace anchor
       add({ id: 'workspace', ring: 'workspace', label: 'Workspace', radius: 28, fx: W / 2, fy: H / 2 });
 
