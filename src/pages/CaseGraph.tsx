@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { EXCLUDE_ESTIMATES } from '@/lib/invoice-scope';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useRole } from '@/hooks/useRole';
@@ -68,7 +69,7 @@ export default function CaseGraph() {
         buildCareFlow(patientId),
         supabase.from('clinical_findings').select('id', { count: 'exact', head: true }).eq('patient_id', patientId).eq('is_deleted', false),
         supabase.from('treatment_plans').select('id, phases!inner(patient_id)', { count: 'exact', head: true }).eq('phases.patient_id', patientId).eq('is_deleted', false),
-        supabase.from('invoices').select('amount_usd, balance_due, status').eq('patient_id', patientId).eq('is_deleted', false),
+        supabase.from('invoices').select('amount_usd, balance_due, status').eq('patient_id', patientId).eq('is_deleted', false).or(EXCLUDE_ESTIMATES),
         supabase.from('production_jobs').select('current_stage').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }).limit(1).maybeSingle(),
         supabase.from('assets').select('id', { count: 'exact', head: true }).eq('related_id', patientId).eq('is_deleted', false),
         supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('patient_id', patientId).neq('status', 'completed'),

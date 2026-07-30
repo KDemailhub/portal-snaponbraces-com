@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { EXCLUDE_ESTIMATES } from '@/lib/invoice-scope';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -162,7 +163,7 @@ export default function CRMHub() {
           .or(`primary_user_id.eq.${entity.id},secondary_user_id.eq.${entity.id},user_id.eq.${entity.id}`)
           .order('created_at', { ascending: false }).limit(50),
         supabase.from('invoices').select('id, patient_name, amount_usd, balance_due, status, created_at, invoice_number')
-          .eq('is_deleted', false).or(`user_id.eq.${entity.id},primary_user_id.eq.${entity.id}`)
+          .eq('is_deleted', false).or(EXCLUDE_ESTIMATES).or(`user_id.eq.${entity.id},primary_user_id.eq.${entity.id}`)
           .order('created_at', { ascending: false }).limit(50),
         supabase.from('user_assignments').select('*').eq('user_id', entity.id),
         supabase.from('audit_logs').select('*').eq('user_id', entity.id).order('created_at', { ascending: false }).limit(30),
@@ -206,7 +207,7 @@ export default function CRMHub() {
       const projectIds = (projects.data || []).map((p: any) => p.id);
       if (projectIds.length > 0) {
         const { data: invoices } = await supabase.from('invoices').select('id, patient_name, amount_usd, balance_due, status, created_at, invoice_number')
-          .eq('is_deleted', false).in('patient_id', projectIds).order('created_at', { ascending: false });
+          .eq('is_deleted', false).or(EXCLUDE_ESTIMATES).in('patient_id', projectIds).order('created_at', { ascending: false });
         setLinkedInvoices(invoices || []);
         const invIds = (invoices || []).map((i: any) => i.id);
         if (invIds.length > 0) {

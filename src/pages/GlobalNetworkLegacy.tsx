@@ -8,6 +8,7 @@
  * server-side by RLS.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { EXCLUDE_ESTIMATES } from '@/lib/invoice-scope';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -95,7 +96,7 @@ export default function GlobalNetwork() {
           .eq('is_deleted', false).order('updated_at', { ascending: false }).limit(LIMIT_PER_RING) : empty,
         seeBilling ? supabase.from('invoices')
           .select('id, invoice_number, status, balance_due, amount_usd')
-          .eq('is_deleted', false).order('updated_at', { ascending: false }).limit(LIMIT_PER_RING) : empty,
+          .eq('is_deleted', false).or(EXCLUDE_ESTIMATES).order('updated_at', { ascending: false }).limit(LIMIT_PER_RING) : empty,
         seeInventory ? supabase.from('inventory_items')
           .select('id, name, sku, quantity_on_hand').order('updated_at', { ascending: false }).limit(LIMIT_PER_RING) : empty,
         supabase.rpc('get_my_inbox' as never, { _limit: LIMIT_PER_RING } as never).then(

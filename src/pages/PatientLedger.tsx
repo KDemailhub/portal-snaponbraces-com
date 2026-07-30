@@ -14,6 +14,7 @@
  * The old board lives at /kanban/board.
  */
 import { useEffect, useMemo, useState } from 'react';
+import { EXCLUDE_ESTIMATES } from '@/lib/invoice-scope';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import Header from '@/components/Header';
@@ -103,7 +104,7 @@ export default function PatientLedger() {
         supabase.from('aligner_treatments').select('patient_id').in('patient_id', ids),
         supabase.from('production_jobs').select('patient_id').in('patient_id', ids),
         supabase.from('shipments').select('patient_id').in('patient_id', ids),
-        supabase.from('invoices').select('patient_id').in('patient_id', ids),
+        supabase.from('invoices').select('patient_id').or(EXCLUDE_ESTIMATES).in('patient_id', ids),
         supabase.from('appointments').select('patient_id').in('patient_id', ids),
       ]);
 
