@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils';
 const ICONS: Record<EntityType, LucideIcon> = {
   patient: User,
   invoice: Receipt,
+  estimate: FileText,
   case: ClipboardList,
   workorder: ClipboardList,
   plan: FileText,
@@ -36,6 +37,7 @@ const ICONS: Record<EntityType, LucideIcon> = {
 const ROUTES: Record<EntityType, (id: string) => string> = {
   patient: (id) => `/patient/${id}`,
   invoice: (id) => `/billing?invoice=${id}`,
+  estimate: (id) => `/billing/estimate/${id}`,
   case: (id) => `/cases?case=${id}`,
   workorder: (id) => `/workorder/${id}`,
   plan: (id) => `/plan/${id}`,
