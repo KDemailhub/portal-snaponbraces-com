@@ -187,8 +187,9 @@ interface InvoiceRow {
   currency_local?: string | null;
   balance_due?: number | null;
   type?: string;
+  parent_invoice_id?: string | null;
+  share_expires_at?: string | null;
 }
-
 
 interface ReceiptRow {
   id: string;
