@@ -1830,6 +1830,8 @@ export default function PatientDetail() {
                 </CardHeader>
                 <CardContent>
                   {receipts.length === 0 ? (
+                <CardContent>
+                  {receipts.length === 0 ? (
                     <p className="text-sm text-muted-foreground text-center py-4">No receipts recorded for this case.</p>
                   ) : (
                     <div className="space-y-2">
