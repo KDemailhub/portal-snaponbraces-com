@@ -48,6 +48,16 @@ export const qk = {
       filter ? (['billing', 'list', filter] as const) : (['billing', 'list'] as const),
     detail: (id: string) => ['billing', 'detail', id] as const,
   },
+  estimates: {
+    list: (filter?: Record<string, unknown>) =>
+      filter ? (['estimates', 'list', filter] as const) : (['estimates', 'list'] as const),
+    detail: (id: string) => ['estimates', 'detail', id] as const,
+  },
+  catalog: {
+    list: (filter?: Record<string, unknown>) =>
+      filter ? (['catalog', 'list', filter] as const) : (['catalog', 'list'] as const),
+    detail: (id: string) => ['catalog', 'detail', id] as const,
+  },
   production: {
     list: (filter?: Record<string, unknown>) =>
       filter ? (['production', 'list', filter] as const) : (['production', 'list'] as const),
