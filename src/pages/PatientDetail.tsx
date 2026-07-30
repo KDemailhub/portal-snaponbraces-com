@@ -189,6 +189,7 @@ interface InvoiceRow {
   type?: string;
 }
 
+
 interface ReceiptRow {
   id: string;
   invoice_id: string;
