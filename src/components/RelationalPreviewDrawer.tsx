@@ -11,14 +11,14 @@ import { supabase } from '@/integrations/supabase/client';
 import { formatDistanceToNow } from 'date-fns';
 
 const entityLabels: Record<EntityType, string> = {
-  patient: 'Patient', invoice: 'Invoice', case: 'Case',
+  patient: 'Patient', invoice: 'Invoice', estimate: 'Estimate', case: 'Case',
   plan: 'Plan', workorder: 'Work Order', remark: 'Remark',
   production_job: 'Production Job', finding: 'Clinical Finding',
   treatment_option: 'Treatment Option',
 };
 
 const entityIcons: Record<EntityType, typeof User> = {
-  patient: User, invoice: Receipt, case: ClipboardList,
+  patient: User, invoice: Receipt, estimate: FileText, case: ClipboardList,
   plan: FileText, workorder: ClipboardList, remark: FileText,
   production_job: Factory, finding: ClipboardList,
   treatment_option: FileText,
@@ -50,7 +50,7 @@ export default function RelationalPreviewDrawer() {
           ]);
           result = { ...p, _counts: { phases: phaseCount || 0, plans: planCount || 0, cases: caseCount || 0, invoices: invCount || 0 } };
         }
-      } else if (entityType === 'invoice') {
+      } else if (entityType === 'invoice' || entityType === 'estimate') {
         const { data: inv } = await supabase.from('invoices').select('*').eq('id', entityId).single();
         result = inv;
       } else if (entityType === 'case' || entityType === 'workorder') {
@@ -180,7 +180,7 @@ export default function RelationalPreviewDrawer() {
           )}
 
           {/* INVOICE */}
-          {!loading && data && previewState.entityType === 'invoice' && (
+          {!loading && data && (previewState.entityType === 'invoice' || previewState.entityType === 'estimate') && (
             <>
               <div>
                 <h2 className="text-lg font-semibold">{data.invoice_number || data.display_id || 'Invoice'}</h2>
@@ -203,9 +203,20 @@ export default function RelationalPreviewDrawer() {
                 <div><span className="text-muted-foreground">Balance</span><p className="font-medium">${data.balance_due || 0}</p></div>
               </div>
 
-              <Button className="w-full" onClick={() => { closePreview(); navigate(`/billing/${data.id}`); }}>
-                Open Invoice <ExternalLink className="h-3 w-3 ml-2" />
+              <Button
+                className="w-full"
+                onClick={() => {
+                  closePreview();
+                  navigate(previewState.entityType === 'estimate' ? `/billing/estimate/${data.id}` : `/billing/${data.id}`);
+                }}
+              >
+                {previewState.entityType === 'estimate' ? 'Open Estimate' : 'Open Invoice'} <ExternalLink className="h-3 w-3 ml-2" />
               </Button>
+              {previewState.entityType === 'estimate' && data.parent_invoice_id && (
+                <Button variant="outline" className="w-full" onClick={() => openPreview('invoice', data.parent_invoice_id)}>
+                  View converted invoice
+                </Button>
+              )}
             </>
           )}
 
