@@ -1824,12 +1824,42 @@ export default function PatientDetail() {
                 </CardContent>
               </Card>
 
+              {estimates.length > 0 && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base flex items-center gap-2"><FileText className="w-4 h-4" /> Estimates</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-2">
+                      {estimates.map((est) => {
+                        const stage = estimateStage({ status: est.status, share_expires_at: est.share_expires_at ?? null } as never);
+                        return (
+                          <div key={est.id} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-muted/30 text-sm">
+                            <div className="flex-1 min-w-0 cursor-pointer" onClick={() => navigate(`/billing/estimate/${est.id}`)}>
+                              <span className="font-medium">{formatMoney(est.amount_usd, est.currency_local || 'USD')}</span>
+                              {(est.invoice_number || est.display_id) && (
+                                <span className="text-[10px] text-muted-foreground ml-1 font-mono">{est.invoice_number || est.display_id}</span>
+                              )}
+                              <span className="text-xs text-muted-foreground ml-2">{formatDate(est.created_at)}</span>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <Badge variant={stage === 'approved' ? 'default' : 'outline'} className="text-xs capitalize">{stage}</Badge>
+                              {est.parent_invoice_id && (
+                                <RelationalChip type="invoice" id={est.parent_invoice_id} label="Invoice" />
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
               <Card>
                 <CardHeader>
                   <CardTitle className="text-base flex items-center gap-2"><Receipt className="w-4 h-4" /> Receipts</CardTitle>
                 </CardHeader>
-                <CardContent>
-                  {receipts.length === 0 ? (
                 <CardContent>
                   {receipts.length === 0 ? (
                     <p className="text-sm text-muted-foreground text-center py-4">No receipts recorded for this case.</p>
