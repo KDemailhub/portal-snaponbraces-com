@@ -12,6 +12,7 @@
  *   • commercial    — invoices, journeys
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { EXCLUDE_ESTIMATES } from '@/lib/invoice-scope';
 import { supabase } from '@/integrations/supabase/client';
 import { useRelationalNav, type EntityType } from '@/hooks/useRelationalNav';
 import { ENTITY_ICONS } from '@/components/RelationalChip';
@@ -98,7 +99,7 @@ export default function RelationshipNetwork({ patientId }: Props) {
         showProduction ? supabase.from('production_jobs')
           .select('id, job_type, display_id, current_stage, status').eq('patient_id', patientId).eq('is_deleted', false).limit(40) : Promise.resolve({ data: [] as any[] }),
         showInvoices ? supabase.from('invoices')
-          .select('id, invoice_number, status, balance_due, amount_usd, case_request_id').eq('patient_id', patientId).eq('is_deleted', false).limit(40) : Promise.resolve({ data: [] as any[] }),
+          .select('id, invoice_number, status, balance_due, amount_usd, case_request_id').eq('patient_id', patientId).eq('is_deleted', false).or(EXCLUDE_ESTIMATES).limit(40) : Promise.resolve({ data: [] as any[] }),
         showJourneys ? supabase.from('journeys')
           .select('id, kind, status, owner_user_id').eq('patient_id', patientId).limit(20) : Promise.resolve({ data: [] as any[] }),
         showProduction ? supabase.from('device_lots')

@@ -3,6 +3,7 @@
  * clinical hub. Desktop only. Read-only; links into the full Billing pages.
  */
 import { useEffect, useState } from 'react';
+import { EXCLUDE_ESTIMATES } from '@/lib/invoice-scope';
 import { Link } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -44,6 +45,7 @@ export default function PatientLedgerRail({ patientId }: { patientId: string }) 
         .select('id, invoice_number, amount_usd, balance_due, status, created_at, currency_local, awaiting_reception')
         .eq('patient_id', patientId)
         .eq('is_deleted', false)
+        .or(EXCLUDE_ESTIMATES)
         .order('created_at', { ascending: false })
         .limit(50);
       const invRows = (inv as any[] | null) || [];

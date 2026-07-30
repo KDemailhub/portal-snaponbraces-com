@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
+import { EXCLUDE_ESTIMATES } from '@/lib/invoice-scope';
 import { SHARE_BASE_URL } from '@/lib/share-utils';
 import { formatDistanceToNow } from 'date-fns';
 import { formatDate } from '@/lib/utils';
@@ -156,6 +157,7 @@ export default function Dashboard() {
       supabase.from('case_requests').select('*', { count: 'exact', head: true }).eq('status', 'pending').eq('is_deleted', false),
       supabase.from('invoices').select('status, balance_due, is_deleted')
         .eq('is_deleted', false)
+        .or(EXCLUDE_ESTIMATES)
         .in('status', ['sent', 'partially_paid'])
         .limit(500),
       supabase.from('case_requests').select('created_at, status, is_deleted')

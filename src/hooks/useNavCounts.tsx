@@ -11,6 +11,7 @@
  *  - inboxAllUnread      — admin-only: total pending+unhandled across requests
  */
 import { useEffect } from 'react';
+import { EXCLUDE_ESTIMATES } from '@/lib/invoice-scope';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -68,7 +69,8 @@ export function useNavCounts(): NavCounts {
         .from('invoices')
         .select('id', { count: 'exact', head: true })
         .in('status', ['sent', 'partially_paid', 'overdue'])
-        .eq('is_deleted', false);
+        .eq('is_deleted', false)
+        .or(EXCLUDE_ESTIMATES);
       return count || 0;
     },
   });
@@ -85,7 +87,8 @@ export function useNavCounts(): NavCounts {
         .select('id', { count: 'exact', head: true })
         .eq('status', 'draft')
         .eq('awaiting_reception', true)
-        .eq('is_deleted', false);
+        .eq('is_deleted', false)
+        .or(EXCLUDE_ESTIMATES);
       return count || 0;
     },
   });

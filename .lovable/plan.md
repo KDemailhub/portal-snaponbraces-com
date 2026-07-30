@@ -1,63 +1,64 @@
-## What I verified first
+## What the audit found
 
-Queried the actual rows for `EST-2026-0003` / `INV-2026-0024`:
+Estimates are stored as `invoices` rows with `type = 'estimate'`. Only the Billing list filters them out. Everywhere else they are silently counted and drawn as if they were real invoices, and once an estimate converts, the same money exists twice.
 
-- The converted invoice **does exist** (`type: standard`, `status: sent`, `is_deleted: false`, `amount_base: 180`) and is **not** excluded by the invoice list query (which only excludes `type = 'estimate'`).
-- Its `items` are stored in **estimate shape** — `{ name, qty, unit_price, freight_per_unit, tax_rate, description, images, product_id }`.
-- `src/pages/Billing.tsx` reads `inv.items` as **invoice shape** — `{ description, hsn, qty, rate, disc_pct, gst_pct }` and computes totals from `qty * rate`.
+### Confirmed gaps (each verified in code)
 
-That mismatch is the confirmed root cause of the blank particulars and ₹0/$0 totals when opening the converted invoice. `unit_price` is never read, so every line renders empty with amount 0.
+**A. Estimates leak into invoice surfaces (double counting)**
+- `CRMHub.tsx:164` — linked-invoices panel, no `type` filter
+- `CaseGraph.tsx:71` — feeds invoice total / balance-due KPIs
+- `RelationshipNetwork.tsx:100` and `WorkspaceForceGraph.tsx:92` — estimates drawn as ordinary billing nodes, routed to `/billing/:id`
+- `PatientDetail.tsx:1767` — billing tab filters only `draft`, so sent/approved estimates show as invoices and inflate the outstanding badge (`:971`)
+- `PatientLedger.tsx:106` — inflates the Invoices count badge
+- `FinancialDashboard.tsx:62` — non-draft estimates counted in top-line revenue
+- Only correct today: `BillingList.tsx:135`
 
-The print layout in the attached screenshot is the `/estimate/:token` page: line rows use a `md:grid-cols-[...]` grid. A print page is ~794px wide, below the `md` (768px+ with margins) breakpoint, so every column stacks vertically — which is exactly the broken stack in the screenshot.
+**B. Estimate ↔ invoice link is invisible**
+`invoices.parent_invoice_id` is used by `services/estimates.ts` but never drawn as an edge in any graph/network view, and there is no `'estimate'` entity type in `useRelationalNav.tsx:3` / `RelationalChip.tsx:24-46`, so an estimate chip resolves to the invoice route.
 
-## Plan
+**C. Registries missing the new commerce modules**
+`estimates` / `storefront` exist in `nav-catalogue.ts:51-56` but are absent from `route-resolver.ts`, `intent-registry.ts`, `project-surface-registry.ts`, `query-keys.ts`, `role-modules.ts`, `permission-resources.ts`.
 
-### 1. One canonical invoice line shape (root fix)
+**D. Storefront / Estimates permission tiering is coarse**
+`App.tsx:301-320` guards them with `allowedRoles` only — no `moduleAccess` read/full tiers (Billing has them at `:285`), and no in-page edit/delete gating like `billing-permissions.ts` gives `BillingList`.
 
-- Add `src/lib/invoice-lines.ts` with `normalizeInvoiceLines(items)` — accepts either shape and returns the invoice shape, carrying `description`, `hsn`, `qty`, `rate`, `disc_pct`, `gst_pct`, plus preserved extras (`images`, `product_id`, `variant_id`, `freight_per_unit`, long `description` as a sub-line).
-- `estimate-decide` writes invoice-shaped lines on conversion (name → description title, unit_price → rate, tax_rate → gst_pct, freight folded into the line), keeping the estimate's own `items` untouched.
-- `Billing.tsx` runs every loaded invoice through `normalizeInvoiceLines`, so already-converted invoices (like `INV-2026-0024`) render correctly with no data migration required.
-- Data backfill migration to rewrite existing converted invoices into the canonical shape so totals/exports/ledger agree.
+**E. Emitted domain events with no reaction row**
+`treatment_plan.completed`, `booking_link.minted`, `booking_link.revoked`, `booking_request.received/<status>`, `appointment.change_requested/change_<status>`. Also `event_reactions` has no `estimate.*` rows, and `estimate-decide` emits `invoice.created` rather than `estimate.approved/rejected` that the notification templates expect.
 
-### 2. Estimates register: finalised state
+**F. Seven list pages render no relational chips**
+`Inventory`, `VendorPerformance`, `WorkOrderDetail`, `DispatchDashboard`, `AppointmentCalendar`, `ProductionDashboard`, `Tools`.
 
-- On an approved estimate, replace the "Open invoice" button with a clear **"Finalised → converted to invoice"** state plus a navigable `RelationalChip` (invoice number) that opens `/billing/:id`.
-- The reverse link too: the invoice detail shows a "Converted from EST-xxxx" chip back to the estimate.
-- Rejected estimates show a terminal state with no invoice affordance.
+## Plan (single pass, low risk, no schema churn)
 
-### 3. Invoice visibility check
+**1. One shared estimate filter, applied everywhere**
+Add `EXCLUDE_ESTIMATES` helper in `src/lib/invoice-lines.ts` (or a small `src/lib/invoice-scope.ts`) and apply the same `.or('type.is.null,type.neq.estimate')` used by BillingList to: CRMHub, CaseGraph, RelationshipNetwork, WorkspaceForceGraph, PatientLedger, FinancialDashboard, and the PatientDetail billing-tab render filter. This alone fixes the revenue/badge double counting.
 
-After the line-shape fix, verify in the browser that the converted invoice appears in `/billing` with the correct amount and status, and that KPI totals (billed / outstanding) pick it up. If the record is present in data but filtered out of the UI for non-admin roles, fix the scope filter in the same pass.
+**2. Make estimates first-class instead of hidden**
+- Add `'estimate'` to `EntityType`, with `FileText` icon and route `/billing/estimate/:id` in `RelationalChip`.
+- PatientDetail billing tab: a small "Estimates" subsection listing that project's estimates with stage badge + chip to the converted invoice (reusing `estimateStage` / `isEstimateLocked`), so removing them from the invoice list loses nothing.
+- WorkspaceForceGraph / RelationshipNetwork: render estimates as a distinct node kind and draw the `parent_invoice_id` edge estimate → invoice.
 
-### 4. Proper printable invoice document
+**3. Register the modules**
+Add `estimates` + `storefront` keys to `route-resolver.ts`, `role-modules.ts` MATRIX, `permission-resources.ts` (`invoicing.estimate.*`, `catalog.*`), `project-surface-registry.ts`, and a `qk.estimates` namespace in `query-keys.ts`. Add a `create_estimate` intent mirroring `create_invoice`.
 
-Rebuild the print output (used by both `/billing/:id` print view and the public `/estimate/:token` invoice view) as a real `<table>` so print never collapses:
+**4. Tier the guards**
+Give the storefront/estimate routes the same `moduleAccess` map Billing uses, and gate create/edit/delete inside `EstimatesList`, `EstimateBuilder`, `Storefront` through `billing-permissions` helpers (extended with `canEditEstimate` / `canManageCatalog`).
 
-```text
-#  Particulars (name + description, optional thumbnail)  HSN  Qty  Rate  Disc  Tax  Amount
-```
+**5. Close the event gaps**
+- Emit `estimate.approved` / `estimate.rejected` from `estimate-decide` alongside the existing `invoice.created`, so the already-seeded notification templates actually fire.
+- Migration adding `event_reactions` rows for the seven unreacted event types (notification-only reactions — no new side effects), so booking-link, booking-request, appointment-change and plan-completion events stop dead-ending.
 
-with: merchant block + logo, invoice no/date/due, Bill-To block, per-line subtotal, freight, tax summary, grand total, **amount in words**, bank/payment details, T&Cs from org profile, page footer. Print CSS pinned to A4 with fixed column widths and no responsive breakpoints. Applied consistently to invoice, estimate and receipt printing so all three read as one document family.
+**6. Chips on the seven bare pages**
+Add `RelationalChip`/`OwnerChips` to Inventory, VendorPerformance, WorkOrderDetail, DispatchDashboard, AppointmentCalendar, ProductionDashboard, Tools where the record already carries a patient / job / invoice / vendor id — presentation only, no query changes.
 
-### 5. Shared-link plan section order
+## Deliberately not doing
+- No new tables or columns; everything reuses `invoices.type` and `parent_invoice_id`.
+- No nav-catalogue entries for `/admin/*`, `/kiosk`, `/inbox`, `/tools` — those are reachable by design and adding them would noise up global search. Say the word if you want them searchable.
+- No changes to public share routes (`PublicEstimate` is correctly unguarded).
 
-`PlanContentTabs` already sorts by the preset's `orderedTitles`; the shared link passes `presetFieldsByPlan` from `get-shared-report`. I'll trace the specific journey in your screenshot (`Images / Model Analysis / Feasibility`) against its preset to see whether the preset row is resolving at all for that plan, and fix the resolution (rather than the ordering code) so shared order matches preset order exactly.
+## Verification
+Typecheck, the existing vitest suite, plus a Playwright pass over Financial Dashboard, Patient Detail billing tab, Estimates register and the workspace graph to confirm totals drop to the correct figure and no dangling graph nodes appear.
 
-### 6. Cross-module sweep (no gaps)
-
-- Ledger, receipts, financial dashboard and exports all read the same normalized line shape.
-- Inventory consumption on approval already writes `inventory_transactions`; confirm the invoice detail surfaces those linked stock movements.
-- Notification/email triggers for `estimate.approved` → `invoice.created` fire once each, no duplicates.
-
-## Suggestions worth folding in (same pass)
-
-- **Estimate revisions**: instead of duplicate-and-rename, a "Revise" action creating `EST-xxxx-R2` chained to the original, so the register shows a version history.
-- **Estimate validity + auto-expire**: a nightly sweep flipping past-validity estimates to `expired` so the register is truthful without opening each one.
-- **Deposit on approval**: optionally convert an approved estimate into an invoice with a configured advance % due immediately, which is the usual next step for lab work.
-- **Estimate → production**: approved lines that map to catalog products can auto-open production jobs, closing the loop with the production module.
-
-Tell me if you want any of the four suggestions in scope; otherwise I'll build items 1–6.
-
-## Technical notes
-
-Files touched: `src/lib/invoice-lines.ts` (new), `src/pages/Billing.tsx`, `src/pages/BillingList.tsx`, `src/pages/EstimatesList.tsx`, `src/pages/PublicEstimate.tsx`, `supabase/functions/estimate-decide/index.ts`, plus one data-backfill migration and a unit test covering both line shapes through `normalizeInvoiceLines`.
+## Two things worth your call
+1. Once estimates are excluded from revenue, the Financial Dashboard top-line will **drop** — that is the correct number, but it will look like a regression. Fine?
+2. Should an approved estimate stay visible in the Billing list as a read-only "converted" row, or live only in the Estimates register with a chip to its invoice? Plan assumes the latter.

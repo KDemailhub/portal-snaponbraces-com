@@ -9,6 +9,8 @@ import { useRealtimePatient } from '@/hooks/useRealtimePatient';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatDate, formatDateTime } from '@/lib/utils';
 import { formatMoney } from '@/lib/money';
+import { estimateStage } from '@/services/estimates';
+import { RelationalChip } from '@/components/RelationalChip';
 import { SHARE_BASE_URL, getInAppShareUrl, getPublicUrl } from '@/lib/share-utils';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
@@ -187,6 +189,8 @@ interface InvoiceRow {
   currency_local?: string | null;
   balance_due?: number | null;
   type?: string;
+  parent_invoice_id?: string | null;
+  share_expires_at?: string | null;
 }
 
 interface ReceiptRow {
@@ -303,6 +307,7 @@ export default function PatientDetail() {
 
   // Billing & Logs
   const [invoices, setInvoices] = useState<InvoiceRow[]>([]);
+  const [estimates, setEstimates] = useState<InvoiceRow[]>([]);
   const [receipts, setReceipts] = useState<ReceiptRow[]>([]);
   const [expenses, setExpenses] = useState<ExpenseRow[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditRow[]>([]);
@@ -443,7 +448,7 @@ export default function PatientDetail() {
       { data: planJoinData },
     ] = await Promise.all([
       supabase.from('phases').select('id, phase_name, phase_order, status, share_token, patient_id, created_at').eq('patient_id', patientId).eq('is_deleted', false).order('phase_order'),
-      supabase.from('invoices').select('id, amount_usd, status, created_at, patient_name, display_id, invoice_number, currency_local, balance_due, type').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
+      supabase.from('invoices').select('id, amount_usd, status, created_at, patient_name, display_id, invoice_number, currency_local, balance_due, type, parent_invoice_id, share_expires_at').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
       supabase.from('expenses').select('id, invoice_id, patient_id, vendor_name, description, amount, currency, category, is_billable, created_at').eq('patient_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
       supabase.from('assets').select('*').eq('case_id', patientId).eq('is_deleted', false).order('created_at', { ascending: false }),
       supabase.from('case_requests').select('attachments').eq('patient_id', patientId).eq('is_deleted', false),
@@ -460,7 +465,10 @@ export default function PatientDetail() {
     if (phaseData && phaseData.length > 0 && !activePhaseId) {
       setActivePhaseId(phaseData[0].id);
     }
-    setInvoices(invData || []);
+    // Estimates live in the same table (type = 'estimate') but are a pre-sale
+    // artefact — they must never be counted as invoices or as revenue.
+    setInvoices((invData || []).filter(i => i.type !== 'estimate'));
+    setEstimates((invData || []).filter(i => i.type === 'estimate'));
     setExpenses((expData || []) as unknown as ExpenseRow[]);
     const invoiceIdsForReceipts = (invData || []).map(inv => inv.id);
     if (invoiceIdsForReceipts.length > 0) {
@@ -1817,6 +1825,38 @@ export default function PatientDetail() {
                   }
                 </CardContent>
               </Card>
+
+              {estimates.length > 0 && (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base flex items-center gap-2"><FileText className="w-4 h-4" /> Estimates</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-2">
+                      {estimates.map((est) => {
+                        const stage = estimateStage({ status: est.status, share_expires_at: est.share_expires_at ?? null } as never);
+                        return (
+                          <div key={est.id} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-muted/30 text-sm">
+                            <div className="flex-1 min-w-0 cursor-pointer" onClick={() => navigate(`/billing/estimate/${est.id}`)}>
+                              <span className="font-medium">{formatMoney(est.amount_usd, est.currency_local || 'USD')}</span>
+                              {(est.invoice_number || est.display_id) && (
+                                <span className="text-[10px] text-muted-foreground ml-1 font-mono">{est.invoice_number || est.display_id}</span>
+                              )}
+                              <span className="text-xs text-muted-foreground ml-2">{formatDate(est.created_at)}</span>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <Badge variant={stage === 'approved' ? 'default' : 'outline'} className="text-xs capitalize">{stage}</Badge>
+                              {est.parent_invoice_id && (
+                                <RelationalChip type="invoice" id={est.parent_invoice_id} label="Invoice" />
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
 
               <Card>
                 <CardHeader>

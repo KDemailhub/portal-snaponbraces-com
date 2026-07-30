@@ -19,12 +19,15 @@ type Key = `${PermModule}.${PermAction}`;
 export const PERMISSION_RESOURCES: Partial<Record<Key, ResourceDef[]>> = {
   'invoicing.approve': [
     { key: 'invoice', label: 'Invoice' },
+    { key: 'estimate', label: 'Estimate' },
     { key: 'expense', label: 'Expense' },
     { key: 'receipt', label: 'Receipt' },
     { key: 'credit_note', label: 'Credit note' },
   ],
   'invoicing.edit': [
     { key: 'invoice', label: 'Invoice' },
+    { key: 'estimate', label: 'Estimate' },
+    { key: 'catalog', label: 'Product catalog' },
     { key: 'expense', label: 'Expense' },
     { key: 'receipt', label: 'Receipt' },
   ],

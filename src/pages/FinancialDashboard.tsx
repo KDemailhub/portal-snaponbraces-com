@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { EXCLUDE_ESTIMATES } from '@/lib/invoice-scope';
 import { useNavigate } from 'react-router-dom';
 import { formatDate } from '@/lib/utils';
 import { formatBase as formatINR } from '@/lib/money';
@@ -59,7 +60,7 @@ export default function FinancialDashboard() {
     if (!user) return;
     const fetchData = async () => {
       const [{ data: invDataRaw }, { data: expDataRaw }] = await Promise.all([
-        supabase.from('invoices').select('id, invoice_number, patient_id, patient_name, amount_usd, amount_base, balance_due, status, due_date, created_at, currency_local, exchange_rate, client_details, user_id, secondary_user_ids').eq('is_deleted', false).order('created_at', { ascending: false }),
+        supabase.from('invoices').select('id, invoice_number, patient_id, patient_name, amount_usd, amount_base, balance_due, status, due_date, created_at, currency_local, exchange_rate, client_details, user_id, secondary_user_ids').eq('is_deleted', false).or(EXCLUDE_ESTIMATES).order('created_at', { ascending: false }),
         supabase.from('expenses').select('id, description, amount, amount_base, currency, base_currency, fx_rate, category, is_billable, created_at, user_id, patient_id').eq('is_deleted', false).order('created_at', { ascending: false }),
       ]);
 

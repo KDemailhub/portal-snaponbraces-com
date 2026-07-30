@@ -10,6 +10,7 @@
  * Drop-in: `<CasePulse patientId={id} />` above the Workbench content.
  */
 import { useEffect, useState } from 'react';
+import { EXCLUDE_ESTIMATES } from '@/lib/invoice-scope';
 import { Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -77,6 +78,7 @@ export default function CasePulse({ patientId }: Props) {
               .select('balance_due, status, is_deleted, currency_local, exchange_rate')
               .eq('patient_id', patientId)
               .eq('is_deleted', false)
+              .or(EXCLUDE_ESTIMATES)
           : Promise.resolve({ data: [] as any[] }),
         showAppointments
           ? supabase.from('appointments')

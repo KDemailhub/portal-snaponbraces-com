@@ -1,5 +1,6 @@
 // CareFlow stage derivation — turns relational data into a unified patient timeline.
 import { supabase } from '@/integrations/supabase/client';
+import { EXCLUDE_ESTIMATES } from '@/lib/invoice-scope';
 
 export type StageStatus = 'done' | 'current' | 'blocked' | 'pending';
 
@@ -65,7 +66,7 @@ export async function buildCareFlow(patientId: string): Promise<CareFlowSnapshot
     supabase.from('case_requests').select('id, status, created_at, converted_at').eq('patient_id', patientId).order('created_at', { ascending: true }).limit(1).maybeSingle(),
     supabase.from('clinical_findings').select('id, created_at').eq('patient_id', patientId).eq('is_deleted', false).limit(1),
     supabase.from('patient_consents').select('id, signed_at, status').eq('patient_id', patientId).eq('is_deleted', false),
-    supabase.from('invoices').select('id, status, amount_usd, balance_due, created_at').eq('patient_id', patientId).eq('is_deleted', false),
+    supabase.from('invoices').select('id, status, amount_usd, balance_due, created_at').eq('patient_id', patientId).eq('is_deleted', false).or(EXCLUDE_ESTIMATES),
     supabase.from('receipts').select('id, payment_date, invoice_id'),
     supabase.from('production_jobs').select('id, status, current_stage, created_at, actual_ship_date, expected_ship_date').eq('patient_id', patientId).eq('is_deleted', false),
     supabase.from('appointments').select('id, status, appointment_date, type').eq('patient_id', patientId).eq('is_deleted', false),

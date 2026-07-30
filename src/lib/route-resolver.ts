@@ -9,6 +9,9 @@ import { NAV_CATALOGUE, resolveRoute, type NavEntry } from './nav-catalogue';
 /** Common short keys ↔ catalogue entry IDs. */
 const MODULE_KEY_TO_ID: Record<string, string> = {
   billing: 'm.billing', invoices: 'm.billing',
+  estimates: 'm.estimates.list', estimate: 'm.estimates.list', quotes: 'm.estimates.list', quotation: 'm.estimates.list',
+  'new estimate': 'm.estimates.new',
+  storefront: 'm.storefront', catalog: 'm.storefront', products: 'm.storefront',
   expenses: 'm.expenses', receipts: 'm.receipts',
   messages: 'm.messages', chat: 'm.messages',
   notifications: 'm.notifications',

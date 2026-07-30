@@ -13,6 +13,7 @@
  *   - quick      → quick_captures pending (current user)
  */
 import { useEffect, useMemo, useState, useCallback } from 'react';
+import { EXCLUDE_ESTIMATES } from '@/lib/invoice-scope';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
 import { useImpersonation } from './useImpersonation';
@@ -192,6 +193,7 @@ export function useActionCenter(tab: ActionTab) {
         .gt('balance_due', 0)
         .neq('status', 'paid')
         .eq('is_deleted', false)
+        .or(EXCLUDE_ESTIMATES)
         .limit(20);
       for (const i of (data || []) as any[]) {
         collected.push({
