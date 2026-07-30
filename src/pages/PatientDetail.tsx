@@ -1832,10 +1832,6 @@ export default function PatientDetail() {
                   {receipts.length === 0 ? (
                     <p className="text-sm text-muted-foreground text-center py-4">No receipts recorded for this case.</p>
                   ) : (
-                <CardContent>
-                  {receipts.length === 0 ? (
-                    <p className="text-sm text-muted-foreground text-center py-4">No receipts recorded for this case.</p>
-                  ) : (
                     <div className="space-y-2">
                       {receipts.map((rec) => (
                         <div key={rec.id} className="flex items-center justify-between p-2 rounded-lg bg-muted/30 text-sm cursor-pointer hover:bg-muted/50" onClick={() => navigate(`/billing/${rec.invoice_id}?view=true`)}>
