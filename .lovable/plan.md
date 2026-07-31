@@ -1,64 +1,26 @@
-## What the audit found
+# Fix: Tools Library "Add Tool" cannot save
 
-Estimates are stored as `invoices` rows with `type = 'estimate'`. Only the Billing list filters them out. Everywhere else they are silently counted and drawn as if they were real invoices, and once an estimate converts, the same money exists twice.
+## What I found (verified against the live backend)
 
-### Confirmed gaps (each verified in code)
+- The `tools` table currently holds **0 rows** — no tool has ever saved successfully.
+- Table permissions, RLS policies, the private `tools` storage bucket and its admin upload/read policies all exist and are correct, so the blocker is in the upload form itself, not the backend.
+- The form rejects anything outside a hard-coded extension list (`html, htm, css, js, json, png, jpg, jpeg, svg, webp, pdf, csv, txt, woff, woff2, zip`) with the prompt `Unsupported file type .xxx`, and it also blocks anything over 20 MB. Office files (`.docx`, `.xlsx`, `.pptx`), video, and audio are all refused — that matches the "prompt, cannot proceed" behaviour.
+- Failures surface only as a small toast, and the audit-log write runs after save in the same try block, so an audit failure would also look like a save failure.
+- Related gap: the category access card lists categories only from existing tools, so with an empty table there is nothing to grant, and the two lucide/category fields are free-text with no guidance.
 
-**A. Estimates leak into invoice surfaces (double counting)**
-- `CRMHub.tsx:164` — linked-invoices panel, no `type` filter
-- `CaseGraph.tsx:71` — feeds invoice total / balance-due KPIs
-- `RelationshipNetwork.tsx:100` and `WorkspaceForceGraph.tsx:92` — estimates drawn as ordinary billing nodes, routed to `/billing/:id`
-- `PatientDetail.tsx:1767` — billing tab filters only `draft`, so sent/approved estimates show as invoices and inflate the outstanding badge (`:971`)
-- `PatientLedger.tsx:106` — inflates the Invoices count badge
-- `FinancialDashboard.tsx:62` — non-draft estimates counted in top-line revenue
-- Only correct today: `BillingList.tsx:135`
+## Fix plan
 
-**B. Estimate ↔ invoice link is invisible**
-`invoices.parent_invoice_id` is used by `services/estimates.ts` but never drawn as an edge in any graph/network view, and there is no `'estimate'` entity type in `useRelationalNav.tsx:3` / `RelationalChip.tsx:24-46`, so an estimate chip resolves to the invoice route.
+1. **Accept the real document set** — extend the allowed types to Office docs (`docx, xlsx, xlsm, pptx, doc, xls, ppt`), `gif`, `heic`, `mp4`, `webm`, `mp3`, `m4a`, `wav`, plus the existing web/app types, and keep the `accept` attribute on the file input in sync so the picker shows them.
+2. **Raise and clarify the size cap** — bump to 50 MB, show the selected file's name and size inline, and state the limit next to the field instead of only failing on submit.
+3. **Make errors legible** — replace the generic toast with an inline error block on the form that shows the exact backend/storage message, and never lose the form state on failure.
+4. **Never let logging break a save** — move the `logAction` call out of the critical path (its own try/catch) so a save that succeeded is reported as success.
+5. **Guard duplicate slugs** — if a slug already exists, append a numeric suffix instead of failing with a raw unique-constraint error.
+6. **Cancel & exit** — add the standard cancel/discard control to the Add/Edit Tool dialog, consistent with the other editors.
+7. **Category handling** — offer existing categories as a dropdown with a "new category" option, so category access grants line up with what is actually used.
+8. **End-to-end verification** — after the fix, upload one document, one image and one HTML app through the real UI in a headless browser as an admin, confirm the rows land in `tools`, confirm each opens in the tool viewer via the signed-URL function, and confirm a non-admin sees only assigned tools.
 
-**C. Registries missing the new commerce modules**
-`estimates` / `storefront` exist in `nav-catalogue.ts:51-56` but are absent from `route-resolver.ts`, `intent-registry.ts`, `project-surface-registry.ts`, `query-keys.ts`, `role-modules.ts`, `permission-resources.ts`.
+## Notes on "confirm all modules are working"
 
-**D. Storefront / Estimates permission tiering is coarse**
-`App.tsx:301-320` guards them with `allowedRoles` only — no `moduleAccess` read/full tiers (Billing has them at `:285`), and no in-page edit/delete gating like `billing-permissions.ts` gives `BillingList`.
+A full-application sweep is a separate, much larger pass. I will run the typecheck plus the existing test suite and the project's own wiring/notification lint scripts as part of this change and report anything they flag, but I will not silently refactor unrelated modules in this pass. If you want another broad audit round after this, say so and I will scope it as its own plan.
 
-**E. Emitted domain events with no reaction row**
-`treatment_plan.completed`, `booking_link.minted`, `booking_link.revoked`, `booking_request.received/<status>`, `appointment.change_requested/change_<status>`. Also `event_reactions` has no `estimate.*` rows, and `estimate-decide` emits `invoice.created` rather than `estimate.approved/rejected` that the notification templates expect.
-
-**F. Seven list pages render no relational chips**
-`Inventory`, `VendorPerformance`, `WorkOrderDetail`, `DispatchDashboard`, `AppointmentCalendar`, `ProductionDashboard`, `Tools`.
-
-## Plan (single pass, low risk, no schema churn)
-
-**1. One shared estimate filter, applied everywhere**
-Add `EXCLUDE_ESTIMATES` helper in `src/lib/invoice-lines.ts` (or a small `src/lib/invoice-scope.ts`) and apply the same `.or('type.is.null,type.neq.estimate')` used by BillingList to: CRMHub, CaseGraph, RelationshipNetwork, WorkspaceForceGraph, PatientLedger, FinancialDashboard, and the PatientDetail billing-tab render filter. This alone fixes the revenue/badge double counting.
-
-**2. Make estimates first-class instead of hidden**
-- Add `'estimate'` to `EntityType`, with `FileText` icon and route `/billing/estimate/:id` in `RelationalChip`.
-- PatientDetail billing tab: a small "Estimates" subsection listing that project's estimates with stage badge + chip to the converted invoice (reusing `estimateStage` / `isEstimateLocked`), so removing them from the invoice list loses nothing.
-- WorkspaceForceGraph / RelationshipNetwork: render estimates as a distinct node kind and draw the `parent_invoice_id` edge estimate → invoice.
-
-**3. Register the modules**
-Add `estimates` + `storefront` keys to `route-resolver.ts`, `role-modules.ts` MATRIX, `permission-resources.ts` (`invoicing.estimate.*`, `catalog.*`), `project-surface-registry.ts`, and a `qk.estimates` namespace in `query-keys.ts`. Add a `create_estimate` intent mirroring `create_invoice`.
-
-**4. Tier the guards**
-Give the storefront/estimate routes the same `moduleAccess` map Billing uses, and gate create/edit/delete inside `EstimatesList`, `EstimateBuilder`, `Storefront` through `billing-permissions` helpers (extended with `canEditEstimate` / `canManageCatalog`).
-
-**5. Close the event gaps**
-- Emit `estimate.approved` / `estimate.rejected` from `estimate-decide` alongside the existing `invoice.created`, so the already-seeded notification templates actually fire.
-- Migration adding `event_reactions` rows for the seven unreacted event types (notification-only reactions — no new side effects), so booking-link, booking-request, appointment-change and plan-completion events stop dead-ending.
-
-**6. Chips on the seven bare pages**
-Add `RelationalChip`/`OwnerChips` to Inventory, VendorPerformance, WorkOrderDetail, DispatchDashboard, AppointmentCalendar, ProductionDashboard, Tools where the record already carries a patient / job / invoice / vendor id — presentation only, no query changes.
-
-## Deliberately not doing
-- No new tables or columns; everything reuses `invoices.type` and `parent_invoice_id`.
-- No nav-catalogue entries for `/admin/*`, `/kiosk`, `/inbox`, `/tools` — those are reachable by design and adding them would noise up global search. Say the word if you want them searchable.
-- No changes to public share routes (`PublicEstimate` is correctly unguarded).
-
-## Verification
-Typecheck, the existing vitest suite, plus a Playwright pass over Financial Dashboard, Patient Detail billing tab, Estimates register and the workspace graph to confirm totals drop to the correct figure and no dangling graph nodes appear.
-
-## Two things worth your call
-1. Once estimates are excluded from revenue, the Financial Dashboard top-line will **drop** — that is the correct number, but it will look like a regression. Fine?
-2. Should an approved estimate stay visible in the Billing list as a read-only "converted" row, or live only in the Estimates register with a chip to its invoice? Plan assumes the latter.
+If the prompt you saw was **not** "Unsupported file type" — for example a permission or "file too large" message — tell me the exact wording and I will adjust step 1/3 accordingly.
