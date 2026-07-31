@@ -345,7 +345,16 @@ function ToolForm({ tool, onSaved, onCancel, categories }: {
         </div>
         <div>
           <Label>Category</Label>
-          <Input value={category} onChange={e => setCategory(e.target.value)} />
+          <Select value={category} onValueChange={(v) => { setCategory(v); if (v !== '__new') setNewCategory(''); }}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {categoryOptions.map(c => <SelectItem key={c} value={c} className="capitalize">{c}</SelectItem>)}
+              <SelectItem value="__new">+ New category…</SelectItem>
+            </SelectContent>
+          </Select>
+          {category === '__new' && (
+            <Input className="mt-1" value={newCategory} onChange={e => setNewCategory(e.target.value)} placeholder="New category name" />
+          )}
         </div>
         <div>
           <Label>Icon (lucide)</Label>
@@ -360,8 +369,17 @@ function ToolForm({ tool, onSaved, onCancel, categories }: {
       )}
       <div>
         <Label>Upload file {tool && '(leave empty to keep current)'}</Label>
-        <Input type="file" onChange={e => { setFile(e.target.files?.[0] || null); e.target.value = ''; }} accept=".html,.htm,.pdf,.png,.jpg,.jpeg,.svg,.webp,.csv,.txt,.zip" />
-        <p className="text-xs text-muted-foreground mt-1">Max 20 MB. Apps run inside a sandboxed iframe with no access to your data.</p>
+        <Input type="file" onChange={e => { setFormError(null); setFile(e.target.files?.[0] || null); e.target.value = ''; }} accept={ACCEPT_ATTR} />
+        {file && (
+          <p className="text-xs mt-1 flex items-center gap-1">
+            <span className="font-medium truncate max-w-[60%]">{file.name}</span>
+            <span className={file.size > MAX_TOTAL ? 'text-destructive' : 'text-muted-foreground'}>({humanSize(file.size)})</span>
+          </p>
+        )}
+        <p className="text-xs text-muted-foreground mt-1">
+          Max 50 MB. Documents (PDF, Word, Excel, PowerPoint, CSV), images, audio/video, or a self-contained HTML app.
+          Apps run inside a sandboxed iframe with no access to your data.
+        </p>
       </div>
 
       <div>
@@ -400,7 +418,14 @@ function ToolForm({ tool, onSaved, onCancel, categories }: {
         </div>
       )}
 
-      <div className="flex justify-end gap-2 pt-2 border-t">
+      {formError && (
+        <div className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive whitespace-pre-wrap break-words">
+          {formError}
+        </div>
+      )}
+
+      <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2 border-t">
+        <Button variant="outline" onClick={onCancel} disabled={saving}>Cancel</Button>
         <Button onClick={submit} disabled={saving}>
           {saving && <Loader2 className="w-4 h-4 mr-1 animate-spin" />}
           {tool ? 'Save Changes' : 'Add Tool'}
