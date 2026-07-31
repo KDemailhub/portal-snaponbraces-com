@@ -26,7 +26,23 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import ToolCategoryAccessCard from '@/components/admin/ToolCategoryAccessCard';
 
 const ROLE_OPTIONS = ['admin','doctor','coordinator','receptionist','customer_agent','sales','production','designer','dispatch','accounts','lab','clinic','user','patient'];
-const MAX_TOTAL = 20 * 1024 * 1024; // 20 MB
+const MAX_TOTAL = 50 * 1024 * 1024; // 50 MB
+
+/** Extensions the library accepts. Keep ACCEPT_ATTR in sync. */
+const ALLOWED_EXT = [
+  // web / mini-apps
+  'html','htm','css','js','json','zip','woff','woff2',
+  // documents
+  'pdf','csv','txt','md','doc','docx','xls','xlsx','xlsm','ppt','pptx',
+  // images
+  'png','jpg','jpeg','svg','webp','gif','heic',
+  // media
+  'mp4','webm','mp3','m4a','wav',
+];
+const ACCEPT_ATTR = ALLOWED_EXT.map(e => `.${e}`).join(',');
+
+const humanSize = (bytes: number) =>
+  bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
 interface Tool {
   id: string;
