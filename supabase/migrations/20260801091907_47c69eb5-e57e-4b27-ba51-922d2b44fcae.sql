@@ -1,0 +1,1 @@
+GRANT EXECUTE ON FUNCTION public.user_has_any_role(uuid, text[]) TO authenticated, anon;
