@@ -3,11 +3,11 @@
  * - document/image -> render in-page
  * - app -> sandboxed iframe with srcDoc + strict CSP, no allow-same-origin
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, ExternalLink, Loader2, Maximize2 } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Loader2, Maximize2, Minimize2, X } from 'lucide-react';
 import { logAction } from '@/lib/audit';
 import { toast } from 'sonner';
 
@@ -15,7 +15,10 @@ interface ToolMeta {
   id: string; slug: string; title: string; kind: 'document'|'image'|'app'; entry_file: string | null;
 }
 
-const SANDBOX_CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; img-src data: blob: https:; media-src data: blob: https:; style-src 'unsafe-inline' 'self'; font-src data: https:; script-src 'unsafe-inline' 'self'; connect-src 'none'; frame-ancestors 'self'">`;
+// Remote styles/fonts/images are allowed so self-contained apps look like the
+// original; network calls back out (connect-src) stay blocked, and external
+// scripts/embeds are stripped below.
+const SANDBOX_CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; img-src data: blob: https:; media-src data: blob: https:; style-src 'unsafe-inline' 'self' https:; font-src data: blob: https:; script-src 'unsafe-inline' 'self'; connect-src 'none'; frame-ancestors 'self'">`;
 
 // Server-side strip would be ideal; this is the read-time defence-in-depth pass.
 function sanitizeAppHtml(html: string): string {
