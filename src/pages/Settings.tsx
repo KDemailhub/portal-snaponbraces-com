@@ -433,7 +433,7 @@ export default function Settings() {
                     <div className="text-[10px] text-muted-foreground">Role × action audit</div>
                   </div>
                 </Button>
-                <Button variant="outline" className="justify-start gap-2 h-auto py-3" onClick={() => navigate('/vendor-performance')}>
+                <Button variant="outline" className="justify-start gap-2 h-auto py-3" onClick={() => navigate('/analytics/vendors')}>
                   <BarChart3 className="w-4 h-4 text-primary" />
                   <div className="text-left">
                     <div className="text-xs font-medium">Vendor Performance</div>
