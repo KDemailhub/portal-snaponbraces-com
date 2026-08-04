@@ -44,7 +44,7 @@ export default function RoleDashboardOverview() {
       push('consents', <KpiTile label="Pending consents" value={p.pending_consents} icon={ClipboardCheck} to="/consent-forms" />);
     }
     if (p.pending_findings != null) {
-      push('findings', <KpiTile label="Pending findings" value={p.pending_findings} icon={Stethoscope} to="/clinical-notes" />);
+      push('findings', <KpiTile label="Pending findings" value={p.pending_findings} icon={Stethoscope} to="/kanban" />);
     }
     if (p.my_active_jobs != null) {
       push('myjobs', <KpiTile label="My active jobs" value={p.my_active_jobs} icon={Wrench} to="/production?mine=1" />);

@@ -117,7 +117,7 @@ export default function CommandHub() {
       return;
     }
     if (p.type === 'invoice') { navigate(`/billing/${p.id}`); return; }
-    if (p.type === 'case' && p.patient_name) { navigate('/cases'); return; }
+    if (p.type === 'case' && p.patient_name) { navigate('/submitted-cases'); return; }
     if (p.patient_id) { navigate(`/patient/${p.patient_id}`); return; }
   }, [navigate, pushCard]);
 

@@ -79,6 +79,8 @@ const EMAIL_TEMPLATE_MAP: Record<string, string> = {
   'shipment.delivered': 'dispatch-shipped',
   // Production
   stage_backward: 'event-update',
+  'production.stage_changed': 'event-update',
+  'job.stage_changed': 'event-update',
   // Inventory
   low_stock_alert: 'low-stock-alert',
   'inventory.low_stock': 'low-stock-alert',

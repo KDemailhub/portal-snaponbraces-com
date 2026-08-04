@@ -418,7 +418,7 @@ export default function AppointmentCalendar() {
           new_date: newDateIso,
           time: targetTime,
         },
-        link: '/patient-portal',
+        link: '/home',
         patientId: appt.patient_id,
       });
     } catch { /* non-blocking */ }

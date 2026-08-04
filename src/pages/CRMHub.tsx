@@ -330,7 +330,7 @@ export default function CRMHub() {
           actions={
             <>
               {(isAdmin || isAccounts) && (
-                <Button size="sm" variant="outline" onClick={() => navigate('/admin/vendor-performance')}>
+                <Button size="sm" variant="outline" onClick={() => navigate('/analytics/vendors')}>
                   <TrendingUp className="h-3.5 w-3.5 mr-1.5" /> Vendor performance
                 </Button>
               )}

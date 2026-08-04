@@ -101,7 +101,7 @@ export async function moveCard(input: MoveCardInput) {
             from_status: input.fromStatus,
             to_status: input.toStatus,
           },
-          link: `/patients/${input.patientId}`,
+          link: `/patient/${input.patientId}`,
         });
       }
     } catch (e) {

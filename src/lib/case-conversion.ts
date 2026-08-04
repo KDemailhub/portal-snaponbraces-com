@@ -527,7 +527,7 @@ export async function convertCaseToProject(
           phase_count: String(phaseIds.length),
           plan_count: String(planIds.length),
         },
-        link: `/patients/${patientId}`,
+        link: `/patient/${patientId}`,
       });
     }
   } catch (e) {

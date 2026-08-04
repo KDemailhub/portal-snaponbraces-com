@@ -27,7 +27,8 @@ import Layout from "@/components/Layout";
 import Index from "./pages/Index";
 import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
+import { lazy } from "@/lib/lazy-retry";
 
 // Lazy-loaded pages for code splitting
 const RoleHome = lazy(() => import("./pages/RoleHome"));
