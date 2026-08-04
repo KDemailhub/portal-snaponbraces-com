@@ -51,7 +51,7 @@ function meta(ev: Row): { module: PermModule | null; icon: LucideIcon; title: st
   }
   if (t === 'expense.recorded') {
     return { module: 'finance', icon: Wallet, title: `Expense recorded — ${(p.category as string) || ''}`.trim(),
-             link: '/expenses',
+             link: '/billing/expenses',
              chip: (p.category as string) || 'Expense' };
   }
   if (t.startsWith('case_request.')) {
