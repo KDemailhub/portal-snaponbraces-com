@@ -1060,6 +1060,7 @@ export default function AppointmentCalendar() {
         onOpenChange={(o) => { if (!o) setQuickProcAppt(null); }}
         patientId={quickProcAppt?.patient_id || ''}
         patientName={quickProcAppt ? getPatientName(quickProcAppt.patient_id) : ''}
+        appointmentId={quickProcAppt?.id}
       />
     </div>
   );
