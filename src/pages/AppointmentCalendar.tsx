@@ -620,8 +620,11 @@ export default function AppointmentCalendar() {
                             <UserCheck className="w-3 h-3" /> Check In
                           </Button>
                         )}
+                        <Button size="sm" className="h-6 text-[9px] gap-1" onClick={() => navigate(`/visit/${a.id}`)} title="Open visit workspace">
+                          <Stethoscope className="w-3 h-3" /> Open visit
+                        </Button>
                         <Button size="sm" variant="outline" className="h-6 text-[9px] gap-1" onClick={() => setDetailAppt(a)} title="Open details">
-                          Open
+                          Details
                         </Button>
                         {canQuickProc && (
                           <Button size="sm" variant="outline" className="h-6 text-[9px] gap-1" onClick={() => setQuickProcAppt(a)} title="Walk-in / single procedure">
@@ -830,6 +833,9 @@ export default function AppointmentCalendar() {
                       <Button size="sm" variant="ghost" className="h-6 text-[9px] text-destructive" onClick={() => updateStatus(a.id, 'rejected')}>Reject</Button>
                     </>
                   )}
+                  <Button size="sm" className="h-6 text-[9px] gap-1" onClick={() => navigate(`/visit/${a.id}`)} title="Open visit workspace">
+                    <Stethoscope className="w-3 h-3" /> Open visit
+                  </Button>
                   {['scheduled', 'confirmed'].includes(a.status) && (
                     <Button size="sm" variant="outline" className="h-6 text-[9px] gap-1" onClick={() => openCheckInDialog(a)}>
                       <UserCheck className="w-3 h-3" /> Check In
@@ -1054,6 +1060,7 @@ export default function AppointmentCalendar() {
         onOpenChange={(o) => { if (!o) setQuickProcAppt(null); }}
         patientId={quickProcAppt?.patient_id || ''}
         patientName={quickProcAppt ? getPatientName(quickProcAppt.patient_id) : ''}
+        appointmentId={quickProcAppt?.id}
       />
     </div>
   );

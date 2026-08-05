@@ -79,6 +79,7 @@ const DispatchDashboard = lazy(() => import("./pages/DispatchDashboard"));
 const Inventory = lazy(() => import("./pages/Inventory"));
 const FinancialDashboard = lazy(() => import("./pages/FinancialDashboard"));
 const AppointmentCalendar = lazy(() => import("./pages/AppointmentCalendar"));
+const VisitWorkspace = lazy(() => import("./pages/VisitWorkspace"));
 const ClinicalNotes = lazy(() => import("./pages/ClinicalNotes"));
 const ConsentForms = lazy(() => import("./pages/ConsentForms"));
 const ProcedureExecution = lazy(() => import("./pages/ProcedureExecution"));
@@ -438,6 +439,14 @@ const App = () => (
                           moduleAccess={{ coordinator: 'read', doctor: 'full' }}
                         >
                           <ClinicalNotes />
+                        </ProtectedRoute>
+                      } />
+                      <Route path="visit/:appointmentId" element={
+                        <ProtectedRoute
+                          allowedRoles={['admin', 'coordinator', 'receptionist', 'doctor']}
+                          moduleAccess={{ coordinator: 'full', receptionist: 'read', doctor: 'full' }}
+                        >
+                          <VisitWorkspace />
                         </ProtectedRoute>
                       } />
                       <Route path="consent-forms" element={

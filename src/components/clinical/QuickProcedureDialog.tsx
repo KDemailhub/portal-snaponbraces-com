@@ -24,17 +24,20 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { useRole } from '@/hooks/useRole';
 import { canForwardToInvoicing } from '@/lib/billing-permissions';
 import ProcedurePickerCombobox, { type ProcedurePresetOption } from './ProcedurePickerCombobox';
+import { formatMoney } from '@/lib/money';
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   patientId: string;
   patientName?: string;
+  /** When present the procedure is recorded against this appointment (visit). */
+  appointmentId?: string;
   /** Optional caller hook fired after a successful insert. */
   onSaved?: () => void;
 }
 
-export default function QuickProcedureDialog({ open, onOpenChange, patientId, patientName, onSaved }: Props) {
+export default function QuickProcedureDialog({ open, onOpenChange, patientId, patientName, appointmentId, onSaved }: Props) {
   const { user } = useAuth();
   const { effectiveUserId } = useEffectiveUser();
   const { role } = useRole();
@@ -96,6 +99,7 @@ export default function QuickProcedureDialog({ open, onOpenChange, patientId, pa
         .from('procedure_records')
         .insert({
           patient_id: patientId,
+          appointment_id: appointmentId ?? null,
           procedure_name: name.trim(),
           procedure_code: code || null,
           tooth_numbers: teethList,
@@ -122,6 +126,7 @@ export default function QuickProcedureDialog({ open, onOpenChange, patientId, pa
           `&patientName=${encodeURIComponent(patientName || '')}` +
           `&prefill=${encodeURIComponent(items)}` +
           `&procedureIds=${encodeURIComponent(procId)}` +
+          (appointmentId ? `&appointmentId=${appointmentId}` : '') +
           `&awaitingReception=1`
         );
       }
@@ -183,7 +188,7 @@ export default function QuickProcedureDialog({ open, onOpenChange, patientId, pa
               value={note} onChange={e => setNote(e.target.value)} />
           </div>
           <p className="text-[10px] text-muted-foreground">
-            Line total: <span className="text-foreground font-medium">${((Number(fee) || 0) * (Number(qty) || 1)).toLocaleString()}</span>
+            Line total: <span className="text-foreground font-medium">{formatMoney((Number(fee) || 0) * (Number(qty) || 1))}</span>
           </p>
         </div>
         <DialogFooter className="gap-1">

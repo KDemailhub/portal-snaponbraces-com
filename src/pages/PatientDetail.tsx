@@ -2352,6 +2352,7 @@ function PatientAppointmentsTab({ patientId, userId, profiles, navigate }: { pat
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge className={`text-[10px] ${STATUS_COLORS[appt.status] || 'bg-muted'}`}>{appt.status.replace('_', ' ')}</Badge>
+                  <Button size="sm" className="text-xs" onClick={() => navigate(`/visit/${appt.id}`)}>Open visit</Button>
                   {appt.status === 'checked_in' && (
                     <Button size="sm" variant="outline" className="text-xs" onClick={() => updateStatus(appt.id, 'in_progress')}>Start</Button>
                   )}

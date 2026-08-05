@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { format, parseISO } from 'date-fns';
-import { CalendarClock, MapPin, User, UserCheck, PlayCircle, CheckCircle, X, FileText, ExternalLink, Stethoscope } from 'lucide-react';
+import { CalendarClock, MapPin, User, UserCheck, PlayCircle, CheckCircle, X, FileText, ExternalLink, Stethoscope, Activity } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import ChangeRequestBadge from './ChangeRequestBadge';
 import SlaChip from './SlaChip';
@@ -139,6 +139,10 @@ export default function AppointmentDetailDialog({ appt, patientName, canEdit, on
         </div>
 
         <DialogFooter className="flex-wrap gap-2">
+          <Button size="sm" className="gap-1" title="Open the visit workspace for this appointment"
+            onClick={() => { onClose(); navigate(`/visit/${appt.id}`); }}>
+            <Activity className="w-3 h-3" /> Open visit
+          </Button>
           {canEdit && appt.status === 'pending_confirmation' && (
             <>
               <Button size="sm" variant="outline" className="gap-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400"

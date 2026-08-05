@@ -2488,6 +2488,7 @@ export type Database = {
         Row: {
           amount_base: number | null
           amount_usd: number
+          appointment_id: string | null
           awaiting_reception: boolean
           balance_due: number | null
           case_request_id: string | null
@@ -2533,6 +2534,7 @@ export type Database = {
         Insert: {
           amount_base?: number | null
           amount_usd?: number
+          appointment_id?: string | null
           awaiting_reception?: boolean
           balance_due?: number | null
           case_request_id?: string | null
@@ -2578,6 +2580,7 @@ export type Database = {
         Update: {
           amount_base?: number | null
           amount_usd?: number
+          appointment_id?: string | null
           awaiting_reception?: boolean
           balance_due?: number | null
           case_request_id?: string | null
@@ -2621,6 +2624,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "invoices_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "invoices_parent_invoice_id_fkey"
             columns: ["parent_invoice_id"]

@@ -139,6 +139,8 @@ export default function Billing() {
   const [clientDetails, setClientDetails] = useState({ name: '', email: '', address: '' });
   const [items, setItems] = useState<LineItem[]>([emptyItem()]);
   const [caseRequestId, setCaseRequestId] = useState<string | null>(null);
+  // Visit (appointment) this invoice was raised from, if any.
+  const [appointmentId, setAppointmentId] = useState<string | null>(null);
   const [primaryUserId, setPrimaryUserId] = useState<string | null>(null);
   const [secondaryUserIds, setSecondaryUserIds] = useState<string[]>([]);
 
@@ -198,7 +200,31 @@ export default function Billing() {
     const prefillPatientName = searchParams.get('patientName');
     const prefillPhaseId = searchParams.get('phaseId');
     const procedurePrefill = searchParams.get('prefill');
+    const prefillAppointmentId = searchParams.get('appointmentId');
+    if (isNew && prefillAppointmentId) setAppointmentId(prefillAppointmentId);
     if (isNew && procedurePrefill) {
+      // Two accepted shapes:
+      //   1. compact  → "name:rate:tooth|tooth:presetId,name:rate::"
+      //   2. JSON     → {"lines":[{"name","qty","unit_price"}]}  (production-job handoff)
+      const decoded = (() => { try { return decodeURIComponent(procedurePrefill); } catch { return procedurePrefill; } })();
+      if (decoded.trim().startsWith('{')) {
+        try {
+          const parsed = JSON.parse(decoded) as { lines?: { name?: string; qty?: number; unit_price?: number }[] };
+          const jsonItems: LineItem[] = (parsed.lines || [])
+            .filter(l => (l.name || '').trim())
+            .map(l => ({
+              description: l.name!.trim(),
+              hsn: '9993',
+              qty: Math.max(1, Number(l.qty) || 1),
+              rate: Number(l.unit_price ?? 0),
+              disc_pct: 0,
+              gst_pct: 18,
+            }));
+          if (jsonItems.length) setItems(jsonItems);
+        } catch { /* fall through to compact parsing below */ }
+      }
+    }
+    if (isNew && procedurePrefill && !procedurePrefill.trim().startsWith('%7B') && !procedurePrefill.trim().startsWith('{')) {
       const rawItems = procedurePrefill.split(',').map((raw) => {
         const parts = raw.split(':');
         const description = (parts[0] || '').trim();
@@ -320,6 +346,7 @@ export default function Billing() {
           setInvoiceDate(inv.created_at ? format(new Date(inv.created_at), 'yyyy-MM-dd') : '');
           setDueDate(inv.due_date || '');
           setPlaceOfSupply(inv.place_of_supply || '');
+          setAppointmentId((inv as any).appointment_id || null);
           setGstNumber(inv.gst_number || '');
           setCurrency((inv as any).currency || inv.currency_local || 'USD');
           setExchangeRate(Number((inv as any).exchange_rate ?? 1) || 1);
@@ -592,6 +619,7 @@ export default function Billing() {
       exchange_rate: currency === 'USD' ? 1 : (Number(exchangeRate) || 1),
       primary_user_id: primaryUserId,
       secondary_user_ids: secondaryUserIds.length > 0 ? secondaryUserIds : null,
+      appointment_id: appointmentId,
       awaiting_reception: searchParams.get('awaitingReception') === '1' && finalStatus === 'draft',
     };
 
@@ -783,6 +811,16 @@ export default function Billing() {
             )}
             {caseRequestId && (
               <RelationalChip type="case" id={caseRequestId} label="Case" className="text-[10px]" />
+            )}
+            {appointmentId && (
+              <Badge
+                variant="outline"
+                className="text-[10px] cursor-pointer hover:bg-muted"
+                onClick={() => navigate(`/visit/${appointmentId}`)}
+                title="Open the visit this invoice came from"
+              >
+                🩺 Visit
+              </Badge>
             )}
             {phaseId && (
               <Badge variant="outline" className="text-[10px]">
