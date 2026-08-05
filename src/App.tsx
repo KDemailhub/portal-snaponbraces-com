@@ -449,14 +449,6 @@ const App = () => (
                           <VisitWorkspace />
                         </ProtectedRoute>
                       } />
-                      <Route path="clinical-notes-legacy/:patientId" element={
-                        <ProtectedRoute
-                          allowedRoles={['admin', 'coordinator', 'doctor']}
-                          moduleAccess={{ coordinator: 'read', doctor: 'full' }}
-                        >
-                          <ClinicalNotes />
-                        </ProtectedRoute>
-                      } />
                       <Route path="consent-forms" element={
                         <ProtectedRoute
                           allowedRoles={['admin', 'coordinator', 'receptionist', 'doctor']}
