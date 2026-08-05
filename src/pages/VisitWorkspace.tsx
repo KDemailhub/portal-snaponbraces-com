@@ -68,7 +68,7 @@ interface AppointmentRow {
 interface PatientRow {
   id: string;
   patient_name: string;
-  patient_age: string | null;
+  patient_age: number | string | null;
   patient_sex: string | null;
   clinic_name: string | null;
   doctor_name: string | null;
@@ -333,7 +333,7 @@ export default function VisitWorkspace() {
                 patientId={patient.id}
                 patientName={patient.patient_name}
                 doctorName={appt.provider_name || patient.doctor_name || ''}
-                patientAge={patient.patient_age || ''}
+                patientAge={patient.patient_age != null ? String(patient.patient_age) : ''}
               />
             </Suspense>
           </TabsContent>
