@@ -216,21 +216,3 @@ export function useCaptureStatusCount(status: 'pending' | 'attached' | 'archived
     },
   });
 }
-
-function LEGACY_usePendingCaptureCount() {
-  const { user } = useAuth();
-  return useQuery({
-    queryKey: ['quick_captures_count', user?.id],
-    enabled: !!user,
-    staleTime: 30_000,
-    queryFn: async () => {
-      const { count } = await supabase
-        .from('quick_captures')
-        .select('*', { count: 'exact', head: true })
-        .eq('user_id', user!.id)
-        .eq('status', 'pending')
-        .eq('is_deleted', false);
-      return count ?? 0;
-    },
-  });
-}
