@@ -30,6 +30,7 @@ import ToothChartSelector, { ToothSelection, AttachTarget } from '@/components/T
 import AttachToDialog, { AdHocCapturePayload } from '@/components/quick-capture/AttachToDialog';
 import { uploadAsset, linkAssetTo } from '@/services/assets';
 import { buildCaptureFileName, renameFile, slugToken } from '@/lib/capture-naming';
+import BurstCameraDialog from './BurstCameraDialog';
 
 interface QuickCaptureSheetProps {
   open: boolean;
@@ -89,6 +90,7 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
   const [prefix, setPrefix] = useState('');
   const [prefixTouched, setPrefixTouched] = useState(false);
   const [series, setSeries] = useState('');
+  const [burstOpen, setBurstOpen] = useState(false);
 
   const isSnap = mode === 'snap' || !!lockedPatient;
 
@@ -156,12 +158,16 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
   const onFilePick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const incoming = Array.from(e.target.files ?? []);
     if (!incoming.length) return;
+    addFiles(incoming);
+    e.target.value = '';
+  };
+
+  const addFiles = (incoming: File[]) => {
     const mapped: PendingFile[] = incoming.map((f) => ({
       file: f,
       previewUrl: f.type.startsWith('image/') ? URL.createObjectURL(f) : undefined,
     }));
     setFiles((prev) => [...prev, ...mapped]);
-    e.target.value = '';
   };
 
   const removeFile = (i: number) => {
@@ -355,6 +361,14 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
       <div className="space-y-1.5">
         <span className="text-xs font-medium text-muted-foreground">Attachments {files.length > 0 && `(${files.length})`}</span>
         <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setBurstOpen(true)}
+            className="inline-flex items-center gap-2 text-xs px-3 py-2 rounded-md border bg-primary/10 hover:bg-primary/20"
+          >
+            <Camera className="h-3.5 w-3.5" />
+            Burst camera
+          </button>
           <label className="inline-flex items-center gap-2 text-xs px-3 py-2 rounded-md border bg-primary/5 hover:bg-primary/10 cursor-pointer">
             <Camera className="h-3.5 w-3.5" />
             Shoot photo
@@ -374,8 +388,10 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
           </label>
         </div>
         <p className="text-[10px] text-muted-foreground">
-          Tap “Shoot photo” again after each shot — images stack up here before saving.
+          “Burst camera” keeps the camera open so you can shoot many photos in a row. “Shoot photo” uses your phone’s own camera app, one shot at a time.
         </p>
+
+        <BurstCameraDialog open={burstOpen} onOpenChange={setBurstOpen} onDone={addFiles} />
 
         {/* Naming */}
         <div className="rounded-md border bg-muted/20 p-2 space-y-2">
