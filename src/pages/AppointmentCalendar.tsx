@@ -44,9 +44,9 @@ interface Appointment {
   appointment_date: string;
   start_time: string;
   end_time: string | null;
-  duration_minutes: number;
-  type: string;
-  status: string;
+  duration_minutes: number | null;
+  type: string | null;
+  status: string | null;
   room: string | null;
   notes: string | null;
   checked_in_at: string | null;
@@ -184,7 +184,7 @@ export default function AppointmentCalendar() {
     setPatients(ptsRes.data || []);
 
     const map: Record<string, string> = {};
-    profsRes.data?.forEach(p => { map[p.user_id] = p.display_name || 'Unknown'; });
+    profsRes.data?.forEach(p => { if (p.user_id) map[p.user_id] = p.display_name || 'Unknown'; });
     setProfiles(map);
 
     // Build doctors list

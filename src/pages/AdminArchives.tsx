@@ -144,7 +144,7 @@ export default function AdminArchives() {
 
     // Assets
     const { data: assets } = await supabase.from('assets').select('id, original_name, category, created_at').eq('is_deleted', true);
-    (assets || []).forEach(a => results.push({ id: a.id, name: a.original_name || 'Unnamed', detail: a.category, archived_at: a.created_at, type: 'asset' }));
+    (assets || []).forEach(a => results.push({ id: a.id, name: a.original_name || 'Unnamed', detail: a.category ?? '', archived_at: a.created_at, type: 'asset' }));
 
     // Clinical findings
     const { data: findingsData } = await supabase.from('clinical_findings').select('id, finding_description, created_at, tooth_numbers').eq('is_deleted', true);
