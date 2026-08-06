@@ -235,16 +235,18 @@ export default function PatientPortalPublic() {
   };
 
   const uploadPhoto = async () => {
-    if (!token || !data || !photoFile) return;
+    if (!token || !data || !photoFiles.length) return;
     setSubmitting(true);
     try {
-      const ext = photoFile.name.split('.').pop() || 'jpg';
-      const path = `${data.patient.id}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
-      const { error: upErr } = await supabase.storage.from('patient-portal-photos').upload(path, photoFile, { contentType: photoFile.type, upsert: false });
-      if (upErr) throw upErr;
-      const { data: pub } = supabase.storage.from('patient-portal-photos').getPublicUrl(path);
-      await submitAction('progress_photo', { photo_url: pub.publicUrl, note: photoNote.trim(), original_name: photoFile.name });
-      setPhotoFile(null);
+      for (const file of photoFiles) {
+        const ext = file.name.split('.').pop() || 'jpg';
+        const path = `${data.patient.id}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
+        const { error: upErr } = await supabase.storage.from('patient-portal-photos').upload(path, file, { contentType: file.type, upsert: false });
+        if (upErr) throw upErr;
+        const { data: pub } = supabase.storage.from('patient-portal-photos').getPublicUrl(path);
+        await submitAction('progress_photo', { photo_url: pub.publicUrl, note: photoNote.trim(), original_name: file.name });
+      }
+      setPhotoFiles([]);
       setPhotoNote('');
       await reloadPortal();
     } catch (err: any) {
