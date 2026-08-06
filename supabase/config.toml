@@ -19,3 +19,6 @@ verify_jwt = false
 
 [functions.estimate-decide]
 verify_jwt = false
+
+[functions.estimate-resolve]
+verify_jwt = false

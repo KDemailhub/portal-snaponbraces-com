@@ -32,7 +32,7 @@ interface DocRow {
   currency_local: string | null;
   exchange_rate: number | null;
   items: EstimateLine[];
-  share_pin: string | null;
+  pin_required: boolean;
   share_expires_at: string | null;
   due_date: string | null;
   created_at: string;
@@ -53,33 +53,21 @@ export default function PublicEstimate() {
   const [busy, setBusy] = useState(false);
   const [gallery, setGallery] = useState<{ images: string[]; idx: number; name: string } | null>(null);
 
-  const SELECT = 'id, invoice_number, patient_name, status, type, is_dynamic, currency_local, exchange_rate, items, share_pin, share_expires_at, due_date, created_at, balance_due, merchant_details, client_details';
-
   const load = useCallback(async () => {
     if (!token) return;
-    const { data, error } = await supabase
-      .from('invoices')
-      .select(SELECT)
-      .eq('share_token', token)
-      .maybeSingle();
-    if (error || !data) { setError(error?.message ?? 'Not found'); setLoading(false); return; }
-    const r = data as any as DocRow;
+    // `invoices` is not anonymously readable — the public share view resolves
+    // strictly through the token-checked edge function.
+    const { data, error } = await supabase.functions.invoke('estimate-resolve', {
+      body: { token },
+    });
+    const payload = data as any;
+    if (error || !payload?.doc) { setError('Not found'); setLoading(false); return; }
+    const r = payload.doc as DocRow;
     setRow(r);
     const init: Record<string, { selected: boolean; qty: number }> = {};
     for (const l of (r.items || [])) init[l.id] = { selected: l.selected !== false, qty: Number(l.qty) || 1 };
     setSelections(init);
-
-    // Approved estimates carry a child invoice — anon can read it because the
-    // edge function mints its own share_token.
-    if (r.status === 'approved') {
-      const { data: child } = await supabase
-        .from('invoices')
-        .select(SELECT)
-        .eq('parent_invoice_id', r.id)
-        .not('share_token', 'is', null)
-        .maybeSingle();
-      if (child) setInvoice(child as any);
-    }
+    if (payload.invoice) setInvoice(payload.invoice as DocRow);
     setLoading(false);
   }, [token]);
 
@@ -98,12 +86,12 @@ export default function PublicEstimate() {
 
   const submit = async (decision: 'approve' | 'reject') => {
     if (!token) return;
-    if (row?.share_pin && pin !== row.share_pin) { toast.error('Incorrect PIN'); return; }
+    if (row?.pin_required && !pin.trim()) { toast.error('Enter the PIN from your email'); return; }
     setBusy(true);
     try {
       await decideEstimate({
         token,
-        pin: row?.share_pin ? pin : null,
+        pin: row?.pin_required ? pin.trim() : null,
         decision,
         selections: row?.is_dynamic ? Object.entries(selections).map(([id, s]) => ({ id, selected: s.selected, qty: s.qty })) : undefined,
         note: note?.trim() ? note.trim() : undefined,
@@ -316,7 +304,7 @@ export default function PublicEstimate() {
           <Card className="p-4 text-center text-sm text-muted-foreground print:hidden">This estimate has expired. Please request a fresh quote.</Card>
         ) : (
           <Card className="p-3 space-y-2 print:hidden">
-            {row.share_pin && (
+            {row.pin_required && (
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-muted-foreground" />
                 <Input placeholder="Enter PIN to confirm" value={pin} onChange={e => setPin(e.target.value)} className="max-w-xs" />

@@ -145,7 +145,21 @@ export async function decideEstimate(input: {
   note?: string;
 }) {
   const { data, error } = await sb.functions.invoke('estimate-decide', { body: input });
-  if (error) throw error;
+  if (error || (data as any)?.error) {
+    // Surface the server's reason (PIN / expiry / already decided) in plain words.
+    let code = (data as any)?.error as string | undefined;
+    if (!code && (error as any)?.context?.json) {
+      try { code = (await (error as any).context.json())?.error; } catch { /* ignore */ }
+    }
+    const MSG: Record<string, string> = {
+      bad_pin: 'Incorrect PIN. Please check the PIN we sent you.',
+      expired: 'This link has expired. Please request a fresh estimate.',
+      already_decided: 'This estimate has already been decided.',
+      not_found: 'This link is invalid.',
+      no_items_selected: 'Select at least one item before approving.',
+    };
+    throw new Error(MSG[code ?? ''] ?? (error?.message || 'Could not submit your decision.'));
+  }
   return data;
 }
 
