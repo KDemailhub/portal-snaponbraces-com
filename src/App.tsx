@@ -1,4 +1,5 @@
 import { Toaster } from "@/components/ui/toaster";
+import InstallAppPrompt from "@/components/InstallAppPrompt";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -180,6 +181,7 @@ const App = () => (
                   <RelationalPreviewDrawer />
                   <ConnectionPill />
                   <ShortcutsOverlay />
+                  <InstallAppPrompt />
                   {/* RecentlyViewedStrip moved into <Layout> so it scrolls with the page
                       and never overlaps fixed-position chrome (TabBar / FloatingDock). */}
                   <FloatingDock />
