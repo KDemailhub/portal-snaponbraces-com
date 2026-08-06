@@ -17,6 +17,7 @@ import { Loader2, ShieldAlert, ShieldCheck, KeyRound, Trash2, Save, CalendarCloc
 import { Switch } from '@/components/ui/switch';
 import { supabase } from '@/integrations/supabase/client';
 import { revokeShareToken, setShareTokenExpiry, regenerateShareToken, fetchShareLinkViews, type ShareViewRow, type ShareTarget } from '@/lib/share-tokens';
+import { getPublicBaseUrl } from '@/lib/share-utils';
 import { useRole } from '@/hooks/useRole';
 import { formatProjectDate, formatProjectDateTime } from '@/lib/format';
 import { toast } from 'sonner';

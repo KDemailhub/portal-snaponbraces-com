@@ -10,6 +10,7 @@
  */
 import { supabase } from '@/integrations/supabase/client';
 import { safeNum } from '@/lib/money';
+import { getPublicUrl } from '@/lib/share-utils';
 
 const sb: any = supabase;
 

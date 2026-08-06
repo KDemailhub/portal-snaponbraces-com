@@ -21,6 +21,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { toast } from 'sonner';
 import { Loader2, CheckCircle2, Eraser, ShieldCheck } from 'lucide-react';
 import { logStateChange } from '@/lib/state-change';
+import { getPublicUrl } from '@/lib/share-utils';
 
 interface Props {
   open: boolean;
