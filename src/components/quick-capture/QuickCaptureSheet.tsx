@@ -352,13 +352,70 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
       {/* Files */}
       <div className="space-y-1.5">
         <span className="text-xs font-medium text-muted-foreground">Attachments {files.length > 0 && `(${files.length})`}</span>
-        <div>
+        <div className="flex flex-wrap gap-2">
+          <label className="inline-flex items-center gap-2 text-xs px-3 py-2 rounded-md border bg-primary/5 hover:bg-primary/10 cursor-pointer">
+            <Camera className="h-3.5 w-3.5" />
+            Shoot photo
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              multiple
+              className="hidden"
+              onChange={onFilePick}
+            />
+          </label>
           <label className="inline-flex items-center gap-2 text-xs px-3 py-2 rounded-md border bg-card hover:bg-muted cursor-pointer">
             <Upload className="h-3.5 w-3.5" />
-            Add files (image, audio, video, doc)
+            Add files
             <input type="file" multiple className="hidden" onChange={onFilePick} accept="image/*,audio/*,video/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt,.stl,.zip" />
           </label>
         </div>
+        <p className="text-[10px] text-muted-foreground">
+          Tap “Shoot photo” again after each shot — images stack up here before saving.
+        </p>
+
+        {/* Naming */}
+        <div className="rounded-md border bg-muted/20 p-2 space-y-2">
+          <div className="space-y-1">
+            <span className="text-[11px] font-medium text-muted-foreground">File prefix</span>
+            <Input
+              value={prefix}
+              onChange={(e) => { setPrefix(e.target.value); setPrefixTouched(true); }}
+              placeholder={pickedPatient ? pickedPatient.patient_name : 'Patient / case name (even if not registered yet)'}
+              className="h-8 text-xs"
+            />
+          </div>
+          <div className="space-y-1">
+            <span className="text-[11px] font-medium text-muted-foreground">Series</span>
+            <div className="flex flex-wrap gap-1.5">
+              {SERIES_PRESETS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setSeries((prev) => (prev === s ? '' : s))}
+                  className={`rounded-full border px-2 py-0.5 text-[10px] capitalize ${
+                    series === s ? 'bg-primary text-primary-foreground border-primary' : 'bg-card hover:bg-muted'
+                  }`}
+                >
+                  {s}
+                </button>
+              ))}
+              <Input
+                value={SERIES_PRESETS.includes(series) ? '' : series}
+                onChange={(e) => setSeries(e.target.value)}
+                placeholder="custom"
+                className="h-6 w-24 text-[10px]"
+              />
+            </div>
+          </div>
+          {(slugToken(prefix) || slugToken(series)) && files.length > 0 && (
+            <p className="text-[10px] text-muted-foreground break-all">
+              Saved as <b>{buildCaptureFileName(files[0].file.name, { prefix, series, index: 1 })}</b> …
+            </p>
+          )}
+        </div>
+
         {files.length > 0 && (
           <div className="grid grid-cols-3 gap-2">
             {files.map((pf, i) => (
