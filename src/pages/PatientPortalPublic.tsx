@@ -97,8 +97,9 @@ export default function PatientPortalPublic() {
   const [pinSubmitting, setPinSubmitting] = useState(false);
   const [message, setMessage] = useState('');
   const [photoNote, setPhotoNote] = useState('');
-  const [photoFile, setPhotoFile] = useState<File | null>(null);
-  const [photoPreview, setPhotoPreview] = useState('');
+  const [photoFiles, setPhotoFiles] = useState<File[]>([]);
+  const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
+  const [burstOpen, setBurstOpen] = useState(false);
   const [apptDate, setApptDate] = useState('');
   const [apptNote, setApptNote] = useState('');
   const [apptSent, setApptSent] = useState(false);
@@ -145,11 +146,11 @@ export default function PatientPortalPublic() {
   };
 
   useEffect(() => {
-    if (!photoFile) { setPhotoPreview(''); return; }
-    const url = URL.createObjectURL(photoFile);
-    setPhotoPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [photoFile]);
+    if (!photoFiles.length) { setPhotoPreviews([]); return; }
+    const urls = photoFiles.map((f) => URL.createObjectURL(f));
+    setPhotoPreviews(urls);
+    return () => urls.forEach((u) => URL.revokeObjectURL(u));
+  }, [photoFiles]);
 
   useEffect(() => {
     if (!token) return;
