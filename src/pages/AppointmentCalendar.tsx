@@ -614,8 +614,8 @@ export default function AppointmentCalendar() {
                         </div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <Badge className={STATUS_COLORS[a.status] || ''}>{a.status === 'pending_confirmation' ? 'pending' : a.status}</Badge>
-                        {['scheduled', 'confirmed'].includes(a.status) && isSameDay(parseISO(a.appointment_date), new Date()) && (
+                        <Badge className={STATUS_COLORS[a.status ?? ''] || ''}>{a.status === 'pending_confirmation' ? 'pending' : a.status}</Badge>
+                        {['scheduled', 'confirmed'].includes(a.status ?? '') && isSameDay(parseISO(a.appointment_date), new Date()) && (
                           <Button size="sm" variant="outline" className="h-6 text-[9px] gap-1" onClick={() => openCheckInDialog(a)}>
                             <UserCheck className="w-3 h-3" /> Check In
                           </Button>
@@ -753,7 +753,7 @@ export default function AppointmentCalendar() {
           )}
           <WeekTimeGrid
             days={weekDays}
-            appointments={filteredAppointments}
+            appointments={filteredAppointments as unknown as import('@/components/appointments/AppointmentDetailDialog').AppointmentLike[]}
             getPatientName={getPatientName}
             canEdit={canEditAppt}
             onApptClick={(a) => setDetailAppt(a as Appointment)}
@@ -824,7 +824,7 @@ export default function AppointmentCalendar() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge className={STATUS_COLORS[a.status] || ''}>{a.status === 'pending_confirmation' ? 'pending' : a.status}</Badge>
+                  <Badge className={STATUS_COLORS[a.status ?? ''] || ''}>{a.status === 'pending_confirmation' ? 'pending' : a.status}</Badge>
                   {a.status === 'pending_confirmation' && (
                     <>
                       <Button size="sm" variant="outline" className="h-6 text-[9px] gap-1" onClick={() => updateStatus(a.id, 'scheduled')}>
@@ -836,7 +836,7 @@ export default function AppointmentCalendar() {
                   <Button size="sm" className="h-6 text-[9px] gap-1" onClick={() => navigate(`/visit/${a.id}`)} title="Open visit workspace">
                     <Stethoscope className="w-3 h-3" /> Open visit
                   </Button>
-                  {['scheduled', 'confirmed'].includes(a.status) && (
+                  {['scheduled', 'confirmed'].includes(a.status ?? '') && (
                     <Button size="sm" variant="outline" className="h-6 text-[9px] gap-1" onClick={() => openCheckInDialog(a)}>
                       <UserCheck className="w-3 h-3" /> Check In
                     </Button>
@@ -1026,7 +1026,7 @@ export default function AppointmentCalendar() {
       />
 
       <AppointmentDetailDialog
-        appt={detailAppt}
+        appt={detailAppt as unknown as import('@/components/appointments/AppointmentDetailDialog').AppointmentLike | null}
         patientName={detailAppt ? getPatientName(detailAppt.patient_id) : ''}
         canEdit={canEditAppt}
         onClose={() => setDetailAppt(null)}
