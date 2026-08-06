@@ -28,6 +28,9 @@ import { useAssetPolicy } from '@/hooks/useAssetPolicy';
 import { resolveAssetAccess } from '@/lib/asset-access';
 import { resolveMediaUrl } from '@/lib/media-utils';
 import { Lock } from 'lucide-react';
+import { getAssetUrl } from '@/lib/asset-url';
+import { prefixDownloadName } from '@/lib/capture-naming';
+import JSZip from 'jszip';
 
 interface AssetRow {
   id: string;
@@ -103,6 +106,11 @@ export default function GlobalAssets() {
   const [bulkTagOpen, setBulkTagOpen] = useState(false);
   const [bulkTagInput, setBulkTagInput] = useState('');
   const [allTags, setAllTags] = useState<string[]>([]);
+  /** Bulk permission flip confirmation ('viewable' | 'downloadable'). */
+  const [bulkFlag, setBulkFlag] = useState<null | 'viewable' | 'downloadable'>(null);
+  const [bulkDownloadOpen, setBulkDownloadOpen] = useState(false);
+  const [downloadPrefix, setDownloadPrefix] = useState('');
+  const [downloading, setDownloading] = useState(false);
 
   const isDeletable = (id: string) => !id.startsWith('section-') && !id.startsWith('case-');
 
