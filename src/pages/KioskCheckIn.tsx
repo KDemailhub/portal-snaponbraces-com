@@ -116,7 +116,7 @@ export default function KioskCheckIn() {
   const filtered = search.length >= 2
     ? appointments.filter(a =>
         a.patient_name.toLowerCase().includes(search.toLowerCase()) &&
-        ['scheduled', 'confirmed'].includes(a.status)
+        ['scheduled', 'confirmed'].includes(a.status ?? '')
       )
     : [];
 

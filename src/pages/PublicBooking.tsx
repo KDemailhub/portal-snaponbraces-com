@@ -47,7 +47,7 @@ export default function PublicBooking() {
     if (!token) return;
     setLoading(true);
     const { data: res, error: e } = await supabase.rpc('get_public_booking_slots', {
-      _token: token!, _pin: withPin,
+      _token: token!, _pin: withPin ?? undefined,
     });
     setLoading(false);
     const obj = res as any;
@@ -97,11 +97,11 @@ export default function PublicBooking() {
     const { data: res } = await supabase.rpc('create_public_booking', {
       _token: token!,
       _patient_name: name.trim(),
-      _contact_phone: phone.trim() || null,
-      _contact_email: email.trim() || null,
+      _contact_phone: phone.trim() || undefined,
+      _contact_email: email.trim() || undefined,
       _start_at: picked.start_at,
-      _notes: notes.trim() || null,
-      _pin: cachedPin() || null,
+      _notes: notes.trim() || undefined,
+      _pin: cachedPin() || undefined,
     });
     setBusy(false);
     const obj = res as any;

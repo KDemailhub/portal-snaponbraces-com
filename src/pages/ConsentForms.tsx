@@ -123,13 +123,13 @@ export default function ConsentForms(props: ConsentFormsProps = {}) {
   };
 
   const filtered = templates.filter(t =>
-    !search || t.name.toLowerCase().includes(search.toLowerCase()) || t.category.includes(search.toLowerCase())
+    !search || t.name.toLowerCase().includes(search.toLowerCase()) || (t.category ?? '').toLowerCase().includes(search.toLowerCase())
   );
   const selectedPatient = patients.find(p => p.id === selectedPatientId) || null;
   const selectedRenderTemplate = templates.find(t => t.id === selectedRenderTemplateId) || null;
 
   const openEdit = (tpl: ConsentTemplate) => {
-    setEditId(tpl.id); setName(tpl.name); setCategory(tpl.category); setBodyHtml(tpl.body_html);
+    setEditId(tpl.id); setName(tpl.name); setCategory(tpl.category ?? 'general'); setBodyHtml(tpl.body_html);
     setFields(Array.isArray((tpl as any).fields) ? (tpl as any).fields : []);
     setDialogOpen(true);
   };

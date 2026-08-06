@@ -223,7 +223,7 @@ export default function ClientDashboard() {
     return filteredPatients.map(patient => {
       const patientPhases = phases.filter(ph => ph.patient_id === patient.id).sort((a, b) => a.phase_order - b.phase_order);
       const patientPlans = plans.filter(p => p.patient_id === patient.id);
-      const publishedCount = patientPlans.filter(p => ['published', 'approved'].includes(p.status)).length;
+      const publishedCount = patientPlans.filter(p => ['published', 'approved'].includes(p.status ?? '')).length;
       const latestStatus = patientPlans.length > 0 ? patientPlans[0].status : 'no plans';
       const totalRemarks = patientPlans.reduce((sum, p) => sum + (p.remarks_count || 0), 0);
       return { ...patient, phases: patientPhases, plans: patientPlans, publishedCount, latestStatus, totalRemarks };
@@ -291,7 +291,7 @@ export default function ClientDashboard() {
               </div>
               <div>
                 <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Published Plans</p>
-                <p className="text-lg font-bold">{plans.filter(p => ['published', 'approved'].includes(p.status)).length}</p>
+                <p className="text-lg font-bold">{plans.filter(p => ['published', 'approved'].includes(p.status ?? '')).length}</p>
               </div>
             </CardContent>
           </Card>

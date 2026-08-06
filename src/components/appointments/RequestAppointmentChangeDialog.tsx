@@ -19,6 +19,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Loader2, CalendarClock } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+import { appointmentCompanionRequest } from '@/lib/appointment-companion-request.functions';
 import { format, addDays } from 'date-fns';
 
 interface Appt {
@@ -72,8 +73,8 @@ export default function RequestAppointmentChangeDialog({
 
       if (requesterKind === 'patient_companion') {
         if (!companionToken) throw new Error('Missing companion token');
-        const { data, error } = await supabase.functions.invoke('appointment-companion-request', {
-          body: {
+        await appointmentCompanionRequest({
+          data: {
             token: companionToken,
             pin: companionPin || null,
             appointment_id: appointment.id,
@@ -82,9 +83,6 @@ export default function RequestAppointmentChangeDialog({
             reason: reason.trim(),
           },
         });
-        if (error || (data as any)?.error) {
-          throw new Error((data as any)?.error || error?.message || 'Failed');
-        }
       } else {
         const { data: u } = await supabase.auth.getUser();
         const requested_by = u?.user?.id ?? null;

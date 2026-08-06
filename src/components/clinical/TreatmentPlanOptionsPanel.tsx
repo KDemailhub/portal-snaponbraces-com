@@ -45,12 +45,15 @@ interface PlanOption {
   option_name: string;
   description: string | null;
   procedures: ProcedureItem[];
-  total_estimate: number;
-  status: string;
+  total_estimate: number | null;
+  status: string | null;
   finalized_at: string | null;
   finalized_by: string | null;
   created_at: string;
   created_by: string | null;
+  updated_at?: string;
+  updated_by?: string | null;
+  is_deleted?: boolean | null;
   creator_name?: string;
 }
 
@@ -117,7 +120,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
       const nameMap: Record<string, string> = {};
       if (userIds.length > 0) {
         const { data: profiles } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', userIds);
-        profiles?.forEach(p => { nameMap[p.user_id] = p.display_name || 'Unknown'; });
+        profiles?.forEach(p => { if (p.user_id) nameMap[p.user_id] = p.display_name || 'Unknown'; });
       }
       setOptions(rows.map(d => ({
         ...d,

@@ -1697,7 +1697,7 @@ export default function PatientDetail() {
                               </span>
                             )}
                             <Badge variant={task.status === 'completed' ? 'default' : task.status === 'in_progress' ? 'secondary' : 'outline'} className="text-[9px]">
-                              {task.status.replace('_', ' ')}
+                              {(task.status ?? '').replace('_', ' ')}
                             </Badge>
                           </div>
                         </div>

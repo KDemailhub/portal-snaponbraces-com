@@ -179,7 +179,7 @@ export default function ShipmentsPanel({ showHeader = true }: { showHeader?: boo
                 { key: 'ship_date', label: 'Ship Date' },
                 { key: 'delivery_date', label: 'Delivery Date' },
                 { key: 'status', label: 'Status' },
-                { key: 'job_ids', label: 'Job IDs', format: (v: string[]) => (Array.isArray(v) ? v.join(', ') : '') },
+                { key: 'job_ids', label: 'Job IDs', format: (v: unknown) => (Array.isArray(v) ? v.join(', ') : '') },
               ]}
             />
             <Dialog open={createOpen} onOpenChange={setCreateOpen}>

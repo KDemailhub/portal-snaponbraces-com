@@ -37,6 +37,7 @@ export default function RelationalPreviewDrawer() {
 
     const fetch = async () => {
       const { entityType, entityId } = previewState;
+      if (!entityId) { setLoading(false); return; }
       let result: any = null;
 
       if (entityType === 'patient') {

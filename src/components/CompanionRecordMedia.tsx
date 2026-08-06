@@ -4,7 +4,7 @@
  * edge function (anon-callable, gated by share token).
  */
 import { useEffect, useState } from 'react';
-import { supabase } from '@/integrations/supabase/client';
+import { getCompanionAssetUrl } from '@/lib/get-companion-asset-url.functions';
 import WatermarkedImage from './WatermarkedImage';
 
 interface Props {
@@ -23,13 +23,14 @@ export default function CompanionRecordMedia({ recordId, token, kind, title, all
   useEffect(() => {
     let alive = true;
     (async () => {
-      const { data, error } = await supabase.functions.invoke('get-companion-asset-url', {
-        body: { token, record_id: recordId },
-      });
-      if (!alive) return;
-      if (error || !data?.url) { setErr('Could not load media'); return; }
-      setUrl(data.url);
-      if (data.kind) setResolvedKind(data.kind);
+      try {
+        const data = await getCompanionAssetUrl({ data: { token, record_id: recordId } });
+        if (!alive) return;
+        setUrl(data.url);
+        if (data.kind) setResolvedKind(data.kind);
+      } catch {
+        if (alive) setErr('Could not load media');
+      }
     })();
     return () => { alive = false; };
   }, [recordId, token]);

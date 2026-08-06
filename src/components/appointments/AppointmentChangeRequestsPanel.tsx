@@ -25,6 +25,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { CalendarClock, Check, X, Loader2, MessageSquareReply, PauseCircle } from 'lucide-react';
 import { format, addDays } from 'date-fns';
 import { toast } from 'sonner';
+import { appointmentChangeDecide } from '@/lib/appointment-change-decide.functions';
 
 interface CRRow {
   id: string;
@@ -133,13 +134,12 @@ export default function AppointmentChangeRequestsPanel({ onChange, patientId }: 
     extras: { decision_note?: string | null; proposed_start?: string; proposed_end?: string } = {},
   ) => {
     setBusyId(r.id);
-    const { data, error } = await supabase.functions.invoke('appointment-change-decide', {
-      body: { request_id: r.id, decision, ...extras },
-    });
-    setBusyId(null);
-    const obj = data as any;
-    if (error || obj?.error) {
-      toast.error(obj?.error || 'Could not save decision');
+    try {
+      await appointmentChangeDecide({ data: { request_id: r.id, decision, ...extras } });
+      setBusyId(null);
+    } catch (e: any) {
+      setBusyId(null);
+      toast.error(e?.message || 'Could not save decision');
       return false;
     }
     const msg =
