@@ -11,7 +11,7 @@
  */
 import { useState, useMemo, lazy, Suspense } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Inbox as InboxIcon, Filter, Bell, ListTodo, Users as UsersIcon } from 'lucide-react';
+import { ArrowLeft, Inbox as InboxIcon, Filter, Bell, ListTodo, Users as UsersIcon, Pencil } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
