@@ -535,23 +535,27 @@ export default function GlobalAssets() {
                   </Button>
                 </>
               )}
-              <Button variant="outline" size="sm" className="text-xs h-8" onClick={async () => {
-                const ids = filtered.filter(a => isDeletable(a.id)).map(a => a.id);
-                if (ids.length === 0) return;
-                await supabase.from('assets').update({ is_viewable: true }).in('id', ids);
-                setAssets(prev => prev.map(a => ids.includes(a.id) ? { ...a, is_viewable: true } : a));
-                toast.success(`Updated ${ids.length} assets`);
-              }}>
-                <Eye className="w-3 h-3 mr-1" /> All Viewable
+              <Button
+                variant="outline" size="sm" className="text-xs h-8"
+                title="Permission switch — makes every file in the current filter viewable"
+                onClick={() => setBulkFlag('viewable')}
+              >
+                <Eye className="w-3 h-3 mr-1" /> Mark all viewable
               </Button>
-              <Button variant="outline" size="sm" className="text-xs h-8" onClick={async () => {
-                const ids = filtered.filter(a => isDeletable(a.id)).map(a => a.id);
-                if (ids.length === 0) return;
-                await supabase.from('assets').update({ is_downloadable: true }).in('id', ids);
-                setAssets(prev => prev.map(a => ids.includes(a.id) ? { ...a, is_downloadable: true } : a));
-                toast.success(`Updated ${ids.length} assets`);
-              }}>
-                <Download className="w-3 h-3 mr-1" /> All DL
+              <Button
+                variant="outline" size="sm" className="text-xs h-8"
+                title="Permission switch — makes every file in the current filter downloadable"
+                onClick={() => setBulkFlag('downloadable')}
+              >
+                <Eye className="w-3 h-3 mr-1" /> Mark all downloadable
+              </Button>
+              <Button
+                variant="secondary" size="sm" className="text-xs h-8"
+                onClick={() => { setDownloadPrefix(''); setBulkDownloadOpen(true); }}
+                disabled={downloadCandidates.length === 0}
+              >
+                <Download className="w-3 h-3 mr-1" />
+                Download {selectedIds.size > 0 ? `selected (${downloadCandidates.length})` : `all (${downloadCandidates.length})`}
               </Button>
             </div>
           )}
