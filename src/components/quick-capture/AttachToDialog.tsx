@@ -12,6 +12,9 @@
  *   • phase_note       — appends a communications row scoped to a chosen phase
  *   • communication    — appends a communications row to the patient timeline
  *   • invoice          — appends to invoice's items.attachments JSON for a chosen invoice
+ *   • clinical_note    — creates a clinical_notes row (+ assets for media)
+ *   • appointment      — appends to a chosen appointment's notes (opens the visit)
+ *   • production_job   — appends to a chosen production job's notes
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
