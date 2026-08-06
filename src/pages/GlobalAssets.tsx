@@ -424,8 +424,6 @@ export default function GlobalAssets() {
     }
   };
 
-  const sourceBadgeColor = (source: string) => {
-
   /** Flip is_viewable / is_downloadable on every real asset in the current filter. */
   const applyBulkFlag = async (flag: 'viewable' | 'downloadable') => {
     const ids = filtered.filter(a => isDeletable(a.id)).map(a => a.id);
@@ -484,6 +482,7 @@ export default function GlobalAssets() {
     }
   };
 
+  const sourceBadgeColor = (source: string) => {
     if (source === 'Plan') return 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400';
     if (source === 'Case Request') return 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400';
     return 'bg-muted text-muted-foreground';
