@@ -102,6 +102,7 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
     if (!open) {
       setEventName(''); setText(''); setTeeth([]); setShowTeeth(false); setFiles([]);
       setLabels([]); setLabelDraft(''); setPatientQuery('');
+      setPrefix(''); setPrefixTouched(false); setSeries('');
       setPatientHits([]); setPickedPatient(null); setCapturedAt('');
       setIntent(null);
       setPrefix(''); setPrefixTouched(false); setSeries('');
