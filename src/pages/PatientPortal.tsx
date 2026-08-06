@@ -290,7 +290,7 @@ export default function PatientPortal() {
       {/* Mobile bottom nav — thumb-reach navigation across the 4 main sections.
           Hidden ≥md where the top tab bar is comfortable. */}
       <nav
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-background/95 backdrop-blur-sm border-t border-border pb-[env(safe-area-inset-bottom)]"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-background/95 backdrop-blur-xs border-t border-border pb-[env(safe-area-inset-bottom)]"
         aria-label="Patient portal navigation"
       >
         <div className="grid grid-cols-4 gap-0">

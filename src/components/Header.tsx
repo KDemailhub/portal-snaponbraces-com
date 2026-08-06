@@ -102,7 +102,7 @@ export default function Header({ title, children, leftActions }: HeaderProps) {
 
   return (
     <header
-      className="border-b border-border/50 bg-card/95 backdrop-blur-md shadow-sm sticky top-0 z-30 transition-[height] duration-200"
+      className="border-b border-border/50 bg-card/95 backdrop-blur-md shadow-xs sticky top-0 z-30 transition-[height] duration-200"
       style={{ height: 'var(--header-h, 56px)' }}
     >
       <div

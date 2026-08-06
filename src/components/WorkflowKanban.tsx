@@ -312,7 +312,7 @@ export default function WorkflowKanban({ lane, search }: Props) {
                             ref={provided.innerRef}
                             {...provided.draggableProps}
                             {...provided.dragHandleProps}
-                            className={`shadow-sm hover:shadow-md transition-shadow cursor-pointer ${
+                            className={`shadow-xs hover:shadow-md transition-shadow cursor-pointer ${
                               snapshot.isDragging ? 'ring-2 ring-primary' : ''
                             }`}
                             onClick={() => {

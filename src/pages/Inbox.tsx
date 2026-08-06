@@ -176,7 +176,7 @@ export default function Inbox() {
     <button
       onClick={() => setView(key)}
       className={`px-2.5 h-7 text-[11px] rounded inline-flex items-center gap-1.5 ${
-        view === key ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground'
+        view === key ? 'bg-background shadow-xs' : 'text-muted-foreground hover:text-foreground'
       }`}
       aria-pressed={view === key}
       title={label}

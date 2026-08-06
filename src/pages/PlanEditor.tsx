@@ -1598,7 +1598,7 @@ export default function PlanEditor() {
   return (
     <div className="min-h-screen bg-background pb-24">
       {/* Header */}
-      <header className="border-b border-border/50 bg-card shadow-sm sticky top-0 z-20">
+      <header className="border-b border-border/50 bg-card shadow-xs sticky top-0 z-20">
         <div className="container mx-auto flex items-center justify-between h-14 px-4">
           <div className="flex items-center gap-3">
             <BackButton fallback="/" />

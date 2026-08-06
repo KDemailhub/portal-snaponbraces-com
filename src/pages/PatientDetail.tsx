@@ -795,7 +795,7 @@ export default function PatientDetail() {
 
   if (loading) return (
     <div className="min-h-screen bg-background">
-      <header className="border-b border-border/50 bg-card shadow-sm sticky top-0 z-10">
+      <header className="border-b border-border/50 bg-card shadow-xs sticky top-0 z-10">
         <div className="container mx-auto flex items-center h-14 px-4 gap-3">
           <div className="h-8 w-8 rounded bg-muted animate-pulse" />
           <div className="h-4 w-32 rounded bg-muted animate-pulse" />
@@ -816,7 +816,7 @@ export default function PatientDetail() {
     if (!isAdmin) {navigate('/');return null;}
     return (
       <div className="min-h-screen bg-background">
-        <header className="border-b border-border/50 bg-card shadow-sm sticky top-0 z-10">
+        <header className="border-b border-border/50 bg-card shadow-xs sticky top-0 z-10">
           <div className="container mx-auto flex items-center h-14 px-4 gap-3">
             <BackButton fallback="/" />
             <SnaponLogo size={24} />
@@ -871,7 +871,7 @@ export default function PatientDetail() {
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
-      <header className="border-b border-border/50 bg-card shadow-sm sticky top-0 z-10">
+      <header className="border-b border-border/50 bg-card shadow-xs sticky top-0 z-10">
         <div className="container mx-auto flex flex-col md:flex-row md:items-center md:justify-between md:h-14 px-4 py-2 md:py-0 gap-2">
           <div className="items-center justify-start flex flex-row gap-[12px] shadow-none text-lg min-w-0">
             <BackButton fallback="/" />
@@ -1034,7 +1034,7 @@ export default function PatientDetail() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className={`gap-1.5 text-xs sm:text-sm h-9 px-3 ${['medical','dental','communication','tasks','production','lifecycle','appointments'].includes(activeTab) ? 'bg-background shadow-sm' : ''}`}
+                    className={`gap-1.5 text-xs sm:text-sm h-9 px-3 ${['medical','dental','communication','tasks','production','lifecycle','appointments'].includes(activeTab) ? 'bg-background shadow-xs' : ''}`}
                   >
                     More <ChevronDown className="w-3.5 h-3.5" />
                   </Button>

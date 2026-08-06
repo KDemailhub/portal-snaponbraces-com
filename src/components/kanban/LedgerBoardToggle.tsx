@@ -32,7 +32,7 @@ export default function LedgerBoardToggle({ active }: { active: KanbanView }) {
         to="/kanban"
         role="tab"
         aria-selected={active === 'ledger'}
-        className={cn(base, active === 'ledger' ? 'bg-background shadow-sm font-medium' : 'text-muted-foreground hover:text-foreground')}
+        className={cn(base, active === 'ledger' ? 'bg-background shadow-xs font-medium' : 'text-muted-foreground hover:text-foreground')}
       >
         <LayoutList className="w-3 h-3" /> Ledger
       </Link>
@@ -40,7 +40,7 @@ export default function LedgerBoardToggle({ active }: { active: KanbanView }) {
         to={loc.search?.includes('view=') ? `/kanban/board${loc.search}` : '/kanban/board'}
         role="tab"
         aria-selected={active === 'board'}
-        className={cn(base, active === 'board' ? 'bg-background shadow-sm font-medium' : 'text-muted-foreground hover:text-foreground')}
+        className={cn(base, active === 'board' ? 'bg-background shadow-xs font-medium' : 'text-muted-foreground hover:text-foreground')}
       >
         <Columns3 className="w-3 h-3" /> Board
       </Link>

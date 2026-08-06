@@ -239,7 +239,7 @@ export default function TabBar() {
                       className={cn(
                         'group shrink-0 flex items-center gap-1.5 pl-2 pr-0.5 h-7 rounded-t-md rounded-b-none border-t border-x text-xs transition-all max-w-[110px] sm:max-w-[200px] -mb-px',
                         isActive
-                          ? cn('bg-background shadow-sm border-t-2 border-b-0', KIND_COLORS[tab.kind])
+                          ? cn('bg-background shadow-xs border-t-2 border-b-0', KIND_COLORS[tab.kind])
                           : 'bg-muted/30 border-transparent hover:bg-muted/60 text-muted-foreground hover:text-foreground',
                       )}
                     >

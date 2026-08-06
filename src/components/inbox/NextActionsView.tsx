@@ -116,7 +116,7 @@ export default function NextActionsView() {
             return (
               <Card
                 key={`${item.source}-${item.ref_id}`}
-                className={`border-l-4 ${SEVERITY_TINT[item.severity] ?? DEFAULT_SEVERITY} hover:shadow-sm transition cursor-pointer`}
+                className={`border-l-4 ${SEVERITY_TINT[item.severity] ?? DEFAULT_SEVERITY} hover:shadow-xs transition cursor-pointer`}
                 onClick={() => navigate(item.link)}
                 role="button"
                 tabIndex={0}

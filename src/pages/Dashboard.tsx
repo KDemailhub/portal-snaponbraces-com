@@ -490,7 +490,7 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b border-border/50 bg-card shadow-sm sticky top-0 z-10">
+      <header className="border-b border-border/50 bg-card shadow-xs sticky top-0 z-10">
         <div className="container mx-auto flex items-center justify-between h-16 px-4">
           <SnaponLogo />
           <div className="flex items-center gap-3">
@@ -829,7 +829,7 @@ export default function Dashboard() {
             </div>
             <div className="space-y-2">
               {activityLogs.slice(0, 10).map(log => (
-                <Card key={log.id} className="hover:shadow-sm transition-shadow">
+                <Card key={log.id} className="hover:shadow-xs transition-shadow">
                   <CardContent className="p-3 flex items-start gap-3">
                     <div className="w-2 h-2 rounded-full bg-primary mt-1.5 shrink-0" />
                     <div className="flex-1 min-w-0">
