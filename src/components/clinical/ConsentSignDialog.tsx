@@ -126,7 +126,7 @@ export default function ConsentSignDialog({
     } catch (e) { console.warn('logStateChange consent.signed failed', e); }
   };
 
-  const verifyUrl = signedId ? `${(typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) ? window.location.origin : 'https://portal.snaponbraces.in'}/v/${signedId}` : '';
+  const verifyUrl = signedId ? getPublicUrl(`/v/${signedId}`) : '';
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) reset(); onOpenChange(v); }}>

@@ -21,10 +21,22 @@ export const SHARE_BASE_URL = (ENV_BASE && ENV_BASE.trim()) || 'https://inkd.sna
  * `*.lovable.app` URLs (which would force the recipient through the editor's
  * "Request access" screen).
  */
+const LOVABLE_HOST_RE = /(^|\.)(lovable\.app|lovableproject\.com|lovable\.dev)$/i;
+
+/** True for hosts we must never hand to a patient / external recipient. */
+export function isEditorHost(host: string): boolean {
+  return LOVABLE_HOST_RE.test(host);
+}
+
 export function getPublicBaseUrl(): string {
   if (typeof window === 'undefined') return SHARE_BASE_URL;
   const host = window.location.hostname;
+  // Developer machine — keep localhost so local flows work.
   if (host === 'localhost' || host === '127.0.0.1') return window.location.origin;
+  // Any real custom domain the app is actually served from wins, so moving the
+  // app to a new domain needs no code or env change.
+  if (!isEditorHost(host)) return window.location.origin;
+  // Preview / editor hosts fall back to the configured production domain.
   return SHARE_BASE_URL;
 }
 

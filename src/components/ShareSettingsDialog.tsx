@@ -184,7 +184,7 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
 
   const handleCopyLink = async () => {
     if (!currentToken) return;
-    const origin = window.location.origin;
+    const origin = getPublicBaseUrl();
     const path =
       target === 'patient' ? `/p/${currentToken}` :
       target === 'phase' ? `/journey/${currentToken}` :
