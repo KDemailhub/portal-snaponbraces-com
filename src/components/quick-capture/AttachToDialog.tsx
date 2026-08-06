@@ -451,12 +451,13 @@ export default function AttachToDialog({ open, onOpenChange, captures: capturesP
             file_url: a.url,
             file_type: a.type,
             file_size: a.size,
-            original_name: a.name,
+            original_name: reprefixFileName(a.name, dest.patient_name),
             category: a.type.startsWith('image/') ? 'Image' : 'Document',
             tags: ['quick-capture', 'clinical-note'],
           })));
           if (aErr) throw aErr;
         }
+        await reprefixCaptureMedia(dest.patient_name);
         await flipToAttached({ type: 'clinical_note', id: (note as { id: string }).id, label: dest.patient_name });
         toast.success(`Clinical note created for ${dest.patient_name}`);
         onAttached(); onOpenChange(false);
