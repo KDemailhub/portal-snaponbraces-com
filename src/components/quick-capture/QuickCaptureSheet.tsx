@@ -62,6 +62,7 @@ const INTENTS: { id: Intent; label: string; icon: typeof Stethoscope; labels: st
 
 interface PatientHit { id: string; patient_name: string; }
 
+
 /** Common photo series for dental capture batches; free text is also allowed. */
 const SERIES_PRESETS = ['pre', 'post', 'mid', 'ortho', 'xray', 'scan'];
 
