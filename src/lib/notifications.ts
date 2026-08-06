@@ -37,6 +37,13 @@ const EMAIL_TEMPLATE_MAP: Record<string, string> = {
   'invoice.paid': 'payment-recorded',
   payment_recorded: 'payment-recorded',
   payment_received: 'payment-recorded',
+  'invoice.sent': 'invoice-created',
+  'invoice.updated': 'event-update',
+  // Estimates
+  'estimate.sent': 'event-update',
+  'estimate.approved': 'event-update',
+  'estimate.rejected': 'event-update',
+  'estimate.created': 'event-update',
   // Messaging / annotations
   new_remark: 'new-remark',
   new_message: 'new-message',
@@ -45,6 +52,7 @@ const EMAIL_TEMPLATE_MAP: Record<string, string> = {
   welcome_user: 'welcome-user',
   password_reset: 'event-update',
   role_granted: 'role-granted',
+  'user.role_assigned': 'role-granted',
   // Appointments
   appointment_requested: 'appointment-requested',
   appointment_confirmed: 'appointment-confirmed',
