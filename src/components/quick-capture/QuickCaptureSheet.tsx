@@ -29,6 +29,7 @@ import { useQuickCaptures } from '@/hooks/useQuickCaptures';
 import ToothChartSelector, { ToothSelection, AttachTarget } from '@/components/ToothChartSelector';
 import AttachToDialog, { AdHocCapturePayload } from '@/components/quick-capture/AttachToDialog';
 import { uploadAsset, linkAssetTo } from '@/services/assets';
+import { buildCaptureFileName, renameFile, slugToken } from '@/lib/capture-naming';
 
 interface QuickCaptureSheetProps {
   open: boolean;
@@ -61,6 +62,9 @@ const INTENTS: { id: Intent; label: string; icon: typeof Stethoscope; labels: st
 
 interface PatientHit { id: string; patient_name: string; }
 
+/** Common photo series for dental capture batches; free text is also allowed. */
+const SERIES_PRESETS = ['pre', 'post', 'mid', 'ortho', 'xray', 'scan'];
+
 export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, mode = 'global', targetHint }: QuickCaptureSheetProps) {
   const isMobile = useIsMobile();
   const { user } = useAuth();
@@ -80,6 +84,10 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
   const [busy, setBusy] = useState(false);
   const [intent, setIntent] = useState<Intent | null>(null);
   const [adHocPayload, setAdHocPayload] = useState<AdHocCapturePayload | null>(null);
+  /** Naming prefix for saved files — patient name (registered or not). */
+  const [prefix, setPrefix] = useState('');
+  const [prefixTouched, setPrefixTouched] = useState(false);
+  const [series, setSeries] = useState('');
 
   const isSnap = mode === 'snap' || !!lockedPatient;
 
@@ -96,6 +104,7 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
       setLabels([]); setLabelDraft(''); setPatientQuery('');
       setPatientHits([]); setPickedPatient(null); setCapturedAt('');
       setIntent(null);
+      setPrefix(''); setPrefixTouched(false); setSeries('');
       voice.stop();
       return;
     }
@@ -106,6 +115,12 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
     if (seed.length) setLabels((prev) => Array.from(new Set([...prev, ...seed])));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, lockedPatient?.id, mode, targetHint]);
+
+  // Auto-suggest the prefix from the selected patient until the user edits it.
+  useEffect(() => {
+    if (prefixTouched) return;
+    if (pickedPatient) setPrefix(pickedPatient.patient_name);
+  }, [pickedPatient?.id, pickedPatient?.patient_name, prefixTouched]);
 
   const pickIntent = (i: Intent) => {
     setIntent(i);
