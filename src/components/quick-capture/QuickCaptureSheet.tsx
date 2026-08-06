@@ -181,10 +181,18 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
     setBusy(true);
     try {
       const finalEventName = eventName.trim() || `Capture · ${formatProjectDateTime(new Date())}`;
+      // Prefix + series ride along as labels so Inbox / Global Assets search finds them.
+      const prefixToken = slugToken(prefix);
+      const seriesToken = slugToken(series);
+      const finalLabels = Array.from(new Set([
+        ...labels,
+        ...(prefixToken ? [prefixToken] : []),
+        ...(seriesToken ? [seriesToken] : []),
+      ]));
       const created = await createCapture.mutateAsync({
         body_text: text.trim() || null,
         teeth: teeth as never,
-        labels,
+        labels: finalLabels,
         suggested_patient_id: pickedPatient?.id ?? null,
         captured_at: capturedAt || null,
         event_name: finalEventName,
@@ -193,19 +201,25 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
       // Upload attachments + insert metadata rows
       if (files.length > 0) {
         const rows: { capture_id: string; file_url: string; file_name: string; file_type: string; file_size: number }[] = [];
+        const batchDate = new Date();
+        let seq = 0;
         for (const pf of files) {
           try {
-            const up = await uploadAsset(pf.file, {
+            seq += 1;
+            const nextName = buildCaptureFileName(pf.file.name, {
+              prefix, series, index: seq, date: batchDate,
+            });
+            const up = await uploadAsset(renameFile(pf.file, nextName), {
               context: 'capture',
               caseId: pickedPatient?.id ?? null,
               folder: `capture/${pickedPatient?.id ?? user.id}/${created.id}`,
-              tags: labels,
+              tags: finalLabels,
             });
             await linkAssetTo(up.asset_id, 'capture', created.id);
             rows.push({
               capture_id: created.id,
               file_url: up.file_url,
-              file_name: up.name,
+              file_name: nextName || up.name,
               file_type: up.mime,
               file_size: up.size,
             });
