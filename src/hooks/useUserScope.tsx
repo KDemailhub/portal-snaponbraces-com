@@ -85,7 +85,7 @@ export function useUserScope() {
       company_name?: string | null;
       primary_user_id?: string | null;
       secondary_user_id?: string | null;
-      user_id?: string;
+      user_id?: string | null;
     }): boolean => {
       if (isAdmin) return true;
       return checkAccess(patient, activeAssignments, effectiveUserId ?? undefined);
