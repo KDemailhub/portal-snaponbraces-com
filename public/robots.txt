@@ -11,4 +11,4 @@ Disallow: /auth
 Disallow: /reset-password
 Allow: /
 
-Sitemap: https://portal.snaponbraces.in/sitemap.xml
+Sitemap: https://inkd.snaponbraces.com/sitemap.xml

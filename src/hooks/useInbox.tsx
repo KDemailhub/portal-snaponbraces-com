@@ -4,7 +4,7 @@
  * Backed by the SECURITY DEFINER RPC `get_my_inbox()` which respects
  * each user's RLS scope.
  */
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -33,6 +33,10 @@ export interface InboxItem {
 export function useInbox(limit = 100) {
   const { user } = useAuth();
   const qc = useQueryClient();
+  // Unique per hook instance — two mounted consumers must not share one channel
+  // name, otherwise the second .on() lands after .subscribe() and throws
+  // "cannot add postgres_changes callbacks ... after subscribe()".
+  const instanceIdRef = useRef<string>(Math.random().toString(36).slice(2, 10));
 
   // P1 (Audit 2.3): realtime on the upstream tables that feed get_my_inbox.
   // We piggyback invalidation onto react-query so the existing 60s poll stays
@@ -47,7 +51,7 @@ export function useInbox(limit = 100) {
       }, 500);
     };
     const ch = supabase
-      .channel(`inbox-stream-${user.id}`)
+      .channel(`inbox-stream-${user.id}-${instanceIdRef.current}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` }, bump)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, bump)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'appointment_change_requests' }, bump)
