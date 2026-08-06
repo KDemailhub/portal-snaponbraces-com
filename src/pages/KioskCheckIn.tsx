@@ -18,11 +18,11 @@ interface TodayAppointment {
   patient_name: string;
   provider_name: string | null;
   start_time: string;
-  type: string;
-  status: string;
+  type: string | null;
+  status: string | null;
   checked_in_at: string | null;
   room: string | null;
-  duration_minutes: number;
+  duration_minutes: number | null;
   provider_id: string;
 }
 

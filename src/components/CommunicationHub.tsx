@@ -206,7 +206,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
               message_text: newMessage.trim().slice(0, 100),
             },
             link: `/patient/${caseId}`,
-            to: { userIds: [mentionedProfile.user_id] },
+            to: { userIds: [mentionedProfile.user_id as string] },
           });
         }
       }
@@ -261,7 +261,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
   const filteredMessages = messages.filter((m) => {
     if (search) {
       const q = search.toLowerCase();
-      if (!m.content.toLowerCase().includes(q) && !m.sender_name?.toLowerCase().includes(q)) return false;
+      if (!(m.content || '').toLowerCase().includes(q) && !m.sender_name?.toLowerCase().includes(q)) return false;
     }
     return true;
   });

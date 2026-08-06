@@ -130,7 +130,7 @@ export async function createAlignerTreatment(input: CreateTreatmentInput) {
   const { data: pat } = await supabase.from('patients').select('patient_name').eq('id', input.patient_id).maybeSingle();
   const name = pat?.patient_name ?? 'patient';
   await notifyTeam({
-    recipients: [treatment.primary_doctor_id, treatment.assigned_designer_id, ...(treatment.secondary_user_ids ?? [])],
+    recipients: [treatment.primary_doctor_id, treatment.assigned_designer_id, ...(treatment.secondary_user_ids ?? [])].filter((id): id is string => !!id),
     title: 'Added to aligner treatment',
     body: `${name}: ${input.total_aligners} aligners every ${input.days_per_aligner} days (${input.arch}).`,
     link: `/patient/${input.patient_id}?tab=aligners`,
@@ -242,7 +242,7 @@ export async function updateTeam(treatment_id: string, team: {
   if (error) throw error;
   const t = data as unknown as AlignerTreatment;
   await notifyTeam({
-    recipients: [t.primary_doctor_id, t.assigned_designer_id, ...(t.secondary_user_ids ?? [])],
+    recipients: [t.primary_doctor_id, t.assigned_designer_id, ...(t.secondary_user_ids ?? [])].filter((id): id is string => !!id),
     title: 'Aligner team updated',
     body: 'You were added or remain on this aligner treatment.',
     link: `/patient/${t.patient_id}?tab=aligners`,

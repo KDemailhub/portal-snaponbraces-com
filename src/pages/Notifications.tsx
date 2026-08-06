@@ -17,7 +17,7 @@ import { useNavigate } from '@/lib/router-compat';
 import { RelationalChip } from '@/components/RelationalChip';
 import type { EntityType } from '@/hooks/useRelationalNav';
 
-function deriveEntity(link: string): { type: EntityType; id: string } | null {
+function deriveEntity(link: string | null): { type: EntityType; id: string } | null {
   if (!link) return null;
   const m = link.match(/^\/patient\/([^/?#]+)/); if (m) return { type: 'patient', id: m[1] };
   const inv = link.match(/[?&]invoice=([^&#]+)/) || link.match(/^\/billing\/([^/?#]+)/);

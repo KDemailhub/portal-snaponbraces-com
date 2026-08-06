@@ -80,7 +80,7 @@ export default function PatientPortal() {
       if (doctorRoles) {
         const uids = doctorRoles.map(r => r.user_id);
         const { data: profs } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', uids);
-        setProviders((profs || []).map(p => ({ user_id: p.user_id, display_name: p.display_name || 'Doctor' })));
+        setProviders((profs || []).filter((p): p is { user_id: string; display_name: string | null } => !!p.user_id).map(p => ({ user_id: p.user_id, display_name: p.display_name || 'Doctor' })));
       }
       return;
     }
@@ -128,7 +128,7 @@ export default function PatientPortal() {
     if (doctorRoles.data) {
       const uids = doctorRoles.data.map(r => r.user_id);
       const { data: profs } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', uids);
-      setProviders((profs || []).map(p => ({ user_id: p.user_id, display_name: p.display_name || 'Doctor' })));
+      setProviders((profs || []).filter((p): p is { user_id: string; display_name: string | null } => !!p.user_id).map(p => ({ user_id: p.user_id, display_name: p.display_name || 'Doctor' })));
     }
 
     const consentData = consentsRes.data || [];
