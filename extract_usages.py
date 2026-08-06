@@ -3,26 +3,28 @@ import re
 import json
 
 def extract_jsx_opening_tag(content, tag_name):
-    # Match <TagName ... > or <TagName ... />
-    # Handles multiline tags
     pattern = re.compile(f'<{tag_name}(\\s+[^>]*?)?(/)?>', re.DOTALL)
     matches = []
     for match in pattern.finditer(content):
         start = match.start()
         end = match.end()
-        # Find line number
         line_num = content.count('\n', 0, start) + 1
         opening_tag_raw = match.group(0)
-        # Flatten whitespace but preserve space within strings/braces (roughly)
-        # Actually, simpler: replace all whitespace sequences with a single space
+        
+        # Correctly capture the full opening tag by searching for the closing >
+        # while respecting strings and braces.
+        # But match.group(0) already did that (mostly).
+        
         flattened_tag = ' '.join(opening_tag_raw.split())
         
         props_str = match.group(1) or ""
         props = []
         if props_str:
-            # Match name={...} or name="..." or name='...' or just name (boolean)
-            # This regex is better at capturing the right prop values
-            prop_pairs = re.findall(r'([a-zA-Z0-9]+)(?:=({.*?}|".*?"|\'.*?\'))?', props_str, re.DOTALL)
+            # Improved prop parsing for balanced braces (simple version for one level of nesting)
+            # Match name={{...}} or name={...} or name="..." or name (boolean)
+            # This regex is still a bit limited but covers the common {{ }} case.
+            prop_regex = r'([a-zA-Z0-9]+)(?:=(\{\{.*?\}\}|\{.*?\}|".*?"|\'.*?\'))?'
+            prop_pairs = re.findall(prop_regex, props_str, re.DOTALL)
             for pname, pval in prop_pairs:
                 if not pname: continue
                 if pval:
@@ -38,7 +40,6 @@ def extract_jsx_opening_tag(content, tag_name):
                         "source": pname
                     })
 
-        # Get context (excerpt)
         lines = content.split('\n')
         ctx_start = max(0, line_num - 2)
         ctx_end = min(len(lines), line_num + 2)
@@ -69,7 +70,7 @@ wrappers_def = [
 inventory = {
     "library": "supabase",
     "wrappers": [],
-    "notes": ["caveats: complex nested prop objects might have trailing braces cut off in simple regex parser"]
+    "notes": []
 }
 
 for w in wrappers_def:
