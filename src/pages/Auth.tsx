@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
 import SnaponLogo from '@/components/SnaponLogo';
+import InstallAppPrompt from '@/components/InstallAppPrompt';
 import { HelpCircle, LogIn, KeyRound, UserPlus, Mail } from 'lucide-react';
 import { COUNTRIES, tzForCountry } from '@/lib/countries';
 import RequestAccessForm from '@/components/auth/RequestAccessForm';
@@ -318,9 +319,12 @@ export default function Auth() {
               </form>
             )}
 
-          </CardContent>
+      </CardContent>
         </Card>
       </div>
+
+      {/* Install prompt only on the public login screen */}
+      <InstallAppPrompt />
 
       {/* Floating help button — visible even when signed-out, opens inline dialog (no auth required) */}
       <Button
