@@ -11,7 +11,7 @@
  * lane switcher.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -312,7 +312,7 @@ export default function WorkflowKanban({ lane, search }: Props) {
                             ref={provided.innerRef}
                             {...provided.draggableProps}
                             {...provided.dragHandleProps}
-                            className={`shadow-sm hover:shadow-md transition-shadow cursor-pointer ${
+                            className={`shadow-xs hover:shadow-md transition-shadow cursor-pointer ${
                               snapshot.isDragging ? 'ring-2 ring-primary' : ''
                             }`}
                             onClick={() => {

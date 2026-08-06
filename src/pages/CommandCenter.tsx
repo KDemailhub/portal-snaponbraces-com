@@ -16,7 +16,7 @@ import { CapacityHeatmap } from '@/components/agentic/CapacityHeatmap';
 import { supabase } from '@/integrations/supabase/client';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2, Sparkles, BellRing, ArrowRight } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from '@/lib/router-compat';
 import { isEnabled } from '@/lib/feature-flags';
 import { formatProjectDateTime } from '@/lib/format';
 

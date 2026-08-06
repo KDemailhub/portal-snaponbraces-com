@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { formatDate } from '@/lib/utils';
 import { SHARE_BASE_URL } from '@/lib/share-utils';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router-compat';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { useUserScope } from '@/hooks/useUserScope';
@@ -489,7 +489,7 @@ export default function ClientDashboard() {
                   <h3 className="text-sm font-semibold text-muted-foreground mb-3">Recent Case Requests</h3>
                   <div className="space-y-2">
                     {caseRequests.map(cr => (
-                      <Card key={cr.id} className="cursor-pointer hover:shadow-sm" onClick={() => navigate(`/case-submission/${cr.id}`)}>
+                      <Card key={cr.id} className="cursor-pointer hover:shadow-xs" onClick={() => navigate(`/case-submission/${cr.id}`)}>
                         <CardContent className="p-3 flex items-center justify-between">
                           <div>
                             <span className="text-sm font-medium">{cr.patient_name}</span>
@@ -600,7 +600,7 @@ export default function ClientDashboard() {
                 <p className="text-muted-foreground">No activity yet.</p>
               </Card>
             ) : activityItems.map(item => (
-              <Card key={item.id} className={item.link ? 'cursor-pointer hover:shadow-sm' : ''} onClick={() => item.link && navigate(item.link)}>
+              <Card key={item.id} className={item.link ? 'cursor-pointer hover:shadow-xs' : ''} onClick={() => item.link && navigate(item.link)}>
                 <CardContent className="p-3 flex items-start gap-3">
                   <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${item.type === 'message' ? 'bg-blue-500' : 'bg-primary'}`} />
                   <div className="flex-1 min-w-0">

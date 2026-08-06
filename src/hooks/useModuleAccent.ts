@@ -3,7 +3,7 @@
  * Returns the bare token (e.g. 'mod-clinical'); consumers wrap with hsl(var(--…)).
  * Subtle by design: only used by Layout (2px top strip) and Sidebar section labels.
  */
-import { useLocation } from 'react-router-dom';
+import { useLocation } from '@/lib/router-compat';
 import { useMemo } from 'react';
 
 export type ModuleKey =

@@ -13,7 +13,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Bell, FilePlus, RefreshCw, MessageSquare, AtSign, Receipt, AlertCircle, CheckCircle, Package } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { toast } from 'sonner';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router-compat';
 import { RelationalChip } from '@/components/RelationalChip';
 import type { EntityType } from '@/hooks/useRelationalNav';
 

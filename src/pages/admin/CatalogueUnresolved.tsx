@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Loader2, AlertTriangle, ExternalLink, RefreshCw, Download, Wrench } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { Link } from 'react-router-dom';
+import { Link } from '@/lib/router-compat';
 import CatalogueEditSheet from '@/components/catalogue/CatalogueEditSheet';
 import type { CatalogKind } from '@/lib/catalog-xlsx';
 

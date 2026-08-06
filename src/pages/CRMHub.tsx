@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { EXCLUDE_ESTIMATES } from '@/lib/invoice-scope';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { formatDate } from '@/lib/utils';
@@ -528,7 +528,7 @@ export default function CRMHub() {
                           </div>
                         )}
                         {linkedProjects.length === 0 ? <p className="text-sm text-muted-foreground">No linked projects</p> : linkedProjects.map((p: any) => (
-                          <Card key={p.id} className="cursor-pointer hover:shadow-sm" onClick={() => navigate(`/patient/${p.id}`)}>
+                          <Card key={p.id} className="cursor-pointer hover:shadow-xs" onClick={() => navigate(`/patient/${p.id}`)}>
                             <CardContent className="p-3 flex items-center justify-between gap-3">
                               <EntityAvatar patientId={p.id} name={p.patient_name} size={36} />
                               <div className="flex-1 min-w-0">
@@ -543,7 +543,7 @@ export default function CRMHub() {
 
                       <TabsContent value="billing" className="mt-0 space-y-2">
                         {linkedInvoices.length === 0 ? <p className="text-sm text-muted-foreground">No invoices</p> : linkedInvoices.map((i: any) => (
-                          <Card key={i.id} className="cursor-pointer hover:shadow-sm" onClick={() => navigate(`/billing/${i.id}`)}>
+                          <Card key={i.id} className="cursor-pointer hover:shadow-xs" onClick={() => navigate(`/billing/${i.id}`)}>
                             <CardContent className="p-3 flex items-center justify-between">
                               <div>
                                 <p className="text-xs font-medium">{i.patient_name} {i.invoice_number && <span className="font-mono text-muted-foreground">#{i.invoice_number}</span>}</p>

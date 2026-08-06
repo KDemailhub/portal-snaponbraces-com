@@ -4,7 +4,7 @@
  * /inbox tabbed shell without duplicating logic.
  */
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router-compat';
 import { AlertTriangle, Clock, Inbox as InboxIcon, Bot, Receipt, CheckCircle2, Smile, Filter, CalendarClock, CalendarPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -116,7 +116,7 @@ export default function NextActionsView() {
             return (
               <Card
                 key={`${item.source}-${item.ref_id}`}
-                className={`border-l-4 ${SEVERITY_TINT[item.severity] ?? DEFAULT_SEVERITY} hover:shadow-sm transition cursor-pointer`}
+                className={`border-l-4 ${SEVERITY_TINT[item.severity] ?? DEFAULT_SEVERITY} hover:shadow-xs transition cursor-pointer`}
                 onClick={() => navigate(item.link)}
                 role="button"
                 tabIndex={0}

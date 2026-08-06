@@ -63,7 +63,7 @@ export default function PageDropZone({ onFilesDropped, disabled }: Props) {
   if (!active) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] pointer-events-none flex items-center justify-center bg-background/80 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[100] pointer-events-none flex items-center justify-center bg-background/80 backdrop-blur-xs">
       <div className="border-4 border-dashed border-primary rounded-2xl p-12 bg-card shadow-2xl flex flex-col items-center gap-3">
         <Upload className="h-12 w-12 text-primary animate-bounce" />
         <p className="text-xl font-semibold">Drop files anywhere to attach</p>

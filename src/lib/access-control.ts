@@ -25,7 +25,7 @@ export function checkAccess(patient: {
   company_name?: string | null;
   primary_user_id?: string | null;
   secondary_user_id?: string | null;
-  user_id?: string;
+  user_id?: string | null;
 }, assignments: UserAssignment[], currentUserId?: string): boolean {
   if (currentUserId && patient.user_id === currentUserId) return true;
   if (currentUserId && (patient.primary_user_id === currentUserId || patient.secondary_user_id === currentUserId)) return true;

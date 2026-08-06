@@ -11,7 +11,7 @@
  */
 import { useEffect, useState } from 'react';
 import { EXCLUDE_ESTIMATES } from '@/lib/invoice-scope';
-import { Link } from 'react-router-dom';
+import { Link } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
 import { usePermissions } from '@/hooks/usePermissions';
 import { Card } from '@/components/ui/card';

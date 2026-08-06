@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation } from '@/lib/router-compat';
 import { useQuery } from '@tanstack/react-query';
 import { LogOut, User, Search, MoreHorizontal, HelpCircle } from 'lucide-react';
 
@@ -102,7 +102,7 @@ export default function Header({ title, children, leftActions }: HeaderProps) {
 
   return (
     <header
-      className="border-b border-border/50 bg-card/95 backdrop-blur-md shadow-sm sticky top-0 z-30 transition-[height] duration-200"
+      className="border-b border-border/50 bg-card/95 backdrop-blur-md shadow-xs sticky top-0 z-30 transition-[height] duration-200"
       style={{ height: 'var(--header-h, 56px)' }}
     >
       <div

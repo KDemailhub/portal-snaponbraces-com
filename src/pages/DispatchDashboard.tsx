@@ -2,7 +2,7 @@
  * DispatchDashboard — thin alias around <ShipmentsPanel/> so /dispatch keeps working.
  * Canonical surface is /production?tab=shipments.
  */
-import { Navigate } from 'react-router-dom';
+import { Navigate } from '@/lib/router-compat';
 import RoleDashboardOverview from '@/components/dashboard/RoleDashboardOverview';
 import ShipmentsPanel from '@/components/production/ShipmentsPanel';
 

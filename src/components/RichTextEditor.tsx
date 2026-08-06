@@ -44,7 +44,7 @@ export default function RichTextEditor({ value, onChange, placeholder, minHeight
     editorProps: {
       attributes: {
         class: cn(
-          'prose prose-sm max-w-none focus:outline-none px-3 py-2',
+          'prose prose-sm max-w-none focus:outline-hidden px-3 py-2',
           '[&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5',
           '[&_a]:text-primary [&_a]:underline',
         ),

@@ -1,7 +1,7 @@
 import BackButton from '@/components/BackButton';
 import { useEffect, useState } from 'react';
 import { formatDate } from '@/lib/utils';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router-compat';
 import { useAuth } from '@/hooks/useAuth';
 import { useImpersonation } from '@/hooks/useImpersonation';
 import { supabase } from '@/integrations/supabase/client';
@@ -186,7 +186,7 @@ export default function TeamManagement() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b border-border/50 bg-card shadow-sm sticky top-0 z-10">
+      <header className="border-b border-border/50 bg-card shadow-xs sticky top-0 z-10">
         <div className="container mx-auto flex items-center justify-between h-14 px-4">
           <div className="flex items-center gap-3">
             <BackButton fallback="/" />

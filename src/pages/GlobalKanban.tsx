@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { formatDate } from '@/lib/utils';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router-compat';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useRole } from '@/hooks/useRole';
@@ -473,7 +473,7 @@ export default function GlobalKanban() {
                               <Draggable key={a.id} draggableId={a.id} index={index} isDragDisabled={!isAdmin}>
                                 {(provided, snapshot) => (
                                   <Card ref={provided.innerRef} {...provided.draggableProps} {...provided.dragHandleProps}
-                                    className={`shadow-sm hover:shadow-md transition-shadow cursor-pointer ${snapshot.isDragging ? 'ring-2 ring-primary' : ''}`}
+                                    className={`shadow-xs hover:shadow-md transition-shadow cursor-pointer ${snapshot.isDragging ? 'ring-2 ring-primary' : ''}`}
                                     onClick={() => navigate(`/patient/${a.patient_id}?tab=aligners`)}>
                                     <CardContent className="p-3 space-y-2">
                                       <div className="flex items-center justify-between gap-1">
@@ -540,7 +540,7 @@ export default function GlobalKanban() {
                                 <Draggable key={plan.id} draggableId={plan.id} index={index} isDragDisabled={!isAdmin}>
                                 {(provided, snapshot) => (
                                   <Card ref={provided.innerRef} {...provided.draggableProps} {...provided.dragHandleProps}
-                                    className={`shadow-sm hover:shadow-md transition-shadow cursor-pointer ${snapshot.isDragging ? 'ring-2 ring-primary' : ''}`}
+                                    className={`shadow-xs hover:shadow-md transition-shadow cursor-pointer ${snapshot.isDragging ? 'ring-2 ring-primary' : ''}`}
                                     onClick={() => navigate(`/plan/${plan.id}`)}>
                                     <CardContent className="p-3 space-y-2">
                                       <div className="flex items-center justify-between gap-1">

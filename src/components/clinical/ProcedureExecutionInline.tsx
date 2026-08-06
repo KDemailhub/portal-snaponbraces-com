@@ -15,7 +15,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { canForwardToInvoicing } from '@/lib/billing-permissions';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from '@/lib/router-compat';
 import EditHistoryPopover from '../EditHistoryPopover';
 import RelationalChip from '@/components/RelationalChip';
 import { sendNotification } from '@/lib/notifications';

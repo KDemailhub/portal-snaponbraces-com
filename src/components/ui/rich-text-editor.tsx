@@ -41,7 +41,7 @@ export function RichTextEditor({ value, onChange, className, readOnly = false }:
     onUpdate: ({ editor }) => onChange(sanitizeHtml(editor.getHTML())),
     editorProps: {
       attributes: {
-        class: 'prose prose-sm sm:prose-base max-w-none focus:outline-none px-4 py-3 min-h-[300px]',
+        class: 'prose prose-sm sm:prose-base max-w-none focus:outline-hidden px-4 py-3 min-h-[300px]',
       },
     },
   });

@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo } from 'react';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from '@/lib/router-compat';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { sendNotification } from '@/lib/notifications';
 import { useModuleAccess } from '@/hooks/useModuleAccess';
