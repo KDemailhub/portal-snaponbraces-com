@@ -405,6 +405,93 @@ export default function AttachToDialog({ open, onOpenChange, captures: capturesP
         return;
       }
 
+      if (dest.kind === 'clinical_note') {
+        const text = aggregateText();
+        const attList = aggregateAttachments();
+        const { data: note, error } = await supabase
+          .from('clinical_notes')
+          .insert({
+            patient_id: dest.patient_id,
+            provider_id: user.id,
+            note_type: 'quick_capture',
+            objective: text || 'Quick capture attached',
+          } as never)
+          .select('id').single();
+        if (error) throw error;
+        // Media travels with the note so images stay viewable on the patient.
+        if (attList.length) {
+          const { error: aErr } = await supabase.from('assets').insert(attList.map((a) => ({
+            case_id: dest.patient_id,
+            file_url: a.url,
+            file_type: a.type,
+            file_size: a.size,
+            original_name: a.name,
+            category: a.type.startsWith('image/') ? 'Image' : 'Document',
+            tags: ['quick-capture', 'clinical-note'],
+          })));
+          if (aErr) throw aErr;
+        }
+        await flipToAttached({ type: 'clinical_note', id: (note as { id: string }).id, label: dest.patient_name });
+        toast.success(`Clinical note created for ${dest.patient_name}`);
+        onAttached(); onOpenChange(false);
+        navigate(`/patient/${dest.patient_id}?tab=clinical`);
+        return;
+      }
+
+      if (dest.kind === 'appointment') {
+        const text = aggregateText() || 'Quick capture attached';
+        const attList = aggregateAttachments();
+        const { data: appt } = await supabase.from('appointments').select('notes').eq('id', dest.appointment_id).maybeSingle();
+        const merged = [(appt?.notes as string | null) ?? '', `[Capture ${new Date().toLocaleString()}] ${text}`]
+          .filter(Boolean).join('\n');
+        const { error } = await supabase.from('appointments').update({ notes: merged } as never).eq('id', dest.appointment_id);
+        if (error) throw error;
+        if (attList.length) {
+          const { error: aErr } = await supabase.from('assets').insert(attList.map((a) => ({
+            case_id: dest.patient_id,
+            file_url: a.url,
+            file_type: a.type,
+            file_size: a.size,
+            original_name: a.name,
+            category: a.type.startsWith('image/') ? 'Image' : 'Document',
+            tags: ['quick-capture', 'visit'],
+          })));
+          if (aErr) throw aErr;
+        }
+        await flipToAttached({ type: 'appointment', id: dest.appointment_id, label: dest.appointment_label });
+        toast.success(`Attached to visit ${dest.appointment_label}`);
+        onAttached(); onOpenChange(false);
+        navigate(`/visit/${dest.appointment_id}`);
+        return;
+      }
+
+      if (dest.kind === 'production_job') {
+        const text = aggregateText() || 'Quick capture attached';
+        const attList = aggregateAttachments();
+        const { data: job } = await supabase.from('production_jobs').select('notes').eq('id', dest.job_id).maybeSingle();
+        const merged = [(job?.notes as string | null) ?? '', `[Capture ${new Date().toLocaleString()}] ${text}`]
+          .filter(Boolean).join('\n');
+        const { error } = await supabase.from('production_jobs').update({ notes: merged } as never).eq('id', dest.job_id);
+        if (error) throw error;
+        if (attList.length) {
+          const { error: aErr } = await supabase.from('assets').insert(attList.map((a) => ({
+            case_id: dest.patient_id,
+            file_url: a.url,
+            file_type: a.type,
+            file_size: a.size,
+            original_name: a.name,
+            category: a.type.startsWith('image/') ? 'Image' : 'Document',
+            tags: ['quick-capture', 'production'],
+          })));
+          if (aErr) throw aErr;
+        }
+        await flipToAttached({ type: 'production_job', id: dest.job_id, label: dest.job_label });
+        toast.success(`Attached to job ${dest.job_label}`);
+        onAttached(); onOpenChange(false);
+        navigate(`/production/job/${dest.job_id}`);
+        return;
+      }
+
       if (dest.kind === 'invoice') {
         // Append attachments JSON onto the invoice's items array (last item) — non-destructive merge into a parallel attachments column via items
         const attList = aggregateAttachments();
