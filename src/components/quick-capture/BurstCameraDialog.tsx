@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Camera, RefreshCw, Trash2, X, Check, Loader2 } from 'lucide-react';
+import { Camera, RefreshCw, Trash2, X, Check, Loader2, Zap, ZapOff } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface Shot {
@@ -27,6 +27,8 @@ export default function BurstCameraDialog({ open, onOpenChange, onDone }: BurstC
   const [facing, setFacing] = useState<'environment' | 'user'>('environment');
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [torchSupported, setTorchSupported] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
 
   const stop = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -48,6 +50,11 @@ export default function BurstCameraDialog({ open, onOpenChange, onDone }: BurstC
         videoRef.current.srcObject = stream;
         await videoRef.current.play().catch(() => undefined);
       }
+      // Torch (flash) is only exposed on rear cameras of some Android devices.
+      const track = stream.getVideoTracks()[0];
+      const caps = (track?.getCapabilities?.() ?? {}) as MediaTrackCapabilities & { torch?: boolean };
+      setTorchSupported(!!caps.torch);
+      setTorchOn(false);
     } catch (e: any) {
       setError(
         e?.name === 'NotAllowedError'
@@ -64,6 +71,8 @@ export default function BurstCameraDialog({ open, onOpenChange, onDone }: BurstC
       stop();
       setShots((prev) => { prev.forEach((s) => URL.revokeObjectURL(s.url)); return []; });
       setError(null);
+      setTorchOn(false);
+      setTorchSupported(false);
       return;
     }
     void start(facing);
@@ -75,6 +84,19 @@ export default function BurstCameraDialog({ open, onOpenChange, onDone }: BurstC
     const next = facing === 'environment' ? 'user' : 'environment';
     setFacing(next);
     await start(next);
+  };
+
+  const toggleTorch = async () => {
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (!track) return;
+    const next = !torchOn;
+    try {
+      await track.applyConstraints({ advanced: [{ torch: next } as any] });
+      setTorchOn(next);
+    } catch {
+      setTorchSupported(false);
+      toast.info('This device/browser does not allow the flash to be controlled from the browser.');
+    }
   };
 
   const shoot = useCallback(async () => {
@@ -129,6 +151,18 @@ export default function BurstCameraDialog({ open, onOpenChange, onDone }: BurstC
             </div>
           )}
           <div className="absolute top-2 right-2 flex gap-2">
+            {torchSupported && (
+              <Button
+                type="button"
+                size="icon"
+                variant={torchOn ? 'default' : 'secondary'}
+                className="h-9 w-9 rounded-full"
+                onClick={(e) => { e.preventDefault(); e.stopPropagation(); void toggleTorch(); }}
+                aria-label={torchOn ? 'Turn flash off' : 'Turn flash on'}
+              >
+                {torchOn ? <Zap className="h-4 w-4" /> : <ZapOff className="h-4 w-4" />}
+              </Button>
+            )}
             <Button type="button" size="icon" variant="secondary" className="h-9 w-9 rounded-full" onClick={flip} aria-label="Switch camera">
               <RefreshCw className="h-4 w-4" />
             </Button>
@@ -169,7 +203,10 @@ export default function BurstCameraDialog({ open, onOpenChange, onDone }: BurstC
         )}
 
         <div className="flex items-center justify-between gap-2 p-3">
-          <p className="text-[11px] text-muted-foreground">Keep shooting — the camera stays open.</p>
+          <p className="text-[11px] text-muted-foreground">
+            Keep shooting — the camera stays open.
+            {!torchSupported && ' Flash isn’t available on this device’s browser camera.'}
+          </p>
           <Button type="button" size="sm" onClick={finish} disabled={!shots.length}>
             <Check className="h-4 w-4 mr-1" /> Add {shots.length || ''} photo{shots.length === 1 ? '' : 's'}
           </Button>
