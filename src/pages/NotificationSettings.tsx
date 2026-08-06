@@ -86,6 +86,19 @@ const EVENT_TYPES = [
   { value: 'vendor_order.cancelled', label: 'Vendor Order Cancelled' },
 ];
 
+// Estimate lifecycle (billing share links) — editable here so wording/routing
+// for client-facing estimate outcomes is manageable without code changes.
+EVENT_TYPES.push(
+  { value: 'estimate.created', label: 'Estimate Created' },
+  { value: 'estimate.sent', label: 'Estimate Shared with Client' },
+  { value: 'estimate.approved', label: 'Estimate Approved by Client' },
+  { value: 'estimate.rejected', label: 'Estimate Declined by Client' },
+  { value: 'mention', label: 'Mentioned in a Comment' },
+);
+
+/** `recipient_roles` is jsonb — tolerate legacy rows that stored `{}` or null. */
+const asRoles = (value: unknown): string[] => (Array.isArray(value) ? (value as string[]) : []);
+
 const PLACEHOLDER_MAP: Record<string, string[]> = {
   new_case: ['patient_name', 'request_type', 'user_name', 'clinic_name', 'doctor_name', 'lab_name'],
   case_accepted: ['patient_name', 'case_status', 'user_name', 'clinic_name'],
