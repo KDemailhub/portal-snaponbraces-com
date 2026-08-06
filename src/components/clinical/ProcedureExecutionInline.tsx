@@ -37,11 +37,11 @@ interface ProcedureRecord {
   completed_by: string | null;
   completed_at: string | null;
   notes: string | null;
-  created_at: string;
+  created_at: string | null;
   invoice_id: string | null;
   preset_id: string | null;
   provider_name?: string;
-  plan_name?: string;
+  plan_name?: string | null;
 }
 
 interface ProcedureExecutionInlineProps {
@@ -283,14 +283,14 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
     loadProcedures();
   };
 
-  const statusIcon = (s: string) => {
+  const statusIcon = (s: string | null) => {
     if (s === 'completed') return <CheckCircle className="w-3 h-3 text-green-600" />;
     if (s === 'in_progress') return <Play className="w-3 h-3 text-yellow-600" />;
     return <Clock className="w-3 h-3 text-muted-foreground" />;
   };
 
-  const statusColor = (s: string) => s === 'completed' ? 'bg-green-500/10 text-green-700' : s === 'in_progress' ? 'bg-yellow-500/10 text-yellow-700' : 'bg-muted text-muted-foreground';
-  const billingColor = (s: string) => s === 'billed' ? 'bg-green-500/10 text-green-700' : s === 'unbilled' ? 'bg-orange-500/10 text-orange-700' : 'bg-muted text-muted-foreground';
+  const statusColor = (s: string | null) => s === 'completed' ? 'bg-green-500/10 text-green-700' : s === 'in_progress' ? 'bg-yellow-500/10 text-yellow-700' : 'bg-muted text-muted-foreground';
+  const billingColor = (s: string | null) => s === 'billed' ? 'bg-green-500/10 text-green-700' : s === 'unbilled' ? 'bg-orange-500/10 text-orange-700' : 'bg-muted text-muted-foreground';
 
   const unbilledProcedures = procedures.filter(p => p.status === 'completed' && p.billing_status === 'unbilled');
   const unbilledTotal = unbilledProcedures.reduce((s, p) => s + (p.fee || 0), 0);
@@ -484,9 +484,9 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
                       <span className="text-xs font-medium text-foreground bg-background px-1.5 py-0.5 rounded border">${(proc.fee || 0).toLocaleString()}</span>
                     </div>
 
-                    {proc.tooth_numbers?.length > 0 && (
+                    {(proc.tooth_numbers?.length ?? 0) > 0 && (
                       <div className="flex gap-1 flex-wrap">
-                        {proc.tooth_numbers.map(t => <Badge key={t} variant="secondary" className="text-[9px]">🦷 {t}</Badge>)}
+                        {proc.tooth_numbers?.map(t => <Badge key={t} variant="secondary" className="text-[9px]">🦷 {t}</Badge>)}
                       </div>
                     )}
 

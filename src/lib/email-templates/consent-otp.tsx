@@ -11,7 +11,7 @@ interface ConsentOtpProps { code?: string; signerName?: string }
 const ConsentOtpEmail = ({ code, signerName }: ConsentOtpProps) => (
   <Html lang="en" dir="ltr">
     <Head />
-    <Preview>Your consent verification code is {code}</Preview>
+    <Preview>Your consent verification code is {code ?? ''}</Preview>
     <Body style={main}>
       <Container style={container}>
         <Heading style={h1}>Verification code</Heading>

@@ -109,7 +109,6 @@ export async function handleSignupRequestDecide(data: SignupRequestDecideInput, 
     user_id: newUserId,
     email: reqRow.email,
     display_name: reqRow.full_name,
-    phone: `${reqRow.phone_country_code} ${reqRow.phone_number}`,
   }, { onConflict: 'user_id' });
 
   await admin.from('user_roles').upsert({

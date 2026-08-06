@@ -43,7 +43,7 @@ export async function handleBookingLinkResolve(body: z.infer<typeof BodySchema>)
 
   const { data: provider } = await admin
     .from('profiles')
-    .select('user_id, full_name, email')
+    .select('user_id, display_name, email')
     .eq('user_id', link.provider_user_id)
     .maybeSingle();
 
@@ -167,7 +167,7 @@ export async function handleBookingLinkResolve(body: z.infer<typeof BodySchema>)
 
   return {
     valid: true,
-    provider: { id: link.provider_user_id, name: provider?.full_name || 'Provider' },
+    provider: { id: link.provider_user_id, name: provider?.display_name || 'Provider' },
     scope: link.scope,
     patient_id: link.patient_id,
     purpose: link.purpose,

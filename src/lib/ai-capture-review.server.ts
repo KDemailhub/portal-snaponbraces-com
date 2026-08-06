@@ -2,6 +2,8 @@ import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { recordUsage, pickModel } from '@/lib/ai-gateway.server';
 import { preCheckCapOrThrow } from '@/lib/ai-gateway.server';
 
+export type JsonValue = string | number | boolean | null | JsonValue[] | { [k: string]: JsonValue };
+
 export function validateAiCaptureReview(data: unknown): { capture_id: string } {
   const d = data as { capture_id?: string } | null;
   if (!d?.capture_id) throw new Error('capture_id required');
@@ -108,7 +110,7 @@ const TOOL = {
 
 const MODEL = pickModel('chat');
 
-async function callLovable(messages: unknown[], userId: string): Promise<Record<string, unknown>> {
+async function callLovable(messages: unknown[], userId: string): Promise<JsonValue> {
   const LOVABLE_API_KEY = process.env['LOVABLE_API_KEY'];
   if (!LOVABLE_API_KEY) throw new Error('LOVABLE_API_KEY not configured');
   const res = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
@@ -132,13 +134,16 @@ async function callLovable(messages: unknown[], userId: string): Promise<Record<
   const tc = data.choices?.[0]?.message?.tool_calls?.[0];
   if (!tc?.function?.arguments) throw new Error('No structured output');
   try {
-    return JSON.parse(tc.function.arguments);
+    return JSON.parse(tc.function.arguments) as unknown as JsonValue;
   } catch {
     throw new Error('Bad JSON from model');
   }
 }
 
-export async function handleAiCaptureReview(data: { capture_id: string }, userId: string) {
+export async function handleAiCaptureReview(
+  data: { capture_id: string },
+  userId: string,
+): Promise<{ capture_id: string; proposal: JsonValue }> {
   await preCheckCapOrThrow(supabaseAdmin, userId);
 
   const { data: cap, error: capErr } = await supabaseAdmin
@@ -153,10 +158,17 @@ export async function handleAiCaptureReview(data: { capture_id: string }, userId
   if (cap.suggested_patient_id) {
     const { data: p } = await supabaseAdmin
       .from('patients')
-      .select('age, sex, chief_complaint')
+      .select('patient_age, patient_sex')
       .eq('id', cap.suggested_patient_id)
       .maybeSingle();
-    patientCtx = p ?? null;
+    const { data: dh } = await supabaseAdmin
+      .from('dental_history')
+      .select('chief_complaint')
+      .eq('patient_id', cap.suggested_patient_id)
+      .maybeSingle();
+    patientCtx = p
+      ? { age: p.patient_age ?? undefined, sex: p.patient_sex ?? undefined, chief_complaint: dh?.chief_complaint ?? undefined }
+      : null;
   }
 
   const teethList = Array.isArray(cap.teeth)

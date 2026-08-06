@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo } from 'react';
 import { EXCLUDE_ESTIMATES } from '@/lib/invoice-scope';
 import { useNavigate } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
+import { manageUser } from '@/lib/manage-user.functions';
+import { seedDemoUsers } from '@/lib/seed-demo-users.functions';
 import { useAuth } from '@/hooks/useAuth';
 import { formatDate } from '@/lib/utils';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -272,9 +274,7 @@ export default function CRMHub() {
     if (!deleteTarget) return;
     if (deleteTarget.kind === 'user') {
       try {
-        await supabase.functions.invoke('create-user', {
-          body: { action: 'delete', userId: deleteTarget.id },
-        });
+        await manageUser({ data: { action: 'delete_user', user_id: deleteTarget.id } });
         toast.success('User deleted');
       } catch {
         toast.error('Failed to delete user');
@@ -336,8 +336,7 @@ export default function CRMHub() {
               )}
               <Button size="sm" variant="outline" onClick={async () => {
                 try {
-                  const { data, error } = await supabase.functions.invoke('seed-demo-users');
-                  if (error) throw error;
+                  const data = await seedDemoUsers();
                   const created = (data?.results ?? []).filter((r: { status: string }) => r.status !== 'error').length;
                   toast.success(`Demo users ready (${created}/9)`, {
                     description: `Password for all: ${data?.password ?? 'Demo@2024!'} · emails: *.demo@kdx.test`,

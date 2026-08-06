@@ -66,7 +66,7 @@ export async function handleBookingRequestSubmit(
         .from('booking_requests')
         .select('id, status')
         .eq('link_id', link.id)
-        .eq('requester_phone', requester_phone)
+        .eq('requester_phone', requester_phone ?? '')
         .eq('requested_start', requested_start)
         .maybeSingle();
       return { id: existing?.id, status: existing?.status, deduped: true };

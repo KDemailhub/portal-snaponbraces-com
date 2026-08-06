@@ -5,6 +5,7 @@ import { useNavigate } from '@/lib/router-compat';
 import { useAuth } from '@/hooks/useAuth';
 import { useImpersonation } from '@/hooks/useImpersonation';
 import { supabase } from '@/integrations/supabase/client';
+import { manageUser } from '@/lib/manage-user.functions';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -129,10 +130,13 @@ export default function TeamManagement() {
   };
 
   const callManageUser = async (payload: Record<string, unknown>) => {
-    const { data, error } = await supabase.functions.invoke('manage-user', { body: payload });
-    if (error) { toast.error(error.message || 'Operation failed'); return false; }
-    if (data?.error) { toast.error(data.error); return false; }
-    return true;
+    try {
+      await manageUser({ data: payload as never });
+      return true;
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Operation failed');
+      return false;
+    }
   };
 
   const openEditDialog = (member: TeamMember) => {

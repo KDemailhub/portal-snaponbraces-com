@@ -3,6 +3,7 @@
  * Ported from supabase/functions/estimate-decide/index.ts.
  */
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
+import type { Json } from '@/integrations/supabase/types';
 
 export interface EstimateDecideInput {
   token: string;
@@ -234,8 +235,8 @@ async function emit(admin: typeof supabaseAdmin, eventType: string, aggregateId:
       _event_type: eventType,
       _aggregate_type: aggregateType,
       _aggregate_id: aggregateId,
-      _patient_id: patientId ?? null,
-      _payload: payload,
+      _patient_id: patientId ?? undefined,
+      _payload: payload as unknown as Json,
     });
   } catch (e) { console.warn('[estimate-decide.emit]', eventType, e); }
 }
