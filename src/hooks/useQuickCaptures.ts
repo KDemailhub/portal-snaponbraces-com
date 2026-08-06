@@ -193,6 +193,31 @@ export function useQuickCaptures(opts: UseQuickCapturesOpts = {}) {
 
 /** Lightweight count hook for sidebar badge — own pending only. */
 export function usePendingCaptureCount() {
+  return useCaptureStatusCount('pending');
+}
+
+/** Count of the current user's captures in one status (drives inbox tab badges). */
+export function useCaptureStatusCount(status: 'pending' | 'attached' | 'archived') {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ['quick_captures_count', status, user?.id],
+    enabled: !!user,
+    staleTime: 30_000,
+    queryFn: async () => {
+      if (!user) return 0;
+      const { count, error } = await supabase
+        .from('quick_captures')
+        .select('id', { count: 'exact', head: true })
+        .eq('is_deleted', false)
+        .eq('status', status)
+        .eq('user_id', user.id);
+      if (error) throw error;
+      return count ?? 0;
+    },
+  });
+}
+
+function LEGACY_usePendingCaptureCount() {
   const { user } = useAuth();
   return useQuery({
     queryKey: ['quick_captures_count', user?.id],
