@@ -69,6 +69,7 @@ export default function Inbox() {
   const [labelFilter, setLabelFilter] = useState('');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  const [unlinkedOnly, setUnlinkedOnly] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [attachOpen, setAttachOpen] = useState(false);
   const [attachTargets, setAttachTargets] = useState<QuickCapture[]>([]);
@@ -87,6 +88,7 @@ export default function Inbox() {
     const from = dateFrom ? new Date(`${dateFrom}T00:00:00`) : null;
     const to = dateTo ? new Date(`${dateTo}T23:59:59`) : null;
     return captures.filter((c) => {
+      if (unlinkedOnly && (c.suggested_patient_id || c.attached_to)) return false;
       if (from || to) {
         const when = new Date(c.captured_at ?? c.created_at);
         if (from && when < from) return false;
@@ -103,7 +105,7 @@ export default function Inbox() {
       ].join(' ').toLowerCase();
       return haystack.includes(q);
     });
-  }, [captures, labelFilter, dateFrom, dateTo]);
+  }, [captures, labelFilter, dateFrom, dateTo, unlinkedOnly]);
 
   const groups = useMemo(() => {
     const map = new Map<string, { key: string; name: string; createdAt: string; rows: typeof filtered }>();
@@ -240,8 +242,18 @@ export default function Inbox() {
               </div>
               <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="h-8 text-xs w-[130px]" aria-label="From date" />
               <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="h-8 text-xs w-[130px]" aria-label="To date" />
-              {(labelFilter || dateFrom || dateTo) && (
-                <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => { setLabelFilter(''); setDateFrom(''); setDateTo(''); }}>
+              <Button
+                size="sm"
+                variant={unlinkedOnly ? 'default' : 'outline'}
+                className="h-8 text-xs"
+                aria-pressed={unlinkedOnly}
+                onClick={() => setUnlinkedOnly((v) => !v)}
+                title="Show only captures not yet linked to a project"
+              >
+                Unlinked
+              </Button>
+              {(labelFilter || dateFrom || dateTo || unlinkedOnly) && (
+                <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => { setLabelFilter(''); setDateFrom(''); setDateTo(''); setUnlinkedOnly(false); }}>
                   Clear
                 </Button>
               )}

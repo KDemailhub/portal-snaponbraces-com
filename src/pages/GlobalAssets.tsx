@@ -28,6 +28,9 @@ import { useAssetPolicy } from '@/hooks/useAssetPolicy';
 import { resolveAssetAccess } from '@/lib/asset-access';
 import { resolveMediaUrl } from '@/lib/media-utils';
 import { Lock } from 'lucide-react';
+import { getAssetUrl } from '@/lib/asset-url';
+import { prefixDownloadName } from '@/lib/capture-naming';
+import JSZip from 'jszip';
 
 interface AssetRow {
   id: string;
@@ -103,6 +106,11 @@ export default function GlobalAssets() {
   const [bulkTagOpen, setBulkTagOpen] = useState(false);
   const [bulkTagInput, setBulkTagInput] = useState('');
   const [allTags, setAllTags] = useState<string[]>([]);
+  /** Bulk permission flip confirmation ('viewable' | 'downloadable'). */
+  const [bulkFlag, setBulkFlag] = useState<null | 'viewable' | 'downloadable'>(null);
+  const [bulkDownloadOpen, setBulkDownloadOpen] = useState(false);
+  const [downloadPrefix, setDownloadPrefix] = useState('');
+  const [downloading, setDownloading] = useState(false);
 
   const isDeletable = (id: string) => !id.startsWith('section-') && !id.startsWith('case-');
 
@@ -416,6 +424,64 @@ export default function GlobalAssets() {
     }
   };
 
+  /** Flip is_viewable / is_downloadable on every real asset in the current filter. */
+  const applyBulkFlag = async (flag: 'viewable' | 'downloadable') => {
+    const ids = filtered.filter(a => isDeletable(a.id)).map(a => a.id);
+    if (ids.length === 0) return;
+    const column = flag === 'viewable' ? 'is_viewable' : 'is_downloadable';
+    const { error } = await supabase.from('assets').update({ [column]: true }).in('id', ids);
+    if (error) { toast.error(error.message); return; }
+    setAssets(prev => prev.map(a => ids.includes(a.id) ? { ...a, [column]: true } : a));
+    toast.success(`Marked ${ids.length} file${ids.length === 1 ? '' : 's'} ${flag}`);
+  };
+
+  /** Rows eligible for bulk download: selection when present, else the filtered set. */
+  const downloadCandidates = useMemo(() => {
+    const base = selectedIds.size > 0
+      ? filtered.filter(a => selectedIds.has(a.id))
+      : filtered;
+    return base.filter(a => isDeletable(a.id));
+  }, [filtered, selectedIds]);
+
+  /** Zip the candidate files client-side, prefixing every entry's file name. */
+  const runBulkDownload = async () => {
+    setDownloading(true);
+    const taken = new Set<string>();
+    const zip = new JSZip();
+    let added = 0;
+    let skipped = 0;
+    try {
+      for (const a of downloadCandidates) {
+        const access = resolveAssetAccess({ uploaded_by: a.uploaded_by }, user?.id, policy, isAdmin);
+        if (!access.canDownload || a.is_downloadable === false) { skipped += 1; continue; }
+        try {
+          const url = await getAssetUrl(a.file_url);
+          if (!url) { skipped += 1; continue; }
+          const res = await fetch(url);
+          if (!res.ok) { skipped += 1; continue; }
+          const blob = await res.blob();
+          const name = prefixDownloadName(a.original_name || `${a.category}-${a.id}`, downloadPrefix, taken);
+          zip.file(name, blob);
+          added += 1;
+        } catch {
+          skipped += 1;
+        }
+      }
+      if (added === 0) { toast.error('Nothing could be downloaded'); return; }
+      const out = await zip.generateAsync({ type: 'blob' });
+      const href = URL.createObjectURL(out);
+      const link = document.createElement('a');
+      link.href = href;
+      link.download = `${(downloadPrefix || 'assets').replace(/[^a-zA-Z0-9-_]+/g, '-')}-${format(new Date(), 'yyyyMMdd-HHmm')}.zip`;
+      link.click();
+      URL.revokeObjectURL(href);
+      toast.success(`Downloaded ${added} file${added === 1 ? '' : 's'}${skipped ? ` · ${skipped} skipped` : ''}`);
+      setBulkDownloadOpen(false);
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   const sourceBadgeColor = (source: string) => {
     if (source === 'Plan') return 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400';
     if (source === 'Case Request') return 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400';
@@ -469,23 +535,27 @@ export default function GlobalAssets() {
                   </Button>
                 </>
               )}
-              <Button variant="outline" size="sm" className="text-xs h-8" onClick={async () => {
-                const ids = filtered.filter(a => isDeletable(a.id)).map(a => a.id);
-                if (ids.length === 0) return;
-                await supabase.from('assets').update({ is_viewable: true }).in('id', ids);
-                setAssets(prev => prev.map(a => ids.includes(a.id) ? { ...a, is_viewable: true } : a));
-                toast.success(`Updated ${ids.length} assets`);
-              }}>
-                <Eye className="w-3 h-3 mr-1" /> All Viewable
+              <Button
+                variant="outline" size="sm" className="text-xs h-8"
+                title="Permission switch — makes every file in the current filter viewable"
+                onClick={() => setBulkFlag('viewable')}
+              >
+                <Eye className="w-3 h-3 mr-1" /> Mark all viewable
               </Button>
-              <Button variant="outline" size="sm" className="text-xs h-8" onClick={async () => {
-                const ids = filtered.filter(a => isDeletable(a.id)).map(a => a.id);
-                if (ids.length === 0) return;
-                await supabase.from('assets').update({ is_downloadable: true }).in('id', ids);
-                setAssets(prev => prev.map(a => ids.includes(a.id) ? { ...a, is_downloadable: true } : a));
-                toast.success(`Updated ${ids.length} assets`);
-              }}>
-                <Download className="w-3 h-3 mr-1" /> All DL
+              <Button
+                variant="outline" size="sm" className="text-xs h-8"
+                title="Permission switch — makes every file in the current filter downloadable"
+                onClick={() => setBulkFlag('downloadable')}
+              >
+                <Eye className="w-3 h-3 mr-1" /> Mark all downloadable
+              </Button>
+              <Button
+                variant="secondary" size="sm" className="text-xs h-8"
+                onClick={() => { setDownloadPrefix(''); setBulkDownloadOpen(true); }}
+                disabled={downloadCandidates.length === 0}
+              >
+                <Download className="w-3 h-3 mr-1" />
+                Download {selectedIds.size > 0 ? `selected (${downloadCandidates.length})` : `all (${downloadCandidates.length})`}
               </Button>
             </div>
           )}
@@ -777,6 +847,56 @@ export default function GlobalAssets() {
               toast.success(`Tags added to ${toUpdate.length} assets`);
             }}>
               Add Tags
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Bulk permission switch confirmation */}
+      <AlertDialog open={!!bulkFlag} onOpenChange={(o) => !o && setBulkFlag(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Mark all {bulkFlag === 'downloadable' ? 'downloadable' : 'viewable'}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This is a permission switch, not a download. It will let anyone who can see this
+              project {bulkFlag === 'downloadable' ? 'download' : 'view'} the{' '}
+              {filtered.filter(a => isDeletable(a.id)).length} file(s) currently shown by your filters.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={async () => { const f = bulkFlag; setBulkFlag(null); if (f) await applyBulkFlag(f); }}>
+              Apply
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Bulk download with filename prefix */}
+      <AlertDialog open={bulkDownloadOpen} onOpenChange={(o) => !o && !downloading && setBulkDownloadOpen(false)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Download {downloadCandidates.length} file(s) as ZIP</AlertDialogTitle>
+            <AlertDialogDescription>
+              Optionally add a prefix — every file inside the ZIP is renamed to
+              "prefix_originalname". Files you are not allowed to download are skipped.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <Input
+            value={downloadPrefix}
+            onChange={(e) => setDownloadPrefix(e.target.value)}
+            placeholder="e.g. RheaNair-Pre"
+            className="mt-2"
+          />
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={downloading}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={downloading}
+              onClick={(e) => { e.preventDefault(); runBulkDownload(); }}
+            >
+              {downloading ? 'Preparing…' : 'Download ZIP'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

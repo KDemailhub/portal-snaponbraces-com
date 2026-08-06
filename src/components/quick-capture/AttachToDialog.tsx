@@ -30,6 +30,7 @@ import { logAction } from '@/lib/audit';
 import { toast } from 'sonner';
 import type { QuickCapture } from '@/hooks/useQuickCaptures';
 import { useNavigate } from 'react-router-dom';
+import { reprefixFileName } from '@/lib/capture-naming';
 
 /** Ad-hoc payload (e.g. teeth picked in ToothChartSelector outside the inbox). */
 export interface AdHocCapturePayload {
@@ -261,6 +262,27 @@ export default function AttachToDialog({ open, onOpenChange, captures: capturesP
   const aggregateText = () =>
     captures.map((c) => c.body_text).filter(Boolean).join('\n\n');
 
+  /**
+   * Re-prefix already-uploaded capture media with the real project name.
+   * Storage paths stay untouched (no re-upload) — only display names change,
+   * on both the capture attachment rows and the underlying asset rows.
+   */
+  const reprefixCaptureMedia = async (patientName: string) => {
+    const updates: { url: string; nextName: string }[] = [];
+    for (const c of captures) {
+      const series = (c.labels ?? []).find((l) => ['pre', 'post', 'mid', 'ortho', 'xray', 'scan'].includes(l)) ?? null;
+      for (const a of c.quick_capture_attachments ?? []) {
+        const nextName = reprefixFileName(a.file_name ?? 'capture', patientName, series);
+        if (nextName && nextName !== a.file_name) updates.push({ url: a.file_url, nextName });
+        await supabase.from('quick_capture_attachments').update({ file_name: nextName }).eq('id', a.id);
+      }
+    }
+    for (const u of updates) {
+      await supabase.from('assets').update({ original_name: u.nextName }).eq('file_url', u.url).is('case_id', null);
+    }
+    return updates;
+  };
+
   const performAttach = async (dest: Destination) => {
     if (!user) return;
     setBusy(true);
@@ -271,19 +293,23 @@ export default function AttachToDialog({ open, onOpenChange, captures: capturesP
           toast.error('Nothing to attach as an asset.');
           setBusy(false); return;
         }
-        const rows = allAtts.map((a) => ({
-          case_id: dest.patient_id,
-          file_url: a.file_url,
-          file_type: a.file_type ?? '',
-          file_size: a.file_size ?? null,
-          original_name: a.file_name ?? 'capture',
-          category: (a.file_type ?? '').startsWith('image/') ? 'Image' : 'Document',
-          tags: Array.from(new Set(['quick-capture', ...(a.capture.labels ?? [])])),
-        }));
+        const rows = allAtts.map((a) => {
+          const series = (a.capture.labels ?? []).find((l) => ['pre', 'post', 'mid', 'ortho', 'xray', 'scan'].includes(l)) ?? null;
+          return {
+            case_id: dest.patient_id,
+            file_url: a.file_url,
+            file_type: a.file_type ?? '',
+            file_size: a.file_size ?? null,
+            original_name: reprefixFileName(a.file_name ?? 'capture', dest.patient_name, series),
+            category: (a.file_type ?? '').startsWith('image/') ? 'Image' : 'Document',
+            tags: Array.from(new Set(['quick-capture', ...(a.capture.labels ?? [])])),
+          };
+        });
         if (rows.length) {
           const { error } = await supabase.from('assets').insert(rows);
           if (error) throw error;
         }
+        await reprefixCaptureMedia(dest.patient_name);
         await flipToAttached({ type: 'asset', id: dest.patient_id, label: dest.patient_name });
         toast.success(`Attached to ${dest.patient_name}`);
         onAttached(); onOpenChange(false);
@@ -425,12 +451,13 @@ export default function AttachToDialog({ open, onOpenChange, captures: capturesP
             file_url: a.url,
             file_type: a.type,
             file_size: a.size,
-            original_name: a.name,
+            original_name: reprefixFileName(a.name, dest.patient_name),
             category: a.type.startsWith('image/') ? 'Image' : 'Document',
             tags: ['quick-capture', 'clinical-note'],
           })));
           if (aErr) throw aErr;
         }
+        await reprefixCaptureMedia(dest.patient_name);
         await flipToAttached({ type: 'clinical_note', id: (note as { id: string }).id, label: dest.patient_name });
         toast.success(`Clinical note created for ${dest.patient_name}`);
         onAttached(); onOpenChange(false);

@@ -29,6 +29,7 @@ import { useQuickCaptures } from '@/hooks/useQuickCaptures';
 import ToothChartSelector, { ToothSelection, AttachTarget } from '@/components/ToothChartSelector';
 import AttachToDialog, { AdHocCapturePayload } from '@/components/quick-capture/AttachToDialog';
 import { uploadAsset, linkAssetTo } from '@/services/assets';
+import { buildCaptureFileName, renameFile, slugToken } from '@/lib/capture-naming';
 
 interface QuickCaptureSheetProps {
   open: boolean;
@@ -61,6 +62,9 @@ const INTENTS: { id: Intent; label: string; icon: typeof Stethoscope; labels: st
 
 interface PatientHit { id: string; patient_name: string; }
 
+/** Common photo series for dental capture batches; free text is also allowed. */
+const SERIES_PRESETS = ['pre', 'post', 'mid', 'ortho', 'xray', 'scan'];
+
 export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, mode = 'global', targetHint }: QuickCaptureSheetProps) {
   const isMobile = useIsMobile();
   const { user } = useAuth();
@@ -80,6 +84,10 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
   const [busy, setBusy] = useState(false);
   const [intent, setIntent] = useState<Intent | null>(null);
   const [adHocPayload, setAdHocPayload] = useState<AdHocCapturePayload | null>(null);
+  /** Naming prefix for saved files — patient name (registered or not). */
+  const [prefix, setPrefix] = useState('');
+  const [prefixTouched, setPrefixTouched] = useState(false);
+  const [series, setSeries] = useState('');
 
   const isSnap = mode === 'snap' || !!lockedPatient;
 
@@ -94,8 +102,10 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
     if (!open) {
       setEventName(''); setText(''); setTeeth([]); setShowTeeth(false); setFiles([]);
       setLabels([]); setLabelDraft(''); setPatientQuery('');
+      setPrefix(''); setPrefixTouched(false); setSeries('');
       setPatientHits([]); setPickedPatient(null); setCapturedAt('');
       setIntent(null);
+      setPrefix(''); setPrefixTouched(false); setSeries('');
       voice.stop();
       return;
     }
@@ -106,6 +116,12 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
     if (seed.length) setLabels((prev) => Array.from(new Set([...prev, ...seed])));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, lockedPatient?.id, mode, targetHint]);
+
+  // Auto-suggest the prefix from the selected patient until the user edits it.
+  useEffect(() => {
+    if (prefixTouched) return;
+    if (pickedPatient) setPrefix(pickedPatient.patient_name);
+  }, [pickedPatient?.id, pickedPatient?.patient_name, prefixTouched]);
 
   const pickIntent = (i: Intent) => {
     setIntent(i);
@@ -166,10 +182,18 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
     setBusy(true);
     try {
       const finalEventName = eventName.trim() || `Capture · ${formatProjectDateTime(new Date())}`;
+      // Prefix + series ride along as labels so Inbox / Global Assets search finds them.
+      const prefixToken = slugToken(prefix);
+      const seriesToken = slugToken(series);
+      const finalLabels = Array.from(new Set([
+        ...labels,
+        ...(prefixToken ? [prefixToken] : []),
+        ...(seriesToken ? [seriesToken] : []),
+      ]));
       const created = await createCapture.mutateAsync({
         body_text: text.trim() || null,
         teeth: teeth as never,
-        labels,
+        labels: finalLabels,
         suggested_patient_id: pickedPatient?.id ?? null,
         captured_at: capturedAt || null,
         event_name: finalEventName,
@@ -178,19 +202,25 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
       // Upload attachments + insert metadata rows
       if (files.length > 0) {
         const rows: { capture_id: string; file_url: string; file_name: string; file_type: string; file_size: number }[] = [];
+        const batchDate = new Date();
+        let seq = 0;
         for (const pf of files) {
           try {
-            const up = await uploadAsset(pf.file, {
+            seq += 1;
+            const nextName = buildCaptureFileName(pf.file.name, {
+              prefix, series, index: seq, date: batchDate,
+            });
+            const up = await uploadAsset(renameFile(pf.file, nextName), {
               context: 'capture',
               caseId: pickedPatient?.id ?? null,
               folder: `capture/${pickedPatient?.id ?? user.id}/${created.id}`,
-              tags: labels,
+              tags: finalLabels,
             });
             await linkAssetTo(up.asset_id, 'capture', created.id);
             rows.push({
               capture_id: created.id,
               file_url: up.file_url,
-              file_name: up.name,
+              file_name: nextName || up.name,
               file_type: up.mime,
               file_size: up.size,
             });
@@ -323,13 +353,70 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
       {/* Files */}
       <div className="space-y-1.5">
         <span className="text-xs font-medium text-muted-foreground">Attachments {files.length > 0 && `(${files.length})`}</span>
-        <div>
+        <div className="flex flex-wrap gap-2">
+          <label className="inline-flex items-center gap-2 text-xs px-3 py-2 rounded-md border bg-primary/5 hover:bg-primary/10 cursor-pointer">
+            <Camera className="h-3.5 w-3.5" />
+            Shoot photo
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              multiple
+              className="hidden"
+              onChange={onFilePick}
+            />
+          </label>
           <label className="inline-flex items-center gap-2 text-xs px-3 py-2 rounded-md border bg-card hover:bg-muted cursor-pointer">
             <Upload className="h-3.5 w-3.5" />
-            Add files (image, audio, video, doc)
+            Add files
             <input type="file" multiple className="hidden" onChange={onFilePick} accept="image/*,audio/*,video/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt,.stl,.zip" />
           </label>
         </div>
+        <p className="text-[10px] text-muted-foreground">
+          Tap “Shoot photo” again after each shot — images stack up here before saving.
+        </p>
+
+        {/* Naming */}
+        <div className="rounded-md border bg-muted/20 p-2 space-y-2">
+          <div className="space-y-1">
+            <span className="text-[11px] font-medium text-muted-foreground">File prefix</span>
+            <Input
+              value={prefix}
+              onChange={(e) => { setPrefix(e.target.value); setPrefixTouched(true); }}
+              placeholder={pickedPatient ? pickedPatient.patient_name : 'Patient / case name (even if not registered yet)'}
+              className="h-8 text-xs"
+            />
+          </div>
+          <div className="space-y-1">
+            <span className="text-[11px] font-medium text-muted-foreground">Series</span>
+            <div className="flex flex-wrap gap-1.5">
+              {SERIES_PRESETS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setSeries((prev) => (prev === s ? '' : s))}
+                  className={`rounded-full border px-2 py-0.5 text-[10px] capitalize ${
+                    series === s ? 'bg-primary text-primary-foreground border-primary' : 'bg-card hover:bg-muted'
+                  }`}
+                >
+                  {s}
+                </button>
+              ))}
+              <Input
+                value={SERIES_PRESETS.includes(series) ? '' : series}
+                onChange={(e) => setSeries(e.target.value)}
+                placeholder="custom"
+                className="h-6 w-24 text-[10px]"
+              />
+            </div>
+          </div>
+          {(slugToken(prefix) || slugToken(series)) && files.length > 0 && (
+            <p className="text-[10px] text-muted-foreground break-all">
+              Saved as <b>{buildCaptureFileName(files[0].file.name, { prefix, series, index: 1 })}</b> …
+            </p>
+          )}
+        </div>
+
         {files.length > 0 && (
           <div className="grid grid-cols-3 gap-2">
             {files.map((pf, i) => (
