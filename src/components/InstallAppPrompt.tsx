@@ -11,10 +11,16 @@ interface BeforeInstallPromptEvent extends Event {
 const DISMISS_KEY = 'install-prompt-dismissed-at';
 const SNOOZE_MS = 1000 * 60 * 60 * 24 * 14; // 2 weeks
 
-/** Bottom banner offering home-screen installation (Android prompt / iOS instructions). */
+/**
+ * Bottom banner offering home-screen installation (Android prompt / iOS
+ * instructions). Dismissing the full card collapses it to a slim, always
+ * available "Install app" pill on phones so the option is never lost.
+ */
 export default function InstallAppPrompt() {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [show, setShow] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const [isPhone, setIsPhone] = useState(false);
 
   const isIOS = typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent);
 
@@ -26,9 +32,18 @@ export default function InstallAppPrompt() {
       (window.navigator as any).standalone === true;
     const dismissedAt = Number(localStorage.getItem(DISMISS_KEY) ?? 0);
     const snoozed = dismissedAt > 0 && Date.now() - dismissedAt < SNOOZE_MS;
-    if (inIframe || standalone || snoozed) return;
+    if (inIframe || standalone) return;
 
-    const isPhone = window.matchMedia('(max-width: 767px)').matches;
+    const phoneQuery = window.matchMedia('(max-width: 767px)');
+    setIsPhone(phoneQuery.matches);
+    const onPhoneChange = () => setIsPhone(phoneQuery.matches);
+    phoneQuery.addEventListener('change', onPhoneChange);
+
+    // Snoozed users keep the collapsed pill on phones instead of losing the option.
+    if (snoozed) {
+      setCollapsed(true);
+      if (phoneQuery.matches) setShow(true);
+    }
 
     const onPrompt = (e: Event) => {
       e.preventDefault();
@@ -38,11 +53,12 @@ export default function InstallAppPrompt() {
     window.addEventListener('beforeinstallprompt', onPrompt);
 
     // iOS never fires beforeinstallprompt — show the Share → Add to Home Screen hint.
-    if (isIOS && isPhone) setShow(true);
+    if (isIOS && phoneQuery.matches) setShow(true);
 
     const onInstalled = () => setShow(false);
     window.addEventListener('appinstalled', onInstalled);
     return () => {
+      phoneQuery.removeEventListener('change', onPhoneChange);
       window.removeEventListener('beforeinstallprompt', onPrompt);
       window.removeEventListener('appinstalled', onInstalled);
     };
@@ -50,7 +66,9 @@ export default function InstallAppPrompt() {
 
   const dismiss = () => {
     localStorage.setItem(DISMISS_KEY, String(Date.now()));
-    setShow(false);
+    // On phones keep a slim pill; on desktop hide entirely.
+    if (isPhone) setCollapsed(true);
+    else setShow(false);
   };
 
   const install = async () => {
@@ -62,6 +80,21 @@ export default function InstallAppPrompt() {
   };
 
   if (!show) return null;
+
+  if (collapsed) {
+    return (
+      <div className="fixed inset-x-0 bottom-0 z-[55] flex justify-center pb-safe pointer-events-none md:hidden">
+        <Button
+          size="sm"
+          variant="secondary"
+          className="pointer-events-auto mb-2 h-9 rounded-full border shadow-md text-xs gap-1.5"
+          onClick={() => (deferred ? void install() : setCollapsed(false))}
+        >
+          <Download className="h-3.5 w-3.5" /> Install app
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-x-2 bottom-2 z-[60] mx-auto max-w-md rounded-xl border bg-card p-3 shadow-lg pb-safe">

@@ -16,6 +16,7 @@ import SnaponLogo from '@/components/SnaponLogo';
 import BookingCalendarPanel from '@/components/booking/BookingCalendarPanel';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import WatermarkedImage, { primeBrandingCache } from '@/components/WatermarkedImage';
+import BurstCameraDialog from '@/components/quick-capture/BurstCameraDialog';
 
 interface AlignerStage {
   aligner_number: number;
@@ -97,8 +98,9 @@ export default function PatientPortalPublic() {
   const [pinSubmitting, setPinSubmitting] = useState(false);
   const [message, setMessage] = useState('');
   const [photoNote, setPhotoNote] = useState('');
-  const [photoFile, setPhotoFile] = useState<File | null>(null);
-  const [photoPreview, setPhotoPreview] = useState('');
+  const [photoFiles, setPhotoFiles] = useState<File[]>([]);
+  const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
+  const [burstOpen, setBurstOpen] = useState(false);
   const [apptDate, setApptDate] = useState('');
   const [apptNote, setApptNote] = useState('');
   const [apptSent, setApptSent] = useState(false);
@@ -145,11 +147,11 @@ export default function PatientPortalPublic() {
   };
 
   useEffect(() => {
-    if (!photoFile) { setPhotoPreview(''); return; }
-    const url = URL.createObjectURL(photoFile);
-    setPhotoPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [photoFile]);
+    if (!photoFiles.length) { setPhotoPreviews([]); return; }
+    const urls = photoFiles.map((f) => URL.createObjectURL(f));
+    setPhotoPreviews(urls);
+    return () => urls.forEach((u) => URL.revokeObjectURL(u));
+  }, [photoFiles]);
 
   useEffect(() => {
     if (!token) return;
@@ -234,16 +236,18 @@ export default function PatientPortalPublic() {
   };
 
   const uploadPhoto = async () => {
-    if (!token || !data || !photoFile) return;
+    if (!token || !data || !photoFiles.length) return;
     setSubmitting(true);
     try {
-      const ext = photoFile.name.split('.').pop() || 'jpg';
-      const path = `${data.patient.id}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
-      const { error: upErr } = await supabase.storage.from('patient-portal-photos').upload(path, photoFile, { contentType: photoFile.type, upsert: false });
-      if (upErr) throw upErr;
-      const { data: pub } = supabase.storage.from('patient-portal-photos').getPublicUrl(path);
-      await submitAction('progress_photo', { photo_url: pub.publicUrl, note: photoNote.trim(), original_name: photoFile.name });
-      setPhotoFile(null);
+      for (const file of photoFiles) {
+        const ext = file.name.split('.').pop() || 'jpg';
+        const path = `${data.patient.id}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
+        const { error: upErr } = await supabase.storage.from('patient-portal-photos').upload(path, file, { contentType: file.type, upsert: false });
+        if (upErr) throw upErr;
+        const { data: pub } = supabase.storage.from('patient-portal-photos').getPublicUrl(path);
+        await submitAction('progress_photo', { photo_url: pub.publicUrl, note: photoNote.trim(), original_name: file.name });
+      }
+      setPhotoFiles([]);
       setPhotoNote('');
       await reloadPortal();
     } catch (err: any) {
@@ -677,12 +681,65 @@ export default function PatientPortalPublic() {
         {showPhotos && (
         <Card className="p-5 space-y-3">
           <div className="flex items-center gap-2"><ImagePlus className="h-5 w-5 text-primary" /><h2 className="font-semibold">{t.photo}</h2></div>
-          {photoPreview && <img src={photoPreview} alt="Progress preview" className="h-36 w-full rounded-md object-cover border" />}
+          {photoPreviews.length > 0 && (
+            <div className="grid grid-cols-3 gap-2">
+              {photoPreviews.map((src, i) => (
+                <div key={src} className="relative">
+                  <img src={src} alt={`Progress preview ${i + 1}`} className="aspect-square w-full rounded-md object-cover border" />
+                  <button
+                    type="button"
+                    aria-label={`Remove photo ${i + 1}`}
+                    onClick={() => setPhotoFiles((prev) => prev.filter((_, idx) => idx !== i))}
+                    className="absolute -top-1 -right-1 rounded-full bg-destructive px-1.5 text-xs leading-5 text-destructive-foreground"
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <Button type="button" variant="secondary" size="sm" className="gap-1.5" onClick={() => setBurstOpen(true)}>
+              <Camera className="h-4 w-4" /> Burst camera
+            </Button>
+            <Button type="button" variant="outline" size="sm" className="gap-1.5" asChild>
+              <label>
+                <ImagePlus className="h-4 w-4" /> Add photos
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => {
+                    const picked = Array.from(e.target.files || []);
+                    if (picked.length) setPhotoFiles((prev) => [...prev, ...picked]);
+                    e.currentTarget.value = '';
+                  }}
+                />
+              </label>
+            </Button>
+          </div>
           <Label className="block">
-            <Input type="file" accept="image/*" capture="environment" onChange={(e) => setPhotoFile(e.target.files?.[0] || null)} className="text-sm" />
+            <Input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) setPhotoFiles((prev) => [...prev, f]);
+                e.currentTarget.value = '';
+              }}
+              className="text-sm"
+            />
+            <span className="mt-1 block text-[11px] text-muted-foreground">
+              Single shot with your phone camera, or use Burst camera above for several photos in a row.
+            </span>
           </Label>
           <Textarea placeholder={t.note} value={photoNote} onChange={e => setPhotoNote(e.target.value)} rows={2} />
-          <Button className="w-full gap-2" disabled={!photoFile || submitting} onClick={uploadPhoto}>{submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}{t.upload}</Button>
+          <Button className="w-full gap-2" disabled={!photoFiles.length || submitting} onClick={uploadPhoto}>
+            {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
+            {t.upload}{photoFiles.length > 1 ? ` (${photoFiles.length})` : ''}
+          </Button>
           {((data.aligner_photos?.length || 0) + (data.photos?.length || 0)) > 0 && (
             <div className="grid grid-cols-3 gap-2 pt-1">
               {(data.aligner_photos || []).slice(0, 6).map((p) => (
@@ -763,6 +820,12 @@ export default function PatientPortalPublic() {
             )}
           </SheetContent>
         </Sheet>
+
+        <BurstCameraDialog
+          open={burstOpen}
+          onOpenChange={setBurstOpen}
+          onDone={(files) => setPhotoFiles((prev) => [...prev, ...files])}
+        />
       </div>
     </main>
   );
