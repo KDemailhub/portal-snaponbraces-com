@@ -62,7 +62,11 @@ Deno.serve(async (req) => {
       }).eq('id', est.id);
       if (ue) return json({ error: 'update_failed', detail: ue.message }, 500);
 
-      await emit(admin, 'estimate.rejected', est.id, est.patient_id, { note: body.note ?? null });
+      await emit(admin, 'estimate.rejected', est.id, est.patient_id, {
+        note: body.note ?? null,
+        invoice_number: est.invoice_number ?? null,
+        patient_name: est.patient_name ?? null,
+      });
       return json({ ok: true, decision: 'rejected' });
     }
 
@@ -125,7 +129,12 @@ Deno.serve(async (req) => {
       client_details: appendInternalNote(est.client_details, body.note, 'approve'),
     }).eq('id', est.id);
 
-    await emit(admin, 'estimate.approved', est.id, est.patient_id, { invoice_id: pro.id });
+    await emit(admin, 'estimate.approved', est.id, est.patient_id, {
+      invoice_id: pro.id,
+      note: body.note ?? null,
+      invoice_number: est.invoice_number ?? null,
+      patient_name: est.patient_name ?? null,
+    });
     await emit(admin, 'invoice.created', pro.id, est.patient_id, { estimate_id: est.id, total: totals.grand_total, invoice_number: invoiceNumber });
 
     // Stock ledger: decrement any catalog variants linked to inventory items.

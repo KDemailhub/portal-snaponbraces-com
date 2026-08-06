@@ -398,6 +398,9 @@ function renderTitleBody(
   const p = (ev.payload || {}) as Record<string, unknown>;
   const link = ev.patient_id ? `/patient/${ev.patient_id}` : null;
   const billingLink = ev.aggregate_id ? `/billing/${ev.aggregate_id}` : "/billing";
+  // Estimates live on the billing routes; the aggregate is the estimate invoice row.
+  const estimateLink = ev.aggregate_id ? `/billing/estimate/${ev.aggregate_id}` : "/billing/estimates";
+  const clientNote = String(p.note || "").trim();
   const text = (value: unknown, fallback: string) => interpolate(String(value || fallback), p);
   switch (ev.event_type) {
     case "job.stage_changed": {
@@ -434,6 +437,31 @@ function renderTitleBody(
         title: text(cfg.title, "Invoice paid"),
         body: text(cfg.body, `Invoice ${p.invoice_number || ""} marked paid.`),
         link: billingLink,
+      };
+    case "estimate.created":
+      return {
+        title: text(cfg.title, "Estimate created"),
+        body: text(cfg.body, `Estimate ${p.invoice_number || ""} was created.`),
+        link: estimateLink,
+      };
+    case "estimate.sent":
+      return {
+        title: text(cfg.title, "Estimate shared"),
+        body: text(cfg.body, `Estimate ${p.invoice_number || ""} was shared with the client.`),
+        link: estimateLink,
+      };
+    case "estimate.approved":
+      return {
+        title: text(cfg.title, "Estimate approved"),
+        body: `${text(cfg.body, `Estimate ${p.invoice_number || ""} was approved by the client.`)}${clientNote ? ` Client note: "${clientNote}"` : ""}`,
+        // Land on the invoice that was minted from the approval when we have it.
+        link: p.invoice_id ? `/billing/${p.invoice_id}` : estimateLink,
+      };
+    case "estimate.rejected":
+      return {
+        title: text(cfg.title, "Estimate declined"),
+        body: `${text(cfg.body, `Estimate ${p.invoice_number || ""} was declined by the client.`)}${clientNote ? ` Client note: "${clientNote}"` : ""}`,
+        link: estimateLink,
       };
     case "appointment.confirmed":
       return {

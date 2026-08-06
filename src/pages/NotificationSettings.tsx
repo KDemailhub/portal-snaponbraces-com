@@ -86,6 +86,19 @@ const EVENT_TYPES = [
   { value: 'vendor_order.cancelled', label: 'Vendor Order Cancelled' },
 ];
 
+// Estimate lifecycle (billing share links) — editable here so wording/routing
+// for client-facing estimate outcomes is manageable without code changes.
+EVENT_TYPES.push(
+  { value: 'estimate.created', label: 'Estimate Created' },
+  { value: 'estimate.sent', label: 'Estimate Shared with Client' },
+  { value: 'estimate.approved', label: 'Estimate Approved by Client' },
+  { value: 'estimate.rejected', label: 'Estimate Declined by Client' },
+  { value: 'mention', label: 'Mentioned in a Comment' },
+);
+
+/** `recipient_roles` is jsonb — tolerate legacy rows that stored `{}` or null. */
+const asRoles = (value: unknown): string[] => (Array.isArray(value) ? (value as string[]) : []);
+
 const PLACEHOLDER_MAP: Record<string, string[]> = {
   new_case: ['patient_name', 'request_type', 'user_name', 'clinic_name', 'doctor_name', 'lab_name'],
   case_accepted: ['patient_name', 'case_status', 'user_name', 'clinic_name'],
@@ -130,6 +143,12 @@ const PLACEHOLDER_MAP: Record<string, string[]> = {
   'vendor_order.cancelled': ['patient_name', 'vendor_name', 'reason'],
 };
 
+PLACEHOLDER_MAP['estimate.created'] = ['patient_name', 'invoice_number', 'user_name'];
+PLACEHOLDER_MAP['estimate.sent'] = ['patient_name', 'invoice_number', 'user_name'];
+PLACEHOLDER_MAP['estimate.approved'] = ['patient_name', 'invoice_number', 'note'];
+PLACEHOLDER_MAP['estimate.rejected'] = ['patient_name', 'invoice_number', 'note'];
+PLACEHOLDER_MAP['mention'] = ['patient_name', 'user_name', 'message_text'];
+
 export default function NotificationSettings() {
   const [templates, setTemplates] = useState<Template[]>([]);
   const [newTemplate, setNewTemplate] = useState({ event_type: '', title_template: '', body_template: '', is_email_enabled: true });
@@ -140,7 +159,7 @@ export default function NotificationSettings() {
 
   useEffect(() => {
     supabase.from('notification_templates').select('*').order('event_type').then(({ data }) => {
-      setTemplates((data || []) as Template[]);
+      setTemplates(((data || []) as Template[]).map((t) => ({ ...t, recipient_roles: asRoles(t.recipient_roles) })));
     });
   }, []);
 
@@ -396,14 +415,14 @@ export default function NotificationSettings() {
                     <p className="text-[10px] text-muted-foreground mb-1">Also notify these roles:</p>
                     <div className="flex flex-wrap gap-1">
                       {ROLE_OPTIONS.filter(r => r.value !== 'admin').map((r) => {
-                        const selected = (t.recipient_roles || []).includes(r.value);
+                        const selected = asRoles(t.recipient_roles).includes(r.value);
                         return (
                           <Badge
                             key={r.value}
                             variant={selected ? 'default' : 'outline'}
                             className="cursor-pointer text-[9px]"
                             onClick={() => {
-                              const next = new Set(t.recipient_roles || []);
+                              const next = new Set(asRoles(t.recipient_roles));
                               if (selected) next.delete(r.value); else next.add(r.value);
                               updateRouting(t.id, { recipient_roles: Array.from(next) });
                             }}
