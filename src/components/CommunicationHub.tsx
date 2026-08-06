@@ -27,7 +27,7 @@ interface Attachment {
 
 interface Message {
   id: string;
-  case_id: string;
+  case_id: string | null;
   sender_id: string;
   content: string;
   type: 'internal' | 'external';
@@ -61,7 +61,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
   const [uploading, setUploading] = useState(false);
   const [showMentions, setShowMentions] = useState(false);
   const [mentionSearch, setMentionSearch] = useState('');
-  const [mentionProfiles, setMentionProfiles] = useState<{user_id: string;display_name: string | null;}[]>([]);
+  const [mentionProfiles, setMentionProfiles] = useState<{user_id: string | null;display_name: string | null;}[]>([]);
   const [reactions, setReactions] = useState<Record<string, {emoji: string;user_id: string;}[]>>({});
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -134,7 +134,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
     if (userIds.length > 0) {
       const { data: profileData } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', userIds);
       const profileMap: Record<string, string> = {};
-      profileData?.forEach((p) => {profileMap[p.user_id] = p.display_name || 'Unknown';});
+      profileData?.forEach((p) => { if (p.user_id) profileMap[p.user_id] = p.display_name || 'Unknown'; });
       setProfiles(profileMap);
       setMessages(msgs.map((m) => ({
         ...m, type: m.type as 'internal' | 'external',

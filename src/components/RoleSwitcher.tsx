@@ -16,7 +16,7 @@ import { toast } from 'sonner';
 
 interface DemoUser {
   user_id: string;
-  display_name: string;
+  display_name: string | null;
   email: string;
   role: string;
 }
