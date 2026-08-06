@@ -16,6 +16,7 @@ import SnaponLogo from '@/components/SnaponLogo';
 import BookingCalendarPanel from '@/components/booking/BookingCalendarPanel';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import WatermarkedImage, { primeBrandingCache } from '@/components/WatermarkedImage';
+import BurstCameraDialog from '@/components/quick-capture/BurstCameraDialog';
 
 interface AlignerStage {
   aligner_number: number;
