@@ -180,6 +180,7 @@ const App = () => (
                   <RelationalPreviewDrawer />
                   <ConnectionPill />
                   <ShortcutsOverlay />
+                  <InstallAppPrompt />
                   {/* RecentlyViewedStrip moved into <Layout> so it scrolls with the page
                       and never overlaps fixed-position chrome (TabBar / FloatingDock). */}
                   <FloatingDock />
