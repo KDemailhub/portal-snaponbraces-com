@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { Body, Container, Head, Heading, Html, Preview, Text, Hr, Section } from '@react-email/components'
-import type { TemplateEntry } from './registry.ts'
+import type { TemplateEntry } from './registry'
 
 const SITE_NAME = 'Snapon Braces Portal'
 interface Props { patient_name?: string; aligner_number?: string|number; arch?: string; date?: string; note_line?: string; link?: string }
