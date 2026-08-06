@@ -1,0 +1,31 @@
+{
+  "customizations": [
+    { "token": "--background/--foreground brand palette (full shadcn HSL set, light+dark)", "source": "src/index.css", "reappliedIn": "src/styles.css" },
+    { "token": "--primary (teal 187 65% 38%)", "source": "src/index.css", "reappliedIn": "src/styles.css" },
+    { "token": "--sidebar-* set (8 vars, light+dark)", "source": "src/index.css", "reappliedIn": "src/styles.css" },
+    { "token": "--success / --success-foreground", "source": "src/index.css", "reappliedIn": "src/styles.css" },
+    { "token": "--warning / --warning-foreground", "source": "src/index.css", "reappliedIn": "src/styles.css" },
+    { "token": "--info / --info-foreground", "source": "src/index.css", "reappliedIn": "src/styles.css" },
+    { "token": "--ipr-low / --ipr-medium / --ipr-high", "source": "src/index.css", "reappliedIn": "src/styles.css" },
+    { "token": "--mod-clinical", "source": "src/index.css", "reappliedIn": "src/styles.css" },
+    { "token": "--mod-billing", "source": "src/index.css", "reappliedIn": "src/styles.css" },
+    { "token": "--mod-production", "source": "src/index.css", "reappliedIn": "src/styles.css" },
+    { "token": "--mod-dispatch", "source": "src/index.css", "reappliedIn": "src/styles.css" },
+    { "token": "--mod-crm", "source": "src/index.css", "reappliedIn": "src/styles.css" },
+    { "token": "--mod-admin", "source": "src/index.css", "reappliedIn": "src/styles.css" },
+    { "token": "--mod-resources", "source": "src/index.css", "reappliedIn": "src/styles.css" },
+    { "token": "--radius 0.625rem", "source": "src/index.css", "reappliedIn": "src/styles.css" },
+    { "token": "color-success/warning/info utilities (bg-*, text-*, border-*, ring-*)", "source": "tailwind.config.ts", "reappliedIn": "src/styles.css @theme inline" },
+    { "token": "color-ipr-* utilities (bg-ipr-low/medium/high)", "source": "tailwind.config.ts", "reappliedIn": "src/styles.css @theme inline" },
+    { "token": "sidebar color utilities mapped to --sidebar-background naming", "source": "tailwind.config.ts", "reappliedIn": "src/styles.css @theme inline" },
+    { "token": "borderRadius sm/md/lg mapped to var(--radius) offsets", "source": "tailwind.config.ts", "reappliedIn": "src/styles.css @theme inline" },
+    { "token": "container (center, 2rem padding, 1400px cap)", "source": "tailwind.config.ts", "reappliedIn": "src/styles.css @utility container" },
+    { "token": "accordion-down/up keyframes + animations", "source": "tailwind.config.ts", "reappliedIn": "src/styles.css @theme inline" },
+    { "token": "DM Sans body font + Google Fonts import", "source": "src/index.css", "reappliedIn": "src/styles.css" },
+    { "token": "Space Grotesk heading font", "source": "src/index.css", "reappliedIn": "src/styles.css" },
+    { "token": "dental-gradient utility", "source": "src/index.css", "reappliedIn": "src/styles.css" },
+    { "token": "print stylesheet (PDF export rules, @page A4)", "source": "src/index.css", "reappliedIn": "src/styles.css" },
+    { "token": "mobile/PWA polish block (safe-area helpers, tap targets, iOS zoom guard)", "source": "src/index.css", "reappliedIn": "src/styles.css" },
+    { "token": "@tailwindcss/typography plugin (prose classes)", "source": "tailwind.config.ts devDeps", "reappliedIn": "src/styles.css @plugin" }
+  ]
+}
