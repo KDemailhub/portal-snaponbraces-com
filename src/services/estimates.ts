@@ -10,6 +10,7 @@
  */
 import { supabase } from '@/integrations/supabase/client';
 import { safeNum } from '@/lib/money';
+import { getPublicUrl } from '@/lib/share-utils';
 
 const sb: any = supabase;
 
@@ -301,4 +302,4 @@ export async function deleteEstimate(id: string) {
   await emit('estimate.deleted', id, row.patient_id, { invoice_number: row.invoice_number });
 }
 
-export const shareUrlFor = (token: string) => `${window.location.origin}/estimate/${token}`;
+export const shareUrlFor = (token: string) => getPublicUrl(`/estimate/${token}`);

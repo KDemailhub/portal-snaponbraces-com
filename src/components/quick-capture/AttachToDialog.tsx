@@ -12,6 +12,9 @@
  *   • phase_note       — appends a communications row scoped to a chosen phase
  *   • communication    — appends a communications row to the patient timeline
  *   • invoice          — appends to invoice's items.attachments JSON for a chosen invoice
+ *   • clinical_note    — creates a clinical_notes row (+ assets for media)
+ *   • appointment      — appends to a chosen appointment's notes (opens the visit)
+ *   • production_job   — appends to a chosen production job's notes
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -20,7 +23,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, Search, Stethoscope, FilePlus, FolderOpen, ClipboardList, FileText, MessageSquare, Layers, Receipt } from 'lucide-react';
+import { Loader2, Search, Stethoscope, FilePlus, FolderOpen, ClipboardList, FileText, MessageSquare, Layers, Receipt, NotebookPen, CalendarClock, Factory } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { logAction } from '@/lib/audit';
@@ -55,11 +58,16 @@ type Destination =
   | { kind: 'plan_section'; patient_id: string; patient_name: string; plan_id: string; plan_name: string }
   | { kind: 'phase_note'; patient_id: string; patient_name: string; phase_id: string; phase_name: string }
   | { kind: 'communication'; patient_id: string; patient_name: string }
-  | { kind: 'invoice'; patient_id: string; patient_name: string; invoice_id: string; invoice_label: string };
+  | { kind: 'invoice'; patient_id: string; patient_name: string; invoice_id: string; invoice_label: string }
+  | { kind: 'clinical_note'; patient_id: string; patient_name: string }
+  | { kind: 'appointment'; patient_id: string; patient_name: string; appointment_id: string; appointment_label: string }
+  | { kind: 'production_job'; patient_id: string; patient_name: string; job_id: string; job_label: string };
 
 interface PlanRow { id: string; plan_name: string }
 interface PhaseRow { id: string; phase_name: string }
 interface InvoiceRow { id: string; invoice_number: string | null; display_id: string | null }
+interface AppointmentRow { id: string; appointment_date: string; start_time: string; type: string | null }
+interface JobRow { id: string; display_id: string | null; job_type: string; current_stage: string | null }
 
 export default function AttachToDialog({ open, onOpenChange, captures: capturesProp, adHoc, onAttached }: AttachToDialogProps) {
   const { user } = useAuth();
@@ -109,15 +117,20 @@ export default function AttachToDialog({ open, onOpenChange, captures: capturesP
   const [plans, setPlans] = useState<PlanRow[]>([]);
   const [phases, setPhases] = useState<PhaseRow[]>([]);
   const [invoices, setInvoices] = useState<InvoiceRow[]>([]);
+  const [appointments, setAppointments] = useState<AppointmentRow[]>([]);
+  const [jobs, setJobs] = useState<JobRow[]>([]);
   const [selectedPlanId, setSelectedPlanId] = useState<string>('');
   const [selectedPhaseId, setSelectedPhaseId] = useState<string>('');
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string>('');
+  const [selectedAppointmentId, setSelectedAppointmentId] = useState<string>('');
+  const [selectedJobId, setSelectedJobId] = useState<string>('');
 
   useEffect(() => {
     if (!open) {
       setPatientQuery(''); setHits([]); setSuggestedPatient(null);
-      setPlans([]); setPhases([]); setInvoices([]);
+      setPlans([]); setPhases([]); setInvoices([]); setAppointments([]); setJobs([]);
       setSelectedPlanId(''); setSelectedPhaseId(''); setSelectedInvoiceId('');
+      setSelectedAppointmentId(''); setSelectedJobId('');
       return;
     }
     if (suggestedPatientId) {
@@ -129,13 +142,15 @@ export default function AttachToDialog({ open, onOpenChange, captures: capturesP
   // Load plan/phase/invoice rows whenever the suggested patient changes
   useEffect(() => {
     if (!suggestedPatient) {
-      setPlans([]); setPhases([]); setInvoices([]); return;
+      setPlans([]); setPhases([]); setInvoices([]); setAppointments([]); setJobs([]); return;
     }
     let cancelled = false;
     (async () => {
-      const [{ data: phaseData }, { data: invoiceData }] = await Promise.all([
+      const [{ data: phaseData }, { data: invoiceData }, { data: apptData }, { data: jobData }] = await Promise.all([
         supabase.from('phases').select('id, phase_name').eq('patient_id', suggestedPatient.id).eq('is_deleted', false).order('phase_order'),
         supabase.from('invoices').select('id, invoice_number, display_id').eq('patient_id', suggestedPatient.id).eq('is_deleted', false).order('created_at', { ascending: false }).limit(20),
+        supabase.from('appointments').select('id, appointment_date, start_time, type').eq('patient_id', suggestedPatient.id).eq('is_deleted', false).order('appointment_date', { ascending: false }).limit(20),
+        supabase.from('production_jobs').select('id, display_id, job_type, current_stage').eq('patient_id', suggestedPatient.id).eq('is_deleted', false).order('created_at', { ascending: false }).limit(20),
       ]);
       if (cancelled) return;
       const phaseIds = (phaseData ?? []).map((p) => p.id);
@@ -153,6 +168,8 @@ export default function AttachToDialog({ open, onOpenChange, captures: capturesP
       setPhases((phaseData ?? []) as PhaseRow[]);
       setPlans(planRows);
       setInvoices((invoiceData ?? []) as InvoiceRow[]);
+      setAppointments((apptData ?? []) as AppointmentRow[]);
+      setJobs((jobData ?? []) as JobRow[]);
     })();
     return () => { cancelled = true; };
   }, [suggestedPatient]);
@@ -388,6 +405,93 @@ export default function AttachToDialog({ open, onOpenChange, captures: capturesP
         return;
       }
 
+      if (dest.kind === 'clinical_note') {
+        const text = aggregateText();
+        const attList = aggregateAttachments();
+        const { data: note, error } = await supabase
+          .from('clinical_notes')
+          .insert({
+            patient_id: dest.patient_id,
+            provider_id: user.id,
+            note_type: 'quick_capture',
+            objective: text || 'Quick capture attached',
+          } as never)
+          .select('id').single();
+        if (error) throw error;
+        // Media travels with the note so images stay viewable on the patient.
+        if (attList.length) {
+          const { error: aErr } = await supabase.from('assets').insert(attList.map((a) => ({
+            case_id: dest.patient_id,
+            file_url: a.url,
+            file_type: a.type,
+            file_size: a.size,
+            original_name: a.name,
+            category: a.type.startsWith('image/') ? 'Image' : 'Document',
+            tags: ['quick-capture', 'clinical-note'],
+          })));
+          if (aErr) throw aErr;
+        }
+        await flipToAttached({ type: 'clinical_note', id: (note as { id: string }).id, label: dest.patient_name });
+        toast.success(`Clinical note created for ${dest.patient_name}`);
+        onAttached(); onOpenChange(false);
+        navigate(`/patient/${dest.patient_id}?tab=clinical`);
+        return;
+      }
+
+      if (dest.kind === 'appointment') {
+        const text = aggregateText() || 'Quick capture attached';
+        const attList = aggregateAttachments();
+        const { data: appt } = await supabase.from('appointments').select('notes').eq('id', dest.appointment_id).maybeSingle();
+        const merged = [(appt?.notes as string | null) ?? '', `[Capture ${new Date().toLocaleString()}] ${text}`]
+          .filter(Boolean).join('\n');
+        const { error } = await supabase.from('appointments').update({ notes: merged } as never).eq('id', dest.appointment_id);
+        if (error) throw error;
+        if (attList.length) {
+          const { error: aErr } = await supabase.from('assets').insert(attList.map((a) => ({
+            case_id: dest.patient_id,
+            file_url: a.url,
+            file_type: a.type,
+            file_size: a.size,
+            original_name: a.name,
+            category: a.type.startsWith('image/') ? 'Image' : 'Document',
+            tags: ['quick-capture', 'visit'],
+          })));
+          if (aErr) throw aErr;
+        }
+        await flipToAttached({ type: 'appointment', id: dest.appointment_id, label: dest.appointment_label });
+        toast.success(`Attached to visit ${dest.appointment_label}`);
+        onAttached(); onOpenChange(false);
+        navigate(`/visit/${dest.appointment_id}`);
+        return;
+      }
+
+      if (dest.kind === 'production_job') {
+        const text = aggregateText() || 'Quick capture attached';
+        const attList = aggregateAttachments();
+        const { data: job } = await supabase.from('production_jobs').select('notes').eq('id', dest.job_id).maybeSingle();
+        const merged = [(job?.notes as string | null) ?? '', `[Capture ${new Date().toLocaleString()}] ${text}`]
+          .filter(Boolean).join('\n');
+        const { error } = await supabase.from('production_jobs').update({ notes: merged } as never).eq('id', dest.job_id);
+        if (error) throw error;
+        if (attList.length) {
+          const { error: aErr } = await supabase.from('assets').insert(attList.map((a) => ({
+            case_id: dest.patient_id,
+            file_url: a.url,
+            file_type: a.type,
+            file_size: a.size,
+            original_name: a.name,
+            category: a.type.startsWith('image/') ? 'Image' : 'Document',
+            tags: ['quick-capture', 'production'],
+          })));
+          if (aErr) throw aErr;
+        }
+        await flipToAttached({ type: 'production_job', id: dest.job_id, label: dest.job_label });
+        toast.success(`Attached to job ${dest.job_label}`);
+        onAttached(); onOpenChange(false);
+        navigate(`/production/job/${dest.job_id}`);
+        return;
+      }
+
       if (dest.kind === 'invoice') {
         // Append attachments JSON onto the invoice's items array (last item) — non-destructive merge into a parallel attachments column via items
         const attList = aggregateAttachments();
@@ -419,6 +523,10 @@ export default function AttachToDialog({ open, onOpenChange, captures: capturesP
   const selectedPlan = plans.find((p) => p.id === selectedPlanId);
   const selectedPhase = phases.find((p) => p.id === selectedPhaseId);
   const selectedInvoice = invoices.find((i) => i.id === selectedInvoiceId);
+  const selectedAppointment = appointments.find((a) => a.id === selectedAppointmentId);
+  const selectedJob = jobs.find((j) => j.id === selectedJobId);
+  const apptLabel = (a: AppointmentRow) => `${a.appointment_date} ${String(a.start_time).slice(0, 5)}${a.type ? ` · ${a.type}` : ''}`;
+  const jobLabel = (j: JobRow) => `${j.display_id || j.id.slice(0, 8)} · ${j.job_type}`;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -496,6 +604,52 @@ export default function AttachToDialog({ open, onOpenChange, captures: capturesP
                 >
                   <MessageSquare className="h-3.5 w-3.5" /> Post to project timeline
                 </Button>
+                <Button
+                  variant="ghost" className="w-full justify-start gap-2 h-8 text-xs" disabled={!suggestedPatient || busy}
+                  onClick={() => suggestedPatient && performAttach({ kind: 'clinical_note', patient_id: suggestedPatient.id, patient_name: suggestedPatient.patient_name })}
+                >
+                  <NotebookPen className="h-3.5 w-3.5" /> Create Clinical Note {suggestedPatient ? `for ${suggestedPatient.patient_name}` : ''}
+                </Button>
+
+                {/* Appointment / visit picker */}
+                {suggestedPatient && appointments.length > 0 && (
+                  <div className="flex items-center gap-1 px-1">
+                    <CalendarClock className="h-3.5 w-3.5 text-muted-foreground" />
+                    <Select value={selectedAppointmentId} onValueChange={setSelectedAppointmentId}>
+                      <SelectTrigger className="h-7 text-xs flex-1"><SelectValue placeholder="Attach to visit…" /></SelectTrigger>
+                      <SelectContent>
+                        {appointments.map((a) => <SelectItem key={a.id} value={a.id} className="text-xs">{apptLabel(a)}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                    <Button
+                      size="sm" variant="outline" className="h-7 text-[10px]" disabled={!selectedAppointment || busy}
+                      onClick={() => selectedAppointment && suggestedPatient && performAttach({
+                        kind: 'appointment', patient_id: suggestedPatient.id, patient_name: suggestedPatient.patient_name,
+                        appointment_id: selectedAppointment.id, appointment_label: apptLabel(selectedAppointment),
+                      })}
+                    >Attach</Button>
+                  </div>
+                )}
+
+                {/* Production job picker */}
+                {suggestedPatient && jobs.length > 0 && (
+                  <div className="flex items-center gap-1 px-1">
+                    <Factory className="h-3.5 w-3.5 text-muted-foreground" />
+                    <Select value={selectedJobId} onValueChange={setSelectedJobId}>
+                      <SelectTrigger className="h-7 text-xs flex-1"><SelectValue placeholder="Attach to production job…" /></SelectTrigger>
+                      <SelectContent>
+                        {jobs.map((j) => <SelectItem key={j.id} value={j.id} className="text-xs">{jobLabel(j)}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                    <Button
+                      size="sm" variant="outline" className="h-7 text-[10px]" disabled={!selectedJob || busy}
+                      onClick={() => selectedJob && suggestedPatient && performAttach({
+                        kind: 'production_job', patient_id: suggestedPatient.id, patient_name: suggestedPatient.patient_name,
+                        job_id: selectedJob.id, job_label: jobLabel(selectedJob),
+                      })}
+                    >Attach</Button>
+                  </div>
+                )}
 
                 {/* Plan section picker */}
                 {suggestedPatient && plans.length > 0 && (
