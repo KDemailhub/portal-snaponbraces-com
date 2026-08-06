@@ -23,7 +23,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, Search, Stethoscope, FilePlus, FolderOpen, ClipboardList, FileText, MessageSquare, Layers, Receipt } from 'lucide-react';
+import { Loader2, Search, Stethoscope, FilePlus, FolderOpen, ClipboardList, FileText, MessageSquare, Layers, Receipt, NotebookPen, CalendarClock, Factory } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { logAction } from '@/lib/audit';
@@ -58,11 +58,16 @@ type Destination =
   | { kind: 'plan_section'; patient_id: string; patient_name: string; plan_id: string; plan_name: string }
   | { kind: 'phase_note'; patient_id: string; patient_name: string; phase_id: string; phase_name: string }
   | { kind: 'communication'; patient_id: string; patient_name: string }
-  | { kind: 'invoice'; patient_id: string; patient_name: string; invoice_id: string; invoice_label: string };
+  | { kind: 'invoice'; patient_id: string; patient_name: string; invoice_id: string; invoice_label: string }
+  | { kind: 'clinical_note'; patient_id: string; patient_name: string }
+  | { kind: 'appointment'; patient_id: string; patient_name: string; appointment_id: string; appointment_label: string }
+  | { kind: 'production_job'; patient_id: string; patient_name: string; job_id: string; job_label: string };
 
 interface PlanRow { id: string; plan_name: string }
 interface PhaseRow { id: string; phase_name: string }
 interface InvoiceRow { id: string; invoice_number: string | null; display_id: string | null }
+interface AppointmentRow { id: string; appointment_date: string; start_time: string; type: string | null }
+interface JobRow { id: string; display_id: string | null; job_type: string; current_stage: string | null }
 
 export default function AttachToDialog({ open, onOpenChange, captures: capturesProp, adHoc, onAttached }: AttachToDialogProps) {
   const { user } = useAuth();
@@ -112,15 +117,20 @@ export default function AttachToDialog({ open, onOpenChange, captures: capturesP
   const [plans, setPlans] = useState<PlanRow[]>([]);
   const [phases, setPhases] = useState<PhaseRow[]>([]);
   const [invoices, setInvoices] = useState<InvoiceRow[]>([]);
+  const [appointments, setAppointments] = useState<AppointmentRow[]>([]);
+  const [jobs, setJobs] = useState<JobRow[]>([]);
   const [selectedPlanId, setSelectedPlanId] = useState<string>('');
   const [selectedPhaseId, setSelectedPhaseId] = useState<string>('');
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string>('');
+  const [selectedAppointmentId, setSelectedAppointmentId] = useState<string>('');
+  const [selectedJobId, setSelectedJobId] = useState<string>('');
 
   useEffect(() => {
     if (!open) {
       setPatientQuery(''); setHits([]); setSuggestedPatient(null);
-      setPlans([]); setPhases([]); setInvoices([]);
+      setPlans([]); setPhases([]); setInvoices([]); setAppointments([]); setJobs([]);
       setSelectedPlanId(''); setSelectedPhaseId(''); setSelectedInvoiceId('');
+      setSelectedAppointmentId(''); setSelectedJobId('');
       return;
     }
     if (suggestedPatientId) {
@@ -132,13 +142,15 @@ export default function AttachToDialog({ open, onOpenChange, captures: capturesP
   // Load plan/phase/invoice rows whenever the suggested patient changes
   useEffect(() => {
     if (!suggestedPatient) {
-      setPlans([]); setPhases([]); setInvoices([]); return;
+      setPlans([]); setPhases([]); setInvoices([]); setAppointments([]); setJobs([]); return;
     }
     let cancelled = false;
     (async () => {
-      const [{ data: phaseData }, { data: invoiceData }] = await Promise.all([
+      const [{ data: phaseData }, { data: invoiceData }, { data: apptData }, { data: jobData }] = await Promise.all([
         supabase.from('phases').select('id, phase_name').eq('patient_id', suggestedPatient.id).eq('is_deleted', false).order('phase_order'),
         supabase.from('invoices').select('id, invoice_number, display_id').eq('patient_id', suggestedPatient.id).eq('is_deleted', false).order('created_at', { ascending: false }).limit(20),
+        supabase.from('appointments').select('id, appointment_date, start_time, type').eq('patient_id', suggestedPatient.id).eq('is_deleted', false).order('appointment_date', { ascending: false }).limit(20),
+        supabase.from('production_jobs').select('id, display_id, job_type, current_stage').eq('patient_id', suggestedPatient.id).eq('is_deleted', false).order('created_at', { ascending: false }).limit(20),
       ]);
       if (cancelled) return;
       const phaseIds = (phaseData ?? []).map((p) => p.id);
@@ -156,6 +168,8 @@ export default function AttachToDialog({ open, onOpenChange, captures: capturesP
       setPhases((phaseData ?? []) as PhaseRow[]);
       setPlans(planRows);
       setInvoices((invoiceData ?? []) as InvoiceRow[]);
+      setAppointments((apptData ?? []) as AppointmentRow[]);
+      setJobs((jobData ?? []) as JobRow[]);
     })();
     return () => { cancelled = true; };
   }, [suggestedPatient]);
