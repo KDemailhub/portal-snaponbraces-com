@@ -523,6 +523,10 @@ export default function AttachToDialog({ open, onOpenChange, captures: capturesP
   const selectedPlan = plans.find((p) => p.id === selectedPlanId);
   const selectedPhase = phases.find((p) => p.id === selectedPhaseId);
   const selectedInvoice = invoices.find((i) => i.id === selectedInvoiceId);
+  const selectedAppointment = appointments.find((a) => a.id === selectedAppointmentId);
+  const selectedJob = jobs.find((j) => j.id === selectedJobId);
+  const apptLabel = (a: AppointmentRow) => `${a.appointment_date} ${String(a.start_time).slice(0, 5)}${a.type ? ` · ${a.type}` : ''}`;
+  const jobLabel = (j: JobRow) => `${j.display_id || j.id.slice(0, 8)} · ${j.job_type}`;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -600,6 +604,52 @@ export default function AttachToDialog({ open, onOpenChange, captures: capturesP
                 >
                   <MessageSquare className="h-3.5 w-3.5" /> Post to project timeline
                 </Button>
+                <Button
+                  variant="ghost" className="w-full justify-start gap-2 h-8 text-xs" disabled={!suggestedPatient || busy}
+                  onClick={() => suggestedPatient && performAttach({ kind: 'clinical_note', patient_id: suggestedPatient.id, patient_name: suggestedPatient.patient_name })}
+                >
+                  <NotebookPen className="h-3.5 w-3.5" /> Create Clinical Note {suggestedPatient ? `for ${suggestedPatient.patient_name}` : ''}
+                </Button>
+
+                {/* Appointment / visit picker */}
+                {suggestedPatient && appointments.length > 0 && (
+                  <div className="flex items-center gap-1 px-1">
+                    <CalendarClock className="h-3.5 w-3.5 text-muted-foreground" />
+                    <Select value={selectedAppointmentId} onValueChange={setSelectedAppointmentId}>
+                      <SelectTrigger className="h-7 text-xs flex-1"><SelectValue placeholder="Attach to visit…" /></SelectTrigger>
+                      <SelectContent>
+                        {appointments.map((a) => <SelectItem key={a.id} value={a.id} className="text-xs">{apptLabel(a)}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                    <Button
+                      size="sm" variant="outline" className="h-7 text-[10px]" disabled={!selectedAppointment || busy}
+                      onClick={() => selectedAppointment && suggestedPatient && performAttach({
+                        kind: 'appointment', patient_id: suggestedPatient.id, patient_name: suggestedPatient.patient_name,
+                        appointment_id: selectedAppointment.id, appointment_label: apptLabel(selectedAppointment),
+                      })}
+                    >Attach</Button>
+                  </div>
+                )}
+
+                {/* Production job picker */}
+                {suggestedPatient && jobs.length > 0 && (
+                  <div className="flex items-center gap-1 px-1">
+                    <Factory className="h-3.5 w-3.5 text-muted-foreground" />
+                    <Select value={selectedJobId} onValueChange={setSelectedJobId}>
+                      <SelectTrigger className="h-7 text-xs flex-1"><SelectValue placeholder="Attach to production job…" /></SelectTrigger>
+                      <SelectContent>
+                        {jobs.map((j) => <SelectItem key={j.id} value={j.id} className="text-xs">{jobLabel(j)}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                    <Button
+                      size="sm" variant="outline" className="h-7 text-[10px]" disabled={!selectedJob || busy}
+                      onClick={() => selectedJob && suggestedPatient && performAttach({
+                        kind: 'production_job', patient_id: suggestedPatient.id, patient_name: suggestedPatient.patient_name,
+                        job_id: selectedJob.id, job_label: jobLabel(selectedJob),
+                      })}
+                    >Attach</Button>
+                  </div>
+                )}
 
                 {/* Plan section picker */}
                 {suggestedPatient && plans.length > 0 && (
