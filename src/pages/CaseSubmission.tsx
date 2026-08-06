@@ -957,7 +957,7 @@ export default function CaseSubmission() {
                       </Button>
                     )}
                     <Button size="sm" variant="outline" className="text-destructive" onClick={async () => {
-                      const { error } = await supabase.from('case_requests').update({ is_deleted: true }).eq('id', id);
+                      const { error } = await supabase.from('case_requests').update({ is_deleted: true }).eq('id', id!);
                       if (!error) {
                         toast.success('Moved to archives');
                         await logAction({

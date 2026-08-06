@@ -23,6 +23,8 @@ import { format, isSameDay, startOfDay } from 'date-fns';
 import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
 import { findNextSlot } from '@/lib/find-next-slot';
+import { bookingLinkResolve } from '@/lib/booking-link-resolve.functions';
+import { bookingRequestSubmit } from '@/lib/booking-request-submit.functions';
 
 interface Slot { start: string; end: string }
 interface Loaded {
@@ -82,15 +84,16 @@ export default function BookingCalendarPanel({ token, pin, prefill, onClose, hid
 
   const load = async (withPin: string | null) => {
     setLoading(true);
-    const { data: res, error: e } = await supabase.functions.invoke('booking-link-resolve', {
-      body: { token, pin: withPin || undefined },
-    });
-    setLoading(false);
-    const obj = res as any;
-    if (e && !obj) { setError('Could not load booking link.'); return; }
-    if (obj?.pin_required) { setPinRequired(true); return; }
-    if (obj?.error) {
-      const msg = obj.error.toString().toLowerCase();
+    try {
+      const obj: any = await bookingLinkResolve({ data: { token, pin: withPin || undefined } });
+      setLoading(false);
+      if (obj?.pin_required) { setPinRequired(true); return; }
+      setData(obj as Loaded);
+      setPinRequired(false);
+      setError(null);
+    } catch (e: any) {
+      setLoading(false);
+      const msg = (e?.message || '').toString().toLowerCase();
       if (msg.includes('pin')) { setPinRequired(true); setPinError('Incorrect PIN.'); return; }
       setError(
         msg.includes('expired') ? 'This booking link has expired.' :
@@ -98,11 +101,7 @@ export default function BookingCalendarPanel({ token, pin, prefill, onClose, hid
         msg.includes('exhaust') ? 'This booking link has reached its max uses.' :
         'Booking link not found.'
       );
-      return;
     }
-    setData(obj as Loaded);
-    setPinRequired(false);
-    setError(null);
   };
 
   useEffect(() => { load(cachedPin() || null); /* eslint-disable-next-line */ }, [token]);
@@ -158,23 +157,25 @@ export default function BookingCalendarPanel({ token, pin, prefill, onClose, hid
     if (!name.trim()) return;
     if (!phone.trim() && !email.trim()) return;
     setBusy(true);
-    const { data: res, error: e } = await supabase.functions.invoke('booking-request-submit', {
-      body: {
-        token,
-        pin: cachedPin() || undefined,
-        requester_name: name.trim(),
-        requester_phone: phone.trim() || null,
-        requester_email: email.trim() || null,
-        requested_start: picked.start,
-        requested_end: picked.end,
-        notes: notes.trim() || null,
-      },
-    });
-    setBusy(false);
-    const obj = res as any;
-    if (e && !obj) { setError('Could not submit. Please try again.'); return; }
-    if (obj?.error) { setError(obj.error); return; }
-    setConfirmed({ at: picked.start });
+    try {
+      await bookingRequestSubmit({
+        data: {
+          token,
+          pin: cachedPin() || undefined,
+          requester_name: name.trim(),
+          requester_phone: phone.trim() || null,
+          requester_email: email.trim() || null,
+          requested_start: picked.start,
+          requested_end: picked.end,
+          notes: notes.trim() || null,
+        },
+      });
+      setBusy(false);
+      setConfirmed({ at: picked.start });
+    } catch (e: any) {
+      setBusy(false);
+      setError(e?.message || 'Could not submit. Please try again.');
+    }
   };
 
   if (loading) {

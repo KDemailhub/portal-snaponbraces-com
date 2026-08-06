@@ -230,7 +230,7 @@ export default function ClientDashboard() {
     });
   }, [filteredPatients, phases, plans]);
 
-  const statusColor = (s: string) => {
+  const statusColor = (s: string | null) => {
     const map: Record<string, string> = {
       draft: 'bg-muted text-muted-foreground', published: 'bg-primary/10 text-primary',
       ongoing: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
@@ -242,7 +242,7 @@ export default function ClientDashboard() {
       in_progress: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
       'no plans': 'bg-muted text-muted-foreground',
     };
-    return map[s] || 'bg-muted text-muted-foreground';
+    return map[s ?? ''] || 'bg-muted text-muted-foreground';
   };
 
   if (expired) {
