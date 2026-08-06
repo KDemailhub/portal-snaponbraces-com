@@ -16,7 +16,7 @@ interface Props {
 const Email = ({ patient_name, aligner_number, arch, date, note_line, link }: Props) => (
   <Html lang="en" dir="ltr">
     <Head />
-    <Preview>{patient_name || 'Patient'} confirmed aligner #{aligner_number}</Preview>
+    <Preview>{patient_name || 'Patient'} confirmed aligner #{String(aligner_number ?? '')}</Preview>
     <Body style={main}>
       <Container style={container}>
         <Text style={badge}>aligner</Text>

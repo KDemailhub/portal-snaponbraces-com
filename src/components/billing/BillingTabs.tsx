@@ -49,7 +49,6 @@ export default function BillingTabs() {
               <NavLink
                 key={t.to}
                 to={t.to}
-                end={t.to === '/billing'}
                 className={linkClassName}
               >
                 <t.icon className="h-3.5 w-3.5" />

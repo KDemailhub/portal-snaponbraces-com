@@ -16,7 +16,7 @@ interface Props {
 const Email = ({ admin_name, applicant_name, applicant_email, applicant_phone, applicant_city, applicant_title, applicant_organization }: Props) => (
   <Html lang="en" dir="ltr">
     <Head />
-    <Preview>New access request from {applicant_name}</Preview>
+    <Preview>New access request from {applicant_name ?? ''}</Preview>
     <Body style={main}>
       <Container style={container}>
         <Heading style={h1}>New signup request</Heading>

@@ -1,6 +1,8 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { preCheckCapOrThrow, recordUsage, pickModel } from '@/lib/ai-gateway.server';
 
+export type JsonValue = string | number | boolean | null | JsonValue[] | { [k: string]: JsonValue };
+
 export interface ExtractClinicalFromVoiceInput {
   transcript: string;
   known_procedures?: string[];
@@ -135,7 +137,10 @@ const EXECUTION_TOOL = {
   },
 };
 
-export async function handleExtractClinicalFromVoice(data: ExtractClinicalFromVoiceInput, userId: string) {
+export async function handleExtractClinicalFromVoice(
+  data: ExtractClinicalFromVoiceInput,
+  userId: string,
+): Promise<{ extracted: JsonValue; mode: string }> {
   await preCheckCapOrThrow(supabaseAdmin, userId);
 
   const LOVABLE_API_KEY = process.env['LOVABLE_API_KEY'];
@@ -215,10 +220,10 @@ Return ONLY via the tool call.`;
   const respData = await response.json();
   await recordUsage(supabaseAdmin, { userId, functionName: 'extract-clinical-from-voice', model, responseJson: respData });
   const toolCall = respData.choices?.[0]?.message?.tool_calls?.[0];
-  let extracted: Record<string, unknown> = {};
+  let extracted: JsonValue = {};
   if (toolCall?.function?.arguments) {
     try {
-      extracted = JSON.parse(toolCall.function.arguments);
+      extracted = JSON.parse(toolCall.function.arguments) as unknown as JsonValue;
     } catch {
       extracted = {};
     }

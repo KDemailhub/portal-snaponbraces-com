@@ -94,7 +94,7 @@ export async function handleBookingRequestDecide(
       _event_type: decision === 'approved' ? 'booking.approved' : 'booking.rejected',
       _aggregate_type: 'booking_request',
       _aggregate_id: request_id,
-      _patient_id: patient_id || link.patient_id || null,
+      _patient_id: patient_id ?? link.patient_id ?? undefined,
       _payload: {
         request_id,
         appointment_id,

@@ -1,6 +1,14 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { preCheckCapOrThrow, recordUsage, pickModel } from '@/lib/ai-gateway.server';
 
+export type JsonValue = string | number | boolean | null | JsonValue[] | { [k: string]: JsonValue };
+
+export interface TranscribeAudioResult {
+  transcription: string;
+  soap: JsonValue;
+  icd10_codes: JsonValue;
+}
+
 export function validateTranscribeAudio(data: unknown): { audio_base64: string; mime_type?: string } {
   const d = data as { audio_base64?: string; mime_type?: string } | null;
   if (!d || !d.audio_base64) throw new Error('No audio data provided');
@@ -10,7 +18,7 @@ export function validateTranscribeAudio(data: unknown): { audio_base64: string; 
 export async function handleTranscribeAudio(
   data: { audio_base64: string; mime_type?: string },
   userId: string,
-) {
+): Promise<TranscribeAudioResult> {
   await preCheckCapOrThrow(supabaseAdmin, userId);
 
   const LOVABLE_API_KEY = process.env['LOVABLE_API_KEY'];
@@ -64,10 +72,15 @@ Always respond with valid JSON only, no markdown.`,
   await recordUsage(supabaseAdmin, { userId, functionName: 'transcribe-audio', model, responseJson: aiData });
   const content = aiData.choices?.[0]?.message?.content || '';
 
-  let parsed;
+  let parsed: TranscribeAudioResult;
   try {
     const cleaned = content.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-    parsed = JSON.parse(cleaned);
+    const raw = JSON.parse(cleaned) as { transcription?: string; soap?: JsonValue; icd10_codes?: JsonValue };
+    parsed = {
+      transcription: typeof raw.transcription === 'string' ? raw.transcription : content,
+      soap: (raw.soap ?? {}) as JsonValue,
+      icd10_codes: (raw.icd10_codes ?? []) as JsonValue,
+    };
   } catch {
     parsed = { transcription: content, soap: {}, icd10_codes: [] };
   }

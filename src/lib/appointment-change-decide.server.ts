@@ -115,7 +115,7 @@ export async function handleAppointmentChangeDecide(
   if (cr.request_type === 'cancel') {
     const { error: aerr } = await admin
       .from('appointments')
-      .update({ status: 'cancelled', updated_by: userId })
+      .update({ status: 'cancelled' })
       .eq('id', appt.id);
     if (aerr) throw new Error(aerr.message);
   } else {
@@ -133,7 +133,6 @@ export async function handleAppointmentChangeDecide(
         start_time: timeStr,
         duration_minutes: dur,
         status: 'confirmed',
-        updated_by: userId,
       })
       .eq('id', appt.id);
     if (aerr) throw new Error(aerr.message);

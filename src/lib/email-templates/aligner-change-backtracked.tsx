@@ -8,7 +8,7 @@ interface Props { patient_name?: string; aligner_number?: string|number; arch?: 
 const Email = ({ patient_name, aligner_number, arch, date, note_line, link }: Props) => (
   <Html lang="en" dir="ltr">
     <Head />
-    <Preview>Backtracked to aligner #{aligner_number}</Preview>
+    <Preview>Backtracked to aligner #{String(aligner_number ?? '')}</Preview>
     <Body style={main}>
       <Container style={container}>
         <Text style={badge}>backtrack</Text>

@@ -1,6 +1,8 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { preCheckCapOrThrow, recordUsage, pickModel } from '@/lib/ai-gateway.server';
 
+export type JsonValue = string | number | boolean | null | JsonValue[] | { [k: string]: JsonValue };
+
 export interface ParseDocumentInput {
   fileUrl: string;
   context?: string;
@@ -12,7 +14,10 @@ export function validateParseDocument(data: unknown): ParseDocumentInput {
   return { fileUrl: d.fileUrl, context: typeof d.context === 'string' ? d.context : undefined };
 }
 
-export async function handleParseDocument(data: ParseDocumentInput, userId: string) {
+export async function handleParseDocument(
+  data: ParseDocumentInput,
+  userId: string,
+): Promise<{ success: boolean; data: JsonValue }> {
   await preCheckCapOrThrow(supabaseAdmin, userId);
 
   const lovableApiKey = process.env['LOVABLE_API_KEY'];
@@ -64,10 +69,10 @@ Return ONLY valid JSON, no markdown.`;
   await recordUsage(supabaseAdmin, { userId, functionName: 'parse-document', model, responseJson: aiData });
   const content = aiData.choices?.[0]?.message?.content || '';
 
-  let parsed: Record<string, unknown> = {};
+  let parsed: JsonValue = {};
   try {
     const jsonMatch = content.match(/\{[\s\S]*\}/);
-    if (jsonMatch) parsed = JSON.parse(jsonMatch[0]);
+    if (jsonMatch) parsed = JSON.parse(jsonMatch[0]) as unknown as JsonValue;
   } catch {
     parsed = { extracted_text: content, instructions: '', tooth_numbers: [], clinical_notes: '', category: 'other' };
   }

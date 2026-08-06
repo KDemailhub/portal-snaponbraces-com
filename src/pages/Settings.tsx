@@ -18,6 +18,8 @@ import SnaponLogo from '@/components/SnaponLogo';
 import ThemeToggle from '@/components/ThemeToggle';
 import FeatureFlagsCard from '@/components/FeatureFlagsCard';
 import BrandingCard from '@/components/admin/BrandingCard';
+import { buildAdminHandbook } from '@/lib/build-admin-handbook.functions';
+import { seedDemoUsers as seedDemoUsersFn } from '@/lib/seed-demo-users.functions';
 import OrgProfileCard from '@/components/admin/OrgProfileCard';
 import AssetAccessPoliciesCard from '@/components/admin/AssetAccessPoliciesCard';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -57,16 +59,14 @@ export default function Settings() {
   const downloadHandbook = async () => {
     setDownloadingHandbook(true);
     try {
-      const { data: sess } = await supabase.auth.getSession();
-      const token = sess.session?.access_token;
-      if (!token) throw new Error('Not signed in');
-      const url = `https://${import.meta.env.VITE_SUPABASE_PROJECT_ID}.supabase.co/functions/v1/build-admin-handbook`;
-      const res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
-      if (!res.ok) throw new Error(await res.text());
-      const blob = await res.blob();
+      const { base64, filename } = await buildAdminHandbook();
+      const byteChars = atob(base64);
+      const byteNumbers = new Array(byteChars.length);
+      for (let i = 0; i < byteChars.length; i++) byteNumbers[i] = byteChars.charCodeAt(i);
+      const blob = new Blob([new Uint8Array(byteNumbers)], { type: 'application/pdf' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `snaponbraces-admin-handbook-${new Date().toISOString().slice(0,10)}.pdf`;
+      a.download = filename;
       document.body.appendChild(a); a.click(); a.remove();
       toast.success('Handbook downloaded');
     } catch (e: any) {
@@ -80,8 +80,7 @@ export default function Settings() {
   const doSeedDemoUsers = async () => {
     setSeeding(true);
     try {
-      const { data, error } = await supabase.functions.invoke('seed-demo-users');
-      if (error) throw error;
+      const data = await seedDemoUsersFn();
       setSeedResults(data);
       const created = data?.results?.filter((r: any) => r.status === 'created').length || 0;
       const updated = data?.results?.filter((r: any) => r.status === 'updated').length || 0;

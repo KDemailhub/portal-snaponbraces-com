@@ -33,7 +33,7 @@ export default function RoleDashboardOverview() {
   const tiles = (() => {
     if (!p) return [];
     const rows: { key: string; node: ReactElement }[] = [];
-    const push = (key: string, node: JSX.Element) => rows.push({ key, node });
+    const push = (key: string, node: ReactElement) => rows.push({ key, node });
 
     if (p.open_alerts != null && p.open_alerts > 0) {
       push('alerts', <KpiTile label="Open alerts" value={p.open_alerts} icon={AlertTriangle} tone="warn" to="/inbox?view=actions" />);

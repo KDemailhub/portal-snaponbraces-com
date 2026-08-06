@@ -285,7 +285,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
     toast.success('Deleted (restorable from Archives)');
   };
 
-  const statusColor = (s: string) => s === 'finalized' ? 'bg-green-500/10 text-green-700' : s === 'rejected' ? 'bg-destructive/10 text-destructive' : 'bg-blue-500/10 text-blue-700';
+  const statusColor = (s: string | null) => s === 'finalized' ? 'bg-green-500/10 text-green-700' : s === 'rejected' ? 'bg-destructive/10 text-destructive' : 'bg-blue-500/10 text-blue-700';
 
   // Get linked findings info
   const getFindingBadges = (fids: string[]) => {
@@ -464,7 +464,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
                   ))}
                   <div className="flex justify-between pt-1 font-semibold text-xs">
                     <span>Total Estimate</span>
-                    <span>${opt.total_estimate.toLocaleString()}</span>
+                    <span>${(opt.total_estimate ?? 0).toLocaleString()}</span>
                   </div>
                 </div>
                 <p className="text-[10px] text-muted-foreground mt-1">

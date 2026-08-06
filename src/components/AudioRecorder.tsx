@@ -92,7 +92,7 @@ export default function AudioRecorder({ onRecorded, onAIAnalysis }: AudioRecorde
           setTranscription(liveTranscript.trim());
           setShowApproval(true);
         } else {
-          await transcribeAudio(blob);
+          await handleTranscribeAudio(blob);
         }
       };
 
@@ -109,7 +109,7 @@ export default function AudioRecorder({ onRecorded, onAIAnalysis }: AudioRecorde
     setRecording(false);
   };
 
-  const transcribeAudio = async (blob: Blob) => {
+  const handleTranscribeAudio = async (blob: Blob) => {
     setTranscribing(true);
     try {
       const buffer = await blob.arrayBuffer();
@@ -117,8 +117,8 @@ export default function AudioRecorder({ onRecorded, onAIAnalysis }: AudioRecorde
         new Uint8Array(buffer).reduce((data, byte) => data + String.fromCharCode(byte), '')
       );
 
-      const data = await transcribeAudio({ data: { audio_base64: base64, mime_type: blob.type } });
-      setTranscription(data.transcription || '');
+      const result = await transcribeAudio({ data: { audio_base64: base64, mime_type: blob.type } });
+      setTranscription(result.transcription || '');
       // Do NOT auto-apply structured SOAP — user must click "AI Analyze"
       // explicitly. Saves AI tokens and lets users keep raw voice notes
       // without forcing analysis. The "AI Analyze" button below handles
