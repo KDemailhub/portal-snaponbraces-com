@@ -143,6 +143,12 @@ const PLACEHOLDER_MAP: Record<string, string[]> = {
   'vendor_order.cancelled': ['patient_name', 'vendor_name', 'reason'],
 };
 
+PLACEHOLDER_MAP['estimate.created'] = ['patient_name', 'invoice_number', 'user_name'];
+PLACEHOLDER_MAP['estimate.sent'] = ['patient_name', 'invoice_number', 'user_name'];
+PLACEHOLDER_MAP['estimate.approved'] = ['patient_name', 'invoice_number', 'note'];
+PLACEHOLDER_MAP['estimate.rejected'] = ['patient_name', 'invoice_number', 'note'];
+PLACEHOLDER_MAP['mention'] = ['patient_name', 'user_name', 'message_text'];
+
 export default function NotificationSettings() {
   const [templates, setTemplates] = useState<Template[]>([]);
   const [newTemplate, setNewTemplate] = useState({ event_type: '', title_template: '', body_template: '', is_email_enabled: true });
@@ -409,14 +415,14 @@ export default function NotificationSettings() {
                     <p className="text-[10px] text-muted-foreground mb-1">Also notify these roles:</p>
                     <div className="flex flex-wrap gap-1">
                       {ROLE_OPTIONS.filter(r => r.value !== 'admin').map((r) => {
-                        const selected = (t.recipient_roles || []).includes(r.value);
+                        const selected = asRoles(t.recipient_roles).includes(r.value);
                         return (
                           <Badge
                             key={r.value}
                             variant={selected ? 'default' : 'outline'}
                             className="cursor-pointer text-[9px]"
                             onClick={() => {
-                              const next = new Set(t.recipient_roles || []);
+                              const next = new Set(asRoles(t.recipient_roles));
                               if (selected) next.delete(r.value); else next.add(r.value);
                               updateRouting(t.id, { recipient_roles: Array.from(next) });
                             }}
