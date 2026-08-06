@@ -21,7 +21,7 @@ const corsHeaders = {
 };
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-const PUBLIC_SITE_URL = Deno.env.get('PUBLIC_SITE_URL') || 'https://portal.snaponbraces.in';
+const PUBLIC_SITE_URL = Deno.env.get('PUBLIC_SITE_URL') || 'https://inkd.snaponbraces.com';
 
 const json = (b: unknown, s = 200) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
