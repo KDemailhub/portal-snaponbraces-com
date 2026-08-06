@@ -425,6 +425,65 @@ export default function GlobalAssets() {
   };
 
   const sourceBadgeColor = (source: string) => {
+
+  /** Flip is_viewable / is_downloadable on every real asset in the current filter. */
+  const applyBulkFlag = async (flag: 'viewable' | 'downloadable') => {
+    const ids = filtered.filter(a => isDeletable(a.id)).map(a => a.id);
+    if (ids.length === 0) return;
+    const column = flag === 'viewable' ? 'is_viewable' : 'is_downloadable';
+    const { error } = await supabase.from('assets').update({ [column]: true }).in('id', ids);
+    if (error) { toast.error(error.message); return; }
+    setAssets(prev => prev.map(a => ids.includes(a.id) ? { ...a, [column]: true } : a));
+    toast.success(`Marked ${ids.length} file${ids.length === 1 ? '' : 's'} ${flag}`);
+  };
+
+  /** Rows eligible for bulk download: selection when present, else the filtered set. */
+  const downloadCandidates = useMemo(() => {
+    const base = selectedIds.size > 0
+      ? filtered.filter(a => selectedIds.has(a.id))
+      : filtered;
+    return base.filter(a => isDeletable(a.id));
+  }, [filtered, selectedIds]);
+
+  /** Zip the candidate files client-side, prefixing every entry's file name. */
+  const runBulkDownload = async () => {
+    setDownloading(true);
+    const taken = new Set<string>();
+    const zip = new JSZip();
+    let added = 0;
+    let skipped = 0;
+    try {
+      for (const a of downloadCandidates) {
+        const access = resolveAssetAccess({ uploaded_by: a.uploaded_by }, user?.id, policy, isAdmin);
+        if (!access.canDownload || a.is_downloadable === false) { skipped += 1; continue; }
+        try {
+          const url = await getAssetUrl(a.file_url);
+          if (!url) { skipped += 1; continue; }
+          const res = await fetch(url);
+          if (!res.ok) { skipped += 1; continue; }
+          const blob = await res.blob();
+          const name = prefixDownloadName(a.original_name || `${a.category}-${a.id}`, downloadPrefix, taken);
+          zip.file(name, blob);
+          added += 1;
+        } catch {
+          skipped += 1;
+        }
+      }
+      if (added === 0) { toast.error('Nothing could be downloaded'); return; }
+      const out = await zip.generateAsync({ type: 'blob' });
+      const href = URL.createObjectURL(out);
+      const link = document.createElement('a');
+      link.href = href;
+      link.download = `${(downloadPrefix || 'assets').replace(/[^a-zA-Z0-9-_]+/g, '-')}-${format(new Date(), 'yyyyMMdd-HHmm')}.zip`;
+      link.click();
+      URL.revokeObjectURL(href);
+      toast.success(`Downloaded ${added} file${added === 1 ? '' : 's'}${skipped ? ` · ${skipped} skipped` : ''}`);
+      setBulkDownloadOpen(false);
+    } finally {
+      setDownloading(false);
+    }
+  };
+
     if (source === 'Plan') return 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400';
     if (source === 'Case Request') return 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400';
     return 'bg-muted text-muted-foreground';
