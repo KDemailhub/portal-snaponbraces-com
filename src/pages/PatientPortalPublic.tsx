@@ -820,6 +820,12 @@ export default function PatientPortalPublic() {
             )}
           </SheetContent>
         </Sheet>
+
+        <BurstCameraDialog
+          open={burstOpen}
+          onOpenChange={setBurstOpen}
+          onDone={(files) => setPhotoFiles((prev) => [...prev, ...files])}
+        />
       </div>
     </main>
   );
