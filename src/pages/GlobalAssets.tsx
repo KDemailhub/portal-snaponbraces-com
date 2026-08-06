@@ -851,6 +851,56 @@ export default function GlobalAssets() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Bulk permission switch confirmation */}
+      <AlertDialog open={!!bulkFlag} onOpenChange={(o) => !o && setBulkFlag(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Mark all {bulkFlag === 'downloadable' ? 'downloadable' : 'viewable'}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This is a permission switch, not a download. It will let anyone who can see this
+              project {bulkFlag === 'downloadable' ? 'download' : 'view'} the{' '}
+              {filtered.filter(a => isDeletable(a.id)).length} file(s) currently shown by your filters.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={async () => { const f = bulkFlag; setBulkFlag(null); if (f) await applyBulkFlag(f); }}>
+              Apply
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Bulk download with filename prefix */}
+      <AlertDialog open={bulkDownloadOpen} onOpenChange={(o) => !o && !downloading && setBulkDownloadOpen(false)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Download {downloadCandidates.length} file(s) as ZIP</AlertDialogTitle>
+            <AlertDialogDescription>
+              Optionally add a prefix — every file inside the ZIP is renamed to
+              "prefix_originalname". Files you are not allowed to download are skipped.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <Input
+            value={downloadPrefix}
+            onChange={(e) => setDownloadPrefix(e.target.value)}
+            placeholder="e.g. RheaNair-Pre"
+            className="mt-2"
+          />
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={downloading}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={downloading}
+              onClick={(e) => { e.preventDefault(); runBulkDownload(); }}
+            >
+              {downloading ? 'Preparing…' : 'Download ZIP'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
