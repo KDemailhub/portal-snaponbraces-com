@@ -135,7 +135,11 @@ export async function sendEstimate(estimateId: string, opts: { pin?: string | nu
     .select()
     .single();
   if (error) throw error;
-  await emit('estimate.sent', estimateId, data?.patient_id, { share_token });
+  await emit('estimate.sent', estimateId, data?.patient_id, {
+    share_token,
+    invoice_number: data?.invoice_number ?? null,
+    patient_name: data?.patient_name ?? null,
+  });
   return data;
 }
 
