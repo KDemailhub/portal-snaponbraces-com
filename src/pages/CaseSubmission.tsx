@@ -2,7 +2,7 @@ import BackButton from '@/components/BackButton';
 import { uploadAsset, linkAssetTo } from '@/services/assets';
 import { useState, useEffect, useRef } from 'react';
 import { formatDateTime } from '@/lib/utils';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from '@/lib/router-compat';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { useUserScope } from '@/hooks/useUserScope';

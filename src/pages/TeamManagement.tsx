@@ -1,7 +1,7 @@
 import BackButton from '@/components/BackButton';
 import { useEffect, useState } from 'react';
 import { formatDate } from '@/lib/utils';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router-compat';
 import { useAuth } from '@/hooks/useAuth';
 import { useImpersonation } from '@/hooks/useImpersonation';
 import { supabase } from '@/integrations/supabase/client';

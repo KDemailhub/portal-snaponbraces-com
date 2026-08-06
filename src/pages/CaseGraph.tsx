@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { EXCLUDE_ESTIMATES } from '@/lib/invoice-scope';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
 import { useRole } from '@/hooks/useRole';
 import { buildCareFlow, CareFlowSnapshot, StageId } from '@/lib/careflow-stages';
@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { Eye, ListTree, PanelRight, FileDown, Network as NetworkIcon } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link } from '@/lib/router-compat';
 import BackButton from '@/components/BackButton';
 import { exportCasePdf } from '@/lib/case-pdf';
 import { toast } from 'sonner';

@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { formatDate } from '@/lib/utils';
 import { SHARE_BASE_URL } from '@/lib/share-utils';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router-compat';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { supabase } from '@/integrations/supabase/client';

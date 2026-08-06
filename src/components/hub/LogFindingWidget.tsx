@@ -2,7 +2,7 @@
  * LogFindingWidget — placeholder projection that hands off to the full clinical-notes
  * page for the supplied patient (or prompts to pick one).
  */
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router-compat';
 import { Button } from '@/components/ui/button';
 import type { WidgetProps } from '@/lib/intent-registry';
 

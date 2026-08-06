@@ -12,7 +12,7 @@ import { formatMoney } from '@/lib/money';
 import { estimateStage } from '@/services/estimates';
 import { RelationalChip } from '@/components/RelationalChip';
 import { SHARE_BASE_URL, getInAppShareUrl, getPublicUrl } from '@/lib/share-utils';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from '@/lib/router-compat';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { useUserScope } from '@/hooks/useUserScope';

@@ -7,7 +7,7 @@
  * App.tsx — we mirror the most permissive set here so the tabs simply reflect
  * what the user can already reach.
  */
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink, useLocation } from '@/lib/router-compat';
 import { FileText, DollarSign, Receipt, BarChart3, FileSignature } from 'lucide-react';
 import { useRole } from '@/hooks/useRole';
 

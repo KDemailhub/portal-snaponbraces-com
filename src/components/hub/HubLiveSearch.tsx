@@ -12,7 +12,7 @@
  * patients-only RPC. Esc steps back.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router-compat';
 import {
   Loader2, User, Receipt, FileText, ClipboardList, Activity, ArrowRight,
   LayoutGrid, BarChart3, Sparkles, Calendar, MessageSquare, Network,

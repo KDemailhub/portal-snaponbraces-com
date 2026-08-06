@@ -13,7 +13,7 @@ import { useVoiceIntent } from '@/hooks/useVoiceIntent';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { HubLiveSearch, type HubSearchPick } from '@/components/hub/HubLiveSearch';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router-compat';
 import { parseIntent } from '@/lib/intent-parser';
 
 export interface ClassifiedIntent {

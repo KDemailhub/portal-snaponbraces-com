@@ -10,7 +10,7 @@
  * Deep links /inbox/next and /inbox/all redirect here with the right view.
  */
 import { useState, useMemo, lazy, Suspense } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from '@/lib/router-compat';
 import { ArrowLeft, Inbox as InboxIcon, Filter, Bell, ListTodo, Users as UsersIcon, Pencil } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';

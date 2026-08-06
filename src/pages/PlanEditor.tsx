@@ -6,7 +6,7 @@ import ShareSettingsDialog from '@/components/ShareSettingsDialog';
 import { Share2 } from 'lucide-react';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
 import { SHARE_BASE_URL } from '@/lib/share-utils';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from '@/lib/router-compat';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { usePermissions } from '@/hooks/usePermissions';

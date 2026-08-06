@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation } from '@/lib/router-compat';
 import { useQuery } from '@tanstack/react-query';
 import { LogOut, User, Search, MoreHorizontal, HelpCircle } from 'lucide-react';
 

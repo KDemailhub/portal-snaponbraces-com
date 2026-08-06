@@ -17,7 +17,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { toast } from 'sonner';
 import { Plus, Trash2, GripVertical, ChevronDown, HelpCircle, Mail, Eye, Send, Save, Search, FileSpreadsheet } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link } from '@/lib/router-compat';
 import ToothChartSelector, { ToothSelection } from '@/components/ToothChartSelector';
 import ItemSpecEditor from '@/components/preset/ItemSpecEditor';
 import ProcedureBOMDialog from '@/components/inventory/ProcedureBOMDialog';

@@ -5,7 +5,7 @@
  * lands back where they were the next time they open Kanban.
  */
 import { useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation } from '@/lib/router-compat';
 import { LayoutList, Columns3 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 

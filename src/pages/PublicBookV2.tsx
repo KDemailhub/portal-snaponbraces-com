@@ -4,7 +4,7 @@
  * the patient companion dashboard renders the same panel inside a Sheet.
  */
 import { useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams } from '@/lib/router-compat';
 import { Card, CardContent } from '@/components/ui/card';
 import SnaponLogo from '@/components/SnaponLogo';
 import BookingCalendarPanel from '@/components/booking/BookingCalendarPanel';

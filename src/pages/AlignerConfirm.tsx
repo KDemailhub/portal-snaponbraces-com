@@ -3,7 +3,7 @@
  * Validates token via edge fn, lets patient confirm change date in 2 clicks.
  */
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from '@/lib/router-compat';
 import { Loader2, CheckCircle2, AlertCircle, Camera, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

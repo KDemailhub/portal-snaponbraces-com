@@ -12,7 +12,7 @@
  * with an active "currently open" tab model — like a browser.
  */
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation } from '@/lib/router-compat';
 import { X, Plus, FileText, User, Receipt, ClipboardList, Wrench, LayoutGrid, FileSpreadsheet, ChevronDown } from 'lucide-react';
 import {
   useOpenTabs, upsertTab, setTabScroll, getTabScroll, setTabTitle, isTabbableRoute, deriveTabMeta, getRouteTabId, type OpenTab,
