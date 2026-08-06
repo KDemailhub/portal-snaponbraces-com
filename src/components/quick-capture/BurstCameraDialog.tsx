@@ -205,7 +205,7 @@ export default function BurstCameraDialog({ open, onOpenChange, onDone }: BurstC
         <div className="flex items-center justify-between gap-2 p-3">
           <p className="text-[11px] text-muted-foreground">
             Keep shooting — the camera stays open.
-            {!torchSupported && ' Flash isn’t available on this device’s browser camera.'}
+            {!torchSupported && ' Browser cameras cannot access the flash. For flash photos, use Shoot photo mode.'}
           </p>
           <Button type="button" size="sm" onClick={finish} disabled={!shots.length}>
             <Check className="h-4 w-4 mr-1" /> Add {shots.length || ''} photo{shots.length === 1 ? '' : 's'}
