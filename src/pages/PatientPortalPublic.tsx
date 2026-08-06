@@ -136,7 +136,7 @@ export default function PatientPortalPublic() {
   const cachedPin = () => (pinKey && typeof window !== 'undefined') ? window.sessionStorage.getItem(pinKey) || '' : '';
 
   const callPortal = async (withPin: string | null) => {
-    return await supabase.rpc('get_patient_portal', { _token: token, _pin: withPin });
+    return await supabase.rpc('get_patient_portal', { _token: token ?? '', _pin: withPin ?? undefined });
   };
 
   const reloadPortal = async () => {

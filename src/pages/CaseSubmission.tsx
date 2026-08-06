@@ -793,7 +793,7 @@ export default function CaseSubmission() {
       status: newStatus,
       history: [...currentHistory, historyEntry] as any,
       patient_id: patientIdToLink || null,
-    }).eq('id', id);
+    }).eq('id', id!);
     if (!error) {
       setCaseData(prev => prev ? { ...prev, status: newStatus, patient_id: patientIdToLink || undefined, history: [...currentHistory, historyEntry] } : prev);
       if (newStatus !== 'accepted') toast.success(`Case ${newStatus.replace('_', ' ')}`);
@@ -957,7 +957,7 @@ export default function CaseSubmission() {
                       </Button>
                     )}
                     <Button size="sm" variant="outline" className="text-destructive" onClick={async () => {
-                      const { error } = await supabase.from('case_requests').update({ is_deleted: true }).eq('id', id);
+                      const { error } = await supabase.from('case_requests').update({ is_deleted: true }).eq('id', id!);
                       if (!error) {
                         toast.success('Moved to archives');
                         await logAction({

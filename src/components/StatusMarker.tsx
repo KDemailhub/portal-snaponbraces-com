@@ -11,7 +11,7 @@ import { toast } from 'sonner';
 
 interface StatusMarkerProps {
   planId: string;
-  currentStatus: string;
+  currentStatus: string | null;
   onStatusChange?: (newStatus: string) => void;
   readOnly?: boolean;
 }
@@ -51,7 +51,7 @@ export default function StatusMarker({ planId, currentStatus, onStatusChange, re
   }
 
   return (
-    <Select value={currentStatus} onValueChange={handleStatusChange}>
+    <Select value={currentStatus ?? ''} onValueChange={handleStatusChange}>
       <SelectTrigger className="w-[120px] h-7 text-xs">
         <SelectValue>
           <Badge className={`text-xs ${statusConfig.color}`}>

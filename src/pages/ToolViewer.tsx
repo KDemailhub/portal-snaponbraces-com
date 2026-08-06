@@ -9,6 +9,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, ExternalLink, Loader2, Maximize2, Minimize2, X } from 'lucide-react';
 import { logAction } from '@/lib/audit';
+import { getToolAsset } from '@/lib/get-tool-asset.functions';
 import { toast } from 'sonner';
 
 interface ToolMeta {
@@ -106,18 +107,15 @@ export default function ToolViewer() {
         if (cancelled) return;
         setMeta(data as ToolMeta);
 
-        const { data: sign, error: sErr } = await supabase.functions.invoke('get-tool-asset', {
-          body: { toolId: data.id, ttl: 600 },
-        });
-        if (sErr) throw sErr;
+        const sign = await getToolAsset({ data: { toolId: data.id, ttl: 600 } });
         if (cancelled) return;
 
         if (data.kind === 'app') {
-          const res = await fetch((sign as any).url);
+          const res = await fetch(sign.url);
           const text = await res.text();
           setAppHtml(sanitizeAppHtml(text));
         } else {
-          setSignedUrl((sign as any).url);
+          setSignedUrl(sign.url);
         }
 
         // record view + audit

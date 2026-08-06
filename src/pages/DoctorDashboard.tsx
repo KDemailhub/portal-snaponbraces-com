@@ -22,9 +22,9 @@ interface Appointment {
   appointment_date: string;
   start_time: string;
   end_time: string | null;
-  duration_minutes: number;
-  type: string;
-  status: string;
+  duration_minutes: number | null;
+  type: string | null;
+  status: string | null;
   room: string | null;
   notes: string | null;
   checked_in_at: string | null;
@@ -241,8 +241,8 @@ export default function DoctorDashboard() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Badge className={`text-[10px] ${STATUS_COLORS[appt.status] || 'bg-muted'}`}>
-                      {appt.status.replace('_', ' ')}
+                    <Badge className={`text-[10px] ${STATUS_COLORS[appt.status ?? ''] || 'bg-muted'}`}>
+                      {(appt.status ?? '').replace('_', ' ')}
                     </Badge>
                     {appt.status === 'checked_in' && (
                       <Button size="sm" variant="outline" onClick={() => startConsultation(appt)} className="gap-1 text-xs">

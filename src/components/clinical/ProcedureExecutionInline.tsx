@@ -28,10 +28,10 @@ interface ProcedureRecord {
   patient_id: string;
   procedure_name: string;
   procedure_code: string | null;
-  tooth_numbers: string[];
-  status: string;
-  fee: number;
-  billing_status: string;
+  tooth_numbers: string[] | null;
+  status: string | null;
+  fee: number | null;
+  billing_status: string | null;
   treatment_option_id: string | null;
   provider_id: string | null;
   completed_by: string | null;

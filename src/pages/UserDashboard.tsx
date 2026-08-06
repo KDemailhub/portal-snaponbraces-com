@@ -42,14 +42,14 @@ interface PhaseRow {
 interface PlanRow {
   id: string;
   plan_name: string;
-  status: string;
+  status: string | null;
   plan_date: string | null;
   phase_id: string;
   patient_id: string;
   patient_name: string;
   phase_name: string;
   remarks_count?: number;
-  share_token?: string;
+  share_token?: string | null;
 }
 
 interface CaseRequestRow {
@@ -206,7 +206,7 @@ export default function UserDashboard() {
     });
   }, [patients, phases, plans, search]);
 
-  const statusColor = (s: string) => {
+  const statusColor = (s: string | null) => {
     const map: Record<string, string> = {
       draft: 'bg-muted text-muted-foreground', published: 'bg-primary/10 text-primary',
       ongoing: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
@@ -217,7 +217,7 @@ export default function UserDashboard() {
       pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
       accepted: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
     };
-    return map[s] || 'bg-muted text-muted-foreground';
+    return map[s ?? ''] || 'bg-muted text-muted-foreground';
   };
 
   return (

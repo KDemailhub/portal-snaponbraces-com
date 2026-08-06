@@ -12,6 +12,7 @@
  *
  * No additional fetches, no module-specific assumptions.
  */
+import type { ReactElement } from 'react';
 import { useRole } from '@/hooks/useRole';
 import { useViewProjection } from '@/hooks/useViewProjection';
 import KpiTile from './KpiTile';
@@ -31,7 +32,7 @@ export default function RoleDashboardOverview() {
 
   const tiles = (() => {
     if (!p) return [];
-    const rows: { key: string; node: JSX.Element }[] = [];
+    const rows: { key: string; node: ReactElement }[] = [];
     const push = (key: string, node: JSX.Element) => rows.push({ key, node });
 
     if (p.open_alerts != null && p.open_alerts > 0) {

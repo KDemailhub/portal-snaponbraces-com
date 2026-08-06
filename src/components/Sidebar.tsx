@@ -186,7 +186,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
   ];
 
   // Clinical
-  const clinicalLinks = [
+  const clinicalLinks: Array<{ to: string; icon: any; label: string; show: boolean }> = [
     // Consent Forms intentionally removed from the primary sidebar — the
     // Catalogue (/admin/catalog?tab=consent) is now the canonical CRUD
     // surface; cmd-K + the per-patient Generate dialog keep the page reachable.

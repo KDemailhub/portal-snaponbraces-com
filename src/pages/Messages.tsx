@@ -91,7 +91,7 @@ export default function Messages() {
     });
     setAllProfiles(
       (profiles || [])
-        .filter(p => p.user_id !== (effectiveUserId || user?.id))
+        .filter((p): p is { user_id: string; display_name: string | null } => !!p.user_id && p.user_id !== (effectiveUserId || user?.id))
         .map(p => ({ ...p, email: null, badge: assignMap.get(p.user_id) || '' }))
     );
   };

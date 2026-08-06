@@ -45,7 +45,7 @@ interface PhaseRow {
 interface PlanRow {
   id: string;
   plan_name: string;
-  status: string;
+  status: string | null;
   plan_date: string | null;
   phase_id: string;
   patient_id: string;
@@ -223,14 +223,14 @@ export default function ClientDashboard() {
     return filteredPatients.map(patient => {
       const patientPhases = phases.filter(ph => ph.patient_id === patient.id).sort((a, b) => a.phase_order - b.phase_order);
       const patientPlans = plans.filter(p => p.patient_id === patient.id);
-      const publishedCount = patientPlans.filter(p => ['published', 'approved'].includes(p.status)).length;
+      const publishedCount = patientPlans.filter(p => ['published', 'approved'].includes(p.status ?? '')).length;
       const latestStatus = patientPlans.length > 0 ? patientPlans[0].status : 'no plans';
       const totalRemarks = patientPlans.reduce((sum, p) => sum + (p.remarks_count || 0), 0);
       return { ...patient, phases: patientPhases, plans: patientPlans, publishedCount, latestStatus, totalRemarks };
     });
   }, [filteredPatients, phases, plans]);
 
-  const statusColor = (s: string) => {
+  const statusColor = (s: string | null) => {
     const map: Record<string, string> = {
       draft: 'bg-muted text-muted-foreground', published: 'bg-primary/10 text-primary',
       ongoing: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
@@ -242,7 +242,7 @@ export default function ClientDashboard() {
       in_progress: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
       'no plans': 'bg-muted text-muted-foreground',
     };
-    return map[s] || 'bg-muted text-muted-foreground';
+    return map[s ?? ''] || 'bg-muted text-muted-foreground';
   };
 
   if (expired) {
@@ -291,7 +291,7 @@ export default function ClientDashboard() {
               </div>
               <div>
                 <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Published Plans</p>
-                <p className="text-lg font-bold">{plans.filter(p => ['published', 'approved'].includes(p.status)).length}</p>
+                <p className="text-lg font-bold">{plans.filter(p => ['published', 'approved'].includes(p.status ?? '')).length}</p>
               </div>
             </CardContent>
           </Card>
