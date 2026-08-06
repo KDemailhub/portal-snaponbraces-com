@@ -73,7 +73,9 @@ export default function Inbox() {
   const [attachOpen, setAttachOpen] = useState(false);
   const [attachTargets, setAttachTargets] = useState<QuickCapture[]>([]);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
-  const { captures, isLoading, archiveCapture, deleteCapture } = useQuickCaptures({ status: tab });
+  const { captures, isLoading, archiveCapture, deleteCapture, updateCapture } = useQuickCaptures({ status: tab });
+  const [renamingKey, setRenamingKey] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState('');
   const { data: pendingCount = 0 } = useCaptureStatusCount('pending');
   const { data: attachedCount = 0 } = useCaptureStatusCount('attached');
   const { data: archivedCount = 0 } = useCaptureStatusCount('archived');
@@ -139,6 +141,27 @@ export default function Inbox() {
     });
   };
   const openAttachOne = (c: QuickCapture) => { setAttachTargets([c]); setAttachOpen(true); };
+
+  /** Rename a whole capture session (applies to every row in the group). */
+  const saveRename = async (rows: QuickCapture[]) => {
+    const name = renameValue.trim();
+    setRenamingKey(null);
+    if (!name) return;
+    await Promise.all(rows.map((r) => updateCapture.mutateAsync({ id: r.id, patch: { event_name: name } })));
+  };
+
+  /** Split the selected captures out into their own new session. */
+  const splitSelection = async () => {
+    const rows = captures.filter((c) => selected.has(c.id));
+    if (!rows.length) return;
+    const groupId = crypto.randomUUID();
+    const name = `Split · ${formatProjectDateTime(new Date().toISOString())}`;
+    await Promise.all(rows.map((r) => updateCapture.mutateAsync({
+      id: r.id, patch: { event_group_id: groupId, event_name: name },
+    })));
+    setSelected(new Set());
+  };
+
   const openAttachBulk = () => {
     const rows = captures.filter((c) => selected.has(c.id));
     if (!rows.length) return;
@@ -227,6 +250,11 @@ export default function Inbox() {
                   Attach {selected.size} to…
                 </Button>
               )}
+              {selected.size > 0 && (
+                <Button size="sm" variant="outline" className="h-8 text-xs" onClick={splitSelection}>
+                  New session from {selected.size}
+                </Button>
+              )}
             </div>
             <p className="text-[10px] text-muted-foreground">
               Showing {filtered.length} of {captures.length} in this tab
@@ -261,7 +289,30 @@ export default function Inbox() {
                             aria-label={`Select event ${g.name}`}
                           />
                         )}
-                        <span className="text-xs font-medium truncate flex-1">{g.name}</span>
+                        {renamingKey === g.key ? (
+                          <>
+                            <Input
+                              value={renameValue}
+                              onChange={(e) => setRenameValue(e.target.value)}
+                              onKeyDown={(e) => { if (e.key === 'Enter') saveRename(g.rows); if (e.key === 'Escape') setRenamingKey(null); }}
+                              className="h-6 text-xs flex-1"
+                              autoFocus
+                              aria-label="Session name"
+                            />
+                            <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => saveRename(g.rows)}>Save</Button>
+                          </>
+                        ) : (
+                          <>
+                            <span className="text-xs font-medium truncate flex-1">{g.name}</span>
+                            <Button
+                              size="sm" variant="ghost" className="h-6 w-6 p-0"
+                              title="Rename session"
+                              onClick={() => { setRenamingKey(g.key); setRenameValue(g.rows[0]?.event_name ?? ''); }}
+                            >
+                              <Pencil className="h-3 w-3" />
+                            </Button>
+                          </>
+                        )}
                         <span className="text-[10px] text-muted-foreground">{g.rows.length} item{g.rows.length === 1 ? '' : 's'}</span>
                       </div>
                       <div className="p-2 space-y-2">
