@@ -159,7 +159,7 @@ export default function NotificationSettings() {
 
   useEffect(() => {
     supabase.from('notification_templates').select('*').order('event_type').then(({ data }) => {
-      setTemplates((data || []) as Template[]);
+      setTemplates(((data || []) as Template[]).map((t) => ({ ...t, recipient_roles: asRoles(t.recipient_roles) })));
     });
   }, []);
 
