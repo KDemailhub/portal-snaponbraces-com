@@ -60,7 +60,7 @@ interface PlanRow {
   id: string;
   phase_id: string;
   plan_name: string;
-  status: string;
+  status: string | null;
   share_token: string | null;
   plan_date: string | null;
 }
@@ -101,7 +101,7 @@ export default function Dashboard() {
     supabase.from('profiles_public').select('user_id, display_name').then(({ data }) => {
       if (data) {
         const map: Record<string, string> = {};
-        data.forEach(p => { map[p.user_id] = p.display_name || ''; });
+        data.forEach(p => { if (p.user_id) map[p.user_id] = p.display_name || ''; });
         setProfileMap(map);
       }
     });

@@ -29,7 +29,7 @@ interface Message {
   id: string;
   case_id: string | null;
   sender_id: string;
-  content: string;
+  content: string | null;
   type: 'internal' | 'external';
   created_at: string;
   sender_name?: string;
@@ -140,7 +140,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
         ...m, type: m.type as 'internal' | 'external',
         sender_name: profileMap[m.sender_id] || 'Unknown',
         attachments: m.attachments as any as Attachment[] || []
-      })));
+      } as Message)));
     } else {setMessages([]);}
     setLoading(false);
   };
@@ -408,10 +408,10 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
           <button
             key={p.user_id}
             className="w-full text-left px-3 py-1.5 text-sm hover:bg-accent flex items-center gap-2"
-            onClick={() => insertMention(p.display_name || p.user_id.slice(0, 8))}>
+            onClick={() => insertMention(p.display_name || (p.user_id || '').slice(0, 8))}>
             
                 <AtSign className="w-3 h-3 text-muted-foreground" />
-                {p.display_name || p.user_id.slice(0, 8)}
+                {p.display_name || (p.user_id || '').slice(0, 8)}
               </button>
           )}
           </div>

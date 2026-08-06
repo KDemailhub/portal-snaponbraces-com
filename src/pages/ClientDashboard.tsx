@@ -45,7 +45,7 @@ interface PhaseRow {
 interface PlanRow {
   id: string;
   plan_name: string;
-  status: string;
+  status: string | null;
   plan_date: string | null;
   phase_id: string;
   patient_id: string;

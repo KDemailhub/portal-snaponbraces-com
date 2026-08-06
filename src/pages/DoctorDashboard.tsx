@@ -22,9 +22,9 @@ interface Appointment {
   appointment_date: string;
   start_time: string;
   end_time: string | null;
-  duration_minutes: number;
-  type: string;
-  status: string;
+  duration_minutes: number | null;
+  type: string | null;
+  status: string | null;
   room: string | null;
   notes: string | null;
   checked_in_at: string | null;

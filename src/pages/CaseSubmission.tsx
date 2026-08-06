@@ -793,7 +793,7 @@ export default function CaseSubmission() {
       status: newStatus,
       history: [...currentHistory, historyEntry] as any,
       patient_id: patientIdToLink || null,
-    }).eq('id', id);
+    }).eq('id', id!);
     if (!error) {
       setCaseData(prev => prev ? { ...prev, status: newStatus, patient_id: patientIdToLink || undefined, history: [...currentHistory, historyEntry] } : prev);
       if (newStatus !== 'accepted') toast.success(`Case ${newStatus.replace('_', ' ')}`);

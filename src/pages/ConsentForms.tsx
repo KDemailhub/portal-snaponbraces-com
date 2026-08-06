@@ -32,11 +32,11 @@ import { Download } from 'lucide-react';
 interface ConsentTemplate {
   id: string;
   name: string;
-  category: string;
+  category: string | null;
   body_html: string;
   fields?: unknown;
-  is_active: boolean;
-  created_at: string;
+  is_active: boolean | null;
+  created_at: string | null;
 }
 
 interface PatientOption { id: string; patient_name: string; doctor_name: string | null; patient_age: number | null }
