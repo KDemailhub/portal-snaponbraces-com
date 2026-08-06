@@ -97,8 +97,8 @@ export default function PublicBooking() {
     const { data: res } = await supabase.rpc('create_public_booking', {
       _token: token!,
       _patient_name: name.trim(),
-      _contact_phone: phone.trim() || undefined,
-      _contact_email: email.trim() || undefined,
+      _contact_phone: phone.trim() || '',
+      _contact_email: email.trim() || '',
       _start_at: picked.start_at,
       _notes: notes.trim() || undefined,
       _pin: cachedPin() || undefined,

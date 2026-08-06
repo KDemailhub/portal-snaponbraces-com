@@ -6,6 +6,7 @@ import { CheckCircle2, XCircle, RefreshCw, Loader2, AlertTriangle } from "lucide
 import { format } from "date-fns";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { supabase } from "@/integrations/supabase/client";
+import { healthCheck } from "@/lib/health-check.functions";
 
 type WiringReport = {
   unmappedEvents: string[];
