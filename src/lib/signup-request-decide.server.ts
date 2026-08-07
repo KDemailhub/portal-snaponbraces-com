@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
+import { handleSendTransactionalEmail } from '@/lib/send-transactional-email.server';
 
 const Body = z.object({
   id: z.string().uuid(),
@@ -47,18 +48,15 @@ export async function handleSignupRequestDecide(data: SignupRequestDecideInput, 
       reviewed_at: new Date().toISOString(),
     }).eq('id', id);
 
-    await admin.functions.invoke('send-transactional-email', {
-      body: {
-        templateName: 'signup-info-requested',
-        recipientEmail: reqRow.email,
-        replyTo: callerProfile?.email,
-        idempotencyKey: `signup-info-${id}-${newCount}`,
-        templateData: {
-          applicant_name: reqRow.full_name,
-          admin_name: callerProfile?.display_name || 'The admin team',
-          admin_email: callerProfile?.email || '',
-          message,
-        },
+    await handleSendTransactionalEmail({
+      templateName: 'signup-info-requested',
+      recipientEmail: reqRow.email,
+      idempotencyKey: `signup-info-${id}-${newCount}`,
+      templateData: {
+        applicant_name: reqRow.full_name,
+        admin_name: callerProfile?.display_name || 'The admin team',
+        admin_email: callerProfile?.email || '',
+        message,
       },
     });
     return { ok: true, status: 'info_requested' };
@@ -72,16 +70,13 @@ export async function handleSignupRequestDecide(data: SignupRequestDecideInput, 
       reviewed_at: new Date().toISOString(),
     }).eq('id', id);
 
-    await admin.functions.invoke('send-transactional-email', {
-      body: {
-        templateName: 'signup-rejected',
-        recipientEmail: reqRow.email,
-        replyTo: callerProfile?.email,
-        idempotencyKey: `signup-rej-${id}`,
-        templateData: {
-          applicant_name: reqRow.full_name,
-          reason: message || '',
-        },
+    await handleSendTransactionalEmail({
+      templateName: 'signup-rejected',
+      recipientEmail: reqRow.email,
+      idempotencyKey: `signup-rej-${id}`,
+      templateData: {
+        applicant_name: reqRow.full_name,
+        reason: message || '',
       },
     });
     return { ok: true, status: 'rejected' };
@@ -133,17 +128,15 @@ export async function handleSignupRequestDecide(data: SignupRequestDecideInput, 
   });
   const action_link = linkData?.properties?.action_link || `${PUBLIC_SITE_URL}/reset-password`;
 
-  await admin.functions.invoke('send-transactional-email', {
-    body: {
-      templateName: 'signup-approved',
-      recipientEmail: reqRow.email,
-      idempotencyKey: `signup-approved-${id}`,
-      templateData: {
-        applicant_name: reqRow.full_name,
-        role,
-        action_link,
-        extra_note: message || '',
-      },
+  await handleSendTransactionalEmail({
+    templateName: 'signup-approved',
+    recipientEmail: reqRow.email,
+    idempotencyKey: `signup-approved-${id}`,
+    templateData: {
+      applicant_name: reqRow.full_name,
+      role,
+      action_link,
+      extra_note: message || '',
     },
   });
 

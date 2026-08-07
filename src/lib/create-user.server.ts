@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
+import { handleSendTransactionalEmail } from '@/lib/send-transactional-email.server';
 import { checkRateLimit, RateLimitError } from '@/lib/rate-limit.server';
 
 const VALID_ROLES = ['admin', 'user', 'lab', 'clinic', 'doctor', 'customer_agent', 'coordinator', 'accounts', 'sales', 'production', 'dispatch', 'designer', 'receptionist', 'patient'];
@@ -86,13 +87,11 @@ export async function handleCreateUser(data: CreateUserInput, context: { userId:
   }
 
   try {
-    await supabaseAdmin.functions.invoke('send-transactional-email', {
-      body: {
-        templateName: 'welcome-user',
-        recipientEmail: email,
-        idempotencyKey: `welcome-${userId}`,
-        templateData: { display_name: display_name || email, email },
-      },
+    await handleSendTransactionalEmail({
+      templateName: 'welcome-user',
+      recipientEmail: email,
+      idempotencyKey: `welcome-${userId}`,
+      templateData: { display_name: display_name || email, email },
     });
     await supabaseAdmin.from('notifications').insert({
       user_id: userId,

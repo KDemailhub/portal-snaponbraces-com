@@ -5,7 +5,9 @@ import { Mic, Square, Loader2, Sparkles, Save, Trash2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { supabase } from '@/integrations/supabase/client';
+import { useServerFn } from '@tanstack/react-start';
+import { transcribeAudio } from '@/lib/transcribe-audio.functions';
+import { extractCaseFromVoice } from '@/lib/extract-case-from-voice.functions';
 import { toast } from 'sonner';
 
 export interface ExtractedCase {
@@ -26,6 +28,8 @@ interface Props {
 }
 
 export default function VoiceCaseCapture({ onExtracted, knownRequestTypes }: Props) {
+  const transcribeAudioFn = useServerFn(transcribeAudio);
+  const extractCaseFromVoiceFn = useServerFn(extractCaseFromVoice);
   const [recording, setRecording] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
@@ -75,10 +79,7 @@ export default function VoiceCaseCapture({ onExtracted, knownRequestTypes }: Pro
       const base64 = btoa(binary);
 
       // Step 1: transcribe only. AI extraction is opt-in via the review dialog.
-      const { data: transcribeData, error: tErr } = await supabase.functions.invoke('transcribe-audio', {
-        body: { audio_base64: base64, mime_type: 'audio/webm' },
-      });
-      if (tErr) throw tErr;
+      const transcribeData = await transcribeAudioFn({ data: { audio_base64: base64, mime_type: 'audio/webm' } });
       const transcript = transcribeData?.transcription || '';
       if (!transcript) { toast.error('No speech detected'); return; }
       setTranscriptDraft(transcript);
@@ -96,11 +97,8 @@ export default function VoiceCaseCapture({ onExtracted, knownRequestTypes }: Pro
     if (!transcript) { toast.error('Transcript is empty'); return; }
     setAnalyzing(true);
     try {
-      const { data, error } = await supabase.functions.invoke('extract-case-from-voice', {
-        body: { transcript, request_type_options: knownRequestTypes || [] },
-      });
-      if (error) throw error;
-      onExtracted(data?.extracted || {});
+      const data = await extractCaseFromVoiceFn({ data: { transcript, request_type_options: knownRequestTypes || [] } });
+      onExtracted((data?.extracted as ExtractedCase) || {});
       toast.success('Form filled from voice — review and submit', { icon: <Sparkles className="h-4 w-4" /> });
       setReviewOpen(false);
     } catch (e: any) {
