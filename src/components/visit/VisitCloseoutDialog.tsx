@@ -40,6 +40,7 @@ export default function VisitCloseoutDialog({
 }: Props) {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const sendTransactionalEmailFn = useServerFn(sendTransactionalEmail);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [reminder, setReminder] = useState('');

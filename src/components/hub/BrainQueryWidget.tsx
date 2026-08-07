@@ -10,6 +10,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Link, useLocation, useNavigate } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
+import { useServerFn } from '@tanstack/react-start';
+import { kbQuery } from '@/lib/kb-query.functions';
 import { useRole } from '@/hooks/useRole';
 import { matchCatalogue, resolveRoute, type CatalogueHit } from '@/lib/nav-catalogue';
 import { moduleTagForRoute } from '@/lib/module-tags';
@@ -23,6 +25,7 @@ interface Citation {
 }
 
 export default function BrainQueryWidget({ entities }: WidgetProps) {
+  const callKbQuery = useServerFn(kbQuery);
   const initial = (entities?.query as string) || (entities?.utterance as string) || '';
   const [q, setQ] = useState(initial);
   const [answer, setAnswer] = useState<string | null>(null);
@@ -44,13 +47,12 @@ export default function BrainQueryWidget({ entities }: WidgetProps) {
     try {
       // Run RAG + local nav matcher in parallel
       const navPromise = Promise.resolve(matchCatalogue(q, 5));
-      const ragPromise = supabase.functions.invoke('kb-query', {
-        body: { question: q, module_tag: moduleTagForRoute(location.pathname) },
+      const ragPromise = callKbQuery({
+        data: { question: q, module_tag: moduleTagForRoute(location.pathname) },
       });
-      const [{ data, error }, hits] = await Promise.all([ragPromise, navPromise]);
+      const [data, hits] = await Promise.all([ragPromise, navPromise]);
       setNavHits(hits);
 
-      if (error) throw error;
       if (data?.empty) {
         if (hits.length === 0) setEmpty(true);
       } else {
