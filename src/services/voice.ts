@@ -14,7 +14,6 @@
  * Adopt incrementally — these helpers are additive and fully typed.
  */
 
-import { useServerFn } from '@tanstack/react-start';
 import { transcribeAudio as transcribeAudioFn } from '@/lib/transcribe-audio.functions';
 import { extractCaseFromVoice } from '@/lib/extract-case-from-voice.functions';
 import { extractClinicalFromVoice } from '@/lib/extract-clinical-from-voice.functions';

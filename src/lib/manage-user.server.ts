@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
+import { handleSendTransactionalEmail } from '@/lib/send-transactional-email.server';
 import { checkRateLimit, RateLimitError } from '@/lib/rate-limit.server';
 
 const VALID_ROLES = ['admin', 'user', 'lab', 'clinic', 'doctor', 'customer_agent', 'coordinator', 'accounts', 'sales', 'production', 'dispatch', 'designer'];
@@ -102,13 +103,11 @@ export async function handleManageUser(data: ManageUserInput, context: { userId:
           is_read: false,
         });
         if (target?.email) {
-          await adminClient.functions.invoke('send-transactional-email', {
-            body: {
-              templateName: 'welcome-user',
-              recipientEmail: target.email,
-              idempotencyKey: `role-${user_id}-${new_role}-${Date.now()}`,
-              templateData: { display_name: target.display_name || target.email, email: target.email },
-            },
+          await handleSendTransactionalEmail({
+            templateName: 'welcome-user',
+            recipientEmail: target.email,
+            idempotencyKey: `role-${user_id}-${new_role}-${Date.now()}`,
+            templateData: { display_name: target.display_name || target.email, email: target.email },
           });
         }
         const { data: admins } = await adminClient.from('user_roles').select('user_id').eq('role', 'admin');
