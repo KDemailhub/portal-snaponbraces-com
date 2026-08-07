@@ -105,6 +105,7 @@ import { Route as ShellWorkOrderIdRouteImport } from './routes/_shell/work-order
 import { Route as ShellBillingEstimateEstimateIdRouteImport } from './routes/_shell/billing.estimate.$estimateId'
 import { Route as ShellBillingEstimateNewRouteImport } from './routes/_shell/billing.estimate.new'
 import { Route as ShellProductionJobIdRouteImport } from './routes/_shell/production.job.$id'
+import { Route as LovableEmailQueueProcessRouteImport } from './routes/lovable/email/queue/process'
 
 const ShellRoute = ShellRouteImport.update({
   id: '/_shell',
@@ -592,6 +593,12 @@ const ShellProductionJobIdRoute = ShellProductionJobIdRouteImport.update({
   path: '/job/$id',
   getParentRoute: () => ShellProductionRoute,
 } as any)
+const LovableEmailQueueProcessRoute =
+  LovableEmailQueueProcessRouteImport.update({
+    id: '/lovable/email/queue/process',
+    path: '/lovable/email/queue/process',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof ShellIndexRoute
@@ -689,6 +696,7 @@ export interface FileRoutesByFullPath {
   '/billing/estimate/$estimateId': typeof ShellBillingEstimateEstimateIdRoute
   '/billing/estimate/new': typeof ShellBillingEstimateNewRoute
   '/production/job/$id': typeof ShellProductionJobIdRoute
+  '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
 }
 export interface FileRoutesByTo {
   '/admin-activate': typeof AdminActivateRoute
@@ -786,6 +794,7 @@ export interface FileRoutesByTo {
   '/billing/estimate/$estimateId': typeof ShellBillingEstimateEstimateIdRoute
   '/billing/estimate/new': typeof ShellBillingEstimateNewRoute
   '/production/job/$id': typeof ShellProductionJobIdRoute
+  '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -885,6 +894,7 @@ export interface FileRoutesById {
   '/_shell/billing/estimate/$estimateId': typeof ShellBillingEstimateEstimateIdRoute
   '/_shell/billing/estimate/new': typeof ShellBillingEstimateNewRoute
   '/_shell/production/job/$id': typeof ShellProductionJobIdRoute
+  '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -984,6 +994,7 @@ export interface FileRouteTypes {
     | '/billing/estimate/$estimateId'
     | '/billing/estimate/new'
     | '/production/job/$id'
+    | '/lovable/email/queue/process'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/admin-activate'
@@ -1081,6 +1092,7 @@ export interface FileRouteTypes {
     | '/billing/estimate/$estimateId'
     | '/billing/estimate/new'
     | '/production/job/$id'
+    | '/lovable/email/queue/process'
   id:
     | '__root__'
     | '/_shell'
@@ -1179,6 +1191,7 @@ export interface FileRouteTypes {
     | '/_shell/billing/estimate/$estimateId'
     | '/_shell/billing/estimate/new'
     | '/_shell/production/job/$id'
+    | '/lovable/email/queue/process'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1200,6 +1213,7 @@ export interface RootRouteChildren {
   ReportTokenRoute: typeof ReportTokenRoute
   SnapTokenRoute: typeof SnapTokenRoute
   VIdRoute: typeof VIdRoute
+  LovableEmailQueueProcessRoute: typeof LovableEmailQueueProcessRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1876,6 +1890,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellProductionJobIdRouteImport
       parentRoute: typeof ShellProductionRoute
     }
+    '/lovable/email/queue/process': {
+      id: '/lovable/email/queue/process'
+      path: '/lovable/email/queue/process'
+      fullPath: '/lovable/email/queue/process'
+      preLoaderRoute: typeof LovableEmailQueueProcessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -2161,17 +2182,8 @@ const rootRouteChildren: RootRouteChildren = {
   ReportTokenRoute: ReportTokenRoute,
   SnapTokenRoute: SnapTokenRoute,
   VIdRoute: VIdRoute,
+  LovableEmailQueueProcessRoute: LovableEmailQueueProcessRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}

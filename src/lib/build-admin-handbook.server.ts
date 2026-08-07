@@ -86,7 +86,7 @@ export async function handleBuildAdminHandbook(
     });
   }
 
-  const total = doc.internal.getNumberOfPages();
+  const total = doc.getNumberOfPages();
   for (let i = 1; i <= total; i++) {
     doc.setPage(i);
     doc.setFont('helvetica', 'normal');

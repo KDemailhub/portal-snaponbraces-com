@@ -494,7 +494,7 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
 
                     <div className="flex items-center justify-between">
                       <p className="text-[10px] text-muted-foreground">
-                        {proc.provider_name} · {format(new Date(proc.created_at), 'dd/MM/yyyy HH:mm')}
+                        {proc.provider_name} · {proc.created_at ? format(new Date(proc.created_at), 'dd/MM/yyyy HH:mm') : '—'}
                         {proc.completed_at && ` · Completed ${format(new Date(proc.completed_at), 'dd/MM/yyyy HH:mm')}`}
                       </p>
                       <div className="flex gap-1">
