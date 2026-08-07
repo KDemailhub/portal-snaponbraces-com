@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
+import { handleSendTransactionalEmail } from '@/lib/send-transactional-email.server';
 
 async function sha256(s: string) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
@@ -97,20 +98,18 @@ export async function handleSignupRequestSubmit(p: SignupRequestSubmitInput) {
       });
       const { data: prof } = await admin.from('profiles').select('email, display_name').eq('user_id', a.user_id).maybeSingle();
       if (prof?.email) {
-        await admin.functions.invoke('send-transactional-email', {
-          body: {
-            templateName: 'signup-request-received',
-            recipientEmail: prof.email,
-            idempotencyKey: `signup-req-recv-${row.id}-${a.user_id}`,
-            templateData: {
-              admin_name: prof.display_name || 'Admin',
-              applicant_name: p.full_name,
-              applicant_email: p.email,
-              applicant_phone: `${cc} ${p.phone_number}`,
-              applicant_city: p.city,
-              applicant_title: p.title,
-              applicant_organization: p.organization || '',
-            },
+        await handleSendTransactionalEmail({
+          templateName: 'signup-request-received',
+          recipientEmail: prof.email,
+          idempotencyKey: `signup-req-recv-${row.id}-${a.user_id}`,
+          templateData: {
+            admin_name: prof.display_name || 'Admin',
+            applicant_name: p.full_name,
+            applicant_email: p.email,
+            applicant_phone: `${cc} ${p.phone_number}`,
+            applicant_city: p.city,
+            applicant_title: p.title,
+            applicant_organization: p.organization || '',
           },
         }).catch(() => { /* best-effort */ });
       }
