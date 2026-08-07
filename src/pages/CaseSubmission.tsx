@@ -8,7 +8,7 @@ import { useRole } from '@/hooks/useRole';
 import { useUserScope } from '@/hooks/useUserScope';
 import { supabase } from '@/integrations/supabase/client';
 import { useServerFn } from '@tanstack/react-start';
-import { autoTagImage } from '@/lib/auto-tag-image.functions';
+import { autoTagImage as autoTagImageServerFn } from '@/lib/auto-tag-image.functions';
 import { getCompanyPeers } from '@/lib/company-scope';
 import Header from '@/components/Header';
 import { Button } from '@/components/ui/button';
@@ -61,7 +61,7 @@ const normalizePresetForCaseRequest = (preset: any): Preset => ({
 });
 
 export default function CaseSubmission() {
-  const autoTagImageFn = useServerFn(autoTagImage);
+  const autoTagImageFn = useServerFn(autoTagImageServerFn);
   const { id } = useParams();
   const { user } = useAuth();
   const { isAdmin, loading: roleLoading } = useRole();

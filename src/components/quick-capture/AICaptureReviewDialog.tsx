@@ -71,7 +71,7 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
     setLoading(true);
     aiCaptureReviewFn({ data: { capture_id: capture.id } })
       .then((data) => {
-        setProposal((data?.proposal as Proposal) ?? null);
+        setProposal((data?.proposal as unknown as Proposal) ?? null);
       })
       .catch((error: any) => { setError(error?.message || 'Failed to load AI review'); })
       .finally(() => setLoading(false));
