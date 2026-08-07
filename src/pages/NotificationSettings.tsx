@@ -276,20 +276,19 @@ export default function NotificationSettings() {
         body = body.replace(regex, value);
       });
 
-      // Send via transactional email edge function
-      const { error } = await supabase.functions.invoke('send-transactional-email', {
-        body: {
-          templateName: 'notification-test',
-          recipientEmail: testEmailTarget,
-          idempotencyKey: `test-${template.id}-${Date.now()}`,
-          templateData: { title, body, event_type: template.event_type },
-        },
-      });
-
-      if (error) {
-        toast.error('Failed to send test email (email service may not be configured yet)');
-      } else {
+      // Send via transactional email server function
+      try {
+        await sendTestEmail({
+          data: {
+            templateName: 'notification-test',
+            recipientEmail: testEmailTarget,
+            idempotencyKey: `test-${template.id}-${Date.now()}`,
+            templateData: { title, body, event_type: template.event_type },
+          },
+        });
         toast.success(`Test email sent to ${testEmailTarget}`);
+      } catch {
+        toast.error('Failed to send test email (email service may not be configured yet)');
       }
     } catch {
       toast.error('Failed to send test email');
