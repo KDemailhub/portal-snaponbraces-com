@@ -18,6 +18,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { sendNotification } from '@/lib/notifications';
 import { insertTask } from '@/services/patients';
+import { useServerFn } from '@tanstack/react-start';
+import { sendTransactionalEmail } from '@/lib/send-transactional-email.functions';
 
 interface Props {
   open: boolean;
@@ -99,8 +101,8 @@ export default function VisitCloseoutDialog({
     if (!patientEmail) { toast.error('No email on file for this project'); return; }
     setBusy(true);
     try {
-      const { error } = await supabase.functions.invoke('send-transactional-email', {
-        body: {
+      await sendTransactionalEmailFn({
+        data: {
           templateName: 'event-update',
           recipientEmail: patientEmail,
           idempotencyKey: `visit-summary-${appointmentId}`,
@@ -112,7 +114,6 @@ export default function VisitCloseoutDialog({
           },
         },
       });
-      if (error) throw error;
       toast.success('Visit summary emailed');
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Could not send the summary');
