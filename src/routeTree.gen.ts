@@ -105,6 +105,8 @@ import { Route as ShellWorkOrderIdRouteImport } from './routes/_shell/work-order
 import { Route as ShellBillingEstimateEstimateIdRouteImport } from './routes/_shell/billing.estimate.$estimateId'
 import { Route as ShellBillingEstimateNewRouteImport } from './routes/_shell/billing.estimate.new'
 import { Route as ShellProductionJobIdRouteImport } from './routes/_shell/production.job.$id'
+import { Route as ApiPublicTasksAgentPulseRouteImport } from './routes/api/public/tasks/agent-pulse'
+import { Route as ApiPublicTasksEventDispatcherRouteImport } from './routes/api/public/tasks/event-dispatcher'
 import { Route as LovableEmailQueueProcessRouteImport } from './routes/lovable/email/queue/process'
 
 const ShellRoute = ShellRouteImport.update({
@@ -593,6 +595,18 @@ const ShellProductionJobIdRoute = ShellProductionJobIdRouteImport.update({
   path: '/job/$id',
   getParentRoute: () => ShellProductionRoute,
 } as any)
+const ApiPublicTasksAgentPulseRoute =
+  ApiPublicTasksAgentPulseRouteImport.update({
+    id: '/api/public/tasks/agent-pulse',
+    path: '/api/public/tasks/agent-pulse',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicTasksEventDispatcherRoute =
+  ApiPublicTasksEventDispatcherRouteImport.update({
+    id: '/api/public/tasks/event-dispatcher',
+    path: '/api/public/tasks/event-dispatcher',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const LovableEmailQueueProcessRoute =
   LovableEmailQueueProcessRouteImport.update({
     id: '/lovable/email/queue/process',
@@ -696,6 +710,8 @@ export interface FileRoutesByFullPath {
   '/billing/estimate/$estimateId': typeof ShellBillingEstimateEstimateIdRoute
   '/billing/estimate/new': typeof ShellBillingEstimateNewRoute
   '/production/job/$id': typeof ShellProductionJobIdRoute
+  '/api/public/tasks/agent-pulse': typeof ApiPublicTasksAgentPulseRoute
+  '/api/public/tasks/event-dispatcher': typeof ApiPublicTasksEventDispatcherRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
 }
 export interface FileRoutesByTo {
@@ -794,6 +810,8 @@ export interface FileRoutesByTo {
   '/billing/estimate/$estimateId': typeof ShellBillingEstimateEstimateIdRoute
   '/billing/estimate/new': typeof ShellBillingEstimateNewRoute
   '/production/job/$id': typeof ShellProductionJobIdRoute
+  '/api/public/tasks/agent-pulse': typeof ApiPublicTasksAgentPulseRoute
+  '/api/public/tasks/event-dispatcher': typeof ApiPublicTasksEventDispatcherRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
 }
 export interface FileRoutesById {
@@ -894,6 +912,8 @@ export interface FileRoutesById {
   '/_shell/billing/estimate/$estimateId': typeof ShellBillingEstimateEstimateIdRoute
   '/_shell/billing/estimate/new': typeof ShellBillingEstimateNewRoute
   '/_shell/production/job/$id': typeof ShellProductionJobIdRoute
+  '/api/public/tasks/agent-pulse': typeof ApiPublicTasksAgentPulseRoute
+  '/api/public/tasks/event-dispatcher': typeof ApiPublicTasksEventDispatcherRoute
   '/lovable/email/queue/process': typeof LovableEmailQueueProcessRoute
 }
 export interface FileRouteTypes {
@@ -994,6 +1014,8 @@ export interface FileRouteTypes {
     | '/billing/estimate/$estimateId'
     | '/billing/estimate/new'
     | '/production/job/$id'
+    | '/api/public/tasks/agent-pulse'
+    | '/api/public/tasks/event-dispatcher'
     | '/lovable/email/queue/process'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -1092,6 +1114,8 @@ export interface FileRouteTypes {
     | '/billing/estimate/$estimateId'
     | '/billing/estimate/new'
     | '/production/job/$id'
+    | '/api/public/tasks/agent-pulse'
+    | '/api/public/tasks/event-dispatcher'
     | '/lovable/email/queue/process'
   id:
     | '__root__'
@@ -1191,6 +1215,8 @@ export interface FileRouteTypes {
     | '/_shell/billing/estimate/$estimateId'
     | '/_shell/billing/estimate/new'
     | '/_shell/production/job/$id'
+    | '/api/public/tasks/agent-pulse'
+    | '/api/public/tasks/event-dispatcher'
     | '/lovable/email/queue/process'
   fileRoutesById: FileRoutesById
 }
@@ -1213,6 +1239,8 @@ export interface RootRouteChildren {
   ReportTokenRoute: typeof ReportTokenRoute
   SnapTokenRoute: typeof SnapTokenRoute
   VIdRoute: typeof VIdRoute
+  ApiPublicTasksAgentPulseRoute: typeof ApiPublicTasksAgentPulseRoute
+  ApiPublicTasksEventDispatcherRoute: typeof ApiPublicTasksEventDispatcherRoute
   LovableEmailQueueProcessRoute: typeof LovableEmailQueueProcessRoute
 }
 
@@ -1890,6 +1918,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellProductionJobIdRouteImport
       parentRoute: typeof ShellProductionRoute
     }
+    '/api/public/tasks/agent-pulse': {
+      id: '/api/public/tasks/agent-pulse'
+      path: '/api/public/tasks/agent-pulse'
+      fullPath: '/api/public/tasks/agent-pulse'
+      preLoaderRoute: typeof ApiPublicTasksAgentPulseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/tasks/event-dispatcher': {
+      id: '/api/public/tasks/event-dispatcher'
+      path: '/api/public/tasks/event-dispatcher'
+      fullPath: '/api/public/tasks/event-dispatcher'
+      preLoaderRoute: typeof ApiPublicTasksEventDispatcherRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lovable/email/queue/process': {
       id: '/lovable/email/queue/process'
       path: '/lovable/email/queue/process'
@@ -2182,8 +2224,20 @@ const rootRouteChildren: RootRouteChildren = {
   ReportTokenRoute: ReportTokenRoute,
   SnapTokenRoute: SnapTokenRoute,
   VIdRoute: VIdRoute,
+  ApiPublicTasksAgentPulseRoute: ApiPublicTasksAgentPulseRoute,
+  ApiPublicTasksEventDispatcherRoute: ApiPublicTasksEventDispatcherRoute,
   LovableEmailQueueProcessRoute: LovableEmailQueueProcessRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}
