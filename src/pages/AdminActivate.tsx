@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from '@/lib/router-compat';
+import { Navigate, useNavigate } from '@/lib/router-compat';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { useServerFn } from '@tanstack/react-start';
@@ -27,10 +27,7 @@ export default function AdminActivate() {
     );
   }
 
-  if (!user) {
-    navigate('/auth');
-    return null;
-  }
+  if (!user) return <Navigate to="/auth" replace />;
 
   const handleActivate = async () => {
     if (!licenseToken.trim()) return;
