@@ -20,6 +20,7 @@ import { Switch } from '@/components/ui/switch';
 import { ArrowLeft, RefreshCw, Play, CheckCircle2, AlertCircle, Activity, Settings as SettingsIcon, Inbox } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatDateTime } from '@/lib/utils';
+import { runEventDispatcher } from '@/lib/event-dispatcher.functions';
 
 interface Reaction {
   id: string;
@@ -117,8 +118,7 @@ export default function AdminAutomation() {
   const runDispatcherNow = async () => {
     setRunning(true);
     try {
-      const { error } = await supabase.functions.invoke('event-dispatcher');
-      if (error) throw error;
+      await runEventDispatcher();
       toast.success('Dispatcher triggered');
       setTimeout(load, 1500);
     } catch (e: any) {
