@@ -13,7 +13,7 @@ import {
   Navigate as TSNavigate,
   Outlet as TSOutlet,
 } from "@tanstack/react-router";
-import { useMemo, useCallback, forwardRef, type ComponentProps, type ReactNode } from "react";
+import { useMemo, useCallback, useEffect, useRef, forwardRef, type ComponentProps, type ReactNode } from "react";
 
 // ---------- shared URL parsing ----------
 
@@ -41,7 +41,13 @@ type NavigateFn = {
 export function useNavigate(): NavigateFn {
   const tsNav = tsNavigate();
   const router = useRouter();
+  // Keep the identity stable across renders: many migrated call sites list
+  // `navigate` in useEffect deps, and an unstable identity turns those into
+  // render loops.
+  const latest = useRef({ tsNav, router });
+  latest.current = { tsNav, router };
   return useCallback((to: string | number, options?: NavigateOptions) => {
+    const { tsNav, router } = latest.current;
     if (typeof to === "number") {
       router.history.go(to);
       return;
@@ -54,22 +60,26 @@ export function useNavigate(): NavigateFn {
       state: options?.state as never,
       replace: options?.replace,
     });
-  }, [tsNav, router]) as NavigateFn;
+  }, []) as NavigateFn;
 }
 
 // ---------- useLocation ----------
 
 export function useLocation() {
   const loc = tsLocation();
+  const stateRef = useRef<unknown>(null);
+  stateRef.current = loc.state ?? null;
   return useMemo(
     () => ({
       pathname: loc.pathname,
       search: loc.searchStr ? `?${loc.searchStr}` : "",
       hash: loc.hash ?? "",
-      state: (loc.state ?? null) as unknown,
+      state: stateRef.current,
       key: loc.pathname + (loc.searchStr ?? ""),
     }),
-    [loc.pathname, loc.searchStr, loc.hash, loc.state],
+    // Deliberately excludes `state`: TanStack recreates the state object on
+    // every render, which would hand out a new location each render.
+    [loc.pathname, loc.searchStr, loc.hash],
   );
 }
 
@@ -87,11 +97,14 @@ export function useSearchParams(): [URLSearchParams, (init: URLSearchParams | Re
   const nav = tsNavigate();
   const router = useRouter();
   const params = useMemo(() => new URLSearchParams(loc.searchStr ?? ""), [loc.searchStr]);
+  const latest = useRef({ nav, router });
+  latest.current = { nav, router };
   const setParams = useCallback(
     (
       init: URLSearchParams | Record<string, string> | ((prev: URLSearchParams) => URLSearchParams),
       opts?: { replace?: boolean },
     ) => {
+      const { nav, router } = latest.current;
       // Functional updaters read the router's live location, not the render
       // snapshot — react-router passes call-time params, and chained updates
       // within one tick must see each other's writes.
@@ -107,7 +120,7 @@ export function useSearchParams(): [URLSearchParams, (init: URLSearchParams | Re
       next.forEach((v, k) => { searchObj[k] = v; });
       nav({ to: live.pathname, search: searchObj as never, replace: opts?.replace });
     },
-    [nav, router],
+    [],
   );
   return [params, setParams];
 }
@@ -145,8 +158,19 @@ export const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link(
 // ---------- Navigate ----------
 
 export function Navigate({ to, replace, state }: { to: string; replace?: boolean; state?: unknown }) {
-  const { pathname, search, hash } = parseTo(to);
-  return <TSNavigate to={pathname as never} search={search as never} hash={hash} state={state as never} replace={replace} />;
+  // One-shot imperative redirect. TanStack's <Navigate> re-issues its
+  // navigation on every render of the declaring component, which loops
+  // ("Maximum update depth exceeded") for guards that keep rendering the
+  // redirect while the router settles. A ref-guarded effect fires once.
+  const nav = useNavigate();
+  const fired = useRef<string | null>(null);
+  useEffect(() => {
+    if (fired.current === to) return;
+    fired.current = to;
+    nav(to, { replace, state });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [to]);
+  return null;
 }
 
 // ---------- Outlet ----------
