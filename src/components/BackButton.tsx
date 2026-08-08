@@ -3,7 +3,7 @@
  * Uses navigate(-1) when history exists, else falls back to a configurable route.
  */
 import { ArrowLeft } from 'lucide-react';
-import { useNavigate } from '@/lib/router-compat';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 

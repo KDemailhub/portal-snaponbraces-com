@@ -13,7 +13,7 @@
  *      events with one tap (the "Apply" review surface).
  */
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from '@/lib/router-compat';
+import { useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import QuickCaptureSheet from '@/components/quick-capture/QuickCaptureSheet';

@@ -15,7 +15,6 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Loader2, Copy, KeyRound, Link as LinkIcon, ShieldCheck } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { bookingLinkGenerate } from '@/lib/booking-link-generate.functions';
 import { getPublicUrl } from '@/lib/share-utils';
 import { toast } from 'sonner';
 
@@ -46,8 +45,8 @@ export default function ShareBookingLinkDialog({
   const generate = async () => {
     setBusy(true);
     try {
-      const data = await bookingLinkGenerate({
-        data: {
+      const { data, error } = await supabase.functions.invoke('booking-link-generate', {
+        body: {
           provider_user_id: providerId,
           scope,
           patient_id: patientId || null,
@@ -57,10 +56,11 @@ export default function ShareBookingLinkDialog({
           pin: pin.trim() || null,
         },
       });
+      if (error || (data as any)?.error) throw new Error((data as any)?.error || error?.message || 'Failed');
       setIssued({
-        token: data.token,
-        expires_at: data.expires_at,
-        max_uses: data.max_uses,
+        token: (data as any).token,
+        expires_at: (data as any).expires_at,
+        max_uses: (data as any).max_uses,
       });
       toast.success('Booking link created');
     } catch (e: any) {

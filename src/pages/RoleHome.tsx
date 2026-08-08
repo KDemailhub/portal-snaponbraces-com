@@ -10,7 +10,7 @@
  * This page only short-circuits the role-specific role variants.
  */
 import { lazy, Suspense } from 'react';
-import { Navigate } from '@/lib/router-compat';
+import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 

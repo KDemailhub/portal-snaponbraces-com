@@ -5,7 +5,7 @@
  *
  * Click chips to deep-link into the relevant workbench tab.
  */
-import { useNavigate } from '@/lib/router-compat';
+import { useNavigate } from 'react-router-dom';
 import { User, Layers, FileText, Activity } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';

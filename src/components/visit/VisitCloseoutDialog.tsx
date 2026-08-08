@@ -7,7 +7,7 @@
  * introduces new tables or event types — it composes existing services.
  */
 import { useState } from 'react';
-import { useNavigate } from '@/lib/router-compat';
+import { useNavigate } from 'react-router-dom';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,8 +18,6 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { sendNotification } from '@/lib/notifications';
 import { insertTask } from '@/services/patients';
-import { useServerFn } from '@tanstack/react-start';
-import { sendTransactionalEmail } from '@/lib/send-transactional-email.functions';
 
 interface Props {
   open: boolean;
@@ -40,7 +38,6 @@ export default function VisitCloseoutDialog({
 }: Props) {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const sendTransactionalEmailFn = useServerFn(sendTransactionalEmail);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [reminder, setReminder] = useState('');
@@ -102,8 +99,8 @@ export default function VisitCloseoutDialog({
     if (!patientEmail) { toast.error('No email on file for this project'); return; }
     setBusy(true);
     try {
-      await sendTransactionalEmailFn({
-        data: {
+      const { error } = await supabase.functions.invoke('send-transactional-email', {
+        body: {
           templateName: 'event-update',
           recipientEmail: patientEmail,
           idempotencyKey: `visit-summary-${appointmentId}`,
@@ -115,6 +112,7 @@ export default function VisitCloseoutDialog({
           },
         },
       });
+      if (error) throw error;
       toast.success('Visit summary emailed');
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Could not send the summary');

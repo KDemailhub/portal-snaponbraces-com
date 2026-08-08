@@ -10,7 +10,7 @@ import { X, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { useNavigate } from '@/lib/router-compat';
+import { useNavigate } from 'react-router-dom';
 import { INTENT_WIDGETS, INTENT_ROUTES, hasWidget } from '@/lib/intent-registry';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 

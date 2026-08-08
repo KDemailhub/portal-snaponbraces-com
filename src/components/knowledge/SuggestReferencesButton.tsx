@@ -13,8 +13,6 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { supabase } from '@/integrations/supabase/client';
-import { useServerFn } from '@tanstack/react-start';
-import { kbQuery } from '@/lib/kb-query.functions';
 import { useFeatureFlag } from '@/lib/feature-flags';
 import { useRole } from '@/hooks/useRole';
 import { toast } from 'sonner';
@@ -38,7 +36,6 @@ interface Props {
 
 export default function SuggestReferencesButton({ context, compact, onInsertCitation }: Props) {
   const { isAdmin, role } = useRole();
-  const callKbQuery = useServerFn(kbQuery);
   const enabled = useFeatureFlag('knowledge_engine') || isAdmin;
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -59,9 +56,10 @@ export default function SuggestReferencesButton({ context, compact, onInsertCita
     setCitations([]);
     setEmpty(false);
     try {
-      const data = await callKbQuery({
-        data: { question: context, limit: 3 },
+      const { data, error } = await supabase.functions.invoke('kb-query', {
+        body: { question: context, limit: 3 },
       });
+      if (error) throw error;
       if (data?.empty) {
         setEmpty(true);
       } else {

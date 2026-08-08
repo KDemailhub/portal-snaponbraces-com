@@ -18,20 +18,20 @@ interface Props { children: ReactNode; label?: string }
 interface State { hasError: boolean; error?: Error }
 
 export class RouteErrorBoundary extends Component<Props, State> {
-  override state: State = { hasError: false };
+  state: State = { hasError: false };
 
   static getDerivedStateFromError(error: Error): State {
     return { hasError: true, error };
   }
 
-  override componentDidCatch(error: Error, info: ErrorInfo) {
+  componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('[RouteErrorBoundary]', this.props.label || 'route', error);
     console.error(info.componentStack);
   }
 
   reset = () => this.setState({ hasError: false, error: undefined });
 
-  override render() {
+  render() {
     if (!this.state.hasError) return this.props.children;
     return (
       <div className="container mx-auto px-4 py-12">

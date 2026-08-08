@@ -20,7 +20,6 @@ import { Separator } from '@/components/ui/separator';
 import { Download, Database, ShieldCheck, Loader2, FileArchive, Upload, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
-import { backupRestore } from '@/lib/backup-restore.functions';
 import { useAuth } from '@/hooks/useAuth';
 import { logAction } from '@/lib/audit';
 
@@ -203,8 +202,12 @@ export default function AdminExports() {
     try {
       for (const t of targets) {
         setCurrentLabel(`Restoring ${t.table}…`);
-        try {
-          const data = await backupRestore({ data: { table: t.table, rows: restoreRows[t.table] ?? [], mode: restoreMode } as never });
+        const { data, error } = await supabase.functions.invoke('backup-restore', {
+          body: { table: t.table, rows: restoreRows[t.table] ?? [], mode: restoreMode },
+        });
+        if (error) {
+          report.push({ table: t.table, inserted: 0, updated: 0, deleted: 0, errors: [error.message] });
+        } else {
           report.push({
             table: t.table,
             inserted: (data as any)?.inserted ?? 0,
@@ -212,8 +215,6 @@ export default function AdminExports() {
             deleted: (data as any)?.deleted ?? 0,
             errors: (data as any)?.errors ?? [],
           });
-        } catch (e) {
-          report.push({ table: t.table, inserted: 0, updated: 0, deleted: 0, errors: [e instanceof Error ? e.message : 'Failed'] });
         }
       }
       setRestoreReport(report);

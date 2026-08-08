@@ -2,7 +2,7 @@
  * AssetCheckWidget — surfaces low-stock count and routes to inventory.
  */
 import { useEffect, useState } from 'react';
-import { useNavigate } from '@/lib/router-compat';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import type { WidgetProps } from '@/lib/intent-registry';

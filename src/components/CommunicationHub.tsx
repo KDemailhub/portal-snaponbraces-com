@@ -27,9 +27,9 @@ interface Attachment {
 
 interface Message {
   id: string;
-  case_id: string | null;
+  case_id: string;
   sender_id: string;
-  content: string | null;
+  content: string;
   type: 'internal' | 'external';
   created_at: string;
   sender_name?: string;
@@ -61,7 +61,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
   const [uploading, setUploading] = useState(false);
   const [showMentions, setShowMentions] = useState(false);
   const [mentionSearch, setMentionSearch] = useState('');
-  const [mentionProfiles, setMentionProfiles] = useState<{user_id: string | null;display_name: string | null;}[]>([]);
+  const [mentionProfiles, setMentionProfiles] = useState<{user_id: string;display_name: string | null;}[]>([]);
   const [reactions, setReactions] = useState<Record<string, {emoji: string;user_id: string;}[]>>({});
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -134,13 +134,13 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
     if (userIds.length > 0) {
       const { data: profileData } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', userIds);
       const profileMap: Record<string, string> = {};
-      profileData?.forEach((p) => { if (p.user_id) profileMap[p.user_id] = p.display_name || 'Unknown'; });
+      profileData?.forEach((p) => {profileMap[p.user_id] = p.display_name || 'Unknown';});
       setProfiles(profileMap);
       setMessages(msgs.map((m) => ({
         ...m, type: m.type as 'internal' | 'external',
         sender_name: profileMap[m.sender_id] || 'Unknown',
         attachments: m.attachments as any as Attachment[] || []
-      } as Message)));
+      })));
     } else {setMessages([]);}
     setLoading(false);
   };
@@ -206,7 +206,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
               message_text: newMessage.trim().slice(0, 100),
             },
             link: `/patient/${caseId}`,
-            to: { userIds: [mentionedProfile.user_id as string] },
+            to: { userIds: [mentionedProfile.user_id] },
           });
         }
       }
@@ -261,7 +261,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
   const filteredMessages = messages.filter((m) => {
     if (search) {
       const q = search.toLowerCase();
-      if (!(m.content || '').toLowerCase().includes(q) && !m.sender_name?.toLowerCase().includes(q)) return false;
+      if (!m.content.toLowerCase().includes(q) && !m.sender_name?.toLowerCase().includes(q)) return false;
     }
     return true;
   });
@@ -408,10 +408,10 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
           <button
             key={p.user_id}
             className="w-full text-left px-3 py-1.5 text-sm hover:bg-accent flex items-center gap-2"
-            onClick={() => insertMention(p.display_name || (p.user_id || '').slice(0, 8))}>
+            onClick={() => insertMention(p.display_name || p.user_id.slice(0, 8))}>
             
                 <AtSign className="w-3 h-3 text-muted-foreground" />
-                {p.display_name || (p.user_id || '').slice(0, 8)}
+                {p.display_name || p.user_id.slice(0, 8)}
               </button>
           )}
           </div>

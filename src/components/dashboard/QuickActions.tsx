@@ -2,7 +2,7 @@
  * QuickActions — role-aware CTA grid. Each action is gated by usePermissions
  * so we never show something the user can't actually do.
  */
-import { Link } from '@/lib/router-compat';
+import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Plus, FilePlus2, CalendarPlus, Receipt, Inbox, ClipboardList, QrCode, Wrench } from 'lucide-react';

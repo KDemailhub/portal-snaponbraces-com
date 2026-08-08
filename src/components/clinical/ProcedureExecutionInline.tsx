@@ -15,7 +15,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { canForwardToInvoicing } from '@/lib/billing-permissions';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
-import { useNavigate, useSearchParams } from '@/lib/router-compat';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import EditHistoryPopover from '../EditHistoryPopover';
 import RelationalChip from '@/components/RelationalChip';
 import { sendNotification } from '@/lib/notifications';
@@ -28,20 +28,20 @@ interface ProcedureRecord {
   patient_id: string;
   procedure_name: string;
   procedure_code: string | null;
-  tooth_numbers: string[] | null;
-  status: string | null;
-  fee: number | null;
-  billing_status: string | null;
+  tooth_numbers: string[];
+  status: string;
+  fee: number;
+  billing_status: string;
   treatment_option_id: string | null;
   provider_id: string | null;
   completed_by: string | null;
   completed_at: string | null;
   notes: string | null;
-  created_at: string | null;
+  created_at: string;
   invoice_id: string | null;
   preset_id: string | null;
   provider_name?: string;
-  plan_name?: string | null;
+  plan_name?: string;
 }
 
 interface ProcedureExecutionInlineProps {
@@ -283,14 +283,14 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
     loadProcedures();
   };
 
-  const statusIcon = (s: string | null) => {
+  const statusIcon = (s: string) => {
     if (s === 'completed') return <CheckCircle className="w-3 h-3 text-green-600" />;
     if (s === 'in_progress') return <Play className="w-3 h-3 text-yellow-600" />;
     return <Clock className="w-3 h-3 text-muted-foreground" />;
   };
 
-  const statusColor = (s: string | null) => s === 'completed' ? 'bg-green-500/10 text-green-700' : s === 'in_progress' ? 'bg-yellow-500/10 text-yellow-700' : 'bg-muted text-muted-foreground';
-  const billingColor = (s: string | null) => s === 'billed' ? 'bg-green-500/10 text-green-700' : s === 'unbilled' ? 'bg-orange-500/10 text-orange-700' : 'bg-muted text-muted-foreground';
+  const statusColor = (s: string) => s === 'completed' ? 'bg-green-500/10 text-green-700' : s === 'in_progress' ? 'bg-yellow-500/10 text-yellow-700' : 'bg-muted text-muted-foreground';
+  const billingColor = (s: string) => s === 'billed' ? 'bg-green-500/10 text-green-700' : s === 'unbilled' ? 'bg-orange-500/10 text-orange-700' : 'bg-muted text-muted-foreground';
 
   const unbilledProcedures = procedures.filter(p => p.status === 'completed' && p.billing_status === 'unbilled');
   const unbilledTotal = unbilledProcedures.reduce((s, p) => s + (p.fee || 0), 0);
@@ -484,9 +484,9 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
                       <span className="text-xs font-medium text-foreground bg-background px-1.5 py-0.5 rounded border">${(proc.fee || 0).toLocaleString()}</span>
                     </div>
 
-                    {(proc.tooth_numbers?.length ?? 0) > 0 && (
+                    {proc.tooth_numbers?.length > 0 && (
                       <div className="flex gap-1 flex-wrap">
-                        {proc.tooth_numbers?.map(t => <Badge key={t} variant="secondary" className="text-[9px]">🦷 {t}</Badge>)}
+                        {proc.tooth_numbers.map(t => <Badge key={t} variant="secondary" className="text-[9px]">🦷 {t}</Badge>)}
                       </div>
                     )}
 
@@ -494,7 +494,7 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
 
                     <div className="flex items-center justify-between">
                       <p className="text-[10px] text-muted-foreground">
-                        {proc.provider_name} · {proc.created_at ? format(new Date(proc.created_at), 'dd/MM/yyyy HH:mm') : '—'}
+                        {proc.provider_name} · {format(new Date(proc.created_at), 'dd/MM/yyyy HH:mm')}
                         {proc.completed_at && ` · Completed ${format(new Date(proc.completed_at), 'dd/MM/yyyy HH:mm')}`}
                       </p>
                       <div className="flex gap-1">

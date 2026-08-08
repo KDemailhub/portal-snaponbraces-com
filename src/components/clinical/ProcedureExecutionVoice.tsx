@@ -12,9 +12,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Mic, Square, Loader2, Sparkles, CheckCircle2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { useServerFn } from '@tanstack/react-start';
-import { transcribeAudio } from '@/lib/transcribe-audio.functions';
-import { extractClinicalFromVoice } from '@/lib/extract-clinical-from-voice.functions';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { toast } from 'sonner';
@@ -33,8 +30,6 @@ interface Props { patientId: string; onApplied?: () => void; }
 export default function ProcedureExecutionVoice({ patientId, onApplied }: Props) {
   const { user } = useAuth();
   const { effectiveUserId } = useEffectiveUser();
-  const transcribeAudioFn = useServerFn(transcribeAudio);
-  const extractClinicalFromVoiceFn = useServerFn(extractClinicalFromVoice);
   const [recording, setRecording] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [seconds, setSeconds] = useState(0);
@@ -83,7 +78,10 @@ export default function ProcedureExecutionVoice({ patientId, onApplied }: Props)
       for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + 0x8000)));
       const base64 = btoa(binary);
 
-      const tData = await transcribeAudioFn({ data: { audio_base64: base64, mime_type: 'audio/webm' } });
+      const { data: tData, error: tErr } = await supabase.functions.invoke('transcribe-audio', {
+        body: { audio_base64: base64, mime_type: 'audio/webm' },
+      });
+      if (tErr) throw tErr;
       const tr = tData?.transcription || '';
       if (!tr) { toast.error('No speech detected'); return; }
       setTranscript(tr);
@@ -95,10 +93,11 @@ export default function ProcedureExecutionVoice({ patientId, onApplied }: Props)
         .in('status', ['planned', 'in_progress']);
       const procList = (procs ?? []) as ProcRow[];
 
-      const eData = await extractClinicalFromVoiceFn({
-        data: { transcript: tr, known_procedures: procList.map((p) => p.procedure_name), mode: 'execution' },
+      const { data: eData, error: eErr } = await supabase.functions.invoke('extract-clinical-from-voice', {
+        body: { transcript: tr, known_procedures: procList.map((p) => p.procedure_name), mode: 'execution' },
       });
-      const proposed = ((eData?.extracted as { updates?: ExecUpdate[] } | undefined)?.updates ?? []) as ExecUpdate[];
+      if (eErr) throw eErr;
+      const proposed = (eData?.extracted?.updates ?? []) as ExecUpdate[];
       // Match each update to a procedure_record id
       const enriched = proposed.map((u) => {
         const matched = procList.find((p) => p.procedure_name.toLowerCase() === u.match.toLowerCase())

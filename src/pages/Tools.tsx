@@ -2,7 +2,7 @@
  * Tools — user-facing list of assigned tools (RLS does the filtering).
  */
 import { useEffect } from 'react';
-import { Link } from '@/lib/router-compat';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';

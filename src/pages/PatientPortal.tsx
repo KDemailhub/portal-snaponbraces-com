@@ -80,7 +80,7 @@ export default function PatientPortal() {
       if (doctorRoles) {
         const uids = doctorRoles.map(r => r.user_id);
         const { data: profs } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', uids);
-        setProviders((profs || []).filter((p): p is { user_id: string; display_name: string | null } => !!p.user_id).map(p => ({ user_id: p.user_id, display_name: p.display_name || 'Doctor' })));
+        setProviders((profs || []).map(p => ({ user_id: p.user_id, display_name: p.display_name || 'Doctor' })));
       }
       return;
     }
@@ -128,7 +128,7 @@ export default function PatientPortal() {
     if (doctorRoles.data) {
       const uids = doctorRoles.data.map(r => r.user_id);
       const { data: profs } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', uids);
-      setProviders((profs || []).filter((p): p is { user_id: string; display_name: string | null } => !!p.user_id).map(p => ({ user_id: p.user_id, display_name: p.display_name || 'Doctor' })));
+      setProviders((profs || []).map(p => ({ user_id: p.user_id, display_name: p.display_name || 'Doctor' })));
     }
 
     const consentData = consentsRes.data || [];
@@ -290,7 +290,7 @@ export default function PatientPortal() {
       {/* Mobile bottom nav — thumb-reach navigation across the 4 main sections.
           Hidden ≥md where the top tab bar is comfortable. */}
       <nav
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-background/95 backdrop-blur-xs border-t border-border pb-[env(safe-area-inset-bottom)]"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-background/95 backdrop-blur-sm border-t border-border pb-[env(safe-area-inset-bottom)]"
         aria-label="Patient portal navigation"
       >
         <div className="grid grid-cols-4 gap-0">

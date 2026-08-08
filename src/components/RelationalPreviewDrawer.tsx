@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from '@/lib/router-compat';
+import { useNavigate } from 'react-router-dom';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -37,7 +37,6 @@ export default function RelationalPreviewDrawer() {
 
     const fetch = async () => {
       const { entityType, entityId } = previewState;
-      if (!entityId) { setLoading(false); return; }
       let result: any = null;
 
       if (entityType === 'patient') {
@@ -186,7 +185,7 @@ export default function RelationalPreviewDrawer() {
               <div>
                 <h2 className="text-lg font-semibold">{data.invoice_number || data.display_id || 'Invoice'}</h2>
                 {data.patient_name && (
-                  <Badge variant="outline" className="cursor-pointer mt-1" onClick={() => data.patient_id && openPreview('patient', data.patient_id as string)}>
+                  <Badge variant="outline" className="cursor-pointer mt-1" onClick={() => data.patient_id && openPreview('patient', data.patient_id)}>
                     👤 {data.patient_name}
                   </Badge>
                 )}
@@ -214,7 +213,7 @@ export default function RelationalPreviewDrawer() {
                 {previewState.entityType === 'estimate' ? 'Open Estimate' : 'Open Invoice'} <ExternalLink className="h-3 w-3 ml-2" />
               </Button>
               {previewState.entityType === 'estimate' && data.parent_invoice_id && (
-                <Button variant="outline" className="w-full" onClick={() => openPreview('invoice', data.parent_invoice_id as string)}>
+                <Button variant="outline" className="w-full" onClick={() => openPreview('invoice', data.parent_invoice_id)}>
                   View converted invoice
                 </Button>
               )}
@@ -228,7 +227,7 @@ export default function RelationalPreviewDrawer() {
                 <h2 className="text-lg font-semibold">{data.display_id || 'Case Request'}</h2>
                 <p className="text-sm text-muted-foreground">{data.request_type}</p>
                 {data.patient_name && (
-                  <Badge variant="outline" className="cursor-pointer mt-1" onClick={() => data.patient_id && openPreview('patient', data.patient_id as string)}>
+                  <Badge variant="outline" className="cursor-pointer mt-1" onClick={() => data.patient_id && openPreview('patient', data.patient_id)}>
                     👤 {data.patient_name}
                   </Badge>
                 )}
@@ -257,7 +256,7 @@ export default function RelationalPreviewDrawer() {
                   <div className="flex flex-wrap gap-1 mt-1">
                     <Badge variant="outline" className="text-xs">{data.phases.phase_name}</Badge>
                     {data.phases.patients && (
-                      <Badge variant="outline" className="cursor-pointer text-xs" onClick={() => openPreview('patient', data.phases.patient_id as string)}>
+                      <Badge variant="outline" className="cursor-pointer text-xs" onClick={() => openPreview('patient', data.phases.patient_id)}>
                         👤 {data.phases.patients.patient_name}
                       </Badge>
                     )}
@@ -283,11 +282,11 @@ export default function RelationalPreviewDrawer() {
                 <p className="text-sm mt-1 line-clamp-4">{data.remark_text}</p>
                 {data.treatment_plans && (
                   <div className="flex flex-wrap gap-1 mt-2">
-                    <Badge variant="outline" className="cursor-pointer text-xs" onClick={() => openPreview('plan', data.plan_id as string)}>
+                    <Badge variant="outline" className="cursor-pointer text-xs" onClick={() => openPreview('plan', data.plan_id)}>
                       📄 {data.treatment_plans.plan_name}
                     </Badge>
                     {data.treatment_plans.phases?.patients && (
-                      <Badge variant="outline" className="cursor-pointer text-xs" onClick={() => openPreview('patient', data.treatment_plans.phases.patient_id as string)}>
+                      <Badge variant="outline" className="cursor-pointer text-xs" onClick={() => openPreview('patient', data.treatment_plans.phases.patient_id)}>
                         👤 {data.treatment_plans.phases.patients.patient_name}
                       </Badge>
                     )}
@@ -313,12 +312,12 @@ export default function RelationalPreviewDrawer() {
               </div>
 
               {data.patients?.patient_name && (
-                <Badge variant="outline" className="cursor-pointer" onClick={() => data.patient_id && openPreview('patient', data.patient_id as string)}>
+                <Badge variant="outline" className="cursor-pointer" onClick={() => data.patient_id && openPreview('patient', data.patient_id)}>
                   👤 {data.patients.patient_name}
                 </Badge>
               )}
               {data.case_requests?.display_id && (
-                <Badge variant="outline" className="cursor-pointer" onClick={() => data.case_request_id && openPreview('case', data.case_request_id as string)}>
+                <Badge variant="outline" className="cursor-pointer" onClick={() => data.case_request_id && openPreview('case', data.case_request_id)}>
                   📋 {data.case_requests.display_id}
                 </Badge>
               )}

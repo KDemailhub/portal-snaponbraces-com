@@ -3,7 +3,7 @@ import { Badge } from '@/components/ui/badge';
 import { safeNum } from '@/lib/money';
 import { Button } from '@/components/ui/button';
 import { ClipboardList, FileText, DollarSign, Factory, FolderOpen, MessageSquare, CheckSquare } from 'lucide-react';
-import { useNavigate } from '@/lib/router-compat';
+import { useNavigate } from 'react-router-dom';
 
 interface RailData {
   patientId: string;

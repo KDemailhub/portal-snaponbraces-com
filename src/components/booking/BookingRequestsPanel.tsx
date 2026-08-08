@@ -18,7 +18,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { Check, X, Loader2, CalendarClock, User as UserIcon } from 'lucide-react';
 import { format } from 'date-fns';
 import { toast } from 'sonner';
-import { bookingRequestDecide } from '@/lib/booking-request-decide.functions';
 
 interface RequestRow {
   id: string;
@@ -76,35 +75,33 @@ export default function BookingRequestsPanel({ onChange }: { onChange?: () => vo
       return;
     }
     setBusyId(r.id);
-    try {
-      await bookingRequestDecide({ data: { request_id: r.id, decision: 'approved', patient_id: effectivePatient } });
-      setBusyId(null);
-      toast.success('Booking confirmed — appointment created');
-      setPickPatientFor(null);
-      setPatientId('');
-      onChange?.();
-      load();
-    } catch (e: any) {
-      setBusyId(null);
-      toast.error(e?.message || 'Could not approve');
-    }
+    const { data, error } = await supabase.functions.invoke('booking-request-decide', {
+      body: { request_id: r.id, decision: 'approved', patient_id: effectivePatient },
+    });
+    setBusyId(null);
+    const obj = data as any;
+    if (error || obj?.error) { toast.error(obj?.error || 'Could not approve'); return; }
+    toast.success('Booking confirmed — appointment created');
+    setPickPatientFor(null);
+    setPatientId('');
+    onChange?.();
+    load();
   };
 
   const reject = async () => {
     if (!rejectFor) return;
     setBusyId(rejectFor.id);
-    try {
-      await bookingRequestDecide({ data: { request_id: rejectFor.id, decision: 'rejected', decision_note: rejectReason || null } });
-      setBusyId(null);
-      toast.success('Request rejected');
-      setRejectFor(null);
-      setRejectReason('');
-      onChange?.();
-      load();
-    } catch (e: any) {
-      setBusyId(null);
-      toast.error(e?.message || 'Could not reject');
-    }
+    const { data, error } = await supabase.functions.invoke('booking-request-decide', {
+      body: { request_id: rejectFor.id, decision: 'rejected', decision_note: rejectReason || null },
+    });
+    setBusyId(null);
+    const obj = data as any;
+    if (error || obj?.error) { toast.error(obj?.error || 'Could not reject'); return; }
+    toast.success('Request rejected');
+    setRejectFor(null);
+    setRejectReason('');
+    onChange?.();
+    load();
   };
 
   const filteredPatients = useMemo(() => {

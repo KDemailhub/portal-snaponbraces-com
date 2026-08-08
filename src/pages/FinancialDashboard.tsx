@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { EXCLUDE_ESTIMATES } from '@/lib/invoice-scope';
-import { useNavigate } from '@/lib/router-compat';
+import { useNavigate } from 'react-router-dom';
 import { formatDate } from '@/lib/utils';
 import { formatBase as formatINR } from '@/lib/money';
 import { supabase } from '@/integrations/supabase/client';

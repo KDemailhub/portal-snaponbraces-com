@@ -13,9 +13,6 @@
 import { useRef, useState } from 'react';
 import SignatureCanvas from 'react-signature-canvas';
 import { supabase } from '@/integrations/supabase/client';
-import { useServerFn } from '@tanstack/react-start';
-import { sendConsentOtp } from '@/lib/send-consent-otp.functions';
-import { verifyConsentOtp } from '@/lib/verify-consent-otp.functions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -50,8 +47,6 @@ export default function ConsentSignDialog({
   renderedHtml, defaultSignerName = '', defaultEmail = '', onSigned,
 }: Props) {
   const sigRef = useRef<SignatureCanvas | null>(null);
-  const sendConsentOtpFn = useServerFn(sendConsentOtp);
-  const verifyConsentOtpFn = useServerFn(verifyConsentOtp);
   const [step, setStep] = useState<Step>('sign');
   const [signerName, setSignerName] = useState(defaultSignerName);
   const [channel, setChannel] = useState<'email' | 'sms' | 'none'>('email');
@@ -72,27 +67,24 @@ export default function ConsentSignDialog({
     if (channel !== 'none' && !destination.trim()) { toast.error('Enter contact for OTP'); return; }
     setBusy(true);
     if (channel === 'none') { setStep('otp'); setBusy(false); return; }
-    try {
-      const data = await sendConsentOtpFn({ data: { patientId, channel: channel as 'email' | 'sms', destination: destination.trim(), signerName: signerName.trim() } });
-      setBusy(false);
-      setOtpId((data as any).otpId);
-      setStep('otp');
-      toast.success(`OTP sent via ${channel}`);
-    } catch {
-      setBusy(false);
-      toast.error('Could not send OTP. Try a different channel.');
-    }
+    const { data, error } = await supabase.functions.invoke('send-consent-otp', {
+      body: { patientId, channel, destination: destination.trim(), signerName: signerName.trim() },
+    });
+    setBusy(false);
+    if (error || (data as any)?.error) { toast.error('Could not send OTP. Try a different channel.'); return; }
+    setOtpId((data as any).otpId);
+    setStep('otp');
+    toast.success(`OTP sent via ${channel}`);
   };
 
   const handleVerifyAndSign = async () => {
     setBusy(true);
     let otpVerifiedAt: string | null = null;
     if (otpId) {
-      try {
-        await verifyConsentOtpFn({ data: { otpId, code: code.trim() } });
-      } catch {
-        setBusy(false); toast.error('Invalid or expired OTP.'); return;
-      }
+      const { data, error } = await supabase.functions.invoke('verify-consent-otp', {
+        body: { otpId, code: code.trim() },
+      });
+      if (error || (data as any)?.error) { setBusy(false); toast.error('Invalid or expired OTP.'); return; }
       otpVerifiedAt = new Date().toISOString();
     }
 

@@ -22,8 +22,6 @@ import { formatProjectDateTime } from '@/lib/format';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Loader2, Sparkles, Stethoscope, ClipboardList, FolderOpen, CalendarPlus, Receipt, BookOpen, Activity } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { useServerFn } from '@tanstack/react-start';
-import { aiCaptureReview } from '@/lib/ai-capture-review.functions';
 import { toast } from 'sonner';
 import type { QuickCapture } from '@/hooks/useQuickCaptures';
 import { useAuth } from '@/hooks/useAuth';
@@ -56,7 +54,6 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
   const { user } = useAuth();
   const { effectiveUserId } = useEffectiveUser();
   const { can } = usePermissions();
-  const aiCaptureReviewFn = useServerFn(aiCaptureReview);
   const canApplyCapture = can('clinical', 'edit') || can('clinical', 'create') || can('tools', 'edit');
   const [loading, setLoading] = useState(false);
   const [proposal, setProposal] = useState<Proposal | null>(null);
@@ -69,11 +66,12 @@ export default function AICaptureReviewDialog({ open, onOpenChange, capture, onA
   useEffect(() => {
     if (!open) { setProposal(null); setError(null); return; }
     setLoading(true);
-    aiCaptureReviewFn({ data: { capture_id: capture.id } })
-      .then((data) => {
-        setProposal((data?.proposal as unknown as Proposal) ?? null);
+    supabase.functions.invoke('ai-capture-review', { body: { capture_id: capture.id } })
+      .then(({ data, error }) => {
+        if (error) { setError(error.message); return; }
+        if (data?.error) { setError(data.error); return; }
+        setProposal(data?.proposal ?? null);
       })
-      .catch((error: any) => { setError(error?.message || 'Failed to load AI review'); })
       .finally(() => setLoading(false));
   }, [open, capture.id]);
 

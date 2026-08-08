@@ -14,19 +14,25 @@
  * Adopt incrementally — these helpers are additive and fully typed.
  */
 
-import { transcribeAudio as transcribeAudioFn } from '@/lib/transcribe-audio.functions';
-import { extractCaseFromVoice } from '@/lib/extract-case-from-voice.functions';
-import { extractClinicalFromVoice } from '@/lib/extract-clinical-from-voice.functions';
+import { supabase } from '@/integrations/supabase/client';
 
 export type VoiceIntent = 'clinical' | 'case';
 
+const EXTRACTOR: Record<VoiceIntent, string> = {
+  clinical: 'extract-clinical-from-voice',
+  case: 'extract-case-from-voice',
+};
+
 /**
- * Send a base64 audio blob to the `transcribe-audio` server function.
+ * Send a base64 audio blob to the `transcribe-audio` edge function.
  * Returns the raw text transcript.
  */
 export async function transcribeAudio(audioBase64: string): Promise<string> {
-  const result = await transcribeAudioFn({ data: { audio_base64: audioBase64 } });
-  const text = result?.transcription;
+  const { data, error } = await supabase.functions.invoke('transcribe-audio', {
+    body: { audio: audioBase64 },
+  });
+  if (error) throw new Error(error.message || 'Transcription failed');
+  const text = (data as { text?: string } | null)?.text;
   if (!text) throw new Error('Empty transcript');
   return text;
 }
@@ -40,12 +46,12 @@ export async function extractFromTranscript<T = unknown>(
   transcript: string,
   context: Record<string, unknown> = {}
 ): Promise<T> {
-  if (intent === 'case') {
-    const result = await extractCaseFromVoice({ data: { transcript, ...context } as never });
-    return result as unknown as T;
-  }
-  const result = await extractClinicalFromVoice({ data: { transcript, ...context } as never });
-  return result as unknown as T;
+  const fn = EXTRACTOR[intent];
+  const { data, error } = await supabase.functions.invoke(fn, {
+    body: { transcript, ...context },
+  });
+  if (error) throw new Error(error.message || `${fn} failed`);
+  return data as T;
 }
 
 /**

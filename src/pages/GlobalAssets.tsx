@@ -228,7 +228,7 @@ export default function GlobalAssets() {
     const caseReqs = caseRes.data;
 
     if (assetData) {
-      const caseIds = [...new Set(assetData.map(a => a.case_id).filter((c): c is string => !!c))];
+      const caseIds = [...new Set(assetData.map(a => a.case_id).filter(Boolean))];
       let patientMap: Record<string, string> = {};
       let scopedCaseIds = new Set<string>();
       if (caseIds.length > 0) {
@@ -429,8 +429,7 @@ export default function GlobalAssets() {
     const ids = filtered.filter(a => isDeletable(a.id)).map(a => a.id);
     if (ids.length === 0) return;
     const column = flag === 'viewable' ? 'is_viewable' : 'is_downloadable';
-    const updatePayload = column === 'is_viewable' ? { is_viewable: true } : { is_downloadable: true };
-    const { error } = await supabase.from('assets').update(updatePayload).in('id', ids);
+    const { error } = await supabase.from('assets').update({ [column]: true }).in('id', ids);
     if (error) { toast.error(error.message); return; }
     setAssets(prev => prev.map(a => ids.includes(a.id) ? { ...a, [column]: true } : a));
     toast.success(`Marked ${ids.length} file${ids.length === 1 ? '' : 's'} ${flag}`);

@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, ReactNode, useCallback } from 'react';
-import { impersonateStart } from '@/lib/impersonate-start.functions';
+import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 
 interface ImpersonationContextType {
@@ -31,9 +31,11 @@ export function ImpersonationProvider({ children }: { children: ReactNode }) {
     // (b) writes an audit row, and (c) returns the target user's canonical
     // role. This blocks self-promotion via console / non-admin perms.
     try {
-      const data = await impersonateStart({ data: { target_user_id: userId } });
-      if (!data?.ok) {
-        toast.error('Impersonation denied');
+      const { data, error } = await supabase.functions.invoke('impersonate-start', {
+        body: { target_user_id: userId },
+      });
+      if (error || !data?.ok) {
+        toast.error(data?.error || error?.message || 'Impersonation denied');
         return;
       }
       setImpersonatedUserId(data.target_user_id);

@@ -15,7 +15,7 @@ export class ErrorBoundary extends Component<Props, State> {
     return { hasError: true, error };
   }
 
-  override componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+  componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error('ErrorBoundary caught:', error);
     console.error('Component stack:', errorInfo.componentStack);
     this.setState({ errorInfo });
@@ -29,7 +29,7 @@ export class ErrorBoundary extends Component<Props, State> {
     window.location.reload();
   };
 
-  override render() {
+  render() {
     if (this.state.hasError) {
       return (
         <div className="min-h-screen flex items-center justify-center bg-background p-4">

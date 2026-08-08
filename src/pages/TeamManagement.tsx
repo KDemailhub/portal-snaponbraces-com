@@ -1,11 +1,10 @@
 import BackButton from '@/components/BackButton';
 import { useEffect, useState } from 'react';
 import { formatDate } from '@/lib/utils';
-import { useNavigate } from '@/lib/router-compat';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useImpersonation } from '@/hooks/useImpersonation';
 import { supabase } from '@/integrations/supabase/client';
-import { manageUser } from '@/lib/manage-user.functions';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -130,13 +129,10 @@ export default function TeamManagement() {
   };
 
   const callManageUser = async (payload: Record<string, unknown>) => {
-    try {
-      await manageUser({ data: payload as never });
-      return true;
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Operation failed');
-      return false;
-    }
+    const { data, error } = await supabase.functions.invoke('manage-user', { body: payload });
+    if (error) { toast.error(error.message || 'Operation failed'); return false; }
+    if (data?.error) { toast.error(data.error); return false; }
+    return true;
   };
 
   const openEditDialog = (member: TeamMember) => {
@@ -190,7 +186,7 @@ export default function TeamManagement() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b border-border/50 bg-card shadow-xs sticky top-0 z-10">
+      <header className="border-b border-border/50 bg-card shadow-sm sticky top-0 z-10">
         <div className="container mx-auto flex items-center justify-between h-14 px-4">
           <div className="flex items-center gap-3">
             <BackButton fallback="/" />

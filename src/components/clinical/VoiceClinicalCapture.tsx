@@ -10,9 +10,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { supabase } from '@/integrations/supabase/client';
-import { useServerFn } from '@tanstack/react-start';
-import { transcribeAudio } from '@/lib/transcribe-audio.functions';
-import { extractClinicalFromVoice } from '@/lib/extract-clinical-from-voice.functions';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { toast } from 'sonner';
@@ -42,8 +39,6 @@ interface ProcedureRow {
 export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied }: Props) {
   const { user } = useAuth();
   const { effectiveUserId } = useEffectiveUser();
-  const transcribeAudioFn = useServerFn(transcribeAudio);
-  const extractClinicalFromVoiceFn = useServerFn(extractClinicalFromVoice);
   const [recording, setRecording] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [seconds, setSeconds] = useState(0);
@@ -112,7 +107,10 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
       const base64 = btoa(binary);
 
       // Transcribe only — no AI extraction unless the user clicks "AI Analyze".
-      const tData = await transcribeAudioFn({ data: { audio_base64: base64, mime_type: 'audio/webm' } });
+      const { data: tData, error: tErr } = await supabase.functions.invoke('transcribe-audio', {
+        body: { audio_base64: base64, mime_type: 'audio/webm' },
+      });
+      if (tErr) throw tErr;
       const transcript = tData?.transcription || '';
       if (!transcript) { toast.error('No speech detected'); return; }
       setLastTranscript(transcript);
@@ -220,8 +218,8 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
         teeth: p.tooth_numbers || [],
       }));
 
-      const eData = await extractClinicalFromVoiceFn({
-        data: {
+      const { data: eData, error: eErr } = await supabase.functions.invoke('extract-clinical-from-voice', {
+        body: {
           transcript,
           known_procedures: knownProcedures,
           ledger_context,
@@ -229,6 +227,7 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
           mode: 'unified',
         },
       });
+      if (eErr) throw eErr;
       const extracted = (eData?.extracted ?? {}) as ExtractedClinical & {
         execution?: { updates?: { match: string; status: 'in_progress' | 'completed'; completed_teeth?: string[]; materials_used?: string[]; notes?: string }[] };
       };

@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { Link, useLocation } from '@/lib/router-compat';
+import { Link, useLocation } from 'react-router-dom';
 import { Search, ChevronRight, PanelLeftClose, PanelLeftOpen, LayoutGrid, X, FilePlus, Archive, Settings as SettingsIcon, Bell, User, History, CreditCard, UserCog, Columns3, LogOut, MessageSquare, FolderOpen, Inbox, Briefcase, FileText, Receipt, DollarSign, Contact, Factory, Truck, Palette, Package, BarChart3, Calendar, ClipboardList, Stethoscope, Sparkles, Brain, Users, Image as ImageIcon, Wrench, ShieldCheck, HeartPulse, BookOpen, ShieldAlert, Network as NetworkIcon, Database } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Input } from '@/components/ui/input';
@@ -186,7 +186,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
   ];
 
   // Clinical
-  const clinicalLinks: Array<{ to: string; icon: any; label: string; show: boolean }> = [
+  const clinicalLinks = [
     // Consent Forms intentionally removed from the primary sidebar — the
     // Catalogue (/admin/catalog?tab=consent) is now the canonical CRUD
     // surface; cmd-K + the per-patient Generate dialog keep the page reachable.

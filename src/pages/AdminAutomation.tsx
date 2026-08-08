@@ -9,7 +9,7 @@
  * Admin-only (route is gated by requireAdmin).
  */
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from '@/lib/router-compat';
+import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -20,7 +20,6 @@ import { Switch } from '@/components/ui/switch';
 import { ArrowLeft, RefreshCw, Play, CheckCircle2, AlertCircle, Activity, Settings as SettingsIcon, Inbox } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatDateTime } from '@/lib/utils';
-import { runEventDispatcher } from '@/lib/event-dispatcher.functions';
 
 interface Reaction {
   id: string;
@@ -118,7 +117,8 @@ export default function AdminAutomation() {
   const runDispatcherNow = async () => {
     setRunning(true);
     try {
-      await runEventDispatcher();
+      const { error } = await supabase.functions.invoke('event-dispatcher');
+      if (error) throw error;
       toast.success('Dispatcher triggered');
       setTimeout(load, 1500);
     } catch (e: any) {

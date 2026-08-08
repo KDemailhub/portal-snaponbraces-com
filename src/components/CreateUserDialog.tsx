@@ -13,7 +13,6 @@ import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Separator } from '@/components/ui/separator';
 import { supabase } from '@/integrations/supabase/client';
-import { createUser } from '@/lib/create-user.functions';
 import { toast } from 'sonner';
 import { UserPlus, X, Plus, Star } from 'lucide-react';
 import type { AppRole } from '@/hooks/useRole';
@@ -149,8 +148,8 @@ export default function CreateUserDialog({ patients, onCreated }: CreateUserDial
 
     setLoading(true);
     try {
-      await createUser({
-        data: {
+      const res = await supabase.functions.invoke('create-user', {
+        body: {
           email,
           password,
           display_name: displayName || email,
@@ -164,6 +163,9 @@ export default function CreateUserDialog({ patients, onCreated }: CreateUserDial
           })),
         },
       });
+
+      if (res.error) throw new Error(res.error.message);
+      if (res.data?.error) throw new Error(res.data.error);
 
       toast.success(`User ${email} created as ${selectedRole}`);
       setOpen(false);

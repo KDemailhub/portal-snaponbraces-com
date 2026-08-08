@@ -123,16 +123,16 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
         const ei = anchorArch.indexOf(tooth);
         const [from, to] = si < ei ? [si, ei] : [ei, si];
         const range = anchorArch.slice(from, to + 1);
-        setSelectedTeeth([...new Set([...selectedTeeth, ...range])]);
+        setSelectedTeeth(prev => [...new Set([...prev, ...range])]);
         return;
       }
     }
-    setSelectedTeeth(selectedTeeth.includes(tooth) ? selectedTeeth.filter(t => t !== tooth) : [...selectedTeeth, tooth]);
+    setSelectedTeeth(prev => prev.includes(tooth) ? prev.filter(t => t !== tooth) : [...prev, tooth]);
     setLastClicked(tooth);
   };
 
   const selectFullArch = (arch: string[]) => {
-    setSelectedTeeth([...new Set([...selectedTeeth, ...arch])]);
+    setSelectedTeeth(prev => [...new Set([...prev, ...arch])]);
   };
 
   const addCode = (code: string) => {

@@ -8,7 +8,7 @@
  * existing invoice flow finalises it. The Billing list surfaces every stage.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from '@/lib/router-compat';
+import { useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';

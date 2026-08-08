@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { safeNum } from '@/lib/money';
 import { Badge } from '@/components/ui/badge';
 import { CalendarDays, Stethoscope, Factory, DollarSign, BarChart3, User, Activity, ArrowRight } from 'lucide-react';
-import { useNavigate } from '@/lib/router-compat';
+import { useNavigate } from 'react-router-dom';
 import { Stage, StageId } from '@/lib/careflow-stages';
 
 export type LensRole = 'receptionist' | 'doctor' | 'orthodontist' | 'technician' | 'accounts' | 'owner' | 'patient';

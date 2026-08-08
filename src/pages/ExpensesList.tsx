@@ -10,7 +10,7 @@ import { capped } from '@/lib/query-cap';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useRole } from '@/hooks/useRole';
-import { useNavigate, useSearchParams } from '@/lib/router-compat';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import Header from '@/components/Header';
 import BillingTabs from '@/components/billing/BillingTabs';
 import { Card, CardContent } from '@/components/ui/card';

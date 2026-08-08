@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
-import { useNavigate } from '@/lib/router-compat';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { formatDateTime } from '@/lib/utils';
@@ -22,9 +22,9 @@ interface Appointment {
   appointment_date: string;
   start_time: string;
   end_time: string | null;
-  duration_minutes: number | null;
-  type: string | null;
-  status: string | null;
+  duration_minutes: number;
+  type: string;
+  status: string;
   room: string | null;
   notes: string | null;
   checked_in_at: string | null;
@@ -241,8 +241,8 @@ export default function DoctorDashboard() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Badge className={`text-[10px] ${STATUS_COLORS[appt.status ?? ''] || 'bg-muted'}`}>
-                      {(appt.status ?? '').replace('_', ' ')}
+                    <Badge className={`text-[10px] ${STATUS_COLORS[appt.status] || 'bg-muted'}`}>
+                      {appt.status.replace('_', ' ')}
                     </Badge>
                     {appt.status === 'checked_in' && (
                       <Button size="sm" variant="outline" onClick={() => startConsultation(appt)} className="gap-1 text-xs">

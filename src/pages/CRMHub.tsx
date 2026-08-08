@@ -1,9 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { EXCLUDE_ESTIMATES } from '@/lib/invoice-scope';
-import { useNavigate } from '@/lib/router-compat';
+import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
-import { manageUser } from '@/lib/manage-user.functions';
-import { seedDemoUsers } from '@/lib/seed-demo-users.functions';
 import { useAuth } from '@/hooks/useAuth';
 import { formatDate } from '@/lib/utils';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -274,7 +272,9 @@ export default function CRMHub() {
     if (!deleteTarget) return;
     if (deleteTarget.kind === 'user') {
       try {
-        await manageUser({ data: { action: 'delete_user', user_id: deleteTarget.id } });
+        await supabase.functions.invoke('create-user', {
+          body: { action: 'delete', userId: deleteTarget.id },
+        });
         toast.success('User deleted');
       } catch {
         toast.error('Failed to delete user');
@@ -336,7 +336,8 @@ export default function CRMHub() {
               )}
               <Button size="sm" variant="outline" onClick={async () => {
                 try {
-                  const data = await seedDemoUsers();
+                  const { data, error } = await supabase.functions.invoke('seed-demo-users');
+                  if (error) throw error;
                   const created = (data?.results ?? []).filter((r: { status: string }) => r.status !== 'error').length;
                   toast.success(`Demo users ready (${created}/9)`, {
                     description: `Password for all: ${data?.password ?? 'Demo@2024!'} · emails: *.demo@kdx.test`,
@@ -527,7 +528,7 @@ export default function CRMHub() {
                           </div>
                         )}
                         {linkedProjects.length === 0 ? <p className="text-sm text-muted-foreground">No linked projects</p> : linkedProjects.map((p: any) => (
-                          <Card key={p.id} className="cursor-pointer hover:shadow-xs" onClick={() => navigate(`/patient/${p.id}`)}>
+                          <Card key={p.id} className="cursor-pointer hover:shadow-sm" onClick={() => navigate(`/patient/${p.id}`)}>
                             <CardContent className="p-3 flex items-center justify-between gap-3">
                               <EntityAvatar patientId={p.id} name={p.patient_name} size={36} />
                               <div className="flex-1 min-w-0">
@@ -542,7 +543,7 @@ export default function CRMHub() {
 
                       <TabsContent value="billing" className="mt-0 space-y-2">
                         {linkedInvoices.length === 0 ? <p className="text-sm text-muted-foreground">No invoices</p> : linkedInvoices.map((i: any) => (
-                          <Card key={i.id} className="cursor-pointer hover:shadow-xs" onClick={() => navigate(`/billing/${i.id}`)}>
+                          <Card key={i.id} className="cursor-pointer hover:shadow-sm" onClick={() => navigate(`/billing/${i.id}`)}>
                             <CardContent className="p-3 flex items-center justify-between">
                               <div>
                                 <p className="text-xs font-medium">{i.patient_name} {i.invoice_number && <span className="font-mono text-muted-foreground">#{i.invoice_number}</span>}</p>

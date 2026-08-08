@@ -12,7 +12,7 @@
  *  - `⌘J` / `Ctrl+J`: open as well.
  */
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { useLocation, useNavigate } from '@/lib/router-compat';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Search, X, Mic, MicOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

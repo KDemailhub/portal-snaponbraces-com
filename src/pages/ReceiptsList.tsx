@@ -9,7 +9,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useUserScope } from '@/hooks/useUserScope';
 import { useRole } from '@/hooks/useRole';
-import { useNavigate } from '@/lib/router-compat';
+import { useNavigate } from 'react-router-dom';
 import Header from '@/components/Header';
 import BillingTabs from '@/components/billing/BillingTabs';
 import { Card, CardContent } from '@/components/ui/card';

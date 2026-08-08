@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { signupRequestDecide } from '@/lib/signup-request-decide.functions';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -142,14 +141,12 @@ export default function AdminSignupRequests() {
 
   const submitDecision = async (id: string, body: Record<string, any>, successMsg: string, closer: () => void) => {
     setBusy(true);
-    try {
-      await signupRequestDecide({ data: { id, ...body } as never });
-    } catch (e) {
-      setBusy(false);
-      toast.error(e instanceof Error ? e.message : 'Action failed');
+    const { data, error } = await supabase.functions.invoke('signup-request-decide', { body: { id, ...body } });
+    setBusy(false);
+    if (error || (data as any)?.error) {
+      toast.error((data as any)?.error || error?.message || 'Action failed');
       return;
     }
-    setBusy(false);
     toast.success(successMsg);
     closer();
     load();

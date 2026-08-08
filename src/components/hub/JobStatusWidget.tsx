@@ -1,7 +1,7 @@
 /**
  * JobStatusWidget — quick handoff to the production job entry / pipeline.
  */
-import { useNavigate } from '@/lib/router-compat';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import type { WidgetProps } from '@/lib/intent-registry';
 

@@ -18,11 +18,11 @@ interface TodayAppointment {
   patient_name: string;
   provider_name: string | null;
   start_time: string;
-  type: string | null;
-  status: string | null;
+  type: string;
+  status: string;
   checked_in_at: string | null;
   room: string | null;
-  duration_minutes: number | null;
+  duration_minutes: number;
   provider_id: string;
 }
 
@@ -116,7 +116,7 @@ export default function KioskCheckIn() {
   const filtered = search.length >= 2
     ? appointments.filter(a =>
         a.patient_name.toLowerCase().includes(search.toLowerCase()) &&
-        ['scheduled', 'confirmed'].includes(a.status ?? '')
+        ['scheduled', 'confirmed'].includes(a.status)
       )
     : [];
 

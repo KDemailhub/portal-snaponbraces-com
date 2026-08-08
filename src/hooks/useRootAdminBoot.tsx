@@ -7,7 +7,6 @@
  */
 import { useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { ensureRootAdmin } from '@/lib/ensure-root-admin.functions';
 
 const SESSION_KEY = 'inkd.root_admin_checked.v1';
 
@@ -20,7 +19,7 @@ export function useRootAdminBoot() {
     supabase.auth.getSession().then(({ data }) => {
       if (!data.session) return;
       sessionStorage.setItem(SESSION_KEY, '1');
-      ensureRootAdmin().catch((e) => {
+      supabase.functions.invoke('ensure-root-admin').catch((e) => {
         console.warn('[boot] ensure-root-admin failed (non-fatal):', e?.message ?? e);
       });
     });

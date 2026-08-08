@@ -1,7 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useServerFn } from '@tanstack/react-start';
 import { supabase } from '@/integrations/supabase/client';
-import { sendTransactionalEmail } from '@/lib/send-transactional-email.functions';
 import Header from '@/components/Header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -152,7 +150,6 @@ PLACEHOLDER_MAP['estimate.rejected'] = ['patient_name', 'invoice_number', 'note'
 PLACEHOLDER_MAP['mention'] = ['patient_name', 'user_name', 'message_text'];
 
 export default function NotificationSettings() {
-  const sendTransactionalEmailFn = useServerFn(sendTransactionalEmail);
   const [templates, setTemplates] = useState<Template[]>([]);
   const [newTemplate, setNewTemplate] = useState({ event_type: '', title_template: '', body_template: '', is_email_enabled: true });
   const [editDrafts, setEditDrafts] = useState<Record<string, Partial<Template>>>({});
@@ -279,19 +276,20 @@ export default function NotificationSettings() {
         body = body.replace(regex, value);
       });
 
-      // Send via transactional email server function
-      try {
-        await sendTransactionalEmailFn({
-          data: {
-            templateName: 'notification-test',
-            recipientEmail: testEmailTarget,
-            idempotencyKey: `test-${template.id}-${Date.now()}`,
-            templateData: { title, body, event_type: template.event_type },
-          },
-        });
-        toast.success(`Test email sent to ${testEmailTarget}`);
-      } catch {
+      // Send via transactional email edge function
+      const { error } = await supabase.functions.invoke('send-transactional-email', {
+        body: {
+          templateName: 'notification-test',
+          recipientEmail: testEmailTarget,
+          idempotencyKey: `test-${template.id}-${Date.now()}`,
+          templateData: { title, body, event_type: template.event_type },
+        },
+      });
+
+      if (error) {
         toast.error('Failed to send test email (email service may not be configured yet)');
+      } else {
+        toast.success(`Test email sent to ${testEmailTarget}`);
       }
     } catch {
       toast.error('Failed to send test email');

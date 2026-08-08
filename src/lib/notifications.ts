@@ -1,5 +1,4 @@
 import { supabase } from '@/integrations/supabase/client';
-import { sendTransactionalEmail } from '@/lib/send-transactional-email.functions';
 
 interface NotificationParams {
   userId?: string;
@@ -286,8 +285,8 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
 
           if (profile?.email) {
             const templateName = EMAIL_TEMPLATE_MAP[eventType] || 'event-update';
-            await sendTransactionalEmail({
-              data: {
+            await supabase.functions.invoke('send-transactional-email', {
+              body: {
                 templateName,
                 recipientEmail: profile.email,
                 idempotencyKey: `notif-${eventType}-${recipientId}-${Date.now()}`,
@@ -313,8 +312,8 @@ export async function sendNotification({ userId, eventType, placeholders, link, 
     if (isEmailEnabled && notifyRelatedParties && patientId && !patientHasAuthUser && patientEmail) {
       try {
         const templateName = EMAIL_TEMPLATE_MAP[eventType] || 'event-update';
-        await sendTransactionalEmail({
-          data: {
+        await supabase.functions.invoke('send-transactional-email', {
+          body: {
             templateName,
             recipientEmail: patientEmail,
             idempotencyKey: `notif-demographic-${eventType}-${patientId}-${Date.now()}`,

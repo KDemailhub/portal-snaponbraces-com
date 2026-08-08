@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
-import { useNavigate } from '@/lib/router-compat';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useEffectiveUser } from '@/hooks/useEffectiveUser';
 import { useUserScope } from '@/hooks/useUserScope';
@@ -91,7 +91,7 @@ export default function Messages() {
     });
     setAllProfiles(
       (profiles || [])
-        .filter((p): p is { user_id: string; display_name: string | null } => !!p.user_id && p.user_id !== (effectiveUserId || user?.id))
+        .filter(p => p.user_id !== (effectiveUserId || user?.id))
         .map(p => ({ ...p, email: null, badge: assignMap.get(p.user_id) || '' }))
     );
   };

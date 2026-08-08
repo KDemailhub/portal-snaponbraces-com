@@ -1,9 +1,7 @@
 import { useState } from 'react';
-import { Navigate, useNavigate } from '@/lib/router-compat';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
-import { useServerFn } from '@tanstack/react-start';
-import { validateLicense } from '@/lib/validate-license.functions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -15,7 +13,6 @@ import { Shield } from 'lucide-react';
 export default function AdminActivate() {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
-  const validateLicenseFn = useServerFn(validateLicense);
   const [licenseToken, setLicenseToken] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -27,7 +24,10 @@ export default function AdminActivate() {
     );
   }
 
-  if (!user) return <Navigate to="/auth" replace />;
+  if (!user) {
+    navigate('/auth');
+    return null;
+  }
 
   const handleActivate = async () => {
     if (!licenseToken.trim()) return;
@@ -41,18 +41,19 @@ export default function AdminActivate() {
         return;
       }
 
-      try {
-        const data = await validateLicenseFn({ data: { license_token: licenseToken.trim() } });
-        if (data?.success) {
-          toast.success('Admin access activated! Redirecting...');
-          setTimeout(() => {
-            window.location.href = '/';
-          }, 1500);
-        } else {
-          toast.error('License validation failed');
-        }
-      } catch (err: any) {
-        toast.error(err?.message || 'License validation failed');
+      const res = await supabase.functions.invoke('validate-license', {
+        body: { license_token: licenseToken.trim() },
+      });
+
+      if (res.error) {
+        toast.error(res.error.message || 'License validation failed');
+      } else if (res.data?.success) {
+        toast.success('Admin access activated! Redirecting...');
+        setTimeout(() => {
+          window.location.href = '/';
+        }, 1500);
+      } else {
+        toast.error(res.data?.error || 'License validation failed');
       }
     } catch (err: any) {
       toast.error(err.message || 'Failed to validate license');

@@ -68,7 +68,7 @@ export default function ConsentFormEditor({ patientId, patientName, doctorName, 
             ? (supabase as any).from('profiles').select('id, full_name, email').in('id', userIds)
             : Promise.resolve({ data: [] as any[] }),
         ]);
-        const tMap: Record<string, { name: string; category: string | null }> = {};
+        const tMap: Record<string, { name: string; category: string }> = {};
         (templateNames || []).forEach(t => { tMap[t.id] = { name: t.name, category: t.category }; });
         const uMap: Record<string, string> = {};
         (profs || []).forEach((p: any) => { uMap[p.id] = p.full_name || p.email || ''; });

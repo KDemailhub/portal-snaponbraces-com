@@ -9,7 +9,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { ShieldAlert, Truck, TrendingUp, Clock, Wallet } from 'lucide-react';
 import { format } from 'date-fns';
-import { Navigate } from '@/lib/router-compat';
+import { Navigate } from 'react-router-dom';
 import { useRole } from '@/hooks/useRole';
 import { usePermissions } from '@/hooks/usePermissions';
 import { listVendorPerformance, type VendorPerformance } from '@/services/vendor-performance';

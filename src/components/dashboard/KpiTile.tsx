@@ -2,7 +2,7 @@
  * KpiTile — compact metric card. Click to deep-link into the related list.
  * Used by the role dashboards (RoleDashboardOverview).
  */
-import { Link } from '@/lib/router-compat';
+import { Link } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { LucideIcon } from 'lucide-react';

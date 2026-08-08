@@ -9,7 +9,7 @@ import PresetForms from '@/pages/PresetForms';
 import ConsentForms from '@/pages/ConsentForms';
 import type { CatalogKind } from '@/lib/catalog-xlsx';
 import { Button } from '@/components/ui/button';
-import { Link } from '@/lib/router-compat';
+import { Link } from 'react-router-dom';
 import { ExternalLink } from 'lucide-react';
 
 /** CatalogKind → PresetForms tab slug. Kinds not mapped use their own editor. */

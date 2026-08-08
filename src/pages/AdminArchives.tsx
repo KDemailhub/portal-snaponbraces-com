@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { manageUser } from '@/lib/manage-user.functions';
 import Header from '@/components/Header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -145,7 +144,7 @@ export default function AdminArchives() {
 
     // Assets
     const { data: assets } = await supabase.from('assets').select('id, original_name, category, created_at').eq('is_deleted', true);
-    (assets || []).forEach(a => results.push({ id: a.id, name: a.original_name || 'Unnamed', detail: a.category ?? '', archived_at: a.created_at, type: 'asset' }));
+    (assets || []).forEach(a => results.push({ id: a.id, name: a.original_name || 'Unnamed', detail: a.category, archived_at: a.created_at, type: 'asset' }));
 
     // Clinical findings
     const { data: findingsData } = await supabase.from('clinical_findings').select('id, finding_description, created_at, tooth_numbers').eq('is_deleted', true);
@@ -217,12 +216,8 @@ export default function AdminArchives() {
     let error;
     const tableMap = ARCHIVE_TABLE_MAP;
     if (item.type === 'team_user') {
-      try {
-        await manageUser({ data: { action: 'restore_user', archive_id: item.id } });
-      } catch (e) {
-        toast.error(e instanceof Error ? e.message : 'Failed to restore user');
-        return;
-      }
+      const { data, error: fnErr } = await supabase.functions.invoke('manage-user', { body: { action: 'restore_user', archive_id: item.id } });
+      if (fnErr || data?.error) { toast.error(fnErr?.message || data?.error || 'Failed to restore user'); return; }
       setItems(prev => prev.filter(i => i.id !== item.id));
       if (user) await logAction({ action: 'User Restored', target_type: 'user', target_id: item.id, target_name: item.name, user_id: user.id, user_name: user.email || '', details: `Restored user: ${item.name}`, severity: 'critical' });
       toast.success('User restored — they can sign in again');
@@ -258,12 +253,8 @@ export default function AdminArchives() {
     if (!deleteTarget || confirmText.toUpperCase() !== 'DELETE') return;
 
     if (deleteTarget.type === 'team_user') {
-      try {
-        await manageUser({ data: { action: 'purge_user', archive_id: deleteTarget.id } });
-      } catch (e) {
-        toast.error(e instanceof Error ? e.message : 'Failed to delete');
-        return;
-      }
+      const { data, error: fnErr } = await supabase.functions.invoke('manage-user', { body: { action: 'purge_user', archive_id: deleteTarget.id } });
+      if (fnErr || data?.error) { toast.error(fnErr?.message || data?.error || 'Failed to delete'); return; }
       setItems(prev => prev.filter(i => i.id !== deleteTarget.id));
       if (user) await logAction({ action: 'User Permanently Deleted', target_type: 'user', target_id: deleteTarget.id, target_name: deleteTarget.name, user_id: user.id, user_name: user.email || '', details: `Purged user archive: ${deleteTarget.name}`, severity: 'critical' });
       toast.success('Permanently deleted');

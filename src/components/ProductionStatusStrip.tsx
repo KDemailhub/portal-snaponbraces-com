@@ -4,7 +4,7 @@
  * the job page. Hidden when the plan has no linked jobs.
  */
 import { useEffect, useState } from 'react';
-import { useNavigate } from '@/lib/router-compat';
+import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Badge } from '@/components/ui/badge';
 import { Factory, ExternalLink, Calendar } from 'lucide-react';

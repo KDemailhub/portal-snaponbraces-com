@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
-import { useSearchParams } from '@/lib/router-compat';
-import { useServerFn } from '@tanstack/react-start';
-import { processEmailUnsubscribe } from '@/lib/handle-email-unsubscribe.functions';
+import { useSearchParams } from 'react-router-dom';
+import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { CheckCircle, XCircle, Loader2, MailX } from 'lucide-react';
@@ -10,7 +9,6 @@ import SnaponLogo from '@/components/SnaponLogo';
 type Status = 'loading' | 'valid' | 'already_unsubscribed' | 'invalid' | 'success' | 'error';
 
 export default function EmailUnsubscribe() {
-  const processUnsubscribe = useServerFn(processEmailUnsubscribe);
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token');
   const [status, setStatus] = useState<Status>('loading');
@@ -41,7 +39,10 @@ export default function EmailUnsubscribe() {
     if (!token) return;
     setProcessing(true);
     try {
-      const data = await processUnsubscribe({ data: { token } });
+      const { data, error } = await supabase.functions.invoke('handle-email-unsubscribe', {
+        body: { token },
+      });
+      if (error) throw error;
       if (data?.success) setStatus('success');
       else if (data?.reason === 'already_unsubscribed') setStatus('already_unsubscribed');
       else setStatus('error');

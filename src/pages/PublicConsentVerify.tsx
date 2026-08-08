@@ -6,7 +6,7 @@
  * `verify_signed_consent` security-definer RPC.
  */
 import { useEffect, useState } from 'react';
-import { useParams } from '@/lib/router-compat';
+import { useParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Card } from '@/components/ui/card';
 import { ShieldCheck, ShieldAlert, Loader2 } from 'lucide-react';

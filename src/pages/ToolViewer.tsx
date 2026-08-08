@@ -4,12 +4,11 @@
  * - app -> sandboxed iframe with srcDoc + strict CSP, no allow-same-origin
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useParams, useNavigate } from '@/lib/router-compat';
+import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, ExternalLink, Loader2, Maximize2, Minimize2, X } from 'lucide-react';
 import { logAction } from '@/lib/audit';
-import { getToolAsset } from '@/lib/get-tool-asset.functions';
 import { toast } from 'sonner';
 
 interface ToolMeta {
@@ -107,15 +106,18 @@ export default function ToolViewer() {
         if (cancelled) return;
         setMeta(data as ToolMeta);
 
-        const sign = await getToolAsset({ data: { toolId: data.id, ttl: 600 } });
+        const { data: sign, error: sErr } = await supabase.functions.invoke('get-tool-asset', {
+          body: { toolId: data.id, ttl: 600 },
+        });
+        if (sErr) throw sErr;
         if (cancelled) return;
 
         if (data.kind === 'app') {
-          const res = await fetch(sign.url);
+          const res = await fetch((sign as any).url);
           const text = await res.text();
           setAppHtml(sanitizeAppHtml(text));
         } else {
-          setSignedUrl(sign.url);
+          setSignedUrl((sign as any).url);
         }
 
         // record view + audit

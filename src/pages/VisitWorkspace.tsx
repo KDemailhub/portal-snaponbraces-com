@@ -13,7 +13,7 @@
  * procedures for the visit, and `Finish` (the close-out ritual).
  */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from '@/lib/router-compat';
+import { useNavigate, useParams } from 'react-router-dom';
 import { format, parseISO } from 'date-fns';
 import {
   CalendarClock, MapPin, Stethoscope, Receipt, CheckCircle, Plus, FileText,

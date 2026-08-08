@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo } from 'react';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
-import { useSearchParams } from '@/lib/router-compat';
+import { useSearchParams } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { sendNotification } from '@/lib/notifications';
 import { useModuleAccess } from '@/hooks/useModuleAccess';
@@ -127,14 +127,10 @@ export default function Inventory() {
     setDialogOpen(true);
   };
 
-  const openEdit = (item: InventoryItem | null) => {
+  const openEdit = (item: InventoryItem) => {
     if (!canEdit) return;
     setEditItem(item);
-    if (item) {
-      setForm({ name: item.name, category: item.category, unit: item.unit, current_stock: item.current_stock, min_stock: item.min_stock, cost_per_unit: item.cost_per_unit, supplier: item.supplier || '', notes: item.notes || '' });
-    } else {
-      setForm({ name: '', category: 'material', unit: 'pcs', current_stock: 0, min_stock: 0, cost_per_unit: 0, supplier: '', notes: '' });
-    }
+    setForm({ name: item.name, category: item.category, unit: item.unit, current_stock: item.current_stock, min_stock: item.min_stock, cost_per_unit: item.cost_per_unit, supplier: item.supplier || '', notes: item.notes || '' });
     setDialogOpen(true);
   };
 

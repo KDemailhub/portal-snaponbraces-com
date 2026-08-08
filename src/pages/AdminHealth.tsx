@@ -6,7 +6,6 @@ import { CheckCircle2, XCircle, RefreshCw, Loader2, AlertTriangle } from "lucide
 import { format } from "date-fns";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { supabase } from "@/integrations/supabase/client";
-import { healthCheck } from "@/lib/health-check.functions";
 
 type WiringReport = {
   unmappedEvents: string[];
@@ -85,7 +84,10 @@ export default function AdminHealth() {
     setLoading(true);
     setError(null);
     try {
-      const json = (await healthCheck({ data: undefined })) as unknown as HealthResponse;
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/health-check`, {
+        headers: { apikey: ANON_KEY, Authorization: `Bearer ${ANON_KEY}` },
+      });
+      const json = (await res.json()) as HealthResponse;
       setData(json);
       await loadWiring();
     } catch (e) {

@@ -5,7 +5,7 @@ import PageHeader from '@/components/layout/PageHeader';
  * Apps (.html/.zip) are sanitised before save by the get-tool-asset signing layer (read-time check).
  */
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from '@/lib/router-compat';
+import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useRole } from '@/hooks/useRole';

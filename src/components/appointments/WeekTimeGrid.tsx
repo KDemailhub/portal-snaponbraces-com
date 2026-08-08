@@ -214,7 +214,7 @@ export default function WeekTimeGrid({
                   onDragEnd={() => { setDraggingId(null); setHoverCell(null); }}
                   onClick={() => onApptClick(appt)}
                   className={cn(
-                    'absolute z-10 text-left rounded-md border-l-4 px-1.5 py-1 text-[10px] overflow-hidden shadow-xs hover:shadow-md hover:z-20 transition-all',
+                    'absolute z-10 text-left rounded-md border-l-4 px-1.5 py-1 text-[10px] overflow-hidden shadow-sm hover:shadow-md hover:z-20 transition-all',
                     STATUS_TONE[appt.status] || 'bg-card border-border',
                     canEdit ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
                     draggingId === appt.id && 'opacity-50',

@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { formatDate } from '@/lib/utils';
 import { SHARE_BASE_URL } from '@/lib/share-utils';
-import { useNavigate } from '@/lib/router-compat';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { useUserScope } from '@/hooks/useUserScope';
@@ -45,7 +45,7 @@ interface PhaseRow {
 interface PlanRow {
   id: string;
   plan_name: string;
-  status: string | null;
+  status: string;
   plan_date: string | null;
   phase_id: string;
   patient_id: string;
@@ -223,14 +223,14 @@ export default function ClientDashboard() {
     return filteredPatients.map(patient => {
       const patientPhases = phases.filter(ph => ph.patient_id === patient.id).sort((a, b) => a.phase_order - b.phase_order);
       const patientPlans = plans.filter(p => p.patient_id === patient.id);
-      const publishedCount = patientPlans.filter(p => ['published', 'approved'].includes(p.status ?? '')).length;
+      const publishedCount = patientPlans.filter(p => ['published', 'approved'].includes(p.status)).length;
       const latestStatus = patientPlans.length > 0 ? patientPlans[0].status : 'no plans';
       const totalRemarks = patientPlans.reduce((sum, p) => sum + (p.remarks_count || 0), 0);
       return { ...patient, phases: patientPhases, plans: patientPlans, publishedCount, latestStatus, totalRemarks };
     });
   }, [filteredPatients, phases, plans]);
 
-  const statusColor = (s: string | null) => {
+  const statusColor = (s: string) => {
     const map: Record<string, string> = {
       draft: 'bg-muted text-muted-foreground', published: 'bg-primary/10 text-primary',
       ongoing: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
@@ -242,7 +242,7 @@ export default function ClientDashboard() {
       in_progress: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
       'no plans': 'bg-muted text-muted-foreground',
     };
-    return map[s ?? ''] || 'bg-muted text-muted-foreground';
+    return map[s] || 'bg-muted text-muted-foreground';
   };
 
   if (expired) {
@@ -291,7 +291,7 @@ export default function ClientDashboard() {
               </div>
               <div>
                 <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Published Plans</p>
-                <p className="text-lg font-bold">{plans.filter(p => ['published', 'approved'].includes(p.status ?? '')).length}</p>
+                <p className="text-lg font-bold">{plans.filter(p => ['published', 'approved'].includes(p.status)).length}</p>
               </div>
             </CardContent>
           </Card>
@@ -489,7 +489,7 @@ export default function ClientDashboard() {
                   <h3 className="text-sm font-semibold text-muted-foreground mb-3">Recent Case Requests</h3>
                   <div className="space-y-2">
                     {caseRequests.map(cr => (
-                      <Card key={cr.id} className="cursor-pointer hover:shadow-xs" onClick={() => navigate(`/case-submission/${cr.id}`)}>
+                      <Card key={cr.id} className="cursor-pointer hover:shadow-sm" onClick={() => navigate(`/case-submission/${cr.id}`)}>
                         <CardContent className="p-3 flex items-center justify-between">
                           <div>
                             <span className="text-sm font-medium">{cr.patient_name}</span>
@@ -600,7 +600,7 @@ export default function ClientDashboard() {
                 <p className="text-muted-foreground">No activity yet.</p>
               </Card>
             ) : activityItems.map(item => (
-              <Card key={item.id} className={item.link ? 'cursor-pointer hover:shadow-xs' : ''} onClick={() => item.link && navigate(item.link)}>
+              <Card key={item.id} className={item.link ? 'cursor-pointer hover:shadow-sm' : ''} onClick={() => item.link && navigate(item.link)}>
                 <CardContent className="p-3 flex items-start gap-3">
                   <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${item.type === 'message' ? 'bg-blue-500' : 'bg-primary'}`} />
                   <div className="flex-1 min-w-0">

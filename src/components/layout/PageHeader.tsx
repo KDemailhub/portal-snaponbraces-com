@@ -9,7 +9,7 @@
  * predictable as users move between modules.
  */
 import { ReactNode } from 'react';
-import { Link } from '@/lib/router-compat';
+import { Link } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 

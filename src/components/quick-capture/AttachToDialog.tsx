@@ -29,7 +29,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { logAction } from '@/lib/audit';
 import { toast } from 'sonner';
 import type { QuickCapture } from '@/hooks/useQuickCaptures';
-import { useNavigate } from '@/lib/router-compat';
+import { useNavigate } from 'react-router-dom';
 import { reprefixFileName } from '@/lib/capture-naming';
 
 /** Ad-hoc payload (e.g. teeth picked in ToothChartSelector outside the inbox). */

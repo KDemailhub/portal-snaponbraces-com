@@ -222,7 +222,7 @@ const ToothHeaderCell: React.FC<{
 
   const inner = (
     <span
-      className={`inline-flex items-center justify-center min-w-[32px] min-h-[32px] sm:min-w-[20px] sm:min-h-[16px] px-1 rounded-sm transition-colors touch-manipulation ${baseTextClass} ${cellOverlay} ${editable ? 'cursor-pointer hover:ring-1 hover:ring-primary/40 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary' : ''}`}
+      className={`inline-flex items-center justify-center min-w-[32px] min-h-[32px] sm:min-w-[20px] sm:min-h-[16px] px-1 rounded-sm transition-colors touch-manipulation ${baseTextClass} ${cellOverlay} ${editable ? 'cursor-pointer hover:ring-1 hover:ring-primary/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary' : ''}`}
       title={meta ? `${tooth} — ${meta.label}` : (isExtractedCsv ? `Tooth ${tooth} — extracted` : tooth)}
     >
       {tooth}

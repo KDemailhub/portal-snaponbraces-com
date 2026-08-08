@@ -14,17 +14,14 @@ import { PulseIndicator } from '@/components/agentic/PulseIndicator';
 import { StatusGlow } from '@/components/agentic/StatusGlow';
 import { CapacityHeatmap } from '@/components/agentic/CapacityHeatmap';
 import { supabase } from '@/integrations/supabase/client';
-import { useServerFn } from '@tanstack/react-start';
-import { kbQuery } from '@/lib/kb-query.functions';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2, Sparkles, BellRing, ArrowRight } from 'lucide-react';
-import { Link, useNavigate } from '@/lib/router-compat';
+import { Link, useNavigate } from 'react-router-dom';
 import { isEnabled } from '@/lib/feature-flags';
 import { formatProjectDateTime } from '@/lib/format';
 
 export default function CommandCenter() {
   const navigate = useNavigate();
-  const callKbQuery = useServerFn(kbQuery);
   const { role } = useRole();
   const projection = useViewProjection(role);
   const [enabled, setEnabled] = useState<boolean | null>(null);
@@ -73,12 +70,9 @@ export default function CommandCenter() {
     if (!q.trim() || asking) return;
     setAsking(true);
     setAnswer(null);
-    try {
-      const data = await callKbQuery({ data: { question: q } });
-      setAnswer(data);
-    } catch (error) {
-      setAnswer({ empty: true, message: error instanceof Error ? error.message : 'Query failed' });
-    }
+    const { data, error } = await supabase.functions.invoke('kb-query', { body: { question: q } });
+    if (error) setAnswer({ empty: true, message: error.message });
+    else setAnswer(data);
     setAsking(false);
   }
 

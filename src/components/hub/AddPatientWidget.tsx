@@ -4,7 +4,7 @@
  * Keeps PatientResolver / full case-submission flow intact.
  */
 import { useState } from 'react';
-import { useNavigate } from '@/lib/router-compat';
+import { useNavigate } from 'react-router-dom';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';

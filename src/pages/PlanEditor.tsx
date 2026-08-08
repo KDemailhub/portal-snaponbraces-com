@@ -6,13 +6,11 @@ import ShareSettingsDialog from '@/components/ShareSettingsDialog';
 import { Share2 } from 'lucide-react';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
 import { SHARE_BASE_URL } from '@/lib/share-utils';
-import { useNavigate, useParams, useSearchParams } from '@/lib/router-compat';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { usePermissions } from '@/hooks/usePermissions';
 import { supabase } from '@/integrations/supabase/client';
-import { useServerFn } from '@tanstack/react-start';
-import { parseDocument } from '@/lib/parse-document.functions';
 import {
   createTreatmentPlan,
   updateTreatmentPlanMeta,
@@ -98,7 +96,6 @@ const FeasibilityField: React.FC<{
 );
 
 export default function PlanEditor() {
-  const callParseDocument = useServerFn(parseDocument);
   const { id } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const isNew = id === 'new';
@@ -1058,17 +1055,17 @@ export default function PlanEditor() {
       const fileUrl = up.file_url;
 
       // Call parse-document edge function
-      const result = await callParseDocument({
-        data: { fileUrl, context: `${file.name} (${file.type})` },
+      const { data, error } = await supabase.functions.invoke('parse-document', {
+        body: { fileUrl, fileName: file.name, fileType: file.type },
       });
-      const data = (result?.data ?? {}) as Record<string, any>;
+      if (error) throw error;
 
       // Auto-populate sections with parsed data
       if (data?.extracted_text) {
         setNotes(prev => prev ? `${prev}\n\n--- AI Parsed ---\n${data.extracted_text}` : data.extracted_text);
       }
-      if (data?.instructions) {
-        setNotes(prev => prev ? `${prev}\n\nInstructions: ${data.instructions}` : `Instructions: ${data.instructions}`);
+      if (data?.suggested_instructions) {
+        setNotes(prev => prev ? `${prev}\n\nInstructions: ${data.suggested_instructions}` : `Instructions: ${data.suggested_instructions}`);
       }
 
       // Add as image section if it's an image
@@ -1077,7 +1074,7 @@ export default function PlanEditor() {
           section_type: 'image',
           data_json: { ai_parsed: true, clinical_notes: data?.clinical_notes || '' },
           file_url: fileUrl,
-          caption: data?.instructions?.substring?.(0, 60) || `AI Parsed: ${file.name}`,
+          caption: data?.suggested_instructions?.substring(0, 60) || `AI Parsed: ${file.name}`,
           sort_order: prev.length,
         }]);
         setOpenSections(prev => ({ ...prev, images: true }));
@@ -1601,7 +1598,7 @@ export default function PlanEditor() {
   return (
     <div className="min-h-screen bg-background pb-24">
       {/* Header */}
-      <header className="border-b border-border/50 bg-card shadow-xs sticky top-0 z-20">
+      <header className="border-b border-border/50 bg-card shadow-sm sticky top-0 z-20">
         <div className="container mx-auto flex items-center justify-between h-14 px-4">
           <div className="flex items-center gap-3">
             <BackButton fallback="/" />

@@ -9,7 +9,7 @@
  * routinely forgot one of (phaseId, planId, planOptionId, procedureIds), which
  * left the invoice header chip-less. Funnel everything through here.
  */
-import { useNavigate } from '@/lib/router-compat';
+import { useNavigate } from 'react-router-dom';
 import { Button, type ButtonProps } from '@/components/ui/button';
 import { CreditCard } from 'lucide-react';
 import { cn } from '@/lib/utils';

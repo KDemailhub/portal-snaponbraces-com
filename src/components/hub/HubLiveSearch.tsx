@@ -12,7 +12,7 @@
  * patients-only RPC. Esc steps back.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from '@/lib/router-compat';
+import { useNavigate } from 'react-router-dom';
 import {
   Loader2, User, Receipt, FileText, ClipboardList, Activity, ArrowRight,
   LayoutGrid, BarChart3, Sparkles, Calendar, MessageSquare, Network,
@@ -270,7 +270,7 @@ export function HubLiveSearch({ query, open, onPick, patientContext, className }
             value={subQuery}
             onChange={(e) => setSubQuery(e.target.value)}
             placeholder="Type a patient name…"
-            className="ml-auto bg-transparent border rounded px-2 py-0.5 text-xs outline-hidden focus:border-primary w-48"
+            className="ml-auto bg-transparent border rounded px-2 py-0.5 text-xs outline-none focus:border-primary w-48"
             autoFocus
           />
         </div>

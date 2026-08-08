@@ -4,7 +4,7 @@
  * pending_confirmation appointment for the provider's calendar.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { useParams } from '@/lib/router-compat';
+import { useParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -47,7 +47,7 @@ export default function PublicBooking() {
     if (!token) return;
     setLoading(true);
     const { data: res, error: e } = await supabase.rpc('get_public_booking_slots', {
-      _token: token!, _pin: withPin ?? undefined,
+      _token: token, _pin: withPin,
     });
     setLoading(false);
     const obj = res as any;
@@ -95,13 +95,13 @@ export default function PublicBooking() {
     if (!phone.trim() && !email.trim()) return;
     setBusy(true);
     const { data: res } = await supabase.rpc('create_public_booking', {
-      _token: token!,
+      _token: token,
       _patient_name: name.trim(),
-      _contact_phone: phone.trim() || '',
-      _contact_email: email.trim() || '',
+      _contact_phone: phone.trim() || null,
+      _contact_email: email.trim() || null,
       _start_at: picked.start_at,
-      _notes: notes.trim() || undefined,
-      _pin: cachedPin() || undefined,
+      _notes: notes.trim() || null,
+      _pin: cachedPin() || null,
     });
     setBusy(false);
     const obj = res as any;

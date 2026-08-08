@@ -4,7 +4,7 @@
  * render List ⇄ Kanban without a separate route.
  */
 import { useEffect, useState, useMemo } from 'react';
-import { useNavigate } from '@/lib/router-compat';
+import { useNavigate } from 'react-router-dom';
 // Card primitive now lives inside ProductionJobCard
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';

@@ -8,8 +8,7 @@
  * Both tools support a dry-run preview before the destructive action.
  */
 import { useState } from 'react';
-import { cleanupLegacyDummyUsers } from '@/lib/cleanup-legacy-dummy-users.functions';
-import { assetDedupBackfill } from '@/lib/asset-dedup-backfill.functions';
+import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Loader2, UserMinus, Layers } from 'lucide-react';
@@ -42,7 +41,8 @@ function LegacyDummyCleanupCard() {
     if (!dryRun && !confirm('This will permanently delete all @dummy.local accounts. Continue?')) return;
     setLoading(dryRun ? 'dry' : 'run');
     try {
-      const data = await cleanupLegacyDummyUsers({ data: { dry_run: dryRun } });
+      const { data, error } = await supabase.functions.invoke('cleanup-legacy-dummy-users', { body: { dry_run: dryRun } });
+      if (error) throw error;
       setResult(data);
       toast.success(dryRun ? 'Preview complete' : 'Cleanup complete');
     } catch (e) {
@@ -87,7 +87,10 @@ function AssetDedupBackfillCard() {
   const invoke = async (dryRun: boolean) => {
     setLoading(dryRun ? 'dry' : 'run');
     try {
-      const data = await assetDedupBackfill({ data: { dry_run: dryRun, limit: 200 } });
+      const { data, error } = await supabase.functions.invoke('asset-dedup-backfill', {
+        body: { dry_run: dryRun, limit: 200 },
+      });
+      if (error) throw error;
       setResult(data);
       toast.success(dryRun ? 'Preview complete' : 'Batch complete — re-run until "done": true');
     } catch (e) {

@@ -7,8 +7,6 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { useServerFn } from '@tanstack/react-start';
-import { kbIngest } from '@/lib/kb-ingest.functions';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -33,7 +31,6 @@ interface KbDoc {
 
 export default function AdminKnowledgeBase() {
   useDocumentTitle('Knowledge Base · Admin');
-  const callKbIngest = useServerFn(kbIngest);
   const fileRef = useRef<HTMLInputElement>(null);
   const [docs, setDocs] = useState<KbDoc[]>([]);
   const [loading, setLoading] = useState(true);
@@ -59,9 +56,10 @@ export default function AdminKnowledgeBase() {
     if (!rawText.trim()) { toast.error('Paste some text first'); return; }
     setUploading(true);
     try {
-      await callKbIngest({
-        data: { source_type: 'manual', title: title || 'Manual entry', raw_text: rawText },
+      const { error } = await supabase.functions.invoke('kb-ingest', {
+        body: { source_type: 'manual', title: title || 'Manual entry', raw_text: rawText },
       });
+      if (error) throw error;
       toast.success('Ingested');
       setRawText(''); setTitle('');
       load();
@@ -79,14 +77,15 @@ export default function AdminKnowledgeBase() {
       });
       if (upErr) throw upErr;
       const { data: pub } = supabase.storage.from('assets').getPublicUrl(path);
-      await callKbIngest({
-        data: {
+      const { error } = await supabase.functions.invoke('kb-ingest', {
+        body: {
           source_type: 'upload',
           title: title || file.name,
           file_url: pub.publicUrl,
           mime_type: file.type,
         },
       });
+      if (error) throw error;
       toast.success('Uploaded — ingestion will run shortly');
       setTitle('');
       load();
@@ -96,7 +95,8 @@ export default function AdminKnowledgeBase() {
 
   const reingest = async (doc: KbDoc) => {
     try {
-      await callKbIngest({ data: { doc_id: doc.id } });
+      const { error } = await supabase.functions.invoke('kb-ingest', { body: { doc_id: doc.id } });
+      if (error) throw error;
       toast.success('Re-queued');
       load();
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Failed'); }

@@ -4,7 +4,7 @@
  * Keeps a single source of truth for shipment list + create flow.
  */
 import { useEffect, useState, useCallback, useMemo } from 'react';
-import { useSearchParams } from '@/lib/router-compat';
+import { useSearchParams } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -179,7 +179,7 @@ export default function ShipmentsPanel({ showHeader = true }: { showHeader?: boo
                 { key: 'ship_date', label: 'Ship Date' },
                 { key: 'delivery_date', label: 'Delivery Date' },
                 { key: 'status', label: 'Status' },
-                { key: 'job_ids', label: 'Job IDs', format: (v: unknown) => (Array.isArray(v) ? v.join(', ') : '') },
+                { key: 'job_ids', label: 'Job IDs', format: (v: string[]) => (Array.isArray(v) ? v.join(', ') : '') },
               ]}
             />
             <Dialog open={createOpen} onOpenChange={setCreateOpen}>

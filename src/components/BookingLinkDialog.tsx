@@ -61,14 +61,14 @@ export default function BookingLinkDialog({ open, onOpenChange, providerId, prov
     try {
       const { data, error } = await supabase.rpc('upsert_booking_token', {
         _provider_id: providerId,
-        _label: label.trim() || undefined,
+        _label: label.trim() || null,
         _duration_minutes: parseInt(duration, 10) || 30,
         _slot_start_hour: parseInt(startHour, 10) || 9,
         _slot_end_hour: parseInt(endHour, 10) || 18,
         _weekdays: weekdays,
         _lookahead_days: parseInt(lookahead, 10) || 14,
-        _expires_in_days: expiresDays ? parseInt(expiresDays, 10) : undefined,
-        _pin: pin.trim() || undefined,
+        _expires_in_days: expiresDays ? parseInt(expiresDays, 10) : null,
+        _pin: pin.trim() || null,
       });
       if (error) throw error;
       toast.success('Booking link created');
