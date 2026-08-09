@@ -19,39 +19,29 @@ import { Route as KioskRouteImport } from './routes/kiosk'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as ShellIndexRouteImport } from './routes/_shell/index'
-import { Route as ShellAnalyticsRouteImport } from './routes/_shell/analytics'
 import { Route as ShellAppointmentsRouteImport } from './routes/_shell/appointments'
 import { Route as ShellArchivesRouteImport } from './routes/_shell/archives'
 import { Route as ShellAssetsRouteImport } from './routes/_shell/assets'
 import { Route as ShellAuditLogsRouteImport } from './routes/_shell/audit-logs'
-import { Route as ShellBillingRouteImport } from './routes/_shell/billing'
-import { Route as ShellCaseSubmissionRouteImport } from './routes/_shell/case-submission'
 import { Route as ShellClientDashboardRouteImport } from './routes/_shell/client-dashboard'
-import { Route as ShellCommandRouteImport } from './routes/_shell/command'
 import { Route as ShellConsentFormsRouteImport } from './routes/_shell/consent-forms'
 import { Route as ShellCrmRouteImport } from './routes/_shell/crm'
 import { Route as ShellDashboardRouteImport } from './routes/_shell/dashboard'
 import { Route as ShellDispatchRouteImport } from './routes/_shell/dispatch'
 import { Route as ShellDoctorDashboardRouteImport } from './routes/_shell/doctor-dashboard'
 import { Route as ShellFinanceRouteImport } from './routes/_shell/finance'
-import { Route as ShellGraphRouteImport } from './routes/_shell/graph'
 import { Route as ShellHomeRouteImport } from './routes/_shell/home'
-import { Route as ShellInboxRouteImport } from './routes/_shell/inbox'
 import { Route as ShellInventoryRouteImport } from './routes/_shell/inventory'
-import { Route as ShellKanbanRouteImport } from './routes/_shell/kanban'
 import { Route as ShellMessagesRouteImport } from './routes/_shell/messages'
-import { Route as ShellNetworkRouteImport } from './routes/_shell/network'
 import { Route as ShellNotificationSettingsRouteImport } from './routes/_shell/notification-settings'
 import { Route as ShellNotificationsRouteImport } from './routes/_shell/notifications'
 import { Route as ShellPresetFormsRouteImport } from './routes/_shell/preset-forms'
-import { Route as ShellProductionRouteImport } from './routes/_shell/production'
 import { Route as ShellProfileRouteImport } from './routes/_shell/profile'
 import { Route as ShellSearchRouteImport } from './routes/_shell/search'
 import { Route as ShellSettingsRouteImport } from './routes/_shell/settings'
 import { Route as ShellStorefrontRouteImport } from './routes/_shell/storefront'
 import { Route as ShellSubmittedCasesRouteImport } from './routes/_shell/submitted-cases'
 import { Route as ShellTeamRouteImport } from './routes/_shell/team'
-import { Route as ShellToolsRouteImport } from './routes/_shell/tools'
 import { Route as ShellUserDashboardRouteImport } from './routes/_shell/user-dashboard'
 import { Route as BTokenRouteImport } from './routes/b.$token'
 import { Route as BookTokenRouteImport } from './routes/book.$token'
@@ -77,28 +67,38 @@ import { Route as ShellAdminSignupRequestsRouteImport } from './routes/_shell/ad
 import { Route as ShellAdminToolsRouteImport } from './routes/_shell/admin.tools'
 import { Route as ShellAdminVisualGuidesRouteImport } from './routes/_shell/admin.visual-guides'
 import { Route as ShellAgentIngestRouteImport } from './routes/_shell/agent.ingest'
+import { Route as ShellAnalyticsIndexRouteImport } from './routes/_shell/analytics.index'
 import { Route as ShellAnalyticsVendorsRouteImport } from './routes/_shell/analytics.vendors'
+import { Route as ShellBillingIndexRouteImport } from './routes/_shell/billing.index'
 import { Route as ShellBillingInvoiceIdRouteImport } from './routes/_shell/billing.$invoiceId'
 import { Route as ShellBillingEstimatesRouteImport } from './routes/_shell/billing.estimates'
 import { Route as ShellBillingExpensesRouteImport } from './routes/_shell/billing.expenses'
 import { Route as ShellBillingNewRouteImport } from './routes/_shell/billing.new'
 import { Route as ShellBillingReceiptsRouteImport } from './routes/_shell/billing.receipts'
+import { Route as ShellCaseSubmissionIndexRouteImport } from './routes/_shell/case-submission.index'
 import { Route as ShellCaseSubmissionIdRouteImport } from './routes/_shell/case-submission.$id'
 import { Route as ShellCasePatientIdRouteImport } from './routes/_shell/case.$patientId'
 import { Route as ShellClinicalNotesPatientIdRouteImport } from './routes/_shell/clinical-notes.$patientId'
+import { Route as ShellCommandIndexRouteImport } from './routes/_shell/command.index'
 import { Route as ShellCommandClassicRouteImport } from './routes/_shell/command.classic'
+import { Route as ShellGraphIndexRouteImport } from './routes/_shell/graph.index'
 import { Route as ShellGraphPatientIdRouteImport } from './routes/_shell/graph.$patientId'
+import { Route as ShellInboxIndexRouteImport } from './routes/_shell/inbox.index'
 import { Route as ShellInboxAllRouteImport } from './routes/_shell/inbox.all'
 import { Route as ShellInboxNextRouteImport } from './routes/_shell/inbox.next'
+import { Route as ShellKanbanIndexRouteImport } from './routes/_shell/kanban.index'
 import { Route as ShellKanbanBoardRouteImport } from './routes/_shell/kanban.board'
+import { Route as ShellNetworkIndexRouteImport } from './routes/_shell/network.index'
 import { Route as ShellNetworkPatientIdRouteImport } from './routes/_shell/network.$patientId'
 import { Route as ShellNetworkBrowseRouteImport } from './routes/_shell/network.browse'
 import { Route as ShellPatientIdRouteImport } from './routes/_shell/patient.$id'
 import { Route as ShellPlanIdRouteImport } from './routes/_shell/plan.$id'
 import { Route as ShellProceduresPatientIdRouteImport } from './routes/_shell/procedures.$patientId'
+import { Route as ShellProductionIndexRouteImport } from './routes/_shell/production.index'
 import { Route as ShellProductionIdRouteImport } from './routes/_shell/production.$id'
 import { Route as ShellProductionNewRouteImport } from './routes/_shell/production.new'
 import { Route as ShellProductionPipelineRouteImport } from './routes/_shell/production.pipeline'
+import { Route as ShellToolsIndexRouteImport } from './routes/_shell/tools.index'
 import { Route as ShellToolsSlugRouteImport } from './routes/_shell/tools.$slug'
 import { Route as ShellVisitAppointmentIdRouteImport } from './routes/_shell/visit.$appointmentId'
 import { Route as ShellWorkOrderIdRouteImport } from './routes/_shell/work-order.$id'
@@ -158,11 +158,6 @@ const ShellIndexRoute = ShellIndexRouteImport.update({
   path: '/',
   getParentRoute: () => ShellRoute,
 } as any)
-const ShellAnalyticsRoute = ShellAnalyticsRouteImport.update({
-  id: '/analytics',
-  path: '/analytics',
-  getParentRoute: () => ShellRoute,
-} as any)
 const ShellAppointmentsRoute = ShellAppointmentsRouteImport.update({
   id: '/appointments',
   path: '/appointments',
@@ -183,24 +178,9 @@ const ShellAuditLogsRoute = ShellAuditLogsRouteImport.update({
   path: '/audit-logs',
   getParentRoute: () => ShellRoute,
 } as any)
-const ShellBillingRoute = ShellBillingRouteImport.update({
-  id: '/billing',
-  path: '/billing',
-  getParentRoute: () => ShellRoute,
-} as any)
-const ShellCaseSubmissionRoute = ShellCaseSubmissionRouteImport.update({
-  id: '/case-submission',
-  path: '/case-submission',
-  getParentRoute: () => ShellRoute,
-} as any)
 const ShellClientDashboardRoute = ShellClientDashboardRouteImport.update({
   id: '/client-dashboard',
   path: '/client-dashboard',
-  getParentRoute: () => ShellRoute,
-} as any)
-const ShellCommandRoute = ShellCommandRouteImport.update({
-  id: '/command',
-  path: '/command',
   getParentRoute: () => ShellRoute,
 } as any)
 const ShellConsentFormsRoute = ShellConsentFormsRouteImport.update({
@@ -233,19 +213,9 @@ const ShellFinanceRoute = ShellFinanceRouteImport.update({
   path: '/finance',
   getParentRoute: () => ShellRoute,
 } as any)
-const ShellGraphRoute = ShellGraphRouteImport.update({
-  id: '/graph',
-  path: '/graph',
-  getParentRoute: () => ShellRoute,
-} as any)
 const ShellHomeRoute = ShellHomeRouteImport.update({
   id: '/home',
   path: '/home',
-  getParentRoute: () => ShellRoute,
-} as any)
-const ShellInboxRoute = ShellInboxRouteImport.update({
-  id: '/inbox',
-  path: '/inbox',
   getParentRoute: () => ShellRoute,
 } as any)
 const ShellInventoryRoute = ShellInventoryRouteImport.update({
@@ -253,19 +223,9 @@ const ShellInventoryRoute = ShellInventoryRouteImport.update({
   path: '/inventory',
   getParentRoute: () => ShellRoute,
 } as any)
-const ShellKanbanRoute = ShellKanbanRouteImport.update({
-  id: '/kanban',
-  path: '/kanban',
-  getParentRoute: () => ShellRoute,
-} as any)
 const ShellMessagesRoute = ShellMessagesRouteImport.update({
   id: '/messages',
   path: '/messages',
-  getParentRoute: () => ShellRoute,
-} as any)
-const ShellNetworkRoute = ShellNetworkRouteImport.update({
-  id: '/network',
-  path: '/network',
   getParentRoute: () => ShellRoute,
 } as any)
 const ShellNotificationSettingsRoute =
@@ -282,11 +242,6 @@ const ShellNotificationsRoute = ShellNotificationsRouteImport.update({
 const ShellPresetFormsRoute = ShellPresetFormsRouteImport.update({
   id: '/preset-forms',
   path: '/preset-forms',
-  getParentRoute: () => ShellRoute,
-} as any)
-const ShellProductionRoute = ShellProductionRouteImport.update({
-  id: '/production',
-  path: '/production',
   getParentRoute: () => ShellRoute,
 } as any)
 const ShellProfileRoute = ShellProfileRouteImport.update({
@@ -317,11 +272,6 @@ const ShellSubmittedCasesRoute = ShellSubmittedCasesRouteImport.update({
 const ShellTeamRoute = ShellTeamRouteImport.update({
   id: '/team',
   path: '/team',
-  getParentRoute: () => ShellRoute,
-} as any)
-const ShellToolsRoute = ShellToolsRouteImport.update({
-  id: '/tools',
-  path: '/tools',
   getParentRoute: () => ShellRoute,
 } as any)
 const ShellUserDashboardRoute = ShellUserDashboardRouteImport.update({
@@ -452,40 +402,56 @@ const ShellAgentIngestRoute = ShellAgentIngestRouteImport.update({
   path: '/agent/ingest',
   getParentRoute: () => ShellRoute,
 } as any)
+const ShellAnalyticsIndexRoute = ShellAnalyticsIndexRouteImport.update({
+  id: '/analytics/',
+  path: '/analytics/',
+  getParentRoute: () => ShellRoute,
+} as any)
 const ShellAnalyticsVendorsRoute = ShellAnalyticsVendorsRouteImport.update({
-  id: '/vendors',
-  path: '/vendors',
-  getParentRoute: () => ShellAnalyticsRoute,
+  id: '/analytics/vendors',
+  path: '/analytics/vendors',
+  getParentRoute: () => ShellRoute,
+} as any)
+const ShellBillingIndexRoute = ShellBillingIndexRouteImport.update({
+  id: '/billing/',
+  path: '/billing/',
+  getParentRoute: () => ShellRoute,
 } as any)
 const ShellBillingInvoiceIdRoute = ShellBillingInvoiceIdRouteImport.update({
-  id: '/$invoiceId',
-  path: '/$invoiceId',
-  getParentRoute: () => ShellBillingRoute,
+  id: '/billing/$invoiceId',
+  path: '/billing/$invoiceId',
+  getParentRoute: () => ShellRoute,
 } as any)
 const ShellBillingEstimatesRoute = ShellBillingEstimatesRouteImport.update({
-  id: '/estimates',
-  path: '/estimates',
-  getParentRoute: () => ShellBillingRoute,
+  id: '/billing/estimates',
+  path: '/billing/estimates',
+  getParentRoute: () => ShellRoute,
 } as any)
 const ShellBillingExpensesRoute = ShellBillingExpensesRouteImport.update({
-  id: '/expenses',
-  path: '/expenses',
-  getParentRoute: () => ShellBillingRoute,
+  id: '/billing/expenses',
+  path: '/billing/expenses',
+  getParentRoute: () => ShellRoute,
 } as any)
 const ShellBillingNewRoute = ShellBillingNewRouteImport.update({
-  id: '/new',
-  path: '/new',
-  getParentRoute: () => ShellBillingRoute,
+  id: '/billing/new',
+  path: '/billing/new',
+  getParentRoute: () => ShellRoute,
 } as any)
 const ShellBillingReceiptsRoute = ShellBillingReceiptsRouteImport.update({
-  id: '/receipts',
-  path: '/receipts',
-  getParentRoute: () => ShellBillingRoute,
+  id: '/billing/receipts',
+  path: '/billing/receipts',
+  getParentRoute: () => ShellRoute,
 } as any)
+const ShellCaseSubmissionIndexRoute =
+  ShellCaseSubmissionIndexRouteImport.update({
+    id: '/case-submission/',
+    path: '/case-submission/',
+    getParentRoute: () => ShellRoute,
+  } as any)
 const ShellCaseSubmissionIdRoute = ShellCaseSubmissionIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => ShellCaseSubmissionRoute,
+  id: '/case-submission/$id',
+  path: '/case-submission/$id',
+  getParentRoute: () => ShellRoute,
 } as any)
 const ShellCasePatientIdRoute = ShellCasePatientIdRouteImport.update({
   id: '/case/$patientId',
@@ -498,40 +464,65 @@ const ShellClinicalNotesPatientIdRoute =
     path: '/clinical-notes/$patientId',
     getParentRoute: () => ShellRoute,
   } as any)
+const ShellCommandIndexRoute = ShellCommandIndexRouteImport.update({
+  id: '/command/',
+  path: '/command/',
+  getParentRoute: () => ShellRoute,
+} as any)
 const ShellCommandClassicRoute = ShellCommandClassicRouteImport.update({
-  id: '/classic',
-  path: '/classic',
-  getParentRoute: () => ShellCommandRoute,
+  id: '/command/classic',
+  path: '/command/classic',
+  getParentRoute: () => ShellRoute,
+} as any)
+const ShellGraphIndexRoute = ShellGraphIndexRouteImport.update({
+  id: '/graph/',
+  path: '/graph/',
+  getParentRoute: () => ShellRoute,
 } as any)
 const ShellGraphPatientIdRoute = ShellGraphPatientIdRouteImport.update({
-  id: '/$patientId',
-  path: '/$patientId',
-  getParentRoute: () => ShellGraphRoute,
+  id: '/graph/$patientId',
+  path: '/graph/$patientId',
+  getParentRoute: () => ShellRoute,
+} as any)
+const ShellInboxIndexRoute = ShellInboxIndexRouteImport.update({
+  id: '/inbox/',
+  path: '/inbox/',
+  getParentRoute: () => ShellRoute,
 } as any)
 const ShellInboxAllRoute = ShellInboxAllRouteImport.update({
-  id: '/all',
-  path: '/all',
-  getParentRoute: () => ShellInboxRoute,
+  id: '/inbox/all',
+  path: '/inbox/all',
+  getParentRoute: () => ShellRoute,
 } as any)
 const ShellInboxNextRoute = ShellInboxNextRouteImport.update({
-  id: '/next',
-  path: '/next',
-  getParentRoute: () => ShellInboxRoute,
+  id: '/inbox/next',
+  path: '/inbox/next',
+  getParentRoute: () => ShellRoute,
+} as any)
+const ShellKanbanIndexRoute = ShellKanbanIndexRouteImport.update({
+  id: '/kanban/',
+  path: '/kanban/',
+  getParentRoute: () => ShellRoute,
 } as any)
 const ShellKanbanBoardRoute = ShellKanbanBoardRouteImport.update({
-  id: '/board',
-  path: '/board',
-  getParentRoute: () => ShellKanbanRoute,
+  id: '/kanban/board',
+  path: '/kanban/board',
+  getParentRoute: () => ShellRoute,
+} as any)
+const ShellNetworkIndexRoute = ShellNetworkIndexRouteImport.update({
+  id: '/network/',
+  path: '/network/',
+  getParentRoute: () => ShellRoute,
 } as any)
 const ShellNetworkPatientIdRoute = ShellNetworkPatientIdRouteImport.update({
-  id: '/$patientId',
-  path: '/$patientId',
-  getParentRoute: () => ShellNetworkRoute,
+  id: '/network/$patientId',
+  path: '/network/$patientId',
+  getParentRoute: () => ShellRoute,
 } as any)
 const ShellNetworkBrowseRoute = ShellNetworkBrowseRouteImport.update({
-  id: '/browse',
-  path: '/browse',
-  getParentRoute: () => ShellNetworkRoute,
+  id: '/network/browse',
+  path: '/network/browse',
+  getParentRoute: () => ShellRoute,
 } as any)
 const ShellPatientIdRoute = ShellPatientIdRouteImport.update({
   id: '/patient/$id',
@@ -549,25 +540,35 @@ const ShellProceduresPatientIdRoute =
     path: '/procedures/$patientId',
     getParentRoute: () => ShellRoute,
   } as any)
+const ShellProductionIndexRoute = ShellProductionIndexRouteImport.update({
+  id: '/production/',
+  path: '/production/',
+  getParentRoute: () => ShellRoute,
+} as any)
 const ShellProductionIdRoute = ShellProductionIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => ShellProductionRoute,
+  id: '/production/$id',
+  path: '/production/$id',
+  getParentRoute: () => ShellRoute,
 } as any)
 const ShellProductionNewRoute = ShellProductionNewRouteImport.update({
-  id: '/new',
-  path: '/new',
-  getParentRoute: () => ShellProductionRoute,
+  id: '/production/new',
+  path: '/production/new',
+  getParentRoute: () => ShellRoute,
 } as any)
 const ShellProductionPipelineRoute = ShellProductionPipelineRouteImport.update({
-  id: '/pipeline',
-  path: '/pipeline',
-  getParentRoute: () => ShellProductionRoute,
+  id: '/production/pipeline',
+  path: '/production/pipeline',
+  getParentRoute: () => ShellRoute,
+} as any)
+const ShellToolsIndexRoute = ShellToolsIndexRouteImport.update({
+  id: '/tools/',
+  path: '/tools/',
+  getParentRoute: () => ShellRoute,
 } as any)
 const ShellToolsSlugRoute = ShellToolsSlugRouteImport.update({
-  id: '/$slug',
-  path: '/$slug',
-  getParentRoute: () => ShellToolsRoute,
+  id: '/tools/$slug',
+  path: '/tools/$slug',
+  getParentRoute: () => ShellRoute,
 } as any)
 const ShellVisitAppointmentIdRoute = ShellVisitAppointmentIdRouteImport.update({
   id: '/visit/$appointmentId',
@@ -581,19 +582,19 @@ const ShellWorkOrderIdRoute = ShellWorkOrderIdRouteImport.update({
 } as any)
 const ShellBillingEstimateEstimateIdRoute =
   ShellBillingEstimateEstimateIdRouteImport.update({
-    id: '/estimate/$estimateId',
-    path: '/estimate/$estimateId',
-    getParentRoute: () => ShellBillingRoute,
+    id: '/billing/estimate/$estimateId',
+    path: '/billing/estimate/$estimateId',
+    getParentRoute: () => ShellRoute,
   } as any)
 const ShellBillingEstimateNewRoute = ShellBillingEstimateNewRouteImport.update({
-  id: '/estimate/new',
-  path: '/estimate/new',
-  getParentRoute: () => ShellBillingRoute,
+  id: '/billing/estimate/new',
+  path: '/billing/estimate/new',
+  getParentRoute: () => ShellRoute,
 } as any)
 const ShellProductionJobIdRoute = ShellProductionJobIdRouteImport.update({
-  id: '/job/$id',
-  path: '/job/$id',
-  getParentRoute: () => ShellProductionRoute,
+  id: '/production/job/$id',
+  path: '/production/job/$id',
+  getParentRoute: () => ShellRoute,
 } as any)
 const ApiPublicTasksAgentPulseRoute =
   ApiPublicTasksAgentPulseRouteImport.update({
@@ -624,39 +625,29 @@ export interface FileRoutesByFullPath {
   '/kiosk': typeof KioskRoute
   '/reset-password': typeof ResetPasswordRoute
   '/unsubscribe': typeof UnsubscribeRoute
-  '/analytics': typeof ShellAnalyticsRouteWithChildren
   '/appointments': typeof ShellAppointmentsRoute
   '/archives': typeof ShellArchivesRoute
   '/assets': typeof ShellAssetsRoute
   '/audit-logs': typeof ShellAuditLogsRoute
-  '/billing': typeof ShellBillingRouteWithChildren
-  '/case-submission': typeof ShellCaseSubmissionRouteWithChildren
   '/client-dashboard': typeof ShellClientDashboardRoute
-  '/command': typeof ShellCommandRouteWithChildren
   '/consent-forms': typeof ShellConsentFormsRoute
   '/crm': typeof ShellCrmRoute
   '/dashboard': typeof ShellDashboardRoute
   '/dispatch': typeof ShellDispatchRoute
   '/doctor-dashboard': typeof ShellDoctorDashboardRoute
   '/finance': typeof ShellFinanceRoute
-  '/graph': typeof ShellGraphRouteWithChildren
   '/home': typeof ShellHomeRoute
-  '/inbox': typeof ShellInboxRouteWithChildren
   '/inventory': typeof ShellInventoryRoute
-  '/kanban': typeof ShellKanbanRouteWithChildren
   '/messages': typeof ShellMessagesRoute
-  '/network': typeof ShellNetworkRouteWithChildren
   '/notification-settings': typeof ShellNotificationSettingsRoute
   '/notifications': typeof ShellNotificationsRoute
   '/preset-forms': typeof ShellPresetFormsRoute
-  '/production': typeof ShellProductionRouteWithChildren
   '/profile': typeof ShellProfileRoute
   '/search': typeof ShellSearchRoute
   '/settings': typeof ShellSettingsRoute
   '/storefront': typeof ShellStorefrontRoute
   '/submitted-cases': typeof ShellSubmittedCasesRoute
   '/team': typeof ShellTeamRoute
-  '/tools': typeof ShellToolsRouteWithChildren
   '/user-dashboard': typeof ShellUserDashboardRoute
   '/b/$token': typeof BTokenRoute
   '/book/$token': typeof BookTokenRoute
@@ -707,6 +698,16 @@ export interface FileRoutesByFullPath {
   '/tools/$slug': typeof ShellToolsSlugRoute
   '/visit/$appointmentId': typeof ShellVisitAppointmentIdRoute
   '/work-order/$id': typeof ShellWorkOrderIdRoute
+  '/analytics/': typeof ShellAnalyticsIndexRoute
+  '/billing/': typeof ShellBillingIndexRoute
+  '/case-submission/': typeof ShellCaseSubmissionIndexRoute
+  '/command/': typeof ShellCommandIndexRoute
+  '/graph/': typeof ShellGraphIndexRoute
+  '/inbox/': typeof ShellInboxIndexRoute
+  '/kanban/': typeof ShellKanbanIndexRoute
+  '/network/': typeof ShellNetworkIndexRoute
+  '/production/': typeof ShellProductionIndexRoute
+  '/tools/': typeof ShellToolsIndexRoute
   '/billing/estimate/$estimateId': typeof ShellBillingEstimateEstimateIdRoute
   '/billing/estimate/new': typeof ShellBillingEstimateNewRoute
   '/production/job/$id': typeof ShellProductionJobIdRoute
@@ -723,39 +724,29 @@ export interface FileRoutesByTo {
   '/kiosk': typeof KioskRoute
   '/reset-password': typeof ResetPasswordRoute
   '/unsubscribe': typeof UnsubscribeRoute
-  '/analytics': typeof ShellAnalyticsRouteWithChildren
   '/appointments': typeof ShellAppointmentsRoute
   '/archives': typeof ShellArchivesRoute
   '/assets': typeof ShellAssetsRoute
   '/audit-logs': typeof ShellAuditLogsRoute
-  '/billing': typeof ShellBillingRouteWithChildren
-  '/case-submission': typeof ShellCaseSubmissionRouteWithChildren
   '/client-dashboard': typeof ShellClientDashboardRoute
-  '/command': typeof ShellCommandRouteWithChildren
   '/consent-forms': typeof ShellConsentFormsRoute
   '/crm': typeof ShellCrmRoute
   '/dashboard': typeof ShellDashboardRoute
   '/dispatch': typeof ShellDispatchRoute
   '/doctor-dashboard': typeof ShellDoctorDashboardRoute
   '/finance': typeof ShellFinanceRoute
-  '/graph': typeof ShellGraphRouteWithChildren
   '/home': typeof ShellHomeRoute
-  '/inbox': typeof ShellInboxRouteWithChildren
   '/inventory': typeof ShellInventoryRoute
-  '/kanban': typeof ShellKanbanRouteWithChildren
   '/messages': typeof ShellMessagesRoute
-  '/network': typeof ShellNetworkRouteWithChildren
   '/notification-settings': typeof ShellNotificationSettingsRoute
   '/notifications': typeof ShellNotificationsRoute
   '/preset-forms': typeof ShellPresetFormsRoute
-  '/production': typeof ShellProductionRouteWithChildren
   '/profile': typeof ShellProfileRoute
   '/search': typeof ShellSearchRoute
   '/settings': typeof ShellSettingsRoute
   '/storefront': typeof ShellStorefrontRoute
   '/submitted-cases': typeof ShellSubmittedCasesRoute
   '/team': typeof ShellTeamRoute
-  '/tools': typeof ShellToolsRouteWithChildren
   '/user-dashboard': typeof ShellUserDashboardRoute
   '/b/$token': typeof BTokenRoute
   '/book/$token': typeof BookTokenRoute
@@ -807,6 +798,16 @@ export interface FileRoutesByTo {
   '/tools/$slug': typeof ShellToolsSlugRoute
   '/visit/$appointmentId': typeof ShellVisitAppointmentIdRoute
   '/work-order/$id': typeof ShellWorkOrderIdRoute
+  '/analytics': typeof ShellAnalyticsIndexRoute
+  '/billing': typeof ShellBillingIndexRoute
+  '/case-submission': typeof ShellCaseSubmissionIndexRoute
+  '/command': typeof ShellCommandIndexRoute
+  '/graph': typeof ShellGraphIndexRoute
+  '/inbox': typeof ShellInboxIndexRoute
+  '/kanban': typeof ShellKanbanIndexRoute
+  '/network': typeof ShellNetworkIndexRoute
+  '/production': typeof ShellProductionIndexRoute
+  '/tools': typeof ShellToolsIndexRoute
   '/billing/estimate/$estimateId': typeof ShellBillingEstimateEstimateIdRoute
   '/billing/estimate/new': typeof ShellBillingEstimateNewRoute
   '/production/job/$id': typeof ShellProductionJobIdRoute
@@ -825,39 +826,29 @@ export interface FileRoutesById {
   '/kiosk': typeof KioskRoute
   '/reset-password': typeof ResetPasswordRoute
   '/unsubscribe': typeof UnsubscribeRoute
-  '/_shell/analytics': typeof ShellAnalyticsRouteWithChildren
   '/_shell/appointments': typeof ShellAppointmentsRoute
   '/_shell/archives': typeof ShellArchivesRoute
   '/_shell/assets': typeof ShellAssetsRoute
   '/_shell/audit-logs': typeof ShellAuditLogsRoute
-  '/_shell/billing': typeof ShellBillingRouteWithChildren
-  '/_shell/case-submission': typeof ShellCaseSubmissionRouteWithChildren
   '/_shell/client-dashboard': typeof ShellClientDashboardRoute
-  '/_shell/command': typeof ShellCommandRouteWithChildren
   '/_shell/consent-forms': typeof ShellConsentFormsRoute
   '/_shell/crm': typeof ShellCrmRoute
   '/_shell/dashboard': typeof ShellDashboardRoute
   '/_shell/dispatch': typeof ShellDispatchRoute
   '/_shell/doctor-dashboard': typeof ShellDoctorDashboardRoute
   '/_shell/finance': typeof ShellFinanceRoute
-  '/_shell/graph': typeof ShellGraphRouteWithChildren
   '/_shell/home': typeof ShellHomeRoute
-  '/_shell/inbox': typeof ShellInboxRouteWithChildren
   '/_shell/inventory': typeof ShellInventoryRoute
-  '/_shell/kanban': typeof ShellKanbanRouteWithChildren
   '/_shell/messages': typeof ShellMessagesRoute
-  '/_shell/network': typeof ShellNetworkRouteWithChildren
   '/_shell/notification-settings': typeof ShellNotificationSettingsRoute
   '/_shell/notifications': typeof ShellNotificationsRoute
   '/_shell/preset-forms': typeof ShellPresetFormsRoute
-  '/_shell/production': typeof ShellProductionRouteWithChildren
   '/_shell/profile': typeof ShellProfileRoute
   '/_shell/search': typeof ShellSearchRoute
   '/_shell/settings': typeof ShellSettingsRoute
   '/_shell/storefront': typeof ShellStorefrontRoute
   '/_shell/submitted-cases': typeof ShellSubmittedCasesRoute
   '/_shell/team': typeof ShellTeamRoute
-  '/_shell/tools': typeof ShellToolsRouteWithChildren
   '/_shell/user-dashboard': typeof ShellUserDashboardRoute
   '/b/$token': typeof BTokenRoute
   '/book/$token': typeof BookTokenRoute
@@ -909,6 +900,16 @@ export interface FileRoutesById {
   '/_shell/tools/$slug': typeof ShellToolsSlugRoute
   '/_shell/visit/$appointmentId': typeof ShellVisitAppointmentIdRoute
   '/_shell/work-order/$id': typeof ShellWorkOrderIdRoute
+  '/_shell/analytics/': typeof ShellAnalyticsIndexRoute
+  '/_shell/billing/': typeof ShellBillingIndexRoute
+  '/_shell/case-submission/': typeof ShellCaseSubmissionIndexRoute
+  '/_shell/command/': typeof ShellCommandIndexRoute
+  '/_shell/graph/': typeof ShellGraphIndexRoute
+  '/_shell/inbox/': typeof ShellInboxIndexRoute
+  '/_shell/kanban/': typeof ShellKanbanIndexRoute
+  '/_shell/network/': typeof ShellNetworkIndexRoute
+  '/_shell/production/': typeof ShellProductionIndexRoute
+  '/_shell/tools/': typeof ShellToolsIndexRoute
   '/_shell/billing/estimate/$estimateId': typeof ShellBillingEstimateEstimateIdRoute
   '/_shell/billing/estimate/new': typeof ShellBillingEstimateNewRoute
   '/_shell/production/job/$id': typeof ShellProductionJobIdRoute
@@ -928,39 +929,29 @@ export interface FileRouteTypes {
     | '/kiosk'
     | '/reset-password'
     | '/unsubscribe'
-    | '/analytics'
     | '/appointments'
     | '/archives'
     | '/assets'
     | '/audit-logs'
-    | '/billing'
-    | '/case-submission'
     | '/client-dashboard'
-    | '/command'
     | '/consent-forms'
     | '/crm'
     | '/dashboard'
     | '/dispatch'
     | '/doctor-dashboard'
     | '/finance'
-    | '/graph'
     | '/home'
-    | '/inbox'
     | '/inventory'
-    | '/kanban'
     | '/messages'
-    | '/network'
     | '/notification-settings'
     | '/notifications'
     | '/preset-forms'
-    | '/production'
     | '/profile'
     | '/search'
     | '/settings'
     | '/storefront'
     | '/submitted-cases'
     | '/team'
-    | '/tools'
     | '/user-dashboard'
     | '/b/$token'
     | '/book/$token'
@@ -1011,6 +1002,16 @@ export interface FileRouteTypes {
     | '/tools/$slug'
     | '/visit/$appointmentId'
     | '/work-order/$id'
+    | '/analytics/'
+    | '/billing/'
+    | '/case-submission/'
+    | '/command/'
+    | '/graph/'
+    | '/inbox/'
+    | '/kanban/'
+    | '/network/'
+    | '/production/'
+    | '/tools/'
     | '/billing/estimate/$estimateId'
     | '/billing/estimate/new'
     | '/production/job/$id'
@@ -1027,39 +1028,29 @@ export interface FileRouteTypes {
     | '/kiosk'
     | '/reset-password'
     | '/unsubscribe'
-    | '/analytics'
     | '/appointments'
     | '/archives'
     | '/assets'
     | '/audit-logs'
-    | '/billing'
-    | '/case-submission'
     | '/client-dashboard'
-    | '/command'
     | '/consent-forms'
     | '/crm'
     | '/dashboard'
     | '/dispatch'
     | '/doctor-dashboard'
     | '/finance'
-    | '/graph'
     | '/home'
-    | '/inbox'
     | '/inventory'
-    | '/kanban'
     | '/messages'
-    | '/network'
     | '/notification-settings'
     | '/notifications'
     | '/preset-forms'
-    | '/production'
     | '/profile'
     | '/search'
     | '/settings'
     | '/storefront'
     | '/submitted-cases'
     | '/team'
-    | '/tools'
     | '/user-dashboard'
     | '/b/$token'
     | '/book/$token'
@@ -1111,6 +1102,16 @@ export interface FileRouteTypes {
     | '/tools/$slug'
     | '/visit/$appointmentId'
     | '/work-order/$id'
+    | '/analytics'
+    | '/billing'
+    | '/case-submission'
+    | '/command'
+    | '/graph'
+    | '/inbox'
+    | '/kanban'
+    | '/network'
+    | '/production'
+    | '/tools'
     | '/billing/estimate/$estimateId'
     | '/billing/estimate/new'
     | '/production/job/$id'
@@ -1128,39 +1129,29 @@ export interface FileRouteTypes {
     | '/kiosk'
     | '/reset-password'
     | '/unsubscribe'
-    | '/_shell/analytics'
     | '/_shell/appointments'
     | '/_shell/archives'
     | '/_shell/assets'
     | '/_shell/audit-logs'
-    | '/_shell/billing'
-    | '/_shell/case-submission'
     | '/_shell/client-dashboard'
-    | '/_shell/command'
     | '/_shell/consent-forms'
     | '/_shell/crm'
     | '/_shell/dashboard'
     | '/_shell/dispatch'
     | '/_shell/doctor-dashboard'
     | '/_shell/finance'
-    | '/_shell/graph'
     | '/_shell/home'
-    | '/_shell/inbox'
     | '/_shell/inventory'
-    | '/_shell/kanban'
     | '/_shell/messages'
-    | '/_shell/network'
     | '/_shell/notification-settings'
     | '/_shell/notifications'
     | '/_shell/preset-forms'
-    | '/_shell/production'
     | '/_shell/profile'
     | '/_shell/search'
     | '/_shell/settings'
     | '/_shell/storefront'
     | '/_shell/submitted-cases'
     | '/_shell/team'
-    | '/_shell/tools'
     | '/_shell/user-dashboard'
     | '/b/$token'
     | '/book/$token'
@@ -1212,6 +1203,16 @@ export interface FileRouteTypes {
     | '/_shell/tools/$slug'
     | '/_shell/visit/$appointmentId'
     | '/_shell/work-order/$id'
+    | '/_shell/analytics/'
+    | '/_shell/billing/'
+    | '/_shell/case-submission/'
+    | '/_shell/command/'
+    | '/_shell/graph/'
+    | '/_shell/inbox/'
+    | '/_shell/kanban/'
+    | '/_shell/network/'
+    | '/_shell/production/'
+    | '/_shell/tools/'
     | '/_shell/billing/estimate/$estimateId'
     | '/_shell/billing/estimate/new'
     | '/_shell/production/job/$id'
@@ -1316,13 +1317,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellIndexRouteImport
       parentRoute: typeof ShellRoute
     }
-    '/_shell/analytics': {
-      id: '/_shell/analytics'
-      path: '/analytics'
-      fullPath: '/analytics'
-      preLoaderRoute: typeof ShellAnalyticsRouteImport
-      parentRoute: typeof ShellRoute
-    }
     '/_shell/appointments': {
       id: '/_shell/appointments'
       path: '/appointments'
@@ -1351,32 +1345,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellAuditLogsRouteImport
       parentRoute: typeof ShellRoute
     }
-    '/_shell/billing': {
-      id: '/_shell/billing'
-      path: '/billing'
-      fullPath: '/billing'
-      preLoaderRoute: typeof ShellBillingRouteImport
-      parentRoute: typeof ShellRoute
-    }
-    '/_shell/case-submission': {
-      id: '/_shell/case-submission'
-      path: '/case-submission'
-      fullPath: '/case-submission'
-      preLoaderRoute: typeof ShellCaseSubmissionRouteImport
-      parentRoute: typeof ShellRoute
-    }
     '/_shell/client-dashboard': {
       id: '/_shell/client-dashboard'
       path: '/client-dashboard'
       fullPath: '/client-dashboard'
       preLoaderRoute: typeof ShellClientDashboardRouteImport
-      parentRoute: typeof ShellRoute
-    }
-    '/_shell/command': {
-      id: '/_shell/command'
-      path: '/command'
-      fullPath: '/command'
-      preLoaderRoute: typeof ShellCommandRouteImport
       parentRoute: typeof ShellRoute
     }
     '/_shell/consent-forms': {
@@ -1421,25 +1394,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellFinanceRouteImport
       parentRoute: typeof ShellRoute
     }
-    '/_shell/graph': {
-      id: '/_shell/graph'
-      path: '/graph'
-      fullPath: '/graph'
-      preLoaderRoute: typeof ShellGraphRouteImport
-      parentRoute: typeof ShellRoute
-    }
     '/_shell/home': {
       id: '/_shell/home'
       path: '/home'
       fullPath: '/home'
       preLoaderRoute: typeof ShellHomeRouteImport
-      parentRoute: typeof ShellRoute
-    }
-    '/_shell/inbox': {
-      id: '/_shell/inbox'
-      path: '/inbox'
-      fullPath: '/inbox'
-      preLoaderRoute: typeof ShellInboxRouteImport
       parentRoute: typeof ShellRoute
     }
     '/_shell/inventory': {
@@ -1449,25 +1408,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellInventoryRouteImport
       parentRoute: typeof ShellRoute
     }
-    '/_shell/kanban': {
-      id: '/_shell/kanban'
-      path: '/kanban'
-      fullPath: '/kanban'
-      preLoaderRoute: typeof ShellKanbanRouteImport
-      parentRoute: typeof ShellRoute
-    }
     '/_shell/messages': {
       id: '/_shell/messages'
       path: '/messages'
       fullPath: '/messages'
       preLoaderRoute: typeof ShellMessagesRouteImport
-      parentRoute: typeof ShellRoute
-    }
-    '/_shell/network': {
-      id: '/_shell/network'
-      path: '/network'
-      fullPath: '/network'
-      preLoaderRoute: typeof ShellNetworkRouteImport
       parentRoute: typeof ShellRoute
     }
     '/_shell/notification-settings': {
@@ -1489,13 +1434,6 @@ declare module '@tanstack/react-router' {
       path: '/preset-forms'
       fullPath: '/preset-forms'
       preLoaderRoute: typeof ShellPresetFormsRouteImport
-      parentRoute: typeof ShellRoute
-    }
-    '/_shell/production': {
-      id: '/_shell/production'
-      path: '/production'
-      fullPath: '/production'
-      preLoaderRoute: typeof ShellProductionRouteImport
       parentRoute: typeof ShellRoute
     }
     '/_shell/profile': {
@@ -1538,13 +1476,6 @@ declare module '@tanstack/react-router' {
       path: '/team'
       fullPath: '/team'
       preLoaderRoute: typeof ShellTeamRouteImport
-      parentRoute: typeof ShellRoute
-    }
-    '/_shell/tools': {
-      id: '/_shell/tools'
-      path: '/tools'
-      fullPath: '/tools'
-      preLoaderRoute: typeof ShellToolsRouteImport
       parentRoute: typeof ShellRoute
     }
     '/_shell/user-dashboard': {
@@ -1722,54 +1653,75 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellAgentIngestRouteImport
       parentRoute: typeof ShellRoute
     }
+    '/_shell/analytics/': {
+      id: '/_shell/analytics/'
+      path: '/analytics'
+      fullPath: '/analytics/'
+      preLoaderRoute: typeof ShellAnalyticsIndexRouteImport
+      parentRoute: typeof ShellRoute
+    }
     '/_shell/analytics/vendors': {
       id: '/_shell/analytics/vendors'
-      path: '/vendors'
+      path: '/analytics/vendors'
       fullPath: '/analytics/vendors'
       preLoaderRoute: typeof ShellAnalyticsVendorsRouteImport
-      parentRoute: typeof ShellAnalyticsRoute
+      parentRoute: typeof ShellRoute
+    }
+    '/_shell/billing/': {
+      id: '/_shell/billing/'
+      path: '/billing'
+      fullPath: '/billing/'
+      preLoaderRoute: typeof ShellBillingIndexRouteImport
+      parentRoute: typeof ShellRoute
     }
     '/_shell/billing/$invoiceId': {
       id: '/_shell/billing/$invoiceId'
-      path: '/$invoiceId'
+      path: '/billing/$invoiceId'
       fullPath: '/billing/$invoiceId'
       preLoaderRoute: typeof ShellBillingInvoiceIdRouteImport
-      parentRoute: typeof ShellBillingRoute
+      parentRoute: typeof ShellRoute
     }
     '/_shell/billing/estimates': {
       id: '/_shell/billing/estimates'
-      path: '/estimates'
+      path: '/billing/estimates'
       fullPath: '/billing/estimates'
       preLoaderRoute: typeof ShellBillingEstimatesRouteImport
-      parentRoute: typeof ShellBillingRoute
+      parentRoute: typeof ShellRoute
     }
     '/_shell/billing/expenses': {
       id: '/_shell/billing/expenses'
-      path: '/expenses'
+      path: '/billing/expenses'
       fullPath: '/billing/expenses'
       preLoaderRoute: typeof ShellBillingExpensesRouteImport
-      parentRoute: typeof ShellBillingRoute
+      parentRoute: typeof ShellRoute
     }
     '/_shell/billing/new': {
       id: '/_shell/billing/new'
-      path: '/new'
+      path: '/billing/new'
       fullPath: '/billing/new'
       preLoaderRoute: typeof ShellBillingNewRouteImport
-      parentRoute: typeof ShellBillingRoute
+      parentRoute: typeof ShellRoute
     }
     '/_shell/billing/receipts': {
       id: '/_shell/billing/receipts'
-      path: '/receipts'
+      path: '/billing/receipts'
       fullPath: '/billing/receipts'
       preLoaderRoute: typeof ShellBillingReceiptsRouteImport
-      parentRoute: typeof ShellBillingRoute
+      parentRoute: typeof ShellRoute
+    }
+    '/_shell/case-submission/': {
+      id: '/_shell/case-submission/'
+      path: '/case-submission'
+      fullPath: '/case-submission/'
+      preLoaderRoute: typeof ShellCaseSubmissionIndexRouteImport
+      parentRoute: typeof ShellRoute
     }
     '/_shell/case-submission/$id': {
       id: '/_shell/case-submission/$id'
-      path: '/$id'
+      path: '/case-submission/$id'
       fullPath: '/case-submission/$id'
       preLoaderRoute: typeof ShellCaseSubmissionIdRouteImport
-      parentRoute: typeof ShellCaseSubmissionRoute
+      parentRoute: typeof ShellRoute
     }
     '/_shell/case/$patientId': {
       id: '/_shell/case/$patientId'
@@ -1785,54 +1737,89 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellClinicalNotesPatientIdRouteImport
       parentRoute: typeof ShellRoute
     }
+    '/_shell/command/': {
+      id: '/_shell/command/'
+      path: '/command'
+      fullPath: '/command/'
+      preLoaderRoute: typeof ShellCommandIndexRouteImport
+      parentRoute: typeof ShellRoute
+    }
     '/_shell/command/classic': {
       id: '/_shell/command/classic'
-      path: '/classic'
+      path: '/command/classic'
       fullPath: '/command/classic'
       preLoaderRoute: typeof ShellCommandClassicRouteImport
-      parentRoute: typeof ShellCommandRoute
+      parentRoute: typeof ShellRoute
+    }
+    '/_shell/graph/': {
+      id: '/_shell/graph/'
+      path: '/graph'
+      fullPath: '/graph/'
+      preLoaderRoute: typeof ShellGraphIndexRouteImport
+      parentRoute: typeof ShellRoute
     }
     '/_shell/graph/$patientId': {
       id: '/_shell/graph/$patientId'
-      path: '/$patientId'
+      path: '/graph/$patientId'
       fullPath: '/graph/$patientId'
       preLoaderRoute: typeof ShellGraphPatientIdRouteImport
-      parentRoute: typeof ShellGraphRoute
+      parentRoute: typeof ShellRoute
+    }
+    '/_shell/inbox/': {
+      id: '/_shell/inbox/'
+      path: '/inbox'
+      fullPath: '/inbox/'
+      preLoaderRoute: typeof ShellInboxIndexRouteImport
+      parentRoute: typeof ShellRoute
     }
     '/_shell/inbox/all': {
       id: '/_shell/inbox/all'
-      path: '/all'
+      path: '/inbox/all'
       fullPath: '/inbox/all'
       preLoaderRoute: typeof ShellInboxAllRouteImport
-      parentRoute: typeof ShellInboxRoute
+      parentRoute: typeof ShellRoute
     }
     '/_shell/inbox/next': {
       id: '/_shell/inbox/next'
-      path: '/next'
+      path: '/inbox/next'
       fullPath: '/inbox/next'
       preLoaderRoute: typeof ShellInboxNextRouteImport
-      parentRoute: typeof ShellInboxRoute
+      parentRoute: typeof ShellRoute
+    }
+    '/_shell/kanban/': {
+      id: '/_shell/kanban/'
+      path: '/kanban'
+      fullPath: '/kanban/'
+      preLoaderRoute: typeof ShellKanbanIndexRouteImport
+      parentRoute: typeof ShellRoute
     }
     '/_shell/kanban/board': {
       id: '/_shell/kanban/board'
-      path: '/board'
+      path: '/kanban/board'
       fullPath: '/kanban/board'
       preLoaderRoute: typeof ShellKanbanBoardRouteImport
-      parentRoute: typeof ShellKanbanRoute
+      parentRoute: typeof ShellRoute
+    }
+    '/_shell/network/': {
+      id: '/_shell/network/'
+      path: '/network'
+      fullPath: '/network/'
+      preLoaderRoute: typeof ShellNetworkIndexRouteImport
+      parentRoute: typeof ShellRoute
     }
     '/_shell/network/$patientId': {
       id: '/_shell/network/$patientId'
-      path: '/$patientId'
+      path: '/network/$patientId'
       fullPath: '/network/$patientId'
       preLoaderRoute: typeof ShellNetworkPatientIdRouteImport
-      parentRoute: typeof ShellNetworkRoute
+      parentRoute: typeof ShellRoute
     }
     '/_shell/network/browse': {
       id: '/_shell/network/browse'
-      path: '/browse'
+      path: '/network/browse'
       fullPath: '/network/browse'
       preLoaderRoute: typeof ShellNetworkBrowseRouteImport
-      parentRoute: typeof ShellNetworkRoute
+      parentRoute: typeof ShellRoute
     }
     '/_shell/patient/$id': {
       id: '/_shell/patient/$id'
@@ -1855,33 +1842,47 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellProceduresPatientIdRouteImport
       parentRoute: typeof ShellRoute
     }
+    '/_shell/production/': {
+      id: '/_shell/production/'
+      path: '/production'
+      fullPath: '/production/'
+      preLoaderRoute: typeof ShellProductionIndexRouteImport
+      parentRoute: typeof ShellRoute
+    }
     '/_shell/production/$id': {
       id: '/_shell/production/$id'
-      path: '/$id'
+      path: '/production/$id'
       fullPath: '/production/$id'
       preLoaderRoute: typeof ShellProductionIdRouteImport
-      parentRoute: typeof ShellProductionRoute
+      parentRoute: typeof ShellRoute
     }
     '/_shell/production/new': {
       id: '/_shell/production/new'
-      path: '/new'
+      path: '/production/new'
       fullPath: '/production/new'
       preLoaderRoute: typeof ShellProductionNewRouteImport
-      parentRoute: typeof ShellProductionRoute
+      parentRoute: typeof ShellRoute
     }
     '/_shell/production/pipeline': {
       id: '/_shell/production/pipeline'
-      path: '/pipeline'
+      path: '/production/pipeline'
       fullPath: '/production/pipeline'
       preLoaderRoute: typeof ShellProductionPipelineRouteImport
-      parentRoute: typeof ShellProductionRoute
+      parentRoute: typeof ShellRoute
+    }
+    '/_shell/tools/': {
+      id: '/_shell/tools/'
+      path: '/tools'
+      fullPath: '/tools/'
+      preLoaderRoute: typeof ShellToolsIndexRouteImport
+      parentRoute: typeof ShellRoute
     }
     '/_shell/tools/$slug': {
       id: '/_shell/tools/$slug'
-      path: '/$slug'
+      path: '/tools/$slug'
       fullPath: '/tools/$slug'
       preLoaderRoute: typeof ShellToolsSlugRouteImport
-      parentRoute: typeof ShellToolsRoute
+      parentRoute: typeof ShellRoute
     }
     '/_shell/visit/$appointmentId': {
       id: '/_shell/visit/$appointmentId'
@@ -1899,24 +1900,24 @@ declare module '@tanstack/react-router' {
     }
     '/_shell/billing/estimate/$estimateId': {
       id: '/_shell/billing/estimate/$estimateId'
-      path: '/estimate/$estimateId'
+      path: '/billing/estimate/$estimateId'
       fullPath: '/billing/estimate/$estimateId'
       preLoaderRoute: typeof ShellBillingEstimateEstimateIdRouteImport
-      parentRoute: typeof ShellBillingRoute
+      parentRoute: typeof ShellRoute
     }
     '/_shell/billing/estimate/new': {
       id: '/_shell/billing/estimate/new'
-      path: '/estimate/new'
+      path: '/billing/estimate/new'
       fullPath: '/billing/estimate/new'
       preLoaderRoute: typeof ShellBillingEstimateNewRouteImport
-      parentRoute: typeof ShellBillingRoute
+      parentRoute: typeof ShellRoute
     }
     '/_shell/production/job/$id': {
       id: '/_shell/production/job/$id'
-      path: '/job/$id'
+      path: '/production/job/$id'
       fullPath: '/production/job/$id'
       preLoaderRoute: typeof ShellProductionJobIdRouteImport
-      parentRoute: typeof ShellProductionRoute
+      parentRoute: typeof ShellRoute
     }
     '/api/public/tasks/agent-pulse': {
       id: '/api/public/tasks/agent-pulse'
@@ -1942,181 +1943,30 @@ declare module '@tanstack/react-router' {
   }
 }
 
-interface ShellAnalyticsRouteChildren {
-  ShellAnalyticsVendorsRoute: typeof ShellAnalyticsVendorsRoute
-}
-
-const ShellAnalyticsRouteChildren: ShellAnalyticsRouteChildren = {
-  ShellAnalyticsVendorsRoute: ShellAnalyticsVendorsRoute,
-}
-
-const ShellAnalyticsRouteWithChildren = ShellAnalyticsRoute._addFileChildren(
-  ShellAnalyticsRouteChildren,
-)
-
-interface ShellBillingRouteChildren {
-  ShellBillingInvoiceIdRoute: typeof ShellBillingInvoiceIdRoute
-  ShellBillingEstimatesRoute: typeof ShellBillingEstimatesRoute
-  ShellBillingExpensesRoute: typeof ShellBillingExpensesRoute
-  ShellBillingNewRoute: typeof ShellBillingNewRoute
-  ShellBillingReceiptsRoute: typeof ShellBillingReceiptsRoute
-  ShellBillingEstimateEstimateIdRoute: typeof ShellBillingEstimateEstimateIdRoute
-  ShellBillingEstimateNewRoute: typeof ShellBillingEstimateNewRoute
-}
-
-const ShellBillingRouteChildren: ShellBillingRouteChildren = {
-  ShellBillingInvoiceIdRoute: ShellBillingInvoiceIdRoute,
-  ShellBillingEstimatesRoute: ShellBillingEstimatesRoute,
-  ShellBillingExpensesRoute: ShellBillingExpensesRoute,
-  ShellBillingNewRoute: ShellBillingNewRoute,
-  ShellBillingReceiptsRoute: ShellBillingReceiptsRoute,
-  ShellBillingEstimateEstimateIdRoute: ShellBillingEstimateEstimateIdRoute,
-  ShellBillingEstimateNewRoute: ShellBillingEstimateNewRoute,
-}
-
-const ShellBillingRouteWithChildren = ShellBillingRoute._addFileChildren(
-  ShellBillingRouteChildren,
-)
-
-interface ShellCaseSubmissionRouteChildren {
-  ShellCaseSubmissionIdRoute: typeof ShellCaseSubmissionIdRoute
-}
-
-const ShellCaseSubmissionRouteChildren: ShellCaseSubmissionRouteChildren = {
-  ShellCaseSubmissionIdRoute: ShellCaseSubmissionIdRoute,
-}
-
-const ShellCaseSubmissionRouteWithChildren =
-  ShellCaseSubmissionRoute._addFileChildren(ShellCaseSubmissionRouteChildren)
-
-interface ShellCommandRouteChildren {
-  ShellCommandClassicRoute: typeof ShellCommandClassicRoute
-}
-
-const ShellCommandRouteChildren: ShellCommandRouteChildren = {
-  ShellCommandClassicRoute: ShellCommandClassicRoute,
-}
-
-const ShellCommandRouteWithChildren = ShellCommandRoute._addFileChildren(
-  ShellCommandRouteChildren,
-)
-
-interface ShellGraphRouteChildren {
-  ShellGraphPatientIdRoute: typeof ShellGraphPatientIdRoute
-}
-
-const ShellGraphRouteChildren: ShellGraphRouteChildren = {
-  ShellGraphPatientIdRoute: ShellGraphPatientIdRoute,
-}
-
-const ShellGraphRouteWithChildren = ShellGraphRoute._addFileChildren(
-  ShellGraphRouteChildren,
-)
-
-interface ShellInboxRouteChildren {
-  ShellInboxAllRoute: typeof ShellInboxAllRoute
-  ShellInboxNextRoute: typeof ShellInboxNextRoute
-}
-
-const ShellInboxRouteChildren: ShellInboxRouteChildren = {
-  ShellInboxAllRoute: ShellInboxAllRoute,
-  ShellInboxNextRoute: ShellInboxNextRoute,
-}
-
-const ShellInboxRouteWithChildren = ShellInboxRoute._addFileChildren(
-  ShellInboxRouteChildren,
-)
-
-interface ShellKanbanRouteChildren {
-  ShellKanbanBoardRoute: typeof ShellKanbanBoardRoute
-}
-
-const ShellKanbanRouteChildren: ShellKanbanRouteChildren = {
-  ShellKanbanBoardRoute: ShellKanbanBoardRoute,
-}
-
-const ShellKanbanRouteWithChildren = ShellKanbanRoute._addFileChildren(
-  ShellKanbanRouteChildren,
-)
-
-interface ShellNetworkRouteChildren {
-  ShellNetworkPatientIdRoute: typeof ShellNetworkPatientIdRoute
-  ShellNetworkBrowseRoute: typeof ShellNetworkBrowseRoute
-}
-
-const ShellNetworkRouteChildren: ShellNetworkRouteChildren = {
-  ShellNetworkPatientIdRoute: ShellNetworkPatientIdRoute,
-  ShellNetworkBrowseRoute: ShellNetworkBrowseRoute,
-}
-
-const ShellNetworkRouteWithChildren = ShellNetworkRoute._addFileChildren(
-  ShellNetworkRouteChildren,
-)
-
-interface ShellProductionRouteChildren {
-  ShellProductionIdRoute: typeof ShellProductionIdRoute
-  ShellProductionNewRoute: typeof ShellProductionNewRoute
-  ShellProductionPipelineRoute: typeof ShellProductionPipelineRoute
-  ShellProductionJobIdRoute: typeof ShellProductionJobIdRoute
-}
-
-const ShellProductionRouteChildren: ShellProductionRouteChildren = {
-  ShellProductionIdRoute: ShellProductionIdRoute,
-  ShellProductionNewRoute: ShellProductionNewRoute,
-  ShellProductionPipelineRoute: ShellProductionPipelineRoute,
-  ShellProductionJobIdRoute: ShellProductionJobIdRoute,
-}
-
-const ShellProductionRouteWithChildren = ShellProductionRoute._addFileChildren(
-  ShellProductionRouteChildren,
-)
-
-interface ShellToolsRouteChildren {
-  ShellToolsSlugRoute: typeof ShellToolsSlugRoute
-}
-
-const ShellToolsRouteChildren: ShellToolsRouteChildren = {
-  ShellToolsSlugRoute: ShellToolsSlugRoute,
-}
-
-const ShellToolsRouteWithChildren = ShellToolsRoute._addFileChildren(
-  ShellToolsRouteChildren,
-)
-
 interface ShellRouteChildren {
-  ShellAnalyticsRoute: typeof ShellAnalyticsRouteWithChildren
   ShellAppointmentsRoute: typeof ShellAppointmentsRoute
   ShellArchivesRoute: typeof ShellArchivesRoute
   ShellAssetsRoute: typeof ShellAssetsRoute
   ShellAuditLogsRoute: typeof ShellAuditLogsRoute
-  ShellBillingRoute: typeof ShellBillingRouteWithChildren
-  ShellCaseSubmissionRoute: typeof ShellCaseSubmissionRouteWithChildren
   ShellClientDashboardRoute: typeof ShellClientDashboardRoute
-  ShellCommandRoute: typeof ShellCommandRouteWithChildren
   ShellConsentFormsRoute: typeof ShellConsentFormsRoute
   ShellCrmRoute: typeof ShellCrmRoute
   ShellDashboardRoute: typeof ShellDashboardRoute
   ShellDispatchRoute: typeof ShellDispatchRoute
   ShellDoctorDashboardRoute: typeof ShellDoctorDashboardRoute
   ShellFinanceRoute: typeof ShellFinanceRoute
-  ShellGraphRoute: typeof ShellGraphRouteWithChildren
   ShellHomeRoute: typeof ShellHomeRoute
-  ShellInboxRoute: typeof ShellInboxRouteWithChildren
   ShellInventoryRoute: typeof ShellInventoryRoute
-  ShellKanbanRoute: typeof ShellKanbanRouteWithChildren
   ShellMessagesRoute: typeof ShellMessagesRoute
-  ShellNetworkRoute: typeof ShellNetworkRouteWithChildren
   ShellNotificationSettingsRoute: typeof ShellNotificationSettingsRoute
   ShellNotificationsRoute: typeof ShellNotificationsRoute
   ShellPresetFormsRoute: typeof ShellPresetFormsRoute
-  ShellProductionRoute: typeof ShellProductionRouteWithChildren
   ShellProfileRoute: typeof ShellProfileRoute
   ShellSearchRoute: typeof ShellSearchRoute
   ShellSettingsRoute: typeof ShellSettingsRoute
   ShellStorefrontRoute: typeof ShellStorefrontRoute
   ShellSubmittedCasesRoute: typeof ShellSubmittedCasesRoute
   ShellTeamRoute: typeof ShellTeamRoute
-  ShellToolsRoute: typeof ShellToolsRouteWithChildren
   ShellUserDashboardRoute: typeof ShellUserDashboardRoute
   ShellIndexRoute: typeof ShellIndexRoute
   ShellAdminAiUsageRoute: typeof ShellAdminAiUsageRoute
@@ -2134,49 +1984,70 @@ interface ShellRouteChildren {
   ShellAdminToolsRoute: typeof ShellAdminToolsRoute
   ShellAdminVisualGuidesRoute: typeof ShellAdminVisualGuidesRoute
   ShellAgentIngestRoute: typeof ShellAgentIngestRoute
+  ShellAnalyticsVendorsRoute: typeof ShellAnalyticsVendorsRoute
+  ShellBillingInvoiceIdRoute: typeof ShellBillingInvoiceIdRoute
+  ShellBillingEstimatesRoute: typeof ShellBillingEstimatesRoute
+  ShellBillingExpensesRoute: typeof ShellBillingExpensesRoute
+  ShellBillingNewRoute: typeof ShellBillingNewRoute
+  ShellBillingReceiptsRoute: typeof ShellBillingReceiptsRoute
+  ShellCaseSubmissionIdRoute: typeof ShellCaseSubmissionIdRoute
   ShellCasePatientIdRoute: typeof ShellCasePatientIdRoute
   ShellClinicalNotesPatientIdRoute: typeof ShellClinicalNotesPatientIdRoute
+  ShellCommandClassicRoute: typeof ShellCommandClassicRoute
+  ShellGraphPatientIdRoute: typeof ShellGraphPatientIdRoute
+  ShellInboxAllRoute: typeof ShellInboxAllRoute
+  ShellInboxNextRoute: typeof ShellInboxNextRoute
+  ShellKanbanBoardRoute: typeof ShellKanbanBoardRoute
+  ShellNetworkPatientIdRoute: typeof ShellNetworkPatientIdRoute
+  ShellNetworkBrowseRoute: typeof ShellNetworkBrowseRoute
   ShellPatientIdRoute: typeof ShellPatientIdRoute
   ShellPlanIdRoute: typeof ShellPlanIdRoute
   ShellProceduresPatientIdRoute: typeof ShellProceduresPatientIdRoute
+  ShellProductionIdRoute: typeof ShellProductionIdRoute
+  ShellProductionNewRoute: typeof ShellProductionNewRoute
+  ShellProductionPipelineRoute: typeof ShellProductionPipelineRoute
+  ShellToolsSlugRoute: typeof ShellToolsSlugRoute
   ShellVisitAppointmentIdRoute: typeof ShellVisitAppointmentIdRoute
   ShellWorkOrderIdRoute: typeof ShellWorkOrderIdRoute
+  ShellAnalyticsIndexRoute: typeof ShellAnalyticsIndexRoute
+  ShellBillingIndexRoute: typeof ShellBillingIndexRoute
+  ShellCaseSubmissionIndexRoute: typeof ShellCaseSubmissionIndexRoute
+  ShellCommandIndexRoute: typeof ShellCommandIndexRoute
+  ShellGraphIndexRoute: typeof ShellGraphIndexRoute
+  ShellInboxIndexRoute: typeof ShellInboxIndexRoute
+  ShellKanbanIndexRoute: typeof ShellKanbanIndexRoute
+  ShellNetworkIndexRoute: typeof ShellNetworkIndexRoute
+  ShellProductionIndexRoute: typeof ShellProductionIndexRoute
+  ShellToolsIndexRoute: typeof ShellToolsIndexRoute
+  ShellBillingEstimateEstimateIdRoute: typeof ShellBillingEstimateEstimateIdRoute
+  ShellBillingEstimateNewRoute: typeof ShellBillingEstimateNewRoute
+  ShellProductionJobIdRoute: typeof ShellProductionJobIdRoute
 }
 
 const ShellRouteChildren: ShellRouteChildren = {
-  ShellAnalyticsRoute: ShellAnalyticsRouteWithChildren,
   ShellAppointmentsRoute: ShellAppointmentsRoute,
   ShellArchivesRoute: ShellArchivesRoute,
   ShellAssetsRoute: ShellAssetsRoute,
   ShellAuditLogsRoute: ShellAuditLogsRoute,
-  ShellBillingRoute: ShellBillingRouteWithChildren,
-  ShellCaseSubmissionRoute: ShellCaseSubmissionRouteWithChildren,
   ShellClientDashboardRoute: ShellClientDashboardRoute,
-  ShellCommandRoute: ShellCommandRouteWithChildren,
   ShellConsentFormsRoute: ShellConsentFormsRoute,
   ShellCrmRoute: ShellCrmRoute,
   ShellDashboardRoute: ShellDashboardRoute,
   ShellDispatchRoute: ShellDispatchRoute,
   ShellDoctorDashboardRoute: ShellDoctorDashboardRoute,
   ShellFinanceRoute: ShellFinanceRoute,
-  ShellGraphRoute: ShellGraphRouteWithChildren,
   ShellHomeRoute: ShellHomeRoute,
-  ShellInboxRoute: ShellInboxRouteWithChildren,
   ShellInventoryRoute: ShellInventoryRoute,
-  ShellKanbanRoute: ShellKanbanRouteWithChildren,
   ShellMessagesRoute: ShellMessagesRoute,
-  ShellNetworkRoute: ShellNetworkRouteWithChildren,
   ShellNotificationSettingsRoute: ShellNotificationSettingsRoute,
   ShellNotificationsRoute: ShellNotificationsRoute,
   ShellPresetFormsRoute: ShellPresetFormsRoute,
-  ShellProductionRoute: ShellProductionRouteWithChildren,
   ShellProfileRoute: ShellProfileRoute,
   ShellSearchRoute: ShellSearchRoute,
   ShellSettingsRoute: ShellSettingsRoute,
   ShellStorefrontRoute: ShellStorefrontRoute,
   ShellSubmittedCasesRoute: ShellSubmittedCasesRoute,
   ShellTeamRoute: ShellTeamRoute,
-  ShellToolsRoute: ShellToolsRouteWithChildren,
   ShellUserDashboardRoute: ShellUserDashboardRoute,
   ShellIndexRoute: ShellIndexRoute,
   ShellAdminAiUsageRoute: ShellAdminAiUsageRoute,
@@ -2194,13 +2065,44 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellAdminToolsRoute: ShellAdminToolsRoute,
   ShellAdminVisualGuidesRoute: ShellAdminVisualGuidesRoute,
   ShellAgentIngestRoute: ShellAgentIngestRoute,
+  ShellAnalyticsVendorsRoute: ShellAnalyticsVendorsRoute,
+  ShellBillingInvoiceIdRoute: ShellBillingInvoiceIdRoute,
+  ShellBillingEstimatesRoute: ShellBillingEstimatesRoute,
+  ShellBillingExpensesRoute: ShellBillingExpensesRoute,
+  ShellBillingNewRoute: ShellBillingNewRoute,
+  ShellBillingReceiptsRoute: ShellBillingReceiptsRoute,
+  ShellCaseSubmissionIdRoute: ShellCaseSubmissionIdRoute,
   ShellCasePatientIdRoute: ShellCasePatientIdRoute,
   ShellClinicalNotesPatientIdRoute: ShellClinicalNotesPatientIdRoute,
+  ShellCommandClassicRoute: ShellCommandClassicRoute,
+  ShellGraphPatientIdRoute: ShellGraphPatientIdRoute,
+  ShellInboxAllRoute: ShellInboxAllRoute,
+  ShellInboxNextRoute: ShellInboxNextRoute,
+  ShellKanbanBoardRoute: ShellKanbanBoardRoute,
+  ShellNetworkPatientIdRoute: ShellNetworkPatientIdRoute,
+  ShellNetworkBrowseRoute: ShellNetworkBrowseRoute,
   ShellPatientIdRoute: ShellPatientIdRoute,
   ShellPlanIdRoute: ShellPlanIdRoute,
   ShellProceduresPatientIdRoute: ShellProceduresPatientIdRoute,
+  ShellProductionIdRoute: ShellProductionIdRoute,
+  ShellProductionNewRoute: ShellProductionNewRoute,
+  ShellProductionPipelineRoute: ShellProductionPipelineRoute,
+  ShellToolsSlugRoute: ShellToolsSlugRoute,
   ShellVisitAppointmentIdRoute: ShellVisitAppointmentIdRoute,
   ShellWorkOrderIdRoute: ShellWorkOrderIdRoute,
+  ShellAnalyticsIndexRoute: ShellAnalyticsIndexRoute,
+  ShellBillingIndexRoute: ShellBillingIndexRoute,
+  ShellCaseSubmissionIndexRoute: ShellCaseSubmissionIndexRoute,
+  ShellCommandIndexRoute: ShellCommandIndexRoute,
+  ShellGraphIndexRoute: ShellGraphIndexRoute,
+  ShellInboxIndexRoute: ShellInboxIndexRoute,
+  ShellKanbanIndexRoute: ShellKanbanIndexRoute,
+  ShellNetworkIndexRoute: ShellNetworkIndexRoute,
+  ShellProductionIndexRoute: ShellProductionIndexRoute,
+  ShellToolsIndexRoute: ShellToolsIndexRoute,
+  ShellBillingEstimateEstimateIdRoute: ShellBillingEstimateEstimateIdRoute,
+  ShellBillingEstimateNewRoute: ShellBillingEstimateNewRoute,
+  ShellProductionJobIdRoute: ShellProductionJobIdRoute,
 }
 
 const ShellRouteWithChildren = ShellRoute._addFileChildren(ShellRouteChildren)
