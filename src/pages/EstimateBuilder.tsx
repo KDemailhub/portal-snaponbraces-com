@@ -26,7 +26,7 @@ import {
 } from '@/services/estimates';
 import { supabase } from '@/integrations/supabase/client';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { CURRENCY_LIST, formatMoney } from '@/lib/money';
+import { BASE_CURRENCY, CURRENCY_LIST, formatMoney, getCurrencySettings } from '@/lib/money';
 import CancelExitButton from '@/components/CancelExitButton';
 
 export default function EstimateBuilder() {
@@ -50,8 +50,18 @@ export default function EstimateBuilder() {
   const [busy, setBusy] = useState(false);
   const [clientDetails, setClientDetails] = useState<ClientDetails>({ name: '', email: '', phone: '', address: '', doctor_name: '', clinic_name: '', company_name: '', gst_number: '', contact_person: '', entity_type: '', entity_id: '' });
   const [merchantDetails, setMerchantDetails] = useState<MerchantDetails>({ name: '', email: '', phone: '', address: '', gst_number: '', bank_details: '', terms_conditions: '' });
-  const [currency, setCurrency] = useState('USD');
+  const [currency, setCurrency] = useState(BASE_CURRENCY);
   const [dueDate, setDueDate] = useState<string>('');
+
+  // New estimate — default to the workspace's configured base currency.
+  useEffect(() => {
+    if (estimateId) return;
+    let alive = true;
+    getCurrencySettings()
+      .then((s) => { if (alive && s.base_currency) setCurrency(s.base_currency); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [estimateId]);
 
   // Edit mode — hydrate from the existing estimate row.
   useEffect(() => {
