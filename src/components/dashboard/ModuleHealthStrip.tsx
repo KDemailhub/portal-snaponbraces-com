@@ -2,7 +2,7 @@
  * ModuleHealthStrip — small status pills summarising the health of each
  * module the current role can see. Click to jump into that module.
  */
-import { Link } from 'react-router-dom';
+import { Link } from '@/lib/router-compat';
 import { Badge } from '@/components/ui/badge';
 import { useViewProjection } from '@/hooks/useViewProjection';
 import { useRole } from '@/hooks/useRole';

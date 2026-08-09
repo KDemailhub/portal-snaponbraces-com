@@ -138,7 +138,7 @@ export default function JobStageStrip({ jobId, patientId, caseRequestId, current
                 disabled={!canMove}
                 onClick={() => requestMove(i)}
                 className={`px-2.5 py-1.5 rounded-full text-[11px] font-medium border transition-all whitespace-nowrap flex items-center gap-1
-                  ${isCurrent ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                  ${isCurrent ? 'bg-primary text-primary-foreground border-primary shadow-xs'
                     : isPast ? 'bg-muted text-muted-foreground border-muted'
                       : 'bg-background text-foreground border-border hover:bg-accent'}
                   ${!canMove ? 'cursor-default' : 'cursor-pointer'}`}

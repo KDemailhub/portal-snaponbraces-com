@@ -6,7 +6,7 @@
  * Renders nothing when there are no pending requests so it stays out of the
  * way on healthy appointments.
  */
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router-compat';
 import { Badge } from '@/components/ui/badge';
 import { MessageSquareReply } from 'lucide-react';
 import { useAppointmentChangeRequests } from '@/hooks/useAppointmentChangeRequests';

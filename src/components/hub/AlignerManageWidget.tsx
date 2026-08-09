@@ -10,7 +10,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { uploadAsset, linkAssetTo } from '@/services/assets';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router-compat';
 import { Loader2, CheckCircle2, ChevronLeft, ChevronRight, MessageSquare, Save, Paperclip, X as XIcon, FileText, RefreshCw, Archive, Link2, Image as ImageIcon, ExternalLink, CalendarCog, PauseCircle, PlayCircle, Ban } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';

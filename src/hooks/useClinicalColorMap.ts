@@ -13,7 +13,7 @@ import { usePresetsLive } from './usePresetsLive';
 
 export function useClinicalColorMap(): {
   map: ClinicalColorMap;
-  presets: Array<{ id: string; name: string; code: string | null; type: string; category: string | null; fee_usd: number | null; unit_price: number | null; mappings: any }>;
+  presets: Array<{ id: string; name: string; code: string | null; type: string | null; category: string | null; fee_usd: number | null; unit_price: number | null; mappings: any; specialty_group?: string | null }>;
   isLoading: boolean;
 } {
   const qc = useQueryClient();

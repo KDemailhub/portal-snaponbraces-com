@@ -9,7 +9,7 @@
  * printable invoice with only the accepted items.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams } from '@/lib/router-compat';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -17,7 +17,7 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Loader2, ShieldCheck, Check, X, Printer } from 'lucide-react';
 import { toast } from 'sonner';
-import { supabase } from '@/integrations/supabase/client';
+import { estimateResolve } from '@/lib/estimate-resolve.functions';
 import { computeTotals, decideEstimate, type EstimateLine } from '@/services/estimates';
 import { formatMoney } from '@/lib/money';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -56,12 +56,14 @@ export default function PublicEstimate() {
   const load = useCallback(async () => {
     if (!token) return;
     // `invoices` is not anonymously readable — the public share view resolves
-    // strictly through the token-checked edge function.
-    const { data, error } = await supabase.functions.invoke('estimate-resolve', {
-      body: { token },
-    });
-    const payload = data as any;
-    if (error || !payload?.doc) { setError('Not found'); setLoading(false); return; }
+    // strictly through the token-checked server function.
+    let payload: any;
+    try {
+      payload = await estimateResolve({ data: { token } });
+    } catch {
+      setError('Not found'); setLoading(false); return;
+    }
+    if (!payload?.doc) { setError('Not found'); setLoading(false); return; }
     const r = payload.doc as DocRow;
     setRow(r);
     const init: Record<string, { selected: boolean; qty: number }> = {};

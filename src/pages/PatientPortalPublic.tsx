@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import CompanionRecordMedia from '@/components/CompanionRecordMedia';
-import { useParams } from 'react-router-dom';
+import { useParams } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -17,6 +17,8 @@ import BookingCalendarPanel from '@/components/booking/BookingCalendarPanel';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import WatermarkedImage, { primeBrandingCache } from '@/components/WatermarkedImage';
 import BurstCameraDialog from '@/components/quick-capture/BurstCameraDialog';
+import { companionCounterRespond } from '@/lib/appointment-companion-counter-respond.functions';
+import { mintCompanionBookingLink } from '@/lib/appointment-companion-mint-booking-link.functions';
 
 interface AlignerStage {
   aligner_number: number;
@@ -136,7 +138,7 @@ export default function PatientPortalPublic() {
   const cachedPin = () => (pinKey && typeof window !== 'undefined') ? window.sessionStorage.getItem(pinKey) || '' : '';
 
   const callPortal = async (withPin: string | null) => {
-    return await supabase.rpc('get_patient_portal', { _token: token, _pin: withPin });
+    return await supabase.rpc('get_patient_portal', { _token: token ?? '', _pin: withPin ?? undefined });
   };
 
   const reloadPortal = async () => {
@@ -527,14 +529,17 @@ export default function PatientPortalPublic() {
                           onClick={async () => {
                             if (!token || !a.pending_change) return;
                             setSubmitting(true);
-                            const { data: r, error: e } = await supabase.functions.invoke(
-                              'appointment-companion-counter-respond',
-                              { body: { token, pin: cachedPin() || null, request_id: a.pending_change.id, action: 'accept' } },
-                            );
-                            setSubmitting(false);
-                            const obj = r as any;
-                            if (e || obj?.error) toast.error(obj?.error || 'Could not accept');
-                            else { toast.success('New time confirmed'); reloadPortal(); }
+                            try {
+                              await companionCounterRespond({
+                                data: { token, pin: cachedPin() || null, request_id: a.pending_change.id, action: 'accept' },
+                              });
+                              toast.success('New time confirmed');
+                              reloadPortal();
+                            } catch (err: any) {
+                              toast.error(err?.message || 'Could not accept');
+                            } finally {
+                              setSubmitting(false);
+                            }
                           }}
                         >Accept new time</Button>
                         <Button
@@ -545,14 +550,17 @@ export default function PatientPortalPublic() {
                           onClick={async () => {
                             if (!token || !a.pending_change) return;
                             setSubmitting(true);
-                            const { data: r, error: e } = await supabase.functions.invoke(
-                              'appointment-companion-counter-respond',
-                              { body: { token, pin: cachedPin() || null, request_id: a.pending_change.id, action: 'decline' } },
-                            );
-                            setSubmitting(false);
-                            const obj = r as any;
-                            if (e || obj?.error) toast.error(obj?.error || 'Could not decline');
-                            else { toast.success('Declined — your clinic has been notified'); reloadPortal(); }
+                            try {
+                              await companionCounterRespond({
+                                data: { token, pin: cachedPin() || null, request_id: a.pending_change.id, action: 'decline' },
+                              });
+                              toast.success('Declined — your clinic has been notified');
+                              reloadPortal();
+                            } catch (err: any) {
+                              toast.error(err?.message || 'Could not decline');
+                            } finally {
+                              setSubmitting(false);
+                            }
                           }}
                         >Decline</Button>
                       </div>
@@ -593,20 +601,20 @@ export default function PatientPortalPublic() {
                       if (!token) return;
                       setSubmitting(true);
                       try {
-                        const { data: res, error: e } = await supabase.functions.invoke(
-                          'appointment-companion-mint-booking-link',
-                          { body: { token, pin: cachedPin() || null } },
-                        );
-                        const obj = res as any;
-                        if (e || obj?.error || !obj?.token) {
-                          toast.error(
-                            obj?.error === 'self_booking_disabled'
-                              ? 'Self-booking is not enabled for this link.'
-                              : 'Could not open available slots. Please try again.',
-                          );
+                        const res = await mintCompanionBookingLink({
+                          data: { token, pin: cachedPin() || null },
+                        });
+                        if (!res?.token) {
+                          toast.error('Could not open available slots. Please try again.');
                           return;
                         }
-                        setBookingSheet({ token: obj.token });
+                        setBookingSheet({ token: res.token });
+                      } catch (err: any) {
+                        toast.error(
+                          String(err?.message || '').includes('self_booking_disabled')
+                            ? 'Self-booking is not enabled for this link.'
+                            : 'Could not open available slots. Please try again.',
+                        );
                       } finally {
                         setSubmitting(false);
                       }

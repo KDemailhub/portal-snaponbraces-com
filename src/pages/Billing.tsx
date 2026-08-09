@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
 import { safeNum } from '@/lib/money';
 import { formatDate } from '@/lib/utils';
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserScope } from '@/hooks/useUserScope';

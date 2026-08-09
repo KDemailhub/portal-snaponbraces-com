@@ -1,7 +1,7 @@
 /**
  * InvoiceWidget — quick handoff into /billing/new with any entity prefill.
  */
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router-compat';
 import { Button } from '@/components/ui/button';
 import type { WidgetProps } from '@/lib/intent-registry';
 

@@ -8,6 +8,7 @@
  *   - 'ai-snap'   → Snap capture AI Review
  */
 import { supabase } from '@/integrations/supabase/client';
+import { kbIngest } from '@/lib/kb-ingest.functions';
 
 export interface ExecutionUpdate {
   procedure_id: string;
@@ -196,14 +197,14 @@ export async function applyClinicalProposal(
         .replace(/\b[\w.+-]+@[\w-]+\.[\w.-]+\b/gi, '[redacted-email]')
         .replace(/\b(mr|mrs|ms|dr)\.?\s+[A-Z][a-z]+/g, '[redacted-name]');
       const rawText = [proposal.kb_candidate.title, proposal.kb_candidate.summary, scrub(proposal.summary)].filter(Boolean).join('\n\n');
-      const { error } = await supabase.functions.invoke('kb-ingest', {
-        body: {
+      await kbIngest({
+        data: {
           title: proposal.kb_candidate.title ?? proposal.summary ?? 'Untitled',
           source_type: 'note',
           raw_text: rawText,
         },
       });
-      if (!error) writes += 1;
+      writes += 1;
     } catch (e) {
       console.warn('[apply-clinical] kb-ingest failed', e);
     }

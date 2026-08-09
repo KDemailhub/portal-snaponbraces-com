@@ -10,6 +10,8 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { supabase } from '@/integrations/supabase/client';
+import { useServerFn } from '@tanstack/react-start';
+import { kbIngest } from '@/lib/kb-ingest.functions';
 import { useAuth } from '@/hooks/useAuth';
 import { listKbDocuments } from '@/services/knowledge';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -24,6 +26,7 @@ import {
 
 export default function AgentIngest() {
   const { user } = useAuth();
+  const callKbIngest = useServerFn(kbIngest);
   const qc = useQueryClient();
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [title, setTitle] = useState('');
@@ -55,10 +58,9 @@ export default function AgentIngest() {
         file_url = signed?.signedUrl;
         mime_type = file.type;
       }
-      const { error } = await supabase.functions.invoke('kb-ingest', {
-        body: { title, raw_text: rawText || undefined, file_url, mime_type, source_type: file ? 'upload' : 'note' },
+      await callKbIngest({
+        data: { title, raw_text: rawText || undefined, file_url, mime_type, source_type: file ? 'upload' : 'note' },
       });
-      if (error) throw error;
       toast({ title: 'Ingested', description: 'Knowledge added to the brain.' });
       setTitle(''); setRawText(''); setFile(null);
       qc.invalidateQueries({ queryKey: ['kb-docs'] });
@@ -102,10 +104,9 @@ export default function AgentIngest() {
       return;
     }
     try {
-      const { error } = await supabase.functions.invoke('kb-ingest', {
-        body: { doc_id: d.id, title: d.title, file_url: d.file_url, mime_type: d.mime_type, raw_text: d.summary, source_type: d.source_type },
+      await callKbIngest({
+        data: { doc_id: d.id, title: d.title, file_url: d.file_url, mime_type: d.mime_type, raw_text: d.summary, source_type: d.source_type },
       });
-      if (error) throw error;
       toast({ title: 'Re-ingestion queued' });
       qc.invalidateQueries({ queryKey: ['kb-docs'] });
     } catch (e: any) {

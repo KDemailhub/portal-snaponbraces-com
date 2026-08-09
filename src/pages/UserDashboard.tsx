@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { formatDate } from '@/lib/utils';
 import { SHARE_BASE_URL } from '@/lib/share-utils';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router-compat';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { supabase } from '@/integrations/supabase/client';
@@ -42,14 +42,14 @@ interface PhaseRow {
 interface PlanRow {
   id: string;
   plan_name: string;
-  status: string;
+  status: string | null;
   plan_date: string | null;
   phase_id: string;
   patient_id: string;
   patient_name: string;
   phase_name: string;
   remarks_count?: number;
-  share_token?: string;
+  share_token?: string | null;
 }
 
 interface CaseRequestRow {
@@ -206,7 +206,7 @@ export default function UserDashboard() {
     });
   }, [patients, phases, plans, search]);
 
-  const statusColor = (s: string) => {
+  const statusColor = (s: string | null) => {
     const map: Record<string, string> = {
       draft: 'bg-muted text-muted-foreground', published: 'bg-primary/10 text-primary',
       ongoing: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
@@ -217,12 +217,12 @@ export default function UserDashboard() {
       pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
       accepted: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
     };
-    return map[s] || 'bg-muted text-muted-foreground';
+    return map[s ?? ''] || 'bg-muted text-muted-foreground';
   };
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b border-border/50 bg-card shadow-sm sticky top-0 z-10">
+      <header className="border-b border-border/50 bg-card shadow-xs sticky top-0 z-10">
         <div className="container mx-auto flex items-center justify-between h-16 px-4">
           <SnaponLogo />
           <div className="flex items-center gap-3">
@@ -392,7 +392,7 @@ export default function UserDashboard() {
                   <h3 className="text-sm font-semibold text-muted-foreground mb-3">Recent Case Requests</h3>
                   <div className="space-y-2">
                     {caseRequests.slice(0, 5).map(cr => (
-                      <Card key={cr.id} className="cursor-pointer hover:shadow-sm" onClick={() => navigate(`/case-submission/${cr.id}`)}>
+                      <Card key={cr.id} className="cursor-pointer hover:shadow-xs" onClick={() => navigate(`/case-submission/${cr.id}`)}>
                         <CardContent className="p-3 flex items-center justify-between">
                           <div>
                             <span className="text-sm font-medium">{cr.patient_name}</span>

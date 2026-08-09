@@ -7,6 +7,8 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { useServerFn } from '@tanstack/react-start';
+import { classifyIntent } from '@/lib/classify-intent.functions';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -15,7 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Download, RefreshCw, BarChart3, Save, ExternalLink, Table2, LineChart as LineIcon } from 'lucide-react';
 import { toast } from 'sonner';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router-compat';
 import { useAuth } from '@/hooks/useAuth';
 import { ResponsiveContainer, BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import { REPORT_ENTITIES, type ReportEntity, type ReportSpec, sanitiseReportSpec, schemaForAi } from '@/lib/report-spec';
@@ -40,6 +42,7 @@ type ViewMode = 'table' | 'bar' | 'line';
 
 export default function ReportBuilderWidget({ entities }: Props) {
   const navigate = useNavigate();
+  const callClassifyIntent = useServerFn(classifyIntent);
   const { user } = useAuth();
   const initialEntity: ReportEntity =
     (entities?.entity && (entities.entity in REPORT_ENTITIES)) ? entities.entity as ReportEntity : 'invoices';
@@ -103,16 +106,14 @@ export default function ReportBuilderWidget({ entities }: Props) {
     }
     setAskingAi(true);
     try {
-      const { data, error } = await supabase.functions.invoke('classify-intent', {
-        body: {
+      const data = await callClassifyIntent({
+        data: {
           utterance: entities.question,
           role: 'report_builder',
           report_mode: true,
-          schema_hint: schemaForAi(),
         },
       });
-      if (error) throw error;
-      const next = sanitiseReportSpec(data?.entities?.spec ?? data?.spec ?? data);
+      const next = sanitiseReportSpec((data as any)?.entities?.spec ?? (data as any)?.spec ?? data);
       setSpec(next);
       await loadData(next);
       toast.success('Report rebuilt from your question');

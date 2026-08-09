@@ -2,11 +2,13 @@ import BackButton from '@/components/BackButton';
 import { uploadAsset, linkAssetTo } from '@/services/assets';
 import { useState, useEffect, useRef } from 'react';
 import { formatDateTime } from '@/lib/utils';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from '@/lib/router-compat';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { useUserScope } from '@/hooks/useUserScope';
 import { supabase } from '@/integrations/supabase/client';
+import { useServerFn } from '@tanstack/react-start';
+import { autoTagImage as autoTagImageServerFn } from '@/lib/auto-tag-image.functions';
 import { getCompanyPeers } from '@/lib/company-scope';
 import Header from '@/components/Header';
 import { Button } from '@/components/ui/button';
@@ -59,6 +61,7 @@ const normalizePresetForCaseRequest = (preset: any): Preset => ({
 });
 
 export default function CaseSubmission() {
+  const autoTagImageFn = useServerFn(autoTagImageServerFn);
   const { id } = useParams();
   const { user } = useAuth();
   const { isAdmin, loading: roleLoading } = useRole();
@@ -536,10 +539,8 @@ export default function CaseSubmission() {
 
   const autoTagImage = async (publicUrl: string, attachmentIndex: number) => {
     try {
-      const { data, error } = await supabase.functions.invoke('auto-tag-image', {
-        body: { image_url: publicUrl },
-      });
-      if (error || !data?.tag) return;
+      const data = await autoTagImageFn({ data: { image_url: publicUrl } });
+      if (!data?.tag) return;
       setFileTags(prev => {
         const next = new Map(prev);
         const key = -(attachmentIndex + 1);
@@ -793,7 +794,7 @@ export default function CaseSubmission() {
       status: newStatus,
       history: [...currentHistory, historyEntry] as any,
       patient_id: patientIdToLink || null,
-    }).eq('id', id);
+    }).eq('id', id!);
     if (!error) {
       setCaseData(prev => prev ? { ...prev, status: newStatus, patient_id: patientIdToLink || undefined, history: [...currentHistory, historyEntry] } : prev);
       if (newStatus !== 'accepted') toast.success(`Case ${newStatus.replace('_', ' ')}`);
@@ -957,7 +958,7 @@ export default function CaseSubmission() {
                       </Button>
                     )}
                     <Button size="sm" variant="outline" className="text-destructive" onClick={async () => {
-                      const { error } = await supabase.from('case_requests').update({ is_deleted: true }).eq('id', id);
+                      const { error } = await supabase.from('case_requests').update({ is_deleted: true }).eq('id', id!);
                       if (!error) {
                         toast.success('Moved to archives');
                         await logAction({

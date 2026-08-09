@@ -1,6 +1,6 @@
 import PageHeader from '@/components/layout/PageHeader';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router-compat';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { supabase } from '@/integrations/supabase/client';
@@ -18,6 +18,8 @@ import SnaponLogo from '@/components/SnaponLogo';
 import ThemeToggle from '@/components/ThemeToggle';
 import FeatureFlagsCard from '@/components/FeatureFlagsCard';
 import BrandingCard from '@/components/admin/BrandingCard';
+import { buildAdminHandbook } from '@/lib/build-admin-handbook.functions';
+import { seedDemoUsers as seedDemoUsersFn } from '@/lib/seed-demo-users.functions';
 import OrgProfileCard from '@/components/admin/OrgProfileCard';
 import AssetAccessPoliciesCard from '@/components/admin/AssetAccessPoliciesCard';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -57,16 +59,14 @@ export default function Settings() {
   const downloadHandbook = async () => {
     setDownloadingHandbook(true);
     try {
-      const { data: sess } = await supabase.auth.getSession();
-      const token = sess.session?.access_token;
-      if (!token) throw new Error('Not signed in');
-      const url = `https://${import.meta.env.VITE_SUPABASE_PROJECT_ID}.supabase.co/functions/v1/build-admin-handbook`;
-      const res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
-      if (!res.ok) throw new Error(await res.text());
-      const blob = await res.blob();
+      const { base64, filename } = await buildAdminHandbook();
+      const byteChars = atob(base64);
+      const byteNumbers = new Array(byteChars.length);
+      for (let i = 0; i < byteChars.length; i++) byteNumbers[i] = byteChars.charCodeAt(i);
+      const blob = new Blob([new Uint8Array(byteNumbers)], { type: 'application/pdf' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `snaponbraces-admin-handbook-${new Date().toISOString().slice(0,10)}.pdf`;
+      a.download = filename;
       document.body.appendChild(a); a.click(); a.remove();
       toast.success('Handbook downloaded');
     } catch (e: any) {
@@ -80,8 +80,7 @@ export default function Settings() {
   const doSeedDemoUsers = async () => {
     setSeeding(true);
     try {
-      const { data, error } = await supabase.functions.invoke('seed-demo-users');
-      if (error) throw error;
+      const data = await seedDemoUsersFn();
       setSeedResults(data);
       const created = data?.results?.filter((r: any) => r.status === 'created').length || 0;
       const updated = data?.results?.filter((r: any) => r.status === 'updated').length || 0;
@@ -288,7 +287,7 @@ export default function Settings() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b border-border/50 bg-card shadow-sm sticky top-0 z-10">
+      <header className="border-b border-border/50 bg-card shadow-xs sticky top-0 z-10">
         <div className="container mx-auto flex items-center justify-between h-14 px-4">
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="icon" onClick={() => navigate('/')}>

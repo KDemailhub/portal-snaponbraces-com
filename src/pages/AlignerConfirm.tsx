@@ -3,12 +3,12 @@
  * Validates token via edge fn, lets patient confirm change date in 2 clicks.
  */
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from '@/lib/router-compat';
 import { Loader2, CheckCircle2, AlertCircle, Camera, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { supabase } from '@/integrations/supabase/client';
+import { alignerConfirmToken } from '@/lib/aligner-confirm-token.functions';
 import AlignerProgressRing from '@/components/aligner/AlignerProgressRing';
 
 interface TokenInfo { aligner_number: number; due_date: string; total_aligners: number; current_aligner_number: number; patient_name: string; }
@@ -27,9 +27,12 @@ export default function AlignerConfirm() {
   useEffect(() => {
     if (!token) { setError('Missing token'); setLoading(false); return; }
     (async () => {
-      const { data, error } = await supabase.functions.invoke('aligner-confirm-token', { body: { action: 'inspect', token } });
-      if (error || data?.error) setError(data?.error || error?.message || 'Invalid link');
-      else setInfo(data as TokenInfo);
+      try {
+        const data = await alignerConfirmToken({ data: { action: 'inspect', token } });
+        setInfo(data as unknown as TokenInfo);
+      } catch (e: any) {
+        setError(e?.message || 'Invalid link');
+      }
       setLoading(false);
     })();
   }, [token]);
@@ -47,12 +50,13 @@ export default function AlignerConfirm() {
 
   const confirm = async () => {
     setSaving(true);
-    const { data, error } = await supabase.functions.invoke('aligner-confirm-token', {
-      body: { action: 'confirm', token, date, photo_base64: photo?.b64, photo_mime: photo?.mime },
-    });
+    try {
+      await alignerConfirmToken({ data: { action: 'confirm', token, date, photo_base64: photo?.b64, photo_mime: photo?.mime } });
+      setDone(true);
+    } catch (e: any) {
+      setError(e?.message || 'Could not confirm');
+    }
     setSaving(false);
-    if (error || data?.error) setError(data?.error || error?.message || 'Could not confirm');
-    else setDone(true);
   };
 
   return (

@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Plus, Edit, Trash2, FileText, Search, Printer, ShieldCheck, Maximize2, FileSpreadsheet } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
 import { useRole } from '@/hooks/useRole';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -32,11 +32,11 @@ import { Download } from 'lucide-react';
 interface ConsentTemplate {
   id: string;
   name: string;
-  category: string;
+  category: string | null;
   body_html: string;
   fields?: unknown;
-  is_active: boolean;
-  created_at: string;
+  is_active: boolean | null;
+  created_at: string | null;
 }
 
 interface PatientOption { id: string; patient_name: string; doctor_name: string | null; patient_age: number | null }
@@ -123,13 +123,13 @@ export default function ConsentForms(props: ConsentFormsProps = {}) {
   };
 
   const filtered = templates.filter(t =>
-    !search || t.name.toLowerCase().includes(search.toLowerCase()) || t.category.includes(search.toLowerCase())
+    !search || t.name.toLowerCase().includes(search.toLowerCase()) || (t.category ?? '').toLowerCase().includes(search.toLowerCase())
   );
   const selectedPatient = patients.find(p => p.id === selectedPatientId) || null;
   const selectedRenderTemplate = templates.find(t => t.id === selectedRenderTemplateId) || null;
 
   const openEdit = (tpl: ConsentTemplate) => {
-    setEditId(tpl.id); setName(tpl.name); setCategory(tpl.category); setBodyHtml(tpl.body_html);
+    setEditId(tpl.id); setName(tpl.name); setCategory(tpl.category ?? 'general'); setBodyHtml(tpl.body_html);
     setFields(Array.isArray((tpl as any).fields) ? (tpl as any).fields : []);
     setDialogOpen(true);
   };

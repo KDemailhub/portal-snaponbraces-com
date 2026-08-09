@@ -11,7 +11,7 @@
  * action lives inside this dock as "Find".
  */
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from '@/lib/router-compat';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Plus, Inbox, Sparkles, HelpCircle, QrCode, Search, MoreHorizontal, X } from 'lucide-react';

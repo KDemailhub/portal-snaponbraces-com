@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { supabase } from '@/integrations/supabase/client';
+import { signupRequestSubmit } from '@/lib/signup-request-submit.functions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -62,24 +62,26 @@ export default function RequestAccessForm() {
       return;
     }
     setLoading(true);
-    const { data, error } = await supabase.functions.invoke('signup-request-submit', {
-      body: {
-        full_name: fullName.trim(),
-        email: email.trim(),
-        phone_country_code: dial,
-        phone_number: phone.trim(),
-        address: address.trim(),
-        city: city.trim(),
-        title,
-        organization: organization.trim() || null,
-        notes: notes.trim() || null,
-      },
-    });
-    setLoading(false);
-    if (error || (data as any)?.error) {
-      toast.error((data as any)?.error || error?.message || 'Failed to send request');
+    try {
+      await signupRequestSubmit({
+        data: {
+          full_name: fullName.trim(),
+          email: email.trim(),
+          phone_country_code: dial,
+          phone_number: phone.trim(),
+          address: address.trim(),
+          city: city.trim(),
+          title,
+          organization: organization.trim() || null,
+          notes: notes.trim() || null,
+        },
+      });
+    } catch (e) {
+      setLoading(false);
+      toast.error(e instanceof Error ? e.message : 'Failed to send request');
       return;
     }
+    setLoading(false);
     setSubmitted(true);
   };
 

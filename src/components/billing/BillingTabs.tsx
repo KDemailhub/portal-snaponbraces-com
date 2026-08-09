@@ -7,7 +7,7 @@
  * App.tsx — we mirror the most permissive set here so the tabs simply reflect
  * what the user can already reach.
  */
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink, useLocation } from '@/lib/router-compat';
 import { FileText, DollarSign, Receipt, BarChart3, FileSignature } from 'lucide-react';
 import { useRole } from '@/hooks/useRole';
 
@@ -40,18 +40,16 @@ export default function BillingTabs() {
                 : t.to === '/billing/estimates'
                 ? pathname.startsWith('/billing/estimate')
                 : pathname.startsWith(t.to);
+            const linkClassName = `inline-flex items-center gap-1.5 px-3 h-9 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${
+              active
+                ? 'border-primary text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border'
+            }`;
             return (
               <NavLink
                 key={t.to}
                 to={t.to}
-                end={t.to === '/billing'}
-                className={() =>
-                  `inline-flex items-center gap-1.5 px-3 h-9 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${
-                    active
-                      ? 'border-primary text-foreground'
-                      : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border'
-                  }`
-                }
+                className={linkClassName}
               >
                 <t.icon className="h-3.5 w-3.5" />
                 {t.label}

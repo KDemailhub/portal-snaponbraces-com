@@ -9,11 +9,13 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { PulseIndicator } from '@/components/agentic/PulseIndicator';
 import { supabase } from '@/integrations/supabase/client';
+import { useServerFn } from '@tanstack/react-start';
+import { classifyIntent } from '@/lib/classify-intent.functions';
 import { useVoiceIntent } from '@/hooks/useVoiceIntent';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { HubLiveSearch, type HubSearchPick } from '@/components/hub/HubLiveSearch';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router-compat';
 import { parseIntent } from '@/lib/intent-parser';
 
 export interface ClassifiedIntent {
@@ -35,6 +37,7 @@ interface Props {
 }
 
 export function IntentBar({ role, onClassified, onPickEntity, patientContext, className }: Props) {
+  const callClassifyIntent = useServerFn(classifyIntent);
   const [text, setText] = useState('');
   const [thinking, setThinking] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -54,11 +57,9 @@ export function IntentBar({ role, onClassified, onPickEntity, patientContext, cl
     // 2) Fallback to AI gateway only when local parser can't decide.
     setThinking(true);
     try {
-      const { data, error } = await supabase.functions.invoke('classify-intent', {
-        body: { utterance, role },
+      const data = await callClassifyIntent({
+        data: { utterance, role: role ?? undefined },
       });
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
       onClassified(data as ClassifiedIntent, utterance);
       setText('');
     } catch (e: any) {

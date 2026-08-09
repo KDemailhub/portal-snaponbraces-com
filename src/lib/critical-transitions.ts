@@ -45,5 +45,6 @@ export function entityKindForLane(lane: WorkflowLane): 'production_job' | 'clini
     case 'clinical_findings':  return 'clinical_finding';
     case 'invoices':           return 'invoice';
     case 'appointments':       return 'appointment';
+    default:                   return 'production_job';
   }
 }

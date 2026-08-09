@@ -16,8 +16,8 @@ import { toast } from 'sonner';
 
 interface DemoUser {
   user_id: string;
-  display_name: string;
-  email: string;
+  display_name: string | null;
+  email: string | null;
   role: string;
 }
 
@@ -107,8 +107,8 @@ export default function RoleSwitcher() {
             <DropdownMenuItem
               key={u.user_id}
               onClick={() => {
-                startImpersonation(u.user_id, u.display_name, u.role);
-                toast.success(`Now viewing as ${u.display_name} (${u.role})`);
+                startImpersonation(u.user_id, u.display_name || u.email || 'User', u.role);
+                toast.success(`Now viewing as ${u.display_name || u.email} (${u.role})`);
               }}
               className="flex flex-col items-start gap-0.5 cursor-pointer"
             >

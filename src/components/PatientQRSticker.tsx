@@ -82,7 +82,7 @@ export default function PatientQRSticker({
       onClick={() => setMode(value)}
       className={cn(
         'flex items-center gap-1 px-2 py-1 text-[11px] rounded transition-colors',
-        mode === value ? 'bg-white text-black shadow-sm' : 'text-gray-600 hover:text-black',
+        mode === value ? 'bg-white text-black shadow-xs' : 'text-gray-600 hover:text-black',
       )}
     >
       <Icon className="h-3 w-3" /> {label}

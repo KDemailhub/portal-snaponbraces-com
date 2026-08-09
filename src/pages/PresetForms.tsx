@@ -17,13 +17,15 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { toast } from 'sonner';
 import { Plus, Trash2, GripVertical, ChevronDown, HelpCircle, Mail, Eye, Send, Save, Search, FileSpreadsheet } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link } from '@/lib/router-compat';
 import ToothChartSelector, { ToothSelection } from '@/components/ToothChartSelector';
 import ItemSpecEditor from '@/components/preset/ItemSpecEditor';
 import ProcedureBOMDialog from '@/components/inventory/ProcedureBOMDialog';
 import FormBuilder from '@/components/preset/FormBuilder';
 import type { BuilderSection } from '@/lib/form-builder';
 import { useQueryClient } from '@tanstack/react-query';
+import { useServerFn } from '@tanstack/react-start';
+import { sendTransactionalEmail } from '@/lib/send-transactional-email.functions';
 import { colorForKey } from '@/lib/clinical-color-map';
 import { clearPlanPresetCache } from '@/lib/plan-preset-resolver';
 
@@ -217,6 +219,7 @@ export interface PresetFormsProps {
 }
 
 export default function PresetForms(props: PresetFormsProps = {}) {
+  const sendTransactionalEmailFn = useServerFn(sendTransactionalEmail);
   const { embed = false, initialTab, initialEditId, onSaved } = props;
   /** Focused mode — when launched from Catalogue with a forced tab,
    *  hide the tab switcher and the existing-presets list so admins only see
@@ -1367,8 +1370,8 @@ export default function PresetForms(props: PresetFormsProps = {}) {
                             onClick={async () => {
                               setSendingEmailTest(true);
                               try {
-                                const { error } = await supabase.functions.invoke('send-transactional-email', {
-                                  body: {
+                                await sendTransactionalEmailFn({
+                                  data: {
                                     templateName: 'notification-test',
                                     recipientEmail: emailTestTarget,
                                     idempotencyKey: `email-tpl-test-${Date.now()}`,
@@ -1379,8 +1382,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
                                     },
                                   },
                                 });
-                                if (error) toast.error('Send failed');
-                                else toast.success(`Test sent to ${emailTestTarget}`);
+                                toast.success(`Test sent to ${emailTestTarget}`);
                               } catch { toast.error('Send failed'); }
                               setSendingEmailTest(false);
                             }}

@@ -5,6 +5,8 @@ import { Card } from '@/components/ui/card';
 import { Mic, Square, Loader2, Check, X, Brain } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
+import { transcribeAudio } from '@/lib/transcribe-audio.functions';
+import { aiClinicalNotes } from '@/lib/ai-clinical-notes.functions';
 
 interface AudioRecorderProps {
   onRecorded: (blob: Blob, transcription: string) => void;
@@ -90,7 +92,7 @@ export default function AudioRecorder({ onRecorded, onAIAnalysis }: AudioRecorde
           setTranscription(liveTranscript.trim());
           setShowApproval(true);
         } else {
-          await transcribeAudio(blob);
+          await handleTranscribeAudio(blob);
         }
       };
 
@@ -107,7 +109,7 @@ export default function AudioRecorder({ onRecorded, onAIAnalysis }: AudioRecorde
     setRecording(false);
   };
 
-  const transcribeAudio = async (blob: Blob) => {
+  const handleTranscribeAudio = async (blob: Blob) => {
     setTranscribing(true);
     try {
       const buffer = await blob.arrayBuffer();
@@ -115,13 +117,8 @@ export default function AudioRecorder({ onRecorded, onAIAnalysis }: AudioRecorde
         new Uint8Array(buffer).reduce((data, byte) => data + String.fromCharCode(byte), '')
       );
 
-    const { data, error } = await supabase.functions.invoke('transcribe-audio', {
-        body: { audio_base64: base64, mime_type: blob.type },
-      });
-
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-      setTranscription(data.transcription || '');
+      const result = await transcribeAudio({ data: { audio_base64: base64, mime_type: blob.type } });
+      setTranscription(result.transcription || '');
       // Do NOT auto-apply structured SOAP — user must click "AI Analyze"
       // explicitly. Saves AI tokens and lets users keep raw voice notes
       // without forcing analysis. The "AI Analyze" button below handles
@@ -148,11 +145,7 @@ export default function AudioRecorder({ onRecorded, onAIAnalysis }: AudioRecorde
     if (!transcription.trim()) { toast.error('No transcription to analyze'); return; }
     setAiAnalyzing(true);
     try {
-      const { data, error } = await supabase.functions.invoke('ai-clinical-notes', {
-        body: { transcription: transcription.trim() },
-      });
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
+      const data = await aiClinicalNotes({ data: { transcription: transcription.trim() } });
       toast.success('AI analysis complete');
       onAIAnalysis?.(data);
     } catch (err: any) {

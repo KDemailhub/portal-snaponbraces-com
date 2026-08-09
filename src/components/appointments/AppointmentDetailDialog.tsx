@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { format, parseISO } from 'date-fns';
 import { CalendarClock, MapPin, User, UserCheck, PlayCircle, CheckCircle, X, FileText, ExternalLink, Stethoscope, Activity } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router-compat';
 import ChangeRequestBadge from './ChangeRequestBadge';
 import SlaChip from './SlaChip';
 

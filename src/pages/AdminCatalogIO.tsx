@@ -11,13 +11,15 @@
  *   - Upload XLSX → dry-run preview with conflict resolution (Keep / Replace / Skip).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from '@/lib/router-compat';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Loader2, Database, RefreshCw, AlertTriangle, CheckCircle2, Download, Upload, FileSpreadsheet, Copy, Scissors } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
+import { useServerFn } from '@tanstack/react-start';
+import { seedClinicalCatalog } from '@/lib/seed-clinical-catalog.functions';
 import { SPECIALTIES, specialtyColor } from '@/lib/specialty-colors';
 import { toast } from 'sonner';
 import { exportCatalog, exportBlankTemplate, parseCatalogWorkbook, buildImportPreview, applyImport, CATALOG_REGISTRY, CATALOG_KINDS, type ImportPreviewRow, type ConflictDecision, type CatalogKind } from '@/lib/catalog-xlsx';
@@ -52,6 +54,7 @@ function Stat({ label, n }: { label: string; n: number }) {
 }
 
 export default function AdminCatalogIO() {
+  const callSeedClinicalCatalog = useServerFn(seedClinicalCatalog);
   useDocumentTitle('Catalogue · Admin');
   const [sp, setSp] = useSearchParams();
   const tab = sp.get('tab') || 'overview';
@@ -156,10 +159,8 @@ export default function AdminCatalogIO() {
     if (!confirm('Hard-replace all ICD-10 + CDT presets? Existing rows will be permanently deleted and reseeded from the bundled colour-coded catalog.')) return;
     setSeeding(true);
     try {
-      const { data, error } = await supabase.functions.invoke('seed-clinical-catalog', { body: {} });
-      if (error) throw error;
-      const d = data as { ok?: boolean; icd10_count?: number; cdt_count?: number; total_inserted?: number; error?: string };
-      if (!d.ok) throw new Error(d.error || 'Seed failed');
+      const d = await callSeedClinicalCatalog();
+      if (!d.ok) throw new Error('Seed failed');
       toast.success(`Catalog rebuilt: ${d.icd10_count} ICD-10 + ${d.cdt_count} CDT = ${d.total_inserted} rows`);
       await loadCounts();
     } catch (e: any) {

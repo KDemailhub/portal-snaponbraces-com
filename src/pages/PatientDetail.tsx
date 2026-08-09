@@ -12,7 +12,7 @@ import { formatMoney } from '@/lib/money';
 import { estimateStage } from '@/services/estimates';
 import { RelationalChip } from '@/components/RelationalChip';
 import { SHARE_BASE_URL, getInAppShareUrl, getPublicUrl } from '@/lib/share-utils';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from '@/lib/router-compat';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
 import { useUserScope } from '@/hooks/useUserScope';
@@ -117,7 +117,7 @@ interface Phase {
   id: string;
   phase_name: string;
   phase_order: number;
-  status: string;
+  status: string | null;
   created_at: string;
   share_token: string | null;
 }
@@ -184,11 +184,11 @@ interface InvoiceRow {
   status: string;
   created_at: string;
   patient_name: string;
-  display_id?: string;
+  display_id?: string | null;
   invoice_number?: string | null;
   currency_local?: string | null;
   balance_due?: number | null;
-  type?: string;
+  type?: string | null;
   parent_invoice_id?: string | null;
   share_expires_at?: string | null;
 }
@@ -246,9 +246,9 @@ function inferAssetFileType(fileType: string | null | undefined, fileUrl: string
 interface AuditRow {
   id: string;
   action: string;
-  target_name: string;
-  user_name: string;
-  details: string;
+  target_name: string | null;
+  user_name: string | null;
+  details: string | null;
   created_at: string;
 }
 
@@ -329,7 +329,7 @@ export default function PatientDetail() {
   };
   
   // Tasks
-  const [tasks, setTasks] = useState<{ id: string; title: string; description: string; assigned_to: string | null; due_date: string | null; status: string; created_at: string; created_by: string }[]>([]);
+  const [tasks, setTasks] = useState<{ id: string; title: string; description: string | null; assigned_to: string | null; due_date: string | null; status: string | null; created_at: string; created_by: string }[]>([]);
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskDesc, setNewTaskDesc] = useState('');
   const [newTaskAssignee, setNewTaskAssignee] = useState('');
@@ -559,7 +559,7 @@ export default function PatientDetail() {
         const userIds = [...new Set(fetchedRemarkData.map((r) => r.user_id))];
         const { data: profileData } = await supabase.from('profiles_public').select('user_id, display_name').in('user_id', userIds);
         const profileMap: Record<string, string> = {};
-        profileData?.forEach((p) => { profileMap[p.user_id] = p.display_name || 'Unknown'; });
+        profileData?.forEach((p) => { if (p.user_id) profileMap[p.user_id] = p.display_name || 'Unknown'; });
         setProfiles(profileMap);
         setRemarks(fetchedRemarkData.map((r) => ({ ...r, display_name: profileMap[r.user_id] || 'Unknown' })));
       }
@@ -795,7 +795,7 @@ export default function PatientDetail() {
 
   if (loading) return (
     <div className="min-h-screen bg-background">
-      <header className="border-b border-border/50 bg-card shadow-sm sticky top-0 z-10">
+      <header className="border-b border-border/50 bg-card shadow-xs sticky top-0 z-10">
         <div className="container mx-auto flex items-center h-14 px-4 gap-3">
           <div className="h-8 w-8 rounded bg-muted animate-pulse" />
           <div className="h-4 w-32 rounded bg-muted animate-pulse" />
@@ -816,7 +816,7 @@ export default function PatientDetail() {
     if (!isAdmin) {navigate('/');return null;}
     return (
       <div className="min-h-screen bg-background">
-        <header className="border-b border-border/50 bg-card shadow-sm sticky top-0 z-10">
+        <header className="border-b border-border/50 bg-card shadow-xs sticky top-0 z-10">
           <div className="container mx-auto flex items-center h-14 px-4 gap-3">
             <BackButton fallback="/" />
             <SnaponLogo size={24} />
@@ -871,7 +871,7 @@ export default function PatientDetail() {
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
-      <header className="border-b border-border/50 bg-card shadow-sm sticky top-0 z-10">
+      <header className="border-b border-border/50 bg-card shadow-xs sticky top-0 z-10">
         <div className="container mx-auto flex flex-col md:flex-row md:items-center md:justify-between md:h-14 px-4 py-2 md:py-0 gap-2">
           <div className="items-center justify-start flex flex-row gap-[12px] shadow-none text-lg min-w-0">
             <BackButton fallback="/" />
@@ -1034,7 +1034,7 @@ export default function PatientDetail() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className={`gap-1.5 text-xs sm:text-sm h-9 px-3 ${['medical','dental','communication','tasks','production','lifecycle','appointments'].includes(activeTab) ? 'bg-background shadow-sm' : ''}`}
+                    className={`gap-1.5 text-xs sm:text-sm h-9 px-3 ${['medical','dental','communication','tasks','production','lifecycle','appointments'].includes(activeTab) ? 'bg-background shadow-xs' : ''}`}
                   >
                     More <ChevronDown className="w-3.5 h-3.5" />
                   </Button>
@@ -1697,7 +1697,7 @@ export default function PatientDetail() {
                               </span>
                             )}
                             <Badge variant={task.status === 'completed' ? 'default' : task.status === 'in_progress' ? 'secondary' : 'outline'} className="text-[9px]">
-                              {task.status.replace('_', ' ')}
+                              {(task.status ?? '').replace('_', ' ')}
                             </Badge>
                           </div>
                         </div>
@@ -2207,7 +2207,7 @@ function PatientAppointmentsTab({ patientId, userId, profiles, navigate }: { pat
       supabase.from('profiles_public').select('user_id, display_name'),
     ]).then(([rolesRes, profsRes]) => {
       const pMap: Record<string, string> = {};
-      profsRes.data?.forEach(p => { pMap[p.user_id] = p.display_name || 'Unknown'; });
+      profsRes.data?.forEach(p => { if (p.user_id) pMap[p.user_id] = p.display_name || 'Unknown'; });
       const docIds = [...new Set((rolesRes.data || []).map(r => r.user_id))];
       setDoctors(docIds.map(uid => ({ user_id: uid, display_name: pMap[uid] || 'Unknown' })));
     });
