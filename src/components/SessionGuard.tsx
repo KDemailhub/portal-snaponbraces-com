@@ -4,7 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Monitor } from 'lucide-react';
+import { Monitor, Loader2 } from 'lucide-react';
 
 /**
  * SessionGuard enforces single-session per user.
@@ -45,10 +45,12 @@ export default function SessionGuard({ children }: { children: React.ReactNode }
   const { user, signOut } = useAuth();
   const location = useLocation();
   const [showKicked, setShowKicked] = useState(false);
+  const [claiming, setClaiming] = useState(false);
   const sessionId = useRef(crypto.randomUUID());
   const tabId = useRef(crypto.randomUUID());
   const subscribedAtRef = useRef<number>(0);
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const bcRef = useRef<BroadcastChannel | null>(null);
 
   const publicRoute = isPublicRoute(location.pathname);
 
@@ -59,9 +61,16 @@ export default function SessionGuard({ children }: { children: React.ReactNode }
     let bc: BroadcastChannel | null = null;
     try {
       bc = new BroadcastChannel(`session-guard-${user.id}`);
+      bcRef.current = bc;
       bc.postMessage({ type: 'new_session', sessionId: sessionId.current, tabId: tabId.current });
 
       bc.onmessage = (event) => {
+        // Another tab claimed the single active session — this one steps down.
+        if (event.data?.type === 'claim' && event.data.tabId !== tabId.current) {
+          setClaiming(false);
+          setShowKicked(true);
+          return;
+        }
         if (
           event.data?.type === 'new_session' &&
           event.data.tabId !== tabId.current &&
@@ -90,6 +99,13 @@ export default function SessionGuard({ children }: { children: React.ReactNode }
         if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
         setShowKicked(true);
       })
+      // Cross-device claim: whichever session claims becomes the active one,
+      // every other session for this user is asked to step down.
+      .on('broadcast', { event: 'claim' }, ({ payload }) => {
+        if (payload?.sessionId === sessionId.current) return;
+        setClaiming(false);
+        setShowKicked(true);
+      })
       .subscribe(async (status) => {
         if (status === 'SUBSCRIBED') {
           subscribedAtRef.current = Date.now();
@@ -102,6 +118,7 @@ export default function SessionGuard({ children }: { children: React.ReactNode }
 
     return () => {
       bc?.close();
+      if (bcRef.current === bc) bcRef.current = null;
       try { channel.untrack(); } catch { /* noop */ }
       supabase.removeChannel(channel);
     };
@@ -112,6 +129,22 @@ export default function SessionGuard({ children }: { children: React.ReactNode }
     await signOut();
   };
 
+  /** Keep working here and sign every other device/tab out of the app. */
+  const handleClaim = async () => {
+    setClaiming(true);
+    const payload = { sessionId: sessionId.current, tabId: tabId.current, at: new Date().toISOString() };
+    try { bcRef.current?.postMessage({ type: 'claim', ...payload }); } catch { /* noop */ }
+    try {
+      await channelRef.current?.send({ type: 'broadcast', event: 'claim', payload });
+    } catch { /* noop */ }
+    // Fresh grace window so the presence reconciliation that follows the
+    // other sessions dropping does not immediately re-kick this tab.
+    subscribedAtRef.current = Date.now();
+    try { await channelRef.current?.track({ session_id: sessionId.current, joined_at: payload.at }); } catch { /* noop */ }
+    setClaiming(false);
+    setShowKicked(false);
+  };
+
   return (
     <>
       {children}
@@ -119,14 +152,18 @@ export default function SessionGuard({ children }: { children: React.ReactNode }
         <DialogContent className="sm:max-w-sm" onInteractOutside={(e) => e.preventDefault()}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-sm">
-              <Monitor className="w-4 h-4" /> Session Expired
+              <Monitor className="w-4 h-4" /> Another session detected
             </DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
-            Your account has been signed in from another device or tab. To protect your data, only one active session is allowed at a time.
+            Your account is signed in on another device or tab. Only one session can be active at a time —
+            keep working here (the other sessions will be asked to step down), or sign out of this one.
           </p>
-          <DialogFooter>
-            <Button size="sm" onClick={handleSignOut}>Sign Out</Button>
+          <DialogFooter className="flex-col gap-2 sm:flex-row">
+            <Button size="sm" variant="outline" onClick={handleSignOut} disabled={claiming}>Sign out here</Button>
+            <Button size="sm" onClick={handleClaim} disabled={claiming}>
+              {claiming ? <><Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> Activating…</> : 'Use this device'}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
