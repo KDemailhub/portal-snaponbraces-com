@@ -78,6 +78,7 @@ import { Route as ShellBillingReceiptsRouteImport } from './routes/_shell/billin
 import { Route as ShellCaseSubmissionIndexRouteImport } from './routes/_shell/case-submission.index'
 import { Route as ShellCaseSubmissionIdRouteImport } from './routes/_shell/case-submission.$id'
 import { Route as ShellCasePatientIdRouteImport } from './routes/_shell/case.$patientId'
+import { Route as ShellClinicalNotesIndexRouteImport } from './routes/_shell/clinical-notes.index'
 import { Route as ShellClinicalNotesPatientIdRouteImport } from './routes/_shell/clinical-notes.$patientId'
 import { Route as ShellCommandIndexRouteImport } from './routes/_shell/command.index'
 import { Route as ShellCommandClassicRouteImport } from './routes/_shell/command.classic'
@@ -458,6 +459,11 @@ const ShellCasePatientIdRoute = ShellCasePatientIdRouteImport.update({
   path: '/case/$patientId',
   getParentRoute: () => ShellRoute,
 } as any)
+const ShellClinicalNotesIndexRoute = ShellClinicalNotesIndexRouteImport.update({
+  id: '/clinical-notes/',
+  path: '/clinical-notes/',
+  getParentRoute: () => ShellRoute,
+} as any)
 const ShellClinicalNotesPatientIdRoute =
   ShellClinicalNotesPatientIdRouteImport.update({
     id: '/clinical-notes/$patientId',
@@ -701,6 +707,7 @@ export interface FileRoutesByFullPath {
   '/analytics/': typeof ShellAnalyticsIndexRoute
   '/billing/': typeof ShellBillingIndexRoute
   '/case-submission/': typeof ShellCaseSubmissionIndexRoute
+  '/clinical-notes/': typeof ShellClinicalNotesIndexRoute
   '/command/': typeof ShellCommandIndexRoute
   '/graph/': typeof ShellGraphIndexRoute
   '/inbox/': typeof ShellInboxIndexRoute
@@ -801,6 +808,7 @@ export interface FileRoutesByTo {
   '/analytics': typeof ShellAnalyticsIndexRoute
   '/billing': typeof ShellBillingIndexRoute
   '/case-submission': typeof ShellCaseSubmissionIndexRoute
+  '/clinical-notes': typeof ShellClinicalNotesIndexRoute
   '/command': typeof ShellCommandIndexRoute
   '/graph': typeof ShellGraphIndexRoute
   '/inbox': typeof ShellInboxIndexRoute
@@ -903,6 +911,7 @@ export interface FileRoutesById {
   '/_shell/analytics/': typeof ShellAnalyticsIndexRoute
   '/_shell/billing/': typeof ShellBillingIndexRoute
   '/_shell/case-submission/': typeof ShellCaseSubmissionIndexRoute
+  '/_shell/clinical-notes/': typeof ShellClinicalNotesIndexRoute
   '/_shell/command/': typeof ShellCommandIndexRoute
   '/_shell/graph/': typeof ShellGraphIndexRoute
   '/_shell/inbox/': typeof ShellInboxIndexRoute
@@ -1005,6 +1014,7 @@ export interface FileRouteTypes {
     | '/analytics/'
     | '/billing/'
     | '/case-submission/'
+    | '/clinical-notes/'
     | '/command/'
     | '/graph/'
     | '/inbox/'
@@ -1105,6 +1115,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/billing'
     | '/case-submission'
+    | '/clinical-notes'
     | '/command'
     | '/graph'
     | '/inbox'
@@ -1206,6 +1217,7 @@ export interface FileRouteTypes {
     | '/_shell/analytics/'
     | '/_shell/billing/'
     | '/_shell/case-submission/'
+    | '/_shell/clinical-notes/'
     | '/_shell/command/'
     | '/_shell/graph/'
     | '/_shell/inbox/'
@@ -1730,6 +1742,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellCasePatientIdRouteImport
       parentRoute: typeof ShellRoute
     }
+    '/_shell/clinical-notes/': {
+      id: '/_shell/clinical-notes/'
+      path: '/clinical-notes'
+      fullPath: '/clinical-notes/'
+      preLoaderRoute: typeof ShellClinicalNotesIndexRouteImport
+      parentRoute: typeof ShellRoute
+    }
     '/_shell/clinical-notes/$patientId': {
       id: '/_shell/clinical-notes/$patientId'
       path: '/clinical-notes/$patientId'
@@ -2012,6 +2031,7 @@ interface ShellRouteChildren {
   ShellAnalyticsIndexRoute: typeof ShellAnalyticsIndexRoute
   ShellBillingIndexRoute: typeof ShellBillingIndexRoute
   ShellCaseSubmissionIndexRoute: typeof ShellCaseSubmissionIndexRoute
+  ShellClinicalNotesIndexRoute: typeof ShellClinicalNotesIndexRoute
   ShellCommandIndexRoute: typeof ShellCommandIndexRoute
   ShellGraphIndexRoute: typeof ShellGraphIndexRoute
   ShellInboxIndexRoute: typeof ShellInboxIndexRoute
@@ -2093,6 +2113,7 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellAnalyticsIndexRoute: ShellAnalyticsIndexRoute,
   ShellBillingIndexRoute: ShellBillingIndexRoute,
   ShellCaseSubmissionIndexRoute: ShellCaseSubmissionIndexRoute,
+  ShellClinicalNotesIndexRoute: ShellClinicalNotesIndexRoute,
   ShellCommandIndexRoute: ShellCommandIndexRoute,
   ShellGraphIndexRoute: ShellGraphIndexRoute,
   ShellInboxIndexRoute: ShellInboxIndexRoute,
@@ -2133,13 +2154,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
