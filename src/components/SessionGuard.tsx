@@ -111,12 +111,27 @@ export default function SessionGuard({ children }: { children: React.ReactNode }
           subscribedAtRef.current = Date.now();
           try { await channel.untrack(); } catch { /* noop */ }
           await channel.track({ session_id: sessionId.current, joined_at: new Date().toISOString() });
+          // The session that just arrived never receives a `join` event for
+          // sessions that were already present — those come through the
+          // initial presence sync, which lands inside the grace window. So we
+          // explicitly inspect presence state once after tracking: if any
+          // other session for this user is present, this new tab/device also
+          // gets the choice dialog ("Use this device" / "Sign out here").
+          window.setTimeout(() => {
+            if (cancelled) return;
+            try {
+              const state = channel.presenceState() as Record<string, unknown>;
+              const others = Object.keys(state).filter((k) => k !== sessionId.current);
+              if (others.length > 0) setShowKicked(true);
+            } catch { /* noop */ }
+          }, 1200);
         }
       });
 
     channelRef.current = channel;
 
     return () => {
+      cancelled = true;
       bc?.close();
       if (bcRef.current === bc) bcRef.current = null;
       try { channel.untrack(); } catch { /* noop */ }
