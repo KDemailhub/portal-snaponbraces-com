@@ -57,6 +57,8 @@ export default function SessionGuard({ children }: { children: React.ReactNode }
   useEffect(() => {
     if (!user || publicRoute) return;
 
+    let cancelled = false;
+
     // --- BroadcastChannel for same-browser tabs ---
     let bc: BroadcastChannel | null = null;
     try {
