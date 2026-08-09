@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import ProtectedRoute from "@/components/ProtectedRoute";
-import GraphIndex from "@/pages/GraphIndex";
+import Inbox from "@/pages/Inbox";
 
-export const Route = createFileRoute("/_shell/graph")({
+export const Route = createFileRoute("/_shell/inbox/")({
   component: () => (
     <ProtectedRoute>
-      <GraphIndex />
+      <Inbox />
     </ProtectedRoute>
   ),
 });

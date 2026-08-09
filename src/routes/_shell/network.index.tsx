@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import ProtectedRoute from "@/components/ProtectedRoute";
-import Inbox from "@/pages/Inbox";
+import GlobalNetwork from "@/pages/GlobalNetwork";
 
-export const Route = createFileRoute("/_shell/inbox")({
+export const Route = createFileRoute("/_shell/network/")({
   component: () => (
     <ProtectedRoute>
-      <Inbox />
+      <GlobalNetwork />
     </ProtectedRoute>
   ),
 });
