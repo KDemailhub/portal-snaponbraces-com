@@ -19,6 +19,7 @@ import JobStageStrip from '@/components/production/JobStageStrip';
 import ExecutionLifecycle from '@/components/lifecycle/ExecutionLifecycle';
 import CommunicationHub from '@/components/CommunicationHub';
 import CreateInvoiceFromJobButton from '@/components/billing/CreateInvoiceFromJobButton';
+import EntityRail from '@/components/EntityRail';
 import CancelExitButton from '@/components/CancelExitButton';
 
 const JOB_TYPES = [
@@ -208,6 +209,7 @@ export default function ProductionJobEntry() {
       {/* Relational context badges */}
       {isEdit && (patientName || caseDisplayId) && (
         <div className="flex gap-2 flex-wrap">
+          {patientId && <EntityRail patientId={patientId} />}
           {patientName && patientId && (
             <Badge variant="outline" className="text-xs cursor-pointer hover:bg-accent" onClick={() => navigate(`/patient/${patientId}`)}>
               👤 {patientName}

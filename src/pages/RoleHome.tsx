@@ -13,6 +13,7 @@ import { lazy, Suspense } from 'react';
 import { Navigate } from '@/lib/router-compat';
 import { useAuth } from '@/hooks/useAuth';
 import { useRole } from '@/hooks/useRole';
+import TodayStrip from '@/components/TodayStrip';
 
 const CommandHub          = lazy(() => import('@/pages/CommandHub'));
 const DoctorDashboard     = lazy(() => import('@/pages/DoctorDashboard'));
@@ -35,36 +36,41 @@ export default function RoleHome() {
   // Patients have their own simplified portal — never hit the hub.
   if (isPatient) return wrap(<PatientPortal />);
   // Admins keep the full conversational hub (the front-door for power users).
-  if (isAdmin) return wrap(<CommandHub />);
+  if (isAdmin) return wrap(<CommandHub />, true);
 
   switch (role) {
     case 'doctor':
-      return wrap(<DoctorDashboard />);
+      return wrap(<DoctorDashboard />, true);
     case 'clinic':
     case 'lab':
-      return wrap(<ClientDashboard />);
+      return wrap(<ClientDashboard />, true);
     case 'production':
     case 'designer':
-      return wrap(<ProductionDashboard />);
+      return wrap(<ProductionDashboard />, true);
     case 'dispatch':
-      return wrap(<DispatchDashboard />);
+      return wrap(<DispatchDashboard />, true);
     case 'accounts':
-      return wrap(<FinancialDashboard />);
+      return wrap(<FinancialDashboard />, true);
     case 'user':
     case 'sales':
     case 'coordinator':
     case 'customer_agent':
     case 'receptionist':
-      return wrap(<UserDashboard />);
+      return wrap(<UserDashboard />, true);
     default:
       // Unknown / new role → fall back to the hub which is universally safe.
-      return wrap(<CommandHub />);
+      return wrap(<CommandHub />, true);
   }
 }
 
-function wrap(node: React.ReactNode) {
+function wrap(node: React.ReactNode, withToday = false) {
   return (
     <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Loading…</div>}>
+      {withToday && (
+        <div className="px-4 pt-4 md:px-6">
+          <TodayStrip />
+        </div>
+      )}
       {node}
     </Suspense>
   );
