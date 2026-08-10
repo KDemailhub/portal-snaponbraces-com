@@ -28,6 +28,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import RecordPaymentDialog from '@/components/billing/RecordPaymentDialog';
 import { useRelationalNav } from '@/hooks/useRelationalNav';
 import { RelationalChip } from '@/components/RelationalChip';
+import SavedViewsBar from '@/components/SavedViewsBar';
+import { useSavedViews } from '@/hooks/useSavedViews';
 import { ExportMenu } from '@/components/ExportMenu';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { capped } from '@/lib/query-cap';
@@ -84,6 +86,25 @@ export default function BillingList() {
   const [filterCompany, setFilterCompany] = useState('all');
   const [filterDoctor, setFilterDoctor] = useState('all');
   const [filterProject, setFilterProject] = useState('all');
+
+  /** Saved filter sets for this register — per user, local, purely a view aid. */
+  type InvoiceViewFilters = {
+    status: string; clinic: string; lab: string; company: string; doctor: string; project: string; sort: string;
+  };
+  const currentViewFilters: InvoiceViewFilters = {
+    status: filterStatus, clinic: filterClinic, lab: filterLab, company: filterCompany,
+    doctor: filterDoctor, project: filterProject, sort: sortBy,
+  };
+  const savedViews = useSavedViews<InvoiceViewFilters>('invoices');
+  const applyViewFilters = (f: Partial<InvoiceViewFilters>) => {
+    if (f.status) setFilterStatus(f.status);
+    if (f.clinic) setFilterClinic(f.clinic);
+    if (f.lab) setFilterLab(f.lab);
+    if (f.company) setFilterCompany(f.company);
+    if (f.doctor) setFilterDoctor(f.doctor);
+    if (f.project) setFilterProject(f.project);
+    if (f.sort) setSortBy(f.sort as SortOption);
+  };
   const [ledgerPatient, setLedgerPatient] = useState<{ name: string; id: string } | null>(null);
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
