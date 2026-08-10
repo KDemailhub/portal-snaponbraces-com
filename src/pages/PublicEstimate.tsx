@@ -48,21 +48,34 @@ export default function PublicEstimate() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [pin, setPin] = useState('');
+  const [locked, setLocked] = useState(false);
+  const [lockedStub, setLockedStub] = useState<{ invoice_number: string | null; patient_name: string | null; bad_pin?: boolean } | null>(null);
+  const [expiredLink, setExpiredLink] = useState(false);
   const [note, setNote] = useState('');
   const [selections, setSelections] = useState<Record<string, { selected: boolean; qty: number }>>({});
   const [busy, setBusy] = useState(false);
   const [gallery, setGallery] = useState<{ images: string[]; idx: number; name: string } | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (suppliedPin?: string) => {
     if (!token) return;
     // `invoices` is not anonymously readable — the public share view resolves
-    // strictly through the token-checked server function.
+    // strictly through the token-checked server function, which also enforces
+    // expiry and the PIN before returning any document data.
     let payload: any;
     try {
-      payload = await estimateResolve({ data: { token } });
+      payload = await estimateResolve({ data: { token, pin: suppliedPin ?? null } });
     } catch {
       setError('Not found'); setLoading(false); return;
     }
+    if (payload?.expired) { setExpiredLink(true); setLoading(false); return; }
+    if (payload?.locked) {
+      setLocked(true);
+      setLockedStub(payload.stub ?? null);
+      setLoading(false);
+      if (payload.stub?.bad_pin) toast.error('Incorrect PIN');
+      return;
+    }
+    setLocked(false);
     if (!payload?.doc) { setError('Not found'); setLoading(false); return; }
     const r = payload.doc as DocRow;
     setRow(r);
@@ -74,6 +87,14 @@ export default function PublicEstimate() {
   }, [token]);
 
   useEffect(() => { load(); }, [load]);
+
+  const unlock = async () => {
+    if (!pin.trim()) { toast.error('Enter the PIN from your email'); return; }
+    setBusy(true);
+    setLoading(true);
+    await load(pin.trim());
+    setBusy(false);
+  };
 
   const displayedLines = useMemo<EstimateLine[]>(() => {
     if (!row) return [];
@@ -93,19 +114,48 @@ export default function PublicEstimate() {
     try {
       await decideEstimate({
         token,
-        pin: row?.pin_required ? pin.trim() : null,
+        pin: pin.trim() ? pin.trim() : null,
         decision,
         selections: row?.is_dynamic ? Object.entries(selections).map(([id, s]) => ({ id, selected: s.selected, qty: s.qty })) : undefined,
         note: note?.trim() ? note.trim() : undefined,
       });
       toast.success(decision === 'approve' ? 'Estimate approved' : 'Estimate declined');
       setLoading(true);
-      await load();
+      await load(pin.trim() || undefined);
     } catch (e: any) { toast.error(e.message); }
     finally { setBusy(false); }
   };
 
   if (loading) return <div className="min-h-screen flex items-center justify-center"><Loader2 className="h-6 w-6 animate-spin" /></div>;
+  if (expiredLink) return (
+    <div className="min-h-screen flex items-center justify-center p-6">
+      <Card className="p-6 max-w-sm text-center space-y-1">
+        <div className="text-sm font-medium">This link has expired</div>
+        <div className="text-xs text-muted-foreground">Please ask us for a fresh quote.</div>
+      </Card>
+    </div>
+  );
+  if (locked) return (
+    <div className="min-h-screen flex items-center justify-center p-6">
+      <Card className="p-6 max-w-sm w-full space-y-3">
+        <div className="flex items-center gap-2 text-sm font-medium">
+          <ShieldCheck className="h-4 w-4 text-muted-foreground" />
+          Protected document
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {lockedStub?.invoice_number ? `${lockedStub.invoice_number} — ` : ''}Enter the PIN we sent you to view this document.
+        </p>
+        <Input
+          type="password"
+          placeholder="PIN"
+          value={pin}
+          onChange={e => setPin(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter') void unlock(); }}
+        />
+        <Button className="w-full" onClick={() => void unlock()} disabled={busy}>{busy ? 'Checking…' : 'View document'}</Button>
+      </Card>
+    </div>
+  );
   if (error || !row) return <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground">This link is invalid or has expired.</div>;
 
   const doc = invoice ?? row;
@@ -306,7 +356,7 @@ export default function PublicEstimate() {
           <Card className="p-4 text-center text-sm text-muted-foreground print:hidden">This estimate has expired. Please request a fresh quote.</Card>
         ) : (
           <Card className="p-3 space-y-2 print:hidden">
-            {row.pin_required && (
+            {row.pin_required && !pin.trim() && (
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-muted-foreground" />
                 <Input placeholder="Enter PIN to confirm" value={pin} onChange={e => setPin(e.target.value)} className="max-w-xs" />
