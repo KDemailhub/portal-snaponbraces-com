@@ -28,6 +28,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { BASE_CURRENCY, CURRENCY_LIST, formatMoney, getCurrencySettings } from '@/lib/money';
 import CancelExitButton from '@/components/CancelExitButton';
+import RecordHistoryPanel from '@/components/RecordHistoryPanel';
 
 export default function EstimateBuilder() {
   const navigate = useNavigate();
