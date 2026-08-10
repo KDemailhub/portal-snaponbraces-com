@@ -14,6 +14,27 @@ export type Database = {
   }
   public: {
     Tables: {
+      active_sessions: {
+        Row: {
+          claimed_at: string
+          session_id: string
+          user_agent: string | null
+          user_id: string
+        }
+        Insert: {
+          claimed_at?: string
+          session_id: string
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          claimed_at?: string
+          session_id?: string
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       agent_alerts: {
         Row: {
           acknowledged_at: string | null
@@ -1897,6 +1918,27 @@ export type Database = {
           },
         ]
       }
+      document_counters: {
+        Row: {
+          last_value: number
+          prefix: string
+          updated_at: string
+          year: number
+        }
+        Insert: {
+          last_value?: number
+          prefix: string
+          updated_at?: string
+          year: number
+        }
+        Update: {
+          last_value?: number
+          prefix?: string
+          updated_at?: string
+          year?: number
+        }
+        Relationships: []
+      }
       domain_events: {
         Row: {
           actor_id: string | null
@@ -3260,11 +3302,14 @@ export type Database = {
           doctor_name: string | null
           id: string
           lab_name: string | null
+          legal_hold: boolean
+          legal_hold_reason: string | null
           patient_age: number | null
           patient_id_label: string | null
           patient_name: string
           patient_sex: string | null
           primary_user_id: string | null
+          retention_until: string | null
           secondary_user_id: string | null
           share_token: string | null
           share_token_allow_self_booking: boolean
@@ -3288,11 +3333,14 @@ export type Database = {
           doctor_name?: string | null
           id?: string
           lab_name?: string | null
+          legal_hold?: boolean
+          legal_hold_reason?: string | null
           patient_age?: number | null
           patient_id_label?: string | null
           patient_name: string
           patient_sex?: string | null
           primary_user_id?: string | null
+          retention_until?: string | null
           secondary_user_id?: string | null
           share_token?: string | null
           share_token_allow_self_booking?: boolean
@@ -3316,11 +3364,14 @@ export type Database = {
           doctor_name?: string | null
           id?: string
           lab_name?: string | null
+          legal_hold?: boolean
+          legal_hold_reason?: string | null
           patient_age?: number | null
           patient_id_label?: string | null
           patient_name?: string
           patient_sex?: string | null
           primary_user_id?: string | null
+          retention_until?: string | null
           secondary_user_id?: string | null
           share_token?: string | null
           share_token_allow_self_booking?: boolean
@@ -5910,6 +5961,10 @@ export type Database = {
         Returns: Json
       }
       dashboard_counts: { Args: never; Returns: Json }
+      decrement_inventory_stock: {
+        Args: { _item_id: string; _qty: number }
+        Returns: number
+      }
       delete_email: {
         Args: { message_id: number; queue_name: string }
         Returns: boolean
@@ -6052,6 +6107,10 @@ export type Database = {
           source_queue: string
         }
         Returns: number
+      }
+      next_document_number: {
+        Args: { _prefix: string; _year?: number }
+        Returns: string
       }
       patient_portal_summary: { Args: { _user_id?: string }; Returns: Json }
       plan_aligner_lots: {
