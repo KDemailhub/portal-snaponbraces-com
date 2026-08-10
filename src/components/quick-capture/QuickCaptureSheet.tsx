@@ -197,6 +197,25 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
         ...(prefixToken ? [prefixToken] : []),
         ...(seriesToken ? [seriesToken] : []),
       ]));
+
+      // Offline: park everything (including the image blobs) and replay later.
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        await enqueueCapture({
+          user_id: user.id,
+          body_text: text.trim() || null,
+          teeth: teeth as string[],
+          labels: finalLabels,
+          suggested_patient_id: pickedPatient?.id ?? null,
+          captured_at: capturedAt || null,
+          event_name: finalEventName,
+          prefix, series,
+          files: files.map((pf) => ({ name: pf.file.name, type: pf.file.type, blob: pf.file })),
+        });
+        toast.success('Saved on this device — it will upload when you are back online');
+        onOpenChange(false);
+        return;
+      }
+
       const created = await createCapture.mutateAsync({
         body_text: text.trim() || null,
         teeth: teeth as never,
