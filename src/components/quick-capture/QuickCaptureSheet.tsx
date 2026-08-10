@@ -30,6 +30,7 @@ import ToothChartSelector, { ToothSelection, AttachTarget } from '@/components/T
 import AttachToDialog, { AdHocCapturePayload } from '@/components/quick-capture/AttachToDialog';
 import { uploadAsset, linkAssetTo } from '@/services/assets';
 import { buildCaptureFileName, renameFile, slugToken } from '@/lib/capture-naming';
+import { enqueueCapture } from '@/lib/capture-offline';
 import BurstCameraDialog from './BurstCameraDialog';
 
 interface QuickCaptureSheetProps {
