@@ -133,6 +133,11 @@ export default function SessionGuard({ children }: { children: React.ReactNode }
 
   const handleSignOut = async () => {
     setShowKicked(false);
+    // Release the claim so the next login on this account is not made to wait
+    // for the stale window to elapse.
+    try {
+      if (user) await supabase.from('active_sessions').delete().eq('user_id', user.id).eq('session_id', sessionId.current);
+    } catch { /* noop */ }
     await signOut();
   };
 
