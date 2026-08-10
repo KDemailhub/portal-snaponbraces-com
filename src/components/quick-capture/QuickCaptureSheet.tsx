@@ -265,6 +265,25 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
       onOpenChange(false);
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Failed to save';
+      // Network-shaped failure → park it rather than losing the capture.
+      if (/network|fetch|offline|timeout/i.test(msg)) {
+        try {
+          await enqueueCapture({
+            user_id: user.id,
+            body_text: text.trim() || null,
+            teeth: teeth as unknown as string[],
+            labels,
+            suggested_patient_id: pickedPatient?.id ?? null,
+            captured_at: capturedAt || null,
+            event_name: eventName.trim() || null,
+            prefix, series,
+            files: files.map((pf) => ({ name: pf.file.name, type: pf.file.type, blob: pf.file })),
+          });
+          toast.success('Connection lost — saved on this device and will upload automatically');
+          onOpenChange(false);
+          return;
+        } catch { /* fall through to the plain error */ }
+      }
       toast.error(msg);
     } finally {
       setBusy(false);
