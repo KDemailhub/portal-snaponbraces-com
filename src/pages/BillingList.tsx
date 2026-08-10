@@ -393,6 +393,19 @@ export default function BillingList() {
           </Card>
         </div>
 
+        {/* Saved views */}
+        <div className="mb-2">
+          <SavedViewsBar
+            views={savedViews.views}
+            activeView={savedViews.activeView}
+            currentFilters={currentViewFilters}
+            onApply={(v) => { savedViews.setActive(v.id); applyViewFilters(v.filters); }}
+            onSave={(name) => savedViews.saveView(name, currentViewFilters)}
+            onDelete={savedViews.deleteView}
+            onClear={() => { savedViews.setActive(null); clearEntityFilters(); setFilterStatus('all'); }}
+          />
+        </div>
+
         {/* Controls */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-2">
           <div className="relative flex-1 max-w-sm">
