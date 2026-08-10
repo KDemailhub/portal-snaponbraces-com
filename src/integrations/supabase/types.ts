@@ -6040,6 +6040,10 @@ export type Database = {
         Args: { _pin?: string; _token: string }
         Returns: Json
       }
+      get_patient_portal_extras: {
+        Args: { _pin?: string; _token: string }
+        Returns: Json
+      }
       get_public_booking_slots: {
         Args: { _pin?: string; _token: string }
         Returns: Json

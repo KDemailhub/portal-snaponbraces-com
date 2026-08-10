@@ -30,6 +30,7 @@ import ToothChartSelector, { ToothSelection, AttachTarget } from '@/components/T
 import AttachToDialog, { AdHocCapturePayload } from '@/components/quick-capture/AttachToDialog';
 import { uploadAsset, linkAssetTo } from '@/services/assets';
 import { buildCaptureFileName, renameFile, slugToken } from '@/lib/capture-naming';
+import { enqueueCapture } from '@/lib/capture-offline';
 import BurstCameraDialog from './BurstCameraDialog';
 
 interface QuickCaptureSheetProps {
@@ -197,6 +198,25 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
         ...(prefixToken ? [prefixToken] : []),
         ...(seriesToken ? [seriesToken] : []),
       ]));
+
+      // Offline: park everything (including the image blobs) and replay later.
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        await enqueueCapture({
+          user_id: user.id,
+          body_text: text.trim() || null,
+          teeth: teeth as unknown as string[],
+          labels: finalLabels,
+          suggested_patient_id: pickedPatient?.id ?? null,
+          captured_at: capturedAt || null,
+          event_name: finalEventName,
+          prefix, series,
+          files: files.map((pf) => ({ name: pf.file.name, type: pf.file.type, blob: pf.file })),
+        });
+        toast.success('Saved on this device — it will upload when you are back online');
+        onOpenChange(false);
+        return;
+      }
+
       const created = await createCapture.mutateAsync({
         body_text: text.trim() || null,
         teeth: teeth as never,
@@ -245,6 +265,25 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
       onOpenChange(false);
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Failed to save';
+      // Network-shaped failure → park it rather than losing the capture.
+      if (/network|fetch|offline|timeout/i.test(msg)) {
+        try {
+          await enqueueCapture({
+            user_id: user.id,
+            body_text: text.trim() || null,
+            teeth: teeth as unknown as string[],
+            labels,
+            suggested_patient_id: pickedPatient?.id ?? null,
+            captured_at: capturedAt || null,
+            event_name: eventName.trim() || null,
+            prefix, series,
+            files: files.map((pf) => ({ name: pf.file.name, type: pf.file.type, blob: pf.file })),
+          });
+          toast.success('Connection lost — saved on this device and will upload automatically');
+          onOpenChange(false);
+          return;
+        } catch { /* fall through to the plain error */ }
+      }
       toast.error(msg);
     } finally {
       setBusy(false);

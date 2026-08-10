@@ -60,6 +60,14 @@ interface PortalAppt {
 }
 interface CompanionSections {
   messaging?: boolean; photos?: boolean; aligner?: boolean; appointments?: boolean; records?: boolean;
+  consents?: boolean; balance?: boolean;
+}
+
+/** Extras are served by a separate section-gated lookup (both default OFF). */
+interface PortalExtras {
+  sections?: { consents?: boolean; balance?: boolean };
+  consents?: Array<{ id: string; template_name: string; status: string | null; created_at: string }> | null;
+  balance?: { invoiced: number; paid: number; outstanding: number; open_count: number } | null;
 }
 interface BrandingInfo {
   logo_url: string | null;
@@ -147,6 +155,21 @@ export default function PatientPortalPublic() {
     const obj = res as any;
     if (obj && !obj.error) setData(obj as PortalData);
   };
+
+  // Consents + balance live behind their own per-link toggles, so they are
+  // fetched separately and simply stay empty when the clinic keeps them off.
+  const [extras, setExtras] = useState<PortalExtras | null>(null);
+  useEffect(() => {
+    if (!token || !data) return;
+    (async () => {
+      const { data: res } = await supabase.rpc('get_patient_portal_extras' as any, {
+        _token: token, _pin: cachedPin() || undefined,
+      });
+      const obj = res as any;
+      if (obj && !obj.error) setExtras(obj as PortalExtras);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, data?.patient?.id]);
 
   useEffect(() => {
     if (!photoFiles.length) { setPhotoPreviews([]); return; }
@@ -784,6 +807,52 @@ export default function PatientPortalPublic() {
                 </li>
               ))}
             </ul>
+          </Card>
+        )}
+
+        {/* Pending consents — only present when the clinic enabled this section. */}
+        {(extras?.consents?.length || 0) > 0 && (
+          <Card className="p-5 space-y-3">
+            <div className="flex items-center gap-2"><FileText className="h-5 w-5 text-primary" /><h2 className="font-semibold">Consents to sign</h2></div>
+            <ul className="space-y-2">
+              {(extras?.consents || []).map((c) => (
+                <li key={c.id} className="rounded-md border bg-background/60 p-3 text-sm">
+                  <p className="font-medium">{c.template_name}</p>
+                  <p className="text-[11px] text-muted-foreground capitalize">
+                    {c.status || 'pending'} · prepared {format(new Date(c.created_at), 'dd MMM yyyy')}
+                  </p>
+                </li>
+              ))}
+            </ul>
+            <p className="text-[11px] text-muted-foreground">
+              You sign these on the secure consent link your clinic sends, or in person at your visit.
+            </p>
+            <Button variant="outline" size="sm" className="w-full" disabled={submitting}
+              onClick={() => submitAction('message', { text: 'Please send me the link to sign my pending consent forms.' })}>
+              Ask for my signing link
+            </Button>
+          </Card>
+        )}
+
+        {/* Balance — read-only, no payment collection. */}
+        {extras?.balance && (
+          <Card className="p-5 space-y-3">
+            <div className="flex items-center gap-2"><FileText className="h-5 w-5 text-primary" /><h2 className="font-semibold">Balance</h2></div>
+            <div className="grid grid-cols-3 gap-2 text-center">
+              {([
+                ['Invoiced', extras.balance.invoiced],
+                ['Paid', extras.balance.paid],
+                ['Outstanding', extras.balance.outstanding],
+              ] as Array<[string, number]>).map(([label, value]) => (
+                <div key={label} className="rounded-md border bg-background/60 p-3">
+                  <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</p>
+                  <p className="text-sm font-semibold mt-0.5">{Number(value || 0).toLocaleString()}</p>
+                </div>
+              ))}
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              Summary only — please pay at the clinic or through the details on your invoice.
+            </p>
           </Card>
         )}
 

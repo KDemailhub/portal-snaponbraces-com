@@ -28,6 +28,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { BASE_CURRENCY, CURRENCY_LIST, formatMoney, getCurrencySettings } from '@/lib/money';
 import CancelExitButton from '@/components/CancelExitButton';
+import RecordHistoryPanel from '@/components/RecordHistoryPanel';
 
 export default function EstimateBuilder() {
   const navigate = useNavigate();
@@ -427,6 +428,10 @@ export default function EstimateBuilder() {
           <div className="font-semibold"><div className="text-[11px] text-muted-foreground">Grand total</div>{formatMoney(totals.grand_total, currency)}</div>
         </div>
       </Card>
+
+      {isEdit && estimateId && (
+        <RecordHistoryPanel entityType="invoice" entityId={estimateId} />
+      )}
 
       <div className="sticky bottom-0 z-20 -mx-4 px-4 py-3 bg-background/95 backdrop-blur border-t flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
         <CancelExitButton to="/billing/estimates" size="default" className="w-full sm:w-auto" disabled={busy} />

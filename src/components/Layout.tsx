@@ -5,6 +5,7 @@ import BottomNav from '@/components/BottomNav';
 import ModuleAccentStrip from '@/components/ModuleAccentStrip';
 import TabBar from '@/components/TabBar';
 import RecentlyViewedStrip from '@/components/RecentlyViewedStrip';
+import CaptureQueueBadge from '@/components/quick-capture/CaptureQueueBadge';
 import { useAuth } from '@/hooks/useAuth';
 
 // Heavy chrome: lazy-mount on first interaction.
@@ -37,6 +38,8 @@ export default function Layout() {
           <CommandPalette />
         </Suspense>
       )}
+      {/* Replays quick captures parked while offline. Renders nothing when the queue is empty. */}
+      {user && <CaptureQueueBadge />}
     </div>
   );
 }
