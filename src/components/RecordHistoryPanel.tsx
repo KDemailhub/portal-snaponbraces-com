@@ -38,14 +38,14 @@ export default function RecordHistoryPanel({
         supabase.from('edit_history').select('id, field_name, old_value, new_value, edited_by, edited_at')
           .eq('entity_type', entityType).eq('entity_id', entityId)
           .order('edited_at', { ascending: false }).limit(50),
-        supabase.from('audit_logs').select('id, action, actor_id, created_at, metadata')
-          .eq('entity_type', entityType).eq('entity_id', entityId)
+        supabase.from('audit_logs').select('id, action, user_id, user_name, created_at, details, old_value, new_value')
+          .eq('target_type', entityType).eq('target_id', entityId)
           .order('created_at', { ascending: false }).limit(50),
       ]);
 
       const actorIds = [
         ...(edits.data ?? []).map((e: any) => e.edited_by),
-        ...(audits.data ?? []).map((a: any) => a.actor_id),
+        ...(audits.data ?? []).map((a: any) => a.user_id),
       ].filter(Boolean);
       const names: Record<string, string> = {};
       if (actorIds.length) {
@@ -63,9 +63,11 @@ export default function RecordHistoryPanel({
         })),
         ...(audits.data ?? []).map((a: any) => ({
           id: `a-${a.id}`, at: a.created_at, kind: 'audit' as const,
-          who: names[a.actor_id] || 'System',
+          who: names[a.user_id] || a.user_name || 'System',
           what: String(a.action || 'action').replace(/_/g, ' '),
-          detail: a.metadata?.note ?? a.metadata?.status ?? null,
+          detail: a.old_value || a.new_value
+            ? `${a.old_value ?? '—'} → ${a.new_value ?? '—'}`
+            : (typeof a.details === 'string' ? a.details : a.details?.note ?? null),
         })),
       ].sort((x, y) => new Date(y.at).getTime() - new Date(x.at).getTime());
 
