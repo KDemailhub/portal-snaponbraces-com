@@ -203,7 +203,7 @@ export default function QuickCaptureSheet({ open, onOpenChange, lockedPatient, m
         await enqueueCapture({
           user_id: user.id,
           body_text: text.trim() || null,
-          teeth: teeth as string[],
+          teeth: teeth as unknown as string[],
           labels: finalLabels,
           suggested_patient_id: pickedPatient?.id ?? null,
           captured_at: capturedAt || null,
