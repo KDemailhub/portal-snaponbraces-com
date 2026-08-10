@@ -8,16 +8,21 @@ import { Monitor, Loader2 } from 'lucide-react';
 
 /**
  * SessionGuard enforces single-session per user.
- * Uses BroadcastChannel (same browser) + Supabase Presence (cross-device).
  *
- * Hardening (2026-05): the previous version kicked itself on HMR / route
- * remounts because a new sessionId raced the lingering presence record from
- * the prior mount. We now:
- *   - skip guarding entirely on public/unauthenticated routes
- *   - apply a 2s grace window after subscribe before treating joins as a kick
- *   - ignore presence joins that occur while the tab is hidden
- *   - dedupe BroadcastChannel by tabId
+ * Hardening (2026-08): presence-only enforcement was unreliable — it required
+ * every device to hold a live realtime socket, so it worked "sometimes". The
+ * source of truth is now the `active_sessions` row for the user:
+ *   - whichever session_id is in that row owns the app
+ *   - the owning session heartbeats `claimed_at` so a crashed/closed device
+ *     goes stale and the next login can silently take over
+ *   - any session that is not the owner shows the choice dialog
+ *   - "Use this device" writes the claim; every other session sees the row
+ *     change (realtime, plus a re-check on focus) and steps down
+ * Public/unauthenticated routes are never guarded.
  */
+/** A claim older than this is considered abandoned (closed tab, dead device). */
+const STALE_MS = 90_000;
+const HEARTBEAT_MS = 30_000;
 const PUBLIC_ROUTE_PREFIXES = [
   '/auth',
   '/reset-password',
@@ -47,99 +52,84 @@ export default function SessionGuard({ children }: { children: React.ReactNode }
   const [showKicked, setShowKicked] = useState(false);
   const [claiming, setClaiming] = useState(false);
   const sessionId = useRef(crypto.randomUUID());
-  const tabId = useRef(crypto.randomUUID());
-  const subscribedAtRef = useRef<number>(0);
-  const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
-  const bcRef = useRef<BroadcastChannel | null>(null);
 
   const publicRoute = isPublicRoute(location.pathname);
 
+  const claim = useCallback(async () => {
+    if (!user) return;
+    await supabase.from('active_sessions').upsert({
+      user_id: user.id,
+      session_id: sessionId.current,
+      claimed_at: new Date().toISOString(),
+      user_agent: typeof navigator !== 'undefined' ? navigator.userAgent.slice(0, 200) : null,
+    }, { onConflict: 'user_id' });
+  }, [user?.id]);
+
+  /** Read the owning session and decide whether this one may keep working. */
+  const reconcile = useCallback(async () => {
+    if (!user) return;
+    const { data, error } = await supabase
+      .from('active_sessions')
+      .select('session_id, claimed_at')
+      .eq('user_id', user.id)
+      .maybeSingle();
+    if (error) return; // never lock the user out because of a read failure
+    if (!data) { await claim(); setShowKicked(false); return; }
+    if (data.session_id === sessionId.current) { setShowKicked(false); return; }
+    const age = Date.now() - new Date(data.claimed_at).getTime();
+    if (age > STALE_MS) { await claim(); setShowKicked(false); return; }
+    setShowKicked(true);
+  }, [user?.id, claim]);
+
   useEffect(() => {
     if (!user || publicRoute) return;
-
     let cancelled = false;
 
-    // --- BroadcastChannel for same-browser tabs ---
-    let bc: BroadcastChannel | null = null;
-    try {
-      bc = new BroadcastChannel(`session-guard-${user.id}`);
-      bcRef.current = bc;
-      bc.postMessage({ type: 'new_session', sessionId: sessionId.current, tabId: tabId.current });
+    void reconcile();
 
-      bc.onmessage = (event) => {
-        // Another tab claimed the single active session — this one steps down.
-        if (event.data?.type === 'claim' && event.data.tabId !== tabId.current) {
-          setClaiming(false);
-          setShowKicked(true);
-          return;
-        }
-        if (
-          event.data?.type === 'new_session' &&
-          event.data.tabId !== tabId.current &&
-          event.data.sessionId !== sessionId.current
-        ) {
-          // Ignore if this tab is hidden — likely a background reconciliation
-          if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-          setShowKicked(true);
-        }
-      };
-    } catch {
-      // BroadcastChannel not supported
-    }
+    const channel = supabase
+      .channel(`active-session:${user.id}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'active_sessions', filter: `user_id=eq.${user.id}` },
+        (payload) => {
+          if (cancelled) return;
+          const next = (payload.new ?? {}) as { session_id?: string };
+          if (!next.session_id) return;
+          if (next.session_id === sessionId.current) { setShowKicked(false); setClaiming(false); }
+          else { setClaiming(false); setShowKicked(true); }
+        },
+      )
+      .subscribe();
 
-    // --- Supabase Presence for cross-device ---
-    const channel = supabase.channel(`session:${user.id}`, {
-      config: { presence: { key: sessionId.current } },
-    });
+    // Heartbeat keeps this claim fresh; focus/visibility re-checks cover
+    // devices that were asleep or offline when the claim changed.
+    const beat = window.setInterval(() => {
+      if (cancelled) return;
+      void (async () => {
+        const { data } = await supabase
+          .from('active_sessions')
+          .select('session_id')
+          .eq('user_id', user.id)
+          .maybeSingle();
+        if (cancelled) return;
+        if (data?.session_id === sessionId.current) await claim();
+        else if (data?.session_id) setShowKicked(true);
+      })();
+    }, HEARTBEAT_MS);
 
-    channel
-      .on('presence', { event: 'join' }, ({ key }) => {
-        if (key === sessionId.current) return;
-        // Grace window: ignore joins for first 2s — these are stale presence
-        // records from a prior tab/HMR reconciliation, not real new logins.
-        if (Date.now() - subscribedAtRef.current < 2000) return;
-        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-        setShowKicked(true);
-      })
-      // Cross-device claim: whichever session claims becomes the active one,
-      // every other session for this user is asked to step down.
-      .on('broadcast', { event: 'claim' }, ({ payload }) => {
-        if (payload?.sessionId === sessionId.current) return;
-        setClaiming(false);
-        setShowKicked(true);
-      })
-      .subscribe(async (status) => {
-        if (status === 'SUBSCRIBED') {
-          subscribedAtRef.current = Date.now();
-          try { await channel.untrack(); } catch { /* noop */ }
-          await channel.track({ session_id: sessionId.current, joined_at: new Date().toISOString() });
-          // The session that just arrived never receives a `join` event for
-          // sessions that were already present — those come through the
-          // initial presence sync, which lands inside the grace window. So we
-          // explicitly inspect presence state once after tracking: if any
-          // other session for this user is present, this new tab/device also
-          // gets the choice dialog ("Use this device" / "Sign out here").
-          window.setTimeout(() => {
-            if (cancelled) return;
-            try {
-              const state = channel.presenceState() as Record<string, unknown>;
-              const others = Object.keys(state).filter((k) => k !== sessionId.current);
-              if (others.length > 0) setShowKicked(true);
-            } catch { /* noop */ }
-          }, 1200);
-        }
-      });
-
-    channelRef.current = channel;
+    const onFocus = () => { if (!cancelled) void reconcile(); };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
 
     return () => {
       cancelled = true;
-      bc?.close();
-      if (bcRef.current === bc) bcRef.current = null;
-      try { channel.untrack(); } catch { /* noop */ }
+      window.clearInterval(beat);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
       supabase.removeChannel(channel);
     };
-  }, [user?.id, publicRoute]);
+  }, [user?.id, publicRoute, reconcile, claim]);
 
   const handleSignOut = async () => {
     setShowKicked(false);
@@ -149,15 +139,7 @@ export default function SessionGuard({ children }: { children: React.ReactNode }
   /** Keep working here and sign every other device/tab out of the app. */
   const handleClaim = async () => {
     setClaiming(true);
-    const payload = { sessionId: sessionId.current, tabId: tabId.current, at: new Date().toISOString() };
-    try { bcRef.current?.postMessage({ type: 'claim', ...payload }); } catch { /* noop */ }
-    try {
-      await channelRef.current?.send({ type: 'broadcast', event: 'claim', payload });
-    } catch { /* noop */ }
-    // Fresh grace window so the presence reconciliation that follows the
-    // other sessions dropping does not immediately re-kick this tab.
-    subscribedAtRef.current = Date.now();
-    try { await channelRef.current?.track({ session_id: sessionId.current, joined_at: payload.at }); } catch { /* noop */ }
+    try { await claim(); } catch { /* noop */ }
     setClaiming(false);
     setShowKicked(false);
   };
