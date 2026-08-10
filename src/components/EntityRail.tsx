@@ -27,24 +27,34 @@ interface RailItem {
 
 async function railItems(patientId: string): Promise<RailItem[]> {
   const out: RailItem[] = [];
-  const push = (group: string, rows: any[] | null, map: (r: any) => RailItem) => {
+  const push = (group: string, rows: any[] | null | undefined, map: (r: any) => Omit<RailItem, 'group'>) => {
     for (const r of rows ?? []) out.push({ ...map(r), group });
   };
 
-  const [plans, phases, jobs, lots, shipments, invoices, receipts, consents, appts] = await Promise.all([
-    supabase.from('treatment_plans').select('id, title, status').eq('patient_id', patientId).limit(25),
-    supabase.from('phases').select('id, name, status').eq('patient_id', patientId).limit(25),
+  const [phases, jobs, lots, shipments, invoices, consents, appts] = await Promise.all([
+    supabase.from('phases').select('id, phase_name, status').eq('patient_id', patientId).eq('is_deleted', false).limit(25),
     supabase.from('production_jobs').select('id, display_id, job_type, status').eq('patient_id', patientId).eq('is_deleted', false).limit(25),
     supabase.from('device_lots').select('id, device_type, status').eq('patient_id', patientId).limit(25),
-    supabase.from('shipments').select('id, tracking_number, status').eq('patient_id', patientId).limit(25),
+    supabase.from('shipments').select('id, tracking_number, status').eq('patient_id', patientId).eq('is_deleted', false).limit(25),
     supabase.from('invoices').select('id, invoice_number, display_id, type, status').eq('patient_id', patientId).eq('is_deleted', false).limit(40),
-    supabase.from('receipts').select('id, amount, payment_date, invoice_id').eq('is_deleted', false).limit(0),
-    supabase.from('signed_consents').select('id, created_at, status').eq('patient_id', patientId).limit(25),
+    supabase.from('signed_consents').select('id, template_name, signed_at').eq('patient_id', patientId).limit(25),
     supabase.from('appointments').select('id, appointment_date, start_time, status').eq('patient_id', patientId).eq('is_deleted', false).order('appointment_date', { ascending: false }).limit(15),
   ]);
 
-  push('Plans', plans.data, (r) => ({ id: r.id, label: r.title || 'Plan', type: 'plan' }));
-  push('Phases', phases.data, (r) => ({ id: r.id, label: r.name || 'Phase', to: `/phase/${r.id}` }));
+  push('Phases', phases.data, (r) => ({ id: r.id, label: r.phase_name || 'Phase', to: `/phase/${r.id}` }));
+
+  // Plans hang off phases, so resolve them from the patient's phase ids.
+  const phaseIds = (phases.data ?? []).map((p: any) => p.id);
+  if (phaseIds.length) {
+    const { data: plans } = await supabase
+      .from('treatment_plans')
+      .select('id, plan_name, status')
+      .in('phase_id', phaseIds)
+      .eq('is_deleted', false)
+      .limit(40);
+    push('Plans', plans, (r) => ({ id: r.id, label: r.plan_name || 'Plan', type: 'plan' as EntityType }));
+  }
+
   push('Production', jobs.data, (r) => ({ id: r.id, label: r.display_id || r.job_type || 'Job', type: 'production_job' }));
   push('Lots', lots.data, (r) => ({ id: r.id, label: `${r.device_type ?? 'Lot'} — ${r.status ?? ''}`.trim(), to: `/aligner-lots?lot=${r.id}` }));
   push('Shipments', shipments.data, (r) => ({ id: r.id, label: r.tracking_number || `Shipment (${r.status ?? '—'})`, to: `/dispatch?shipment=${r.id}` }));
@@ -53,7 +63,7 @@ async function railItems(patientId: string): Promise<RailItem[]> {
     label: r.invoice_number || r.display_id || (r.type === 'estimate' ? 'Estimate' : 'Invoice'),
     type: r.type === 'estimate' ? 'estimate' : 'invoice',
   }));
-  push('Consents', consents.data, (r) => ({ id: r.id, label: `Consent — ${r.status ?? 'signed'}`, to: `/consents?signed=${r.id}` }));
+  push('Consents', consents.data, (r) => ({ id: r.id, label: r.template_name || 'Consent', to: `/consents?signed=${r.id}` }));
   push('Appointments', appts.data, (r) => ({
     id: r.id,
     label: `${r.appointment_date ?? ''} ${r.start_time ?? ''}`.trim() || 'Appointment',
@@ -72,7 +82,6 @@ async function railItems(patientId: string): Promise<RailItem[]> {
       .limit(40);
     push('Receipts', recs, (r) => ({ id: r.id, label: `${r.payment_date ?? ''} — ${r.amount ?? 0}`, to: `/receipts?receipt=${r.id}` }));
   }
-  void receipts;
 
   return out;
 }
