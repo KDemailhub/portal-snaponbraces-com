@@ -4,9 +4,11 @@
  */
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { getRequest } from '@tanstack/react-start/server';
+import { verifySharePin, hashSharePin, isHashedSharePin } from '@/lib/share-pin';
 
 export interface EstimateResolveInput {
   token: string;
+  pin?: string | null;
 }
 
 const SELECT =
@@ -18,7 +20,8 @@ export function validateEstimateResolve(data: unknown): EstimateResolveInput {
   const d = (data ?? {}) as Partial<EstimateResolveInput>;
   const token = typeof d.token === 'string' ? d.token : '';
   if (!TOKEN_RE.test(token)) throw new Error('not_found');
-  return { token };
+  const pin = typeof d.pin === 'string' ? d.pin.slice(0, 32) : null;
+  return { token, pin };
 }
 
 function sanitize(row: any) {
@@ -36,7 +39,7 @@ async function hashIp(ip: string): Promise<string> {
 
 export async function handleEstimateResolve(data: EstimateResolveInput) {
   const admin = supabaseAdmin;
-  const { token } = data;
+  const { token, pin } = data;
 
   const { data: row, error } = await admin
     .from('invoices')
@@ -44,6 +47,37 @@ export async function handleEstimateResolve(data: EstimateResolveInput) {
     .eq('share_token', token)
     .maybeSingle();
   if (error || !row) throw new Error('not_found');
+
+  // Expiry is enforced here, not only in the UI: an expired link must not
+  // serve line items, amounts, GST numbers or bank details at all.
+  const expired = !!row.share_expires_at && new Date(row.share_expires_at).getTime() < Date.now();
+  if (expired) return { doc: null, invoice: null, expired: true, locked: false };
+
+  // A PIN-protected link is confidential: until the PIN verifies we return
+  // only enough to render the unlock prompt.
+  if (row.share_pin) {
+    const ok = await verifySharePin(pin, row.share_pin);
+    if (!ok) {
+      return {
+        doc: null,
+        invoice: null,
+        expired: false,
+        locked: true,
+        stub: {
+          invoice_number: row.invoice_number ?? null,
+          patient_name: row.patient_name ?? null,
+          type: row.type ?? null,
+          bad_pin: !!(pin && pin.trim()),
+        },
+      };
+    }
+    // One-time upgrade of legacy plaintext PINs to a stored hash.
+    if (!isHashedSharePin(row.share_pin)) {
+      try {
+        await admin.from('invoices').update({ share_pin: await hashSharePin(String(pin ?? '')) }).eq('id', row.id);
+      } catch { /* non-fatal */ }
+    }
+  }
 
   let child: any = null;
   if (row.status === 'approved') {
@@ -70,5 +104,5 @@ export async function handleEstimateResolve(data: EstimateResolveInput) {
     });
   } catch { /* audit failures must never break the share view */ }
 
-  return { doc: sanitize(row), invoice: sanitize(child) };
+  return { doc: sanitize(row), invoice: sanitize(child), expired: false, locked: false };
 }
