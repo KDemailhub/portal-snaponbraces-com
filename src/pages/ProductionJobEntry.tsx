@@ -208,6 +208,7 @@ export default function ProductionJobEntry() {
       {/* Relational context badges */}
       {isEdit && (patientName || caseDisplayId) && (
         <div className="flex gap-2 flex-wrap">
+          {patientId && <EntityRail patientId={patientId} />}
           {patientName && patientId && (
             <Badge variant="outline" className="text-xs cursor-pointer hover:bg-accent" onClick={() => navigate(`/patient/${patientId}`)}>
               👤 {patientName}
