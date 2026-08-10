@@ -20,6 +20,7 @@ import ExecutionLifecycle from '@/components/lifecycle/ExecutionLifecycle';
 import CommunicationHub from '@/components/CommunicationHub';
 import CreateInvoiceFromJobButton from '@/components/billing/CreateInvoiceFromJobButton';
 import EntityRail from '@/components/EntityRail';
+import RecordHistoryPanel from '@/components/RecordHistoryPanel';
 import CancelExitButton from '@/components/CancelExitButton';
 
 const JOB_TYPES = [
@@ -406,6 +407,9 @@ export default function ProductionJobEntry() {
       )}
 
       {/* Communication Hub — for staff on existing jobs */}
+      {isEdit && id && !isExternalView && (
+        <RecordHistoryPanel entityType="production_job" entityId={id} />
+      )}
       {isEdit && id && !isExternalView && (
         <>
           <Separator />
