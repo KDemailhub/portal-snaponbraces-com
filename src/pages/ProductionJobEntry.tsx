@@ -19,6 +19,7 @@ import JobStageStrip from '@/components/production/JobStageStrip';
 import ExecutionLifecycle from '@/components/lifecycle/ExecutionLifecycle';
 import CommunicationHub from '@/components/CommunicationHub';
 import CreateInvoiceFromJobButton from '@/components/billing/CreateInvoiceFromJobButton';
+import EntityRail from '@/components/EntityRail';
 import CancelExitButton from '@/components/CancelExitButton';
 
 const JOB_TYPES = [
