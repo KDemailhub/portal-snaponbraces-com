@@ -45,6 +45,8 @@ interface State {
 
 const DEFAULT_SECTIONS: Record<string, boolean> = {
   messaging: true, photos: true, aligner: true, appointments: true, records: false, plans: true,
+  // Sensitive extras stay OFF unless staff deliberately switch them on.
+  consents: false, balance: false,
 };
 
 const SECTION_LABELS: Array<{ key: string; label: string; desc: string }> = [
@@ -54,6 +56,8 @@ const SECTION_LABELS: Array<{ key: string; label: string; desc: string }> = [
   { key: 'aligner', label: 'Aligner tracking', desc: 'Stage status, upcoming changes' },
   { key: 'appointments', label: 'Appointments', desc: 'Upcoming and past visits' },
   { key: 'records', label: 'Shared records', desc: 'Documents staff explicitly share' },
+  { key: 'consents', label: 'Pending consents', desc: 'Consent forms awaiting the patient’s signature (off by default)' },
+  { key: 'balance', label: 'Balance summary', desc: 'Invoiced / paid / outstanding totals, read-only (off by default)' },
 ];
 
 
