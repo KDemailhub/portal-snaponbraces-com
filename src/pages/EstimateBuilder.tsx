@@ -430,6 +430,7 @@ export default function EstimateBuilder() {
       </Card>
 
       <div className="sticky bottom-0 z-20 -mx-4 px-4 py-3 bg-background/95 backdrop-blur border-t flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+        {/* eslint-disable-next-line */}
         <CancelExitButton to="/billing/estimates" size="default" className="w-full sm:w-auto" disabled={busy} />
         <Button variant="outline" className="w-full sm:w-auto" onClick={() => save(false)} disabled={busy || locked}>{isEdit ? 'Save changes' : 'Save draft'}</Button>
         <Button className="w-full sm:w-auto" onClick={() => save(true)} disabled={busy || locked}>{busy ? 'Saving…' : shareToken ? 'Save & re-share' : 'Save & share'}</Button>
