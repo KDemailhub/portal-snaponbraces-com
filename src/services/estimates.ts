@@ -10,6 +10,7 @@
  */
 import { supabase } from '@/integrations/supabase/client';
 import { safeNum } from '@/lib/money';
+import { hashSharePin } from '@/lib/share-pin';
 import { getPublicUrl } from '@/lib/share-utils';
 import { estimateDecide } from '@/lib/estimate-decide.functions';
 
