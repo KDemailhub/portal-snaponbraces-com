@@ -102,7 +102,7 @@ export default function EntityRail({ patientId, label = 'Linked' }: { patientId:
   }, {});
 
   return (
-    <SideRailDrawer label={label} icon={<Link2 className="w-3.5 h-3.5" />}>
+    <SideRailDrawer label={label} icon={<Link2 className="w-3.5 h-3.5" />} inlineOnDesktop={false}>
       <div className="space-y-4">
         {isLoading && (
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
