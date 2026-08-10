@@ -129,9 +129,13 @@ export async function sendEstimate(estimateId: string, opts: { pin?: string | nu
   const share_expires_at = opts.expiresInDays
     ? new Date(Date.now() + opts.expiresInDays * 86400_000).toISOString()
     : null;
+  // PINs are stored hashed — the share page never receives the PIN, and the
+  // resolve endpoint verifies it before returning the document.
+  const pinTrimmed = (opts.pin ?? '').trim();
+  const share_pin = pinTrimmed ? await hashSharePin(pinTrimmed) : null;
   const { data, error } = await sb
     .from('invoices')
-    .update({ status: 'sent', share_token, share_expires_at, share_pin: opts.pin ?? null })
+    .update({ status: 'sent', share_token, share_expires_at, share_pin })
     .eq('id', estimateId)
     .select()
     .single();
