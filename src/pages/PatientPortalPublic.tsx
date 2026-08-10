@@ -60,6 +60,14 @@ interface PortalAppt {
 }
 interface CompanionSections {
   messaging?: boolean; photos?: boolean; aligner?: boolean; appointments?: boolean; records?: boolean;
+  consents?: boolean; balance?: boolean;
+}
+
+/** Extras are served by a separate section-gated lookup (both default OFF). */
+interface PortalExtras {
+  sections?: { consents?: boolean; balance?: boolean };
+  consents?: Array<{ id: string; template_name: string; status: string | null; created_at: string }> | null;
+  balance?: { invoiced: number; paid: number; outstanding: number; open_count: number } | null;
 }
 interface BrandingInfo {
   logo_url: string | null;
@@ -147,6 +155,21 @@ export default function PatientPortalPublic() {
     const obj = res as any;
     if (obj && !obj.error) setData(obj as PortalData);
   };
+
+  // Consents + balance live behind their own per-link toggles, so they are
+  // fetched separately and simply stay empty when the clinic keeps them off.
+  const [extras, setExtras] = useState<PortalExtras | null>(null);
+  useEffect(() => {
+    if (!token || !data) return;
+    (async () => {
+      const { data: res } = await supabase.rpc('get_patient_portal_extras' as any, {
+        _token: token, _pin: cachedPin() || undefined,
+      });
+      const obj = res as any;
+      if (obj && !obj.error) setExtras(obj as PortalExtras);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, data?.patient?.id]);
 
   useEffect(() => {
     if (!photoFiles.length) { setPhotoPreviews([]); return; }
