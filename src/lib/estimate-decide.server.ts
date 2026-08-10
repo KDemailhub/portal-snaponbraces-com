@@ -4,6 +4,9 @@
  */
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import type { Json } from '@/integrations/supabase/types';
+import { verifySharePin } from '@/lib/share-pin';
+
+const TOKEN_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface EstimateDecideInput {
   token: string;
@@ -16,10 +19,11 @@ export interface EstimateDecideInput {
 export function validateEstimateDecide(data: unknown): EstimateDecideInput {
   const d = (data ?? {}) as Partial<EstimateDecideInput>;
   if (!d.token || !d.decision) throw new Error('bad_request');
+  if (typeof d.token !== 'string' || !TOKEN_RE.test(d.token)) throw new Error('not_found');
   if (d.decision !== 'approve' && d.decision !== 'reject') throw new Error('bad_request');
   return {
     token: d.token,
-    pin: d.pin ?? null,
+    pin: typeof d.pin === 'string' ? d.pin.slice(0, 32) : null,
     decision: d.decision,
     selections: d.selections,
     note: d.note,
@@ -37,7 +41,7 @@ export async function handleEstimateDecide(body: EstimateDecideInput) {
   if (fe || !est) throw new Error('not_found');
   if (est.type !== 'estimate') throw new Error('not_an_estimate');
   if (est.share_expires_at && new Date(est.share_expires_at).getTime() < Date.now()) throw new Error('expired');
-  if (est.share_pin && est.share_pin !== body.pin) throw new Error('bad_pin');
+  if (est.share_pin && !(await verifySharePin(body.pin, est.share_pin))) throw new Error('bad_pin');
   if (est.status === 'approved' || est.status === 'rejected') throw new Error('already_decided');
 
   let items = Array.isArray(est.items) ? [...(est.items as any[])] : [];
@@ -164,7 +168,7 @@ async function consumeInventory(admin: typeof supabaseAdmin, lines: any[], invoi
 
     const { data: items } = await admin
       .from('inventory_items')
-      .select('id, name, current_stock, min_stock')
+      .select('id, name, min_stock')
       .in('id', [...perItem.keys()]);
 
     for (const item of items || []) {
@@ -175,9 +179,9 @@ async function consumeInventory(admin: typeof supabaseAdmin, lines: any[], invoi
         transaction_type: 'use',
         notes: `Auto-consumed by invoice ${invoiceNumber}`,
       });
-      const next = Number(item.current_stock || 0) - qty;
-      await admin.from('inventory_items').update({ current_stock: next }).eq('id', item.id);
-      if (item.min_stock != null && next <= Number(item.min_stock)) {
+      // Atomic decrement — concurrent approvals cannot lose a movement.
+      const { data: next } = await admin.rpc('decrement_inventory_stock', { _item_id: item.id, _qty: qty });
+      if (item.min_stock != null && next != null && Number(next) <= Number(item.min_stock)) {
         await emit(admin, 'inventory.low_stock', item.id, null, {
           item_name: item.name, current_stock: next, min_stock: item.min_stock,
         }, 'inventory_item');
@@ -202,16 +206,11 @@ function computeTotals(lines: any[]) {
 }
 
 async function nextNumber(admin: typeof supabaseAdmin, prefix: 'PRO' | 'INV') {
-  const year = new Date().getFullYear();
-  const { data } = await admin
-    .from('invoices')
-    .select('invoice_number')
-    .like('invoice_number', `${prefix}-${year}-%`)
-    .order('invoice_number', { ascending: false })
-    .limit(1);
-  const last = data?.[0]?.invoice_number as string | undefined;
-  const n = last ? parseInt(last.split('-').pop() || '0', 10) + 1 : 1;
-  return `${prefix}-${year}-${String(n).padStart(4, '0')}`;
+  // Sequence-backed via a counters table so two simultaneous approvals can
+  // never receive the same number (a unique index on invoice_number backstops).
+  const { data, error } = await admin.rpc('next_document_number', { _prefix: prefix });
+  if (error || !data) throw new Error(`numbering_failed: ${error?.message ?? 'no number'}`);
+  return data as string;
 }
 
 function appendInternalNote(clientDetails: any, note: string | undefined | null, decision: 'approve' | 'reject') {
