@@ -42,6 +42,7 @@ export default function EstimatesList() {
   const [q, setQ] = useState('');
   const [stage, setStage] = useState<string>('all');
   const [pendingDelete, setPendingDelete] = useState<EstimateRow | null>(null);
+  const savedViews = useSavedViews<{ q: string; stage: string }>('estimates');
 
   const load = useCallback(async () => {
     try { setRows(await listEstimates()); }
