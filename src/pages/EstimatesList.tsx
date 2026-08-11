@@ -17,6 +17,8 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Plus, Search, Copy, Trash2, ExternalLink, Link2, Loader2, Pencil, Eye } from 'lucide-react';
+import SavedViewsBar from '@/components/SavedViewsBar';
+import { useSavedViews } from '@/hooks/useSavedViews';
 import { toast } from 'sonner';
 import BillingTabs from '@/components/billing/BillingTabs';
 import RelationalChip from '@/components/RelationalChip';
