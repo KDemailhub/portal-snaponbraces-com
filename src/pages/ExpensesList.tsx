@@ -75,6 +75,7 @@ export default function ExpensesList() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filterCat, setFilterCat] = useState(searchParams.get('category') || 'all');
+  const savedViews = useSavedViews<{ search: string; filterCat: string }>('expenses');
   useEffect(() => { setFilterCat(searchParams.get('category') || 'all'); }, [searchParams]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [expensePresets, setExpensePresets] = useState<ExpensePreset[]>([]);
@@ -263,6 +264,18 @@ export default function ExpensesList() {
             <Badge variant="outline">{filtered.length} records</Badge>
           </CardContent>
         </Card>
+
+        <div className="mb-2">
+          <SavedViewsBar
+            views={savedViews.views}
+            activeView={savedViews.activeView}
+            currentFilters={{ search, filterCat }}
+            onApply={(v) => { savedViews.setActive(v.id); setSearch(String(v.filters.search ?? '')); setFilterCat(String(v.filters.filterCat ?? 'all')); }}
+            onSave={(name) => savedViews.saveView(name, { search, filterCat })}
+            onDelete={savedViews.deleteView}
+            onClear={() => { savedViews.setActive(null); setSearch(''); setFilterCat('all'); }}
+          />
+        </div>
 
         {/* Controls */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-4">
