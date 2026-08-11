@@ -30,6 +30,8 @@ import { useRelationalNav } from '@/hooks/useRelationalNav';
 import RelationalChip from '@/components/RelationalChip';
 import { ExportMenu } from '@/components/ExportMenu';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import SavedViewsBar from '@/components/SavedViewsBar';
+import { useSavedViews } from '@/hooks/useSavedViews';
 
 interface ExpenseRow {
   id: string;

@@ -25,6 +25,8 @@ import { convertCaseToProject } from '@/lib/case-conversion';
 import { logAction } from '@/lib/audit';
 import { capped } from '@/lib/query-cap';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
+import SavedViewsBar from '@/components/SavedViewsBar';
+import { useSavedViews } from '@/hooks/useSavedViews';
 
 type SortOption = 'date_desc' | 'date_asc' | 'name_az' | 'name_za';
 

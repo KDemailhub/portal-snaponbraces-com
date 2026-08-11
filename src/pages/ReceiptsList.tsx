@@ -22,6 +22,8 @@ import { ExportMenu } from '@/components/ExportMenu';
 import { useRelationalNav } from '@/hooks/useRelationalNav';
 import RelationalChip from '@/components/RelationalChip';
 import { capped } from '@/lib/query-cap';
+import SavedViewsBar from '@/components/SavedViewsBar';
+import { useSavedViews } from '@/hooks/useSavedViews';
 
 interface ReceiptRow {
   id: string;
