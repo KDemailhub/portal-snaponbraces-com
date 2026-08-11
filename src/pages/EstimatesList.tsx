@@ -102,6 +102,18 @@ export default function EstimatesList() {
           </Button>
         </div>
 
+        <div className="mb-2">
+          <SavedViewsBar
+            views={savedViews.views}
+            activeView={savedViews.activeView}
+            currentFilters={{ q, stage }}
+            onApply={(v) => { savedViews.setActive(v.id); setQ(String(v.filters.q ?? '')); setStage(String(v.filters.stage ?? 'all')); }}
+            onSave={(name) => savedViews.saveView(name, { q, stage })}
+            onDelete={savedViews.deleteView}
+            onClear={() => { savedViews.setActive(null); setQ(''); setStage('all'); }}
+          />
+        </div>
+
         <div className="flex items-center gap-2 flex-wrap">
           <div className="relative flex-1 min-w-[220px]">
             <Search className="absolute left-2 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
