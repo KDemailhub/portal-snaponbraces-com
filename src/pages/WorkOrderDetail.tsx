@@ -168,6 +168,7 @@ export default function WorkOrderDetail() {
 
         {/* Relational Context Bar */}
         <div className="flex flex-wrap gap-2">
+          {caseData.patient_id && <EntityRail patientId={caseData.patient_id} />}
           {caseData.patient_id ? (
             <Badge variant="outline" className="cursor-pointer hover:bg-accent gap-1" onClick={() => openPreview('patient', caseData.patient_id!)}>
               <User className="w-3 h-3" /> {caseData.patient_name}
