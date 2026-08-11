@@ -768,15 +768,15 @@ export default function Billing() {
       <main className="container mx-auto px-4 xl:px-8 py-6 print:hidden max-w-screen-2xl">
         {/* Lock banner */}
         {isLocked && (
-          <div className="flex items-center gap-2 p-3 mb-4 rounded-lg bg-yellow-100 dark:bg-yellow-900/20 border border-yellow-300 dark:border-yellow-700 text-sm">
-            <Lock className="w-4 h-4 text-yellow-600" />
-            <span className="text-yellow-800 dark:text-yellow-400 font-medium">This invoice is locked (paid with receipts). It cannot be edited.</span>
+          <div className="flex items-center gap-2 p-3 mb-4 rounded-lg bg-warning/10 border border-warning/30 text-sm">
+            <Lock className="w-4 h-4 text-warning" />
+            <span className="text-warning font-medium">This invoice is locked (paid with receipts). It cannot be edited.</span>
           </div>
         )}
         {!isAdmin && !isNew && status !== 'draft' && (
-          <div className="flex items-center gap-2 p-3 mb-4 rounded-lg bg-blue-100 dark:bg-blue-900/20 border border-blue-300 dark:border-blue-700 text-sm">
-            <AlertTriangle className="w-4 h-4 text-blue-600" />
-            <span className="text-blue-800 dark:text-blue-400 font-medium">View Only — This invoice is not in draft status. Contact an admin to make changes.</span>
+          <div className="flex items-center gap-2 p-3 mb-4 rounded-lg bg-info/10 border border-info/30 text-sm">
+            <AlertTriangle className="w-4 h-4 text-info" />
+            <span className="text-info font-medium">View Only — This invoice is not in draft status. Contact an admin to make changes.</span>
           </div>
         )}
 
@@ -791,6 +791,7 @@ export default function Billing() {
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-6">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-mono text-lg font-bold">{invoiceNumber || 'New'}</span>
+            {patientId && <EntityRail patientId={patientId} />}
             {isEditable ? (
               <Select value={status} onValueChange={setStatus}>
                 <SelectTrigger className="w-32 h-8 text-xs"><SelectValue /></SelectTrigger>
