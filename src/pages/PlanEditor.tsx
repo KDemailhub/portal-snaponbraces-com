@@ -60,6 +60,7 @@ import { normalizeFields, flattenForLegacy } from '@/lib/form-builder';
 import { resolvePresetFieldsForPlan, resolvePresetIdForPlan } from '@/lib/plan-preset-resolver';
 import PlanContentTabs from '@/components/plan/PlanContentTabs';
 import OwnerChips from '@/components/OwnerChips';
+import EntityRail from '@/components/EntityRail';
 
 interface SectionItem {
   id?: string;
@@ -137,6 +138,7 @@ export default function PlanEditor() {
   // context. Loaded once from patients via the plan's phase.
   const [ownerClinic, setOwnerClinic] = useState<string | null>(null);
   const [ownerDoctor, setOwnerDoctor] = useState<string | null>(null);
+  const [ownerPatientId, setOwnerPatientId] = useState<string | null>(null);
 
   // Sections
   const [iprSections, setIprSections] = useState<SectionItem[]>([]);
@@ -497,6 +499,7 @@ export default function PlanEditor() {
       supabase.from('phases').select('patient_id').eq('id', plan.phase_id).single()
         .then(({ data }) => {
           if (!data?.patient_id) return;
+          setOwnerPatientId(data.patient_id);
           supabase.from('patients').select('clinic_name, doctor_name').eq('id', data.patient_id).single()
             .then(({ data: pt }) => { setOwnerClinic(pt?.clinic_name || null); setOwnerDoctor(pt?.doctor_name || null); });
         });
@@ -1609,6 +1612,7 @@ export default function PlanEditor() {
             <span className="font-semibold text-sm">{isNew ? 'New Plan' : planName}</span>
             {!isNew && id && <PlanTrackingChip planId={id} />}
             <OwnerChips clinicName={ownerClinic} doctorName={ownerDoctor} className="ml-1" />
+            {ownerPatientId && <EntityRail patientId={ownerPatientId} />}
           </div>
           <div className="flex items-center gap-2">
             {!isEditing && !isNew && (
