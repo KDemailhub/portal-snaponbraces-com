@@ -1,5 +1,6 @@
 import BackButton from '@/components/BackButton';
 import EntityRail from '@/components/EntityRail';
+import RecordHistoryPanel from '@/components/RecordHistoryPanel';
 import { useState, useEffect, useMemo } from 'react';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
 import { safeNum } from '@/lib/money';
