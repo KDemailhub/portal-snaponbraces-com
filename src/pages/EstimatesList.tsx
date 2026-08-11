@@ -17,6 +17,8 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Plus, Search, Copy, Trash2, ExternalLink, Link2, Loader2, Pencil, Eye } from 'lucide-react';
+import SavedViewsBar from '@/components/SavedViewsBar';
+import { useSavedViews } from '@/hooks/useSavedViews';
 import { toast } from 'sonner';
 import BillingTabs from '@/components/billing/BillingTabs';
 import RelationalChip from '@/components/RelationalChip';
@@ -42,6 +44,7 @@ export default function EstimatesList() {
   const [q, setQ] = useState('');
   const [stage, setStage] = useState<string>('all');
   const [pendingDelete, setPendingDelete] = useState<EstimateRow | null>(null);
+  const savedViews = useSavedViews<{ q: string; stage: string }>('estimates');
 
   const load = useCallback(async () => {
     try { setRows(await listEstimates()); }
@@ -100,6 +103,18 @@ export default function EstimatesList() {
           <Button size="sm" className="gap-1" onClick={() => navigate('/billing/estimate/new')}>
             <Plus className="h-4 w-4" /> New estimate
           </Button>
+        </div>
+
+        <div className="mb-2">
+          <SavedViewsBar
+            views={savedViews.views}
+            activeView={savedViews.activeView}
+            currentFilters={{ q, stage }}
+            onApply={(v) => { savedViews.setActive(v.id); setQ(String(v.filters.q ?? '')); setStage(String(v.filters.stage ?? 'all')); }}
+            onSave={(name) => savedViews.saveView(name, { q, stage })}
+            onDelete={savedViews.deleteView}
+            onClear={() => { savedViews.setActive(null); setQ(''); setStage('all'); }}
+          />
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">

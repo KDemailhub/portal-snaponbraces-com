@@ -25,6 +25,8 @@ import { convertCaseToProject } from '@/lib/case-conversion';
 import { logAction } from '@/lib/audit';
 import { capped } from '@/lib/query-cap';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
+import SavedViewsBar from '@/components/SavedViewsBar';
+import { useSavedViews } from '@/hooks/useSavedViews';
 
 type SortOption = 'date_desc' | 'date_asc' | 'name_az' | 'name_za';
 
@@ -40,6 +42,7 @@ export default function SubmittedCases() {
   const [loading, setLoading] = useState(true);
   const [sortBy, setSortBy] = useState<SortOption>('date_desc');
   const [filterStatus, setFilterStatus] = useState('all');
+  const savedViews = useSavedViews<{ search: string; filterStatus: string; sortBy: string }>('submitted-cases');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [convertingIds, setConvertingIds] = useState<Set<string>>(new Set());
   const presetsTick = usePresetsLive('presets');
@@ -234,6 +237,23 @@ export default function SubmittedCases() {
           description="Review and manage incoming case requests."
           breadcrumbs={[{ label: 'Home', to: '/' }, { label: 'Operations' }, { label: 'Submitted Cases' }]}
         />
+        <div className="mb-2">
+          <SavedViewsBar
+            views={savedViews.views}
+            activeView={savedViews.activeView}
+            currentFilters={{ search, filterStatus, sortBy }}
+            onApply={(v) => {
+              savedViews.setActive(v.id);
+              setSearch(String(v.filters.search ?? ''));
+              setFilterStatus(String(v.filters.filterStatus ?? 'all'));
+              setSortBy((v.filters.sortBy ?? 'date_desc') as SortOption);
+            }}
+            onSave={(name) => savedViews.saveView(name, { search, filterStatus, sortBy })}
+            onDelete={savedViews.deleteView}
+            onClear={() => { savedViews.setActive(null); setSearch(''); setFilterStatus('all'); setSortBy('date_desc'); }}
+          />
+        </div>
+
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-6">
           <div className="relative flex-1 max-w-sm">
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />

@@ -32,6 +32,7 @@ import { useRole } from '@/hooks/useRole';
 import { canForwardToInvoicing } from '@/lib/billing-permissions';
 import { formatMoney } from '@/lib/money';
 import OwnerChips from '@/components/OwnerChips';
+import EntityRail from '@/components/EntityRail';
 import RelationalChip from '@/components/RelationalChip';
 import QuickProcedureDialog from '@/components/clinical/QuickProcedureDialog';
 import VisitCloseoutDialog from '@/components/visit/VisitCloseoutDialog';
@@ -241,6 +242,7 @@ export default function VisitWorkspace() {
               {patient.patient_sex && <span>· {patient.patient_sex}</span>}
               <RelationalChip type="patient" id={patient.id} label="Open project" />
               <OwnerChips clinicName={patient.clinic_name} doctorName={patient.doctor_name} />
+              <EntityRail patientId={patient.id} />
             </div>
           </div>
 

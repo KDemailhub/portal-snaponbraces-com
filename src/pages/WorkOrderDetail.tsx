@@ -22,6 +22,7 @@ import { format, formatDistanceToNow, differenceInDays } from 'date-fns';
 import { ArrowLeft, User, Receipt, FileText, Clock, AlertTriangle, Image, Film, Music, Box, ExternalLink, Factory } from 'lucide-react';
 import { CaseRequest, FileAttachment } from '@/types';
 import Can from '@/components/Can';
+import EntityRail from '@/components/EntityRail';
 
 export default function WorkOrderDetail() {
   const { id } = useParams();
@@ -168,6 +169,7 @@ export default function WorkOrderDetail() {
 
         {/* Relational Context Bar */}
         <div className="flex flex-wrap gap-2">
+          {caseData.patient_id && <EntityRail patientId={caseData.patient_id} />}
           {caseData.patient_id ? (
             <Badge variant="outline" className="cursor-pointer hover:bg-accent gap-1" onClick={() => openPreview('patient', caseData.patient_id!)}>
               <User className="w-3 h-3" /> {caseData.patient_name}

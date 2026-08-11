@@ -31,7 +31,7 @@ async function railItems(patientId: string): Promise<RailItem[]> {
     for (const r of rows ?? []) out.push({ ...map(r), group });
   };
 
-  const [phases, jobs, lots, shipments, invoices, consents, appts] = await Promise.all([
+  const [phases, jobs, lots, shipments, invoices, consents, appts, cases, tasks] = await Promise.all([
     supabase.from('phases').select('id, phase_name, status').eq('patient_id', patientId).eq('is_deleted', false).limit(25),
     supabase.from('production_jobs').select('id, display_id, job_type, status').eq('patient_id', patientId).eq('is_deleted', false).limit(25),
     supabase.from('device_lots').select('id, device_type, status').eq('patient_id', patientId).limit(25),
@@ -39,9 +39,12 @@ async function railItems(patientId: string): Promise<RailItem[]> {
     supabase.from('invoices').select('id, invoice_number, display_id, type, status').eq('patient_id', patientId).eq('is_deleted', false).limit(40),
     supabase.from('signed_consents').select('id, template_name, signed_at').eq('patient_id', patientId).limit(25),
     supabase.from('appointments').select('id, appointment_date, start_time, status').eq('patient_id', patientId).eq('is_deleted', false).order('appointment_date', { ascending: false }).limit(15),
+    supabase.from('case_requests').select('id, display_id, request_type, status').eq('patient_id', patientId).eq('is_deleted', false).limit(25),
+    supabase.from('tasks').select('id, title, status').eq('patient_id', patientId).limit(25),
   ]);
 
   push('Phases', phases.data, (r) => ({ id: r.id, label: r.phase_name || 'Phase', to: `/phase/${r.id}` }));
+  push('Cases', cases.data, (r) => ({ id: r.id, label: r.display_id || r.request_type || 'Case request', to: `/work-order/${r.id}` }));
 
   // Plans hang off phases, so resolve them from the patient's phase ids.
   const phaseIds = (phases.data ?? []).map((p: any) => p.id);
@@ -64,6 +67,7 @@ async function railItems(patientId: string): Promise<RailItem[]> {
     type: r.type === 'estimate' ? 'estimate' : 'invoice',
   }));
   push('Consents', consents.data, (r) => ({ id: r.id, label: r.template_name || 'Consent', to: `/consents?signed=${r.id}` }));
+  push('Tasks', tasks.data, (r) => ({ id: r.id, label: r.title || 'Task', to: `/inbox` }));
   push('Appointments', appts.data, (r) => ({
     id: r.id,
     label: `${r.appointment_date ?? ''} ${r.start_time ?? ''}`.trim() || 'Appointment',

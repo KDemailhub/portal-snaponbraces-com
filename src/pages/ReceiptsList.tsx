@@ -22,6 +22,8 @@ import { ExportMenu } from '@/components/ExportMenu';
 import { useRelationalNav } from '@/hooks/useRelationalNav';
 import RelationalChip from '@/components/RelationalChip';
 import { capped } from '@/lib/query-cap';
+import SavedViewsBar from '@/components/SavedViewsBar';
+import { useSavedViews } from '@/hooks/useSavedViews';
 
 interface ReceiptRow {
   id: string;
@@ -51,6 +53,7 @@ export default function ReceiptsList() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filterMethod, setFilterMethod] = useState('all');
+  const savedViews = useSavedViews<{ search: string; filterMethod: string }>('receipts');
 
   useEffect(() => {
     if (!user) return;
@@ -134,6 +137,18 @@ export default function ReceiptsList() {
             <Badge variant="outline">{filtered.length} receipts</Badge>
           </CardContent>
         </Card>
+
+        <div className="mb-2">
+          <SavedViewsBar
+            views={savedViews.views}
+            activeView={savedViews.activeView}
+            currentFilters={{ search, filterMethod }}
+            onApply={(v) => { savedViews.setActive(v.id); setSearch(String(v.filters.search ?? '')); setFilterMethod(String(v.filters.filterMethod ?? 'all')); }}
+            onSave={(name) => savedViews.saveView(name, { search, filterMethod })}
+            onDelete={savedViews.deleteView}
+            onClear={() => { savedViews.setActive(null); setSearch(''); setFilterMethod('all'); }}
+          />
+        </div>
 
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-4">
           <div className="relative flex-1 max-w-sm">

@@ -155,10 +155,12 @@ export default function TodayStrip() {
 function useMemoGroups(role: string | null | undefined, isAdmin: boolean) {
   const r = role ?? '';
   if (isAdmin) return { clinical: true, front: true, production: true, money: true };
+  // Every non-admin role gets at least one group, so the strip is never an
+  // empty band for a signed-in user.
   return {
-    clinical: ['doctor', 'clinic', 'clinical'].includes(r),
-    front: ['receptionist', 'coordinator', 'customer_agent'].includes(r),
-    production: ['production', 'dispatch', 'designer', 'lab'].includes(r),
-    money: ['accounts', 'sales'].includes(r),
+    clinical: ['doctor', 'clinic', 'clinical', 'coordinator'].includes(r),
+    front: ['receptionist', 'coordinator', 'customer_agent', 'clinic', 'sales'].includes(r),
+    production: ['production', 'dispatch', 'designer', 'lab', 'coordinator'].includes(r),
+    money: ['accounts', 'sales', 'lab'].includes(r),
   };
 }
