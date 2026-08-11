@@ -22,6 +22,7 @@ import { format, formatDistanceToNow, differenceInDays } from 'date-fns';
 import { ArrowLeft, User, Receipt, FileText, Clock, AlertTriangle, Image, Film, Music, Box, ExternalLink, Factory } from 'lucide-react';
 import { CaseRequest, FileAttachment } from '@/types';
 import Can from '@/components/Can';
+import EntityRail from '@/components/EntityRail';
 
 export default function WorkOrderDetail() {
   const { id } = useParams();
