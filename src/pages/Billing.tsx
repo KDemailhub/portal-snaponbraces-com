@@ -1277,6 +1277,13 @@ export default function Billing() {
             </Card>
           </div>
         </div>
+
+        {/* Who changed what on this invoice */}
+        {!isNew && invoiceId && (
+          <div className="mt-6">
+            <RecordHistoryPanel entityType="invoice" entityId={invoiceId} />
+          </div>
+        )}
       </main>
 
       {/* Print-friendly invoice layout */}
