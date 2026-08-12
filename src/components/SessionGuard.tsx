@@ -46,17 +46,36 @@ function isPublicRoute(pathname: string): boolean {
   return PUBLIC_ROUTE_PREFIXES.some((p) => pathname === p.replace(/\/$/, '') || pathname.startsWith(p));
 }
 
+/**
+ * One claim per browser, not per tab: tabs of the same browser share this id
+ * (persisted in localStorage) so opening a second tab never triggers the
+ * "another session" dialog — only a genuinely different browser/device does.
+ */
+function browserSessionId(): string {
+  const KEY = 'inkd.session-id';
+  try {
+    const existing = localStorage.getItem(KEY);
+    if (existing) return existing;
+    const fresh = crypto.randomUUID();
+    localStorage.setItem(KEY, fresh);
+    return fresh;
+  } catch {
+    return crypto.randomUUID();
+  }
+}
+
 export default function SessionGuard({ children }: { children: React.ReactNode }) {
   const { user, signOut } = useAuth();
   const location = useLocation();
   const [showKicked, setShowKicked] = useState(false);
   const [claiming, setClaiming] = useState(false);
-  const sessionId = useRef(crypto.randomUUID());
+  const sessionId = useRef(typeof window === 'undefined' ? '' : browserSessionId());
 
   const publicRoute = isPublicRoute(location.pathname);
 
   const claim = useCallback(async () => {
     if (!user) return;
+    if (!sessionId.current) sessionId.current = browserSessionId();
     await supabase.from('active_sessions').upsert({
       user_id: user.id,
       session_id: sessionId.current,
@@ -68,6 +87,7 @@ export default function SessionGuard({ children }: { children: React.ReactNode }
   /** Read the owning session and decide whether this one may keep working. */
   const reconcile = useCallback(async () => {
     if (!user) return;
+    if (!sessionId.current) sessionId.current = browserSessionId();
     const { data, error } = await supabase
       .from('active_sessions')
       .select('session_id, claimed_at')

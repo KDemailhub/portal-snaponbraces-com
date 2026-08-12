@@ -59,6 +59,19 @@ export async function fetchShareTokenState(target: ShareTarget, id: string) {
   };
 }
 
+/**
+ * Set (or clear, with an empty pin) the viewer PIN on a plan/phase share link.
+ * Patient companion links keep using `set_patient_portal_pin`.
+ */
+export async function setSharePin(target: Exclude<ShareTarget, 'patient'>, id: string, pin: string | null) {
+  const { error } = await supabase.rpc('set_share_token_pin' as never, {
+    _target: target,
+    _id: id,
+    _pin: pin ?? '',
+  } as never);
+  if (error) throw error;
+}
+
 export interface ShareViewRow {
   id: string;
   viewed_at: string;

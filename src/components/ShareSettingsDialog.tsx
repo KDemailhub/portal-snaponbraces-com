@@ -16,7 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { Loader2, ShieldAlert, ShieldCheck, KeyRound, Trash2, Save, CalendarClock, Droplet, Settings as SettingsIcon, RefreshCcw, Eye, Copy } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { supabase } from '@/integrations/supabase/client';
-import { revokeShareToken, setShareTokenExpiry, regenerateShareToken, fetchShareLinkViews, type ShareViewRow, type ShareTarget } from '@/lib/share-tokens';
+import { revokeShareToken, setShareTokenExpiry, regenerateShareToken, fetchShareLinkViews, setSharePin, type ShareViewRow, type ShareTarget } from '@/lib/share-tokens';
 import { getPublicBaseUrl } from '@/lib/share-utils';
 import { useRole } from '@/hooks/useRole';
 import { formatProjectDate, formatProjectDateTime } from '@/lib/format';
@@ -82,7 +82,7 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
     if (!open || !rowId) return;
     setLoading(true);
     const patientCols = 'share_token, share_token_revoked_at, share_token_expires_at, share_token_pin_set_at, share_token_allow_self_booking, companion_sections';
-    const nonPatientCols = 'share_token, share_token_revoked_at, share_token_expires_at';
+    const nonPatientCols = 'share_token, share_token_revoked_at, share_token_expires_at, share_token_pin_set_at';
     supabase.from(tableName as any)
       .select(isPatient ? patientCols : nonPatientCols)
       .eq('id', rowId)
@@ -91,7 +91,7 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
         setState({
           revoked_at: (data as any)?.share_token_revoked_at ?? null,
           expires_at: (data as any)?.share_token_expires_at ?? null,
-          pin_set_at: isPatient ? ((data as any)?.share_token_pin_set_at ?? null) : null,
+          pin_set_at: (data as any)?.share_token_pin_set_at ?? null,
           allow_self_booking: isPatient ? !!(data as any)?.share_token_allow_self_booking : false,
           companion_sections: { ...DEFAULT_SECTIONS, ...((data as any)?.companion_sections || {}) },
         });
@@ -109,14 +109,14 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
 
   const refresh = async () => {
     const patientCols = 'share_token, share_token_revoked_at, share_token_expires_at, share_token_pin_set_at, share_token_allow_self_booking, companion_sections';
-    const nonPatientCols = 'share_token, share_token_revoked_at, share_token_expires_at';
+    const nonPatientCols = 'share_token, share_token_revoked_at, share_token_expires_at, share_token_pin_set_at';
     const { data } = await supabase.from(tableName as any)
       .select(isPatient ? patientCols : nonPatientCols)
       .eq('id', rowId).maybeSingle();
     setState({
       revoked_at: (data as any)?.share_token_revoked_at ?? null,
       expires_at: (data as any)?.share_token_expires_at ?? null,
-      pin_set_at: isPatient ? ((data as any)?.share_token_pin_set_at ?? null) : null,
+      pin_set_at: (data as any)?.share_token_pin_set_at ?? null,
       allow_self_booking: isPatient ? !!(data as any)?.share_token_allow_self_booking : false,
       companion_sections: { ...DEFAULT_SECTIONS, ...((data as any)?.companion_sections || {}) },
     });
@@ -212,14 +212,17 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
   };
 
   const handleSavePin = async (clear = false) => {
-    if (!isPatient) return;
     setBusy(true);
     try {
-      const { error } = await supabase.rpc('set_patient_portal_pin', {
-        _patient_id: rowId,
-        _pin: clear ? '' : pin.trim(),
-      });
-      if (error) throw error;
+      if (isPatient) {
+        const { error } = await supabase.rpc('set_patient_portal_pin', {
+          _patient_id: rowId,
+          _pin: clear ? '' : pin.trim(),
+        });
+        if (error) throw error;
+      } else {
+        await setSharePin(target as 'plan' | 'phase', rowId, clear ? null : pin.trim());
+      }
       toast.success(clear ? 'PIN cleared' : 'PIN set');
       setPin('');
       await refresh();
@@ -354,10 +357,7 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
               </p>
             </div>
 
-            {/* Patient-only controls below */}
-            {isPatient && (
-            <>
-            {/* PIN */}
+            {/* PIN — available for companion, plan and phase links alike */}
             <div className="space-y-2 border rounded-md p-3">
               <Label className="text-xs flex items-center gap-1"><KeyRound className="w-3 h-3" /> PIN protection (4–12 chars)</Label>
               <div className="flex gap-2">
@@ -374,10 +374,15 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
                 </Button>
               )}
               <p className="text-[10px] text-muted-foreground">
-                When set, the companion mini-app prompts for this PIN before showing any data. Share it with the patient through a separate channel (SMS, in person).
+                {isPatient
+                  ? 'When set, the companion mini-app prompts for this PIN before showing any data. Share it with the patient through a separate channel (SMS, in person).'
+                  : 'When set, this shared view prompts for the PIN before showing any plan data or media. Share it separately (SMS, in person).'}
               </p>
             </div>
 
+            {/* Patient-only controls below */}
+            {isPatient && (
+            <>
             {/* Self-booking toggle */}
             <div className="space-y-2 border rounded-md p-3">
               <div className="flex items-start justify-between gap-3">

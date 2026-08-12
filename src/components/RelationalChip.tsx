@@ -36,14 +36,14 @@ const ICONS: Record<EntityType, LucideIcon> = {
 
 const ROUTES: Record<EntityType, (id: string) => string> = {
   patient: (id) => `/patient/${id}`,
-  invoice: (id) => `/billing?invoice=${id}`,
+  invoice: (id) => `/billing/${id}`,
   estimate: (id) => `/billing/estimate/${id}`,
-  case: (id) => `/cases?case=${id}`,
-  workorder: (id) => `/workorder/${id}`,
+  case: (id) => `/case-submission/${id}`,
+  workorder: (id) => `/work-order/${id}`,
   plan: (id) => `/plan/${id}`,
-  remark: (id) => `/inbox?remark=${id}`,
+  remark: (id) => `/inbox/all?remark=${id}`,
   production_job: (id) => `/production/job/${id}`,
-  finding: (id) => `/clinical?finding=${id}`,
+  finding: (id) => `/clinical-notes?finding=${id}`,
   treatment_option: (id) => `/plan/${id}`,
 };
 
