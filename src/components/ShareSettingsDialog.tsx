@@ -357,10 +357,7 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
               </p>
             </div>
 
-            {/* Patient-only controls below */}
-            {isPatient && (
-            <>
-            {/* PIN */}
+            {/* PIN — available for companion, plan and phase links alike */}
             <div className="space-y-2 border rounded-md p-3">
               <Label className="text-xs flex items-center gap-1"><KeyRound className="w-3 h-3" /> PIN protection (4–12 chars)</Label>
               <div className="flex gap-2">
@@ -377,10 +374,15 @@ export default function ShareSettingsDialog({ open, onOpenChange, patientId, tar
                 </Button>
               )}
               <p className="text-[10px] text-muted-foreground">
-                When set, the companion mini-app prompts for this PIN before showing any data. Share it with the patient through a separate channel (SMS, in person).
+                {isPatient
+                  ? 'When set, the companion mini-app prompts for this PIN before showing any data. Share it with the patient through a separate channel (SMS, in person).'
+                  : 'When set, this shared view prompts for the PIN before showing any plan data or media. Share it separately (SMS, in person).'}
               </p>
             </div>
 
+            {/* Patient-only controls below */}
+            {isPatient && (
+            <>
             {/* Self-booking toggle */}
             <div className="space-y-2 border rounded-md p-3">
               <div className="flex items-start justify-between gap-3">
