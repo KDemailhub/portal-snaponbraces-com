@@ -46,12 +46,30 @@ function isPublicRoute(pathname: string): boolean {
   return PUBLIC_ROUTE_PREFIXES.some((p) => pathname === p.replace(/\/$/, '') || pathname.startsWith(p));
 }
 
+/**
+ * One claim per browser, not per tab: tabs of the same browser share this id
+ * (persisted in localStorage) so opening a second tab never triggers the
+ * "another session" dialog — only a genuinely different browser/device does.
+ */
+function browserSessionId(): string {
+  const KEY = 'inkd.session-id';
+  try {
+    const existing = localStorage.getItem(KEY);
+    if (existing) return existing;
+    const fresh = crypto.randomUUID();
+    localStorage.setItem(KEY, fresh);
+    return fresh;
+  } catch {
+    return crypto.randomUUID();
+  }
+}
+
 export default function SessionGuard({ children }: { children: React.ReactNode }) {
   const { user, signOut } = useAuth();
   const location = useLocation();
   const [showKicked, setShowKicked] = useState(false);
   const [claiming, setClaiming] = useState(false);
-  const sessionId = useRef(crypto.randomUUID());
+  const sessionId = useRef(typeof window === 'undefined' ? '' : browserSessionId());
 
   const publicRoute = isPublicRoute(location.pathname);
 

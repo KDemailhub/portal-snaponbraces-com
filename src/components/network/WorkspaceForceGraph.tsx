@@ -106,18 +106,16 @@ export default function WorkspaceForceGraph() {
       const ls: GLink[] = [];
       const seen = new Set<string>();
       const add = (n: GNode) => { if (!seen.has(n.id)) { seen.add(n.id); ns.push(n); } };
-      // Link children to their project only when that project node exists in
-      // this (capped) slice — otherwise attach to the workspace anchor.
+      // No synthetic hub node: entities cluster around the project they belong
+      // to, and anything without a project in this slice floats free so real
+      // clusters (and true orphans) are visible.
       const parentOf = (patientId: string | null | undefined) =>
-        patientId && seen.has(`proj:${patientId}`) ? `proj:${patientId}` : 'workspace';
-      // central workspace anchor
-      add({ id: 'workspace', ring: 'workspace', label: 'Workspace', radius: 28, fx: W / 2, fy: H / 2 });
+        patientId && seen.has(`proj:${patientId}`) ? `proj:${patientId}` : null;
 
       const projectRows = (projects.data ?? []) as Array<{ id: string; patient_name: string; clinic_name: string|null; lab_name: string|null; doctor_name: string|null }>;
       projectRows.forEach((p) => {
         const id = `proj:${p.id}`;
         add({ id, ring: 'projects', label: p.patient_name, sub: p.clinic_name ?? undefined, radius: 14, route: `/patient/${p.id}`, preview: { type: 'patient', id: p.id } });
-        ls.push({ source: 'workspace', target: id });
         if (seeCrm) {
           if (p.clinic_name) { const cid = `clinic:${p.clinic_name}`; add({ id: cid, ring: 'clinics', label: p.clinic_name, radius: 12, route: `/crm?q=${encodeURIComponent(p.clinic_name)}` }); ls.push({ source: id, target: cid, rel: 'at' }); }
           if (p.lab_name)    { const lid = `lab:${p.lab_name}`;       add({ id: lid, ring: 'labs',    label: p.lab_name,    radius: 12, route: `/crm?q=${encodeURIComponent(p.lab_name)}` });    ls.push({ source: id, target: lid, rel: 'lab' }); }
@@ -128,26 +126,26 @@ export default function WorkspaceForceGraph() {
       ((jobs.data ?? []) as Array<{ id: string; display_id: string|null; job_type: string|null; current_stage: string|null; status: string|null; patient_id: string|null }>).forEach((j) => {
         const id = `job:${j.id}`;
         add({ id, ring: 'production', label: j.display_id || j.job_type || 'Job', sub: j.current_stage || j.status || undefined, radius: 11, route: `/production?focus=${j.id}`, preview: { type: 'production_job', id: j.id } });
-        ls.push({ source: parentOf(j.patient_id), target: id });
+        const parent = parentOf(j.patient_id);
+        if (parent) ls.push({ source: parent, target: id });
       });
 
       ((invoices.data ?? []) as Array<{ id: string; invoice_number: string|null; status: string|null; balance_due: number|null; patient_id: string|null }>).forEach((iv) => {
         const id = `inv:${iv.id}`;
         const bal = Number(iv.balance_due ?? 0);
         add({ id, ring: 'billing', label: iv.invoice_number || 'Invoice', sub: bal > 0 ? `Bal $${bal.toFixed(0)}` : (iv.status ?? undefined), radius: 11, route: `/billing/${iv.id}`, preview: { type: 'invoice', id: iv.id } });
-        ls.push({ source: parentOf(iv.patient_id), target: id });
+        const parent = parentOf(iv.patient_id);
+        if (parent) ls.push({ source: parent, target: id });
       });
 
       ((inv.data ?? []) as Array<{ id: string; name: string|null; sku: string|null; quantity_on_hand: number|null }>).forEach((it) => {
         const id = `inv-item:${it.id}`;
         add({ id, ring: 'inventory', label: it.name || it.sku || 'Item', sub: `${it.quantity_on_hand ?? 0} on hand`, radius: 10, route: '/inventory' });
-        ls.push({ source: 'workspace', target: id });
       });
 
       ((inbox.data ?? []) as Array<Record<string, unknown>>).forEach((row, i) => {
         const id = `inbox:${(row.id as string) ?? i}`;
         add({ id, ring: 'inbox', label: (row.title as string) || (row.subject as string) || (row.kind as string) || 'Inbox', sub: (row.entity_kind as string) || undefined, radius: 10, route: '/inbox' });
-        ls.push({ source: 'workspace', target: id });
       });
 
       // Seed random positions so the simulation doesn't start collapsed.
