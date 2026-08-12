@@ -57,6 +57,8 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [revoked, setRevoked] = useState(false);
+  const [needsPin, setNeedsPin] = useState(false);
+  const [pinMessage, setPinMessage] = useState<string | null>(null);
   const [openPhases, setOpenPhases] = useState<Set<string>>(new Set());
   const [openPlans, setOpenPlans] = useState<Set<string>>(new Set());
   const [searchQuery, setSearchQuery] = useState('');
