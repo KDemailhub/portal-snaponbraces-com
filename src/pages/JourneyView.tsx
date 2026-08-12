@@ -64,31 +64,18 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
   const [presetFieldsByPlan, setPresetFieldsByPlan] = useState<Record<string, unknown>>({});
   const allowDownload = branding?.allow_companion_download !== false; // default true if no branding row
 
-  useEffect(() => { if (token) loadJourney(token); }, [token, shareType]);
+  useEffect(() => { if (token) loadJourney(token, null); }, [token, shareType]);
 
-  const loadJourney = async (shareToken: string) => {
-    // All public-share traffic goes through the edge fn — direct table reads
-    // are blocked by RLS for anon. The fn handles token validation,
-    // expiry/revoke checks, and signs media URLs for case-files.
+  const loadJourney = async (shareToken: string, pin: string | null) => {
+    // All public-share traffic goes through the server fn — direct table reads
+    // are blocked by RLS for anon. It handles token validation,
+    // expiry/revoke/PIN checks, and signs media URLs for case-files.
+    setLoading(true);
     try {
-      const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
-      const baseUrl = import.meta.env.VITE_SUPABASE_URL || `https://${projectId}.supabase.co`;
-      if (!baseUrl) {
-        console.warn('[JourneyView] VITE_SUPABASE_URL is missing — this build cannot reach the share-link backend.');
-        setError('This page is misconfigured (missing backend URL). Please republish the app.');
-        setLoading(false);
-        return;
-      }
-      const resolvedType = shareType || 'journey';
-      const res = await fetch(
-        `${baseUrl}/functions/v1/get-shared-report?token=${encodeURIComponent(shareToken)}&type=${resolvedType}`,
-      );
-      if (!res.ok) {
-        setError(`Unable to load this share link (status ${res.status}). Please try again.`);
-        setLoading(false);
-        return;
-      }
-      const data = await res.json();
+      const resolvedType = (shareType || 'journey') as 'journey' | 'phase';
+      const data: any = await getSharedReport({ data: { token: shareToken, type: resolvedType, pin } });
+      if (data?.needs_pin) { setNeedsPin(true); setPinMessage(data.error || null); setLoading(false); return; }
+      setNeedsPin(false);
       if (data.revoked) { setRevoked(true); setLoading(false); return; }
       if (data.error) { setError(data.error); setLoading(false); return; }
       setPatient(data.patient);
