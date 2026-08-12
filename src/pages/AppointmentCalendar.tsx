@@ -452,9 +452,15 @@ export default function AppointmentCalendar() {
     });
   };
 
-  const filteredAppointments = search
-    ? appointments.filter(a => getPatientName(a.patient_id).toLowerCase().includes(search.toLowerCase()))
+  // Deep links from a project (ledger / relational chips) pass ?patientId= so
+  // the calendar opens scoped to that project's visits.
+  const patientIdParam = searchParams.get('patientId');
+  const scopedAppointments = patientIdParam
+    ? appointments.filter(a => a.patient_id === patientIdParam)
     : appointments;
+  const filteredAppointments = search
+    ? scopedAppointments.filter(a => getPatientName(a.patient_id).toLowerCase().includes(search.toLowerCase()))
+    : scopedAppointments;
 
   // Live search forces a flat list of matches across the (widened) window
   // regardless of the chosen view mode, so users can track past visits without
