@@ -58,14 +58,14 @@ const TYPES = ['consultation', 'procedure', 'followup', 'emergency', 'checkup'];
 const STATUSES = ['pending_confirmation', 'scheduled', 'confirmed', 'checked_in', 'in_progress', 'completed', 'cancelled', 'no_show', 'rejected'];
 
 const STATUS_COLORS: Record<string, string> = {
-  pending_confirmation: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400',
-  scheduled: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
-  confirmed: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
-  checked_in: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400',
-  in_progress: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
+  pending_confirmation: 'bg-warning/10 text-warning',
+  scheduled: 'bg-info/10 text-info',
+  confirmed: 'bg-success/10 text-success',
+  checked_in: 'bg-success/10 text-success',
+  in_progress: 'bg-warning/10 text-warning',
   completed: 'bg-primary/10 text-primary',
-  cancelled: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400',
-  rejected: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400',
+  cancelled: 'bg-destructive/10 text-destructive',
+  rejected: 'bg-destructive/10 text-destructive',
   no_show: 'bg-muted text-muted-foreground',
 };
 
@@ -646,18 +646,18 @@ export default function AppointmentCalendar() {
         const waitingNow = filteredAppointments.filter(a => a.status === 'checked_in' && a.appointment_date === today && a.provider_id === effectiveUserId);
         if (waitingNow.length === 0) return null;
         return (
-          <Card className="border-emerald-500/50 shadow-emerald-500/10 shadow-lg">
+          <Card className="border-success/30 shadow-emerald-500/10 shadow-lg">
             <CardHeader className="pb-2">
               <CardTitle className="text-sm flex items-center gap-2">
-                <UserCheck className="w-4 h-4 text-emerald-500" /> Waiting Room
-                <Badge className="bg-emerald-500 text-white">{waitingNow.length}</Badge>
+                <UserCheck className="w-4 h-4 text-success" /> Waiting Room
+                <Badge className="bg-success text-white">{waitingNow.length}</Badge>
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
               {waitingNow.map(appt => (
-                <div key={appt.id} className="flex items-center justify-between p-3 rounded-lg bg-emerald-50 dark:bg-emerald-900/10 border border-emerald-200 dark:border-emerald-800/30">
+                <div key={appt.id} className="flex items-center justify-between p-3 rounded-lg bg-success/10 border border-success/30">
                   <div className="flex items-center gap-2">
-                    <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                    <div className="w-2 h-2 rounded-full bg-success animate-pulse" />
                     <div>
                       <p className="text-sm font-medium cursor-pointer hover:text-primary hover:underline" onClick={() => navigate(`/patient/${appt.patient_id}`)}>{getPatientName(appt.patient_id)}</p>
                       <p className="text-xs text-muted-foreground">{appt.type} • {appt.room ? `Room ${appt.room}` : 'No room'}</p>
@@ -778,16 +778,16 @@ export default function AppointmentCalendar() {
         const pendingRequests = filteredAppointments.filter(a => a.status === 'pending_confirmation');
         if (pendingRequests.length === 0) return null;
         return (
-          <Card className="border-amber-500/50 shadow-amber-500/10 shadow-lg">
+          <Card className="border-warning/30 shadow-amber-500/10 shadow-lg">
             <CardHeader className="pb-2">
               <CardTitle className="text-sm flex items-center gap-2">
-                <Clock className="w-4 h-4 text-amber-500" /> Pending Appointment Requests
-                <Badge className="bg-amber-500 text-white">{pendingRequests.length}</Badge>
+                <Clock className="w-4 h-4 text-warning" /> Pending Appointment Requests
+                <Badge className="bg-warning text-white">{pendingRequests.length}</Badge>
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
               {pendingRequests.map(a => (
-                <div key={a.id} className="flex items-center justify-between p-3 rounded-lg bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-800/30">
+                <div key={a.id} className="flex items-center justify-between p-3 rounded-lg bg-warning/10 border border-warning/30">
                   <div>
                     <p className="text-sm font-medium cursor-pointer hover:text-primary hover:underline" onClick={() => navigate(`/patient/${a.patient_id}`)}>{getPatientName(a.patient_id)}</p>
                     <p className="text-xs text-muted-foreground">{format(parseISO(a.appointment_date), 'dd/MM/yyyy')} at {a.start_time?.substring(0, 5)} • {a.type}{a.provider_name ? ` • ${a.provider_name}` : ''}</p>
@@ -888,7 +888,7 @@ export default function AppointmentCalendar() {
                   </div>
                 )}
                 {checkInDoctorId !== checkInAppt.provider_id && checkInDoctorId && (
-                  <p className="text-[10px] text-amber-600">⚠ Doctor will be reassigned from {profiles[checkInAppt.provider_id] || 'Unknown'}</p>
+                  <p className="text-[10px] text-warning">⚠ Doctor will be reassigned from {profiles[checkInAppt.provider_id] || 'Unknown'}</p>
                 )}
               </div>
             </div>

@@ -842,7 +842,7 @@ export default function Billing() {
                 👤 {allProfiles.find(p => p.user_id === primaryUserId)?.display_name || 'User'}
               </Badge>
             )}
-            {isLocked && <Lock className="w-4 h-4 text-yellow-500" />}
+            {isLocked && <Lock className="w-4 h-4 text-warning" />}
           </div>
           <div className="flex flex-wrap gap-2">
             {isEditable && (
@@ -873,7 +873,7 @@ export default function Billing() {
             {/* Internal notes carried in from an estimate approval / rejection.
                 Never printed; visible only to staff. */}
             {Array.isArray((clientDetails as any).internal_notes) && (clientDetails as any).internal_notes.length > 0 && (
-              <Card className="border-amber-300/60 bg-amber-50/40 dark:bg-amber-950/20">
+              <Card className="border-warning/30 bg-warning/10">
                 <CardHeader className="pb-2"><CardTitle className="text-sm">Client notes (internal)</CardTitle></CardHeader>
                 <CardContent className="space-y-1.5">
                   {(clientDetails as any).internal_notes.map((n: any, i: number) => (
@@ -1133,9 +1133,9 @@ export default function Billing() {
               <TabsContent value="payments" className="mt-3">
                 <Card>
                   <CardContent className="p-4 space-y-3">
-                    <div className={`text-center p-3 rounded-lg ${balanceDue > 0 ? 'bg-destructive/10' : balanceDue < 0 ? 'bg-blue-100 dark:bg-blue-900/20' : 'bg-green-100 dark:bg-green-900/20'}`}>
+                    <div className={`text-center p-3 rounded-lg ${balanceDue > 0 ? 'bg-destructive/10' : balanceDue < 0 ? 'bg-info/10' : 'bg-success/10'}`}>
                       <p className="text-xs text-muted-foreground">{balanceDue < 0 ? 'Credit Balance' : 'Balance Due'}</p>
-                      <p className={`text-xl font-bold ${balanceDue > 0 ? 'text-destructive' : balanceDue < 0 ? 'text-blue-600' : 'text-green-600'}`}>
+                      <p className={`text-xl font-bold ${balanceDue > 0 ? 'text-destructive' : balanceDue < 0 ? 'text-info' : 'text-success'}`}>
                         {balanceDue < 0 ? `${currencySymbol}${Math.abs(balanceDue).toFixed(2)} credit` : `${currencySymbol}${safeNum(balanceDue).toFixed(2)}`}
                       </p>
                     </div>

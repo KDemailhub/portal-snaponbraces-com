@@ -64,7 +64,7 @@ export default function PublicConsentVerify() {
     <main className="min-h-screen flex items-center justify-center bg-background p-6">
       <Card className="max-w-lg w-full p-6 space-y-5">
         <header className="text-center space-y-2">
-          <ShieldCheck className="w-12 h-12 text-emerald-500 mx-auto" />
+          <ShieldCheck className="w-12 h-12 text-success mx-auto" />
           <h1 className="text-xl font-bold">Signature verified</h1>
           <p className="text-xs text-muted-foreground">
             This consent was electronically signed and stored as a tamper-evident record on

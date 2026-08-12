@@ -484,8 +484,8 @@ export default function GlobalAssets() {
   };
 
   const sourceBadgeColor = (source: string) => {
-    if (source === 'Plan') return 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400';
-    if (source === 'Case Request') return 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400';
+    if (source === 'Plan') return 'bg-info/10 text-info';
+    if (source === 'Case Request') return 'bg-warning/10 text-warning';
     return 'bg-muted text-muted-foreground';
   };
 
@@ -647,7 +647,7 @@ export default function GlobalAssets() {
                     <button
                       type="button"
                       onClick={(e) => { e.stopPropagation(); toggleThumbnail(asset); }}
-                      className={`absolute top-2 right-2 rounded-full p-1 transition-colors ${asset.is_thumbnail ? 'bg-amber-400 text-white' : 'bg-background/80 text-muted-foreground hover:text-amber-500'}`}
+                      className={`absolute top-2 right-2 rounded-full p-1 transition-colors ${asset.is_thumbnail ? 'bg-warning/10 text-white' : 'bg-background/80 text-muted-foreground hover:text-warning'}`}
                       title={asset.is_thumbnail ? 'Pinned as project thumbnail — click to unpin' : 'Pin as project thumbnail'}
                     >
                       <Star className="w-3.5 h-3.5" fill={asset.is_thumbnail ? 'currentColor' : 'none'} />
@@ -740,12 +740,12 @@ export default function GlobalAssets() {
                       {asset.source_detail && <Badge variant="outline" className="text-[9px]">{asset.source_detail}</Badge>}
                       {filterTagsForUser(asset.tags).map(t => <Badge key={t} variant="secondary" className="text-[8px] h-4 px-1">{t}</Badge>)}
                       <span className="text-[10px] text-muted-foreground">{formatDate(asset.created_at)}</span>
-                      {asset.is_thumbnail && <Badge className="text-[8px] h-4 px-1 bg-amber-500 text-white">★ Thumbnail</Badge>}
+                      {asset.is_thumbnail && <Badge className="text-[8px] h-4 px-1 bg-warning text-white">★ Thumbnail</Badge>}
                     </div>
                   </div>
                   <Badge variant="outline" className="text-[9px] shrink-0">{asset.category}</Badge>
                   {isDeletable(asset.id) && asset.patient_id && asset.file_type.startsWith('image') && (
-                    <Button variant="ghost" size="icon" className={`h-6 w-6 shrink-0 ${asset.is_thumbnail ? 'text-amber-500' : 'text-muted-foreground hover:text-amber-500'}`} title={asset.is_thumbnail ? 'Unpin thumbnail' : 'Pin as project thumbnail'} onClick={(e) => { e.stopPropagation(); toggleThumbnail(asset); }}>
+                    <Button variant="ghost" size="icon" className={`h-6 w-6 shrink-0 ${asset.is_thumbnail ? 'text-warning' : 'text-muted-foreground hover:text-warning'}`} title={asset.is_thumbnail ? 'Unpin thumbnail' : 'Pin as project thumbnail'} onClick={(e) => { e.stopPropagation(); toggleThumbnail(asset); }}>
                       <Star className="w-3 h-3" fill={asset.is_thumbnail ? 'currentColor' : 'none'} />
                     </Button>
                   )}

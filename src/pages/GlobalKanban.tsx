@@ -38,11 +38,11 @@ import RelationalChip from '@/components/RelationalChip';
 const PLAN_COLUMNS = [
   { id: 'draft', title: 'Draft', color: 'bg-muted-foreground' },
   { id: 'published', title: 'Published', color: 'bg-primary' },
-  { id: 'ongoing', title: 'Ongoing', color: 'bg-blue-500' },
-  { id: 'hold', title: 'On Hold', color: 'bg-yellow-500' },
-  { id: 'approved', title: 'Approved', color: 'bg-green-500' },
+  { id: 'ongoing', title: 'Ongoing', color: 'bg-info' },
+  { id: 'hold', title: 'On Hold', color: 'bg-warning' },
+  { id: 'approved', title: 'Approved', color: 'bg-success' },
   { id: 'rejected', title: 'Rejected', color: 'bg-destructive' },
-  { id: 'completed', title: 'Completed', color: 'bg-purple-500' },
+  { id: 'completed', title: 'Completed', color: 'bg-primary' },
 ];
 
 interface CaseItem {
@@ -314,7 +314,7 @@ export default function GlobalKanban() {
   };
 
   const statusColor = (s: string) => {
-    const map: Record<string, string> = { pending: 'bg-yellow-500', accepted: 'bg-green-500', in_progress: 'bg-blue-500', on_hold: 'bg-orange-500', completed: 'bg-purple-500', discarded: 'bg-destructive', draft: 'bg-muted-foreground', rejected: 'bg-destructive' };
+    const map: Record<string, string> = { pending: 'bg-warning', accepted: 'bg-success', in_progress: 'bg-info', on_hold: 'bg-warning', completed: 'bg-primary', discarded: 'bg-destructive', draft: 'bg-muted-foreground', rejected: 'bg-destructive' };
     return map[s] || 'bg-muted-foreground';
   };
 
@@ -322,14 +322,14 @@ export default function GlobalKanban() {
     const days = differenceInDays(new Date(), new Date(createdAt));
     const slaDays = 14; // default SLA
     const pct = Math.min((days / slaDays) * 100, 100);
-    const color = pct >= 100 ? 'bg-destructive' : pct >= 75 ? 'bg-yellow-500' : 'bg-primary';
+    const color = pct >= 100 ? 'bg-destructive' : pct >= 75 ? 'bg-warning' : 'bg-primary';
     return { pct, color, daysLeft: Math.max(slaDays - days, 0) };
   };
 
   const ALIGNER_LANES = [
-    { id: 'active', title: 'Active', color: 'bg-green-500' },
-    { id: 'paused', title: 'Paused', color: 'bg-yellow-500' },
-    { id: 'completed', title: 'Completed', color: 'bg-purple-500' },
+    { id: 'active', title: 'Active', color: 'bg-success' },
+    { id: 'paused', title: 'Paused', color: 'bg-warning' },
+    { id: 'completed', title: 'Completed', color: 'bg-primary' },
     { id: 'cancelled', title: 'Cancelled', color: 'bg-destructive' },
     { id: 'superseded', title: 'Superseded', color: 'bg-muted-foreground' },
   ];
@@ -550,8 +550,8 @@ export default function GlobalKanban() {
                                           <h4 className="font-bold text-sm truncate">{plan.patient_name}</h4>
                                         )}
                                       <div className="flex items-center gap-1 shrink-0">
-                                        {plan.is_finalized && <Lock className="w-3 h-3 text-yellow-500" />}
-                                        {sla.daysLeft <= 2 && sla.pct < 100 && <AlertTriangle className="w-3 h-3 text-yellow-500" />}
+                                        {plan.is_finalized && <Lock className="w-3 h-3 text-warning" />}
+                                        {sla.daysLeft <= 2 && sla.pct < 100 && <AlertTriangle className="w-3 h-3 text-warning" />}
                                         <KanbanTransferPopover
                                           kind="treatment_plan"
                                           id={plan.id}
@@ -591,7 +591,7 @@ export default function GlobalKanban() {
                                       {/* Approve/Reject for non-admin users */}
                                       {!isAdmin && (plan.status === 'published' || plan.status === 'ongoing') && (
                                         <div className="flex gap-1 pt-1" onClick={e => e.stopPropagation()}>
-                                          <Button variant="outline" size="sm" className="h-6 text-[10px] text-green-600 flex-1" onClick={() => togglePlanApproval(plan.id, 'approved')}>
+                                          <Button variant="outline" size="sm" className="h-6 text-[10px] text-success flex-1" onClick={() => togglePlanApproval(plan.id, 'approved')}>
                                             <CheckCircle2 className="w-3 h-3 mr-0.5" /> Approve
                                           </Button>
                                           <Button variant="outline" size="sm" className="h-6 text-[10px] text-destructive flex-1" onClick={() => togglePlanApproval(plan.id, 'rejected')}>
@@ -649,7 +649,7 @@ export default function GlobalKanban() {
                     <div className="flex gap-1 flex-wrap pt-1" onClick={e => e.stopPropagation()}>
                       {isAdmin && c.status === 'pending' && (
                         <>
-                          <Button variant="ghost" size="sm" className="text-green-600 h-6 text-[10px]" onClick={() => updateCaseStatus(c.id, 'accepted')}>Accept</Button>
+                          <Button variant="ghost" size="sm" className="text-success h-6 text-[10px]" onClick={() => updateCaseStatus(c.id, 'accepted')}>Accept</Button>
                           <Button variant="ghost" size="sm" className="text-destructive h-6 text-[10px]" onClick={() => updateCaseStatus(c.id, 'rejected')}>Reject</Button>
                         </>
                       )}
@@ -682,7 +682,7 @@ export default function GlobalKanban() {
                         <>
                           {c.status === 'pending' && (
                             <>
-                              <Button variant="ghost" size="sm" className="text-green-600 h-8" onClick={() => updateCaseStatus(c.id, 'accepted')} title="Accept">
+                              <Button variant="ghost" size="sm" className="text-success h-8" onClick={() => updateCaseStatus(c.id, 'accepted')} title="Accept">
                                 <CheckCircle2 className="w-4 h-4" />
                               </Button>
                               <Button variant="ghost" size="sm" className="text-destructive h-8" onClick={() => updateCaseStatus(c.id, 'rejected')} title="Reject">
@@ -691,13 +691,13 @@ export default function GlobalKanban() {
                             </>
                           )}
                           {c.status === 'accepted' && (
-                            <Button variant="ghost" size="sm" className="text-blue-600 h-8 text-xs" onClick={() => updateCaseStatus(c.id, 'in_progress')}>Start</Button>
+                            <Button variant="ghost" size="sm" className="text-info h-8 text-xs" onClick={() => updateCaseStatus(c.id, 'in_progress')}>Start</Button>
                           )}
                           {(c.status === 'in_progress' || c.status === 'accepted') && (
-                            <Button variant="ghost" size="sm" className="text-orange-500 h-8 text-xs" onClick={() => updateCaseStatus(c.id, 'on_hold')}>Hold</Button>
+                            <Button variant="ghost" size="sm" className="text-warning h-8 text-xs" onClick={() => updateCaseStatus(c.id, 'on_hold')}>Hold</Button>
                           )}
                           {(c.status === 'in_progress' || c.status === 'on_hold') && (
-                            <Button variant="ghost" size="sm" className="text-purple-600 h-8 text-xs" onClick={() => updateCaseStatus(c.id, 'completed')}>Done</Button>
+                            <Button variant="ghost" size="sm" className="text-primary h-8 text-xs" onClick={() => updateCaseStatus(c.id, 'completed')}>Done</Button>
                           )}
                           {c.status !== 'discarded' && c.status !== 'completed' && (
                             <Button variant="ghost" size="sm" className="text-destructive h-8" onClick={() => updateCaseStatus(c.id, 'discarded')} title="Discard">

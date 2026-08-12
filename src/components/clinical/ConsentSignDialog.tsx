@@ -220,7 +220,7 @@ export default function ConsentSignDialog({
 
         {step === 'done' && signedId && (
           <div className="space-y-3 text-center">
-            <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto" />
+            <CheckCircle2 className="w-12 h-12 text-success mx-auto" />
             <p className="font-semibold">Consent signed</p>
             <p className="text-xs text-muted-foreground">Tamper-evident record stored. Anyone can verify authenticity at:</p>
             <a href={verifyUrl} target="_blank" rel="noreferrer" className="text-xs text-primary break-all underline">{verifyUrl}</a>

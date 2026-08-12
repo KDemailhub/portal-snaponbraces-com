@@ -92,7 +92,7 @@ export default function ICD10Picker({ selectedCodes, onCodesChange, readOnly }: 
                       selectedCodes.includes(code) ? 'bg-primary/10 text-primary font-medium' : ''
                     }`}
                   >
-                    {isCommon && <Star className="w-3 h-3 text-yellow-500 fill-yellow-500 shrink-0" />}
+                    {isCommon && <Star className="w-3 h-3 text-warning fill-warning shrink-0" />}
                     <span className="font-mono shrink-0">{code}</span>
                     <span className="text-muted-foreground truncate">{labelFor(c)}</span>
                     {c.subcategory && (

@@ -39,7 +39,7 @@ export default function InboxPreview({ limit = 5 }: { limit?: number }) {
                       variant="outline"
                       className={
                         it.severity === 'critical' ? 'text-destructive border-destructive/50' :
-                        it.severity === 'warning' ? 'text-amber-700 border-amber-300' : ''
+                        it.severity === 'warning' ? 'text-warning border-warning/30' : ''
                       }
                     >
                       {it.severity}

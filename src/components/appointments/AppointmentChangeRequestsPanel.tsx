@@ -198,10 +198,10 @@ export default function AppointmentChangeRequestsPanel({ onChange, patientId }: 
 
   return (
     <>
-      <Card className="border-blue-300/50 dark:border-blue-700/30">
+      <Card className="border-info/30">
         <CardHeader className="pb-2">
           <CardTitle className="text-base flex items-center gap-2">
-            <CalendarClock className="w-4 h-4 text-blue-600" />
+            <CalendarClock className="w-4 h-4 text-info" />
             Pending appointment change requests
             <Badge variant="secondary">{rows.length}</Badge>
           </CardTitle>
@@ -223,7 +223,7 @@ export default function AppointmentChangeRequestsPanel({ onChange, patientId }: 
                     {REQUESTER_LABEL[r.requester_kind] || r.requester_kind}
                   </Badge>
                   {r.status === 'counter_proposed' && (
-                    <Badge variant="outline" className="text-[10px] border-amber-400 text-amber-700">
+                    <Badge variant="outline" className="text-[10px] border-warning/30 text-warning">
                       counter sent
                     </Badge>
                   )}

@@ -33,14 +33,14 @@ type Notification = NotificationItem;
 
 const typeIcon = (title: string) => {
   const t = title.toLowerCase();
-  if (t.includes('case') && t.includes('submit')) return <FilePlus className="w-4 h-4 text-blue-500" />;
-  if (t.includes('status')) return <RefreshCw className="w-4 h-4 text-orange-500" />;
-  if (t.includes('remark') || t.includes('message')) return <MessageSquare className="w-4 h-4 text-green-500" />;
-  if (t.includes('mention') || t.includes('@')) return <AtSign className="w-4 h-4 text-purple-500" />;
-  if (t.includes('invoice')) return <Receipt className="w-4 h-4 text-blue-500" />;
+  if (t.includes('case') && t.includes('submit')) return <FilePlus className="w-4 h-4 text-info" />;
+  if (t.includes('status')) return <RefreshCw className="w-4 h-4 text-warning" />;
+  if (t.includes('remark') || t.includes('message')) return <MessageSquare className="w-4 h-4 text-success" />;
+  if (t.includes('mention') || t.includes('@')) return <AtSign className="w-4 h-4 text-primary" />;
+  if (t.includes('invoice')) return <Receipt className="w-4 h-4 text-info" />;
   if (t.includes('overdue')) return <AlertCircle className="w-4 h-4 text-destructive" />;
-  if (t.includes('payment')) return <CheckCircle className="w-4 h-4 text-green-500" />;
-  if (t.includes('complete') || t.includes('ready')) return <Package className="w-4 h-4 text-teal-500" />;
+  if (t.includes('payment')) return <CheckCircle className="w-4 h-4 text-success" />;
+  if (t.includes('complete') || t.includes('ready')) return <Package className="w-4 h-4 text-success" />;
   return <Bell className="w-4 h-4 text-muted-foreground" />;
 };
 

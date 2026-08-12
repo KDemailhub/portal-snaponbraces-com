@@ -182,7 +182,7 @@ export default function CatalogueUnresolved() {
   return (
     <Card>
       <CardHeader className="pb-2 flex flex-row items-center justify-between">
-        <CardTitle className="text-base flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-amber-600" /> Unresolved · {issues.length}</CardTitle>
+        <CardTitle className="text-base flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-warning" /> Unresolved · {issues.length}</CardTitle>
         <div className="flex gap-2">
           <Button size="sm" variant="ghost" onClick={load} disabled={loading} className="gap-1"><RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Rescan</Button>
           <Button size="sm" variant="outline" onClick={exportCsv} disabled={!visible.length} className="gap-1"><Download className="h-3.5 w-3.5" /> CSV</Button>

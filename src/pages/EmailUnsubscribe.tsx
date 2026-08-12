@@ -82,7 +82,7 @@ export default function EmailUnsubscribe() {
           )}
           {status === 'success' && (
             <>
-              <CheckCircle className="h-12 w-12 mx-auto text-green-500" />
+              <CheckCircle className="h-12 w-12 mx-auto text-success" />
               <p className="text-sm font-medium">You have been unsubscribed.</p>
               <p className="text-xs text-muted-foreground">You won't receive notification emails anymore.</p>
             </>

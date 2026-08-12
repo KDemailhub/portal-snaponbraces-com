@@ -251,7 +251,7 @@ const PalmerToothGrid: React.FC<PalmerToothGridProps> = ({
           {legend && (
             <div className="flex gap-2 flex-wrap text-[9px]">
               <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-primary/40 border border-primary" /> Selected</span>
-              <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-amber-500/40 border border-amber-400" /> Tagged</span>
+              <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-warning border border-warning/30" /> Tagged</span>
             </div>
           )}
           {onShowDeciduousChange && (

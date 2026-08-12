@@ -343,7 +343,7 @@ export default function CommunicationHub({ caseId, relatedType, relatedId, subje
                   {msg.content &&
                 <p className="text-sm">
                       {msg.content.split(/(@\w[\w\s]*?)(?=\s|$|@)/).map((part, i) =>
-                  part.startsWith('@') ? <span key={i} className="font-semibold text-blue-300">{part}</span> : part
+                  part.startsWith('@') ? <span key={i} className="font-semibold text-info">{part}</span> : part
                   )}
                     </p>
                 }

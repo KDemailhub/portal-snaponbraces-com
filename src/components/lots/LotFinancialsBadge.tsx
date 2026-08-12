@@ -54,7 +54,7 @@ export default function LotFinancialsBadge({ lotId, lotKind, patientId }: Props)
         <Wallet className="h-3 w-3" />
         <span>Cost {fmt(fin.vendor_cost_total + fin.shipping_cost_total)}</span>
         {fin.invoice_revenue_total > 0 && (
-          <span className={fin.margin >= 0 ? 'text-emerald-600' : 'text-destructive'}>
+          <span className={fin.margin >= 0 ? 'text-success' : 'text-destructive'}>
             · M {fmt(fin.margin)}
           </span>
         )}
@@ -189,7 +189,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: 'po
   return (
     <div className="rounded border p-2">
       <div className="text-[10px] uppercase text-muted-foreground">{label}</div>
-      <div className={`text-sm font-semibold ${tone === 'pos' ? 'text-emerald-600' : tone === 'neg' ? 'text-destructive' : ''}`}>{value}</div>
+      <div className={`text-sm font-semibold ${tone === 'pos' ? 'text-success' : tone === 'neg' ? 'text-destructive' : ''}`}>{value}</div>
     </div>
   );
 }

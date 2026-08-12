@@ -94,7 +94,7 @@ export default function CreateInvoiceFromJobButton({
       size="sm"
       onClick={handleClick}
       disabled={checking || !patientId}
-      className="text-emerald-700 border-emerald-200 hover:bg-emerald-50 dark:hover:bg-emerald-900/20"
+      className="text-success border-success/30 hover:bg-success/10 dark:hover:bg-success"
     >
       {checking ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <CreditCard className="w-3 h-3 mr-1" />}
       {existingInvoiceId ? 'Open invoice' : 'Create invoice'}

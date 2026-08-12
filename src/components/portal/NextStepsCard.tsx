@@ -52,7 +52,7 @@ export default function NextStepsCard({
       onClick: () => onConfirmAligner
         ? onConfirmAligner(alignerDue.treatment_id, alignerDue.aligner_number)
         : onNavigateTab('aligners'),
-      tone: 'border-amber-500/40 bg-amber-500/5',
+      tone: 'border-warning/30 bg-warning',
     });
   }
 
@@ -77,7 +77,7 @@ export default function NextStepsCard({
       body: unsigned.template_name || 'Please review and sign your consent form.',
       cta: 'Sign now',
       onClick: () => onNavigateTab('consents'),
-      tone: 'border-blue-500/40 bg-blue-500/5',
+      tone: 'border-info/30 bg-info',
     });
   }
 

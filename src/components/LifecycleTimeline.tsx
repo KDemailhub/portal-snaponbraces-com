@@ -49,14 +49,14 @@ interface MergedItem {
 }
 
 const EVENT_TONE: Record<string, string> = {
-  'treatment_plan': 'bg-blue-500/15 text-blue-700 dark:text-blue-300',
-  'production_job': 'bg-orange-500/15 text-orange-700 dark:text-orange-300',
-  'invoice': 'bg-green-500/15 text-green-700 dark:text-green-300',
+  'treatment_plan': 'bg-info/15 text-info',
+  'production_job': 'bg-warning/15 text-warning',
+  'invoice': 'bg-success/15 text-success',
   'appointment': 'bg-primary/15 text-primary',
-  'consent': 'bg-purple-500/15 text-purple-700 dark:text-purple-300',
-  'inventory_item': 'bg-yellow-500/15 text-yellow-700 dark:text-yellow-300',
-  'case_request': 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300',
-  'clinical_finding': 'bg-pink-500/15 text-pink-700 dark:text-pink-300',
+  'consent': 'bg-primary/15 text-primary',
+  'inventory_item': 'bg-warning/15 text-warning',
+  'case_request': 'bg-info/15 text-info',
+  'clinical_finding': 'bg-destructive/15 text-destructive',
 };
 
 const COMPLETION_SUFFIXES = ['completed', 'paid', 'delivered', 'approved', 'signed', 'converted'];
@@ -182,7 +182,7 @@ export default function LifecycleTimeline({ patientId, auditLogs = [] }: { patie
       title: a.action,
       subtitle: `${a.user_name || 'Unknown'} · ${formatDateTime(a.created_at)}${a.details ? ` — ${a.details}` : ''}`,
       agg: a.target_name || 'action',
-      tone: 'bg-slate-500/15 text-slate-700 dark:text-slate-300',
+      tone: 'bg-muted text-muted-foreground-foreground',
       raw: a,
     }));
     return [...fromEvents, ...fromAudit].sort((a, b) => +new Date(b.at) - +new Date(a.at));
@@ -258,8 +258,8 @@ export default function LifecycleTimeline({ patientId, auditLogs = [] }: { patie
           const completed = m.kind === 'event' && isCompletion(ev);
           return (
             <div key={m.id} className="flex items-start gap-3 py-2 pl-1">
-              <div className={`w-6 h-6 rounded-full bg-background border-2 shrink-0 mt-0.5 ring-2 ring-background z-10 flex items-center justify-center ${completed ? 'border-green-500' : 'border-primary'}`}>
-                <Icon className={`w-3 h-3 ${completed ? 'text-green-600' : 'text-primary'}`} />
+              <div className={`w-6 h-6 rounded-full bg-background border-2 shrink-0 mt-0.5 ring-2 ring-background z-10 flex items-center justify-center ${completed ? 'border-success/30' : 'border-primary'}`}>
+                <Icon className={`w-3 h-3 ${completed ? 'text-success' : 'text-primary'}`} />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">

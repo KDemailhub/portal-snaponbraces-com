@@ -39,11 +39,11 @@ export default function ChangeRequestBadge({ appointmentId, className }: Props) 
     >
       <Badge
         variant="outline"
-        className="gap-1 text-[10px] font-normal border-blue-400/50 text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-900/20"
+        className="gap-1 text-[10px] font-normal border-info/30 text-info bg-info/10"
       >
         <span className="relative flex h-1.5 w-1.5">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75" />
-          <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-blue-500" />
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-info/10 opacity-75" />
+          <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-info" />
         </span>
         <MessageSquareReply className="h-2.5 w-2.5" /> {count}
       </Badge>

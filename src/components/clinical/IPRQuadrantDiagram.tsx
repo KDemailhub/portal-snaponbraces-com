@@ -8,9 +8,9 @@ export type ToothAnnotations = Partial<Record<string, ToothAnnotationType>>; // 
 
 export const TOOTH_ANNOTATION_META: Record<ToothAnnotationType, { label: string; cell: string; swatch: string }> = {
   extraction: { label: 'Missing / Extraction', cell: 'bg-black/60 text-white', swatch: 'bg-black' },
-  complex:    { label: 'Complex Movement',     cell: 'bg-fuchsia-500/40 text-foreground', swatch: 'bg-fuchsia-500' },
-  button:     { label: 'Button',               cell: 'bg-blue-500/40 text-foreground',    swatch: 'bg-blue-500' },
-  attachment: { label: 'Attachment',           cell: 'bg-gray-400/45 text-foreground',    swatch: 'bg-gray-400' },
+  complex:    { label: 'Complex Movement',     cell: 'bg-primary text-foreground', swatch: 'bg-primary' },
+  button:     { label: 'Button',               cell: 'bg-info text-foreground',    swatch: 'bg-info' },
+  attachment: { label: 'Attachment',           cell: 'bg-muted text-foreground',    swatch: 'bg-muted' },
 };
 
 interface IPRQuadrantDiagramProps {

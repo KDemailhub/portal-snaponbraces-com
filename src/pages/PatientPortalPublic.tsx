@@ -520,23 +520,23 @@ export default function PatientPortalPublic() {
                     </div>
                     <div className="flex flex-col items-end gap-1">
                       <span className={`text-[10px] uppercase tracking-wide rounded-full px-2 py-0.5 ${
-                        a.status === 'confirmed' || a.status === 'checked_in' ? 'bg-green-100 text-green-800' :
-                        a.status === 'pending_confirmation' || a.status === 'pending' ? 'bg-amber-100 text-amber-800' :
+                        a.status === 'confirmed' || a.status === 'checked_in' ? 'bg-success/10 text-success' :
+                        a.status === 'pending_confirmation' || a.status === 'pending' ? 'bg-warning/10 text-warning' :
                         a.status === 'completed' ? 'bg-primary/10 text-primary' :
-                        a.status === 'cancelled' || a.status === 'rejected' ? 'bg-red-100 text-red-800' :
+                        a.status === 'cancelled' || a.status === 'rejected' ? 'bg-destructive/10 text-destructive' :
                         'bg-muted text-muted-foreground'
                       }`}>
                         {a.status?.replace(/_/g,' ') || 'scheduled'}
                       </span>
                       {a.has_pending_change && (
-                        <span className="text-[10px] uppercase tracking-wide rounded-full bg-amber-100 text-amber-800 px-2 py-0.5">
+                        <span className="text-[10px] uppercase tracking-wide rounded-full bg-warning/10 text-warning px-2 py-0.5">
                           Change pending
                         </span>
                       )}
                     </div>
                   </div>
                   {a.pending_change?.status === 'counter_proposed' && a.pending_change.counter_start && (
-                    <div className="rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-900/20 p-2 space-y-2 text-xs">
+                    <div className="rounded-md border border-warning/30 bg-warning/10 p-2 space-y-2 text-xs">
                       <p>
                         Your clinic proposed a new time:{' '}
                         <strong>{format(new Date(a.pending_change.counter_start), 'EEE dd MMM, HH:mm')}</strong>

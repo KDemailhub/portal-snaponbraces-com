@@ -328,7 +328,7 @@ export default function AdminCatalogIO() {
             <Stat label="Tags" n={totals.tag} />
           </div>
           {totals.unassigned > 0 && (
-            <div className="text-[11px] text-amber-700 flex items-center gap-1"><AlertTriangle className="h-3 w-3" />{totals.unassigned} clinical row(s) without a specialty group</div>
+            <div className="text-[11px] text-warning flex items-center gap-1"><AlertTriangle className="h-3 w-3" />{totals.unassigned} clinical row(s) without a specialty group</div>
           )}
 
           {loading ? (
@@ -368,7 +368,7 @@ export default function AdminCatalogIO() {
             {seeding ? 'Seeding…' : 'Hard-replace catalog now'}
           </Button>
           {totals.icd > 0 && totals.cdt > 0 && (
-            <Badge variant="outline" className="gap-1 text-[10px]"><CheckCircle2 className="h-3 w-3 text-green-600" />Catalog populated</Badge>
+            <Badge variant="outline" className="gap-1 text-[10px]"><CheckCircle2 className="h-3 w-3 text-success" />Catalog populated</Badge>
           )}
         </CardContent>
       </Card>
@@ -416,7 +416,7 @@ export default function AdminCatalogIO() {
               <div className="flex gap-2 text-[11px]">
                 <Badge variant="outline">{dupReport.total_groups} group(s)</Badge>
                 <Badge variant="outline">{dupReport.total_losers} loser(s)</Badge>
-                {dupApplied && <Badge className="bg-green-600">Applied · {dupReport.total_repointed ?? 0} refs repointed</Badge>}
+                {dupApplied && <Badge className="bg-success">Applied · {dupReport.total_repointed ?? 0} refs repointed</Badge>}
               </div>
               {dupReport.groups.length > 0 && (
                 <div className="max-h-72 overflow-auto border rounded">
@@ -455,7 +455,7 @@ export default function AdminCatalogIO() {
               <Badge variant="outline">New: {previewSummary.new}</Badge>
               <Badge variant="outline">Update: {previewSummary.update}</Badge>
               <Badge variant="outline">Unchanged: {previewSummary.unchanged}</Badge>
-              <Badge variant="outline" className="border-amber-500 text-amber-700">Conflicts: {previewSummary.conflict}</Badge>
+              <Badge variant="outline" className="border-warning/30 text-warning">Conflicts: {previewSummary.conflict}</Badge>
               {previewSummary.delete > 0 && <Badge variant="destructive">Delete: {previewSummary.delete}</Badge>}
               {previewSummary.invalid > 0 && <Badge variant="destructive">Invalid: {previewSummary.invalid}</Badge>}
               <div className="ml-auto flex gap-1">

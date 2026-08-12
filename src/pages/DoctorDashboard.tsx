@@ -31,12 +31,12 @@ interface Appointment {
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  scheduled: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
-  confirmed: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
-  checked_in: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400',
-  in_progress: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
+  scheduled: 'bg-info/10 text-info',
+  confirmed: 'bg-success/10 text-success',
+  checked_in: 'bg-success/10 text-success',
+  in_progress: 'bg-warning/10 text-warning',
   completed: 'bg-primary/10 text-primary',
-  cancelled: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400',
+  cancelled: 'bg-destructive/10 text-destructive',
   no_show: 'bg-muted text-muted-foreground',
 };
 
@@ -153,21 +153,21 @@ export default function DoctorDashboard() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card>
           <CardContent className="pt-4 text-center">
-            <UserCheck className="w-6 h-6 mx-auto text-emerald-500 mb-1" />
+            <UserCheck className="w-6 h-6 mx-auto text-success mb-1" />
             <p className="text-2xl font-bold">{waitingRoom.length}</p>
             <p className="text-xs text-muted-foreground">Waiting</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4 text-center">
-            <Calendar className="w-6 h-6 mx-auto text-blue-500 mb-1" />
+            <Calendar className="w-6 h-6 mx-auto text-info mb-1" />
             <p className="text-2xl font-bold">{todaySchedule.length}</p>
             <p className="text-xs text-muted-foreground">Today's Appointments</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="pt-4 text-center">
-            <ClipboardList className="w-6 h-6 mx-auto text-orange-500 mb-1" />
+            <ClipboardList className="w-6 h-6 mx-auto text-warning mb-1" />
             <p className="text-2xl font-bold">{pendingConsents}</p>
             <p className="text-xs text-muted-foreground">Pending Consents</p>
           </CardContent>
@@ -182,12 +182,12 @@ export default function DoctorDashboard() {
       </div>
 
       {/* Waiting Room */}
-      <Card className={waitingRoom.length > 0 ? 'border-emerald-500/50 shadow-emerald-500/10 shadow-lg' : ''}>
+      <Card className={waitingRoom.length > 0 ? 'border-success/30 shadow-emerald-500/10 shadow-lg' : ''}>
         <CardHeader className="pb-3">
           <CardTitle className="text-base flex items-center gap-2">
-            <UserCheck className="w-4 h-4 text-emerald-500" />
+            <UserCheck className="w-4 h-4 text-success" />
             Waiting Room
-            {waitingRoom.length > 0 && <Badge className="bg-emerald-500 text-white">{waitingRoom.length}</Badge>}
+            {waitingRoom.length > 0 && <Badge className="bg-success text-white">{waitingRoom.length}</Badge>}
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -196,9 +196,9 @@ export default function DoctorDashboard() {
           ) : (
             <div className="space-y-2">
               {waitingRoom.map(appt => (
-                <div key={appt.id} className="flex items-center justify-between p-3 rounded-lg bg-emerald-50 dark:bg-emerald-900/10 border border-emerald-200 dark:border-emerald-800/30">
+                <div key={appt.id} className="flex items-center justify-between p-3 rounded-lg bg-success/10 border border-success/30">
                   <div className="flex items-center gap-3">
-                    <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                    <div className="w-2 h-2 rounded-full bg-success animate-pulse" />
                     <div>
                       <p className="font-medium text-sm cursor-pointer hover:text-primary hover:underline" onClick={() => navigate(`/patient/${appt.patient_id}`)}>{patients[appt.patient_id] || 'Unknown'}</p>
                       <p className="text-xs text-muted-foreground">

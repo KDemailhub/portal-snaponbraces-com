@@ -77,7 +77,7 @@ export default function EditHistoryPopover({ entityType, entityId, showBadge = t
                 </div>
                 <div className="flex gap-2 mt-0.5">
                   {e.old_value && <span className="text-destructive line-through truncate max-w-[120px]">{e.old_value}</span>}
-                  <span className="text-green-600 truncate max-w-[120px]">{e.new_value || '—'}</span>
+                  <span className="text-success truncate max-w-[120px]">{e.new_value || '—'}</span>
                 </div>
                 <span className="text-muted-foreground">by {e.editor_name}</span>
               </div>

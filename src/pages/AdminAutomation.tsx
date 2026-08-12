@@ -59,9 +59,9 @@ interface ReactionRun {
 
 const STATUS_TONE: Record<string, string> = {
   pending: 'bg-muted text-muted-foreground',
-  processing: 'bg-blue-500/15 text-blue-700 dark:text-blue-300',
-  processed: 'bg-green-500/15 text-green-700 dark:text-green-300',
-  failed: 'bg-orange-500/15 text-orange-700 dark:text-orange-300',
+  processing: 'bg-info/15 text-info',
+  processed: 'bg-success/15 text-success',
+  failed: 'bg-warning/15 text-warning',
   dead: 'bg-destructive/15 text-destructive',
 };
 
@@ -200,7 +200,7 @@ export default function AdminAutomation() {
                       <Badge variant="outline" className="font-mono text-[10px]">{r.event_type}</Badge>
                       <span className="font-medium text-sm">{r.name}</span>
                       <Badge variant="secondary" className="text-[10px]">{r.handler}</Badge>
-                      {r.is_critical && <Badge className="text-[10px] bg-orange-500/15 text-orange-700 dark:text-orange-300 hover:bg-orange-500/15">critical</Badge>}
+                      {r.is_critical && <Badge className="text-[10px] bg-warning/15 text-warning hover:bg-warning">critical</Badge>}
                       <span className="text-[10px] text-muted-foreground">order {r.run_order}</span>
                     </div>
                     {r.description && <div className="text-xs text-muted-foreground mt-1">{r.description}</div>}
@@ -274,7 +274,7 @@ export default function AdminAutomation() {
               <p className="text-xs text-muted-foreground mt-1">Events that failed all retry attempts. Inspect, fix the root cause, then retry or resolve.</p>
             </CardHeader>
             <CardContent className="space-y-1">
-              {dead.length === 0 && <div className="text-sm text-muted-foreground py-6 text-center flex items-center justify-center gap-2"><CheckCircle2 className="h-4 w-4 text-green-500" /> Queue is clean.</div>}
+              {dead.length === 0 && <div className="text-sm text-muted-foreground py-6 text-center flex items-center justify-center gap-2"><CheckCircle2 className="h-4 w-4 text-success" /> Queue is clean.</div>}
               {dead.map((ev) => (
                 <EventRow key={ev.id} ev={ev} onRetry={retryEvent} onResolve={resolveEvent} expandedDefault />
               ))}

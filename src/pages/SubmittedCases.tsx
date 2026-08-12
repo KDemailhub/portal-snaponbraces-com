@@ -333,7 +333,7 @@ export default function SubmittedCases() {
                       <>
                         {c.status === 'pending' && (
                           <>
-                            <Button variant="ghost" size="sm" className="text-green-600" onClick={() => updateStatus(c.id, 'accepted')} title="Accept">
+                            <Button variant="ghost" size="sm" className="text-success" onClick={() => updateStatus(c.id, 'accepted')} title="Accept">
                               <CheckCircle2 className="w-4 h-4" />
                             </Button>
                             <Button variant="ghost" size="sm" className="text-destructive" onClick={() => updateStatus(c.id, 'rejected')} title="Reject">
@@ -342,17 +342,17 @@ export default function SubmittedCases() {
                           </>
                         )}
                         {c.status === 'accepted' && (
-                          <Button variant="ghost" size="sm" className="text-blue-600 text-xs" onClick={() => updateStatus(c.id, 'in_progress')} title="Start">
+                          <Button variant="ghost" size="sm" className="text-info text-xs" onClick={() => updateStatus(c.id, 'in_progress')} title="Start">
                             <Play className="w-3 h-3 mr-0.5" /> Start
                           </Button>
                         )}
                         {(c.status === 'in_progress' || c.status === 'accepted') && (
-                          <Button variant="ghost" size="sm" className="text-orange-500 text-xs" onClick={() => updateStatus(c.id, 'on_hold')} title="Hold">
+                          <Button variant="ghost" size="sm" className="text-warning text-xs" onClick={() => updateStatus(c.id, 'on_hold')} title="Hold">
                             <Pause className="w-3 h-3 mr-0.5" /> Hold
                           </Button>
                         )}
                         {(c.status === 'in_progress' || c.status === 'on_hold') && (
-                          <Button variant="ghost" size="sm" className="text-purple-600 text-xs" onClick={() => updateStatus(c.id, 'completed')} title="Complete">
+                          <Button variant="ghost" size="sm" className="text-primary text-xs" onClick={() => updateStatus(c.id, 'completed')} title="Complete">
                             <CircleCheck className="w-3 h-3 mr-0.5" /> Done
                           </Button>
                         )}
@@ -416,7 +416,7 @@ export default function SubmittedCases() {
                   <div className="flex items-center gap-1 pt-1">
                     {isAdmin && c.status === 'pending' && (
                       <>
-                        <Button variant="ghost" size="sm" className="text-green-600 h-7" onClick={e => { e.stopPropagation(); updateStatus(c.id, 'accepted'); }}>
+                        <Button variant="ghost" size="sm" className="text-success h-7" onClick={e => { e.stopPropagation(); updateStatus(c.id, 'accepted'); }}>
                           <CheckCircle2 className="w-3 h-3" />
                         </Button>
                         <Button variant="ghost" size="sm" className="text-destructive h-7" onClick={e => { e.stopPropagation(); updateStatus(c.id, 'rejected'); }}>

@@ -209,13 +209,13 @@ export default function UserDashboard() {
   const statusColor = (s: string | null) => {
     const map: Record<string, string> = {
       draft: 'bg-muted text-muted-foreground', published: 'bg-primary/10 text-primary',
-      ongoing: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
-      approved: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
-      hold: 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400',
-      rejected: 'bg-destructive/10 text-destructive', completed: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400',
+      ongoing: 'bg-info/10 text-info',
+      approved: 'bg-success/10 text-success',
+      hold: 'bg-warning/10 text-warning',
+      rejected: 'bg-destructive/10 text-destructive', completed: 'bg-primary/10 text-primary',
       saved: 'bg-muted text-muted-foreground', 'no plans': 'bg-muted text-muted-foreground',
-      pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
-      accepted: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
+      pending: 'bg-warning/10 text-warning',
+      accepted: 'bg-success/10 text-success',
     };
     return map[s ?? ''] || 'bg-muted text-muted-foreground';
   };
@@ -244,7 +244,7 @@ export default function UserDashboard() {
         <>
         <RoleDashboardOverview />
         {expiresAt && (
-          <Alert className="border-yellow-500/50 bg-yellow-500/10">
+          <Alert className="border-warning/30 bg-warning">
             <AlertDescription className="text-sm">
               Your access expires on <strong>{formatProjectDate(expiresAt)}</strong>. Contact your admin to extend.
             </AlertDescription>

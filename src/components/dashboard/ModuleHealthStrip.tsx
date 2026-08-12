@@ -44,7 +44,7 @@ export default function ModuleHealthStrip() {
             variant="outline"
             className={
               pill.tone === 'bad' ? 'border-destructive/50 text-destructive' :
-              pill.tone === 'warn' ? 'border-amber-300 text-amber-700 dark:text-amber-300' : ''
+              pill.tone === 'warn' ? 'border-warning/30 text-warning' : ''
             }
           >
             {pill.label}: <span className="ml-1 font-semibold tabular-nums">{pill.count}</span>

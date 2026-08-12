@@ -39,11 +39,11 @@ const ICONS: Record<OpenTab['kind'], typeof FileText> = {
 };
 
 const KIND_COLORS: Record<OpenTab['kind'], string> = {
-  patient: 'border-blue-500/40',
-  plan: 'border-purple-500/40',
-  invoice: 'border-emerald-500/40',
-  case: 'border-amber-500/40',
-  job: 'border-orange-500/40',
+  patient: 'border-info/30',
+  plan: 'border-primary/30',
+  invoice: 'border-success/30',
+  case: 'border-warning/30',
+  job: 'border-warning/30',
   module: 'border-border',
   page: 'border-border',
 };

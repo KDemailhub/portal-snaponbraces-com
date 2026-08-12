@@ -250,7 +250,7 @@ export default function ConsentGenerateDialog({
             </DialogTitle>
             <p className="text-[11px] text-muted-foreground truncate">
               {values.patient_name || ''} · {values.today_date} {values.today_time}
-              {savedAt && <span className="ml-2 text-emerald-600">· Saved {savedAt}{authorLabel ? ` by ${authorLabel}` : ''}</span>}
+              {savedAt && <span className="ml-2 text-success">· Saved {savedAt}{authorLabel ? ` by ${authorLabel}` : ''}</span>}
               {printedAt && <span className="ml-2 text-primary">· Printed {printedAt}{printerLabel ? ` by ${printerLabel}` : ''}</span>}
             </p>
           </div>

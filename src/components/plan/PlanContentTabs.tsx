@@ -232,7 +232,7 @@ export default function PlanContentTabs({
 
   const MediaMissing = () => (
     <div className="flex items-center gap-2 p-4 bg-muted/30 rounded-lg text-sm text-muted-foreground">
-      <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
+      <AlertTriangle className="w-4 h-4 text-warning shrink-0" />
       <span>This content may have been modified or removed. Please contact the administrator if needed.</span>
     </div>
   );

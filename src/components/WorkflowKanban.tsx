@@ -377,10 +377,10 @@ export default function WorkflowKanban({ lane, search }: Props) {
                                       type="plan"
                                       id={c.plan_id}
                                       label={`Plan: ${c.plan_name}`}
-                                      className="text-[9px] border-blue-500/40 text-blue-600 dark:text-blue-400"
+                                      className="text-[9px] border-info/30 text-info"
                                     />
                                   ) : (
-                                    <Badge variant="outline" className="text-[9px] border-blue-500/40 text-blue-600 dark:text-blue-400">Plan: {c.plan_name}</Badge>
+                                    <Badge variant="outline" className="text-[9px] border-info/30 text-info">Plan: {c.plan_name}</Badge>
                                   )
                                 )}
                                 {c.severity && (
@@ -388,7 +388,7 @@ export default function WorkflowKanban({ lane, search }: Props) {
                                     variant="outline"
                                     className={`text-[9px] uppercase ${
                                       c.severity === 'high' ? 'border-destructive text-destructive' :
-                                      c.severity === 'medium' ? 'border-yellow-500 text-yellow-600' : ''
+                                      c.severity === 'medium' ? 'border-warning/30 text-warning' : ''
                                     }`}
                                   >
                                     {c.severity}

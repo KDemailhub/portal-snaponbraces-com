@@ -738,7 +738,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
           </span>
         </div>
         {collidesWith && (
-          <p className="text-[10px] text-amber-600 dark:text-amber-400">
+          <p className="text-[10px] text-warning">
             ⚠ Same colour as <strong>{collidesWith}</strong>
           </p>
         )}
@@ -1178,9 +1178,9 @@ export default function PresetForms(props: PresetFormsProps = {}) {
             <Card>
               <CardHeader><CardTitle className="text-base">Tax Presets</CardTitle></CardHeader>
               <CardContent className="space-y-3">
-                <Card className="bg-blue-50/50 dark:bg-blue-950/20 border-blue-200 dark:border-blue-800">
+                <Card className="bg-info/10 border-info/30">
                   <CardContent className="p-3 text-xs space-y-1">
-                    <p className="font-semibold text-blue-700 dark:text-blue-300">GST Guide for Dental Services</p>
+                    <p className="font-semibold text-info">GST Guide for Dental Services</p>
                     <p>• <strong>0%:</strong> Basic dental treatment (most clinical services)</p>
                     <p>• <strong>5%:</strong> Dental prosthetics & appliances (some categories)</p>
                     <p>• <strong>18%:</strong> Cosmetic dental procedures, luxury appliances</p>
@@ -1276,7 +1276,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
                           <p className="text-[10px] text-muted-foreground">{t.trigger_event.replace('_', ' ')}</p>
                         </div>
                         <div className="flex items-center gap-1 shrink-0">
-                          <div className={`w-2 h-2 rounded-full ${t.is_active ? 'bg-green-500' : 'bg-muted-foreground'}`} />
+                          <div className={`w-2 h-2 rounded-full ${t.is_active ? 'bg-success' : 'bg-muted-foreground'}`} />
                           <Button variant="ghost" size="icon" className="h-5 w-5 text-destructive"
                             onClick={e => { e.stopPropagation(); deleteEmailTemplate(t.id); }}>
                             <Trash2 className="w-2.5 h-2.5" />

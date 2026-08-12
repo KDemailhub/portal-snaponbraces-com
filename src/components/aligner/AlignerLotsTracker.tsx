@@ -26,15 +26,15 @@ import {
 
 const STATUS_TONE: Record<LotStatus, string> = {
   planned: 'bg-muted text-muted-foreground',
-  awaiting_approval: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
-  approved: 'bg-blue-500/15 text-blue-700 dark:text-blue-300',
-  in_production: 'bg-blue-500/15 text-blue-700 dark:text-blue-300',
-  ready_dispatch: 'bg-purple-500/15 text-purple-700 dark:text-purple-300',
-  shipped: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300',
-  delivered: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
-  acknowledged: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
-  handed_over: 'bg-emerald-600/20 text-emerald-700 dark:text-emerald-300',
-  completed: 'bg-emerald-600/20 text-emerald-700 dark:text-emerald-300',
+  awaiting_approval: 'bg-warning/15 text-warning border-warning/30',
+  approved: 'bg-info/15 text-info',
+  in_production: 'bg-info/15 text-info',
+  ready_dispatch: 'bg-primary/15 text-primary',
+  shipped: 'bg-info/15 text-info',
+  delivered: 'bg-success/15 text-success',
+  acknowledged: 'bg-success/15 text-success',
+  handed_over: 'bg-success/15 text-success',
+  completed: 'bg-success/15 text-success',
   cancelled: 'bg-destructive/15 text-destructive',
 };
 
@@ -93,7 +93,7 @@ export default function AlignerLotsTracker({ treatmentId, arch, canManage = true
             Aligner lots — {arch}
             <Badge variant="secondary" className="text-[10px]">{lots.length}</Badge>
             {pendingAction > 0 && (
-              <Badge className="text-[10px] bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30" variant="outline">
+              <Badge className="text-[10px] bg-warning/15 text-warning border-warning/30" variant="outline">
                 {pendingAction} action{pendingAction === 1 ? '' : 's'}
               </Badge>
             )}
@@ -152,7 +152,7 @@ export default function AlignerLotsTracker({ treatmentId, arch, canManage = true
               {lot.acknowledged_at && <div>Acknowledged {format(new Date(lot.acknowledged_at), 'dd/MM HH:mm')}</div>}
               {lot.handed_over_at && <div>Handed over {format(new Date(lot.handed_over_at), 'dd/MM HH:mm')}</div>}
               {lot.status === 'awaiting_approval' && (
-                <div className="flex items-center gap-1 text-amber-600 dark:text-amber-400 col-span-2">
+                <div className="flex items-center gap-1 text-warning col-span-2">
                   <AlertCircle className="h-3 w-3" /> Patient nearing end of previous lot — approve to start production
                 </div>
               )}

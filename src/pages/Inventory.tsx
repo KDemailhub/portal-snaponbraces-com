@@ -374,12 +374,12 @@ export default function Inventory() {
               <div className="divide-y">
                 {transactions.map(tx => (
                   <div key={tx.id} className="flex items-center gap-3 p-4">
-                    {tx.transaction_type === 'use' ? <ArrowDownCircle className="h-4 w-4 text-destructive" /> : tx.transaction_type === 'restock' ? <ArrowUpCircle className="h-4 w-4 text-green-600" /> : <RefreshCw className="h-4 w-4 text-muted-foreground" />}
+                    {tx.transaction_type === 'use' ? <ArrowDownCircle className="h-4 w-4 text-destructive" /> : tx.transaction_type === 'restock' ? <ArrowUpCircle className="h-4 w-4 text-success" /> : <RefreshCw className="h-4 w-4 text-muted-foreground" />}
                     <div className="flex-1">
                       <p className="text-sm font-medium">{tx.item_name}</p>
                       <p className="text-xs text-muted-foreground">{tx.notes || tx.transaction_type}</p>
                     </div>
-                    <span className={`text-sm font-mono font-medium ${tx.transaction_type === 'use' ? 'text-destructive' : 'text-green-600'}`}>
+                    <span className={`text-sm font-mono font-medium ${tx.transaction_type === 'use' ? 'text-destructive' : 'text-success'}`}>
                       {tx.transaction_type === 'use' ? '-' : '+'}{tx.qty}
                     </span>
                     <span className="text-xs text-muted-foreground">{format(new Date(tx.created_at), 'dd/MM HH:mm')}</span>

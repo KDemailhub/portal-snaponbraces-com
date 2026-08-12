@@ -127,7 +127,7 @@ export default function AdminHealth() {
               <div>
                 <CardTitle className="flex items-center gap-2">
                   {data.status === "healthy" ? (
-                    <CheckCircle2 className="h-5 w-5 text-green-600" />
+                    <CheckCircle2 className="h-5 w-5 text-success" />
                   ) : (
                     <XCircle className="h-5 w-5 text-destructive" />
                   )}
@@ -148,7 +148,7 @@ export default function AdminHealth() {
               <Card key={c.name}>
                 <CardContent className="py-4 flex items-center gap-3">
                   {c.ok ? (
-                    <CheckCircle2 className="h-5 w-5 text-green-600 shrink-0" />
+                    <CheckCircle2 className="h-5 w-5 text-success shrink-0" />
                   ) : (
                     <XCircle className="h-5 w-5 text-destructive shrink-0" />
                   )}
@@ -168,7 +168,7 @@ export default function AdminHealth() {
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <AlertTriangle className="h-4 w-4 text-amber-600" />
+                  <AlertTriangle className="h-4 w-4 text-warning" />
                   Wiring &amp; Email Queue
                 </CardTitle>
                 <CardDescription>
@@ -191,10 +191,10 @@ export default function AdminHealth() {
                     </div>
                   </div>
                 ) : (
-                  <div className="rounded-md border border-green-600/30 bg-green-600/5 p-3 flex items-center gap-3">
-                    <CheckCircle2 className="h-5 w-5 text-green-600 shrink-0" />
+                  <div className="rounded-md border border-success/30 bg-success p-3 flex items-center gap-3">
+                    <CheckCircle2 className="h-5 w-5 text-success shrink-0" />
                     <div className="text-sm">
-                      <span className="font-medium text-green-700 dark:text-green-500">Project Emails: ENABLED</span>
+                      <span className="font-medium text-success">Project Emails: ENABLED</span>
                       <span className="text-muted-foreground"> — no "disabled" rejections in the last 24h.</span>
                     </div>
                   </div>
@@ -205,7 +205,7 @@ export default function AdminHealth() {
                     <div className="text-xs text-muted-foreground">Pending</div>
                   </div>
                   <div className="rounded-md border p-3">
-                    <div className="text-2xl font-semibold text-amber-600">{wiring.stalePending}</div>
+                    <div className="text-2xl font-semibold text-warning">{wiring.stalePending}</div>
                     <div className="text-xs text-muted-foreground">Stuck &gt; 30m</div>
                   </div>
                   <div className="rounded-md border p-3">

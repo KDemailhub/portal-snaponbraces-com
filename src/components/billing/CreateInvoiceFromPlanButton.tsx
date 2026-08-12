@@ -53,7 +53,7 @@ export default function CreateInvoiceFromPlanButton({
     <Button
       variant={variant}
       size={size}
-      className={cn('text-emerald-700 border-emerald-200 hover:bg-emerald-50 dark:hover:bg-emerald-900/20', className)}
+      className={cn('text-success border-success/30 hover:bg-success/10 dark:hover:bg-success', className)}
       onClick={() => navigate(buildInvoiceFromPlanUrl({
         patientId, patientName, phaseId, planId, planOptionId, prefill, procedureIds,
       }))}

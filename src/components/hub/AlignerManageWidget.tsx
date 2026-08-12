@@ -545,7 +545,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
                 const adj = adjustedStages.size;
                 if (dev + adj === 0) return null;
                 return (
-                  <Badge variant="outline" className="border-sky-500/40 text-sky-700 dark:text-sky-400" title="Stages where the patient deviated from schedule, or staff manually moved a date">
+                  <Badge variant="outline" className="border-info/30 text-info" title="Stages where the patient deviated from schedule, or staff manually moved a date">
                     {dev > 0 && `${dev} deviated`}{dev > 0 && adj > 0 && ' · '}{adj > 0 && `${adj} adjusted`}
                   </Badge>
                 );
@@ -624,8 +624,8 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
                 const rowOpen = openAction?.n === c.aligner_number;
                 // Compose row tint: deviations win over the "current" highlight to make them obvious.
                 const rowTint = wasLate ? 'bg-destructive/5 border-l-4 border-l-destructive'
-                  : wasFast ? 'bg-amber-500/5 border-l-4 border-l-amber-500'
-                  : wasAdjusted ? 'bg-sky-500/5 border-l-4 border-l-sky-500'
+                  : wasFast ? 'bg-warning border-l-4 border-l-amber-500'
+                  : wasAdjusted ? 'bg-info border-l-4 border-l-sky-500'
                   : isCurrent ? 'bg-accent/40' : '';
                 return (
                   <li key={c.id} className={rowTint}>
@@ -642,10 +642,10 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
                           <Badge variant="outline" className="ml-2 h-4 text-[10px] border-destructive/40 text-destructive">+{deviationDays}d late</Badge>
                         )}
                         {wasFast && (
-                          <Badge variant="outline" className="ml-2 h-4 text-[10px] border-amber-500/40 text-amber-700 dark:text-amber-400">{deviationDays}d early</Badge>
+                          <Badge variant="outline" className="ml-2 h-4 text-[10px] border-warning/30 text-warning">{deviationDays}d early</Badge>
                         )}
                         {wasAdjusted && !c.confirmed_at && (
-                          <Badge variant="outline" className="ml-2 h-4 text-[10px] border-sky-500/40 text-sky-700 dark:text-sky-400">manually adjusted</Badge>
+                          <Badge variant="outline" className="ml-2 h-4 text-[10px] border-info/30 text-info">manually adjusted</Badge>
                         )}
                         {c.notes && <p className="text-xs text-muted-foreground italic mt-0.5 line-clamp-1">{c.notes}</p>}
                         {c.photo_url && (

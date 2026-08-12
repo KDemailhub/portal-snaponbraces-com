@@ -133,7 +133,7 @@ export default function AuditLogs() {
             <div className="mt-1 flex items-center gap-2">
               <span className="text-destructive line-through">{log.old_value}</span>
               <ChevronRight className="w-3 h-3" />
-              <span className="text-green-600 font-medium">{log.new_value}</span>
+              <span className="text-success font-medium">{log.new_value}</span>
             </div>
           )}
         </div>

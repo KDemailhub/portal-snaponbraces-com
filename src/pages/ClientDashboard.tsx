@@ -233,13 +233,13 @@ export default function ClientDashboard() {
   const statusColor = (s: string | null) => {
     const map: Record<string, string> = {
       draft: 'bg-muted text-muted-foreground', published: 'bg-primary/10 text-primary',
-      ongoing: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
-      approved: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
-      hold: 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400',
-      rejected: 'bg-destructive/10 text-destructive', completed: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400',
-      pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
-      accepted: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
-      in_progress: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
+      ongoing: 'bg-info/10 text-info',
+      approved: 'bg-success/10 text-success',
+      hold: 'bg-warning/10 text-warning',
+      rejected: 'bg-destructive/10 text-destructive', completed: 'bg-primary/10 text-primary',
+      pending: 'bg-warning/10 text-warning',
+      accepted: 'bg-success/10 text-success',
+      in_progress: 'bg-info/10 text-info',
       'no plans': 'bg-muted text-muted-foreground',
     };
     return map[s ?? ''] || 'bg-muted text-muted-foreground';
@@ -264,7 +264,7 @@ export default function ClientDashboard() {
       <main className="p-4 md:p-8 space-y-5">
         <RoleDashboardOverview />
         {expiresAt && (
-          <Alert className="border-yellow-500/50 bg-yellow-500/10">
+          <Alert className="border-warning/30 bg-warning">
             <AlertDescription className="text-sm">
               Your access expires on <strong>{formatDate(expiresAt)}</strong>. Contact your admin to extend.
             </AlertDescription>
@@ -286,8 +286,8 @@ export default function ClientDashboard() {
           </Card>
           <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => setActiveTab('reports')}>
             <CardContent className="p-4 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
-                <Eye className="w-5 h-5 text-blue-600" />
+              <div className="w-10 h-10 rounded-lg bg-info/10 flex items-center justify-center">
+                <Eye className="w-5 h-5 text-info" />
               </div>
               <div>
                 <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Published Plans</p>
@@ -297,8 +297,8 @@ export default function ClientDashboard() {
           </Card>
           <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate('/submitted-cases')}>
             <CardContent className="p-4 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
-                <FileText className="w-5 h-5 text-orange-600" />
+              <div className="w-10 h-10 rounded-lg bg-warning/10 flex items-center justify-center">
+                <FileText className="w-5 h-5 text-warning" />
               </div>
               <div>
                 <p className="text-[10px] text-muted-foreground uppercase tracking-wider">My Requests</p>
@@ -308,8 +308,8 @@ export default function ClientDashboard() {
           </Card>
           <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => setActiveTab('activity')}>
             <CardContent className="p-4 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
-                <Activity className="w-5 h-5 text-green-600" />
+              <div className="w-10 h-10 rounded-lg bg-success/10 flex items-center justify-center">
+                <Activity className="w-5 h-5 text-success" />
               </div>
               <div>
                 <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Activity</p>
@@ -602,7 +602,7 @@ export default function ClientDashboard() {
             ) : activityItems.map(item => (
               <Card key={item.id} className={item.link ? 'cursor-pointer hover:shadow-xs' : ''} onClick={() => item.link && navigate(item.link)}>
                 <CardContent className="p-3 flex items-start gap-3">
-                  <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${item.type === 'message' ? 'bg-blue-500' : 'bg-primary'}`} />
+                  <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${item.type === 'message' ? 'bg-info' : 'bg-primary'}`} />
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium capitalize">{item.title}</p>
                     {item.detail && <p className="text-xs text-muted-foreground truncate">{item.detail}</p>}

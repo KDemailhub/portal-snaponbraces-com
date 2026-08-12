@@ -189,11 +189,11 @@ export default function ClinicalFindingsPanel({ patientId, onFindingsChange, onC
     setSelectedFindingIds(prev => prev.length === activeIds.length ? [] : activeIds);
   };
 
-  const severityColor = (s: string) => s === 'severe' ? 'bg-destructive/10 text-destructive' : s === 'mild' ? 'bg-green-500/10 text-green-700' : 'bg-yellow-500/10 text-yellow-700';
+  const severityColor = (s: string) => s === 'severe' ? 'bg-destructive/10 text-destructive' : s === 'mild' ? 'bg-success/15 text-success' : 'bg-warning/15 text-warning';
 
   const getToothClass = (tooth: string) => {
     if (selectedTeeth.includes(tooth)) return 'bg-primary text-primary-foreground border-primary';
-    if (existingFindingTeeth.has(tooth)) return 'bg-amber-500/20 text-amber-800 border-amber-400 dark:text-amber-300';
+    if (existingFindingTeeth.has(tooth)) return 'bg-warning/15 text-warning border-warning/30';
     return 'bg-background hover:bg-muted border-border';
   };
 

@@ -310,9 +310,9 @@ export default function BillingList() {
 
   const statusColor = (s: string) => {
     const map: Record<string, string> = {
-      draft: 'bg-muted text-muted-foreground', sent: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
-      partially_paid: 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400',
-      paid: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
+      draft: 'bg-muted text-muted-foreground', sent: 'bg-info/10 text-info',
+      partially_paid: 'bg-warning/10 text-warning',
+      paid: 'bg-success/10 text-success',
       overdue: 'bg-destructive/10 text-destructive', cancelled: 'bg-muted text-muted-foreground',
     };
     return map[s] || 'bg-muted text-muted-foreground';
@@ -349,8 +349,8 @@ export default function BillingList() {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
           <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => setFilterStatus('all')}>
             <CardContent className="p-4 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
-                <TrendingUp className="w-5 h-5 text-blue-600" />
+              <div className="w-10 h-10 rounded-lg bg-info/10 flex items-center justify-center">
+                <TrendingUp className="w-5 h-5 text-info" />
               </div>
               <div>
                 <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Total Billed</p>
@@ -360,8 +360,8 @@ export default function BillingList() {
           </Card>
           <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => setFilterStatus('paid')}>
             <CardContent className="p-4 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-green-100 dark:bg-green-900/30 flex items-center justify-center">
-                <CheckCircle className="w-5 h-5 text-green-600" />
+              <div className="w-10 h-10 rounded-lg bg-success/10 flex items-center justify-center">
+                <CheckCircle className="w-5 h-5 text-success" />
               </div>
               <div>
                 <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Collected</p>
@@ -371,8 +371,8 @@ export default function BillingList() {
           </Card>
           <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => setFilterStatus('sent')}>
             <CardContent className="p-4 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
-                <Clock className="w-5 h-5 text-orange-600" />
+              <div className="w-10 h-10 rounded-lg bg-warning/10 flex items-center justify-center">
+                <Clock className="w-5 h-5 text-warning" />
               </div>
               <div>
                 <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Outstanding</p>
@@ -521,7 +521,7 @@ export default function BillingList() {
                       <span className="font-medium text-sm">{inv.patient_name}</span>
                       {inv.invoice_number && <span className="text-[10px] font-mono text-muted-foreground">{inv.invoice_number}</span>}
                       <Badge className={`text-[10px] ${statusColor(inv.status)}`}>{inv.status.replace('_', ' ')}</Badge>
-                      {(inv.balance_due || 0) < 0 && <Badge className="text-[10px] bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400">Credit</Badge>}
+                      {(inv.balance_due || 0) < 0 && <Badge className="text-[10px] bg-info/10 text-info">Credit</Badge>}
                       {inv.patient_id && (
                         <div onClick={e => e.stopPropagation()}>
                           <RelationalChip type="patient" id={inv.patient_id} label={inv.patient_name} />
@@ -537,7 +537,7 @@ export default function BillingList() {
                       {formatMoney(inv.amount_usd, (inv as any).currency_local || "USD")} • {formatDate(inv.created_at)}
                       {inv.due_date && ` • Due: ${formatDate(inv.due_date)}`}
                       {inv.balance_due > 0 && <span className="text-destructive"> • Balance: {formatMoney(inv.balance_due, (inv as any).currency_local || "USD")}</span>}
-                      {(inv.balance_due || 0) < 0 && <span className="text-blue-600"> • Credit: {formatMoney(Math.abs(inv.balance_due), (inv as any).currency_local || "USD")}</span>}
+                      {(inv.balance_due || 0) < 0 && <span className="text-info"> • Credit: {formatMoney(Math.abs(inv.balance_due), (inv as any).currency_local || "USD")}</span>}
                     </div>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
@@ -673,7 +673,7 @@ export default function BillingList() {
                 <Separator />
                 <div className="space-y-1 text-sm">
                   <div className="flex justify-between"><span className="text-muted-foreground">Total Billed</span><span className="font-medium">{formatBase(ledgerInvoices.reduce((s, i) => s + ((i as any).amount_base ?? i.amount_usd), 0))}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">Total Paid</span><span className="font-medium text-green-600">{formatBase(ledgerInvoices.filter(i => i.status === 'paid').reduce((s, i) => s + ((i as any).amount_base ?? i.amount_usd), 0))}</span></div>
+                  <div className="flex justify-between"><span className="text-muted-foreground">Total Paid</span><span className="font-medium text-success">{formatBase(ledgerInvoices.filter(i => i.status === 'paid').reduce((s, i) => s + ((i as any).amount_base ?? i.amount_usd), 0))}</span></div>
                   <div className="flex justify-between font-bold"><span>Outstanding</span><span className="text-destructive">{formatBase(ledgerInvoices.reduce((s, i) => {
                     const r = (i as any).exchange_rate || 1;
                     const bal = i.balance_due || 0;

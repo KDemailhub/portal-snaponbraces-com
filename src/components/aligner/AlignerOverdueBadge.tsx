@@ -68,12 +68,12 @@ export default function AlignerOverdueBadge({ patientId, className }: Props) {
   return (
     <Badge
       variant="outline"
-      className={`gap-1 text-[10px] font-normal border-red-400/50 text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-900/20 ${className ?? ''}`}
+      className={`gap-1 text-[10px] font-normal border-destructive/30 text-destructive bg-destructive/10 ${className ?? ''}`}
       title={`${count} aligner stage${count === 1 ? '' : 's'} overdue`}
     >
       <span className="relative flex h-1.5 w-1.5">
-        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
-        <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-red-500" />
+        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-destructive/10 opacity-75" />
+        <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-destructive" />
       </span>
       <AlertTriangle className="h-2.5 w-2.5" /> {count} overdue
     </Badge>

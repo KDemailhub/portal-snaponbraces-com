@@ -819,11 +819,11 @@ export default function CaseSubmission() {
   };
 
   const getFileIcon = (type: string) => {
-    if (type.startsWith('image/')) return <Image className="w-4 h-4 text-blue-500" />;
-    if (type.startsWith('video/')) return <Film className="w-4 h-4 text-purple-500" />;
-    if (type.startsWith('audio/')) return <Music className="w-4 h-4 text-green-500" />;
-    if (type.includes('pdf')) return <FileText className="w-4 h-4 text-red-500" />;
-    if (type.includes('stl') || type.includes('model')) return <Box className="w-4 h-4 text-orange-500" />;
+    if (type.startsWith('image/')) return <Image className="w-4 h-4 text-info" />;
+    if (type.startsWith('video/')) return <Film className="w-4 h-4 text-primary" />;
+    if (type.startsWith('audio/')) return <Music className="w-4 h-4 text-success" />;
+    if (type.includes('pdf')) return <FileText className="w-4 h-4 text-destructive" />;
+    if (type.includes('stl') || type.includes('model')) return <Box className="w-4 h-4 text-warning" />;
     return <FileText className="w-4 h-4 text-muted-foreground" />;
   };
 
@@ -835,10 +835,10 @@ export default function CaseSubmission() {
 
   const statusColor = (s: string) => {
     const map: Record<string, string> = {
-      draft: 'bg-muted text-muted-foreground', pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
-      accepted: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
-      rejected: 'bg-destructive/10 text-destructive', in_progress: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
-      on_hold: 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400',
+      draft: 'bg-muted text-muted-foreground', pending: 'bg-warning/10 text-warning',
+      accepted: 'bg-success/10 text-success',
+      rejected: 'bg-destructive/10 text-destructive', in_progress: 'bg-info/10 text-info',
+      on_hold: 'bg-warning/10 text-warning',
       completed: 'bg-primary/10 text-primary', discarded: 'bg-destructive/10 text-destructive',
     };
     return map[s] || 'bg-muted text-muted-foreground';
@@ -912,7 +912,7 @@ export default function CaseSubmission() {
                     </Button>
                     {caseData.status === 'pending' && (
                       <>
-                        <Button size="sm" variant="outline" className="text-green-600 border-green-200" onClick={() => updateStatus('accepted')}>
+                        <Button size="sm" variant="outline" className="text-success border-success/30" onClick={() => updateStatus('accepted')}>
                           <CheckCircle2 className="w-3.5 h-3.5 mr-1" /> Accept
                         </Button>
                         <Button size="sm" variant="outline" className="text-destructive border-destructive/30" onClick={() => updateStatus('rejected')}>
@@ -921,12 +921,12 @@ export default function CaseSubmission() {
                       </>
                     )}
                     {caseData.status === 'accepted' && (
-                      <Button size="sm" variant="outline" className="text-blue-600" onClick={() => updateStatus('in_progress')}>
+                      <Button size="sm" variant="outline" className="text-info" onClick={() => updateStatus('in_progress')}>
                         <Play className="w-3.5 h-3.5 mr-1" /> Start
                       </Button>
                     )}
                     {(caseData.status === 'in_progress' || caseData.status === 'accepted') && (
-                      <Button size="sm" variant="outline" className="text-orange-500" onClick={() => updateStatus('on_hold')}>
+                      <Button size="sm" variant="outline" className="text-warning" onClick={() => updateStatus('on_hold')}>
                         <Pause className="w-3.5 h-3.5 mr-1" /> Hold
                       </Button>
                     )}

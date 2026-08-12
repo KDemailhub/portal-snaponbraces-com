@@ -40,9 +40,9 @@ export default function VendorPerformancePage() {
     <div className="min-h-screen bg-background">
       <Header title="Vendor performance" />
       <main className="container mx-auto px-3 sm:px-4 py-4 sm:py-6 max-w-6xl space-y-4">
-        <Card className="border-amber-500/30 bg-amber-500/5">
+        <Card className="border-warning/30 bg-warning">
           <CardContent className="p-3 flex items-start gap-2 text-xs sm:text-sm">
-            <ShieldAlert className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" />
+            <ShieldAlert className="h-4 w-4 text-warning mt-0.5 shrink-0" />
             <div>
               <div className="font-medium">Sensitive data</div>
               <div className="text-muted-foreground">
@@ -113,7 +113,7 @@ export default function VendorPerformancePage() {
                     <td className="p-3 text-right">{r.cancelled_orders}</td>
                     <td className="p-3 text-right">
                       {r.on_time_pct == null ? '—' : (
-                        <span className={r.on_time_pct >= 90 ? 'text-emerald-600' : r.on_time_pct >= 70 ? 'text-amber-600' : 'text-destructive'}>
+                        <span className={r.on_time_pct >= 90 ? 'text-success' : r.on_time_pct >= 70 ? 'text-warning' : 'text-destructive'}>
                           {r.on_time_pct}%
                         </span>
                       )}

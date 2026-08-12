@@ -48,13 +48,13 @@ type Check = {
 
 const severityStyles: Record<Severity, string> = {
   critical: 'border-destructive/40 bg-destructive/5',
-  warning: 'border-amber-500/40 bg-amber-500/5',
+  warning: 'border-warning/30 bg-warning',
   info: 'border-border bg-muted/30',
 };
 
 const severityBadge: Record<Severity, string> = {
   critical: 'bg-destructive/15 text-destructive border-destructive/30',
-  warning: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+  warning: 'bg-warning/15 text-warning border-warning/30',
   info: 'bg-muted text-muted-foreground border-border',
 };
 
@@ -383,13 +383,13 @@ export default function AdminDataQuality() {
           return (
             <Card
               key={chk.key}
-              className={`p-4 border ${clean ? 'border-emerald-500/30 bg-emerald-500/5' : severityStyles[chk.severity]}`}
+              className={`p-4 border ${clean ? 'border-success/30 bg-success' : severityStyles[chk.severity]}`}
             >
               <div className="flex items-start justify-between gap-3 mb-2">
                 <div className="flex items-start gap-3 min-w-0">
                   <div className="shrink-0 mt-0.5">
                     {clean ? (
-                      <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                      <CheckCircle2 className="h-5 w-5 text-success" />
                     ) : (
                       <Icon className="h-5 w-5 text-foreground/70" />
                     )}
@@ -399,7 +399,7 @@ export default function AdminDataQuality() {
                     <p className="text-xs text-muted-foreground mt-0.5">{chk.description}</p>
                   </div>
                 </div>
-                <Badge variant="outline" className={`shrink-0 text-xs ${clean ? 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30' : severityBadge[chk.severity]}`}>
+                <Badge variant="outline" className={`shrink-0 text-xs ${clean ? 'bg-success/15 text-success border-success/30' : severityBadge[chk.severity]}`}>
                   {state?.loading ? '…' : clean ? 'clean' : `${count} ${chk.severity}`}
                 </Badge>
               </div>
@@ -458,9 +458,9 @@ function SummaryTile({
 }) {
   const toneClass = {
     critical: 'border-destructive/40 bg-destructive/5 text-destructive',
-    warning: 'border-amber-500/40 bg-amber-500/5 text-amber-700 dark:text-amber-300',
+    warning: 'border-warning/30 bg-warning/15 text-warning',
     info: 'border-border bg-muted/30 text-foreground',
-    ok: 'border-emerald-500/30 bg-emerald-500/5 text-emerald-700 dark:text-emerald-300',
+    ok: 'border-success/30 bg-success/15 text-success',
   }[tone];
   return (
     <Card className={`p-3 border ${toneClass}`}>

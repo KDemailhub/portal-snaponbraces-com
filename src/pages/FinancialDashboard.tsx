@@ -193,7 +193,7 @@ export default function FinancialDashboard() {
           <Card>
             <CardContent className="p-4">
               <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1"><Clock className="w-3.5 h-3.5" /> Receivables</div>
-              <p className="text-xl font-bold text-amber-600">{formatINR(totalReceivables)}</p>
+              <p className="text-xl font-bold text-warning">{formatINR(totalReceivables)}</p>
             </CardContent>
           </Card>
           <Card>
@@ -205,7 +205,7 @@ export default function FinancialDashboard() {
           <Card>
             <CardContent className="p-4">
               <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1"><DollarSign className="w-3.5 h-3.5" /> Net Profit</div>
-              <p className={`text-xl font-bold ${netProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>{formatINR(netProfit)}</p>
+              <p className={`text-xl font-bold ${netProfit >= 0 ? 'text-success' : 'text-destructive'}`}>{formatINR(netProfit)}</p>
             </CardContent>
           </Card>
           <Card>
@@ -252,11 +252,11 @@ export default function FinancialDashboard() {
               <CardContent>
                 <div className="grid grid-cols-5 gap-3">
                   {[
-                    { label: 'Current', amount: agingBuckets.current, color: 'text-green-600' },
-                    { label: '1-30 Days', amount: agingBuckets.days30, color: 'text-yellow-600' },
-                    { label: '31-60 Days', amount: agingBuckets.days60, color: 'text-orange-600' },
-                    { label: '61-90 Days', amount: agingBuckets.days90, color: 'text-red-500' },
-                    { label: '90+ Days', amount: agingBuckets.over90, color: 'text-red-700' },
+                    { label: 'Current', amount: agingBuckets.current, color: 'text-success' },
+                    { label: '1-30 Days', amount: agingBuckets.days30, color: 'text-warning' },
+                    { label: '31-60 Days', amount: agingBuckets.days60, color: 'text-warning' },
+                    { label: '61-90 Days', amount: agingBuckets.days90, color: 'text-destructive' },
+                    { label: '90+ Days', amount: agingBuckets.over90, color: 'text-destructive' },
                   ].map(b => (
                     <div key={b.label} className="text-center p-3 bg-muted/50 rounded-lg">
                       <p className="text-xs text-muted-foreground mb-1">{b.label}</p>
@@ -291,8 +291,8 @@ export default function FinancialDashboard() {
                             {isOpen ? <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" /> : <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />}
                             <span className="font-medium truncate pr-2">{cl.name}</span>
                             <span className="text-right text-xs w-20">{formatINR(cl.invoiced)}</span>
-                            <span className="text-right text-xs text-green-600 w-20">{formatINR(cl.paid)}</span>
-                            <span className={`text-right text-xs font-medium w-20 ${cl.balance > 0 ? 'text-amber-600' : 'text-green-600'}`}>{formatINR(cl.balance)}</span>
+                            <span className="text-right text-xs text-success w-20">{formatINR(cl.paid)}</span>
+                            <span className={`text-right text-xs font-medium w-20 ${cl.balance > 0 ? 'text-warning' : 'text-success'}`}>{formatINR(cl.balance)}</span>
                             <span className="text-right text-xs w-12">{cl.count}</span>
                           </button>
                           {isOpen && (
@@ -317,7 +317,7 @@ export default function FinancialDashboard() {
                                       <span className="text-muted-foreground truncate">{inv.due_date ? `Due ${formatDate(inv.due_date)}` : ''}</span>
                                     </button>
                                     <span className="text-right tabular-nums w-20">{formatINR(baseAmt)}</span>
-                                    <span className={`text-right tabular-nums w-20 ${baseBal > 0 ? 'text-amber-600' : 'text-green-600'}`}>{formatINR(baseBal)}</span>
+                                    <span className={`text-right tabular-nums w-20 ${baseBal > 0 ? 'text-warning' : 'text-success'}`}>{formatINR(baseBal)}</span>
                                     {inv.patient_id && (
                                       <button
                                         type="button"

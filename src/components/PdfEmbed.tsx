@@ -72,7 +72,7 @@ export default function PdfEmbed({ src, title = 'Document', height = 720, allowD
     return (
       <div className="space-y-2">
         <div className="flex items-start gap-2 p-4 border border-dashed border-border rounded-lg bg-muted/20 text-sm">
-          <AlertTriangle className="w-4 h-4 mt-0.5 text-amber-500 shrink-0" />
+          <AlertTriangle className="w-4 h-4 mt-0.5 text-warning shrink-0" />
           <div className="flex-1">
             <p className="font-medium">PDF preview unavailable</p>
             <p className="text-xs text-muted-foreground">Open in a new tab or download to view this document.</p>
