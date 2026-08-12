@@ -75,6 +75,7 @@ export default function SessionGuard({ children }: { children: React.ReactNode }
 
   const claim = useCallback(async () => {
     if (!user) return;
+    if (!sessionId.current) sessionId.current = browserSessionId();
     await supabase.from('active_sessions').upsert({
       user_id: user.id,
       session_id: sessionId.current,
@@ -86,6 +87,7 @@ export default function SessionGuard({ children }: { children: React.ReactNode }
   /** Read the owning session and decide whether this one may keep working. */
   const reconcile = useCallback(async () => {
     if (!user) return;
+    if (!sessionId.current) sessionId.current = browserSessionId();
     const { data, error } = await supabase
       .from('active_sessions')
       .select('session_id, claimed_at')
