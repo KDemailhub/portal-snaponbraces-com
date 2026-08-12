@@ -312,10 +312,10 @@ export default function CRMHub() {
 
   const kindColor = (kind: string) => {
     switch (kind) {
-      case 'user': return 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400';
-      case 'clinic': return 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400';
-      case 'lab': return 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400';
-      case 'company': return 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400';
+      case 'user': return 'bg-info/10 text-info dark:bg-info dark:text-info';
+      case 'clinic': return 'bg-success/10 text-success dark:bg-success dark:text-success';
+      case 'lab': return 'bg-primary/10 text-primary dark:bg-primary dark:text-primary';
+      case 'company': return 'bg-warning/10 text-warning dark:bg-warning dark:text-warning';
       default: return 'bg-muted text-muted-foreground';
     }
   };
@@ -558,10 +558,10 @@ export default function CRMHub() {
                         <div className="max-w-sm space-y-3">
                           <div className="space-y-2 text-sm">
                             <div className="flex justify-between p-2 bg-muted/30 rounded"><span className="text-muted-foreground">Total Billed</span><span className="font-bold">${ledger.totalBilled.toLocaleString()}</span></div>
-                            <div className="flex justify-between p-2 bg-muted/30 rounded"><span className="text-muted-foreground">Total Paid (Invoices)</span><span className="font-bold text-green-600">${ledger.totalPaid.toLocaleString()}</span></div>
-                            <div className="flex justify-between p-2 bg-muted/30 rounded"><span className="text-muted-foreground">Receipts Total</span><span className="font-bold text-green-600">${ledger.totalReceipts.toLocaleString()}</span></div>
+                            <div className="flex justify-between p-2 bg-muted/30 rounded"><span className="text-muted-foreground">Total Paid (Invoices)</span><span className="font-bold text-success">${ledger.totalPaid.toLocaleString()}</span></div>
+                            <div className="flex justify-between p-2 bg-muted/30 rounded"><span className="text-muted-foreground">Receipts Total</span><span className="font-bold text-success">${ledger.totalReceipts.toLocaleString()}</span></div>
                             {selected.kind === 'user' && (
-                              <div className="flex justify-between p-2 bg-muted/30 rounded"><span className="text-muted-foreground">Expenses Total</span><span className="font-bold text-orange-600">${ledger.totalExpenses.toLocaleString()}</span></div>
+                              <div className="flex justify-between p-2 bg-muted/30 rounded"><span className="text-muted-foreground">Expenses Total</span><span className="font-bold text-warning">${ledger.totalExpenses.toLocaleString()}</span></div>
                             )}
                             <Separator />
                             <div className="flex justify-between p-2 bg-destructive/5 rounded font-bold"><span>Outstanding</span><span className="text-destructive">${ledger.outstanding.toLocaleString()}</span></div>

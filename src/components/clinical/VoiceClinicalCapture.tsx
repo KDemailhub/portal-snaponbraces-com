@@ -282,7 +282,7 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
           ) : recording ? (
             <Mic className="h-4 w-4 text-destructive animate-pulse" />
           ) : lastSummary ? (
-            <CheckCircle2 className="h-4 w-4 text-green-600" />
+            <CheckCircle2 className="h-4 w-4 text-success" />
           ) : (
             <Sparkles className="h-4 w-4 text-primary" />
           )}

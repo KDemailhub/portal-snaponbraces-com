@@ -127,8 +127,8 @@ export default function KioskCheckIn() {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center p-4">
         <div className="text-center space-y-6 animate-in fade-in zoom-in duration-500">
-          <div className="mx-auto w-24 h-24 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center">
-            <CheckCircle className="w-14 h-14 text-emerald-600" />
+          <div className="mx-auto w-24 h-24 rounded-full bg-success/10 dark:bg-success flex items-center justify-center">
+            <CheckCircle className="w-14 h-14 text-success" />
           </div>
           <div>
             <h1 className="text-3xl font-bold">Welcome!</h1>
@@ -236,7 +236,7 @@ export default function KioskCheckIn() {
                 <p className="text-muted-foreground">Upcoming</p>
               </div>
               <div>
-                <p className="text-2xl font-bold text-emerald-600">{appointments.filter(a => a.checked_in_at).length}</p>
+                <p className="text-2xl font-bold text-success">{appointments.filter(a => a.checked_in_at).length}</p>
                 <p className="text-muted-foreground">Checked In</p>
               </div>
               <div>

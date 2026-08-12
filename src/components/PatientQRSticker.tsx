@@ -82,7 +82,7 @@ export default function PatientQRSticker({
       onClick={() => setMode(value)}
       className={cn(
         'flex items-center gap-1 px-2 py-1 text-[11px] rounded transition-colors',
-        mode === value ? 'bg-white text-black shadow-xs' : 'text-gray-600 hover:text-black',
+        mode === value ? 'bg-white text-black shadow-xs' : 'text-muted-foreground hover:text-black',
       )}
     >
       <Icon className="h-3 w-3" /> {label}
@@ -90,8 +90,8 @@ export default function PatientQRSticker({
   );
 
   const accent =
-    mode === 'snap' ? 'text-amber-700' :
-    mode === 'patient' ? 'text-emerald-700' : 'text-blue-700';
+    mode === 'snap' ? 'text-warning' :
+    mode === 'patient' ? 'text-success' : 'text-info';
   const caption =
     mode === 'snap' ? 'Snap · scan sticker to capture voice / photos / docs for this project' :
     mode === 'patient' ? 'Public · share with patient (no login)' :
@@ -99,7 +99,7 @@ export default function PatientQRSticker({
 
   return (
     <div className="inline-flex flex-col items-center gap-2 p-3 border rounded-lg bg-white">
-      <div className="flex items-center gap-1 p-0.5 rounded-md bg-gray-100 print:hidden">
+      <div className="flex items-center gap-1 p-0.5 rounded-md bg-muted print:hidden">
         <ModeBtn value="snap" icon={Camera} label="Snap" />
         <ModeBtn value="clinician" icon={Stethoscope} label="Clinician" />
         {shareToken && <ModeBtn value="patient" icon={Users} label="Patient" />}
@@ -109,24 +109,24 @@ export default function PatientQRSticker({
         <canvas ref={canvasRef} className={qrReady ? '' : 'opacity-30'} />
         {!qrReady && (
           <div className="absolute inset-0 flex items-center justify-center">
-            <Loader2 className="h-6 w-6 animate-spin text-gray-500" />
+            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
           </div>
         )}
       </div>
 
       {patientName && <p className="text-xs font-semibold text-black mt-1 max-w-[180px] truncate">{patientName}</p>}
-      {patientIdLabel && <p className="text-[10px] text-gray-600 font-mono">{patientIdLabel}</p>}
+      {patientIdLabel && <p className="text-[10px] text-muted-foreground font-mono">{patientIdLabel}</p>}
 
       <p className={cn('text-[10px] font-semibold uppercase tracking-wide print:hidden', accent)}>
         {caption}
       </p>
 
-      <p className="text-[10px] text-gray-700 font-mono max-w-[200px] break-all text-center leading-tight">{url}</p>
+      <p className="text-[10px] text-muted-foreground font-mono max-w-[200px] break-all text-center leading-tight">{url}</p>
       <Button type="button" variant="outline" size="sm" className="h-7 text-xs gap-1 print:hidden" onClick={copy} disabled={!qrReady}>
         {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
         {copied ? 'Copied' : 'Copy link'}
       </Button>
-      <p className="text-[9px] text-gray-500">Snap-on Braces</p>
+      <p className="text-[9px] text-muted-foreground">Snap-on Braces</p>
     </div>
   );
 }

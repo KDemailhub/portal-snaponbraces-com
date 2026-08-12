@@ -21,10 +21,10 @@ const STAGES: Array<{ key: string; label: string; statuses: string[] }> = [
 ];
 
 const TONES = [
-  'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30',
-  'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30',
-  'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
-  'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+  'bg-muted text-muted-foreground dark:text-muted-foreground border-border',
+  'bg-info text-info dark:text-info border-info/30',
+  'bg-warning text-warning dark:text-warning border-warning/30',
+  'bg-success text-success dark:text-success border-success/30',
 ];
 
 export default function InquiryFunnel() {

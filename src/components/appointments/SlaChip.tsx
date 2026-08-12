@@ -32,17 +32,17 @@ export default function SlaChip({ appointmentDate, startTime, status, className 
     if (diffMin < -1) {
       const overdueMin = Math.abs(diffMin);
       const text = overdueMin >= 60 ? `${Math.floor(overdueMin / 60)}h late` : `${overdueMin}m late`;
-      return { tone: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300 border-red-400/40', label: text };
+      return { tone: 'bg-destructive/10 text-destructive dark:bg-destructive dark:text-destructive border-destructive/30', label: text };
     }
-    if (diffMin <= 15) return { tone: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300 border-red-400/40', label: `in ${Math.max(diffMin, 0)}m` };
-    if (diffMin <= 60) return { tone: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300 border-amber-400/40', label: `in ${diffMin}m` };
+    if (diffMin <= 15) return { tone: 'bg-destructive/10 text-destructive dark:bg-destructive dark:text-destructive border-destructive/30', label: `in ${Math.max(diffMin, 0)}m` };
+    if (diffMin <= 60) return { tone: 'bg-warning/10 text-warning dark:bg-warning dark:text-warning border-warning/30', label: `in ${diffMin}m` };
     if (diffMin <= 60 * 24) {
       const h = Math.floor(diffMin / 60);
       const m = diffMin % 60;
-      return { tone: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300 border-emerald-400/40', label: m ? `in ${h}h ${m}m` : `in ${h}h` };
+      return { tone: 'bg-success/10 text-success dark:bg-success dark:text-success border-success/30', label: m ? `in ${h}h ${m}m` : `in ${h}h` };
     }
     const d = Math.floor(diffMin / (60 * 24));
-    return { tone: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300 border-emerald-400/40', label: `in ${d}d` };
+    return { tone: 'bg-success/10 text-success dark:bg-success dark:text-success border-success/30', label: `in ${d}d` };
   }, [appointmentDate, startTime, status, now]);
 
   return (

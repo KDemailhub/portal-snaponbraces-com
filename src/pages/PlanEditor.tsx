@@ -1634,7 +1634,7 @@ export default function PlanEditor() {
                   <Eye className="w-3 h-3 mr-1" /> Publish
                 </Button>
                 {canApprovePlan && planStatus === 'published' && (
-                  <Button variant="outline" size="sm" className="text-orange-600 border-orange-300" onClick={() => setConfirmUnpublishOpen(true)}>
+                  <Button variant="outline" size="sm" className="text-warning border-warning/30" onClick={() => setConfirmUnpublishOpen(true)}>
                     <Undo2 className="w-3 h-3 mr-1" /> Unpublish
                   </Button>
                 )}

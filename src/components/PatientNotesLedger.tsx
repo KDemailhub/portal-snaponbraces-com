@@ -43,13 +43,13 @@ interface PatientNote {
 
 const SOURCE_META: Record<string, { label: string; color: string; Icon: typeof Stethoscope }> = {
   manual:    { label: 'Note',      color: 'bg-muted text-foreground',                                Icon: Pencil },
-  finding:   { label: 'Finding',   color: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',     Icon: Stethoscope },
-  procedure: { label: 'Procedure', color: 'bg-blue-500/15 text-blue-700 dark:text-blue-300',        Icon: ClipboardList },
-  consent:   { label: 'Consent',   color: 'bg-purple-500/15 text-purple-700 dark:text-purple-300',  Icon: FileSignature },
-  invoice:   { label: 'Invoice',   color: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300', Icon: Receipt },
-  receipt:   { label: 'Receipt',   color: 'bg-teal-500/15 text-teal-700 dark:text-teal-300',        Icon: CreditCard },
-  voice:     { label: 'Voice',     color: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',        Icon: Mic },
-  'ai-voice':{ label: 'AI Voice',  color: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',        Icon: Mic },
+  finding:   { label: 'Finding',   color: 'bg-warning text-warning dark:text-warning',     Icon: Stethoscope },
+  procedure: { label: 'Procedure', color: 'bg-info text-info dark:text-info',        Icon: ClipboardList },
+  consent:   { label: 'Consent',   color: 'bg-primary text-primary dark:text-primary',  Icon: FileSignature },
+  invoice:   { label: 'Invoice',   color: 'bg-success text-success dark:text-success', Icon: Receipt },
+  receipt:   { label: 'Receipt',   color: 'bg-success text-success dark:text-success',        Icon: CreditCard },
+  voice:     { label: 'Voice',     color: 'bg-destructive text-destructive dark:text-destructive',        Icon: Mic },
+  'ai-voice':{ label: 'AI Voice',  color: 'bg-destructive text-destructive dark:text-destructive',        Icon: Mic },
 };
 
 type DateFilter = 'today' | '7d' | 'all';
@@ -416,7 +416,7 @@ function LedgerAudioPlayer({ path }: { path: string | null }) {
   }
   return (
     <div className="flex items-center gap-2 pt-0.5">
-      <Mic className="w-3 h-3 text-rose-500 shrink-0" />
+      <Mic className="w-3 h-3 text-destructive shrink-0" />
       <audio src={url} controls className="h-7 max-w-full" />
     </div>
   );

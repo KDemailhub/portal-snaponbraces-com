@@ -197,7 +197,7 @@ export default function AdminRolePermissions() {
               <div className="ml-auto flex items-center gap-2">
                 {(diff.adds.length > 0 || diff.removes.length > 0) && (
                   <Badge variant="outline" className="text-[10px]">
-                    {diff.adds.length > 0 && <span className="text-emerald-600">+{diff.adds.length}</span>}
+                    {diff.adds.length > 0 && <span className="text-success">+{diff.adds.length}</span>}
                     {diff.adds.length > 0 && diff.removes.length > 0 && <span className="mx-1">·</span>}
                     {diff.removes.length > 0 && <span className="text-destructive">−{diff.removes.length}</span>}
                   </Badge>

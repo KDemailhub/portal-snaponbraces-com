@@ -131,7 +131,7 @@ export default function CasePulse({ patientId }: Props) {
       icon: CheckSquare,
       label: 'Open tasks',
       value: data.openTasks ?? '—',
-      tone: (data.openTasks ?? 0) > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground',
+      tone: (data.openTasks ?? 0) > 0 ? 'text-warning dark:text-warning' : 'text-muted-foreground',
       to: '/inbox',
     },
     {
@@ -148,7 +148,7 @@ export default function CasePulse({ patientId }: Props) {
       icon: Factory,
       label: 'Production',
       value: data.productionOpen != null ? `${data.productionOpen} open` : '—',
-      tone: (data.productionOpen ?? 0) > 0 ? 'text-blue-600 dark:text-blue-400' : 'text-muted-foreground',
+      tone: (data.productionOpen ?? 0) > 0 ? 'text-info dark:text-info' : 'text-muted-foreground',
       to: '/production',
     },
     {
@@ -159,7 +159,7 @@ export default function CasePulse({ patientId }: Props) {
       value: data.invoiceOutstanding != null
         ? formatBase(data.invoiceOutstanding)
         : '—',
-      tone: (data.invoiceOutstanding ?? 0) > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400',
+      tone: (data.invoiceOutstanding ?? 0) > 0 ? 'text-destructive dark:text-destructive' : 'text-success dark:text-success',
     },
     {
       key: 'next',

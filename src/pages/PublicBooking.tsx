@@ -152,7 +152,7 @@ export default function PublicBooking() {
     <div className="min-h-screen flex items-center justify-center bg-muted/30 p-4">
       <Card className="max-w-md w-full">
         <CardContent className="py-10 text-center space-y-3">
-          <CheckCircle2 className="w-10 h-10 mx-auto text-green-600" />
+          <CheckCircle2 className="w-10 h-10 mx-auto text-success" />
           <h1 className="text-lg font-semibold">Booking requested</h1>
           <p className="text-sm text-muted-foreground">
             We've notified <span className="font-medium">{data?.provider.name}</span>.

@@ -18,7 +18,7 @@ export default function ProcedureStopwatch({ startTime }: { startTime: string | 
   const hh = Math.floor(elapsed / 3600);
   const label = hh > 0 ? `${hh}:${mm}:${ss}` : `${mm}:${ss}`;
   return (
-    <Badge variant="outline" className="gap-1 font-mono text-[10px] bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30">
+    <Badge variant="outline" className="gap-1 font-mono text-[10px] bg-warning text-warning dark:text-warning border-warning/30">
       <Timer className="h-3 w-3 animate-pulse" /> {label}
     </Badge>
   );

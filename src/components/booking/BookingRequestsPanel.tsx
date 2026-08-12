@@ -126,10 +126,10 @@ export default function BookingRequestsPanel({ onChange }: { onChange?: () => vo
 
   return (
     <>
-      <Card className="border-amber-300/50 dark:border-amber-700/30">
+      <Card className="border-warning/30 dark:border-warning/30">
         <CardHeader className="pb-2">
           <CardTitle className="text-base flex items-center gap-2">
-            <CalendarClock className="w-4 h-4 text-amber-600" />
+            <CalendarClock className="w-4 h-4 text-warning" />
             Pending booking requests
             <Badge variant="secondary">{rows.length}</Badge>
           </CardTitle>

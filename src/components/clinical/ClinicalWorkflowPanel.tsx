@@ -127,15 +127,15 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
             <p className="text-[10px] text-muted-foreground">Planned</p>
           </div>
           <div>
-            <p className="text-lg font-bold text-yellow-600">{inProgressCount}</p>
+            <p className="text-lg font-bold text-warning">{inProgressCount}</p>
             <p className="text-[10px] text-muted-foreground">In Progress</p>
           </div>
           <div>
-            <p className="text-lg font-bold text-green-600">{completedCount}</p>
+            <p className="text-lg font-bold text-success">{completedCount}</p>
             <p className="text-[10px] text-muted-foreground">Completed</p>
           </div>
           <div>
-            <p className="text-lg font-bold text-orange-600">{consentsCount.draft}</p>
+            <p className="text-lg font-bold text-warning">{consentsCount.draft}</p>
             <p className="text-[10px] text-muted-foreground">Pending Consents</p>
           </div>
           <div>
@@ -162,10 +162,10 @@ export default function ClinicalWorkflowPanel({ patientId, patientName, doctorNa
   const SubTabs = () => (
     <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col min-h-0">
       <TabsList className="grid grid-cols-2 h-8 mb-2 shrink-0">
-        <TabsTrigger value="findings" className="text-[10px] gap-1 data-[state=active]:bg-amber-500/20">
+        <TabsTrigger value="findings" className="text-[10px] gap-1 data-[state=active]:bg-warning">
           <Eye className="w-3 h-3" /> Findings
         </TabsTrigger>
-        <TabsTrigger value="plans" className="text-[10px] gap-1 data-[state=active]:bg-blue-500/20">
+        <TabsTrigger value="plans" className="text-[10px] gap-1 data-[state=active]:bg-info">
           <ClipboardList className="w-3 h-3" /> Plans
         </TabsTrigger>
       </TabsList>

@@ -39,11 +39,11 @@ export const WORKFLOW_LANES: WorkflowLane[] = [
     table: 'clinical_findings',
     statusField: 'status',
     columns: [
-      { id: 'active', title: 'Active Findings', color: 'bg-yellow-500' },
-      { id: 'plan_pending', title: 'Plan Pending', color: 'bg-orange-500' },
-      { id: 'plan_approved', title: 'Plan Approved', color: 'bg-blue-500' },
+      { id: 'active', title: 'Active Findings', color: 'bg-warning' },
+      { id: 'plan_pending', title: 'Plan Pending', color: 'bg-warning' },
+      { id: 'plan_approved', title: 'Plan Approved', color: 'bg-info' },
       { id: 'in_treatment', title: 'In Treatment', color: 'bg-primary' },
-      { id: 'completed', title: 'Completed', color: 'bg-purple-500' },
+      { id: 'completed', title: 'Completed', color: 'bg-primary' },
     ],
   },
   {
@@ -56,8 +56,8 @@ export const WORKFLOW_LANES: WorkflowLane[] = [
     columns: [
       // Aligned with production_jobs.current_stage values used by ProductionDashboard.
       { id: 'scan_received', title: 'Scan Received', color: 'bg-muted-foreground' },
-      { id: 'design', title: 'In Design', color: 'bg-blue-500' },
-      { id: 'design_approval', title: 'Design Approval', color: 'bg-orange-500' },
+      { id: 'design', title: 'In Design', color: 'bg-info' },
+      { id: 'design_approval', title: 'Design Approval', color: 'bg-warning' },
     ],
   },
   {
@@ -70,12 +70,12 @@ export const WORKFLOW_LANES: WorkflowLane[] = [
     columns: [
       // Aligned with production_jobs.current_stage values used by ProductionDashboard.
       { id: 'printing', title: 'Printing', color: 'bg-muted-foreground' },
-      { id: 'thermoforming', title: 'Thermoforming', color: 'bg-blue-500' },
-      { id: 'trimming', title: 'Trimming', color: 'bg-indigo-500' },
-      { id: 'qc', title: 'QC', color: 'bg-yellow-500' },
-      { id: 'packing', title: 'Packing', color: 'bg-orange-500' },
+      { id: 'thermoforming', title: 'Thermoforming', color: 'bg-info' },
+      { id: 'trimming', title: 'Trimming', color: 'bg-info' },
+      { id: 'qc', title: 'QC', color: 'bg-warning' },
+      { id: 'packing', title: 'Packing', color: 'bg-warning' },
       { id: 'ready_dispatch', title: 'Ready for Dispatch', color: 'bg-primary' },
-      { id: 'dispatched', title: 'Dispatched', color: 'bg-green-500' },
+      { id: 'dispatched', title: 'Dispatched', color: 'bg-success' },
     ],
   },
   {
@@ -89,9 +89,9 @@ export const WORKFLOW_LANES: WorkflowLane[] = [
     statusField: 'status',
     columns: [
       { id: 'pending', title: 'Pending', color: 'bg-muted-foreground' },
-      { id: 'packed', title: 'Packed', color: 'bg-blue-500' },
+      { id: 'packed', title: 'Packed', color: 'bg-info' },
       { id: 'shipped', title: 'Shipped', color: 'bg-primary' },
-      { id: 'delivered', title: 'Delivered', color: 'bg-green-500' },
+      { id: 'delivered', title: 'Delivered', color: 'bg-success' },
       { id: 'returned', title: 'Returned', color: 'bg-destructive' },
     ],
   },
@@ -104,9 +104,9 @@ export const WORKFLOW_LANES: WorkflowLane[] = [
     statusField: 'status',
     columns: [
       { id: 'draft', title: 'Draft', color: 'bg-muted-foreground' },
-      { id: 'pending', title: 'Pending', color: 'bg-yellow-500' },
-      { id: 'partially_paid', title: 'Partially Paid', color: 'bg-orange-500' },
-      { id: 'paid', title: 'Paid', color: 'bg-green-500' },
+      { id: 'pending', title: 'Pending', color: 'bg-warning' },
+      { id: 'partially_paid', title: 'Partially Paid', color: 'bg-warning' },
+      { id: 'paid', title: 'Paid', color: 'bg-success' },
       { id: 'overdue', title: 'Overdue', color: 'bg-destructive' },
       { id: 'cancelled', title: 'Cancelled', color: 'bg-muted-foreground' },
     ],
@@ -119,11 +119,11 @@ export const WORKFLOW_LANES: WorkflowLane[] = [
     table: 'appointments',
     statusField: 'status',
     columns: [
-      { id: 'scheduled', title: 'Scheduled', color: 'bg-blue-500' },
+      { id: 'scheduled', title: 'Scheduled', color: 'bg-info' },
       { id: 'confirmed', title: 'Confirmed', color: 'bg-primary' },
-      { id: 'checked_in', title: 'Checked In', color: 'bg-yellow-500' },
-      { id: 'completed', title: 'Completed', color: 'bg-green-500' },
-      { id: 'no_show', title: 'No Show', color: 'bg-orange-500' },
+      { id: 'checked_in', title: 'Checked In', color: 'bg-warning' },
+      { id: 'completed', title: 'Completed', color: 'bg-success' },
+      { id: 'no_show', title: 'No Show', color: 'bg-warning' },
       { id: 'cancelled', title: 'Cancelled', color: 'bg-destructive' },
     ],
   },

@@ -169,7 +169,7 @@ export default function ProcedureExecutionVoice({ patientId, onApplied }: Props)
           <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
             {processing ? <Loader2 className="h-4 w-4 text-primary animate-spin" />
               : recording ? <Mic className="h-4 w-4 text-destructive animate-pulse" />
-              : transcript ? <CheckCircle2 className="h-4 w-4 text-green-600" />
+              : transcript ? <CheckCircle2 className="h-4 w-4 text-success" />
               : <Sparkles className="h-4 w-4 text-primary" />}
           </div>
           <div className="flex-1 min-w-0">

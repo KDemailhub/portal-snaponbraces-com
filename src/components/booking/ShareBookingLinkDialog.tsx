@@ -145,7 +145,7 @@ export default function ShareBookingLinkDialog({
             <p className="text-[11px] text-muted-foreground">
               Expires {new Date(issued.expires_at).toLocaleString('en-GB')} · {issued.max_uses} uses
             </p>
-            <p className="text-[10px] text-amber-600">
+            <p className="text-[10px] text-warning">
               Save this link now — for security, the raw token cannot be shown again.
             </p>
           </div>

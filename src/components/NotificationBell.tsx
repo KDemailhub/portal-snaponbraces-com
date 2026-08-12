@@ -9,14 +9,14 @@ import { useNavCounts } from '@/hooks/useNavCounts';
 
 const typeIcon = (title: string) => {
   const t = title.toLowerCase();
-  if (t.includes('case') && t.includes('submit')) return <FilePlus className="w-3.5 h-3.5 text-blue-500" />;
-  if (t.includes('status')) return <RefreshCw className="w-3.5 h-3.5 text-orange-500" />;
-  if (t.includes('remark') || t.includes('message')) return <MessageSquare className="w-3.5 h-3.5 text-green-500" />;
-  if (t.includes('mention') || t.includes('@')) return <AtSign className="w-3.5 h-3.5 text-purple-500" />;
-  if (t.includes('invoice')) return <Receipt className="w-3.5 h-3.5 text-blue-500" />;
+  if (t.includes('case') && t.includes('submit')) return <FilePlus className="w-3.5 h-3.5 text-info" />;
+  if (t.includes('status')) return <RefreshCw className="w-3.5 h-3.5 text-warning" />;
+  if (t.includes('remark') || t.includes('message')) return <MessageSquare className="w-3.5 h-3.5 text-success" />;
+  if (t.includes('mention') || t.includes('@')) return <AtSign className="w-3.5 h-3.5 text-primary" />;
+  if (t.includes('invoice')) return <Receipt className="w-3.5 h-3.5 text-info" />;
   if (t.includes('overdue')) return <AlertCircle className="w-3.5 h-3.5 text-destructive" />;
-  if (t.includes('payment')) return <CheckCircle className="w-3.5 h-3.5 text-green-500" />;
-  if (t.includes('complete') || t.includes('ready')) return <Package className="w-3.5 h-3.5 text-teal-500" />;
+  if (t.includes('payment')) return <CheckCircle className="w-3.5 h-3.5 text-success" />;
+  if (t.includes('complete') || t.includes('ready')) return <Package className="w-3.5 h-3.5 text-success" />;
   return <Bell className="w-3.5 h-3.5 text-muted-foreground" />;
 };
 

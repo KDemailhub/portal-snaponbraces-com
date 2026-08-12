@@ -353,7 +353,7 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
             return (
               <div key={`f-${f.id}`} className="flex items-center gap-1.5" title={firstCode || label}>
                 <span aria-hidden className="w-2 h-2 rounded-sm shrink-0" style={{ backgroundColor: swatchColor }} />
-                <span className="font-medium text-amber-600">Finding:</span>
+                <span className="font-medium text-warning">Finding:</span>
                 <span className="flex-1 truncate">{label}</span>
                 <Badge variant="outline" className="text-[8px]">{f.severity}</Badge>
               </div>
@@ -364,7 +364,7 @@ const ClinicalToothChart: React.FC<ClinicalToothChartProps> = ({
             return (
               <div key={`p-${p.id}`} className="flex items-center gap-1.5">
                 <span aria-hidden className="w-2 h-2 rounded-sm shrink-0" style={{ backgroundColor: swatchColor }} />
-                <span className="font-medium text-blue-600">{p.status === 'completed' ? 'Done' : p.status === 'in_progress' ? 'In progress' : 'Planned'}:</span>
+                <span className="font-medium text-info">{p.status === 'completed' ? 'Done' : p.status === 'in_progress' ? 'In progress' : 'Planned'}:</span>
                 <span className="flex-1">{p.procedure_name}</span>
               </div>
             );

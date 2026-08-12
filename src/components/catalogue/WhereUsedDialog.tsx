@@ -44,7 +44,7 @@ export default function WhereUsedDialog({ open, onOpenChange, kind, rowId, rowNa
       <DialogContent>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base">
-            {report.total > 0 ? <AlertTriangle className="h-4 w-4 text-amber-600" /> : <Trash2 className="h-4 w-4" />}
+            {report.total > 0 ? <AlertTriangle className="h-4 w-4 text-warning" /> : <Trash2 className="h-4 w-4" />}
             Delete "{rowName}"?
           </DialogTitle>
           <DialogDescription className="text-xs">
@@ -58,7 +58,7 @@ export default function WhereUsedDialog({ open, onOpenChange, kind, rowId, rowNa
             <p className="text-muted-foreground text-xs">No references found in invoices, plans, jobs, or stock history.</p>
           ) : (
             <div className="space-y-1.5">
-              <p className="text-xs text-amber-700">Used by {report.total} historical record{report.total === 1 ? '' : 's'}:</p>
+              <p className="text-xs text-warning">Used by {report.total} historical record{report.total === 1 ? '' : 's'}:</p>
               <div className="flex flex-wrap gap-1.5">
                 {report.hits.map((h) => <Badge key={h.label} variant="outline" className="text-[10px]">{h.label}</Badge>)}
               </div>

@@ -18,9 +18,9 @@ export interface KpiTileProps {
 
 const TONE: Record<NonNullable<KpiTileProps['tone']>, string> = {
   default: 'border-border',
-  warn: 'border-amber-300 dark:border-amber-700',
+  warn: 'border-warning/30 dark:border-warning/30',
   bad: 'border-destructive/50',
-  good: 'border-emerald-300 dark:border-emerald-700',
+  good: 'border-success/30 dark:border-success/30',
 };
 
 export default function KpiTile({ label, value, to, icon: Icon, tone = 'default', hint }: KpiTileProps) {

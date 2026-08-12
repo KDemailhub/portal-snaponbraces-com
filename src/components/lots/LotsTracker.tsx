@@ -26,15 +26,15 @@ import { toast } from '@/hooks/use-toast';
 
 const STATUS_TONE: Record<string, string> = {
   planned: 'bg-muted text-muted-foreground',
-  awaiting_approval: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
-  approved: 'bg-blue-500/15 text-blue-700 dark:text-blue-300',
-  in_production: 'bg-blue-500/15 text-blue-700 dark:text-blue-300',
-  ready_dispatch: 'bg-purple-500/15 text-purple-700 dark:text-purple-300',
-  shipped: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300',
-  delivered: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
-  acknowledged: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
-  handed_over: 'bg-emerald-600/20 text-emerald-700 dark:text-emerald-300',
-  completed: 'bg-emerald-600/20 text-emerald-700 dark:text-emerald-300',
+  awaiting_approval: 'bg-warning text-warning dark:text-warning',
+  approved: 'bg-info text-info dark:text-info',
+  in_production: 'bg-info text-info dark:text-info',
+  ready_dispatch: 'bg-primary text-primary dark:text-primary',
+  shipped: 'bg-info text-info dark:text-info',
+  delivered: 'bg-success text-success dark:text-success',
+  acknowledged: 'bg-success text-success dark:text-success',
+  handed_over: 'bg-success text-success dark:text-success',
+  completed: 'bg-success text-success dark:text-success',
   cancelled: 'bg-destructive/15 text-destructive',
 };
 

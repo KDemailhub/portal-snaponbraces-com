@@ -62,19 +62,19 @@ const ROLE_GROUPS: { label: string; roles: { value: AppRole; label: string; desc
 ];
 
 const ROLE_COLORS: Record<string, string> = {
-  admin: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400',
-  coordinator: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400',
-  receptionist: 'bg-violet-100 text-violet-800 dark:bg-violet-900/30 dark:text-violet-400',
-  production: 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400',
-  designer: 'bg-pink-100 text-pink-800 dark:bg-pink-900/30 dark:text-pink-400',
-  dispatch: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/30 dark:text-cyan-400',
-  accounts: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
-  sales: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
-  customer_agent: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-400',
-  lab: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400',
-  clinic: 'bg-teal-100 text-teal-800 dark:bg-teal-900/30 dark:text-teal-400',
-  doctor: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400',
-  user: 'bg-slate-100 text-slate-800 dark:bg-slate-900/30 dark:text-slate-400',
+  admin: 'bg-destructive/10 text-destructive dark:bg-destructive dark:text-destructive',
+  coordinator: 'bg-primary/10 text-primary dark:bg-primary dark:text-primary',
+  receptionist: 'bg-primary/10 text-primary dark:bg-primary dark:text-primary',
+  production: 'bg-warning/10 text-warning dark:bg-warning dark:text-warning',
+  designer: 'bg-destructive/10 text-destructive dark:bg-destructive dark:text-destructive',
+  dispatch: 'bg-info/10 text-info dark:bg-info dark:text-info',
+  accounts: 'bg-success/10 text-success dark:bg-success dark:text-success',
+  sales: 'bg-info/10 text-info dark:bg-info dark:text-info',
+  customer_agent: 'bg-info/10 text-info dark:bg-info dark:text-info',
+  lab: 'bg-warning/10 text-warning dark:bg-warning dark:text-warning',
+  clinic: 'bg-success/10 text-success dark:bg-success dark:text-success',
+  doctor: 'bg-success/10 text-success dark:bg-success dark:text-success',
+  user: 'bg-muted text-muted-foreground dark:bg-muted dark:text-muted-foreground',
 };
 
 export { ROLE_GROUPS, ROLE_COLORS };
@@ -298,7 +298,7 @@ export default function CreateUserDialog({ patients, onCreated }: CreateUserDial
             <div className="flex flex-wrap gap-1.5">
               {assignments.map((a, i) => (
                 <Badge key={i} variant="secondary" className="gap-1 pr-1">
-                  {a.is_primary && <Star className="w-3 h-3 fill-yellow-500 text-yellow-500" />}
+                  {a.is_primary && <Star className="w-3 h-3 fill-warning text-warning" />}
                   <span className="text-xs capitalize">{a.type}:</span>
                   <span className="text-xs font-medium">
                     {a.type === 'patient' ? patients.find(p => p.id === a.value)?.patient_name || a.value : a.value}

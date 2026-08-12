@@ -194,12 +194,12 @@ export default function Profile() {
       <Header title="My Profile" />
       <main className="container mx-auto px-4 py-6 max-w-lg space-y-6">
         {enrollMfaForced && isAdmin && !mfaEnrolled && (
-          <Card className="border-amber-500/40 bg-amber-500/5">
+          <Card className="border-warning/30 bg-warning">
             <CardContent className="pt-4 text-sm">
               <div className="flex items-start gap-2">
-                <ShieldCheck className="w-5 h-5 text-amber-600 mt-0.5 shrink-0" />
+                <ShieldCheck className="w-5 h-5 text-warning mt-0.5 shrink-0" />
                 <div>
-                  <div className="font-medium text-amber-700 dark:text-amber-300">Two-factor authentication required</div>
+                  <div className="font-medium text-warning dark:text-warning">Two-factor authentication required</div>
                   <p className="text-xs text-muted-foreground mt-1">
                     Your administrator has required MFA for admin accounts. Complete enrollment below to continue using the application.
                   </p>
@@ -327,7 +327,7 @@ export default function Profile() {
                 </div>
               ) : mfaEnrolled ? (
                 <div className="space-y-3">
-                  <div className="flex items-center gap-2 text-sm text-green-600">
+                  <div className="flex items-center gap-2 text-sm text-success">
                     <ShieldCheck className="w-4 h-4" /> Two-factor authentication is enabled
                   </div>
                   <Button variant="outline" size="sm" className="text-destructive" onClick={() => setConfirmUnenrollOpen(true)}>

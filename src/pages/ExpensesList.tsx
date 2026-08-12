@@ -374,7 +374,7 @@ export default function ExpensesList() {
                 </div>
 
                 {currency !== baseCurrency && (
-                  <div className="grid grid-cols-2 gap-2 p-2 rounded border border-amber-200 bg-amber-50/50 dark:bg-amber-900/10">
+                  <div className="grid grid-cols-2 gap-2 p-2 rounded border border-warning/30 bg-warning/10 dark:bg-warning">
                     <div>
                       <Label className="text-[10px]">Base currency</Label>
                       <Select value={baseCurrency} onValueChange={setBaseCurrency}>
@@ -452,7 +452,7 @@ export default function ExpensesList() {
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-medium text-sm">{exp.description}</span>
                       <Badge variant="outline" className="text-[10px]">{exp.category}</Badge>
-                      {exp.is_billable && <Badge className="text-[10px] bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">Billable</Badge>}
+                      {exp.is_billable && <Badge className="text-[10px] bg-success/10 text-success dark:bg-success dark:text-success">Billable</Badge>}
                       {exp.visible_to_client && <Badge variant="secondary" className="text-[10px]">👁 Client visible</Badge>}
                     </div>
                     <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1 flex-wrap">

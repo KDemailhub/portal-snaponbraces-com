@@ -78,7 +78,7 @@ export default function AdminPermissionsMatrix() {
                   const has = grants[r]?.has(p.id);
                   return (
                     <td key={r} className="text-center px-2 py-1.5">
-                      {has ? <Check className="w-3.5 h-3.5 text-emerald-500 mx-auto" /> : <Minus className="w-3 h-3 text-muted-foreground/40 mx-auto" />}
+                      {has ? <Check className="w-3.5 h-3.5 text-success mx-auto" /> : <Minus className="w-3 h-3 text-muted-foreground/40 mx-auto" />}
                     </td>
                   );
                 })}

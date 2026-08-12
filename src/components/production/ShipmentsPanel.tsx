@@ -239,7 +239,7 @@ export default function ShipmentsPanel({ showHeader = true }: { showHeader?: boo
                     <p className="text-sm font-medium truncate">{(job as any).case_requests?.patient_name || job.display_id}</p>
                     <p className="text-[10px] text-muted-foreground">{job.job_type} · {job.arch}</p>
                   </div>
-                  <Badge className={`text-[9px] ${job.priority === 'urgent' ? 'bg-destructive/10 text-destructive' : job.priority === 'rush' ? 'bg-orange-100 text-orange-700' : ''}`}>{job.priority}</Badge>
+                  <Badge className={`text-[9px] ${job.priority === 'urgent' ? 'bg-destructive/10 text-destructive' : job.priority === 'rush' ? 'bg-warning/10 text-warning' : ''}`}>{job.priority}</Badge>
                 </div>
               ))}
             </div>
@@ -267,8 +267,8 @@ export default function ShipmentsPanel({ showHeader = true }: { showHeader?: boo
         {filteredShipments.map(shipment => (
           <Card key={shipment.id}>
             <CardContent className="p-4 flex items-center gap-4 flex-wrap sm:flex-nowrap">
-              <div className={`p-2 rounded-lg ${shipment.status === 'delivered' ? 'bg-green-100 dark:bg-green-900/20' : 'bg-blue-100 dark:bg-blue-900/20'}`}>
-                {shipment.status === 'delivered' ? <CheckCircle className="h-5 w-5 text-green-600" /> : <Truck className="h-5 w-5 text-blue-600" />}
+              <div className={`p-2 rounded-lg ${shipment.status === 'delivered' ? 'bg-success/10 dark:bg-success' : 'bg-info/10 dark:bg-info'}`}>
+                {shipment.status === 'delivered' ? <CheckCircle className="h-5 w-5 text-success" /> : <Truck className="h-5 w-5 text-info" />}
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">

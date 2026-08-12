@@ -60,7 +60,7 @@ export default function TodayCheckInsTile() {
         <div className="text-xs font-medium">Today's check-ins</div>
         <div className="text-[11px] text-muted-foreground flex items-center gap-2 mt-0.5">
           <span className="inline-flex items-center gap-1">
-            <UserCheck className="h-3 w-3 text-emerald-600" />
+            <UserCheck className="h-3 w-3 text-success" />
             {counts.checkedIn}/{counts.total} checked in
           </span>
           <span className="text-muted-foreground/50">·</span>

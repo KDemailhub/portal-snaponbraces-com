@@ -28,7 +28,7 @@ const ROLE_META: Record<LensRole, { title: string; icon: React.ElementType; tagl
 };
 
 const Stat = ({ label, value, accent }: { label: string; value: string | number; accent?: 'good' | 'warn' | 'bad' }) => {
-  const tone = accent === 'bad' ? 'text-destructive' : accent === 'warn' ? 'text-amber-600 dark:text-amber-500' : accent === 'good' ? 'text-emerald-600 dark:text-emerald-500' : 'text-foreground';
+  const tone = accent === 'bad' ? 'text-destructive' : accent === 'warn' ? 'text-warning dark:text-warning' : accent === 'good' ? 'text-success dark:text-success' : 'text-foreground';
   return (
     <div className="rounded-lg border bg-card p-3">
       <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p>

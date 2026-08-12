@@ -41,15 +41,15 @@ interface ProductionJob {
 }
 
 const ALL_PIPELINE_STAGES = [
-  { key: 'scan_received', label: 'Scan Received', color: 'bg-slate-100 dark:bg-slate-800', group: 'pre' },
-  { key: 'design', label: 'Design', color: 'bg-blue-50 dark:bg-blue-900/20', group: 'design' },
-  { key: 'design_approval', label: 'Design Approval', color: 'bg-indigo-50 dark:bg-indigo-900/20', group: 'design' },
-  { key: 'printing', label: 'Printing', color: 'bg-purple-50 dark:bg-purple-900/20', group: 'production' },
-  { key: 'thermoforming', label: 'Thermoforming', color: 'bg-pink-50 dark:bg-pink-900/20', group: 'production' },
-  { key: 'trimming', label: 'Trimming', color: 'bg-amber-50 dark:bg-amber-900/20', group: 'production' },
-  { key: 'qc', label: 'QC', color: 'bg-orange-50 dark:bg-orange-900/20', group: 'production' },
-  { key: 'packing', label: 'Packing', color: 'bg-teal-50 dark:bg-teal-900/20', group: 'post' },
-  { key: 'ready_dispatch', label: 'Ready', color: 'bg-green-50 dark:bg-green-900/20', group: 'post' },
+  { key: 'scan_received', label: 'Scan Received', color: 'bg-muted dark:bg-muted', group: 'pre' },
+  { key: 'design', label: 'Design', color: 'bg-info/10 dark:bg-info', group: 'design' },
+  { key: 'design_approval', label: 'Design Approval', color: 'bg-info/10 dark:bg-info', group: 'design' },
+  { key: 'printing', label: 'Printing', color: 'bg-primary/10 dark:bg-primary', group: 'production' },
+  { key: 'thermoforming', label: 'Thermoforming', color: 'bg-destructive/10 dark:bg-destructive', group: 'production' },
+  { key: 'trimming', label: 'Trimming', color: 'bg-warning/10 dark:bg-warning', group: 'production' },
+  { key: 'qc', label: 'QC', color: 'bg-warning/10 dark:bg-warning', group: 'production' },
+  { key: 'packing', label: 'Packing', color: 'bg-success/10 dark:bg-success', group: 'post' },
+  { key: 'ready_dispatch', label: 'Ready', color: 'bg-success/10 dark:bg-success', group: 'post' },
 ];
 
 

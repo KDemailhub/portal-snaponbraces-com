@@ -83,27 +83,27 @@ export default function WorkOrderDetail() {
   };
 
   const getFileIcon = (type: string) => {
-    if (type?.startsWith('image/')) return <Image className="w-4 h-4 text-blue-500" />;
-    if (type?.startsWith('video/')) return <Film className="w-4 h-4 text-purple-500" />;
-    if (type?.startsWith('audio/')) return <Music className="w-4 h-4 text-green-500" />;
-    if (type?.includes('pdf')) return <FileText className="w-4 h-4 text-red-500" />;
-    if (type?.includes('stl') || type?.includes('model')) return <Box className="w-4 h-4 text-orange-500" />;
+    if (type?.startsWith('image/')) return <Image className="w-4 h-4 text-info" />;
+    if (type?.startsWith('video/')) return <Film className="w-4 h-4 text-primary" />;
+    if (type?.startsWith('audio/')) return <Music className="w-4 h-4 text-success" />;
+    if (type?.includes('pdf')) return <FileText className="w-4 h-4 text-destructive" />;
+    if (type?.includes('stl') || type?.includes('model')) return <Box className="w-4 h-4 text-warning" />;
     return <FileText className="w-4 h-4 text-muted-foreground" />;
   };
 
   const statusColor = (s: string) => {
     const map: Record<string, string> = {
-      draft: 'bg-muted text-muted-foreground', pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
-      accepted: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
-      rejected: 'bg-destructive/10 text-destructive', in_progress: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
-      on_hold: 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400',
+      draft: 'bg-muted text-muted-foreground', pending: 'bg-warning/10 text-warning dark:bg-warning dark:text-warning',
+      accepted: 'bg-success/10 text-success dark:bg-success dark:text-success',
+      rejected: 'bg-destructive/10 text-destructive', in_progress: 'bg-info/10 text-info dark:bg-info dark:text-info',
+      on_hold: 'bg-warning/10 text-warning dark:bg-warning dark:text-warning',
       completed: 'bg-primary/10 text-primary', discarded: 'bg-destructive/10 text-destructive',
     };
     return map[s] || 'bg-muted text-muted-foreground';
   };
 
   const priorityColor = (p: string) => {
-    const map: Record<string, string> = { low: 'bg-muted text-muted-foreground', normal: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400', high: 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400', urgent: 'bg-destructive/10 text-destructive' };
+    const map: Record<string, string> = { low: 'bg-muted text-muted-foreground', normal: 'bg-info/10 text-info dark:bg-info dark:text-info', high: 'bg-warning/10 text-warning dark:bg-warning dark:text-warning', urgent: 'bg-destructive/10 text-destructive' };
     return map[p] || map.normal;
   };
 
@@ -195,7 +195,7 @@ export default function WorkOrderDetail() {
 
         {/* SLA Timer */}
         {daysRemaining !== null && ['in_progress', 'accepted'].includes(caseData.status) && (
-          <Card className={`${daysRemaining < 0 ? 'border-destructive bg-destructive/5' : daysRemaining <= 2 ? 'border-orange-400 bg-orange-50 dark:bg-orange-950/20' : 'border-green-400 bg-green-50 dark:bg-green-950/20'}`}>
+          <Card className={`${daysRemaining < 0 ? 'border-destructive bg-destructive/5' : daysRemaining <= 2 ? 'border-warning/30 bg-warning/10 dark:bg-warning' : 'border-success/30 bg-success/10 dark:bg-success'}`}>
             <CardContent className="p-3 flex items-center gap-2">
               {daysRemaining < 0 ? (
                 <><AlertTriangle className="w-4 h-4 text-destructive" /><span className="text-sm font-medium text-destructive">OVERDUE by {Math.abs(daysRemaining)}d</span></>
@@ -332,7 +332,7 @@ export default function WorkOrderDetail() {
                   <div className="space-y-3">
                     {history.map((h, i) => (
                       <div key={h.id || i} className="flex items-start gap-3">
-                        <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${h.action.includes('completed') || h.action.includes('accepted') ? 'bg-green-500' : h.action.includes('rejected') || h.action.includes('discarded') ? 'bg-destructive' : 'bg-primary'}`} />
+                        <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${h.action.includes('completed') || h.action.includes('accepted') ? 'bg-success' : h.action.includes('rejected') || h.action.includes('discarded') ? 'bg-destructive' : 'bg-primary'}`} />
                         <div className="text-sm">
                           <p>{h.action}</p>
                           <p className="text-xs text-muted-foreground">{h.user_name} • {formatDateTime(h.created_at)}</p>

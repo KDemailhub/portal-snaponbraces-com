@@ -213,7 +213,7 @@ export default function BookingCalendarPanel({ token, pin, prefill, onClose, hid
   if (confirmed) {
     return (
       <div className="py-12 text-center space-y-3">
-        <CheckCircle2 className="w-10 h-10 mx-auto text-green-600" />
+        <CheckCircle2 className="w-10 h-10 mx-auto text-success" />
         <h2 className="text-lg font-semibold">Booking requested</h2>
         <p className="text-sm text-muted-foreground">
           We've notified <span className="font-medium">{data?.provider.name}</span>.

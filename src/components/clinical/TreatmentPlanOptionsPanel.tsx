@@ -285,7 +285,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
     toast.success('Deleted (restorable from Archives)');
   };
 
-  const statusColor = (s: string | null) => s === 'finalized' ? 'bg-green-500/10 text-green-700' : s === 'rejected' ? 'bg-destructive/10 text-destructive' : 'bg-blue-500/10 text-blue-700';
+  const statusColor = (s: string | null) => s === 'finalized' ? 'bg-success text-success' : s === 'rejected' ? 'bg-destructive/10 text-destructive' : 'bg-info text-info';
 
   // Get linked findings info
   const getFindingBadges = (fids: string[]) => {
@@ -370,7 +370,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
                     <div className="flex items-center gap-1">
                       <Input className="h-7 text-xs flex-[1.2] min-w-0" placeholder="Code" value={p.code} onChange={e => updateProcedure(idx, 'code', e.target.value)} />
                       <Input
-                        className={`h-7 text-xs flex-1 min-w-[64px] text-right tabular-nums ${(!p.fee && p.procedure_name) ? 'border-orange-500' : ''}`}
+                        className={`h-7 text-xs flex-1 min-w-[64px] text-right tabular-nums ${(!p.fee && p.procedure_name) ? 'border-warning/30' : ''}`}
                         type="number" inputMode="decimal" placeholder="Fee"
                         value={p.fee || ''}
                         onChange={e => updateProcedure(idx, 'fee', parseFloat(e.target.value) || 0)}
@@ -390,7 +390,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
                     </div>
                   </div>
                   {!p.fee && p.procedure_name && (
-                    <p className="text-[9px] text-orange-600">⚠ Fee is 0 — pick a preset or set a price, otherwise the invoice line will be $0.</p>
+                    <p className="text-[9px] text-warning">⚠ Fee is 0 — pick a preset or set a price, otherwise the invoice line will be $0.</p>
                   )}
                 </div>
               ))}
@@ -432,7 +432,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
                       </Button>
                     )}
                     {opt.status === 'finalized' && isAdmin && (
-                      <Button size="sm" variant="outline" className="h-6 text-[10px] gap-1 text-orange-600" onClick={() => setPendingUnfinalizeId(opt.id)}>
+                      <Button size="sm" variant="outline" className="h-6 text-[10px] gap-1 text-warning" onClick={() => setPendingUnfinalizeId(opt.id)}>
                         <Undo2 className="w-3 h-3" /> Un-finalize
                       </Button>
                     )}
