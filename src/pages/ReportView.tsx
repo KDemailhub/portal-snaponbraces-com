@@ -44,24 +44,17 @@ export default function ReportView() {
   const [presetFields, setPresetFields] = useState<unknown | null>(null);
   const allowDownload = branding?.allow_companion_download !== false;
 
-  useEffect(() => { if (token) loadReport(token); }, [token]);
+  useEffect(() => { if (token) loadReport(token, null); }, [token]);
 
-  const loadReport = async (shareToken: string) => {
-    // All public-share traffic goes through the edge fn — direct table reads
-    // are blocked by RLS for anon and would silently return empty. The fn
-    // performs token validation, expiry/revoke checks, and signs media URLs.
+  const loadReport = async (shareToken: string, pin: string | null) => {
+    // All public-share traffic goes through the server fn — direct table reads
+    // are blocked by RLS for anon. It validates the token, expiry/revoke and
+    // PIN, and signs media URLs.
+    setLoading(true);
     try {
-      const projectId = import.meta.env.VITE_SUPABASE_PROJECT_ID;
-      const baseUrl = import.meta.env.VITE_SUPABASE_URL || `https://${projectId}.supabase.co`;
-      const res = await fetch(
-        `${baseUrl}/functions/v1/get-shared-report?token=${encodeURIComponent(shareToken)}&type=report`,
-      );
-      if (!res.ok) {
-        setError('Unable to load report. Please try again.');
-        setLoading(false);
-        return;
-      }
-      const data = await res.json();
+      const data: any = await getSharedReport({ data: { token: shareToken, type: 'report', pin } });
+      if (data?.needs_pin) { setNeedsPin(true); setPinMessage(data.error || null); setLoading(false); return; }
+      setNeedsPin(false);
       if (data.revoked) { setRevoked(true); setLoading(false); return; }
       if (data.error) { setError(data.error); setLoading(false); return; }
       setPatientInfo(data.patient || null);
