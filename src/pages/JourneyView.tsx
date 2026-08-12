@@ -17,6 +17,8 @@ import FeasibilityCard from '@/components/FeasibilityCard';
 import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 import HipaaShareAdvisory from '@/components/HipaaShareAdvisory';
 import UnpublishedNotice from '@/components/UnpublishedNotice';
+import SharePinPrompt from '@/components/share/SharePinPrompt';
+import { getSharedReport } from '@/lib/get-shared-report.functions';
 import WatermarkedImage, { primeBrandingCache } from '@/components/WatermarkedImage';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import RichTextView from '@/components/RichTextView';
@@ -173,6 +175,7 @@ export default function JourneyView({ shareType }: { shareType?: 'journey' | 'ph
       </main>
     </div>
   );
+  if (needsPin) return <SharePinPrompt message={pinMessage} onSubmit={(p) => token && loadJourney(token, p)} />;
   if (revoked) return <UnpublishedNotice />;
   if (error || !patient) return (
     <UnpublishedNotice />
