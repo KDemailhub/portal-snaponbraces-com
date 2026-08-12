@@ -107,6 +107,7 @@ export default function ReportView() {
   );
 
   if (loading) return <div className="min-h-screen flex items-center justify-center bg-background"><div className="animate-pulse text-muted-foreground">Loading report...</div></div>;
+  if (needsPin) return <SharePinPrompt message={pinMessage} onSubmit={(p) => token && loadReport(token, p)} />;
   if (revoked) return <UnpublishedNotice />;
   if (error || !planData) return <UnpublishedNotice />;
 
