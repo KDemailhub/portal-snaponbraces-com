@@ -40,6 +40,8 @@ export default function ReportView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [revoked, setRevoked] = useState(false);
+  const [needsPin, setNeedsPin] = useState(false);
+  const [pinMessage, setPinMessage] = useState<string | null>(null);
   const [branding, setBranding] = useState<{ logo_url: string | null; allow_companion_download: boolean } | null>(null);
   const [presetFields, setPresetFields] = useState<unknown | null>(null);
   const allowDownload = branding?.allow_companion_download !== false;
