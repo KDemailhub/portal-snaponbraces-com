@@ -16,6 +16,8 @@ import FeasibilityCard from '@/components/FeasibilityCard';
 import FilePreviewModal, { PreviewFile } from '@/components/FilePreviewModal';
 import HipaaShareAdvisory from '@/components/HipaaShareAdvisory';
 import UnpublishedNotice from '@/components/UnpublishedNotice';
+import SharePinPrompt from '@/components/share/SharePinPrompt';
+import { getSharedReport } from '@/lib/get-shared-report.functions';
 import WatermarkedImage, { primeBrandingCache } from '@/components/WatermarkedImage';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { sanitizeSvg } from '@/lib/sanitize';
