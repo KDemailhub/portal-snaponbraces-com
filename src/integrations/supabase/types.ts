@@ -3452,6 +3452,8 @@ export type Database = {
           preset_tags: Json
           share_token: string | null
           share_token_expires_at: string | null
+          share_token_pin_hash: string | null
+          share_token_pin_set_at: string | null
           share_token_revoked_at: string | null
           status: string | null
           updated_at: string
@@ -3468,6 +3470,8 @@ export type Database = {
           preset_tags?: Json
           share_token?: string | null
           share_token_expires_at?: string | null
+          share_token_pin_hash?: string | null
+          share_token_pin_set_at?: string | null
           share_token_revoked_at?: string | null
           status?: string | null
           updated_at?: string
@@ -3484,6 +3488,8 @@ export type Database = {
           preset_tags?: Json
           share_token?: string | null
           share_token_expires_at?: string | null
+          share_token_pin_hash?: string | null
+          share_token_pin_set_at?: string | null
           share_token_revoked_at?: string | null
           status?: string | null
           updated_at?: string
@@ -5289,6 +5295,8 @@ export type Database = {
           plan_preset_id: string | null
           share_token: string | null
           share_token_expires_at: string | null
+          share_token_pin_hash: string | null
+          share_token_pin_set_at: string | null
           share_token_revoked_at: string | null
           sort_order: number
           status: string | null
@@ -5307,6 +5315,8 @@ export type Database = {
           plan_preset_id?: string | null
           share_token?: string | null
           share_token_expires_at?: string | null
+          share_token_pin_hash?: string | null
+          share_token_pin_set_at?: string | null
           share_token_revoked_at?: string | null
           sort_order?: number
           status?: string | null
@@ -5325,6 +5335,8 @@ export type Database = {
           plan_preset_id?: string | null
           share_token?: string | null
           share_token_expires_at?: string | null
+          share_token_pin_hash?: string | null
+          share_token_pin_set_at?: string | null
           share_token_revoked_at?: string | null
           sort_order?: number
           status?: string | null
@@ -6167,6 +6179,10 @@ export type Database = {
       revoke_booking_token: { Args: { _token: string }; Returns: undefined }
       set_patient_portal_pin: {
         Args: { _patient_id: string; _pin: string }
+        Returns: undefined
+      }
+      set_share_token_pin: {
+        Args: { _id: string; _pin: string; _target: string }
         Returns: undefined
       }
       submit_patient_portal_action: {
