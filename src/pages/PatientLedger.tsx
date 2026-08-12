@@ -41,7 +41,7 @@ const MODULES: ModuleSpec[] = [
   { key: 'production',   label: 'Production',   route: (id) => `/production?patientId=${id}` },
   { key: 'dispatch',     label: 'Dispatch',     route: (id) => `/dispatch?patientId=${id}` },
   { key: 'invoices',     label: 'Invoices',     route: (id) => `/billing?patientId=${id}` },
-  { key: 'appointments', label: 'Appointments', route: (id) => `/calendar?patientId=${id}` },
+  { key: 'appointments', label: 'Appointments', route: (id) => `/appointments?patientId=${id}` },
 ];
 
 interface PatientRow {
