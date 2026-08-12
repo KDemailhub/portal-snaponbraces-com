@@ -58,14 +58,14 @@ const TYPES = ['consultation', 'procedure', 'followup', 'emergency', 'checkup'];
 const STATUSES = ['pending_confirmation', 'scheduled', 'confirmed', 'checked_in', 'in_progress', 'completed', 'cancelled', 'no_show', 'rejected'];
 
 const STATUS_COLORS: Record<string, string> = {
-  pending_confirmation: 'bg-warning/10 text-warning dark:bg-warning dark:text-warning',
-  scheduled: 'bg-info/10 text-info dark:bg-info dark:text-info',
-  confirmed: 'bg-success/10 text-success dark:bg-success dark:text-success',
-  checked_in: 'bg-success/10 text-success dark:bg-success dark:text-success',
-  in_progress: 'bg-warning/10 text-warning dark:bg-warning dark:text-warning',
+  pending_confirmation: 'bg-warning/10 text-warning',
+  scheduled: 'bg-info/10 text-info',
+  confirmed: 'bg-success/10 text-success',
+  checked_in: 'bg-success/10 text-success',
+  in_progress: 'bg-warning/10 text-warning',
   completed: 'bg-primary/10 text-primary',
-  cancelled: 'bg-destructive/10 text-destructive dark:bg-destructive dark:text-destructive',
-  rejected: 'bg-destructive/10 text-destructive dark:bg-destructive dark:text-destructive',
+  cancelled: 'bg-destructive/10 text-destructive',
+  rejected: 'bg-destructive/10 text-destructive',
   no_show: 'bg-muted text-muted-foreground',
 };
 
@@ -655,7 +655,7 @@ export default function AppointmentCalendar() {
             </CardHeader>
             <CardContent className="space-y-2">
               {waitingNow.map(appt => (
-                <div key={appt.id} className="flex items-center justify-between p-3 rounded-lg bg-success/10 dark:bg-success border border-success/30 dark:border-success/30">
+                <div key={appt.id} className="flex items-center justify-between p-3 rounded-lg bg-success/10 border border-success/30">
                   <div className="flex items-center gap-2">
                     <div className="w-2 h-2 rounded-full bg-success animate-pulse" />
                     <div>
@@ -787,7 +787,7 @@ export default function AppointmentCalendar() {
             </CardHeader>
             <CardContent className="space-y-2">
               {pendingRequests.map(a => (
-                <div key={a.id} className="flex items-center justify-between p-3 rounded-lg bg-warning/10 dark:bg-warning border border-warning/30 dark:border-warning/30">
+                <div key={a.id} className="flex items-center justify-between p-3 rounded-lg bg-warning/10 border border-warning/30">
                   <div>
                     <p className="text-sm font-medium cursor-pointer hover:text-primary hover:underline" onClick={() => navigate(`/patient/${a.patient_id}`)}>{getPatientName(a.patient_id)}</p>
                     <p className="text-xs text-muted-foreground">{format(parseISO(a.appointment_date), 'dd/MM/yyyy')} at {a.start_time?.substring(0, 5)} • {a.type}{a.provider_name ? ` • ${a.provider_name}` : ''}</p>

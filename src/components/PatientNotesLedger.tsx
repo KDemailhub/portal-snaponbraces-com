@@ -43,13 +43,13 @@ interface PatientNote {
 
 const SOURCE_META: Record<string, { label: string; color: string; Icon: typeof Stethoscope }> = {
   manual:    { label: 'Note',      color: 'bg-muted text-foreground',                                Icon: Pencil },
-  finding:   { label: 'Finding',   color: 'bg-warning text-warning dark:text-warning',     Icon: Stethoscope },
-  procedure: { label: 'Procedure', color: 'bg-info text-info dark:text-info',        Icon: ClipboardList },
-  consent:   { label: 'Consent',   color: 'bg-primary text-primary dark:text-primary',  Icon: FileSignature },
-  invoice:   { label: 'Invoice',   color: 'bg-success text-success dark:text-success', Icon: Receipt },
-  receipt:   { label: 'Receipt',   color: 'bg-success text-success dark:text-success',        Icon: CreditCard },
-  voice:     { label: 'Voice',     color: 'bg-destructive text-destructive dark:text-destructive',        Icon: Mic },
-  'ai-voice':{ label: 'AI Voice',  color: 'bg-destructive text-destructive dark:text-destructive',        Icon: Mic },
+  finding:   { label: 'Finding',   color: 'bg-warning/15 text-warning',     Icon: Stethoscope },
+  procedure: { label: 'Procedure', color: 'bg-info/15 text-info',        Icon: ClipboardList },
+  consent:   { label: 'Consent',   color: 'bg-primary/15 text-primary',  Icon: FileSignature },
+  invoice:   { label: 'Invoice',   color: 'bg-success/15 text-success', Icon: Receipt },
+  receipt:   { label: 'Receipt',   color: 'bg-success/15 text-success',        Icon: CreditCard },
+  voice:     { label: 'Voice',     color: 'bg-destructive/15 text-destructive',        Icon: Mic },
+  'ai-voice':{ label: 'AI Voice',  color: 'bg-destructive/15 text-destructive',        Icon: Mic },
 };
 
 type DateFilter = 'today' | '7d' | 'all';

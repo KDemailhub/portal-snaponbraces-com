@@ -289,8 +289,8 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
     return <Clock className="w-3 h-3 text-muted-foreground" />;
   };
 
-  const statusColor = (s: string | null) => s === 'completed' ? 'bg-success text-success' : s === 'in_progress' ? 'bg-warning text-warning' : 'bg-muted text-muted-foreground';
-  const billingColor = (s: string | null) => s === 'billed' ? 'bg-success text-success' : s === 'unbilled' ? 'bg-warning text-warning' : 'bg-muted text-muted-foreground';
+  const statusColor = (s: string | null) => s === 'completed' ? 'bg-success/15 text-success' : s === 'in_progress' ? 'bg-warning/15 text-warning' : 'bg-muted text-muted-foreground';
+  const billingColor = (s: string | null) => s === 'billed' ? 'bg-success/15 text-success' : s === 'unbilled' ? 'bg-warning/15 text-warning' : 'bg-muted text-muted-foreground';
 
   const unbilledProcedures = procedures.filter(p => p.status === 'completed' && p.billing_status === 'unbilled');
   const unbilledTotal = unbilledProcedures.reduce((s, p) => s + (p.fee || 0), 0);
@@ -354,7 +354,7 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
             <CardTitle className="text-sm">Procedure Execution</CardTitle>
             <div className="flex items-center gap-2">
               {unbilledTotal > 0 && (
-                <Badge className="bg-warning text-warning gap-1">
+                <Badge className="bg-warning/15 text-warning gap-1">
                   <DollarSign className="w-3 h-3" /> ${unbilledTotal.toLocaleString()} unbilled
                 </Badge>
               )}
@@ -373,7 +373,7 @@ export default function ProcedureExecutionInline({ patientId, patientName, onBil
             <p className="text-xs font-semibold flex items-center gap-1"><Syringe className="w-3 h-3" /> Execution</p>
             <div className="flex items-center gap-1">
               {unbilledTotal > 0 && (
-                <Badge className="bg-warning text-warning gap-1 text-[9px]">
+                <Badge className="bg-warning/15 text-warning gap-1 text-[9px]">
                   ${unbilledTotal.toLocaleString()} unbilled
                 </Badge>
               )}

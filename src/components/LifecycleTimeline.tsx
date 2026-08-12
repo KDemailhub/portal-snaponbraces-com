@@ -49,14 +49,14 @@ interface MergedItem {
 }
 
 const EVENT_TONE: Record<string, string> = {
-  'treatment_plan': 'bg-info text-info dark:text-info',
-  'production_job': 'bg-warning text-warning dark:text-warning',
-  'invoice': 'bg-success text-success dark:text-success',
+  'treatment_plan': 'bg-info/15 text-info',
+  'production_job': 'bg-warning/15 text-warning',
+  'invoice': 'bg-success/15 text-success',
   'appointment': 'bg-primary/15 text-primary',
-  'consent': 'bg-primary text-primary dark:text-primary',
-  'inventory_item': 'bg-warning text-warning dark:text-warning',
-  'case_request': 'bg-info text-info dark:text-info',
-  'clinical_finding': 'bg-destructive text-destructive dark:text-destructive',
+  'consent': 'bg-primary/15 text-primary',
+  'inventory_item': 'bg-warning/15 text-warning',
+  'case_request': 'bg-info/15 text-info',
+  'clinical_finding': 'bg-destructive/15 text-destructive',
 };
 
 const COMPLETION_SUFFIXES = ['completed', 'paid', 'delivered', 'approved', 'signed', 'converted'];
@@ -182,7 +182,7 @@ export default function LifecycleTimeline({ patientId, auditLogs = [] }: { patie
       title: a.action,
       subtitle: `${a.user_name || 'Unknown'} · ${formatDateTime(a.created_at)}${a.details ? ` — ${a.details}` : ''}`,
       agg: a.target_name || 'action',
-      tone: 'bg-muted text-muted-foreground dark:text-muted-foreground',
+      tone: 'bg-muted text-muted-foreground-foreground',
       raw: a,
     }));
     return [...fromEvents, ...fromAudit].sort((a, b) => +new Date(b.at) - +new Date(a.at));

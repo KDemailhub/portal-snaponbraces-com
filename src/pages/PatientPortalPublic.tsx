@@ -536,7 +536,7 @@ export default function PatientPortalPublic() {
                     </div>
                   </div>
                   {a.pending_change?.status === 'counter_proposed' && a.pending_change.counter_start && (
-                    <div className="rounded-md border border-warning/30 bg-warning/10 dark:bg-warning p-2 space-y-2 text-xs">
+                    <div className="rounded-md border border-warning/30 bg-warning/10 p-2 space-y-2 text-xs">
                       <p>
                         Your clinic proposed a new time:{' '}
                         <strong>{format(new Date(a.pending_change.counter_start), 'EEE dd MMM, HH:mm')}</strong>

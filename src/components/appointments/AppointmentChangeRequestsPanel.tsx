@@ -198,7 +198,7 @@ export default function AppointmentChangeRequestsPanel({ onChange, patientId }: 
 
   return (
     <>
-      <Card className="border-info/30 dark:border-info/30">
+      <Card className="border-info/30">
         <CardHeader className="pb-2">
           <CardTitle className="text-base flex items-center gap-2">
             <CalendarClock className="w-4 h-4 text-info" />

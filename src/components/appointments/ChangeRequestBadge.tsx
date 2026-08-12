@@ -39,7 +39,7 @@ export default function ChangeRequestBadge({ appointmentId, className }: Props) 
     >
       <Badge
         variant="outline"
-        className="gap-1 text-[10px] font-normal border-info/30 text-info dark:text-info bg-info/10 dark:bg-info"
+        className="gap-1 text-[10px] font-normal border-info/30 text-info bg-info/10"
       >
         <span className="relative flex h-1.5 w-1.5">
           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-info/10 opacity-75" />

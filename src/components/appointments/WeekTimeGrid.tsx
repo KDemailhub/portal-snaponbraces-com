@@ -27,14 +27,14 @@ const ROW_PX = 28; // height of one 30-min row
 const ROWS = ((END_HOUR - START_HOUR) * 60) / SLOT_MIN;
 
 const STATUS_TONE: Record<string, string> = {
-  pending_confirmation: 'bg-warning/10 border-warning/30 text-warning dark:bg-warning dark:text-warning',
-  scheduled: 'bg-info/10 border-info/30 text-info dark:bg-info dark:text-info',
-  confirmed: 'bg-success/10 border-success/30 text-success dark:bg-success dark:text-success',
-  checked_in: 'bg-success/10 border-success/30 text-success dark:bg-success dark:text-success',
-  in_progress: 'bg-warning/10 border-warning/30 text-warning dark:bg-warning dark:text-warning',
+  pending_confirmation: 'bg-warning/10 border-warning/30 text-warning',
+  scheduled: 'bg-info/10 border-info/30 text-info',
+  confirmed: 'bg-success/10 border-success/30 text-success',
+  checked_in: 'bg-success/10 border-success/30 text-success',
+  in_progress: 'bg-warning/10 border-warning/30 text-warning',
   completed: 'bg-primary/10 border-primary/40 text-primary',
-  cancelled: 'bg-destructive/10 border-destructive/30 text-destructive line-through opacity-70 dark:bg-destructive dark:text-destructive',
-  rejected: 'bg-destructive/10 border-destructive/30 text-destructive line-through opacity-70 dark:bg-destructive dark:text-destructive',
+  cancelled: 'bg-destructive/10 border-destructive/30 text-destructive line-through opacity-70',
+  rejected: 'bg-destructive/10 border-destructive/30 text-destructive line-through opacity-70',
   no_show: 'bg-muted border-border text-muted-foreground line-through',
 };
 

@@ -89,7 +89,7 @@ export default function PatientLedgerRail({ patientId }: { patientId: string }) 
 
             {pendingReception > 0 && (
               <Link to={`/billing?status=draft&awaiting=1`} className="block">
-                <Badge className="w-full justify-between text-[10px] bg-warning text-warning hover:bg-warning">
+                <Badge className="w-full justify-between text-[10px] bg-warning/15 text-warning hover:bg-warning">
                   <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> Pending invoicing</span>
                   <span>{pendingReception}</span>
                 </Badge>

@@ -29,11 +29,11 @@ const ValueCell = ({ value, type }: { value?: string | number; type?: 'status' |
 
   let colorClass = 'text-foreground font-semibold';
   if (type === 'status') {
-    if (str.includes('NOT') || str.includes('NO')) colorClass = 'text-destructive dark:text-destructive font-semibold';
-    else if (str.includes('FEASIBLE') || str.includes('YES')) colorClass = 'text-success dark:text-success font-semibold';
+    if (str.includes('NOT') || str.includes('NO')) colorClass = 'text-destructive font-semibold';
+    else if (str.includes('FEASIBLE') || str.includes('YES')) colorClass = 'text-success font-semibold';
   } else if (type === 'yesno') {
-    if (str === 'YES') colorClass = 'text-success dark:text-success font-semibold';
-    else if (str === 'NO') colorClass = 'text-destructive dark:text-destructive font-semibold';
+    if (str === 'YES') colorClass = 'text-success font-semibold';
+    else if (str === 'NO') colorClass = 'text-destructive font-semibold';
   }
 
   return <span className={colorClass}>{value}</span>;

@@ -54,7 +54,7 @@ const severityStyles: Record<Severity, string> = {
 
 const severityBadge: Record<Severity, string> = {
   critical: 'bg-destructive/15 text-destructive border-destructive/30',
-  warning: 'bg-warning text-warning dark:text-warning border-warning/30',
+  warning: 'bg-warning/15 text-warning border-warning/30',
   info: 'bg-muted text-muted-foreground border-border',
 };
 
@@ -399,7 +399,7 @@ export default function AdminDataQuality() {
                     <p className="text-xs text-muted-foreground mt-0.5">{chk.description}</p>
                   </div>
                 </div>
-                <Badge variant="outline" className={`shrink-0 text-xs ${clean ? 'bg-success text-success border-success/30' : severityBadge[chk.severity]}`}>
+                <Badge variant="outline" className={`shrink-0 text-xs ${clean ? 'bg-success/15 text-success border-success/30' : severityBadge[chk.severity]}`}>
                   {state?.loading ? '…' : clean ? 'clean' : `${count} ${chk.severity}`}
                 </Badge>
               </div>
@@ -458,9 +458,9 @@ function SummaryTile({
 }) {
   const toneClass = {
     critical: 'border-destructive/40 bg-destructive/5 text-destructive',
-    warning: 'border-warning/30 bg-warning text-warning dark:text-warning',
+    warning: 'border-warning/30 bg-warning/15 text-warning',
     info: 'border-border bg-muted/30 text-foreground',
-    ok: 'border-success/30 bg-success text-success dark:text-success',
+    ok: 'border-success/30 bg-success/15 text-success',
   }[tone];
   return (
     <Card className={`p-3 border ${toneClass}`}>

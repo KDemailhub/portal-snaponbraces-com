@@ -62,19 +62,19 @@ const ROLE_GROUPS: { label: string; roles: { value: AppRole; label: string; desc
 ];
 
 const ROLE_COLORS: Record<string, string> = {
-  admin: 'bg-destructive/10 text-destructive dark:bg-destructive dark:text-destructive',
-  coordinator: 'bg-primary/10 text-primary dark:bg-primary dark:text-primary',
-  receptionist: 'bg-primary/10 text-primary dark:bg-primary dark:text-primary',
-  production: 'bg-warning/10 text-warning dark:bg-warning dark:text-warning',
-  designer: 'bg-destructive/10 text-destructive dark:bg-destructive dark:text-destructive',
-  dispatch: 'bg-info/10 text-info dark:bg-info dark:text-info',
-  accounts: 'bg-success/10 text-success dark:bg-success dark:text-success',
-  sales: 'bg-info/10 text-info dark:bg-info dark:text-info',
-  customer_agent: 'bg-info/10 text-info dark:bg-info dark:text-info',
-  lab: 'bg-warning/10 text-warning dark:bg-warning dark:text-warning',
-  clinic: 'bg-success/10 text-success dark:bg-success dark:text-success',
-  doctor: 'bg-success/10 text-success dark:bg-success dark:text-success',
-  user: 'bg-muted text-muted-foreground dark:bg-muted dark:text-muted-foreground',
+  admin: 'bg-destructive/10 text-destructive',
+  coordinator: 'bg-primary/10 text-primary',
+  receptionist: 'bg-primary/10 text-primary',
+  production: 'bg-warning/10 text-warning',
+  designer: 'bg-destructive/10 text-destructive',
+  dispatch: 'bg-info/10 text-info',
+  accounts: 'bg-success/10 text-success',
+  sales: 'bg-info/10 text-info',
+  customer_agent: 'bg-info/10 text-info',
+  lab: 'bg-warning/10 text-warning',
+  clinic: 'bg-success/10 text-success',
+  doctor: 'bg-success/10 text-success',
+  user: 'bg-muted text-muted-foreground-foreground',
 };
 
 export { ROLE_GROUPS, ROLE_COLORS };

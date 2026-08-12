@@ -26,15 +26,15 @@ import { toast } from '@/hooks/use-toast';
 
 const STATUS_TONE: Record<string, string> = {
   planned: 'bg-muted text-muted-foreground',
-  awaiting_approval: 'bg-warning text-warning dark:text-warning',
-  approved: 'bg-info text-info dark:text-info',
-  in_production: 'bg-info text-info dark:text-info',
-  ready_dispatch: 'bg-primary text-primary dark:text-primary',
-  shipped: 'bg-info text-info dark:text-info',
-  delivered: 'bg-success text-success dark:text-success',
-  acknowledged: 'bg-success text-success dark:text-success',
-  handed_over: 'bg-success text-success dark:text-success',
-  completed: 'bg-success text-success dark:text-success',
+  awaiting_approval: 'bg-warning/15 text-warning',
+  approved: 'bg-info/15 text-info',
+  in_production: 'bg-info/15 text-info',
+  ready_dispatch: 'bg-primary/15 text-primary',
+  shipped: 'bg-info/15 text-info',
+  delivered: 'bg-success/15 text-success',
+  acknowledged: 'bg-success/15 text-success',
+  handed_over: 'bg-success/15 text-success',
+  completed: 'bg-success/15 text-success',
   cancelled: 'bg-destructive/15 text-destructive',
 };
 

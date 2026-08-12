@@ -76,8 +76,8 @@ function Kpi({ icon: Icon, label, value, hint, onClick, tone = 'default' }: {
   onClick?: () => void; tone?: 'default' | 'destructive' | 'success' | 'warning';
 }) {
   const toneCls = tone === 'destructive' ? 'bg-destructive/10 text-destructive'
-    : tone === 'success' ? 'bg-success text-success dark:text-success'
-    : tone === 'warning' ? 'bg-warning text-warning dark:text-warning'
+    : tone === 'success' ? 'bg-success/15 text-success'
+    : tone === 'warning' ? 'bg-warning/15 text-warning'
     : 'bg-primary/10 text-primary';
   return (
     <Card className={onClick ? 'cursor-pointer hover:shadow-md transition-shadow' : ''} onClick={onClick}>

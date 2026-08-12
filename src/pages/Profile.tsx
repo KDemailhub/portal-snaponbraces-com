@@ -199,7 +199,7 @@ export default function Profile() {
               <div className="flex items-start gap-2">
                 <ShieldCheck className="w-5 h-5 text-warning mt-0.5 shrink-0" />
                 <div>
-                  <div className="font-medium text-warning dark:text-warning">Two-factor authentication required</div>
+                  <div className="font-medium text-warning">Two-factor authentication required</div>
                   <p className="text-xs text-muted-foreground mt-1">
                     Your administrator has required MFA for admin accounts. Complete enrollment below to continue using the application.
                   </p>

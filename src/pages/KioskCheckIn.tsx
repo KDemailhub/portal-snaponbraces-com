@@ -127,7 +127,7 @@ export default function KioskCheckIn() {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center p-4">
         <div className="text-center space-y-6 animate-in fade-in zoom-in duration-500">
-          <div className="mx-auto w-24 h-24 rounded-full bg-success/10 dark:bg-success flex items-center justify-center">
+          <div className="mx-auto w-24 h-24 rounded-full bg-success/10 flex items-center justify-center">
             <CheckCircle className="w-14 h-14 text-success" />
           </div>
           <div>

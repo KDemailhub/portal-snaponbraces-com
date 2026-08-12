@@ -19,9 +19,9 @@ import ProcedureStopwatch from '@/components/clinical/ProcedureStopwatch';
 
 const PROCEDURE_STATUSES = ['planned', 'in_progress', 'completed'];
 const STATUS_COLORS: Record<string, string> = {
-  planned: 'bg-info/10 text-info dark:bg-info dark:text-info',
-  in_progress: 'bg-warning/10 text-warning dark:bg-warning dark:text-warning',
-  completed: 'bg-success/10 text-success dark:bg-success dark:text-success',
+  planned: 'bg-info/10 text-info',
+  in_progress: 'bg-warning/10 text-warning',
+  completed: 'bg-success/10 text-success',
 };
 
 interface ProcedureExecutionProps {

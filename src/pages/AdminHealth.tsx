@@ -194,7 +194,7 @@ export default function AdminHealth() {
                   <div className="rounded-md border border-success/30 bg-success p-3 flex items-center gap-3">
                     <CheckCircle2 className="h-5 w-5 text-success shrink-0" />
                     <div className="text-sm">
-                      <span className="font-medium text-success dark:text-success">Project Emails: ENABLED</span>
+                      <span className="font-medium text-success">Project Emails: ENABLED</span>
                       <span className="text-muted-foreground"> — no "disabled" rejections in the last 24h.</span>
                     </div>
                   </div>

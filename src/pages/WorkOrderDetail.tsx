@@ -93,17 +93,17 @@ export default function WorkOrderDetail() {
 
   const statusColor = (s: string) => {
     const map: Record<string, string> = {
-      draft: 'bg-muted text-muted-foreground', pending: 'bg-warning/10 text-warning dark:bg-warning dark:text-warning',
-      accepted: 'bg-success/10 text-success dark:bg-success dark:text-success',
-      rejected: 'bg-destructive/10 text-destructive', in_progress: 'bg-info/10 text-info dark:bg-info dark:text-info',
-      on_hold: 'bg-warning/10 text-warning dark:bg-warning dark:text-warning',
+      draft: 'bg-muted text-muted-foreground', pending: 'bg-warning/10 text-warning',
+      accepted: 'bg-success/10 text-success',
+      rejected: 'bg-destructive/10 text-destructive', in_progress: 'bg-info/10 text-info',
+      on_hold: 'bg-warning/10 text-warning',
       completed: 'bg-primary/10 text-primary', discarded: 'bg-destructive/10 text-destructive',
     };
     return map[s] || 'bg-muted text-muted-foreground';
   };
 
   const priorityColor = (p: string) => {
-    const map: Record<string, string> = { low: 'bg-muted text-muted-foreground', normal: 'bg-info/10 text-info dark:bg-info dark:text-info', high: 'bg-warning/10 text-warning dark:bg-warning dark:text-warning', urgent: 'bg-destructive/10 text-destructive' };
+    const map: Record<string, string> = { low: 'bg-muted text-muted-foreground', normal: 'bg-info/10 text-info', high: 'bg-warning/10 text-warning', urgent: 'bg-destructive/10 text-destructive' };
     return map[p] || map.normal;
   };
 
@@ -195,7 +195,7 @@ export default function WorkOrderDetail() {
 
         {/* SLA Timer */}
         {daysRemaining !== null && ['in_progress', 'accepted'].includes(caseData.status) && (
-          <Card className={`${daysRemaining < 0 ? 'border-destructive bg-destructive/5' : daysRemaining <= 2 ? 'border-warning/30 bg-warning/10 dark:bg-warning' : 'border-success/30 bg-success/10 dark:bg-success'}`}>
+          <Card className={`${daysRemaining < 0 ? 'border-destructive bg-destructive/5' : daysRemaining <= 2 ? 'border-warning/30 bg-warning/10' : 'border-success/30 bg-success/10'}`}>
             <CardContent className="p-3 flex items-center gap-2">
               {daysRemaining < 0 ? (
                 <><AlertTriangle className="w-4 h-4 text-destructive" /><span className="text-sm font-medium text-destructive">OVERDUE by {Math.abs(daysRemaining)}d</span></>

@@ -193,7 +193,7 @@ export default function RelationalPreviewDrawer() {
               </div>
 
               <div className="flex gap-2 flex-wrap">
-                <Badge className={data.status === 'paid' ? 'bg-success text-success' : data.status === 'overdue' ? 'bg-destructive/10 text-destructive' : 'bg-info text-info'}>
+                <Badge className={data.status === 'paid' ? 'bg-success/15 text-success' : data.status === 'overdue' ? 'bg-destructive/10 text-destructive' : 'bg-info/15 text-info'}>
                   {data.status}
                 </Badge>
               </div>

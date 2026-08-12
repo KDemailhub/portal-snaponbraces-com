@@ -738,7 +738,7 @@ export default function PresetForms(props: PresetFormsProps = {}) {
           </span>
         </div>
         {collidesWith && (
-          <p className="text-[10px] text-warning dark:text-warning">
+          <p className="text-[10px] text-warning">
             ⚠ Same colour as <strong>{collidesWith}</strong>
           </p>
         )}
@@ -1178,9 +1178,9 @@ export default function PresetForms(props: PresetFormsProps = {}) {
             <Card>
               <CardHeader><CardTitle className="text-base">Tax Presets</CardTitle></CardHeader>
               <CardContent className="space-y-3">
-                <Card className="bg-info/10 dark:bg-info border-info/30 dark:border-info/30">
+                <Card className="bg-info/10 border-info/30">
                   <CardContent className="p-3 text-xs space-y-1">
-                    <p className="font-semibold text-info dark:text-info">GST Guide for Dental Services</p>
+                    <p className="font-semibold text-info">GST Guide for Dental Services</p>
                     <p>• <strong>0%:</strong> Basic dental treatment (most clinical services)</p>
                     <p>• <strong>5%:</strong> Dental prosthetics & appliances (some categories)</p>
                     <p>• <strong>18%:</strong> Cosmetic dental procedures, luxury appliances</p>

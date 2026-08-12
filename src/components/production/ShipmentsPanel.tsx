@@ -267,7 +267,7 @@ export default function ShipmentsPanel({ showHeader = true }: { showHeader?: boo
         {filteredShipments.map(shipment => (
           <Card key={shipment.id}>
             <CardContent className="p-4 flex items-center gap-4 flex-wrap sm:flex-nowrap">
-              <div className={`p-2 rounded-lg ${shipment.status === 'delivered' ? 'bg-success/10 dark:bg-success' : 'bg-info/10 dark:bg-info'}`}>
+              <div className={`p-2 rounded-lg ${shipment.status === 'delivered' ? 'bg-success/10' : 'bg-info/10'}`}>
                 {shipment.status === 'delivered' ? <CheckCircle className="h-5 w-5 text-success" /> : <Truck className="h-5 w-5 text-info" />}
               </div>
               <div className="flex-1 min-w-0">

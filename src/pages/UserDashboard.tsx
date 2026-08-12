@@ -209,13 +209,13 @@ export default function UserDashboard() {
   const statusColor = (s: string | null) => {
     const map: Record<string, string> = {
       draft: 'bg-muted text-muted-foreground', published: 'bg-primary/10 text-primary',
-      ongoing: 'bg-info/10 text-info dark:bg-info dark:text-info',
-      approved: 'bg-success/10 text-success dark:bg-success dark:text-success',
-      hold: 'bg-warning/10 text-warning dark:bg-warning dark:text-warning',
-      rejected: 'bg-destructive/10 text-destructive', completed: 'bg-primary/10 text-primary dark:bg-primary dark:text-primary',
+      ongoing: 'bg-info/10 text-info',
+      approved: 'bg-success/10 text-success',
+      hold: 'bg-warning/10 text-warning',
+      rejected: 'bg-destructive/10 text-destructive', completed: 'bg-primary/10 text-primary',
       saved: 'bg-muted text-muted-foreground', 'no plans': 'bg-muted text-muted-foreground',
-      pending: 'bg-warning/10 text-warning dark:bg-warning dark:text-warning',
-      accepted: 'bg-success/10 text-success dark:bg-success dark:text-success',
+      pending: 'bg-warning/10 text-warning',
+      accepted: 'bg-success/10 text-success',
     };
     return map[s ?? ''] || 'bg-muted text-muted-foreground';
   };

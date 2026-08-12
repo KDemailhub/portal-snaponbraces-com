@@ -312,10 +312,10 @@ export default function CRMHub() {
 
   const kindColor = (kind: string) => {
     switch (kind) {
-      case 'user': return 'bg-info/10 text-info dark:bg-info dark:text-info';
-      case 'clinic': return 'bg-success/10 text-success dark:bg-success dark:text-success';
-      case 'lab': return 'bg-primary/10 text-primary dark:bg-primary dark:text-primary';
-      case 'company': return 'bg-warning/10 text-warning dark:bg-warning dark:text-warning';
+      case 'user': return 'bg-info/10 text-info';
+      case 'clinic': return 'bg-success/10 text-success';
+      case 'lab': return 'bg-primary/10 text-primary';
+      case 'company': return 'bg-warning/10 text-warning';
       default: return 'bg-muted text-muted-foreground';
     }
   };

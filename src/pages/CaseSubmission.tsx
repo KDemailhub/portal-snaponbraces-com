@@ -835,10 +835,10 @@ export default function CaseSubmission() {
 
   const statusColor = (s: string) => {
     const map: Record<string, string> = {
-      draft: 'bg-muted text-muted-foreground', pending: 'bg-warning/10 text-warning dark:bg-warning dark:text-warning',
-      accepted: 'bg-success/10 text-success dark:bg-success dark:text-success',
-      rejected: 'bg-destructive/10 text-destructive', in_progress: 'bg-info/10 text-info dark:bg-info dark:text-info',
-      on_hold: 'bg-warning/10 text-warning dark:bg-warning dark:text-warning',
+      draft: 'bg-muted text-muted-foreground', pending: 'bg-warning/10 text-warning',
+      accepted: 'bg-success/10 text-success',
+      rejected: 'bg-destructive/10 text-destructive', in_progress: 'bg-info/10 text-info',
+      on_hold: 'bg-warning/10 text-warning',
       completed: 'bg-primary/10 text-primary', discarded: 'bg-destructive/10 text-destructive',
     };
     return map[s] || 'bg-muted text-muted-foreground';

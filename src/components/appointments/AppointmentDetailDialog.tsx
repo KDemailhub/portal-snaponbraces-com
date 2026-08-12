@@ -31,14 +31,14 @@ export interface AppointmentLike {
 }
 
 const STATUS_TONE: Record<string, string> = {
-  pending_confirmation: 'bg-warning/10 text-warning dark:bg-warning dark:text-warning',
-  scheduled: 'bg-info/10 text-info dark:bg-info dark:text-info',
-  confirmed: 'bg-success/10 text-success dark:bg-success dark:text-success',
-  checked_in: 'bg-success/10 text-success dark:bg-success dark:text-success',
-  in_progress: 'bg-warning/10 text-warning dark:bg-warning dark:text-warning',
+  pending_confirmation: 'bg-warning/10 text-warning',
+  scheduled: 'bg-info/10 text-info',
+  confirmed: 'bg-success/10 text-success',
+  checked_in: 'bg-success/10 text-success',
+  in_progress: 'bg-warning/10 text-warning',
   completed: 'bg-primary/10 text-primary',
-  cancelled: 'bg-destructive/10 text-destructive dark:bg-destructive dark:text-destructive',
-  rejected: 'bg-destructive/10 text-destructive dark:bg-destructive dark:text-destructive',
+  cancelled: 'bg-destructive/10 text-destructive',
+  rejected: 'bg-destructive/10 text-destructive',
   no_show: 'bg-muted text-muted-foreground',
 };
 
@@ -145,7 +145,7 @@ export default function AppointmentDetailDialog({ appt, patientName, canEdit, on
           </Button>
           {canEdit && appt.status === 'pending_confirmation' && (
             <>
-              <Button size="sm" variant="outline" className="gap-1 bg-success/10 text-success hover:bg-success/10 dark:bg-success dark:text-success"
+              <Button size="sm" variant="outline" className="gap-1 bg-success/10 text-success hover:bg-success/10"
                 onClick={() => { onUpdateStatus(appt.id, 'scheduled'); onClose(); }}>
                 <CheckCircle className="w-3 h-3" /> Confirm
               </Button>

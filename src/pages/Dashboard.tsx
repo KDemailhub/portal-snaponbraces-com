@@ -552,7 +552,7 @@ export default function Dashboard() {
           </Card>
           <Card className="cursor-pointer hover:shadow-md transition-shadow group" onClick={() => navigate('/submitted-cases')}>
             <CardContent className="p-4 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-warning/10 dark:bg-warning flex items-center justify-center group-hover:bg-warning/10 dark:group-hover:bg-warning transition-colors">
+              <div className="w-10 h-10 rounded-lg bg-warning/10 flex items-center justify-center group-hover:bg-warning/10 dark:group-hover:bg-warning transition-colors">
                 <Filter className="w-5 h-5 text-warning" />
               </div>
               <div>
@@ -563,7 +563,7 @@ export default function Dashboard() {
           </Card>
           <Card className="cursor-pointer hover:shadow-md transition-shadow group" onClick={() => navigate('/billing')}>
             <CardContent className="p-4 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-info/10 dark:bg-info flex items-center justify-center group-hover:bg-info/10 dark:group-hover:bg-info transition-colors">
+              <div className="w-10 h-10 rounded-lg bg-info/10 flex items-center justify-center group-hover:bg-info/10 dark:group-hover:bg-info transition-colors">
                 <Users className="w-5 h-5 text-info" />
               </div>
               <div>

@@ -59,9 +59,9 @@ interface ReactionRun {
 
 const STATUS_TONE: Record<string, string> = {
   pending: 'bg-muted text-muted-foreground',
-  processing: 'bg-info text-info dark:text-info',
-  processed: 'bg-success text-success dark:text-success',
-  failed: 'bg-warning text-warning dark:text-warning',
+  processing: 'bg-info/15 text-info',
+  processed: 'bg-success/15 text-success',
+  failed: 'bg-warning/15 text-warning',
   dead: 'bg-destructive/15 text-destructive',
 };
 
@@ -200,7 +200,7 @@ export default function AdminAutomation() {
                       <Badge variant="outline" className="font-mono text-[10px]">{r.event_type}</Badge>
                       <span className="font-medium text-sm">{r.name}</span>
                       <Badge variant="secondary" className="text-[10px]">{r.handler}</Badge>
-                      {r.is_critical && <Badge className="text-[10px] bg-warning text-warning dark:text-warning hover:bg-warning">critical</Badge>}
+                      {r.is_critical && <Badge className="text-[10px] bg-warning/15 text-warning hover:bg-warning">critical</Badge>}
                       <span className="text-[10px] text-muted-foreground">order {r.run_order}</span>
                     </div>
                     {r.description && <div className="text-xs text-muted-foreground mt-1">{r.description}</div>}

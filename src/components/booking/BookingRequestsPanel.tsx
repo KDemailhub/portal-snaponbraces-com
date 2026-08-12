@@ -126,7 +126,7 @@ export default function BookingRequestsPanel({ onChange }: { onChange?: () => vo
 
   return (
     <>
-      <Card className="border-warning/30 dark:border-warning/30">
+      <Card className="border-warning/30">
         <CardHeader className="pb-2">
           <CardTitle className="text-base flex items-center gap-2">
             <CalendarClock className="w-4 h-4 text-warning" />

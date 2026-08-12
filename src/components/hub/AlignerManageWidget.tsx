@@ -545,7 +545,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
                 const adj = adjustedStages.size;
                 if (dev + adj === 0) return null;
                 return (
-                  <Badge variant="outline" className="border-info/30 text-info dark:text-info" title="Stages where the patient deviated from schedule, or staff manually moved a date">
+                  <Badge variant="outline" className="border-info/30 text-info" title="Stages where the patient deviated from schedule, or staff manually moved a date">
                     {dev > 0 && `${dev} deviated`}{dev > 0 && adj > 0 && ' · '}{adj > 0 && `${adj} adjusted`}
                   </Badge>
                 );
@@ -642,10 +642,10 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
                           <Badge variant="outline" className="ml-2 h-4 text-[10px] border-destructive/40 text-destructive">+{deviationDays}d late</Badge>
                         )}
                         {wasFast && (
-                          <Badge variant="outline" className="ml-2 h-4 text-[10px] border-warning/30 text-warning dark:text-warning">{deviationDays}d early</Badge>
+                          <Badge variant="outline" className="ml-2 h-4 text-[10px] border-warning/30 text-warning">{deviationDays}d early</Badge>
                         )}
                         {wasAdjusted && !c.confirmed_at && (
-                          <Badge variant="outline" className="ml-2 h-4 text-[10px] border-info/30 text-info dark:text-info">manually adjusted</Badge>
+                          <Badge variant="outline" className="ml-2 h-4 text-[10px] border-info/30 text-info">manually adjusted</Badge>
                         )}
                         {c.notes && <p className="text-xs text-muted-foreground italic mt-0.5 line-clamp-1">{c.notes}</p>}
                         {c.photo_url && (

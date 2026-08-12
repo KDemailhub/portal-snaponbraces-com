@@ -484,8 +484,8 @@ export default function GlobalAssets() {
   };
 
   const sourceBadgeColor = (source: string) => {
-    if (source === 'Plan') return 'bg-info/10 text-info dark:bg-info dark:text-info';
-    if (source === 'Case Request') return 'bg-warning/10 text-warning dark:bg-warning dark:text-warning';
+    if (source === 'Plan') return 'bg-info/10 text-info';
+    if (source === 'Case Request') return 'bg-warning/10 text-warning';
     return 'bg-muted text-muted-foreground';
   };
 

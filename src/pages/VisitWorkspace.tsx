@@ -41,13 +41,13 @@ import { toast } from 'sonner';
 const ClinicalWorkflowPanel = lazy(() => import('@/components/clinical/ClinicalWorkflowPanel'));
 
 const STATUS_TONE: Record<string, string> = {
-  pending_confirmation: 'bg-warning/10 text-warning dark:bg-warning dark:text-warning',
-  scheduled: 'bg-info/10 text-info dark:bg-info dark:text-info',
-  confirmed: 'bg-success/10 text-success dark:bg-success dark:text-success',
-  checked_in: 'bg-success/10 text-success dark:bg-success dark:text-success',
-  in_progress: 'bg-warning/10 text-warning dark:bg-warning dark:text-warning',
+  pending_confirmation: 'bg-warning/10 text-warning',
+  scheduled: 'bg-info/10 text-info',
+  confirmed: 'bg-success/10 text-success',
+  checked_in: 'bg-success/10 text-success',
+  in_progress: 'bg-warning/10 text-warning',
   completed: 'bg-primary/10 text-primary',
-  cancelled: 'bg-destructive/10 text-destructive dark:bg-destructive dark:text-destructive',
+  cancelled: 'bg-destructive/10 text-destructive',
   no_show: 'bg-muted text-muted-foreground',
 };
 

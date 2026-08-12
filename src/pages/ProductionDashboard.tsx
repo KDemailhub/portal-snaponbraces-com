@@ -56,7 +56,7 @@ const PRODUCTION_STAGES = ['printing', 'thermoforming', 'trimming', 'qc', 'packi
 
 const PRIORITY_COLORS: Record<string, string> = {
   normal: 'bg-muted text-muted-foreground',
-  rush: 'bg-warning/10 text-warning dark:bg-warning dark:text-warning',
+  rush: 'bg-warning/10 text-warning',
   urgent: 'bg-destructive/10 text-destructive',
 };
 
@@ -260,7 +260,7 @@ export default function ProductionDashboard() {
         </Card>
         <Card>
           <CardContent className="p-4 flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-warning/10 dark:bg-warning">
+            <div className="p-2 rounded-lg bg-warning/10">
               <Clock className="h-5 w-5 text-warning" />
             </div>
             <div>
@@ -271,7 +271,7 @@ export default function ProductionDashboard() {
         </Card>
         <Card>
           <CardContent className="p-4 flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-success/10 dark:bg-success">
+            <div className="p-2 rounded-lg bg-success/10">
               <CheckCircle className="h-5 w-5 text-success" />
             </div>
             <div>

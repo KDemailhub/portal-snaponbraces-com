@@ -31,12 +31,12 @@ interface Appointment {
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  scheduled: 'bg-info/10 text-info dark:bg-info dark:text-info',
-  confirmed: 'bg-success/10 text-success dark:bg-success dark:text-success',
-  checked_in: 'bg-success/10 text-success dark:bg-success dark:text-success',
-  in_progress: 'bg-warning/10 text-warning dark:bg-warning dark:text-warning',
+  scheduled: 'bg-info/10 text-info',
+  confirmed: 'bg-success/10 text-success',
+  checked_in: 'bg-success/10 text-success',
+  in_progress: 'bg-warning/10 text-warning',
   completed: 'bg-primary/10 text-primary',
-  cancelled: 'bg-destructive/10 text-destructive dark:bg-destructive dark:text-destructive',
+  cancelled: 'bg-destructive/10 text-destructive',
   no_show: 'bg-muted text-muted-foreground',
 };
 
@@ -196,7 +196,7 @@ export default function DoctorDashboard() {
           ) : (
             <div className="space-y-2">
               {waitingRoom.map(appt => (
-                <div key={appt.id} className="flex items-center justify-between p-3 rounded-lg bg-success/10 dark:bg-success border border-success/30 dark:border-success/30">
+                <div key={appt.id} className="flex items-center justify-between p-3 rounded-lg bg-success/10 border border-success/30">
                   <div className="flex items-center gap-3">
                     <div className="w-2 h-2 rounded-full bg-success animate-pulse" />
                     <div>

@@ -233,13 +233,13 @@ export default function ClientDashboard() {
   const statusColor = (s: string | null) => {
     const map: Record<string, string> = {
       draft: 'bg-muted text-muted-foreground', published: 'bg-primary/10 text-primary',
-      ongoing: 'bg-info/10 text-info dark:bg-info dark:text-info',
-      approved: 'bg-success/10 text-success dark:bg-success dark:text-success',
-      hold: 'bg-warning/10 text-warning dark:bg-warning dark:text-warning',
-      rejected: 'bg-destructive/10 text-destructive', completed: 'bg-primary/10 text-primary dark:bg-primary dark:text-primary',
-      pending: 'bg-warning/10 text-warning dark:bg-warning dark:text-warning',
-      accepted: 'bg-success/10 text-success dark:bg-success dark:text-success',
-      in_progress: 'bg-info/10 text-info dark:bg-info dark:text-info',
+      ongoing: 'bg-info/10 text-info',
+      approved: 'bg-success/10 text-success',
+      hold: 'bg-warning/10 text-warning',
+      rejected: 'bg-destructive/10 text-destructive', completed: 'bg-primary/10 text-primary',
+      pending: 'bg-warning/10 text-warning',
+      accepted: 'bg-success/10 text-success',
+      in_progress: 'bg-info/10 text-info',
       'no plans': 'bg-muted text-muted-foreground',
     };
     return map[s ?? ''] || 'bg-muted text-muted-foreground';
@@ -286,7 +286,7 @@ export default function ClientDashboard() {
           </Card>
           <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => setActiveTab('reports')}>
             <CardContent className="p-4 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-info/10 dark:bg-info flex items-center justify-center">
+              <div className="w-10 h-10 rounded-lg bg-info/10 flex items-center justify-center">
                 <Eye className="w-5 h-5 text-info" />
               </div>
               <div>
@@ -297,7 +297,7 @@ export default function ClientDashboard() {
           </Card>
           <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate('/submitted-cases')}>
             <CardContent className="p-4 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-warning/10 dark:bg-warning flex items-center justify-center">
+              <div className="w-10 h-10 rounded-lg bg-warning/10 flex items-center justify-center">
                 <FileText className="w-5 h-5 text-warning" />
               </div>
               <div>
@@ -308,7 +308,7 @@ export default function ClientDashboard() {
           </Card>
           <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => setActiveTab('activity')}>
             <CardContent className="p-4 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-success/10 dark:bg-success flex items-center justify-center">
+              <div className="w-10 h-10 rounded-lg bg-success/10 flex items-center justify-center">
                 <Activity className="w-5 h-5 text-success" />
               </div>
               <div>

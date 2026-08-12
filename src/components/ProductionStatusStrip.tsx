@@ -31,11 +31,11 @@ const STAGE_LABEL: Record<string, string> = {
 
 const STAGE_TONE: Record<string, string> = {
   queued: 'bg-muted text-muted-foreground',
-  in_progress: 'bg-info text-info dark:text-info',
-  qc: 'bg-warning text-warning dark:text-warning',
-  ready_dispatch: 'bg-warning text-warning dark:text-warning',
+  in_progress: 'bg-info/15 text-info',
+  qc: 'bg-warning/15 text-warning',
+  ready_dispatch: 'bg-warning/15 text-warning',
   dispatched: 'bg-primary/15 text-primary',
-  delivered: 'bg-success text-success dark:text-success',
+  delivered: 'bg-success/15 text-success',
 };
 
 export default function ProductionStatusStrip({ planId }: { planId: string }) {

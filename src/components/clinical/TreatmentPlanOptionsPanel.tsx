@@ -285,7 +285,7 @@ export default function TreatmentPlanOptionsPanel({ patientId, findingIds = [], 
     toast.success('Deleted (restorable from Archives)');
   };
 
-  const statusColor = (s: string | null) => s === 'finalized' ? 'bg-success text-success' : s === 'rejected' ? 'bg-destructive/10 text-destructive' : 'bg-info text-info';
+  const statusColor = (s: string | null) => s === 'finalized' ? 'bg-success/15 text-success' : s === 'rejected' ? 'bg-destructive/10 text-destructive' : 'bg-info/15 text-info';
 
   // Get linked findings info
   const getFindingBadges = (fids: string[]) => {

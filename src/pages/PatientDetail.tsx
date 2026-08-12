@@ -1303,10 +1303,10 @@ export default function PatientDetail() {
                                   )}
                                   {/* Show approval status badge for already approved/rejected */}
                                   {!isAdmin && plan.status === 'approved' && (
-                                    <Badge className="bg-success/10 text-success dark:bg-success dark:text-success text-xs">✓ Approved</Badge>
+                                    <Badge className="bg-success/10 text-success text-xs">✓ Approved</Badge>
                                   )}
                                   {!isAdmin && plan.status === 'rejected' && (
-                                    <Badge className="bg-destructive/10 text-destructive dark:bg-destructive dark:text-destructive text-xs">✗ Rejected</Badge>
+                                    <Badge className="bg-destructive/10 text-destructive text-xs">✗ Rejected</Badge>
                                   )}
                                   {isAdmin && ['approved', 'published', 'ongoing'].includes(plan.status) && patient && user && (
                                     <Button variant="outline" size="sm" className="text-info border-info/30 hover:bg-info/10 dark:hover:bg-info"
@@ -2254,12 +2254,12 @@ function PatientAppointmentsTab({ patientId, userId, profiles, navigate }: { pat
   if (loading) return <div className="text-sm text-muted-foreground animate-pulse py-8 text-center">Loading appointments...</div>;
 
   const STATUS_COLORS: Record<string, string> = {
-    scheduled: 'bg-info/10 text-info dark:bg-info dark:text-info',
-    confirmed: 'bg-success/10 text-success dark:bg-success dark:text-success',
-    checked_in: 'bg-success/10 text-success dark:bg-success dark:text-success',
-    in_progress: 'bg-warning/10 text-warning dark:bg-warning dark:text-warning',
+    scheduled: 'bg-info/10 text-info',
+    confirmed: 'bg-success/10 text-success',
+    checked_in: 'bg-success/10 text-success',
+    in_progress: 'bg-warning/10 text-warning',
     completed: 'bg-primary/10 text-primary',
-    cancelled: 'bg-destructive/10 text-destructive dark:bg-destructive dark:text-destructive',
+    cancelled: 'bg-destructive/10 text-destructive',
     no_show: 'bg-muted text-muted-foreground',
   };
 

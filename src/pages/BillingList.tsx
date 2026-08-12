@@ -310,9 +310,9 @@ export default function BillingList() {
 
   const statusColor = (s: string) => {
     const map: Record<string, string> = {
-      draft: 'bg-muted text-muted-foreground', sent: 'bg-info/10 text-info dark:bg-info dark:text-info',
-      partially_paid: 'bg-warning/10 text-warning dark:bg-warning dark:text-warning',
-      paid: 'bg-success/10 text-success dark:bg-success dark:text-success',
+      draft: 'bg-muted text-muted-foreground', sent: 'bg-info/10 text-info',
+      partially_paid: 'bg-warning/10 text-warning',
+      paid: 'bg-success/10 text-success',
       overdue: 'bg-destructive/10 text-destructive', cancelled: 'bg-muted text-muted-foreground',
     };
     return map[s] || 'bg-muted text-muted-foreground';
@@ -349,7 +349,7 @@ export default function BillingList() {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
           <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => setFilterStatus('all')}>
             <CardContent className="p-4 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-info/10 dark:bg-info flex items-center justify-center">
+              <div className="w-10 h-10 rounded-lg bg-info/10 flex items-center justify-center">
                 <TrendingUp className="w-5 h-5 text-info" />
               </div>
               <div>
@@ -360,7 +360,7 @@ export default function BillingList() {
           </Card>
           <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => setFilterStatus('paid')}>
             <CardContent className="p-4 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-success/10 dark:bg-success flex items-center justify-center">
+              <div className="w-10 h-10 rounded-lg bg-success/10 flex items-center justify-center">
                 <CheckCircle className="w-5 h-5 text-success" />
               </div>
               <div>
@@ -371,7 +371,7 @@ export default function BillingList() {
           </Card>
           <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => setFilterStatus('sent')}>
             <CardContent className="p-4 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-warning/10 dark:bg-warning flex items-center justify-center">
+              <div className="w-10 h-10 rounded-lg bg-warning/10 flex items-center justify-center">
                 <Clock className="w-5 h-5 text-warning" />
               </div>
               <div>
@@ -521,7 +521,7 @@ export default function BillingList() {
                       <span className="font-medium text-sm">{inv.patient_name}</span>
                       {inv.invoice_number && <span className="text-[10px] font-mono text-muted-foreground">{inv.invoice_number}</span>}
                       <Badge className={`text-[10px] ${statusColor(inv.status)}`}>{inv.status.replace('_', ' ')}</Badge>
-                      {(inv.balance_due || 0) < 0 && <Badge className="text-[10px] bg-info/10 text-info dark:bg-info dark:text-info">Credit</Badge>}
+                      {(inv.balance_due || 0) < 0 && <Badge className="text-[10px] bg-info/10 text-info">Credit</Badge>}
                       {inv.patient_id && (
                         <div onClick={e => e.stopPropagation()}>
                           <RelationalChip type="patient" id={inv.patient_id} label={inv.patient_name} />

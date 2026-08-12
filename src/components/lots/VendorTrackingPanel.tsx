@@ -138,7 +138,7 @@ export default function VendorTrackingPanel({ lotKind, lotId }: Props) {
             )}
 
             {o.received_at && (
-              <div className="text-[11px] text-success dark:text-success">
+              <div className="text-[11px] text-success">
                 Received {format(new Date(o.received_at), 'dd/MM/yyyy HH:mm')}
               </div>
             )}
