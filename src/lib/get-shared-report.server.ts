@@ -10,6 +10,8 @@ import { checkRateLimit, RateLimitError } from '@/lib/rate-limit.server';
 export interface GetSharedReportInput {
   token: string;
   type: 'report' | 'phase' | 'journey';
+  /** Optional viewer PIN, when the link is PIN-protected. */
+  pin?: string | null;
 }
 
 export function validateGetSharedReport(data: unknown): GetSharedReportInput {
@@ -18,7 +20,31 @@ export function validateGetSharedReport(data: unknown): GetSharedReportInput {
   const type = d.type;
   if (!token || !type) throw new Error('Missing token or type');
   if (type !== 'report' && type !== 'phase' && type !== 'journey') throw new Error('Invalid type');
-  return { token, type };
+  const pin = typeof d.pin === 'string' ? d.pin.trim().slice(0, 32) : null;
+  return { token, type, pin };
+}
+
+async function sha256Hex(input: string): Promise<string> {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * PIN gate for plan/phase share links. Mirrors `set_share_token_pin` in SQL:
+ * sha256(pin || row id). Returns null when access is allowed, or the payload
+ * the public page should render instead.
+ */
+async function pinGate(
+  row: { id: string; share_token_pin_hash?: string | null },
+  pin: string | null | undefined,
+): Promise<{ ok: false; needs_pin: true; error: string } | null> {
+  if (!row.share_token_pin_hash) return null;
+  if (!pin) return { ok: false, needs_pin: true, error: 'This link is protected. Enter the PIN to continue.' };
+  const hashed = await sha256Hex(`${pin}${row.id}`);
+  if (hashed !== row.share_token_pin_hash) {
+    return { ok: false, needs_pin: true, error: 'Incorrect PIN. Please try again.' };
+  }
+  return null;
 }
 
 async function hashIp(ip: string): Promise<string> {
@@ -273,7 +299,7 @@ async function loadPresetFieldsByPlan(
 
 export async function handleGetSharedReport(input: GetSharedReportInput) {
   try {
-    const { token, type } = input;
+    const { token, type, pin } = input;
     const supabase = supabaseAdmin;
 
     const req = getRequest();
@@ -301,6 +327,8 @@ export async function handleGetSharedReport(input: GetSharedReportInput) {
       if (!isTokenLive(plan)) {
         return { ok: false, error: 'This share link is no longer active.', revoked: true };
       }
+      const planGate = await pinGate(plan, pin);
+      if (planGate) return planGate;
 
       let patientInfo: { patient_name: string; patient_id_label: string | null } | null = null;
       const { data: phase } = await supabase
@@ -343,7 +371,7 @@ export async function handleGetSharedReport(input: GetSharedReportInput) {
     if (type === 'phase') {
       const { data: phase, error: phErr } = await supabase
         .from('phases')
-        .select('id, phase_name, phase_order, patient_id, share_token_revoked_at, share_token_expires_at')
+        .select('id, phase_name, phase_order, patient_id, share_token_revoked_at, share_token_expires_at, share_token_pin_hash')
         .eq('share_token', token)
         .or('is_deleted.is.null,is_deleted.eq.false')
         .single();
@@ -354,6 +382,8 @@ export async function handleGetSharedReport(input: GetSharedReportInput) {
       if (!isTokenLive(phase)) {
         return { ok: false, error: 'This share link is no longer active.', revoked: true };
       }
+      const phaseGate = await pinGate(phase, pin);
+      if (phaseGate) return phaseGate;
 
       const { data: patient } = await supabase
         .from('patients')
@@ -398,7 +428,7 @@ export async function handleGetSharedReport(input: GetSharedReportInput) {
     if (type === 'journey') {
       const { data: patient, error: pErr } = await supabase
         .from('patients')
-        .select('id, patient_name, patient_id_label, share_token_revoked_at, share_token_expires_at')
+        .select('id, patient_name, patient_id_label, share_token_revoked_at, share_token_expires_at, share_token_pin_hash')
         .eq('share_token', token)
         .single();
 
@@ -407,6 +437,15 @@ export async function handleGetSharedReport(input: GetSharedReportInput) {
       }
       if (!isTokenLive(patient)) {
         return { ok: false, error: 'This share link is no longer active.', revoked: true };
+      }
+      if (patient.share_token_pin_hash) {
+        if (!pin) {
+          return { ok: false, needs_pin: true, error: 'This link is protected. Enter the PIN to continue.' };
+        }
+        const { data: hashed } = await supabase.rpc('hash_portal_pin', { _patient_id: patient.id, _pin: pin });
+        if (hashed !== patient.share_token_pin_hash) {
+          return { ok: false, needs_pin: true, error: 'Incorrect PIN. Please try again.' };
+        }
       }
 
       const { data: phases } = await supabase
