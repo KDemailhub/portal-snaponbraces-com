@@ -9,7 +9,6 @@ const BodySchema = z.object({
   email: z.string().email(),
   password: z.string().min(6),
   display_name: z.string().optional(),
-  password_hint: z.string().nullable().optional(),
   role: z.string().optional().default('user'),
   assignments: z.array(
     z.object({

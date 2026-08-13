@@ -33,7 +33,6 @@ interface TeamMember {
   user_id: string;
   display_name: string;
   role: AppRole;
-  password_hint?: never;
   assignments: { id: string; type: string; value: string; expires_at: string | null; is_primary: boolean }[];
   created_at: string;
   country?: string | null;
