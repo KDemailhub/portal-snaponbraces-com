@@ -14,6 +14,39 @@ export type Database = {
   }
   public: {
     Tables: {
+      _step3_audit: {
+        Row: {
+          action: string | null
+          granted: boolean | null
+          kind: string | null
+          module: string | null
+          note: string | null
+          phase: string | null
+          resource: string | null
+          user_id: string | null
+        }
+        Insert: {
+          action?: string | null
+          granted?: boolean | null
+          kind?: string | null
+          module?: string | null
+          note?: string | null
+          phase?: string | null
+          resource?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          action?: string | null
+          granted?: boolean | null
+          kind?: string | null
+          module?: string | null
+          note?: string | null
+          phase?: string | null
+          resource?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       active_sessions: {
         Row: {
           claimed_at: string
@@ -7125,6 +7158,16 @@ export type Database = {
             }
             Returns: boolean
           }
+        | {
+            Args: {
+              _action: string
+              _module: string
+              _org: string
+              _resource: string
+              _user: string
+            }
+            Returns: boolean
+          }
       has_role: { Args: { _role: string; _user_id: string }; Returns: boolean }
       hash_portal_pin: {
         Args: { _patient_id: string; _pin: string }
@@ -7147,6 +7190,10 @@ export type Database = {
         Returns: undefined
       }
       is_org_primary: { Args: { _org: string }; Returns: boolean }
+      is_platform_only_permission: {
+        Args: { _action: string; _module: string }
+        Returns: boolean
+      }
       is_share_token_valid: {
         Args: { _expires_at: string; _revoked_at: string }
         Returns: boolean
