@@ -11,6 +11,7 @@
  * query (no schema change required).
  */
 import { supabase } from '@/integrations/supabase/client';
+import { assertUpload } from '@/lib/upload-limits';
 
 export interface MessageAttachment {
   asset_id: string;
@@ -57,6 +58,7 @@ export async function uploadMessageAttachment(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Not signed in');
 
+  assertUpload('case-files', file);
   const sha = await sha256Hex(file);
   const existing = await findAssetBySha(sha, opts.caseId);
   if (existing) {

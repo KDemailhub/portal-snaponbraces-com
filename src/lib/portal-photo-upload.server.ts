@@ -11,10 +11,11 @@
 import { z } from 'zod';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { checkRateLimit } from '@/lib/rate-limit.server';
+import { bucketPolicy, assertUpload } from '@/lib/upload-limits';
 
 const BUCKET = 'patient-portal-photos';
-const MAX_BYTES = 8 * 1024 * 1024; // 8 MB per photo
-const ALLOWED = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/heic']);
+// Single source of truth for size/type — same table the staff UI enforces.
+const MAX_BYTES = bucketPolicy(BUCKET).maxBytes;
 
 const BodySchema = z.object({
   token: z.string().min(1),
@@ -37,7 +38,7 @@ export async function handlePortalPhotoUpload(body: z.infer<typeof BodySchema>) 
   if (!rl.ok) throw new Error('rate_limited');
 
   const type = mime.toLowerCase().split(';')[0].trim();
-  if (!ALLOWED.has(type)) throw new Error('unsupported_type');
+  assertUpload(BUCKET, { size: 0, type });
 
   const cleaned = file_base64.replace(/^data:[^;]+;base64,/, '');
   let bytes: Uint8Array;

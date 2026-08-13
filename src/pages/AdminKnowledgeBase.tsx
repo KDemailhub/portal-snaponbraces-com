@@ -6,6 +6,7 @@
  * Strict isolation: kb_* tables only — no patient/clinical reads or writes.
  */
 import { useEffect, useRef, useState } from 'react';
+import { checkUpload } from '@/lib/upload-limits';
 import { supabase } from '@/integrations/supabase/client';
 import { useServerFn } from '@tanstack/react-start';
 import { kbIngest } from '@/lib/kb-ingest.functions';
@@ -95,6 +96,8 @@ export default function AdminKnowledgeBase() {
   const ingestFile = async (file: File) => {
     setUploading(true);
     try {
+      const problem = checkUpload('assets', file);
+      if (problem) throw new Error(problem);
       // Upload to assets bucket under kb/ prefix
       const path = `kb/${Date.now()}-${file.name}`;
       const { error: upErr } = await supabase.storage.from('assets').upload(path, file, {

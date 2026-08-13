@@ -7,6 +7,7 @@
  * Stored in the public.branding_settings singleton row (scope='global').
  */
 import { useEffect, useState } from 'react';
+import { checkUpload } from '@/lib/upload-limits';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -98,6 +99,8 @@ export default function BrandingCard() {
   const upload = async (file: File) => {
     setUploading(true);
     try {
+      const problem = checkUpload('branding', file);
+      if (problem) throw new Error(problem);
       const ext = file.name.split('.').pop() || 'png';
       const path = `logo-${Date.now()}.${ext}`;
       const { error: upErr } = await supabase.storage.from('branding').upload(path, file, { upsert: true, contentType: file.type });

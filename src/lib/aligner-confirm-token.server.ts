@@ -6,6 +6,7 @@
  * No login required — token is the auth boundary, expires in 30 days.
  */
 import { z } from 'zod';
+import { assertUpload } from '@/lib/upload-limits';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { guardPublicToken } from '@/lib/rate-limit.server';
 
@@ -76,6 +77,7 @@ export async function handleAlignerConfirmToken(body: z.infer<typeof BodySchema>
         const ext = mime === 'image/png' ? 'png' : 'jpg';
         const cleaned = photo_base64.replace(/^data:[^;]+;base64,/, '');
         const bytes = Uint8Array.from(atob(cleaned), (c) => c.charCodeAt(0));
+        assertUpload('patient-portal-photos', { size: bytes.byteLength, type: mime });
         const path = `${t.patient_id}/aligner-${t.id}-${tok.aligner_number}-${Date.now()}.${ext}`;
         const { error: upErr } = await admin.storage.from('patient-portal-photos').upload(path, bytes, { contentType: mime, upsert: false });
         if (!upErr) {

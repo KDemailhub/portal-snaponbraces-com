@@ -12,6 +12,7 @@
  * its existing FK shape — no migration needed at the call site.
  */
 import { supabase } from '@/integrations/supabase/client';
+import { assertUpload } from '@/lib/upload-limits';
 
 export type AssetContextType =
   | 'message' | 'plan' | 'patient' | 'invoice'
@@ -68,6 +69,7 @@ export async function uploadAsset(
   if (!user) throw new Error('Not signed in');
 
   const caseId = opts.caseId ?? null;
+  assertUpload('case-files', file);
   const sha = await sha256Hex(file);
 
   // 1) Lookup by sha

@@ -8,13 +8,23 @@
  * on a growing table balloons egress and DB CPU. The `capped()` helper in
  * src/lib/query-cap.ts enforces a 200-row default.
  *
+ * Ratchet mode: the current backlog is recorded in
+ * scripts/uncapped-queries.baseline.json. The check fails when the count goes
+ * UP, so no new unbounded query can land while we pay the backlog down. When
+ * the count goes DOWN, it tells you to lower the baseline.
+ *
  * Run:  node scripts/lint-uncapped-queries.mjs
+ *       node scripts/lint-uncapped-queries.mjs --strict   (fail on any violation)
+ *       node scripts/lint-uncapped-queries.mjs --update-baseline
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 const ROOT = process.cwd();
 const SRC = join(ROOT, 'src');
+const BASELINE_FILE = join(ROOT, 'scripts/uncapped-queries.baseline.json');
+const STRICT = process.argv.includes('--strict');
+const UPDATE = process.argv.includes('--update-baseline');
 const ALLOW_FILES = new Set([
   'src/lib/query-cap.ts',
   'src/integrations/supabase/client.ts',
@@ -63,14 +73,49 @@ for (const file of walk(SRC)) {
   }
 }
 
-if (violations.length) {
-  console.error('\n[lint-uncapped-queries] Found', violations.length, 'unbounded .select() calls:\n');
+const count = violations.length;
+
+if (UPDATE) {
+  writeFileSync(BASELINE_FILE, `${JSON.stringify({ max: count }, null, 2)}\n`);
+  console.log(`[lint-uncapped-queries] baseline updated to ${count}.`);
+  process.exit(0);
+}
+
+let baseline = 0;
+if (!STRICT && existsSync(BASELINE_FILE)) {
+  try {
+    baseline = JSON.parse(readFileSync(BASELINE_FILE, 'utf8')).max ?? 0;
+  } catch {
+    baseline = 0;
+  }
+}
+
+const FIX_HINT =
+  'Fix: add .limit(N), .maybeSingle(), .single(), .range(), or wrap with capped() from src/lib/query-cap.ts.';
+
+if (count > baseline) {
+  console.error(
+    `\n[lint-uncapped-queries] ${count} unbounded .select() calls — baseline allows ${baseline}.` +
+      `\nNew unbounded queries were added. Bound them before merging.\n`,
+  );
   for (const v of violations.slice(0, 40)) {
     console.error(`  ${v.file}:${v.line}  ${v.snippet}…`);
   }
-  if (violations.length > 40) console.error(`  …and ${violations.length - 40} more`);
-  console.error('\nFix: add .limit(N), .maybeSingle(), .single(), .range(), or wrap with capped() from src/lib/query-cap.ts.\n');
+  if (count > 40) console.error(`  …and ${count - 40} more`);
+  console.error(`\n${FIX_HINT}\n`);
   process.exit(1);
 }
 
-console.log('[lint-uncapped-queries] OK — every .select() call is bounded.');
+if (count < baseline) {
+  console.log(
+    `[lint-uncapped-queries] OK — ${count} unbounded calls, down from baseline ${baseline}.\n` +
+      'Lower the baseline: node scripts/lint-uncapped-queries.mjs --update-baseline',
+  );
+  process.exit(0);
+}
+
+console.log(
+  count === 0
+    ? '[lint-uncapped-queries] OK — every .select() call is bounded.'
+    : `[lint-uncapped-queries] OK — ${count} unbounded calls, at baseline (no new ones).`,
+);
