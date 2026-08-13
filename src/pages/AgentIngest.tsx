@@ -4,6 +4,7 @@
  * isolated AI brain (kb_documents/chunks/tags).
  */
 import { useEffect, useState } from 'react';
+import { checkUpload } from '@/lib/upload-limits';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

@@ -6,6 +6,7 @@
  * Strict isolation: kb_* tables only — no patient/clinical reads or writes.
  */
 import { useEffect, useRef, useState } from 'react';
+import { checkUpload } from '@/lib/upload-limits';
 import { supabase } from '@/integrations/supabase/client';
 import { useServerFn } from '@tanstack/react-start';
 import { kbIngest } from '@/lib/kb-ingest.functions';

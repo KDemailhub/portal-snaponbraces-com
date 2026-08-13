@@ -6,6 +6,7 @@
  * No login required — token is the auth boundary, expires in 30 days.
  */
 import { z } from 'zod';
+import { assertUpload } from '@/lib/upload-limits';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { guardPublicToken } from '@/lib/rate-limit.server';
 

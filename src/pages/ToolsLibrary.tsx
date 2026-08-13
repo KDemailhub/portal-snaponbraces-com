@@ -1,4 +1,5 @@
 import PageHeader from '@/components/layout/PageHeader';
+import { bucketPolicy } from '@/lib/upload-limits';
 /**
  * Tools Library — admin upload form, list, edit, and access management.
  * Files go into private `tools` storage bucket; metadata in public.tools.
@@ -261,7 +262,7 @@ function ToolForm({ tool, onSaved, onCancel, categories }: {
         if (!ALLOWED_EXT.includes(ext)) {
           throw new Error(`Unsupported file type .${ext}. Allowed: ${ALLOWED_EXT.join(', ')}`);
         }
-        if (file.size > TOOL_MAX_BYTES) {
+        if (file.size > bucketPolicy('tools').maxBytes) {
           throw new Error(`“${file.name}” is too large — the limit for a tool file is 25 MB.`);
         }
         const folder = `${slug}/v${version}`;
