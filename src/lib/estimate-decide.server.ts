@@ -202,7 +202,15 @@ function computeTotals(lines: any[]) {
     freight += lineFreight;
     tax += (line + lineFreight) * ((Number(l.tax_rate) || 0) / 100);
   }
-  return { subtotal, freight, tax, grand_total: subtotal + freight + tax };
+  // Money columns are numeric(14,2) — round before persisting so totals never
+  // drift (and so the DB never silently re-rounds a value we already emitted).
+  const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+  return {
+    subtotal: r2(subtotal),
+    freight: r2(freight),
+    tax: r2(tax),
+    grand_total: r2(r2(subtotal) + r2(freight) + r2(tax)),
+  };
 }
 
 async function nextNumber(admin: typeof supabaseAdmin, prefix: 'PRO' | 'INV') {
