@@ -198,6 +198,17 @@ Return ONLY via the tool call.`;
     ? `Patient's recent ledger (last 30d, for context only — do NOT echo back):\n${ledger_context}\n\nTranscript:\n${transcript}`
     : `Transcript:\n${transcript}`;
 
+  // Practice vocabulary + hidden global guidance, so diagnoses/codes/procedures
+  // can be suggested even when the local catalogue is thin.
+  const brain = await buildBrainContext({ patientId: data.patient_id ?? null, moduleTag: 'clinical' }).catch(() => ({
+    lexiconPrompt: '',
+    promptContext: '',
+  }));
+  const brainBlock = brainSystemBlock(brain);
+  const fullSystemPrompt = brainBlock
+    ? `${systemPrompt}\n\n${brainBlock}\nWhen a diagnosis, ICD code or procedure is clinically implied but absent from the known lists, you may still propose it — keep it conservative and accurate.`
+    : systemPrompt;
+
   const model = pickModel('clinical');
   const response = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
     method: 'POST',
@@ -205,7 +216,7 @@ Return ONLY via the tool call.`;
     body: JSON.stringify({
       model,
       messages: [
-        { role: 'system', content: systemPrompt },
+        { role: 'system', content: fullSystemPrompt },
         { role: 'user', content: userMsg },
       ],
       tools: [tool],
