@@ -8,6 +8,9 @@ export interface KbIngestInput {
   source_type?: 'upload' | 'manual' | 'note';
   raw_text?: string;
   mime_type?: string;
+  scope?: 'global' | 'role' | 'org' | 'public';
+  purposes?: string[];
+  visible_roles?: string[];
 }
 
 export function validateKbIngest(data: unknown): KbIngestInput {
@@ -19,6 +22,9 @@ export function validateKbIngest(data: unknown): KbIngestInput {
     source_type: d.source_type,
     raw_text: d.raw_text,
     mime_type: d.mime_type,
+    scope: d.scope,
+    purposes: Array.isArray(d.purposes) ? d.purposes : undefined,
+    visible_roles: Array.isArray(d.visible_roles) ? d.visible_roles : undefined,
   };
 }
 
@@ -68,13 +74,24 @@ export async function handleKbIngest(body: KbIngestInput, userId: string) {
         mime_type: body.mime_type ?? null,
         status: 'processing',
         uploaded_by: userId,
+        scope: body.scope ?? 'role',
+        purposes: body.purposes ?? ['kb_answer'],
+        visible_roles: body.visible_roles ?? null,
       })
       .select('id')
       .single();
     if (error) throw error;
     docId = doc!.id;
   } else {
-    await supabaseAdmin.from('kb_documents').update({ status: 'processing' }).eq('id', docId);
+    await supabaseAdmin
+      .from('kb_documents')
+      .update({
+        status: 'processing',
+        ...(body.scope ? { scope: body.scope } : {}),
+        ...(body.purposes ? { purposes: body.purposes } : {}),
+        ...(body.visible_roles ? { visible_roles: body.visible_roles } : {}),
+      })
+      .eq('id', docId);
   }
 
   let rawText = body.raw_text ?? '';
