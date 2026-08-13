@@ -5,6 +5,8 @@
  */
 import { z } from 'zod';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
+import { wallClockInTz, addMinutesToTime } from '@/lib/appointment-time';
+import { getPracticeTz } from '@/lib/practice-tz.server';
 
 const BodySchema = z.object({
   request_id: z.string().uuid(),
@@ -55,8 +57,9 @@ export async function handleBookingRequestDecide(
     const start = new Date(br.requested_start);
     const end = new Date(br.requested_end);
     const duration = Math.max(15, Math.round((end.getTime() - start.getTime()) / 60_000));
-    const dateStr = start.toISOString().slice(0, 10);
-    const timeStr = start.toISOString().slice(11, 19);
+    // Practice-local wall clock — appointment_date/start_time are timezone-less.
+    const tz = await getPracticeTz(admin, link.provider_user_id);
+    const { date: dateStr, time: timeStr } = wallClockInTz(start, tz);
 
     const { data: appt, error: aerr } = await admin
       .from('appointments')
@@ -65,6 +68,7 @@ export async function handleBookingRequestDecide(
         provider_id: link.provider_user_id,
         appointment_date: dateStr,
         start_time: timeStr,
+        end_time: addMinutesToTime(timeStr, duration),
         duration_minutes: duration,
         type: type || 'consultation',
         status: 'pending_confirmation',
