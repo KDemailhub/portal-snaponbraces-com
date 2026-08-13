@@ -17,7 +17,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { recordReceipt } from '@/services/billing';
-import { formatMoney, safeNum } from '@/lib/money';
+import { formatMoney, safeNum, round2 } from '@/lib/money';
 import { useRole } from '@/hooks/useRole';
 import { canRecordPayment } from '@/lib/billing-permissions';
 
