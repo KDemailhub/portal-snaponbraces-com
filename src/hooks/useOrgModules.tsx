@@ -31,19 +31,72 @@ export function OrgModulesProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    const { data: org } = await supabase
-      .from('organisations')
-      .select('id')
-      .eq('is_default', true)
-      .maybeSingle();
+    // Mirrors SQL org_module_enabled: resolve the CALLER'S OWN organisations
+    // from their membership. There is deliberately no default-organisation
+    // fallback — another tenant's configuration must never govern this user.
+    const { data: auth } = await supabase.auth.getUser();
+    const uid = auth?.user?.id;
+    if (!uid) {
+      setDisabled(new Set());
+      setLoading(false);
+      return;
+    }
 
-    let q = supabase.from('org_modules').select('module, enabled, org_id').eq('enabled', false);
-    if (org?.id) q = q.eq('org_id', org.id);
-    const { data, error } = await q;
+    const { data: memberships } = await supabase
+      .from('entity_users')
+      .select('entity_id')
+      .eq('user_id', uid);
+    const entityIds = (memberships || []).map((m) => m.entity_id as string);
 
-    // Fail-open on read error: enablement is a tenant feature toggle, not the
-    // security boundary (permissions remain enforced server-side).
-    setDisabled(error ? new Set() : new Set((data || []).map((r) => r.module as string)));
+    const orgIds = new Set<string>();
+    if (entityIds.length > 0) {
+      const [asOrg, viaEntity] = await Promise.all([
+        supabase.from('organisations').select('id').in('id', entityIds),
+        supabase.from('settings_entities').select('org_id').in('id', entityIds),
+      ]);
+      (asOrg.data || []).forEach((r) => orgIds.add(r.id as string));
+      (viaEntity.data || []).forEach((r) => { if (r.org_id) orgIds.add(r.org_id as string); });
+    }
+
+    // No resolvable organisation: ungated, exactly as SQL does. Such a user
+    // holds global grants only, and RLS still restricts every row.
+    if (orgIds.size === 0) {
+      setDisabled(new Set());
+      setLoading(false);
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from('org_modules')
+      .select('module, enabled, org_id')
+      .in('org_id', Array.from(orgIds));
+
+    if (error) {
+      // Fail-open on read error: enablement is a tenant feature toggle, not the
+      // security boundary (permissions remain enforced server-side).
+      setDisabled(new Set());
+      setLoading(false);
+      return;
+    }
+
+    // Enabled in ANY of the caller's organisations wins, and a missing row
+    // counts as enabled — the same bool_or(COALESCE(enabled, true)) as SQL.
+    const seen = new Map<string, { on: number; rows: number }>();
+    (data || []).forEach((r) => {
+      const key = r.module as string;
+      const cur = seen.get(key) ?? { on: 0, rows: 0 };
+      cur.rows += 1;
+      if (r.enabled) cur.on += 1;
+      seen.set(key, cur);
+    });
+
+    const next = new Set<string>();
+    seen.forEach((v, module) => {
+      // Disabled only when every one of the caller's orgs says so explicitly.
+      if (v.on === 0 && v.rows === orgIds.size) next.add(module);
+    });
+
+    setDisabled(next);
     setLoading(false);
   }, []);
 
