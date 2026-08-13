@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { preCheckCapOrThrow, recordUsage, pickModel } from '@/lib/ai-gateway.server';
+import { embedTexts } from '@/lib/kb-embeddings.server';
 
 export interface KbIngestInput {
   doc_id?: string;
@@ -120,7 +121,17 @@ export async function handleKbIngest(body: KbIngestInput, userId: string) {
 
   const chunks = chunkText(rawText);
   if (chunks.length) {
-    const rows = chunks.map((content, idx) => ({ doc_id: docId, content, chunk_index: idx, embedding: null }));
+    // Replace any previous chunks so a re-index never duplicates context.
+    await supabaseAdmin.from('kb_chunks').delete().eq('doc_id', docId);
+    // Semantic vectors power meaning-based retrieval; keyword scoring still
+    // works if embedding fails, so this never blocks ingestion.
+    const vectors = await embedTexts(chunks).catch(() => chunks.map(() => null));
+    const rows = chunks.map((content, idx) => ({
+      doc_id: docId,
+      content,
+      chunk_index: idx,
+      embedding: vectors[idx] ?? null,
+    }));
     for (let i = 0; i < rows.length; i += 100) {
       await supabaseAdmin.from('kb_chunks').insert(rows.slice(i, i + 100));
     }
