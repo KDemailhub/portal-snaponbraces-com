@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams } from '@/lib/router-compat';
 import { useServerFn } from '@tanstack/react-start';
-import { processEmailUnsubscribe } from '@/lib/handle-email-unsubscribe.functions';
+import { processEmailUnsubscribe, validateEmailUnsubscribeToken } from '@/lib/handle-email-unsubscribe.functions';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import SnaponLogo from '@/components/SnaponLogo';
@@ -11,6 +11,7 @@ type Status = 'loading' | 'valid' | 'already' | 'invalid' | 'success' | 'error';
 
 export default function Unsubscribe() {
   const processUnsubscribe = useServerFn(processEmailUnsubscribe);
+  const validateToken = useServerFn(validateEmailUnsubscribeToken);
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token');
   const [status, setStatus] = useState<Status>('loading');
@@ -20,9 +21,7 @@ export default function Unsubscribe() {
     if (!token) { setStatus('invalid'); return; }
     const validate = async () => {
       try {
-        const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/handle-email-unsubscribe?token=${token}`;
-        const res = await fetch(url, { headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY } });
-        const data = await res.json();
+        const data = await validateToken({ data: { token } });
         if (data.valid === false && data.reason === 'already_unsubscribed') setStatus('already');
         else if (data.valid) setStatus('valid');
         else setStatus('invalid');
@@ -31,7 +30,7 @@ export default function Unsubscribe() {
       }
     };
     validate();
-  }, [token]);
+  }, [token, validateToken]);
 
   const handleUnsubscribe = async () => {
     if (!token) return;
