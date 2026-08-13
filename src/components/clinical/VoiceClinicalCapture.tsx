@@ -55,6 +55,8 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
   // Voice-note review dialog (transcript-first, AI optional, audio optional)
   const [noteDialogOpen, setNoteDialogOpen] = useState(false);
   const [transcriptDraft, setTranscriptDraft] = useState('');
+  const [rawTranscript, setRawTranscript] = useState<string | null>(null);
+  const [corrections, setCorrections] = useState<Array<{ from: string; to: string }>>([]);
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [saveAudio, setSaveAudio] = useState<'save' | 'discard'>('discard');
@@ -117,6 +119,8 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
       if (!transcript) { toast.error('No speech detected'); return; }
       setLastTranscript(transcript);
       setTranscriptDraft(transcript);
+      setRawTranscript((tData as { raw_transcription?: string })?.raw_transcription ?? null);
+      setCorrections(((tData as { corrections?: Array<{ from: string; to: string }> })?.corrections) ?? []);
       setSaveAudio('discard');
       setNoteDialogOpen(true);
     } catch (e: any) {
