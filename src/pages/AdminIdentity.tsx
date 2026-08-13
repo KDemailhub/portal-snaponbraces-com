@@ -255,6 +255,8 @@ export default function AdminIdentity() {
           </div>
         )}
       </Card>
+
+      <EntityMembershipCard />
     </div>
   );
 }
