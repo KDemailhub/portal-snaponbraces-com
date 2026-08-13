@@ -52,7 +52,6 @@ interface CRMEntity {
   contact_person?: string;
   notes?: string;
   clinic_name?: string; // for user profiles
-  password_hint?: string;
 }
 
 export default function CRMHub() {
@@ -105,7 +104,6 @@ export default function CRMHub() {
         email: p.email || undefined,
         role: roleMap[p.user_id] || 'user',
         clinic_name: p.clinic_name || undefined,
-        password_hint: p.password_hint || undefined,
       });
     });
 

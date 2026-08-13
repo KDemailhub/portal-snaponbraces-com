@@ -84,7 +84,6 @@ export default function CreateUserDialog({ patients, onCreated }: CreateUserDial
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
-  const [passwordHint, setPasswordHint] = useState('');
   const [selectedRole, setSelectedRole] = useState<AppRole>('user');
   const [expiresAt, setExpiresAt] = useState('');
   const [assignments, setAssignments] = useState<Assignment[]>([]);
@@ -154,7 +153,6 @@ export default function CreateUserDialog({ patients, onCreated }: CreateUserDial
           email,
           password,
           display_name: displayName || email,
-          password_hint: passwordHint || null,
           role: selectedRole,
           assignments: assignments.map(a => ({
             type: a.type,
@@ -170,7 +168,6 @@ export default function CreateUserDialog({ patients, onCreated }: CreateUserDial
       setEmail('');
       setPassword('');
       setDisplayName('');
-      setPasswordHint('');
       setSelectedRole('user');
       setExpiresAt('');
       setAssignments([]);
@@ -212,10 +209,6 @@ export default function CreateUserDialog({ patients, onCreated }: CreateUserDial
             <div className="space-y-2">
               <Label>Display Name</Label>
               <Input placeholder="Dr. Smith" value={displayName} onChange={e => setDisplayName(e.target.value)} />
-            </div>
-            <div className="space-y-2">
-              <Label>Password Hint</Label>
-              <Input placeholder="For your reference" value={passwordHint} onChange={e => setPasswordHint(e.target.value)} />
             </div>
           </div>
 

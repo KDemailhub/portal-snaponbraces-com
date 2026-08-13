@@ -33,7 +33,7 @@ interface TeamMember {
   user_id: string;
   display_name: string;
   role: AppRole;
-  password_hint: string | null;
+  password_hint?: never;
   assignments: { id: string; type: string; value: string; expires_at: string | null; is_primary: boolean }[];
   created_at: string;
   country?: string | null;
@@ -51,7 +51,6 @@ export default function TeamManagement() {
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<TeamMember | null>(null);
   const [editDisplayName, setEditDisplayName] = useState('');
-  const [editPasswordHint, setEditPasswordHint] = useState('');
   const [editCountry, setEditCountry] = useState('');
   const [editTimezone, setEditTimezone] = useState('Asia/Kolkata');
   const [editSaving, setEditSaving] = useState(false);
@@ -59,7 +58,6 @@ export default function TeamManagement() {
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
   const [passwordMember, setPasswordMember] = useState<TeamMember | null>(null);
   const [newPassword, setNewPassword] = useState('');
-  const [newPasswordHint, setNewPasswordHint] = useState('');
   const [passwordSaving, setPasswordSaving] = useState(false);
 
   const [roleDialogOpen, setRoleDialogOpen] = useState(false);
@@ -82,7 +80,7 @@ export default function TeamManagement() {
   const fetchTeam = async () => {
     const { data: profiles } = await supabase
       .from('profiles')
-      .select('user_id, display_name, password_hint, created_at, country, timezone, is_internal')
+      .select('user_id, display_name, created_at, country, timezone, is_internal')
       .neq('is_internal', false); // internal staff only; external contacts live in the CRM
     const { data: roles } = await supabase.from('user_roles').select('user_id, role');
     const { data: assignments } = await supabase.from('user_assignments').select('*');
@@ -96,7 +94,7 @@ export default function TeamManagement() {
           .map(a => ({ id: a.id, type: a.assignment_type, value: a.assignment_value, expires_at: a.expires_at, is_primary: (a as any).is_primary || false }));
         memberMap[p.user_id] = {
           user_id: p.user_id, display_name: p.display_name || 'Unknown',
-          role: (role?.role as AppRole) || 'user', password_hint: p.password_hint,
+          role: (role?.role as AppRole) || 'user',
           country: (p as any).country || null,
           timezone: (p as any).timezone || 'Asia/Kolkata',
           assignments: userAssignments, created_at: p.created_at,
@@ -141,7 +139,6 @@ export default function TeamManagement() {
 
   const openEditDialog = (member: TeamMember) => {
     setEditingMember(member); setEditDisplayName(member.display_name);
-    setEditPasswordHint(member.password_hint || '');
     setEditCountry(member.country || '');
     setEditTimezone(member.timezone || 'Asia/Kolkata');
     setEditDialogOpen(true);
@@ -154,7 +151,6 @@ export default function TeamManagement() {
       action: 'update_user',
       user_id: editingMember.user_id,
       display_name: editDisplayName,
-      password_hint: editPasswordHint || null,
       country: editCountry || null,
       timezone: editTimezone || null,
     });
@@ -163,13 +159,13 @@ export default function TeamManagement() {
   };
 
   const openPasswordDialog = (member: TeamMember) => {
-    setPasswordMember(member); setNewPassword(''); setNewPasswordHint(member.password_hint || ''); setPasswordDialogOpen(true);
+    setPasswordMember(member); setNewPassword(''); setPasswordDialogOpen(true);
   };
 
   const handlePasswordChange = async () => {
     if (!passwordMember || !newPassword) return;
     setPasswordSaving(true);
-    const success = await callManageUser({ action: 'change_password', user_id: passwordMember.user_id, new_password: newPassword, password_hint: newPasswordHint || null });
+    const success = await callManageUser({ action: 'change_password', user_id: passwordMember.user_id, new_password: newPassword });
     setPasswordSaving(false);
     if (success) { toast.success('Password changed'); setPasswordDialogOpen(false); fetchTeam(); }
   };
@@ -223,7 +219,7 @@ export default function TeamManagement() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Name</TableHead><TableHead>Role</TableHead><TableHead>Assignments</TableHead>
-                  <TableHead>Hint</TableHead><TableHead className="text-right">Joined</TableHead><TableHead className="text-right w-[120px]">Actions</TableHead>
+                  <TableHead className="text-right">Joined</TableHead><TableHead className="text-right w-[120px]">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -254,7 +250,6 @@ export default function TeamManagement() {
                         ))}
                       </div>
                     </TableCell>
-                    <TableCell><span className="text-xs text-muted-foreground">{member.password_hint || '—'}</span></TableCell>
                     <TableCell className="text-right text-xs text-muted-foreground">{formatDate(member.created_at)}</TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-0.5">
@@ -294,7 +289,6 @@ export default function TeamManagement() {
           <DialogHeader><DialogTitle>Edit User</DialogTitle><DialogDescription>Update profile details for {editingMember?.display_name}</DialogDescription></DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2"><Label>Display Name</Label><Input value={editDisplayName} onChange={e => setEditDisplayName(e.target.value)} /></div>
-            <div className="space-y-2"><Label>Password Hint</Label><Input value={editPasswordHint} onChange={e => setEditPasswordHint(e.target.value)} /></div>
             <div className="space-y-2">
               <Label>Country</Label>
               <Select
@@ -331,7 +325,7 @@ export default function TeamManagement() {
           <DialogHeader><DialogTitle>Change Password</DialogTitle><DialogDescription>Set a new password for {passwordMember?.display_name}</DialogDescription></DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2"><Label>New Password</Label><Input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="Min 6 characters" minLength={6} /></div>
-            <div className="space-y-2"><Label>Password Hint</Label><Input value={newPasswordHint} onChange={e => setNewPasswordHint(e.target.value)} /></div>
+            <p className="text-[10px] text-muted-foreground">The new password is shown only to you now — it is never stored in readable form.</p>
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setPasswordDialogOpen(false)}>Cancel</Button>
