@@ -119,6 +119,20 @@ export default function AdminKnowledgeBase() {
     finally { setUploading(false); if (fileRef.current) fileRef.current.value = ''; }
   };
 
+  const [reindexing, setReindexing] = useState(false);
+  /** Backfill semantic vectors for documents ingested before embeddings existed. */
+  const reindexAll = async () => {
+    setReindexing(true);
+    let done = 0;
+    try {
+      for (const d of docs) {
+        try { await callKbIngest({ data: { doc_id: d.id } }); done++; } catch { /* keep going */ }
+      }
+      toast.success(`Re-indexed ${done} of ${docs.length} documents`);
+      load();
+    } finally { setReindexing(false); }
+  };
+
   const reingest = async (doc: KbDoc) => {
     try {
       await callKbIngest({ data: { doc_id: doc.id } });
@@ -210,9 +224,15 @@ export default function AdminKnowledgeBase() {
       <Card className="p-0 overflow-hidden">
         <div className="px-4 py-2 border-b flex items-center justify-between">
           <h2 className="text-sm font-semibold">Library ({docs.length})</h2>
-          <Button size="sm" variant="ghost" onClick={load}>
-            <RefreshCw className="h-3.5 w-3.5" />
-          </Button>
+          <div className="flex items-center gap-1">
+            <Button size="sm" variant="outline" className="h-7 text-[11px] gap-1" onClick={reindexAll} disabled={reindexing || !docs.length}>
+              {reindexing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+              Re-index all (semantic)
+            </Button>
+            <Button size="sm" variant="ghost" onClick={load}>
+              <RefreshCw className="h-3.5 w-3.5" />
+            </Button>
+          </div>
         </div>
         {loading ? (
           <div className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>

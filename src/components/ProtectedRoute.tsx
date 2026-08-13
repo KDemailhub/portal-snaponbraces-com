@@ -7,6 +7,7 @@ import { usePermissions, PermModule, PermAction } from '@/hooks/usePermissions';
 import { RouteErrorBoundary } from '@/components/RouteErrorBoundary';
 import { canSee, ModuleKey } from '@/lib/role-modules';
 import { supabase } from '@/integrations/supabase/client';
+import NoAccessScreen from '@/components/NoAccessScreen';
 
 interface Props {
   children: ReactNode;
@@ -73,20 +74,27 @@ export default function ProtectedRoute({
 
   if (!user) return <Navigate to="/auth" replace />;
   if (mfaEnforcementRedirect) return <Navigate to="/profile?enroll_mfa=1" replace />;
-  if (requireAdmin && !isAdmin) return <Navigate to="/" replace />;
-  if (allowedRoles && role && !allowedRoles.includes(role) && !isAdmin) return <Navigate to="/" replace />;
-  if (module && !canSee(role, module)) return <Navigate to="/" replace />;
+  if (requireAdmin && !isAdmin) return <NoAccessScreen area="this admin area" requirement="requires an administrator account" />;
+  if (allowedRoles && role && !allowedRoles.includes(role) && !isAdmin)
+    return <NoAccessScreen area="this section" />;
+  if (module && !canSee(role, module))
+    return <NoAccessScreen area={module.replace(/-/g, ' ')} />;
 
   // Permission-driven gate (additive — admin auto-passes via can())
   if (requirePermission && !can(requirePermission.module, requirePermission.action)) {
-    return <Navigate to="/" replace />;
+    return (
+      <NoAccessScreen
+        area={requirePermission.module.replace(/_/g, ' ')}
+        requirement={`requires the ${requirePermission.module} · ${requirePermission.action} permission`}
+      />
+    );
   }
 
   // Determine the access level for the current role
   let access: ModuleAccess = 'full';
   if (moduleAccess && role && !isAdmin) {
     access = moduleAccess[role] || 'none';
-    if (access === 'none') return <Navigate to="/" replace />;
+    if (access === 'none') return <NoAccessScreen area="this section" />;
   }
 
   return (
