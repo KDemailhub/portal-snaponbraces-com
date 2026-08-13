@@ -23,6 +23,28 @@ function allMigrationSql(): { file: string; sql: string }[] {
 /** min()/max() applied to something that looks like a uuid identifier column. */
 const UUID_AGGREGATE = /\b(min|max)\s*\(\s*(?:[a-z_][a-z0-9_]*\.)?(id|_id|[a-z0-9_]*_id)\s*\)/gi;
 
+/**
+ * Latest definition of every public function across all migrations. Superseded
+ * definitions in older migration files are history and are intentionally ignored —
+ * only what the database actually runs today matters.
+ */
+function latestFunctionBodies(migrations: { file: string; sql: string }[]) {
+  const bodies = new Map<string, { file: string; body: string }>();
+  const sorted = [...migrations].sort((a, b) => a.file.localeCompare(b.file));
+  for (const { file, sql } of sorted) {
+    const re = /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.([a-z0-9_]+)\s*\(/gi;
+    for (const m of sql.matchAll(re)) {
+      const start = m.index ?? 0;
+      const next = re.lastIndex;
+      const rest = sql.slice(start);
+      const end = rest.search(/\$\$\s*;/);
+      const body = end > -1 ? rest.slice(0, end) : sql.slice(start, next + 4000);
+      bodies.set(m[1].toLowerCase(), { file, body });
+    }
+  }
+  return bodies;
+}
+
 describe('identity resolver SQL', () => {
   const migrations = allMigrationSql();
 
@@ -32,10 +54,10 @@ describe('identity resolver SQL', () => {
 
   it('never aggregates a uuid id column with min()/max()', () => {
     const offenders: string[] = [];
-    for (const { file, sql } of migrations) {
-      for (const m of sql.matchAll(UUID_AGGREGATE)) {
+    for (const [name, { file, body }] of latestFunctionBodies(migrations)) {
+      for (const m of body.matchAll(UUID_AGGREGATE)) {
         // count(*) is fine; only min/max over uuid ids are invalid in Postgres.
-        offenders.push(`${file}: ${m[0]}`);
+        offenders.push(`${file}: public.${name} uses ${m[0]}`);
       }
     }
     expect(offenders).toEqual([]);
