@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { preCheckCapOrThrow, recordUsage, pickModel } from '@/lib/ai-gateway.server';
+import { buildBrainContext, brainSystemBlock } from '@/lib/ai-brain.server';
 
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [k: string]: JsonValue };
 
@@ -9,6 +10,7 @@ export interface ExtractClinicalFromVoiceInput {
   mode?: string;
   ledger_context?: string;
   existing_procedures?: Array<{ name: string; status: string; teeth?: string[] }>;
+  patient_id?: string;
 }
 
 export function validateExtractClinicalFromVoice(data: unknown): ExtractClinicalFromVoiceInput {
@@ -19,6 +21,7 @@ export function validateExtractClinicalFromVoice(data: unknown): ExtractClinical
         mode?: unknown;
         ledger_context?: unknown;
         existing_procedures?: unknown;
+        patient_id?: unknown;
       }
     | null;
   if (!d || typeof d.transcript !== 'string' || !d.transcript) throw new Error('transcript required');
@@ -30,6 +33,7 @@ export function validateExtractClinicalFromVoice(data: unknown): ExtractClinical
     existing_procedures: Array.isArray(d.existing_procedures)
       ? (d.existing_procedures as Array<{ name: string; status: string; teeth?: string[] }>)
       : undefined,
+    patient_id: typeof d.patient_id === 'string' ? d.patient_id : undefined,
   };
 }
 
