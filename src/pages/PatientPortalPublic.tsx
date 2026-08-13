@@ -245,6 +245,7 @@ export default function PatientPortalPublic() {
     successMsg = 'Sent to your clinic.',
   ) => {
     if (!token) return false;
+    // (photo media is resolved to signed URLs below — the bucket is private)
     setSubmitting(true);
     const { data: res, error: e } = await supabase.rpc('submit_patient_portal_action', {
       _token: token, _action_type: action_type, _payload: payload,
