@@ -20,7 +20,7 @@ import { Separator } from '@/components/ui/separator';
 import { Download, Database, ShieldCheck, Loader2, FileArchive, Upload, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
-import { backupRestore } from '@/lib/backup-restore.functions';
+import { restoreTransactional, backupManifest } from '@/lib/backup-restore.functions';
 import { useAuth } from '@/hooks/useAuth';
 import { logAction } from '@/lib/audit';
 
@@ -157,6 +157,9 @@ export default function AdminExports() {
   const [restoreBusy, setRestoreBusy] = useState(false);
   const [restoreReport, setRestoreReport] = useState<Array<{ table: string; inserted: number; updated: number; deleted: number; errors: string[] }> | null>(null);
   const [restoreRows, setRestoreRows] = useState<Record<string, any[]>>({});
+  // v2 safety: the export manifest's schema fingerprint. Restore refuses without a match.
+  const [backupSchemaVersion, setBackupSchemaVersion] = useState<string | null>(null);
+  const [dryReport, setDryReport] = useState<Array<{ table: string; rows_in: number; existing: number; insert: number; update: number; delete: number }> | null>(null);
 
   useEffect(() => { document.title = 'Backup & Restore — Admin'; }, []);
 
@@ -182,6 +185,8 @@ export default function AdminExports() {
     setRestoreTables([]);
     setRestoreRows({});
     setRestoreReport(null);
+    setBackupSchemaVersion(null);
+    setDryReport(null);
     if (!file) return;
     try {
       const map: Record<string, any[]> = {};
@@ -191,6 +196,9 @@ export default function AdminExports() {
         // Accept either { tables: { name: [...] } } or { name: [...] }
         const tables = (parsed && typeof parsed === 'object' && parsed.tables) ? parsed.tables : parsed;
         for (const [k, v] of Object.entries(tables)) if (Array.isArray(v)) map[k] = v;
+        if (parsed && typeof parsed === 'object' && typeof parsed.schema_version === 'string') {
+          setBackupSchemaVersion(parsed.schema_version);
+        }
       } else if (file.name.endsWith('.zip')) {
         const { default: JSZip } = await import('jszip');
         const zip = await JSZip.loadAsync(file);
@@ -200,6 +208,13 @@ export default function AdminExports() {
           const text = await entry.async('string');
           const arr = JSON.parse(text);
           if (Array.isArray(arr)) map[t] = arr;
+        }
+        const mf = zip.file('manifest.json');
+        if (mf) {
+          try {
+            const parsedMf = JSON.parse(await mf.async('string'));
+            if (typeof parsedMf?.schema_version === 'string') setBackupSchemaVersion(parsedMf.schema_version);
+          } catch { /* manifest unreadable — restore will refuse below */ }
         }
       } else {
         toast.error('Unsupported file — upload a .zip or .json backup');
@@ -214,36 +229,47 @@ export default function AdminExports() {
     }
   };
 
-  const runRestore = async () => {
+  /**
+   * Restore is a SINGLE server call into public.restore_transactional, whose body
+   * runs in one transaction: any failure rolls the whole thing back, so a
+   * replace-mode restore can never leave a table emptied. Tables are written in
+   * a documented FK order, and the call refuses outright when the backup's
+   * schema fingerprint does not match the live database.
+   */
+  const runRestoreCall = async (dryRun: boolean) => {
     const targets = restoreTables.filter(t => t.included);
     if (targets.length === 0) { toast.message('No tables selected to restore.'); return; }
-    const warn = restoreMode === 'replace'
-      ? `REPLACE will DELETE existing rows in ${targets.length} table(s) and re-insert from the backup. This cannot be undone. Continue?`
-      : `${restoreMode === 'duplicate' ? 'Duplicate' : 'Merge'} ${targets.reduce((s, t) => s + t.count, 0).toLocaleString()} rows across ${targets.length} table(s)?`;
-    if (!window.confirm(warn)) return;
+    if (!backupSchemaVersion) {
+      toast.error('This backup has no schema version in its manifest — refusing to restore. Re-export from this version of the app.');
+      return;
+    }
+    if (!dryRun) {
+      const warn = restoreMode === 'replace'
+        ? `REPLACE will DELETE all existing rows in ${targets.length} table(s) and re-insert from the backup, in one transaction. Continue?`
+        : `${restoreMode === 'duplicate' ? 'Duplicate' : 'Merge'} ${targets.reduce((s, t) => s + t.count, 0).toLocaleString()} rows across ${targets.length} table(s)?`;
+      if (!window.confirm(warn)) return;
+    }
     setRestoreBusy(true);
     setRestoreReport(null);
-    const report: Array<{ table: string; inserted: number; updated: number; deleted: number; errors: string[] }> = [];
+    if (dryRun) setDryReport(null);
+    setCurrentLabel(dryRun ? 'Dry run — nothing is being written…' : 'Restoring (single transaction)…');
     try {
-      for (const t of targets) {
-        setCurrentLabel(`Restoring ${t.table}…`);
-        try {
-          const data = await backupRestore({ data: { table: t.table, rows: restoreRows[t.table] ?? [], mode: restoreMode } as never });
-          report.push({
-            table: t.table,
-            inserted: (data as any)?.inserted ?? 0,
-            updated: (data as any)?.updated ?? 0,
-            deleted: (data as any)?.deleted ?? 0,
-            errors: (data as any)?.errors ?? [],
-          });
-        } catch (e) {
-          report.push({ table: t.table, inserted: 0, updated: 0, deleted: 0, errors: [e instanceof Error ? e.message : 'Failed'] });
-        }
+      const payload: Record<string, any[]> = {};
+      for (const t of targets) payload[t.table] = restoreRows[t.table] ?? [];
+      const res: any = await restoreTransactional({
+        data: { payload, mode: restoreMode, dryRun, schemaVersion: backupSchemaVersion } as never,
+      });
+      const rows = (res?.report ?? []) as Array<{ table: string; rows_in: number; existing: number; insert: number; update: number; delete: number }>;
+      if (dryRun) {
+        setDryReport(rows);
+        toast.success(`Dry run complete — ${rows.length} table(s) analysed, nothing written`);
+      } else {
+        setDryReport(null);
+        setRestoreReport(rows.map(r => ({ table: r.table, inserted: r.insert, updated: r.update, deleted: r.delete, errors: [] })));
+        toast.success(`Restore committed atomically — ${rows.length} table(s)`);
       }
-      setRestoreReport(report);
-      const ok = report.filter(r => r.errors.length === 0).length;
-      if (ok === report.length) toast.success(`Restore complete — ${report.length} table(s)`);
-      else toast.warning(`Restore finished with errors in ${report.length - ok} table(s)`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Restore failed — nothing was written (transaction rolled back)');
     } finally {
       setRestoreBusy(false);
       setCurrentLabel(null);
@@ -290,12 +316,22 @@ export default function AdminExports() {
         setProgress(Math.round(((i + 1) / tables.length) * 100));
       }
 
-      // Manifest + README
+      // Manifest + README. The server-side manifest carries the schema
+      // fingerprint and per-table checksums that restore validates against.
+      let serverManifest: any = null;
+      try {
+        serverManifest = await backupManifest();
+      } catch {
+        toast.warning('Could not read the schema manifest — this backup will not be restorable.');
+      }
       const manifest = {
         generated_at: startedAt.toISOString(),
         generated_by: user?.email ?? user?.id ?? 'unknown',
         application: 'snaponbraces clinical OS',
-        format_version: '1.0',
+        format_version: '2.0',
+        schema_version: serverManifest?.schema_version ?? null,
+        table_checksums: serverManifest?.tables ?? [],
+        covers_storage_objects: false,
         datasets: report,
         errors,
         notes: 'Asset binaries are not included. The "assets" table contains file_url paths into the case-files storage bucket.',
@@ -458,7 +494,9 @@ export default function AdminExports() {
           </CardTitle>
           <CardDescription>
             Upload a backup <code>.zip</code> (from this page) or a single <code>.json</code> file. Choose how conflicts are handled, then run.
-            Restores are audit-logged. Replace mode is blocked on auth/audit tables for safety.
+            Restores run as a <strong>single transaction</strong> in a documented foreign-key order — if anything fails, nothing is written.
+            A backup is refused unless its manifest schema version matches this database. Restores are audit-logged, and replace mode is
+            blocked on auth/audit tables. <strong>Storage files (asset binaries) are not covered by backup or restore.</strong>
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -500,6 +538,30 @@ export default function AdminExports() {
             </div>
           )}
 
+          {restoreFile && (
+            <p className="text-xs">
+              {backupSchemaVersion
+                ? <span className="text-muted-foreground">Manifest schema version <code>{backupSchemaVersion.slice(0, 12)}…</code> found.</span>
+                : <span className="text-destructive">No schema version in this backup's manifest — restore will be refused.</span>}
+            </p>
+          )}
+
+          {dryReport && (
+            <div className="border rounded-md p-3 space-y-1">
+              <div className="text-xs font-medium">Dry run — nothing written</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1 text-xs">
+                {dryReport.map(r => (
+                  <div key={r.table} className="border rounded p-2">
+                    <div className="font-mono text-[11px]">{r.table}</div>
+                    <div className="text-muted-foreground">
+                      would insert {r.insert} · update {r.update} · delete {r.delete} (currently {r.existing})
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {restoreReport && (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1 text-xs">
               {restoreReport.map(r => (
@@ -514,9 +576,17 @@ export default function AdminExports() {
             </div>
           )}
 
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
             <Button
-              onClick={runRestore}
+              variant="outline"
+              onClick={() => runRestoreCall(true)}
+              disabled={restoreBusy || restoreTables.filter(t => t.included).length === 0}
+              className="gap-2"
+            >
+              {restoreBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Dry run
+            </Button>
+            <Button
+              onClick={() => runRestoreCall(false)}
               disabled={restoreBusy || restoreTables.filter(t => t.included).length === 0}
               variant={restoreMode === 'replace' ? 'destructive' : 'default'}
               className="gap-2"

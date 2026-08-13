@@ -7072,6 +7072,7 @@ export type Database = {
         }
         Returns: string
       }
+      backup_manifest: { Args: { _tables?: string[] }; Returns: Json }
       bulk_update_device_lot_status: {
         Args: { p_lot_ids: string[]; p_reason?: string; p_status: string }
         Returns: number
@@ -7583,6 +7584,18 @@ export type Database = {
         Returns: string
       }
       resolve_event: { Args: { _event_id: string }; Returns: undefined }
+      restore_blocked_for_replace: { Args: never; Returns: string[] }
+      restore_schema_version: { Args: never; Returns: string }
+      restore_table_order: { Args: never; Returns: string[] }
+      restore_transactional: {
+        Args: {
+          _dry_run?: boolean
+          _manifest_schema_version?: string
+          _mode?: string
+          _payload: Json
+        }
+        Returns: Json
+      }
       retry_event: { Args: { _event_id: string }; Returns: undefined }
       revoke_booking_token: { Args: { _token: string }; Returns: undefined }
       set_patient_portal_pin: {

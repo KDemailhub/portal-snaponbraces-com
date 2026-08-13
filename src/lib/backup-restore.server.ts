@@ -102,3 +102,74 @@ export async function handleBackupRestore(input: BackupRestoreInput, context: { 
 
   return { ok: errors.length === 0, table, mode, rows_in: rows.length, inserted, updated, deleted, errors };
 }
+
+// ============================================================
+// Transactional restore (v2)
+// ------------------------------------------------------------
+// The batched, per-table path above is retained for legacy callers only.
+// The v2 path delegates the entire restore to public.restore_transactional,
+// a PL/pgSQL function whose body runs inside ONE transaction: if any table
+// fails, every write — including replace-mode deletes — is rolled back.
+// It also refuses to run when the export's manifest schema_version does not
+// match the live database, and supports a dry run that writes nothing.
+//
+// NOT COVERED: storage objects (asset binaries) are never exported or
+// restored by this machinery. Only database rows are protected.
+// ============================================================
+
+export interface RestoreTxnInput {
+  payload: Record<string, unknown[]>;
+  mode: 'merge' | 'replace' | 'duplicate';
+  dryRun: boolean;
+  schemaVersion: string | null;
+}
+
+export function validateRestoreTxn(data: unknown): RestoreTxnInput {
+  const b = data as Partial<RestoreTxnInput> | null;
+  if (!b || typeof b.payload !== 'object' || b.payload === null || Array.isArray(b.payload)) {
+    throw new Error('Bad request — expected { payload, mode, dryRun, schemaVersion }');
+  }
+  const mode = (b.mode ?? 'merge') as string;
+  if (!['merge', 'replace', 'duplicate'].includes(mode)) throw new Error('Invalid mode');
+  for (const [k, v] of Object.entries(b.payload)) {
+    if (!Array.isArray(v)) throw new Error(`Payload for ${k} is not an array of rows`);
+  }
+  return {
+    payload: b.payload as Record<string, unknown[]>,
+    mode: mode as RestoreTxnInput['mode'],
+    dryRun: b.dryRun !== false,
+    schemaVersion: typeof b.schemaVersion === 'string' ? b.schemaVersion : null,
+  };
+}
+
+export async function handleRestoreTxn(input: RestoreTxnInput, context: { userId: string; claims: any }) {
+  const admin = supabaseAdmin;
+  const { data: isAdmin } = await admin.rpc('has_role', { _user_id: context.userId, _role: 'admin' });
+  if (!isAdmin) throw new Error('Forbidden — admin only');
+
+  const { data, error } = await (admin.rpc as any)('restore_transactional', {
+    _payload: input.payload,
+    _mode: input.mode,
+    _dry_run: input.dryRun,
+    _manifest_schema_version: input.schemaVersion,
+  });
+  if (error) throw new Error(error.message);
+  return data as {
+    ok: boolean; dry_run: boolean; mode: string; schema_version: string; atomic: boolean;
+    covers_storage_objects: boolean;
+    report: Array<{ table: string; rows_in: number; existing: number; insert: number; update: number; delete: number }>;
+  };
+}
+
+export async function handleBackupManifest(_data: unknown, context: { userId: string; claims: any }) {
+  const admin = supabaseAdmin;
+  const { data: isAdmin } = await admin.rpc('has_role', { _user_id: context.userId, _role: 'admin' });
+  if (!isAdmin) throw new Error('Forbidden — admin only');
+  const { data, error } = await (admin.rpc as any)('backup_manifest', { _tables: null });
+  if (error) throw new Error(error.message);
+  return data as {
+    generated_at: string; schema_version: string; format_version: string;
+    tables: Array<{ table: string; rows: number; checksum: string }>;
+    covers_storage_objects: boolean;
+  };
+}
