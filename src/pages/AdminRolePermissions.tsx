@@ -56,7 +56,7 @@ export default function AdminRolePermissions() {
     setLoading(true);
     const [pRes, rpRes, crRes] = await Promise.all([
       supabase.from('permissions').select('id, module, action, resource').order('module').order('action'),
-      supabase.from('role_permissions').select('role, permission_id'),
+      supabase.from('role_permissions').select('role, permission_id').eq('scope', 'global'),
       supabase.from('custom_roles' as any).select('id, key, label, base_role').order('label'),
     ]);
     setPerms((pRes.data || []) as Perm[]);
@@ -128,6 +128,7 @@ export default function AdminRolePermissions() {
         const { error } = await supabase
           .from('role_permissions')
           .delete()
+          .eq('scope', 'global')
           .eq('role', activeRole)
           .in('permission_id', diff.removes);
         if (error) throw error;
@@ -302,7 +303,7 @@ function NewCustomRoleDialog({
       if (error) throw error;
       // Seed grants from base role
       const { data: baseGrants } = await supabase
-        .from('role_permissions').select('permission_id').eq('role', base);
+        .from('role_permissions').select('permission_id').eq('role', base).eq('scope', 'global');
       if (baseGrants && baseGrants.length > 0) {
         const rows = baseGrants.map((g: any) => ({ role: key, permission_id: g.permission_id }));
         await supabase.from('role_permissions').insert(rows);
