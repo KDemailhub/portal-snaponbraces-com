@@ -6736,11 +6736,28 @@ export type Database = {
       }
     }
     Views: {
+      profiles_directory_admin: {
+        Row: {
+          display_name: string | null
+          email: string | null
+          user_id: string | null
+        }
+        Insert: {
+          display_name?: string | null
+          email?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          display_name?: string | null
+          email?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       profiles_public: {
         Row: {
           clinic_name: string | null
           display_name: string | null
-          email: string | null
           is_internal: boolean | null
           thumbnail_url: string | null
           user_id: string | null
@@ -6748,7 +6765,6 @@ export type Database = {
         Insert: {
           clinic_name?: string | null
           display_name?: string | null
-          email?: string | null
           is_internal?: boolean | null
           thumbnail_url?: string | null
           user_id?: string | null
@@ -6756,7 +6772,6 @@ export type Database = {
         Update: {
           clinic_name?: string | null
           display_name?: string | null
-          email?: string | null
           is_internal?: boolean | null
           thumbnail_url?: string | null
           user_id?: string | null
