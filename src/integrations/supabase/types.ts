@@ -2896,6 +2896,7 @@ export type Database = {
       kb_lexicon: {
         Row: {
           active: boolean
+          categories: string[]
           category: string
           created_at: string
           created_by: string | null
@@ -2909,6 +2910,7 @@ export type Database = {
         }
         Insert: {
           active?: boolean
+          categories?: string[]
           category?: string
           created_at?: string
           created_by?: string | null
@@ -2922,6 +2924,7 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          categories?: string[]
           category?: string
           created_at?: string
           created_by?: string | null
