@@ -129,6 +129,35 @@ export default function OrganisationDetail() {
   }
 
   const deadAssignments = assignments.filter((x) => x.projects_granted === 0);
+  const needsAttention =
+    (recon?.stale_invites.length ?? 0) + (recon?.roleless_accounts.length ?? 0) + (recon?.dead_assignments.length ?? 0);
+
+  const finish = async (inviteId: string) => {
+    setFixing(inviteId);
+    try {
+      const res: any = await finishProvisioning({ data: { invite_id: inviteId } });
+      toast.success(res?.idempotent ? 'Already provisioned.' : `Provisioning finished — ${res?.projects_visible ?? 0} projects visible.`);
+      await load();
+    } catch (e: any) {
+      toast.error(e?.message ?? 'Could not finish provisioning');
+    } finally {
+      setFixing(null);
+    }
+  };
+
+  const cancelInvite = async (inviteId: string) => {
+    setFixing(inviteId);
+    try {
+      const { error } = await supabase.rpc('provision_cancel_invite', { _invite: inviteId });
+      if (error) throw new Error(error.message);
+      toast.success('Invitation cancelled.');
+      await load();
+    } catch (e: any) {
+      toast.error(e?.message ?? 'Could not cancel');
+    } finally {
+      setFixing(null);
+    }
+  };
 
   return (
     <div className="p-4 md:p-6 max-w-6xl mx-auto">
@@ -166,7 +195,10 @@ export default function OrganisationDetail() {
         <TabsContent value="people" className="mt-4">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">People</CardTitle>
+              <div className="flex items-start justify-between gap-3">
+                <CardTitle className="text-base">People</CardTitle>
+                <ProvisionMemberDialog orgId={orgId} onDone={() => void load()} />
+              </div>
               <p className="text-sm text-muted-foreground">
                 "Projects visible" is computed with the same access function the database uses. A person showing 0 can sign in but sees nothing.
               </p>
