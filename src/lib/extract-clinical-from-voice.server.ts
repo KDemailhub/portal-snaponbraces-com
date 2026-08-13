@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { preCheckCapOrThrow, recordUsage, pickModel } from '@/lib/ai-gateway.server';
+import { buildBrainContext, brainSystemBlock } from '@/lib/ai-brain.server';
 
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [k: string]: JsonValue };
 
@@ -9,6 +10,7 @@ export interface ExtractClinicalFromVoiceInput {
   mode?: string;
   ledger_context?: string;
   existing_procedures?: Array<{ name: string; status: string; teeth?: string[] }>;
+  patient_id?: string;
 }
 
 export function validateExtractClinicalFromVoice(data: unknown): ExtractClinicalFromVoiceInput {
@@ -19,6 +21,7 @@ export function validateExtractClinicalFromVoice(data: unknown): ExtractClinical
         mode?: unknown;
         ledger_context?: unknown;
         existing_procedures?: unknown;
+        patient_id?: unknown;
       }
     | null;
   if (!d || typeof d.transcript !== 'string' || !d.transcript) throw new Error('transcript required');
@@ -30,6 +33,7 @@ export function validateExtractClinicalFromVoice(data: unknown): ExtractClinical
     existing_procedures: Array.isArray(d.existing_procedures)
       ? (d.existing_procedures as Array<{ name: string; status: string; teeth?: string[] }>)
       : undefined,
+    patient_id: typeof d.patient_id === 'string' ? d.patient_id : undefined,
   };
 }
 
@@ -194,6 +198,17 @@ Return ONLY via the tool call.`;
     ? `Patient's recent ledger (last 30d, for context only — do NOT echo back):\n${ledger_context}\n\nTranscript:\n${transcript}`
     : `Transcript:\n${transcript}`;
 
+  // Practice vocabulary + hidden global guidance, so diagnoses/codes/procedures
+  // can be suggested even when the local catalogue is thin.
+  const brain = await buildBrainContext({ patientId: data.patient_id ?? null, moduleTag: 'clinical' }).catch(() => ({
+    lexiconPrompt: '',
+    promptContext: '',
+  }));
+  const brainBlock = brainSystemBlock(brain);
+  const fullSystemPrompt = brainBlock
+    ? `${systemPrompt}\n\n${brainBlock}\nWhen a diagnosis, ICD code or procedure is clinically implied but absent from the known lists, you may still propose it — keep it conservative and accurate.`
+    : systemPrompt;
+
   const model = pickModel('clinical');
   const response = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
     method: 'POST',
@@ -201,7 +216,7 @@ Return ONLY via the tool call.`;
     body: JSON.stringify({
       model,
       messages: [
-        { role: 'system', content: systemPrompt },
+        { role: 'system', content: fullSystemPrompt },
         { role: 'user', content: userMsg },
       ],
       tools: [tool],

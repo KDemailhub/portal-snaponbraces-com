@@ -83,7 +83,7 @@ export default function ProcedureExecutionVoice({ patientId, onApplied }: Props)
       for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + 0x8000)));
       const base64 = btoa(binary);
 
-      const tData = await transcribeAudioFn({ data: { audio_base64: base64, mime_type: 'audio/webm' } });
+      const tData = await transcribeAudioFn({ data: { audio_base64: base64, mime_type: 'audio/webm', patient_id: patientId, module_tag: 'clinical' } });
       const tr = tData?.transcription || '';
       if (!tr) { toast.error('No speech detected'); return; }
       setTranscript(tr);
@@ -96,7 +96,7 @@ export default function ProcedureExecutionVoice({ patientId, onApplied }: Props)
       const procList = (procs ?? []) as ProcRow[];
 
       const eData = await extractClinicalFromVoiceFn({
-        data: { transcript: tr, known_procedures: procList.map((p) => p.procedure_name), mode: 'execution' },
+        data: { transcript: tr, known_procedures: procList.map((p) => p.procedure_name), mode: 'execution', patient_id: patientId },
       });
       const proposed = ((eData?.extracted as { updates?: ExecUpdate[] } | undefined)?.updates ?? []) as ExecUpdate[];
       // Match each update to a procedure_record id

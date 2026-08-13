@@ -55,6 +55,8 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
   // Voice-note review dialog (transcript-first, AI optional, audio optional)
   const [noteDialogOpen, setNoteDialogOpen] = useState(false);
   const [transcriptDraft, setTranscriptDraft] = useState('');
+  const [rawTranscript, setRawTranscript] = useState<string | null>(null);
+  const [corrections, setCorrections] = useState<Array<{ from: string; to: string }>>([]);
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [saveAudio, setSaveAudio] = useState<'save' | 'discard'>('discard');
@@ -112,11 +114,13 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
       const base64 = btoa(binary);
 
       // Transcribe only — no AI extraction unless the user clicks "AI Analyze".
-      const tData = await transcribeAudioFn({ data: { audio_base64: base64, mime_type: 'audio/webm' } });
+      const tData = await transcribeAudioFn({ data: { audio_base64: base64, mime_type: 'audio/webm', patient_id: patientId, module_tag: 'clinical' } });
       const transcript = tData?.transcription || '';
       if (!transcript) { toast.error('No speech detected'); return; }
       setLastTranscript(transcript);
       setTranscriptDraft(transcript);
+      setRawTranscript((tData as { raw_transcription?: string })?.raw_transcription ?? null);
+      setCorrections(((tData as { corrections?: Array<{ from: string; to: string }> })?.corrections) ?? []);
       setSaveAudio('discard');
       setNoteDialogOpen(true);
     } catch (e: any) {
@@ -227,6 +231,7 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
           ledger_context,
           existing_procedures,
           mode: 'unified',
+          patient_id: patientId,
         },
       });
       const extracted = (eData?.extracted ?? {}) as ExtractedClinical & {
@@ -350,6 +355,32 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
               className="text-xs"
               placeholder="Edit transcript before saving…"
             />
+            {rawTranscript && (
+              <div className="rounded-md border border-border/60 bg-muted/40 p-2 space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-medium text-muted-foreground">
+                    Auto-corrected against your practice vocabulary
+                    {corrections.length ? ` — ${corrections.length} fix${corrections.length > 1 ? 'es' : ''}` : ''}
+                  </span>
+                  <button
+                    type="button"
+                    className="text-[10px] text-primary hover:underline"
+                    onClick={() => { setTranscriptDraft(rawTranscript); setCorrections([]); }}
+                  >
+                    Use original
+                  </button>
+                </div>
+                {corrections.length > 0 && (
+                  <ul className="text-[10px] text-muted-foreground space-y-0.5 max-h-24 overflow-y-auto">
+                    {corrections.map((c, i) => (
+                      <li key={i}>
+                        <span className="line-through opacity-70">{c.from}</span> → <span className="text-foreground">{c.to}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
           </div>
 
           {audioUrl && (

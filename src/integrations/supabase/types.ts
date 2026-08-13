@@ -2846,7 +2846,10 @@ export type Database = {
           id: string
           mime_type: string | null
           module_tag: string
+          org_scope: string | null
           processed_at: string | null
+          purposes: string[]
+          scope: string
           source_type: string
           status: string
           summary: string | null
@@ -2860,7 +2863,10 @@ export type Database = {
           id?: string
           mime_type?: string | null
           module_tag?: string
+          org_scope?: string | null
           processed_at?: string | null
+          purposes?: string[]
+          scope?: string
           source_type?: string
           status?: string
           summary?: string | null
@@ -2874,12 +2880,57 @@ export type Database = {
           id?: string
           mime_type?: string | null
           module_tag?: string
+          org_scope?: string | null
           processed_at?: string | null
+          purposes?: string[]
+          scope?: string
           source_type?: string
           status?: string
           summary?: string | null
           title?: string | null
           uploaded_by?: string | null
+          visible_roles?: string[]
+        }
+        Relationships: []
+      }
+      kb_lexicon: {
+        Row: {
+          active: boolean
+          category: string
+          created_at: string
+          created_by: string | null
+          id: string
+          note: string | null
+          scope: string
+          spoken_variants: string[]
+          term: string
+          updated_at: string
+          visible_roles: string[]
+        }
+        Insert: {
+          active?: boolean
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          note?: string | null
+          scope?: string
+          spoken_variants?: string[]
+          term: string
+          updated_at?: string
+          visible_roles?: string[]
+        }
+        Update: {
+          active?: boolean
+          category?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          note?: string | null
+          scope?: string
+          spoken_variants?: string[]
+          term?: string
+          updated_at?: string
           visible_roles?: string[]
         }
         Relationships: []

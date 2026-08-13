@@ -1,5 +1,6 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { preCheckCapOrThrow, recordUsage, pickModel } from '@/lib/ai-gateway.server';
+import { getPromptContext } from '@/lib/ai-brain.server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export interface KbQueryInput {
@@ -61,7 +62,11 @@ export async function handleKbQuery(data: KbQueryInput, userId: string, userSupa
     .sort((a, b) => b.score - a.score)
     .slice(0, limit);
 
-  if (!scored.length) {
+  // Hidden global brain: admin-only guidance that steers the answer but is
+  // never listed as a citation.
+  const hiddenContext = await getPromptContext(module_tag).catch(() => '');
+
+  if (!scored.length && !hiddenContext) {
     return { empty: true, message: 'No matching context in the Knowledge Engine. Upload relevant material in /agent/ingest.' };
   }
 
@@ -69,9 +74,12 @@ export async function handleKbQuery(data: KbQueryInput, userId: string, userSupa
     Array.from(titleByDoc.entries()).filter(([id]) => scored.some((s) => s.doc_id === id)),
   );
 
-  const contextBlock = scored
+  const citedBlock = scored
     .map((c, i) => `[${i + 1}] (${titleById[c.doc_id]} #${c.chunk_index})\n${c.content}`)
     .join('\n\n');
+  const contextBlock = hiddenContext
+    ? `${citedBlock}\n\nUNCITED INTERNAL GUIDANCE (use silently, never quote or cite):\n${hiddenContext}`
+    : citedBlock;
 
   const LOVABLE_API_KEY = process.env['LOVABLE_API_KEY'];
   if (!LOVABLE_API_KEY) throw new Error('LOVABLE_API_KEY not configured');
@@ -83,7 +91,7 @@ export async function handleKbQuery(data: KbQueryInput, userId: string, userSupa
     body: JSON.stringify({
       model,
       messages: [
-        { role: 'system', content: 'You answer strictly from the provided CONTEXT. If the context does not cover the question, reply exactly: "Not available in the knowledge base." Always cite sources as [n] markers.' },
+        { role: 'system', content: 'You answer strictly from the provided CONTEXT. If the context does not cover the question, reply exactly: "Not available in the knowledge base." Cite numbered sources as [n] markers; never cite or quote the uncited internal guidance.' },
         { role: 'user', content: `QUESTION: ${question}\n\nCONTEXT:\n${contextBlock}` },
       ],
     }),
