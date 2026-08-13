@@ -9,7 +9,6 @@ const BodySchema = z.object({
   email: z.string().email(),
   password: z.string().min(6),
   display_name: z.string().optional(),
-  password_hint: z.string().nullable().optional(),
   role: z.string().optional().default('user'),
   assignments: z.array(
     z.object({
@@ -48,7 +47,7 @@ export async function handleCreateUser(data: CreateUserInput, context: { userId:
   const rl = await checkRateLimit(supabaseAdmin, callerId, 'create-user', 10, 60);
   if (!rl.ok) throw new RateLimitError(rl);
 
-  const { email, password, display_name, password_hint, role, assignments } = data;
+  const { email, password, display_name, role, assignments } = data;
 
   const effectiveRole = VALID_ROLES.includes(role!) ? role! : 'user';
 
@@ -71,7 +70,6 @@ export async function handleCreateUser(data: CreateUserInput, context: { userId:
     user_id: userId,
     display_name: display_name || email,
     email: email,
-    password_hint: password_hint || null,
   }, { onConflict: 'user_id' });
 
   if (assignments && assignments.length > 0) {

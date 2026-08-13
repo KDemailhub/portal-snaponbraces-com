@@ -52,7 +52,6 @@ interface CRMEntity {
   contact_person?: string;
   notes?: string;
   clinic_name?: string; // for user profiles
-  password_hint?: string;
 }
 
 export default function CRMHub() {
@@ -105,7 +104,6 @@ export default function CRMHub() {
         email: p.email || undefined,
         role: roleMap[p.user_id] || 'user',
         clinic_name: p.clinic_name || undefined,
-        password_hint: p.password_hint || undefined,
       });
     });
 
@@ -503,7 +501,6 @@ export default function CRMHub() {
                               {selected.gst_number && <div><span className="text-muted-foreground">GST:</span> <span className="font-medium">{selected.gst_number}</span></div>}
                               {selected.role && <div><span className="text-muted-foreground">Role:</span> <Badge variant="outline" className="text-[10px] capitalize">{selected.role}</Badge></div>}
                               {selected.clinic_name && <div><span className="text-muted-foreground">Clinic:</span> <span className="font-medium">{selected.clinic_name}</span></div>}
-                              {selected.password_hint && <div><span className="text-muted-foreground">Password Hint:</span> <span className="font-medium font-mono text-[10px]">{selected.password_hint}</span></div>}
                               {selected.notes && <div className="col-span-2"><span className="text-muted-foreground">Notes:</span> <span className="font-medium italic">{selected.notes}</span></div>}
                             </div>
                           </div>

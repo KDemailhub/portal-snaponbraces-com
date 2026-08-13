@@ -10,7 +10,6 @@ const BodySchema = z.object({
   user_id: z.string().uuid().optional(),
   archive_id: z.string().uuid().optional(),
   display_name: z.string().optional(),
-  password_hint: z.string().nullable().optional(),
   new_password: z.string().min(6).optional(),
   new_role: z.string().optional(),
   country: z.string().nullable().optional(),
@@ -46,7 +45,7 @@ export async function handleManageUser(data: ManageUserInput, context: { userId:
   const rl = await checkRateLimit(supabaseAdmin, callerId, 'manage-user', 30, 60);
   if (!rl.ok) throw new RateLimitError(rl);
 
-  const { action, user_id, archive_id, display_name, password_hint, new_password, new_role, country, timezone } = data;
+  const { action, user_id, archive_id, display_name, new_password, new_role, country, timezone } = data;
   const adminClient = supabaseAdmin;
 
   switch (action) {
@@ -56,9 +55,6 @@ export async function handleManageUser(data: ManageUserInput, context: { userId:
         await adminClient.auth.admin.updateUserById(user_id!, {
           user_metadata: { display_name },
         });
-      }
-      if (password_hint !== undefined) {
-        await adminClient.from('profiles').update({ password_hint }).eq('user_id', user_id!);
       }
       if (country !== undefined) {
         await adminClient.from('profiles').update({ country }).eq('user_id', user_id!);
@@ -77,9 +73,6 @@ export async function handleManageUser(data: ManageUserInput, context: { userId:
         password: new_password,
       });
       if (pwErr) throw new Error(pwErr.message);
-      if (password_hint !== undefined) {
-        await adminClient.from('profiles').update({ password_hint }).eq('user_id', user_id!);
-      }
       return { success: true };
     }
 
@@ -142,7 +135,6 @@ export async function handleManageUser(data: ManageUserInput, context: { userId:
         email: authUser?.user?.email ?? null,
         display_name: profile?.display_name ?? null,
         role: role?.role ?? null,
-        password_hint: profile?.password_hint ?? null,
         snapshot: { profile, role, assignments, user_metadata: authUser?.user?.user_metadata ?? {} },
         archived_by: callerId,
         archived_by_name: caller?.display_name ?? null,
@@ -168,7 +160,7 @@ export async function handleManageUser(data: ManageUserInput, context: { userId:
       if (snap.profile) {
         await adminClient.from('profiles').upsert({ ...snap.profile });
       } else {
-        await adminClient.from('profiles').upsert({ user_id: uid, display_name: arch.display_name, password_hint: arch.password_hint });
+        await adminClient.from('profiles').upsert({ user_id: uid, display_name: arch.display_name });
       }
       if (snap.role) {
         await adminClient.from('user_roles').upsert({ ...snap.role });
