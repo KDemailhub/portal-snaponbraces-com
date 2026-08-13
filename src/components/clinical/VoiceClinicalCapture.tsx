@@ -355,6 +355,32 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
               className="text-xs"
               placeholder="Edit transcript before saving…"
             />
+            {rawTranscript && (
+              <div className="rounded-md border border-border/60 bg-muted/40 p-2 space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-medium text-muted-foreground">
+                    Auto-corrected against your practice vocabulary
+                    {corrections.length ? ` — ${corrections.length} fix${corrections.length > 1 ? 'es' : ''}` : ''}
+                  </span>
+                  <button
+                    type="button"
+                    className="text-[10px] text-primary hover:underline"
+                    onClick={() => { setTranscriptDraft(rawTranscript); setCorrections([]); }}
+                  >
+                    Use original
+                  </button>
+                </div>
+                {corrections.length > 0 && (
+                  <ul className="text-[10px] text-muted-foreground space-y-0.5 max-h-24 overflow-y-auto">
+                    {corrections.map((c, i) => (
+                      <li key={i}>
+                        <span className="line-through opacity-70">{c.from}</span> → <span className="text-foreground">{c.to}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
           </div>
 
           {audioUrl && (
