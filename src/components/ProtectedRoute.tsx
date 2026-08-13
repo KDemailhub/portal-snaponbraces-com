@@ -6,6 +6,8 @@ import { ModuleAccessContext, ModuleAccess } from '@/hooks/useModuleAccess';
 import { usePermissions, PermModule, PermAction } from '@/hooks/usePermissions';
 import { RouteErrorBoundary } from '@/components/RouteErrorBoundary';
 import { canSee, ModuleKey } from '@/lib/role-modules';
+import { permModuleForNav } from '@/lib/org-modules';
+import { useOrgModules } from '@/hooks/useOrgModules';
 import { supabase } from '@/integrations/supabase/client';
 import NoAccessScreen from '@/components/NoAccessScreen';
 
@@ -36,6 +38,7 @@ export default function ProtectedRoute({
   const { user, loading: authLoading } = useAuth();
   const { isAdmin, role, loading: roleLoading } = useRole();
   const { can, loading: permLoading } = usePermissions();
+  const { isModuleEnabled, loading: modulesLoading } = useOrgModules();
   const location = useLocation();
 
   // Admin MFA enforcement gate. When the `admin_mfa_required` feature flag
@@ -70,10 +73,23 @@ export default function ProtectedRoute({
   // While auth/role/perms resolve, render nothing — the App-level <Suspense>
   // PageLoader (or the parent Layout shell) covers the screen so we don't
   // flash multiple loaders.
-  if (authLoading || roleLoading || permLoading || !mfaCheckDone) return null;
+  if (authLoading || roleLoading || permLoading || modulesLoading || !mfaCheckDone) return null;
 
   if (!user) return <Navigate to="/auth" replace />;
   if (mfaEnforcementRedirect) return <Navigate to="/profile?enroll_mfa=1" replace />;
+
+  // Tenant module enablement — refused BEFORE role/permission checks, so a
+  // disabled module is unreachable by direct URL, not just hidden in nav.
+  const gatedModule = requirePermission?.module ?? (module ? permModuleForNav(module) : null);
+  if (gatedModule && !isModuleEnabled(gatedModule)) {
+    return (
+      <NoAccessScreen
+        area={gatedModule.replace(/_/g, ' ')}
+        requirement="is not enabled for this organisation"
+      />
+    );
+  }
+
   if (requireAdmin && !isAdmin) return <NoAccessScreen area="this admin area" requirement="requires an administrator account" />;
   if (allowedRoles && role && !allowedRoles.includes(role) && !isAdmin)
     return <NoAccessScreen area="this section" />;
