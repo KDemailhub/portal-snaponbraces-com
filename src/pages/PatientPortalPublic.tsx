@@ -265,12 +265,24 @@ export default function PatientPortalPublic() {
     setSubmitting(true);
     try {
       for (const file of photoFiles) {
-        const ext = file.name.split('.').pop() || 'jpg';
-        const path = `${data.patient.id}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
-        const { error: upErr } = await supabase.storage.from('patient-portal-photos').upload(path, file, { contentType: file.type, upsert: false });
-        if (upErr) throw upErr;
-        const { data: pub } = supabase.storage.from('patient-portal-photos').getPublicUrl(path);
-        await submitAction('progress_photo', { photo_url: pub.publicUrl, note: photoNote.trim(), original_name: file.name });
+        // The bucket is private: post the bytes to the token-gated server
+        // function, which stores them with the service role and hands back a
+        // storage path. Readers resolve it to a signed URL.
+        const base64 = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => reject(new Error('Could not read file'));
+          reader.readAsDataURL(file);
+        });
+        const { path } = await portalPhotoUpload({
+          data: {
+            token,
+            file_base64: base64,
+            mime: file.type || 'image/jpeg',
+            original_name: file.name,
+          },
+        });
+        await submitAction('progress_photo', { photo_url: path, note: photoNote.trim(), original_name: file.name });
       }
       setPhotoFiles([]);
       setPhotoNote('');
