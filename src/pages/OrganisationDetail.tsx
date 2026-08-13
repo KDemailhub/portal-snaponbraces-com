@@ -392,6 +392,100 @@ export default function OrganisationDetail() {
         </TabsContent>
 
         <TabsContent value="activity" className="mt-4">
+          <Card className="mb-4">
+            <CardHeader>
+              <div className="flex items-center justify-between gap-2">
+                <CardTitle className="text-base">Needs attention</CardTitle>
+                {needsAttention > 0
+                  ? <Badge variant="destructive">{needsAttention}</Badge>
+                  : <Badge variant="secondary">clear</Badge>}
+              </div>
+              <p className="text-sm text-muted-foreground">
+                Half-finished provisioning, accounts with no role, and assignments that grant nothing. Nothing here is fixed automatically — you decide.
+              </p>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div>
+                <div className="text-sm font-medium mb-2">Stalled invitations</div>
+                {(recon?.stale_invites.length ?? 0) === 0 ? (
+                  <p className="text-sm text-muted-foreground">None.</p>
+                ) : (
+                  <Table>
+                    <TableHeader><TableRow><TableHead>Person</TableHead><TableHead>Status</TableHead><TableHead>Login</TableHead><TableHead>Started</TableHead><TableHead>Last error</TableHead><TableHead className="text-right">Action</TableHead></TableRow></TableHeader>
+                    <TableBody>
+                      {recon!.stale_invites.map((i) => (
+                        <TableRow key={i.invite_id}>
+                          <TableCell>
+                            <div className="font-medium">{i.display_name || i.email}</div>
+                            <div className="text-xs text-muted-foreground">{i.global_role} · {i.org_role}</div>
+                          </TableCell>
+                          <TableCell><Badge variant="outline">{i.status.replace(/_/g, ' ')}</Badge></TableCell>
+                          <TableCell>{i.auth_user_id ? <Badge variant="secondary">exists</Badge> : <Badge variant="outline">none</Badge>}</TableCell>
+                          <TableCell className="text-sm">{fmt(i.created_at)}</TableCell>
+                          <TableCell className="text-xs text-muted-foreground max-w-[18rem] truncate">{i.last_error || '—'}</TableCell>
+                          <TableCell className="text-right">
+                            {i.remedy === 'finish' && (
+                              <Button size="sm" className="gap-1" disabled={fixing === i.invite_id} onClick={() => void finish(i.invite_id)}>
+                                <Wrench className="h-3 w-3" /> Finish provisioning
+                              </Button>
+                            )}
+                            {i.remedy === 'cancel' && (
+                              <Button size="sm" variant="outline" disabled={fixing === i.invite_id} onClick={() => void cancelInvite(i.invite_id)}>
+                                Cancel invite
+                              </Button>
+                            )}
+                            {i.remedy === 'approve' && <Badge variant="outline">awaiting platform admin</Badge>}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </div>
+
+              <div>
+                <div className="text-sm font-medium mb-2">Accounts with no role</div>
+                {(recon?.roleless_accounts.length ?? 0) === 0 ? (
+                  <p className="text-sm text-muted-foreground">None.</p>
+                ) : (
+                  <Table>
+                    <TableHeader><TableRow><TableHead>Email</TableHead><TableHead>Created</TableHead><TableHead>Last sign-in</TableHead><TableHead>Why it is flagged</TableHead></TableRow></TableHeader>
+                    <TableBody>
+                      {recon!.roleless_accounts.map((r) => (
+                        <TableRow key={r.user_id}>
+                          <TableCell className="text-sm">{r.email || r.user_id.slice(0, 8)}</TableCell>
+                          <TableCell className="text-sm">{fmt(r.created_at)}</TableCell>
+                          <TableCell className="text-sm">{fmt(r.last_sign_in_at)}</TableCell>
+                          <TableCell className="text-xs text-muted-foreground">{r.reason}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </div>
+
+              <div>
+                <div className="text-sm font-medium mb-2">Assignments granting nothing</div>
+                {(recon?.dead_assignments.length ?? 0) === 0 ? (
+                  <p className="text-sm text-muted-foreground">None.</p>
+                ) : (
+                  <Table>
+                    <TableHeader><TableRow><TableHead>Person</TableHead><TableHead>Assignment</TableHead><TableHead>Why it is dead</TableHead></TableRow></TableHeader>
+                    <TableBody>
+                      {recon!.dead_assignments.map((d) => (
+                        <TableRow key={d.assignment_id}>
+                          <TableCell className="text-sm">{d.display_name || d.email || d.user_id.slice(0, 8)}</TableCell>
+                          <TableCell className="text-sm capitalize">{d.assignment_type}: {d.assignment_value || '—'}</TableCell>
+                          <TableCell className="text-xs text-muted-foreground">{d.reason}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader><CardTitle className="text-base">Recent activity</CardTitle></CardHeader>
             <CardContent>
