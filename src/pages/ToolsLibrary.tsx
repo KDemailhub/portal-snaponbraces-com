@@ -24,6 +24,7 @@ import { logAction } from '@/lib/audit';
 import UserMultiPicker, { useRoleCounts } from '@/components/UserMultiPicker';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import ToolCategoryAccessCard from '@/components/admin/ToolCategoryAccessCard';
+import { assertUploadAllowed } from '@/lib/upload-limits';
 
 const ROLE_OPTIONS = ['admin','doctor','coordinator','receptionist','customer_agent','sales','production','designer','dispatch','accounts','lab','clinic','user','patient'];
 const MAX_TOTAL = 50 * 1024 * 1024; // 50 MB
@@ -265,6 +266,7 @@ function ToolForm({ tool, onSaved, onCancel, categories }: {
         const filename = kind === 'app' && ext === 'html' ? (entryFile || 'index.html') : `file.${ext}`;
         storagePath = folder;
         const fullPath = `${folder}/${filename}`;
+        assertUploadAllowed('tools', file);
         const { error: upErr } = await supabase.storage.from('tools').upload(fullPath, file, { upsert: true, contentType: file.type || undefined });
         if (upErr) throw new Error(`Upload failed: ${upErr.message}`);
       }

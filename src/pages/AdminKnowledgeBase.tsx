@@ -21,6 +21,7 @@ import ConfirmDialog from '@/components/ui/confirm-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import KbLexiconManager from '@/components/knowledge/KbLexiconManager';
+import { assertUploadAllowed } from '@/lib/upload-limits';
 
 const SCOPES = [
   { value: 'global', label: 'Global (hidden brain — admin only)' },
@@ -97,6 +98,7 @@ export default function AdminKnowledgeBase() {
     try {
       // Upload to assets bucket under kb/ prefix
       const path = `kb/${Date.now()}-${file.name}`;
+      assertUploadAllowed('assets', file);
       const { error: upErr } = await supabase.storage.from('assets').upload(path, file, {
         contentType: file.type, upsert: false,
       });

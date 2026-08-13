@@ -12,6 +12,7 @@
  * its existing FK shape — no migration needed at the call site.
  */
 import { supabase } from '@/integrations/supabase/client';
+import { assertUploadAllowed } from '@/lib/upload-limits';
 
 export type AssetContextType =
   | 'message' | 'plan' | 'patient' | 'invoice'
@@ -105,6 +106,7 @@ export async function uploadAsset(
   const folder = opts.folder ?? `${opts.context}/${caseId ?? user.id}`;
   const path = `${folder}/${sha}.${ext}`;
 
+  assertUploadAllowed('case-files', file);
   const { error: upErr } = await supabase.storage.from('case-files').upload(path, file, {
     cacheControl: '3600', upsert: true, contentType: file.type || undefined,
   });
