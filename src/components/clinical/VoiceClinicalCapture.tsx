@@ -227,6 +227,7 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
           ledger_context,
           existing_procedures,
           mode: 'unified',
+          patient_id: patientId,
         },
       });
       const extracted = (eData?.extracted ?? {}) as ExtractedClinical & {
