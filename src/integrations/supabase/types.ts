@@ -6509,6 +6509,7 @@ export type Database = {
         Returns: string
       }
       hub_search: { Args: { _limit?: number; _q: string }; Returns: Json }
+      identity_health: { Args: never; Returns: Json }
       identity_match_candidates: {
         Args: { _kind: string; _raw: string }
         Returns: {
@@ -6519,6 +6520,10 @@ export type Database = {
         }[]
       }
       identity_name_fallback_enabled: { Args: never; Returns: boolean }
+      identity_resolve_review: {
+        Args: { _entity_id: string; _queue_id: string }
+        Returns: undefined
+      }
       is_share_token_valid: {
         Args: { _expires_at: string; _revoked_at: string }
         Returns: boolean
@@ -6572,6 +6577,17 @@ export type Database = {
       prune_ai_cache: { Args: never; Returns: number }
       purge_expired_voice_notes: { Args: never; Returns: number }
       purge_old_ai_cache: { Args: never; Returns: number }
+      queue_identity_review: {
+        Args: {
+          _field: string
+          _id: string
+          _kind: string
+          _label: string
+          _raw: string
+          _table: string
+        }
+        Returns: undefined
+      }
       read_email_batch: {
         Args: { batch_size: number; queue_name: string; vt: number }
         Returns: {
@@ -6610,6 +6626,10 @@ export type Database = {
         Returns: undefined
       }
       resolve_capture_token: { Args: { _token: string }; Returns: string }
+      resolve_entity_id: {
+        Args: { _kind: string; _raw: string }
+        Returns: string
+      }
       resolve_event: { Args: { _event_id: string }; Returns: undefined }
       retry_event: { Args: { _event_id: string }; Returns: undefined }
       revoke_booking_token: { Args: { _token: string }; Returns: undefined }
