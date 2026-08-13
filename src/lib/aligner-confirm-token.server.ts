@@ -7,6 +7,7 @@
  */
 import { z } from 'zod';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
+import { guardPublicToken } from '@/lib/rate-limit.server';
 
 const BodySchema = z.object({
   action: z.enum(['inspect', 'confirm']).optional(),
@@ -23,6 +24,7 @@ export function validateAlignerConfirmToken(data: unknown) {
 export async function handleAlignerConfirmToken(body: z.infer<typeof BodySchema>) {
   const { action, token, date, photo_base64, photo_mime } = body;
   const admin = supabaseAdmin;
+  await guardPublicToken(admin, 'aligner-confirm', token, { ipLimit: 30, tokenLimit: 60 });
 
   const { data: tok } = await admin
     .from('aligner_confirm_tokens')
