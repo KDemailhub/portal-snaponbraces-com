@@ -75,7 +75,7 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     const [permsRes, roleRes, overrideRes] = await Promise.all([
       supabase.from('permissions').select('id, module, action, resource'),
-      supabase.from('role_permissions').select('permission_id').eq('role', role),
+      supabase.from('role_permissions').select('permission_id').eq('role', role).eq('scope', 'global'),
       supabase
         .from('user_permission_overrides')
         .select('permission_id, granted')

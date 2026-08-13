@@ -23,7 +23,7 @@ export default function AdminPermissionsMatrix() {
     (async () => {
       const [{ data: p }, { data: rp }] = await Promise.all([
         supabase.from('permissions').select('id, module, action, resource').order('module').order('action'),
-        supabase.from('role_permissions').select('role, permission_id'),
+        supabase.from('role_permissions').select('role, permission_id').eq('scope', 'global'),
       ]);
       setPerms((p || []) as Perm[]);
       setRolePerms((rp || []) as RP[]);
