@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Upload, FileSpreadsheet, Download, Check, AlertCircle } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
+import { parseCsvRecords, downloadCsv } from '@/lib/csv';
 
 const HEADERS = ['name', 'category', 'unit', 'current_stock', 'min_stock', 'cost_per_unit', 'supplier', 'notes'] as const;
 const TEMPLATE = [
@@ -28,24 +29,13 @@ export default function InventoryImportDialog({ onImported }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const downloadTemplate = () => {
-    const blob = new Blob([TEMPLATE], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'inventory_template.csv';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 100);
+    downloadCsv('inventory_template.csv', TEMPLATE);
   };
 
   const parseCsv = (text: string): Row[] => {
-    const lines = text.split(/\r?\n/).filter(l => l.trim().length);
-    if (lines.length < 2) return [];
-    const head = lines[0].split(',').map(h => h.trim().toLowerCase().replace(/\s+/g, '_'));
+    const { records } = parseCsvRecords(text);
     const out: Row[] = [];
-    for (let i = 1; i < lines.length; i++) {
-      const vals = splitCsvLine(lines[i]);
-      const r: any = {};
-      head.forEach((h, j) => { r[h] = vals[j] ?? ''; });
+    for (const r of records) {
       if (!r.name) continue;
       out.push({
         name: r.name,
@@ -59,18 +49,6 @@ export default function InventoryImportDialog({ onImported }: Props) {
       });
     }
     return out;
-  };
-
-  const splitCsvLine = (line: string): string[] => {
-    const out: string[] = []; let cur = ''; let q = false;
-    for (let i = 0; i < line.length; i++) {
-      const c = line[i];
-      if (c === '"') { if (q && line[i + 1] === '"') { cur += '"'; i++; } else q = !q; }
-      else if (c === ',' && !q) { out.push(cur.trim()); cur = ''; }
-      else cur += c;
-    }
-    out.push(cur.trim());
-    return out.map(s => s.replace(/^"|"$/g, ''));
   };
 
   const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {

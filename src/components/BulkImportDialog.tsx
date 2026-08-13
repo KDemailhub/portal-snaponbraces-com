@@ -16,6 +16,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
 import { Upload, FileSpreadsheet, Check, AlertCircle } from 'lucide-react';
+import { parseCsvRecords } from '@/lib/csv';
 
 interface PatientRow {
   patient_name: string;
@@ -43,19 +44,10 @@ export default function BulkImportDialog({ onImported }: BulkImportDialogProps) 
   const fileRef = useRef<HTMLInputElement>(null);
 
   const parseCSV = (content: string): PatientRow[] => {
-    const lines = content.split(/\r?\n/).filter(l => l.trim());
-    if (lines.length < 2) return [];
-
-    const headers = lines[0].split(',').map(h => h.trim().toLowerCase().replace(/\s+/g, '_'));
+    const { records } = parseCsvRecords(content);
     const patients: PatientRow[] = [];
 
-    for (let i = 1; i < lines.length; i++) {
-      const values = lines[i].split(',').map(v => v.trim().replace(/^"|"$/g, ''));
-      const row: any = {};
-      headers.forEach((h, j) => {
-        if (values[j]) row[h] = values[j];
-      });
-
+    for (const row of records) {
       if (row.patient_name) {
         patients.push({
           patient_name: row.patient_name,
@@ -66,7 +58,7 @@ export default function BulkImportDialog({ onImported }: BulkImportDialogProps) 
           country: row.country || row.location,
           contact_email: row.contact_email || row.email,
           contact_phone: row.contact_phone || row.phone,
-          patient_age: row.patient_age || row.age ? parseInt(row.patient_age || row.age) : undefined,
+          patient_age: (row.patient_age || row.age) ? parseInt(row.patient_age || row.age, 10) : undefined,
           patient_sex: row.patient_sex || row.sex || row.gender,
         });
       }
