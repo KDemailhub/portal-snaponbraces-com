@@ -66,6 +66,20 @@ export default function RelationalPreviewDrawer() {
       } else if (entityType === 'production_job') {
         const { data: job } = await supabase.from('production_jobs').select('*, case_requests(patient_name, display_id), patients(patient_name)').eq('id', entityId).single();
         result = job;
+      } else if (entityType === 'finding') {
+        const { data: f } = await supabase
+          .from('clinical_findings')
+          .select('*, patients(patient_name)')
+          .eq('id', entityId)
+          .maybeSingle();
+        result = f;
+      } else if (entityType === 'treatment_option') {
+        const { data: o } = await supabase
+          .from('treatment_plan_options')
+          .select('*, patients(patient_name)')
+          .eq('id', entityId)
+          .maybeSingle();
+        result = o;
       }
 
       setData(result);
@@ -77,19 +91,26 @@ export default function RelationalPreviewDrawer() {
 
   const Icon = previewState.entityType ? entityIcons[previewState.entityType] : User;
 
-  const handleOpenFull = () => {
+  const handleOpenFull = async () => {
     if (!previewState.entityType || !previewState.entityId) return;
-    const route = ENTITY_ROUTES[previewState.entityType]?.(previewState.entityId);
+    const route =
+      (await resolveEntityHref(previewState.entityType, previewState.entityId)) ??
+      ENTITY_ROUTES[previewState.entityType]?.(previewState.entityId);
     if (route) {
       closePreview();
       navigate(route);
     }
   };
 
-  const handleOpenNewTab = () => {
+  const handleOpenNewTab = async () => {
     if (!previewState.entityType || !previewState.entityId) return;
-    const route = ENTITY_ROUTES[previewState.entityType]?.(previewState.entityId);
-    if (route) window.open(route, '_blank', 'noopener,noreferrer');
+    const win = window.open('about:blank', '_blank', 'noopener,noreferrer');
+    const route =
+      (await resolveEntityHref(previewState.entityType, previewState.entityId)) ??
+      ENTITY_ROUTES[previewState.entityType]?.(previewState.entityId);
+    if (!route) { win?.close(); return; }
+    if (win) win.location.replace(route);
+    else window.open(route, '_blank', 'noopener,noreferrer');
   };
 
   return (
