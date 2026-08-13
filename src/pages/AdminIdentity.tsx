@@ -51,12 +51,14 @@ const SOURCE_LABEL: Record<string, string> = {
   patients: 'Project',
   case_requests: 'Case request',
   appointments: 'Appointment',
+  procedure_records: 'Procedure',
 };
 
 function sourceLink(row: QueueRow): string | null {
   if (row.source_table === 'patients') return `/patients/${row.source_id}`;
   if (row.source_table === 'case_requests') return `/submitted-cases`;
   if (row.source_table === 'appointments') return `/calendar`;
+  if (row.source_table === 'procedure_records') return `/procedures`;
   return null;
 }
 
