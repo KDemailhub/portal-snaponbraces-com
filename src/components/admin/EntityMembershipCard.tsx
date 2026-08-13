@@ -46,7 +46,7 @@ export default function EntityMembershipCard() {
         .in('entity_type', ['clinic', 'doctor', 'lab', 'company'])
         .order('entity_name')
         .limit(2000),
-      supabase.from('profiles_public').select('user_id, display_name, email').limit(2000),
+      supabase.from('profiles_directory_admin').select('user_id, display_name, email').limit(2000),
     ]);
     if (m.error) toast.error(m.error.message);
     setMembers((m.data as Member[]) ?? []);
