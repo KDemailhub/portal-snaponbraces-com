@@ -47,6 +47,18 @@ export type Database = {
         }
         Relationships: []
       }
+      _step3_audit2: {
+        Row: {
+          note: string | null
+        }
+        Insert: {
+          note?: string | null
+        }
+        Update: {
+          note?: string | null
+        }
+        Relationships: []
+      }
       active_sessions: {
         Row: {
           claimed_at: string
