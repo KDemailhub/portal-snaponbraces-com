@@ -145,7 +145,7 @@ export default function ExpensesList() {
       // Build profile map for assigned users
       const userIds = [...new Set(rows.map(r => r.assigned_user_id).filter(Boolean))] as string[];
       if (userIds.length > 0) {
-        const { data: profiles } = await supabase.from('public_profiles').select('user_id, display_name, email').in('user_id', userIds);
+        const { data: profiles } = await supabase.from('profiles_public').select('user_id, display_name, email').in('user_id', userIds);
         const map: Record<string, string> = {};
         (profiles || []).forEach((p: any) => { map[p.user_id] = p.display_name || p.email || p.user_id.slice(0, 8); });
         setProfileMap(map);
@@ -161,7 +161,7 @@ export default function ExpensesList() {
   useEffect(() => {
     if (!clientSearchFocused || clientSearch.length < 1) { setClientResults([]); return; }
     const t = setTimeout(async () => {
-      const { data } = await supabase.from('public_profiles').select('user_id, display_name, email')
+      const { data } = await supabase.from('profiles_public').select('user_id, display_name, email')
         .or(`display_name.ilike.%${clientSearch}%,email.ilike.%${clientSearch}%`).limit(10);
       setClientResults((data || []) as any);
     }, 200);
