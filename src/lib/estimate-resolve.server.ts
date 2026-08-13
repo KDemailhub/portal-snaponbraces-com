@@ -40,6 +40,7 @@ async function hashIp(ip: string): Promise<string> {
 export async function handleEstimateResolve(data: EstimateResolveInput) {
   const admin = supabaseAdmin;
   const { token, pin } = data;
+  await guardPublicToken(admin, 'estimate-resolve', token, { ipLimit: 60, tokenLimit: 300 });
 
   const { data: row, error } = await admin
     .from('invoices')
@@ -58,6 +59,7 @@ export async function handleEstimateResolve(data: EstimateResolveInput) {
   if (row.share_pin) {
     const ok = await verifySharePin(pin, row.share_pin);
     if (!ok) {
+      if (pin && pin.trim()) await registerFailedPin(admin, 'estimate-resolve', token);
       return {
         doc: null,
         invoice: null,
