@@ -316,12 +316,22 @@ export default function AdminExports() {
         setProgress(Math.round(((i + 1) / tables.length) * 100));
       }
 
-      // Manifest + README
+      // Manifest + README. The server-side manifest carries the schema
+      // fingerprint and per-table checksums that restore validates against.
+      let serverManifest: any = null;
+      try {
+        serverManifest = await backupManifest();
+      } catch {
+        toast.warning('Could not read the schema manifest — this backup will not be restorable.');
+      }
       const manifest = {
         generated_at: startedAt.toISOString(),
         generated_by: user?.email ?? user?.id ?? 'unknown',
         application: 'snaponbraces clinical OS',
-        format_version: '1.0',
+        format_version: '2.0',
+        schema_version: serverManifest?.schema_version ?? null,
+        table_checksums: serverManifest?.tables ?? [],
+        covers_storage_objects: false,
         datasets: report,
         errors,
         notes: 'Asset binaries are not included. The "assets" table contains file_url paths into the case-files storage bucket.',
