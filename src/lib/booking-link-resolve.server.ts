@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
+import { guardPublicToken, registerFailedPin } from '@/lib/rate-limit.server';
 
 const BodySchema = z.object({
   token: z.string().min(1),
@@ -24,6 +25,7 @@ async function sha256(s: string) {
 export async function handleBookingLinkResolve(body: z.infer<typeof BodySchema>) {
   const { token, pin, range_start, range_end } = body;
   const admin = supabaseAdmin;
+  await guardPublicToken(admin, 'booking-resolve', token, { ipLimit: 30, tokenLimit: 120 });
   const token_hash = await sha256(token);
   const { data: link } = await admin
     .from('booking_links')
@@ -38,7 +40,10 @@ export async function handleBookingLinkResolve(body: z.infer<typeof BodySchema>)
   if (link.pin_hash) {
     if (!pin) return { pin_required: true };
     const ph = await sha256(String(pin));
-    if (ph !== link.pin_hash) throw new Error('Invalid PIN');
+    if (ph !== link.pin_hash) {
+      await registerFailedPin(admin, 'booking-resolve', token);
+      throw new Error('Invalid PIN');
+    }
   }
 
   const { data: provider } = await admin

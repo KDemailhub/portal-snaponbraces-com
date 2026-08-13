@@ -5,6 +5,7 @@
  */
 import { z } from 'zod';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
+import { guardPublicToken } from '@/lib/rate-limit.server';
 
 const BodySchema = z.object({
   token: z.string().min(1),
@@ -31,6 +32,7 @@ function pathFromUrl(u: string | null | undefined): string | null {
 export async function handleGetCompanionAssetUrl(body: z.infer<typeof BodySchema>) {
   const { token, record_id } = body;
   const admin = supabaseAdmin;
+  await guardPublicToken(admin, 'companion-asset', token, { ipLimit: 120, tokenLimit: 600 });
 
   const { data: patient } = await admin
     .from('patients')
