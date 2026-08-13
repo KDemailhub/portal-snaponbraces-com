@@ -1773,6 +1773,355 @@ export type Database = {
         }
         Relationships: []
       }
+      contribution_claims: {
+        Row: {
+          basis: string
+          billed_base: number
+          claim_type: string
+          cost_amount: number | null
+          cost_treatment: string
+          created_at: string
+          created_by: string | null
+          currency: string
+          id: string
+          invoice_id: string | null
+          notes: string | null
+          org_id: string | null
+          party_entity_id: string | null
+          party_kind_snapshot: string | null
+          party_name_snapshot: string
+          patient_id: string | null
+          production_job_id: string | null
+          rate_amount: number | null
+          rate_effective_on: string
+          rate_frozen_at: string
+          rate_percent: number | null
+          rate_source_line_id: string | null
+          rate_source_schedule_id: string | null
+          source_id: string | null
+          source_type: string
+          state: string
+          updated_at: string
+        }
+        Insert: {
+          basis: string
+          billed_base?: number
+          claim_type: string
+          cost_amount?: number | null
+          cost_treatment?: string
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          id?: string
+          invoice_id?: string | null
+          notes?: string | null
+          org_id?: string | null
+          party_entity_id?: string | null
+          party_kind_snapshot?: string | null
+          party_name_snapshot: string
+          patient_id?: string | null
+          production_job_id?: string | null
+          rate_amount?: number | null
+          rate_effective_on: string
+          rate_frozen_at?: string
+          rate_percent?: number | null
+          rate_source_line_id?: string | null
+          rate_source_schedule_id?: string | null
+          source_id?: string | null
+          source_type: string
+          state?: string
+          updated_at?: string
+        }
+        Update: {
+          basis?: string
+          billed_base?: number
+          claim_type?: string
+          cost_amount?: number | null
+          cost_treatment?: string
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          id?: string
+          invoice_id?: string | null
+          notes?: string | null
+          org_id?: string | null
+          party_entity_id?: string | null
+          party_kind_snapshot?: string | null
+          party_name_snapshot?: string
+          patient_id?: string | null
+          production_job_id?: string | null
+          rate_amount?: number | null
+          rate_effective_on?: string
+          rate_frozen_at?: string
+          rate_percent?: number | null
+          rate_source_line_id?: string | null
+          rate_source_schedule_id?: string | null
+          source_id?: string | null
+          source_type?: string
+          state?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contribution_claims_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contribution_claims_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contribution_claims_party_entity_id_fkey"
+            columns: ["party_entity_id"]
+            isOneToOne: false
+            referencedRelation: "settings_entities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contribution_claims_production_job_id_fkey"
+            columns: ["production_job_id"]
+            isOneToOne: false
+            referencedRelation: "production_jobs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contribution_claims_rate_source_line_id_fkey"
+            columns: ["rate_source_line_id"]
+            isOneToOne: false
+            referencedRelation: "fee_schedule_lines"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contribution_claims_rate_source_schedule_id_fkey"
+            columns: ["rate_source_schedule_id"]
+            isOneToOne: false
+            referencedRelation: "fee_schedules"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      contribution_postings: {
+        Row: {
+          amount: number
+          claim_id: string
+          cleared_cash_at_posting: number
+          cleared_cash_delta: number
+          created_by: string | null
+          currency: string
+          id: string
+          is_shadow: boolean
+          notes: string | null
+          period_end: string | null
+          period_start: string | null
+          posted_at: string
+          posting_type: string
+          receipt_id: string | null
+          reverses_posting_id: string | null
+        }
+        Insert: {
+          amount: number
+          claim_id: string
+          cleared_cash_at_posting?: number
+          cleared_cash_delta?: number
+          created_by?: string | null
+          currency?: string
+          id?: string
+          is_shadow?: boolean
+          notes?: string | null
+          period_end?: string | null
+          period_start?: string | null
+          posted_at?: string
+          posting_type: string
+          receipt_id?: string | null
+          reverses_posting_id?: string | null
+        }
+        Update: {
+          amount?: number
+          claim_id?: string
+          cleared_cash_at_posting?: number
+          cleared_cash_delta?: number
+          created_by?: string | null
+          currency?: string
+          id?: string
+          is_shadow?: boolean
+          notes?: string | null
+          period_end?: string | null
+          period_start?: string | null
+          posted_at?: string
+          posting_type?: string
+          receipt_id?: string | null
+          reverses_posting_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contribution_postings_claim_id_fkey"
+            columns: ["claim_id"]
+            isOneToOne: false
+            referencedRelation: "contribution_claims"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contribution_postings_receipt_id_fkey"
+            columns: ["receipt_id"]
+            isOneToOne: false
+            referencedRelation: "receipts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "contribution_postings_reverses_posting_id_fkey"
+            columns: ["reverses_posting_id"]
+            isOneToOne: false
+            referencedRelation: "contribution_postings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      credit_applications: {
+        Row: {
+          amount: number
+          applied_at: string
+          applied_by: string | null
+          id: string
+          invoice_id: string | null
+          is_shadow: boolean
+          lot_id: string
+          notes: string | null
+        }
+        Insert: {
+          amount: number
+          applied_at?: string
+          applied_by?: string | null
+          id?: string
+          invoice_id?: string | null
+          is_shadow?: boolean
+          lot_id: string
+          notes?: string | null
+        }
+        Update: {
+          amount?: number
+          applied_at?: string
+          applied_by?: string | null
+          id?: string
+          invoice_id?: string | null
+          is_shadow?: boolean
+          lot_id?: string
+          notes?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "credit_applications_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "credit_applications_lot_id_fkey"
+            columns: ["lot_id"]
+            isOneToOne: false
+            referencedRelation: "credit_lots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      credit_lots: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          currency: string
+          expires_at: string | null
+          id: string
+          is_void: boolean
+          issued_at: string
+          notes: string | null
+          org_id: string | null
+          original_amount: number
+          party_entity_id: string | null
+          patient_id: string | null
+          refundable_to_cash: boolean
+          remaining_amount: number
+          source: string
+          source_invoice_id: string | null
+          source_receipt_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          expires_at?: string | null
+          id?: string
+          is_void?: boolean
+          issued_at?: string
+          notes?: string | null
+          org_id?: string | null
+          original_amount: number
+          party_entity_id?: string | null
+          patient_id?: string | null
+          refundable_to_cash?: boolean
+          remaining_amount: number
+          source: string
+          source_invoice_id?: string | null
+          source_receipt_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          expires_at?: string | null
+          id?: string
+          is_void?: boolean
+          issued_at?: string
+          notes?: string | null
+          org_id?: string | null
+          original_amount?: number
+          party_entity_id?: string | null
+          patient_id?: string | null
+          refundable_to_cash?: boolean
+          remaining_amount?: number
+          source?: string
+          source_invoice_id?: string | null
+          source_receipt_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "credit_lots_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "credit_lots_party_entity_id_fkey"
+            columns: ["party_entity_id"]
+            isOneToOne: false
+            referencedRelation: "settings_entities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "credit_lots_source_invoice_id_fkey"
+            columns: ["source_invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "credit_lots_source_receipt_id_fkey"
+            columns: ["source_receipt_id"]
+            isOneToOne: false
+            referencedRelation: "receipts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       custom_roles: {
         Row: {
           base_role: string
@@ -2580,6 +2929,135 @@ export type Database = {
           },
         ]
       }
+      fee_schedule_lines: {
+        Row: {
+          amount: number | null
+          basis: string
+          created_at: string
+          id: string
+          notes: string | null
+          percent: number | null
+          schedule_id: string
+          service_code: string | null
+          service_label: string | null
+          service_preset_id: string | null
+          tier_max: number | null
+          tier_min: number | null
+          updated_at: string
+        }
+        Insert: {
+          amount?: number | null
+          basis: string
+          created_at?: string
+          id?: string
+          notes?: string | null
+          percent?: number | null
+          schedule_id: string
+          service_code?: string | null
+          service_label?: string | null
+          service_preset_id?: string | null
+          tier_max?: number | null
+          tier_min?: number | null
+          updated_at?: string
+        }
+        Update: {
+          amount?: number | null
+          basis?: string
+          created_at?: string
+          id?: string
+          notes?: string | null
+          percent?: number | null
+          schedule_id?: string
+          service_code?: string | null
+          service_label?: string | null
+          service_preset_id?: string | null
+          tier_max?: number | null
+          tier_min?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fee_schedule_lines_schedule_id_fkey"
+            columns: ["schedule_id"]
+            isOneToOne: false
+            referencedRelation: "fee_schedules"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fee_schedule_lines_service_preset_id_fkey"
+            columns: ["service_preset_id"]
+            isOneToOne: false
+            referencedRelation: "presets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fee_schedules: {
+        Row: {
+          claim_type: string | null
+          created_at: string
+          created_by: string | null
+          currency: string
+          effective_from: string
+          effective_to: string | null
+          id: string
+          is_active: boolean
+          layer: string
+          name: string
+          notes: string | null
+          org_id: string | null
+          party_entity_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          claim_type?: string | null
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          effective_from?: string
+          effective_to?: string | null
+          id?: string
+          is_active?: boolean
+          layer: string
+          name: string
+          notes?: string | null
+          org_id?: string | null
+          party_entity_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          claim_type?: string | null
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          effective_from?: string
+          effective_to?: string | null
+          id?: string
+          is_active?: boolean
+          layer?: string
+          name?: string
+          notes?: string | null
+          org_id?: string | null
+          party_entity_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fee_schedules_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fee_schedules_party_entity_id_fkey"
+            columns: ["party_entity_id"]
+            isOneToOne: false
+            referencedRelation: "settings_entities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       identity_backfill_log: {
         Row: {
           column_name: string
@@ -3367,6 +3845,44 @@ export type Database = {
         }
         Relationships: []
       }
+      org_claim_types: {
+        Row: {
+          claim_type: string
+          config: Json
+          created_at: string
+          id: string
+          is_enabled: boolean
+          org_id: string
+          updated_at: string
+        }
+        Insert: {
+          claim_type: string
+          config?: Json
+          created_at?: string
+          id?: string
+          is_enabled?: boolean
+          org_id: string
+          updated_at?: string
+        }
+        Update: {
+          claim_type?: string
+          config?: Json
+          created_at?: string
+          id?: string
+          is_enabled?: boolean
+          org_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "org_claim_types_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       organisations: {
         Row: {
           created_at: string
@@ -3393,6 +3909,97 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      party_finance_terms: {
+        Row: {
+          accrual_grain: string
+          advance_refundable_to: string
+          approver_entity_id: string | null
+          approver_user_id: string | null
+          cost_treatment: string
+          created_at: string
+          credit_expiry_days: number
+          flat_percent: number | null
+          gst_liability: string
+          id: string
+          is_active: boolean
+          material_attribution: string
+          notes: string | null
+          org_id: string | null
+          party_entity_id: string
+          payout_cycle: string
+          share_model: string
+          tds_percent: number
+          tds_timing: string
+          updated_at: string
+        }
+        Insert: {
+          accrual_grain?: string
+          advance_refundable_to?: string
+          approver_entity_id?: string | null
+          approver_user_id?: string | null
+          cost_treatment?: string
+          created_at?: string
+          credit_expiry_days?: number
+          flat_percent?: number | null
+          gst_liability?: string
+          id?: string
+          is_active?: boolean
+          material_attribution?: string
+          notes?: string | null
+          org_id?: string | null
+          party_entity_id: string
+          payout_cycle?: string
+          share_model?: string
+          tds_percent?: number
+          tds_timing?: string
+          updated_at?: string
+        }
+        Update: {
+          accrual_grain?: string
+          advance_refundable_to?: string
+          approver_entity_id?: string | null
+          approver_user_id?: string | null
+          cost_treatment?: string
+          created_at?: string
+          credit_expiry_days?: number
+          flat_percent?: number | null
+          gst_liability?: string
+          id?: string
+          is_active?: boolean
+          material_attribution?: string
+          notes?: string | null
+          org_id?: string | null
+          party_entity_id?: string
+          payout_cycle?: string
+          share_model?: string
+          tds_percent?: number
+          tds_timing?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "party_finance_terms_approver_entity_id_fkey"
+            columns: ["approver_entity_id"]
+            isOneToOne: false
+            referencedRelation: "settings_entities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "party_finance_terms_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "party_finance_terms_party_entity_id_fkey"
+            columns: ["party_entity_id"]
+            isOneToOne: false
+            referencedRelation: "settings_entities"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       patient_capture_tokens: {
         Row: {
@@ -6529,6 +7136,8 @@ export type Database = {
         Returns: boolean
       }
       issue_capture_token: { Args: { _patient_id: string }; Returns: string }
+      ledger_can_read: { Args: never; Returns: boolean }
+      ledger_can_write: { Args: never; Returns: boolean }
       link_vendor_order_to_invoice: {
         Args: {
           p_invoice_id: string
