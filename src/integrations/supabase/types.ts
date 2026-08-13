@@ -7131,13 +7131,20 @@ export type Database = {
         Args: { _entity_id: string; _queue_id: string }
         Returns: undefined
       }
+      is_org_primary: { Args: { _org: string }; Returns: boolean }
       is_share_token_valid: {
         Args: { _expires_at: string; _revoked_at: string }
         Returns: boolean
       }
       issue_capture_token: { Args: { _patient_id: string }; Returns: string }
+      ledger_can_manage: { Args: { _org: string }; Returns: boolean }
       ledger_can_read: { Args: never; Returns: boolean }
+      ledger_can_see: {
+        Args: { _org: string; _party: string }
+        Returns: boolean
+      }
       ledger_can_write: { Args: never; Returns: boolean }
+      ledger_is_internal: { Args: never; Returns: boolean }
       link_vendor_order_to_invoice: {
         Args: {
           p_invoice_id: string
@@ -7173,6 +7180,8 @@ export type Database = {
         }
         Returns: number
       }
+      my_entity_ids: { Args: never; Returns: string[] }
+      my_org_ids: { Args: never; Returns: string[] }
       next_document_number: {
         Args: { _prefix: string; _year?: number }
         Returns: string
