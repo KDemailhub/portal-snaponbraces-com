@@ -8,6 +8,7 @@ import * as React from 'react';
 import { renderAsync } from '@react-email/components';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { TEMPLATES } from '@/lib/email-templates/registry';
+import { SHARE_BASE_URL } from '@/lib/share-utils';
 
 const SITE_NAME = 'Snap-on Braces Portal';
 const SENDER_DOMAIN = 'info.inkd.snaponbraces.com';
@@ -55,7 +56,8 @@ export async function handleSendTransactionalEmail(input: SendTransactionalEmail
     console.error('Missing required environment variables');
     throw new Error('Server configuration error');
   }
-  const unsubscribeBaseUrl = `${supabaseUrl}/functions/v1/handle-email-unsubscribe`;
+  // Branded, same-domain unsubscribe page (the old backend URL no longer exists).
+  const unsubscribeBaseUrl = `${SHARE_BASE_URL}/unsubscribe`;
 
   const { templateName, recipientEmail, templateData = {} } = input;
   const messageId = crypto.randomUUID();
