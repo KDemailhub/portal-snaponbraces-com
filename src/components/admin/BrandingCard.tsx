@@ -7,6 +7,7 @@
  * Stored in the public.branding_settings singleton row (scope='global').
  */
 import { useEffect, useState } from 'react';
+import { checkUpload } from '@/lib/upload-limits';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';

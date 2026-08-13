@@ -4,6 +4,7 @@
  * shared `getAssetUrl()` signing helper.
  */
 import { supabase } from '@/integrations/supabase/client';
+import { assertUpload } from '@/lib/upload-limits';
 
 export interface VisualGuide {
   id: string;
