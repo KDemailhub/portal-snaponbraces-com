@@ -9,6 +9,8 @@
 import { z } from 'zod';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { checkRateLimit, RateLimitError } from '@/lib/rate-limit.server';
+import { wallClockInTz, addMinutesToTime } from '@/lib/appointment-time';
+import { getPracticeTz } from '@/lib/practice-tz.server';
 
 const BodySchema = z.object({
   request_id: z.string().uuid(),
@@ -124,13 +126,15 @@ export async function handleAppointmentChangeDecide(
     if (!startIso) throw new Error('No proposed_start available');
     const start = new Date(startIso);
     const dur = appt.duration_minutes || (endIso ? Math.max(15, Math.round((new Date(endIso).getTime() - start.getTime()) / 60_000)) : 30);
-    const dateStr = start.toISOString().slice(0, 10);
-    const timeStr = start.toISOString().slice(11, 19);
+    // Practice-local wall clock — appointment_date/start_time are timezone-less.
+    const tz = await getPracticeTz(admin, appt.provider_id);
+    const { date: dateStr, time: timeStr } = wallClockInTz(start, tz);
     const { error: aerr } = await admin
       .from('appointments')
       .update({
         appointment_date: dateStr,
         start_time: timeStr,
+        end_time: addMinutesToTime(timeStr, dur),
         duration_minutes: dur,
         status: 'confirmed',
       })
