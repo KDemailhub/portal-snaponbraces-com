@@ -169,7 +169,7 @@ export default function Analytics() {
           {/* ───── Financial ───── */}
           <TabsContent value="financial" className="space-y-4 mt-4">
             <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-              <Kpi icon={DollarSign} label="Revenue" value={money(data?.financial.revenue_total ?? 0)} tone="success" onClick={() => navigate('/billing')} />
+              <Kpi icon={DollarSign} label="Billed" hint="Invoices, excl. estimates & drafts" value={money(data?.financial.revenue_total ?? 0)} tone="success" onClick={() => navigate('/billing')} />
               <Kpi icon={Clock} label="Outstanding" value={money(data?.financial.balance_due_total ?? 0)} tone="warning" onClick={() => navigate('/billing?status=sent')} />
               <Kpi icon={AlertCircle} label="Overdue" value={fmt(data?.financial.overdue_invoices ?? 0)} tone="destructive" onClick={() => navigate('/billing?status=overdue')} />
               <Kpi icon={CheckCircle} label="Paid Invoices" value={fmt(data?.financial.paid_invoices ?? 0)} tone="success" onClick={() => navigate('/billing?status=paid')} />
@@ -250,7 +250,7 @@ export default function Analytics() {
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               <Kpi icon={Users} label="Active Patients" value={fmt(data?.clinical.active_patients ?? 0)} tone="success" />
               <Kpi icon={Stethoscope} label="Findings" value={fmt(data?.clinical.findings_total ?? 0)} />
-              <Kpi icon={CheckCircle} label="Plans Approved" value={fmt(data?.clinical.plan_approvals ?? 0)} tone="success" />
+              <Kpi icon={CheckCircle} label="Plans Approved" hint="Published or completed" value={fmt(data?.clinical.plan_approvals ?? 0)} tone="success" />
               <Kpi icon={AlertCircle} label="Consents Pending" value={fmt(data?.clinical.consents_pending ?? 0)} tone="warning" onClick={() => navigate('/consent-forms')} />
             </div>
             <Card>
