@@ -1,0 +1,145 @@
+# Production Status — Snapon Braces Clinical OS
+
+Last updated: 2026-08-13 (UTC). Written for future maintainers. Everything below was
+verified against **live SQL**, not against migration files.
+
+---
+
+## 1. What was fixed in this hardening sequence, and how it was verified
+
+| # | Fix | Verification |
+|---|-----|--------------|
+| 1 | **Access parity harness** — `public.access_parity_snapshots` + `access_parity_take(label)` records one row per (user × project) and (user × permission cell) with the resolved answer, plus a checksum. | Baseline `baseline_step3`: 352 project cells / 48 granted, 1152 permission cells / 218 granted. |
+| 2 | **Over-broad global `user` role** — removed `clinical.view` and `invoicing.view`; kept `assets.view`, `communications.view`, `communications.create`, `tools.view`. | Live SQL: `user` role holds exactly 4 grants; neither clinical nor invoicing appears. |
+| 3 | **NULL-is-not-false defect** — a person with *no* `user_roles` row was silently treated as `'user'` by `has_permission` and `get_asset_access_policy`. Now denied / view-own-only. | Snapshot diff: exactly 18 permission cells removed, all belonging to the 3 role-less accounts (`emmanuel.sezarius@`, `pandental.admin@`, `pandental@` — all `@dummy.local`). Zero change for the 13 roled users. Project access unchanged 48/352. |
+| 4 | **Per-org module enablement** — `public.org_modules` + `org_module_enabled()` resolver. A disabled module denies *before* permissions are consulted; navigation, route guards and `has_permission` all read the same resolver, so URL access is blocked too. | `pre_step4`/`post_step4`: zero changed cells. Gate probe: disabling `production` removed 15 permission cells and left project access at 48. |
+| 5 | **Default-org leakage** — the resolver resolved the *default* org when the caller's org was unknown. Now resolves the caller's own membership via `user_org_ids(_user)`. | Parity pair: zero change. |
+| 6 | **New orgs inherited everything** — org creation now *writes explicit rows* via `trg_seed_org_modules`, with conservative sets (clinic 10 modules, lab 13). | Verified by creating and inspecting a throwaway org. |
+| 7 | **Organisation screen (read-only)** — `/organisations`, `/organisations/:id` with Profile / People / Access / Finance / Modules / Activity. People shows real project counts computed through `can_access_patient`; Access flags assignments that resolve to nothing. Platform-admin only. | `pre_step5`/`post_step5` zero change; pages are SELECT-only; non-admin is refused by the `admin only` guard inside each overview function. |
+| 8 | **Atomic provisioning** — `provision_invite` + `provision_commit` do profile + role + assignment + membership + invite completion in one transaction, and **refuse to complete with zero effective project access**. | Live: `proof.tester@inkd-test.local` provisioned with a genuine Esthetic Zone assignment → 4 visible projects, confirmed independently via `can_access_patient` and by signing in as that user. Zero-access attempt refused with no orphan auth user. Idempotent on repeat email. Test person fully removed; parity byte-identical afterwards. |
+| 9 | **`entity_users` FK defect** — `provision_commit` inserted `organisations.id` into `entity_users.entity_id`, which references `settings_entities`. Every future provisioning would have failed. | Fixed to resolve a real directory entity; proven by the successful live provisioning above. |
+| 10 | **`resolve_entity_id` used `min(uuid)`** — unsupported in Postgres, so it threw on every write where a name was present. It was wired to **four** triggers (`patients`, `case_requests`, `appointments`, `user_assignments`). | Replaced with `count(*)` + `ORDER BY se.id LIMIT 1`. Writes verified on all four tables. Defect lived ~4 hours; no real user writes lost. Regression guards added: `public.identity_writes_selftest()` and a static test that fails on `min()`/`max()` over UUIDs in migrations. |
+| 11 | **Appointment timezone corruption** — write paths used `.toISOString()`, converting practice-local wall clock to UTC for timezone-*less* `date`/`time` columns. | Fixed via `src/lib/appointment-time.ts` + `practice-tz.server.ts` across 3 server paths and 1 SQL path. One proven shifted row (`c4d2b80c…`) corrected 05:30 → 11:00, `end_time` recomputed to 11:30. |
+| 12 | **`appointments.end_time` was NULL** | Trigger `trg_appointments_sync_end_time` derives it from duration; 8 existing rows backfilled. |
+| 13 | **Inconsistent appointment status vocabulary** | Single source of truth `src/lib/appointment-status.ts`; 4 subset filters fixed (e.g. TodayStrip now includes `pending_confirmation`). |
+| 14 | **Silent write** in `AppointmentCalendar.tsx` `updateStatus()` had no error check | Error check added and surfaced to the user. |
+| 15 | **Week grid could hide appointments** outside its hardcoded hour range | `WeekTimeGrid.tsx` now derives its hour range from the data. |
+| 16 | **`entity_users` was empty**, so the People tab and org gating had nothing to read | Backfilled 11 memberships, one per `user_assignments` row, derived from `assignment_entity_id`. Every row logged to `identity_backfill_log` (`source_table='entity_users'`, 11 rows) so the backfill is fully reversible. Parity `pre_backfill_eu` → `post_backfill_eu`: **0 changed cells** of 1152 permission and 352 project — memberships grant nothing until an `_org` is passed, exactly as designed. |
+| 17 | **Restore could destroy data** — replace mode deleted everything, then inserted in batches with no rollback | See section 2. |
+
+### Membership roles written by the backfill (item 16)
+
+The promotion rule was: `admin` global role **or** sole user attached to the entity ⇒ `owner`.
+Each of the 11 entities has exactly one attached user, so all 11 resolved to `owner`
+deterministically — no guessing was involved, but **review this list** if you intended
+`owner` to be scarcer:
+
+Pan Dental Surgery (lab, 10 projects), Mr. Kartik D (6), The Esthetic Zone (4),
+Dr. Apeksha Anand (3), Elite Dental Clinic (1), Empire Dental Clinic (1), Hasnein Rashid (1),
+Anand rana (0), Dharmendrasinh Rana (0), Dr. Kavita Kumar (0), Whitestone Dental (0).
+
+The last four are the known **dead assignments**: they resolve to a real entity but that
+entity has no projects, so they legitimately show 0 with that reason on the Access tab.
+
+---
+
+## 2. Backup and restore — current guarantees
+
+Implemented in `public.restore_transactional`, `public.backup_manifest`,
+`public.restore_table_order`, `public.restore_blocked_for_replace`,
+`public.restore_schema_version`, wired through `src/lib/backup-restore.functions.ts`
+and `src/pages/AdminExports.tsx`.
+
+1. **Single transaction.** The whole restore — every table, including replace-mode
+   deletes — happens inside one PL/pgSQL function body. Any failure rolls everything back.
+2. **Documented FK order.** `restore_table_order()` lists 63 tables, parents first
+   (config → directory → `patients` → phases/plans → clinical → financial → derived).
+   Restore always walks that order regardless of payload order.
+3. **Manifest.** Export embeds `generated_at`, `schema_version` (a fingerprint over every
+   restorable table's columns and types), `format_version: 2.0`, and per-table row count
+   and checksum.
+4. **Version gate.** Restore **refuses** when the manifest's `schema_version` is missing
+   or differs from the live database, rather than importing a stale export against a
+   changed schema.
+5. **Dry run.** Default. Reports per table: rows in payload, rows currently present, and
+   how many would be inserted, updated and deleted. Writes nothing.
+6. **Protected tables.** Replace is refused on `profiles`, `user_roles`, `entity_users`,
+   `audit_logs`, `edit_history`, `assets`, `organisations`, `org_modules`.
+
+Verified live (probe run inside an aborted transaction so nothing was written):
+stale version refused; missing version refused; non-restorable table refused;
+dry run reported `tasks: insert 0 / update 48 / delete 0` and wrote nothing;
+a replace-mode restore whose second row was invalid rolled back completely —
+`tasks` count was 48 before and 48 after.
+
+> **Storage files are NOT backed up or restored.** Only database rows are covered.
+> Asset binaries in the storage bucket must be mirrored separately.
+
+---
+
+## 3. Outstanding items, ranked by real-world impact
+
+1. **Email domain + queue not closed.** Nothing reliably reaches patients or doctors:
+   confirmations, reminders, invites and consent links are all inert. Highest business impact.
+2. **Plan → estimate and procedure → invoice re-keying.** Staff retype pricing from a
+   treatment plan into an estimate, and clinical procedures into invoice lines. Daily
+   manual effort and the main source of billing error. Deliberately deferred: it is a real
+   build, not a patch.
+3. **31 email templates that cannot currently be fired.** They exist but have no trigger
+   path. Misleading — the system looks more automated than it is.
+4. **8 orphan reaction rules** in `event_reactions` with no matching handler: events fire
+   and silently do nothing.
+5. **Storage objects not backed up.** A bucket loss destroys scans, photos and signed PDFs
+   with no recovery path.
+6. **Soft-delete inconsistency** — 25 tables use `is_deleted`, 5 use `deleted_at`,
+   2 use `archived_at`. Every query and every RLS policy has to remember which. This is
+   how deleted records leak back into a list. Needs a documented convention plus an audit.
+7. **6 unattributed procedure records.** No credited clinician.
+8. **One possibly-shifted appointment on 16 May.** Not provable either way from the data;
+   confirm with the patient before relying on it.
+9. **11 legacy `@dummy.local` accounts**, 3 of which have no role at all (now correctly
+   denied everything). They should be archived or converted to real identities.
+
+---
+
+## 4. The verification rules that made this work
+
+- **Verify against live SQL, never against migration files.** A migration file says what
+  was intended; only the database says what is true.
+- **One change per turn.** Every defect above was found because the change set was small
+  enough that a diff meant something.
+- **Parity snapshot before and after anything touching access.** Take a snapshot, apply,
+  take another, diff row by row. "Nothing changed" is a result you must prove, not assume.
+- **NULL is not false in permission logic.** A missing role, a missing membership, a
+  missing module row — each must be an explicit decision. Item 3 above was exactly this
+  mistake, and it silently granted access for months.
+- **A defect is invisible until something writes.** The `entity_users` FK bug and the
+  `resolve_entity_id` bug both typechecked, deployed and looked fine. Exercise the write path.
+
+---
+
+## 5. Hard sequencing rule — do not violate
+
+> **Procedure attribution must be resolved before any rate card / fee schedule is activated.**
+
+There are currently 6 procedure records with no attributed clinician. If a rate card is
+switched on while those exist, the fallback path credits them to a single admin account —
+so one admin gets credited for all clinical work, and the resulting contribution and
+payout figures will be wrong in a way that is expensive to unwind after the fact. Fix
+attribution first, verify zero unattributed rows in live SQL, then activate pricing.
+
+---
+
+## 6. Honest readiness assessment
+
+**Not yet production-ready for real patient data at scale.** The access layer is now
+sound and provable: permissions deny by default, module gating cannot be bypassed by URL,
+provisioning is atomic and refuses to create a person who can see nothing, and restore can
+no longer destroy a table. Those were the catastrophic-risk items and they are closed.
+
+What blocks "at scale" is operational, not architectural: patients and doctors cannot be
+emailed, financial documents are re-keyed by hand, storage has no backup, and soft-delete
+semantics differ table to table. None of those lose the database — but the first loses
+appointments, the second loses money, the third loses images permanently, and the fourth
+is how a deleted record reappears in front of the wrong person. Close items 1, 2 and 5
+before onboarding a second clinic.
