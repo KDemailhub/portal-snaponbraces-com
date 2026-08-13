@@ -18,6 +18,22 @@ import { Loader2, BookOpen, Upload, Trash2, RefreshCw, FileText } from 'lucide-r
 import { toast } from 'sonner';
 import { formatDate } from '@/lib/utils';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Label } from '@/components/ui/label';
+import KbLexiconManager from '@/components/knowledge/KbLexiconManager';
+
+const SCOPES = [
+  { value: 'global', label: 'Global (hidden brain — admin only)' },
+  { value: 'role', label: 'Role-based (visible to app users)' },
+  { value: 'org', label: 'Organisation' },
+  { value: 'public', label: 'Public' },
+] as const;
+
+const PURPOSES = [
+  { value: 'kb_answer', label: 'Knowledge answers' },
+  { value: 'transcript_repair', label: 'Voice transcript repair' },
+  { value: 'clinical_suggest', label: 'Clinical / code suggestions' },
+] as const;
 
 interface KbDoc {
   id: string;
@@ -29,6 +45,8 @@ interface KbDoc {
   file_url: string | null;
   created_at: string;
   processed_at: string | null;
+  scope: string | null;
+  purposes: string[] | null;
 }
 
 export default function AdminKnowledgeBase() {
@@ -41,12 +59,17 @@ export default function AdminKnowledgeBase() {
   const [title, setTitle] = useState('');
   const [rawText, setRawText] = useState('');
   const [pendingDelete, setPendingDelete] = useState<KbDoc | null>(null);
+  const [scope, setScope] = useState<'global' | 'role' | 'org' | 'public'>('global');
+  const [purposes, setPurposes] = useState<string[]>(['kb_answer', 'transcript_repair', 'clinical_suggest']);
+
+  const togglePurpose = (v: string) =>
+    setPurposes((prev) => (prev.includes(v) ? prev.filter((p) => p !== v) : [...prev, v]));
 
   const load = async () => {
     setLoading(true);
     const { data } = await supabase
       .from('kb_documents')
-      .select('id, title, source_type, status, summary, mime_type, file_url, created_at, processed_at')
+      .select('id, title, source_type, status, summary, mime_type, file_url, created_at, processed_at, scope, purposes')
       .order('created_at', { ascending: false })
       .limit(200);
     setDocs((data ?? []) as KbDoc[]);
@@ -60,7 +83,7 @@ export default function AdminKnowledgeBase() {
     setUploading(true);
     try {
       await callKbIngest({
-        data: { source_type: 'manual', title: title || 'Manual entry', raw_text: rawText },
+        data: { source_type: 'manual', title: title || 'Manual entry', raw_text: rawText, scope, purposes },
       });
       toast.success('Ingested');
       setRawText(''); setTitle('');
@@ -85,6 +108,8 @@ export default function AdminKnowledgeBase() {
           title: title || file.name,
           file_url: pub.publicUrl,
           mime_type: file.type,
+          scope,
+          purposes,
         },
       });
       toast.success('Uploaded — ingestion will run shortly');
@@ -130,6 +155,39 @@ export default function AdminKnowledgeBase() {
           value={rawText}
           onChange={(e) => setRawText(e.target.value)}
         />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1">
+            <Label className="text-[11px]">Visibility</Label>
+            <Select value={scope} onValueChange={(v) => setScope(v as typeof scope)}>
+              <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {SCOPES.map((s) => <SelectItem key={s.value} value={s.value} className="text-xs">{s.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <p className="text-[10px] text-muted-foreground">
+              Global documents never appear to users — the AI uses them silently to improve transcripts and suggestions.
+            </p>
+          </div>
+          <div className="space-y-1">
+            <Label className="text-[11px]">Used for</Label>
+            <div className="flex flex-wrap gap-1.5">
+              {PURPOSES.map((p) => (
+                <button
+                  key={p.value}
+                  type="button"
+                  onClick={() => togglePurpose(p.value)}
+                  className={`text-[10px] px-2 py-1 rounded-md border transition-colors ${
+                    purposes.includes(p.value)
+                      ? 'bg-primary text-primary-foreground border-primary'
+                      : 'bg-background text-muted-foreground border-border hover:text-foreground'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" onClick={ingestText} disabled={uploading}>
             {uploading ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : null}
@@ -176,6 +234,10 @@ export default function AdminKnowledgeBase() {
                     >
                       {d.status}
                     </Badge>
+                    <Badge variant="secondary" className="h-4 text-[9px]">{d.scope ?? 'role'}</Badge>
+                    {(d.purposes ?? []).map((p) => (
+                      <Badge key={p} variant="outline" className="h-4 text-[9px]">{p.replace(/_/g, ' ')}</Badge>
+                    ))}
                     <span>{formatDate(d.created_at)}</span>
                     {d.mime_type && <span>· {d.mime_type}</span>}
                   </div>
@@ -193,6 +255,8 @@ export default function AdminKnowledgeBase() {
           </ul>
         )}
       </Card>
+      <KbLexiconManager />
+
       <ConfirmDialog
         open={!!pendingDelete}
         onOpenChange={(o) => { if (!o) setPendingDelete(null); }}
