@@ -78,6 +78,11 @@ function coversDate(s: FeeSchedule, onDate: string): boolean {
 
 function lineMatches(line: FeeScheduleLine, q: RateQuery): boolean {
   if (line.service_code && line.service_code !== q.serviceCode) return false;
+  const tiered = line.tier_min != null || line.tier_max != null;
+  // Tiered lines only apply when a volume was supplied. Without one we cannot
+  // know which band the party is in, so a flat line must win instead of the
+  // lowest band silently under-paying.
+  if (tiered && q.volume == null) return false;
   const vol = q.volume ?? 0;
   if (line.tier_min != null && vol < line.tier_min) return false;
   if (line.tier_max != null && vol >= line.tier_max) return false;
