@@ -112,7 +112,7 @@ export default function VoiceClinicalCapture({ patientId, onExtracted, onApplied
       const base64 = btoa(binary);
 
       // Transcribe only — no AI extraction unless the user clicks "AI Analyze".
-      const tData = await transcribeAudioFn({ data: { audio_base64: base64, mime_type: 'audio/webm' } });
+      const tData = await transcribeAudioFn({ data: { audio_base64: base64, mime_type: 'audio/webm', patient_id: patientId, module_tag: 'clinical' } });
       const transcript = tData?.transcription || '';
       if (!transcript) { toast.error('No speech detected'); return; }
       setLastTranscript(transcript);
