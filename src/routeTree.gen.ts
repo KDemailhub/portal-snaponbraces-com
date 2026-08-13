@@ -55,6 +55,7 @@ import { Route as PhaseTokenRouteImport } from './routes/phase.$token'
 import { Route as ReportTokenRouteImport } from './routes/report.$token'
 import { Route as SnapTokenRouteImport } from './routes/snap.$token'
 import { Route as VIdRouteImport } from './routes/v.$id'
+import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
 import { Route as ShellAdminAiUsageRouteImport } from './routes/_shell/admin.ai-usage'
 import { Route as ShellAdminAutomationRouteImport } from './routes/_shell/admin.automation'
@@ -347,6 +348,11 @@ const SnapTokenRoute = SnapTokenRouteImport.update({
 const VIdRoute = VIdRouteImport.update({
   id: '/v/$id',
   path: '/v/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
+  id: '/.lovable/oauth/consent',
+  path: '/.lovable/oauth/consent',
   getParentRoute: () => rootRouteImport,
 } as any)
 const Char91DotmcpChar93InvokeToolToolRoute =
@@ -712,6 +718,7 @@ export interface FileRoutesByFullPath {
   '/report/$token': typeof ReportTokenRoute
   '/snap/$token': typeof SnapTokenRoute
   '/v/$id': typeof VIdRoute
+  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/admin/ai-usage': typeof ShellAdminAiUsageRoute
   '/admin/automation': typeof ShellAdminAutomationRoute
@@ -820,6 +827,7 @@ export interface FileRoutesByTo {
   '/snap/$token': typeof SnapTokenRoute
   '/v/$id': typeof VIdRoute
   '/': typeof ShellIndexRoute
+  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/admin/ai-usage': typeof ShellAdminAiUsageRoute
   '/admin/automation': typeof ShellAdminAutomationRoute
@@ -930,6 +938,7 @@ export interface FileRoutesById {
   '/snap/$token': typeof SnapTokenRoute
   '/v/$id': typeof VIdRoute
   '/_shell/': typeof ShellIndexRoute
+  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/_shell/admin/ai-usage': typeof ShellAdminAiUsageRoute
   '/_shell/admin/automation': typeof ShellAdminAutomationRoute
@@ -1040,6 +1049,7 @@ export interface FileRouteTypes {
     | '/report/$token'
     | '/snap/$token'
     | '/v/$id'
+    | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/admin/ai-usage'
     | '/admin/automation'
@@ -1148,6 +1158,7 @@ export interface FileRouteTypes {
     | '/snap/$token'
     | '/v/$id'
     | '/'
+    | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/admin/ai-usage'
     | '/admin/automation'
@@ -1257,6 +1268,7 @@ export interface FileRouteTypes {
     | '/snap/$token'
     | '/v/$id'
     | '/_shell/'
+    | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/_shell/admin/ai-usage'
     | '/_shell/admin/automation'
@@ -1342,6 +1354,7 @@ export interface RootRouteChildren {
   ReportTokenRoute: typeof ReportTokenRoute
   SnapTokenRoute: typeof SnapTokenRoute
   VIdRoute: typeof VIdRoute
+  DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
   ApiPublicTasksAgentPulseRoute: typeof ApiPublicTasksAgentPulseRoute
   ApiPublicTasksEventDispatcherRoute: typeof ApiPublicTasksEventDispatcherRoute
@@ -1670,6 +1683,13 @@ declare module '@tanstack/react-router' {
       path: '/v/$id'
       fullPath: '/v/$id'
       preLoaderRoute: typeof VIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.lovable/oauth/consent': {
+      id: '/.lovable/oauth/consent'
+      path: '/.lovable/oauth/consent'
+      fullPath: '/.lovable/oauth/consent'
+      preLoaderRoute: typeof DotlovableOauthConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.mcp/invoke-tool/$tool': {
@@ -2307,6 +2327,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReportTokenRoute: ReportTokenRoute,
   SnapTokenRoute: SnapTokenRoute,
   VIdRoute: VIdRoute,
+  DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
   ApiPublicTasksAgentPulseRoute: ApiPublicTasksAgentPulseRoute,
   ApiPublicTasksEventDispatcherRoute: ApiPublicTasksEventDispatcherRoute,
