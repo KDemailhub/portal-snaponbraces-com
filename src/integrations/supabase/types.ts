@@ -14,51 +14,6 @@ export type Database = {
   }
   public: {
     Tables: {
-      _step3_audit: {
-        Row: {
-          action: string | null
-          granted: boolean | null
-          kind: string | null
-          module: string | null
-          note: string | null
-          phase: string | null
-          resource: string | null
-          user_id: string | null
-        }
-        Insert: {
-          action?: string | null
-          granted?: boolean | null
-          kind?: string | null
-          module?: string | null
-          note?: string | null
-          phase?: string | null
-          resource?: string | null
-          user_id?: string | null
-        }
-        Update: {
-          action?: string | null
-          granted?: boolean | null
-          kind?: string | null
-          module?: string | null
-          note?: string | null
-          phase?: string | null
-          resource?: string | null
-          user_id?: string | null
-        }
-        Relationships: []
-      }
-      _step3_audit2: {
-        Row: {
-          note: string | null
-        }
-        Insert: {
-          note?: string | null
-        }
-        Update: {
-          note?: string | null
-        }
-        Relationships: []
-      }
       active_sessions: {
         Row: {
           claimed_at: string
