@@ -22,6 +22,23 @@ export function safeNum(value: unknown, fallback = 0): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
+/**
+ * round2 — money rounding. Every monetary column in the database is
+ * `numeric(14,2)`, so any amount we compute in JS and then persist (or
+ * display as a total) must be rounded to 2 decimals first. This is what
+ * keeps totals from drifting into `110.60000000000001`.
+ */
+export function round2(value: unknown): number {
+  const n = safeNum(value);
+  return Math.round((n + Number.EPSILON) * 100) / 100;
+}
+
+/** round6 — FX rates are stored as `numeric(14,6)`. */
+export function round6(value: unknown): number {
+  const n = safeNum(value);
+  return Math.round((n + Number.EPSILON) * 1e6) / 1e6;
+}
+
 export interface CurrencyMeta {
   code: string;
   symbol: string;
