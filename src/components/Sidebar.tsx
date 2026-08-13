@@ -236,6 +236,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
     { label: 'Monitoring', links: [
       { to: '/admin/health', icon: HeartPulse, label: 'System Health', show: isAdmin },
       { to: '/admin/data-quality', icon: ShieldAlert, label: 'Data Quality', show: isAdmin },
+      { to: '/admin/identity', icon: Link2, label: 'Identity Links', show: isAdmin },
       { to: '/admin/critical-transitions', icon: ShieldAlert, label: 'Critical Transitions', show: canSee(role, 'critical-transitions') },
       { to: '/audit-logs', icon: History, label: 'Activity Logs', show: !isPatient && gate(isAdmin || isStaff, 'audit') },
     ] },
