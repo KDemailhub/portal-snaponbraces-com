@@ -76,7 +76,7 @@ export async function handleKbIngest(body: KbIngestInput, userId: string) {
         uploaded_by: userId,
         scope: body.scope ?? 'role',
         purposes: body.purposes ?? ['kb_answer'],
-        visible_roles: body.visible_roles ?? null,
+        ...(body.visible_roles ? { visible_roles: body.visible_roles } : {}),
       })
       .select('id')
       .single();
