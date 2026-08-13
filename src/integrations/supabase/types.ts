@@ -7424,6 +7424,7 @@ export type Database = {
         Args: { _batch_size?: number; _treatment_id: string }
         Returns: number
       }
+      practice_tz: { Args: never; Returns: string }
       provision_approve_invite: {
         Args: { _invite: string }
         Returns: {

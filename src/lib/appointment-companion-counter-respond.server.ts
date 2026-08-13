@@ -4,6 +4,8 @@
  */
 import { z } from 'zod';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
+import { wallClockInTz, addMinutesToTime } from '@/lib/appointment-time';
+import { getPracticeTz } from '@/lib/practice-tz.server';
 
 const BodySchema = z.object({
   token: z.string().min(8).max(256),
@@ -39,10 +41,10 @@ export async function handleCompanionCounterRespond(body: CompanionCounterRespon
 
   const { data: cr } = await admin
     .from('appointment_change_requests')
-    .select('id, appointment_id, status, counter_start, counter_end, request_type, appointments:appointment_id(patient_id, duration_minutes)')
+    .select('id, appointment_id, status, counter_start, counter_end, request_type, appointments:appointment_id(patient_id, duration_minutes, provider_id)')
     .eq('id', body.request_id)
     .maybeSingle();
-  const apptRel = (cr as unknown as { appointments?: { patient_id?: string; duration_minutes?: number } } | null)?.appointments;
+  const apptRel = (cr as unknown as { appointments?: { patient_id?: string; duration_minutes?: number; provider_id?: string } } | null)?.appointments;
   if (!cr || apptRel?.patient_id !== pat.id) throw new Error('not_found');
   if (cr.status !== 'counter_proposed') throw new Error('not_counter_proposed');
 
@@ -60,14 +62,16 @@ export async function handleCompanionCounterRespond(body: CompanionCounterRespon
   if (!cr.counter_start) throw new Error('no_counter');
   const start = new Date(cr.counter_start);
   const dur = apptRel?.duration_minutes || 30;
-  const dateStr = start.toISOString().slice(0, 10);
-  const timeStr = start.toISOString().slice(11, 19);
+  // Practice-local wall clock — appointment_date/start_time are timezone-less.
+  const tz = await getPracticeTz(admin, apptRel?.provider_id ?? null);
+  const { date: dateStr, time: timeStr } = wallClockInTz(start, tz);
 
   const { error: aerr } = await admin
     .from('appointments')
     .update({
       appointment_date: dateStr,
       start_time: timeStr,
+      end_time: addMinutesToTime(timeStr, dur),
       duration_minutes: dur,
       status: 'confirmed',
     })
