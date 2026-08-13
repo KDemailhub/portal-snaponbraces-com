@@ -7309,12 +7309,10 @@ export type Database = {
           module: string
         }[]
       }
-      org_module_enabled:
-        | { Args: { _module: string; _org: string }; Returns: boolean }
-        | {
-            Args: { _module: string; _org: string; _user?: string }
-            Returns: boolean
-          }
+      org_module_enabled: {
+        Args: { _module: string; _org: string; _user?: string }
+        Returns: boolean
+      }
       patient_portal_summary: { Args: { _user_id?: string }; Returns: Json }
       plan_aligner_lots: {
         Args: { _batch_size?: number; _treatment_id: string }
