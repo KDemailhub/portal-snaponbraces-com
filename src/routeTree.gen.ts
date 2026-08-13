@@ -59,6 +59,7 @@ import { Route as ShellAdminCriticalTransitionsRouteImport } from './routes/_she
 import { Route as ShellAdminDataQualityRouteImport } from './routes/_shell/admin.data-quality'
 import { Route as ShellAdminExportsRouteImport } from './routes/_shell/admin.exports'
 import { Route as ShellAdminHealthRouteImport } from './routes/_shell/admin.health'
+import { Route as ShellAdminIdentityRouteImport } from './routes/_shell/admin.identity'
 import { Route as ShellAdminKnowledgeBaseRouteImport } from './routes/_shell/admin.knowledge-base'
 import { Route as ShellAdminPermissionsMatrixRouteImport } from './routes/_shell/admin.permissions-matrix'
 import { Route as ShellAdminRolesRouteImport } from './routes/_shell/admin.roles'
@@ -359,6 +360,11 @@ const ShellAdminExportsRoute = ShellAdminExportsRouteImport.update({
 const ShellAdminHealthRoute = ShellAdminHealthRouteImport.update({
   id: '/admin/health',
   path: '/admin/health',
+  getParentRoute: () => ShellRoute,
+} as any)
+const ShellAdminIdentityRoute = ShellAdminIdentityRouteImport.update({
+  id: '/admin/identity',
+  path: '/admin/identity',
   getParentRoute: () => ShellRoute,
 } as any)
 const ShellAdminKnowledgeBaseRoute = ShellAdminKnowledgeBaseRouteImport.update({
@@ -671,6 +677,7 @@ export interface FileRoutesByFullPath {
   '/admin/data-quality': typeof ShellAdminDataQualityRoute
   '/admin/exports': typeof ShellAdminExportsRoute
   '/admin/health': typeof ShellAdminHealthRoute
+  '/admin/identity': typeof ShellAdminIdentityRoute
   '/admin/knowledge-base': typeof ShellAdminKnowledgeBaseRoute
   '/admin/permissions-matrix': typeof ShellAdminPermissionsMatrixRoute
   '/admin/roles': typeof ShellAdminRolesRoute
@@ -772,6 +779,7 @@ export interface FileRoutesByTo {
   '/admin/data-quality': typeof ShellAdminDataQualityRoute
   '/admin/exports': typeof ShellAdminExportsRoute
   '/admin/health': typeof ShellAdminHealthRoute
+  '/admin/identity': typeof ShellAdminIdentityRoute
   '/admin/knowledge-base': typeof ShellAdminKnowledgeBaseRoute
   '/admin/permissions-matrix': typeof ShellAdminPermissionsMatrixRoute
   '/admin/roles': typeof ShellAdminRolesRoute
@@ -875,6 +883,7 @@ export interface FileRoutesById {
   '/_shell/admin/data-quality': typeof ShellAdminDataQualityRoute
   '/_shell/admin/exports': typeof ShellAdminExportsRoute
   '/_shell/admin/health': typeof ShellAdminHealthRoute
+  '/_shell/admin/identity': typeof ShellAdminIdentityRoute
   '/_shell/admin/knowledge-base': typeof ShellAdminKnowledgeBaseRoute
   '/_shell/admin/permissions-matrix': typeof ShellAdminPermissionsMatrixRoute
   '/_shell/admin/roles': typeof ShellAdminRolesRoute
@@ -978,6 +987,7 @@ export interface FileRouteTypes {
     | '/admin/data-quality'
     | '/admin/exports'
     | '/admin/health'
+    | '/admin/identity'
     | '/admin/knowledge-base'
     | '/admin/permissions-matrix'
     | '/admin/roles'
@@ -1079,6 +1089,7 @@ export interface FileRouteTypes {
     | '/admin/data-quality'
     | '/admin/exports'
     | '/admin/health'
+    | '/admin/identity'
     | '/admin/knowledge-base'
     | '/admin/permissions-matrix'
     | '/admin/roles'
@@ -1181,6 +1192,7 @@ export interface FileRouteTypes {
     | '/_shell/admin/data-quality'
     | '/_shell/admin/exports'
     | '/_shell/admin/health'
+    | '/_shell/admin/identity'
     | '/_shell/admin/knowledge-base'
     | '/_shell/admin/permissions-matrix'
     | '/_shell/admin/roles'
@@ -1609,6 +1621,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellAdminHealthRouteImport
       parentRoute: typeof ShellRoute
     }
+    '/_shell/admin/identity': {
+      id: '/_shell/admin/identity'
+      path: '/admin/identity'
+      fullPath: '/admin/identity'
+      preLoaderRoute: typeof ShellAdminIdentityRouteImport
+      parentRoute: typeof ShellRoute
+    }
     '/_shell/admin/knowledge-base': {
       id: '/_shell/admin/knowledge-base'
       path: '/admin/knowledge-base'
@@ -1995,6 +2014,7 @@ interface ShellRouteChildren {
   ShellAdminDataQualityRoute: typeof ShellAdminDataQualityRoute
   ShellAdminExportsRoute: typeof ShellAdminExportsRoute
   ShellAdminHealthRoute: typeof ShellAdminHealthRoute
+  ShellAdminIdentityRoute: typeof ShellAdminIdentityRoute
   ShellAdminKnowledgeBaseRoute: typeof ShellAdminKnowledgeBaseRoute
   ShellAdminPermissionsMatrixRoute: typeof ShellAdminPermissionsMatrixRoute
   ShellAdminRolesRoute: typeof ShellAdminRolesRoute
@@ -2077,6 +2097,7 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellAdminDataQualityRoute: ShellAdminDataQualityRoute,
   ShellAdminExportsRoute: ShellAdminExportsRoute,
   ShellAdminHealthRoute: ShellAdminHealthRoute,
+  ShellAdminIdentityRoute: ShellAdminIdentityRoute,
   ShellAdminKnowledgeBaseRoute: ShellAdminKnowledgeBaseRoute,
   ShellAdminPermissionsMatrixRoute: ShellAdminPermissionsMatrixRoute,
   ShellAdminRolesRoute: ShellAdminRolesRoute,
