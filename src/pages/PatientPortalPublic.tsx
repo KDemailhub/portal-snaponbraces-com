@@ -19,7 +19,7 @@ import WatermarkedImage, { primeBrandingCache } from '@/components/WatermarkedIm
 import BurstCameraDialog from '@/components/quick-capture/BurstCameraDialog';
 import { companionCounterRespond } from '@/lib/appointment-companion-counter-respond.functions';
 import { mintCompanionBookingLink } from '@/lib/appointment-companion-mint-booking-link.functions';
-import { portalPhotoUpload } from '@/lib/portal-photo-upload.functions';
+import { portalPhotoUpload, portalSignPaths } from '@/lib/portal-photo-upload.functions';
 
 interface AlignerStage {
   aligner_number: number;
