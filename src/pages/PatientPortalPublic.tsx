@@ -19,7 +19,7 @@ import WatermarkedImage, { primeBrandingCache } from '@/components/WatermarkedIm
 import BurstCameraDialog from '@/components/quick-capture/BurstCameraDialog';
 import { companionCounterRespond } from '@/lib/appointment-companion-counter-respond.functions';
 import { mintCompanionBookingLink } from '@/lib/appointment-companion-mint-booking-link.functions';
-import { portalPhotoUpload } from '@/lib/portal-photo-upload.functions';
+import { portalPhotoUpload, portalSignPaths } from '@/lib/portal-photo-upload.functions';
 
 interface AlignerStage {
   aligner_number: number;
@@ -238,6 +238,22 @@ export default function PatientPortalPublic() {
     setPin('');
   };
 
+  // Patient media lives in a private bucket. Ask the token-gated server
+  // function to sign the stored paths so the companion view can show them.
+  const [signedMedia, setSignedMedia] = useState<Record<string, string>>({});
+  useEffect(() => {
+    const raw = [
+      ...((data?.aligner_photos || []).map((p) => p.url)),
+      ...((data?.photos || []).map((p) => p.url)),
+    ].filter(Boolean) as string[];
+    if (!token || !raw.length) return;
+    let alive = true;
+    portalSignPaths({ data: { token, paths: raw.slice(0, 24) } })
+      .then((res) => { if (alive) setSignedMedia((prev) => ({ ...prev, ...(res?.urls || {}) })); })
+      .catch(() => { /* leave unresolved; the tile simply shows nothing */ });
+    return () => { alive = false; };
+  }, [token, data?.aligner_photos, data?.photos]);
+
   const submitAction = async (
     action_type: 'appointment_request' | 'message' | 'progress_photo'
       | 'aligner_change_confirmed' | 'aligner_backtrack' | 'aligner_concern',
@@ -245,6 +261,7 @@ export default function PatientPortalPublic() {
     successMsg = 'Sent to your clinic.',
   ) => {
     if (!token) return false;
+    // (photo media is resolved to signed URLs below — the bucket is private)
     setSubmitting(true);
     const { data: res, error: e } = await supabase.rpc('submit_patient_portal_action', {
       _token: token, _action_type: action_type, _payload: payload,
@@ -787,10 +804,10 @@ export default function PatientPortalPublic() {
           {((data.aligner_photos?.length || 0) + (data.photos?.length || 0)) > 0 && (
             <div className="grid grid-cols-3 gap-2 pt-1">
               {(data.aligner_photos || []).slice(0, 6).map((p) => (
-                <WatermarkedImage key={`ap-${p.id}`} src={p.url} alt={`Aligner #${p.stage_no ?? '?'} ${p.arch ?? ''}`} allowDownload={allowDownload} className="aspect-square rounded-md object-cover border w-full" />
+                <WatermarkedImage key={`ap-${p.id}`} src={signedMedia[p.url] || p.url} alt={`Aligner #${p.stage_no ?? '?'} ${p.arch ?? ''}`} allowDownload={allowDownload} className="aspect-square rounded-md object-cover border w-full" />
               ))}
               {(data.photos || []).slice(0, 6).map((p) => (
-                <WatermarkedImage key={`p-${p.id}`} src={p.url} alt={p.note || 'Progress photo'} allowDownload={allowDownload} className="aspect-square rounded-md object-cover border w-full" />
+                <WatermarkedImage key={`p-${p.id}`} src={signedMedia[p.url] || p.url} alt={p.note || 'Progress photo'} allowDownload={allowDownload} className="aspect-square rounded-md object-cover border w-full" />
               ))}
             </div>
           )}

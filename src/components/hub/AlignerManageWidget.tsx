@@ -37,6 +37,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import type { WidgetProps } from '@/lib/intent-registry';
 import AlignerOverdueBadge from '@/components/aligner/AlignerOverdueBadge';
+import PhotoLink from '@/components/aligner/PhotoLink';
 
 type ActionKind = 'confirm' | 'back' | 'forward' | 'adjust';
 const ARCH_LABEL: Record<string, string> = { upper: 'Upper arch', lower: 'Lower arch', both: 'Both arches' };
@@ -648,9 +649,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
                           <Badge variant="outline" className="ml-2 h-4 text-[10px] border-info/30 text-info">manually adjusted</Badge>
                         )}
                         {c.notes && <p className="text-xs text-muted-foreground italic mt-0.5 line-clamp-1">{c.notes}</p>}
-                        {c.photo_url && (
-                          <a href={c.photo_url} target="_blank" rel="noopener noreferrer" className="text-xs underline">photo</a>
-                        )}
+                        {c.photo_url && <PhotoLink value={c.photo_url} />}
                       </div>
                       <div className="flex items-center gap-1">
                         {canBacktrack && (
@@ -1003,7 +1002,7 @@ export default function AlignerManageWidget({ entities = {}, onDone }: WidgetPro
                       <Badge variant="secondary" className="text-[10px]">pending</Badge>
                     )}
                     {c.notes && <span className="text-xs text-muted-foreground italic line-clamp-1 max-w-[40%]">{c.notes}</span>}
-                    {c.photo_url && <a href={c.photo_url} target="_blank" rel="noopener noreferrer" className="text-xs underline">photo</a>}
+                    {c.photo_url && <PhotoLink value={c.photo_url} />}
                   </li>
                 ))}
               </ul>
