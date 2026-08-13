@@ -10,7 +10,7 @@
  *
  * Run:  node scripts/lint-uncapped-queries.mjs
  */
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 const ROOT = process.cwd();
@@ -63,43 +63,7 @@ for (const file of walk(SRC)) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Baseline ratchet: the existing backlog is recorded in
-// scripts/uncapped-queries.baseline.json (per-file counts). The lint fails only
-// when a file gains NEW unbounded selects, so the backlog can be burned down
-// without blocking day-to-day work. Regenerate with `--update-baseline`
-// (counts may only go down; add a cap instead of raising the baseline).
-const BASELINE_PATH = join(ROOT, 'scripts/uncapped-queries.baseline.json');
-const counts = {};
-for (const v of violations) counts[v.file] = (counts[v.file] ?? 0) + 1;
-
-if (process.argv.includes('--update-baseline')) {
-  writeFileSync(BASELINE_PATH, JSON.stringify(counts, null, 2) + '\n');
-  console.log('[lint-uncapped-queries] baseline written:', Object.keys(counts).length, 'files');
-  process.exit(0);
-}
-
-const baseline = existsSync(BASELINE_PATH)
-  ? JSON.parse(readFileSync(BASELINE_PATH, 'utf8'))
-  : {};
-
-const regressions = Object.entries(counts)
-  .filter(([file, n]) => n > (baseline[file] ?? 0))
-  .map(([file, n]) => ({ file, now: n, was: baseline[file] ?? 0 }));
-
-if (regressions.length) {
-  console.error('\n[lint-uncapped-queries] NEW unbounded .select() calls introduced:\n');
-  for (const r of regressions) console.error(`  ${r.file}: ${r.was} -> ${r.now}`);
-  console.error('\nFix: add .limit(N), .maybeSingle(), .single(), .range(), or wrap with capped() from src/lib/query-cap.ts.\n');
-  process.exit(1);
-}
-
-const total = violations.length;
-const baseTotal = Object.values(baseline).reduce((a, b) => a + b, 0);
-console.log(`[lint-uncapped-queries] OK — no new unbounded selects (backlog ${total}/${baseTotal}).`);
-process.exit(0);
-
-if (false && violations.length) {
+if (violations.length) {
   console.error('\n[lint-uncapped-queries] Found', violations.length, 'unbounded .select() calls:\n');
   for (const v of violations.slice(0, 40)) {
     console.error(`  ${v.file}:${v.line}  ${v.snippet}…`);

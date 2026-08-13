@@ -23,7 +23,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Plus, Trash2, Package, FolderTree, FileText, Upload, ImagePlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
-import { assertUploadAllowed } from '@/lib/upload-limits';
 import {
   listCategories, upsertCategory, deleteCategory,
   listProducts, upsertProduct, deleteProduct,
@@ -231,7 +230,6 @@ function ProductEditor({ open, productId, categories, onClose, onSaved }: {
     for (const f of Array.from(files)) {
       const ext = f.name.split('.').pop() || 'jpg';
       const key = `products/${productId ?? 'new'}/${crypto.randomUUID()}.${ext}`;
-      try { assertUploadAllowed('product-images', f); } catch (e: any) { toast.error(e.message); continue; }
       const { error } = await supabase.storage.from('product-images').upload(key, f, { cacheControl: '3600', upsert: false });
       if (error) { toast.error(error.message); continue; }
       const { data } = supabase.storage.from('product-images').getPublicUrl(key);

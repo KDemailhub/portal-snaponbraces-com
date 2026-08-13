@@ -11,7 +11,6 @@
  * query (no schema change required).
  */
 import { supabase } from '@/integrations/supabase/client';
-import { assertUploadAllowed } from '@/lib/upload-limits';
 
 export interface MessageAttachment {
   asset_id: string;
@@ -75,7 +74,6 @@ export async function uploadMessageAttachment(
   const folder = opts.caseId ? `messages/${opts.caseId}` : `messages/global`;
   const path = `${folder}/${sha}.${ext}`;
 
-  assertUploadAllowed('case-files', file);
   const { error: upErr } = await supabase.storage.from('case-files').upload(path, file, {
     cacheControl: '3600',
     upsert: true,

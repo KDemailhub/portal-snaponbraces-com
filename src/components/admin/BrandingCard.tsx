@@ -18,7 +18,6 @@ import { Image as ImageIcon, Loader2, Save, Upload } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import WatermarkedImage, { primeBrandingCache } from '@/components/WatermarkedImage';
 import { toast } from 'sonner';
-import { assertUploadAllowed } from '@/lib/upload-limits';
 
 // Inline SVG used as the live-preview tile background. Reflects what viewers
 // see on a real plan/journey image with the current watermark settings.
@@ -101,7 +100,6 @@ export default function BrandingCard() {
     try {
       const ext = file.name.split('.').pop() || 'png';
       const path = `logo-${Date.now()}.${ext}`;
-      assertUploadAllowed('branding', file);
       const { error: upErr } = await supabase.storage.from('branding').upload(path, file, { upsert: true, contentType: file.type });
       if (upErr) throw upErr;
       const { data: pub } = supabase.storage.from('branding').getPublicUrl(path);

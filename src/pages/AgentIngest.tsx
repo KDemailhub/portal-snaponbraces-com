@@ -19,7 +19,6 @@ import { isEnabled } from '@/lib/feature-flags';
 import { Loader2, UploadCloud, RefreshCw, Pencil, Trash2, X, Check } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 import { formatProjectDateTime } from '@/lib/format';
-import { assertUploadAllowed } from '@/lib/upload-limits';
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -53,7 +52,6 @@ export default function AgentIngest() {
       let mime_type: string | undefined;
       if (file) {
         const path = `${user.id}/${Date.now()}-${file.name}`;
-        assertUploadAllowed('kb-assets', file);
         const up = await supabase.storage.from('kb-assets').upload(path, file, { upsert: false });
         if (up.error) throw up.error;
         const { data: signed } = await supabase.storage.from('kb-assets').createSignedUrl(path, 60 * 60);
