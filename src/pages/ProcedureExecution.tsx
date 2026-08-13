@@ -86,8 +86,18 @@ export default function ProcedureExecution({ patientId }: ProcedureExecutionProp
     if (status === 'in_progress') updates.start_time = new Date().toISOString();
     if (status === 'completed') updates.end_time = new Date().toISOString();
     const proc = procedures.find(p => p.id === id);
+    if (status === 'completed' && !(proc as any)?.performed_by_entity_id) {
+      toast.error('Attribute a performer first', {
+        description: 'A procedure can only be completed once the clinician who performed it is recorded.',
+      });
+      return;
+    }
     const { updateProcedureStatus } = await import('@/services/clinical');
-    await updateProcedureStatus(id, updates, { patientId: (proc as any)?.patient_id ?? null });
+    const res = await updateProcedureStatus(id, updates, { patientId: (proc as any)?.patient_id ?? null });
+    if (!res.saved) {
+      toast.error(res.error?.includes('performer') ? 'A performer must be attributed before completing this procedure.' : 'Could not update procedure');
+      return;
+    }
     loadData();
   };
 

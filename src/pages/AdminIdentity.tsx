@@ -45,12 +45,14 @@ const FIELD_LABEL: Record<string, string> = {
   lab_id: 'Lab',
   company_id: 'Company',
   doctor_entity_id: 'Doctor',
+  performed_by_entity_id: 'Performed by',
 };
 
 const SOURCE_LABEL: Record<string, string> = {
   patients: 'Project',
   case_requests: 'Case request',
   appointments: 'Appointment',
+  procedure_records: 'Procedure',
 };
 
 function sourceLink(row: QueueRow): string | null {
