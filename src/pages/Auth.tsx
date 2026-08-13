@@ -115,8 +115,12 @@ export default function Auth() {
   const handleGoogleSignIn = async () => {
     setLoading(true);
     try {
+      // Preserve ?next= across the provider round-trip (used by MCP consent + deep links)
+      const safeNext = next && next.startsWith('/') ? next : null;
       const result = await lovable.auth.signInWithOAuth('google', {
-        redirect_uri: window.location.origin,
+        redirect_uri: safeNext
+          ? `${window.location.origin}/auth?next=${encodeURIComponent(safeNext)}`
+          : window.location.origin,
       });
       if (result.error) {
         toast.error(result.error instanceof Error ? result.error.message : 'Google sign-in failed');
