@@ -14,6 +14,45 @@ export type Database = {
   }
   public: {
     Tables: {
+      access_parity_snapshots: {
+        Row: {
+          action: string | null
+          granted: boolean
+          id: number
+          kind: string
+          label: string
+          module: string | null
+          patient_id: string | null
+          resource: string | null
+          taken_at: string
+          user_id: string
+        }
+        Insert: {
+          action?: string | null
+          granted: boolean
+          id?: number
+          kind: string
+          label: string
+          module?: string | null
+          patient_id?: string | null
+          resource?: string | null
+          taken_at?: string
+          user_id: string
+        }
+        Update: {
+          action?: string | null
+          granted?: boolean
+          id?: number
+          kind?: string
+          label?: string
+          module?: string | null
+          patient_id?: string | null
+          resource?: string | null
+          taken_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       active_sessions: {
         Row: {
           claimed_at: string
@@ -6861,6 +6900,15 @@ export type Database = {
     Functions: {
       _portal_care_team: { Args: { _patient_id: string }; Returns: string[] }
       _slugify: { Args: { txt: string }; Returns: string }
+      access_parity_take: {
+        Args: { _label: string }
+        Returns: {
+          checksum: string
+          granted: number
+          kind: string
+          rows: number
+        }[]
+      }
       access_snapshot: {
         Args: never
         Returns: {
