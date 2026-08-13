@@ -7302,6 +7302,23 @@ export type Database = {
         Returns: string
       }
       norm_entity_name: { Args: { _txt: string }; Returns: string }
+      org_assignment_overview: {
+        Args: { _org: string }
+        Returns: {
+          assignment_entity_id: string
+          assignment_id: string
+          assignment_type: string
+          assignment_value: string
+          display_name: string
+          email: string
+          entity_name: string
+          entity_org_id: string
+          expires_at: string
+          projects_granted: number
+          resolves_to_entity: boolean
+          user_id: string
+        }[]
+      }
       org_default_modules: {
         Args: { _kind: string }
         Returns: {
@@ -7312,6 +7329,20 @@ export type Database = {
       org_module_enabled: {
         Args: { _module: string; _org: string; _user?: string }
         Returns: boolean
+      }
+      org_people_overview: {
+        Args: { _org: string }
+        Returns: {
+          display_name: string
+          email: string
+          global_role: string
+          is_primary: boolean
+          linked_entity_name: string
+          linked_via: string
+          org_role: string
+          projects_visible: number
+          user_id: string
+        }[]
       }
       patient_portal_summary: { Args: { _user_id?: string }; Returns: Json }
       plan_aligner_lots: {
