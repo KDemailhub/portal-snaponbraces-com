@@ -44,7 +44,8 @@ const ROUTES: Record<EntityType, (id: string) => string> = {
   remark: (id) => `/inbox/all?remark=${id}`,
   production_job: (id) => `/production/job/${id}`,
   finding: (id) => `/clinical-notes?finding=${id}`,
-  treatment_option: (id) => `/plan/${id}`,
+  // Plan options belong to a patient, not a plan — never build /plan/<optionId>.
+  treatment_option: (id) => `/clinical-notes?option=${id}`,
 };
 
 export interface RelationalChipProps {
