@@ -494,7 +494,9 @@ export default function AdminExports() {
           </CardTitle>
           <CardDescription>
             Upload a backup <code>.zip</code> (from this page) or a single <code>.json</code> file. Choose how conflicts are handled, then run.
-            Restores are audit-logged. Replace mode is blocked on auth/audit tables for safety.
+            Restores run as a <strong>single transaction</strong> in a documented foreign-key order — if anything fails, nothing is written.
+            A backup is refused unless its manifest schema version matches this database. Restores are audit-logged, and replace mode is
+            blocked on auth/audit tables. <strong>Storage files (asset binaries) are not covered by backup or restore.</strong>
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -536,6 +538,30 @@ export default function AdminExports() {
             </div>
           )}
 
+          {restoreFile && (
+            <p className="text-xs">
+              {backupSchemaVersion
+                ? <span className="text-muted-foreground">Manifest schema version <code>{backupSchemaVersion.slice(0, 12)}…</code> found.</span>
+                : <span className="text-destructive">No schema version in this backup's manifest — restore will be refused.</span>}
+            </p>
+          )}
+
+          {dryReport && (
+            <div className="border rounded-md p-3 space-y-1">
+              <div className="text-xs font-medium">Dry run — nothing written</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1 text-xs">
+                {dryReport.map(r => (
+                  <div key={r.table} className="border rounded p-2">
+                    <div className="font-mono text-[11px]">{r.table}</div>
+                    <div className="text-muted-foreground">
+                      would insert {r.insert} · update {r.update} · delete {r.delete} (currently {r.existing})
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {restoreReport && (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1 text-xs">
               {restoreReport.map(r => (
@@ -550,9 +576,17 @@ export default function AdminExports() {
             </div>
           )}
 
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
             <Button
-              onClick={runRestore}
+              variant="outline"
+              onClick={() => runRestoreCall(true)}
+              disabled={restoreBusy || restoreTables.filter(t => t.included).length === 0}
+              className="gap-2"
+            >
+              {restoreBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Dry run
+            </Button>
+            <Button
+              onClick={() => runRestoreCall(false)}
               disabled={restoreBusy || restoreTables.filter(t => t.included).length === 0}
               variant={restoreMode === 'replace' ? 'destructive' : 'default'}
               className="gap-2"
