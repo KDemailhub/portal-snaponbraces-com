@@ -1,28 +1,112 @@
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { preCheckCapOrThrow, recordUsage, pickModel } from '@/lib/ai-gateway.server';
+import { buildBrainContext, brainSystemBlock } from '@/lib/ai-brain.server';
 
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [k: string]: JsonValue };
+
+export interface TranscriptCorrection {
+  from: string;
+  to: string;
+}
 
 export interface TranscribeAudioResult {
   transcription: string;
   soap: JsonValue;
   icd10_codes: JsonValue;
+  /** Raw model transcript before the repair pass (only when it differed). */
+  raw_transcription?: string;
+  /** Word/phrase level fixes applied by the repair pass, for review/undo. */
+  corrections?: TranscriptCorrection[];
 }
 
-export function validateTranscribeAudio(data: unknown): { audio_base64: string; mime_type?: string } {
-  const d = data as { audio_base64?: string; mime_type?: string } | null;
+export interface TranscribeAudioInput {
+  audio_base64: string;
+  mime_type?: string;
+  /** Project (patient) the dictation belongs to — narrows the name lexicon. */
+  patient_id?: string;
+  /** Module hint used to pick the right knowledge context (clinical, production…). */
+  module_tag?: string;
+}
+
+export function validateTranscribeAudio(data: unknown): TranscribeAudioInput {
+  const d = data as { audio_base64?: string; mime_type?: string; patient_id?: string; module_tag?: string } | null;
   if (!d || !d.audio_base64) throw new Error('No audio data provided');
-  return { audio_base64: d.audio_base64, mime_type: d.mime_type };
+  return {
+    audio_base64: d.audio_base64,
+    mime_type: d.mime_type,
+    patient_id: typeof d.patient_id === 'string' ? d.patient_id : undefined,
+    module_tag: typeof d.module_tag === 'string' ? d.module_tag : undefined,
+  };
+}
+
+/**
+ * Second pass: repair the transcript against the practice vocabulary. Speech
+ * models mangle proper nouns, product names, tooth notation and codes; this
+ * step fixes them and reports what it changed so the user can verify.
+ */
+async function repairTranscript(
+  transcript: string,
+  brainBlock: string,
+  userId: string,
+): Promise<{ text: string; corrections: TranscriptCorrection[] }> {
+  if (!brainBlock || transcript.trim().length < 12) return { text: transcript, corrections: [] };
+  const LOVABLE_API_KEY = process.env['LOVABLE_API_KEY'];
+  if (!LOVABLE_API_KEY) return { text: transcript, corrections: [] };
+
+  const model = pickModel('clinical');
+  try {
+    const res = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model,
+        response_format: { type: 'json_object' },
+        messages: [
+          {
+            role: 'system',
+            content: `You repair speech-to-text transcripts for a dental/orthodontic practice.
+Fix ONLY recognition errors: misheard names, product/procedure names, tooth notation (FDI/Universal), measurements and clinical codes.
+Never add, remove or rephrase clinical meaning. Never invent facts. Keep the speaker's wording otherwise.
+${brainBlock}
+
+Respond with JSON only: {"corrected": string, "corrections": [{"from": string, "to": string}]}`,
+          },
+          { role: 'user', content: transcript },
+        ],
+      }),
+    });
+    if (!res.ok) return { text: transcript, corrections: [] };
+    const json = await res.json();
+    await recordUsage(supabaseAdmin, { userId, functionName: 'transcript-repair', model, responseJson: json });
+    const content = json.choices?.[0]?.message?.content ?? '{}';
+    const parsed = JSON.parse(content.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim()) as {
+      corrected?: string;
+      corrections?: TranscriptCorrection[];
+    };
+    const corrected = typeof parsed.corrected === 'string' && parsed.corrected.trim() ? parsed.corrected.trim() : transcript;
+    const corrections = Array.isArray(parsed.corrections)
+      ? parsed.corrections.filter((c) => c && typeof c.from === 'string' && typeof c.to === 'string').slice(0, 40)
+      : [];
+    return { text: corrected, corrections };
+  } catch {
+    return { text: transcript, corrections: [] };
+  }
 }
 
 export async function handleTranscribeAudio(
-  data: { audio_base64: string; mime_type?: string },
+  data: TranscribeAudioInput,
   userId: string,
 ): Promise<TranscribeAudioResult> {
   await preCheckCapOrThrow(supabaseAdmin, userId);
 
   const LOVABLE_API_KEY = process.env['LOVABLE_API_KEY'];
   if (!LOVABLE_API_KEY) throw new Error('LOVABLE_API_KEY is not configured');
+
+  const brain = await buildBrainContext({
+    patientId: data.patient_id ?? null,
+    moduleTag: data.module_tag ?? 'clinical',
+  }).catch(() => ({ lexiconPrompt: '', promptContext: '' }));
+  const brainBlock = brainSystemBlock(brain);
 
   const model = pickModel('voice');
   const response = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
@@ -41,7 +125,8 @@ Return a JSON object with:
 - "icd10_codes": an array of objects with "code" and "description" if any diagnoses are mentioned
 
 If the audio is not clinical, just return the transcription and empty soap/icd10_codes.
-Always respond with valid JSON only, no markdown.`,
+Always respond with valid JSON only, no markdown.
+${brainBlock}`,
         },
         {
           role: 'user',
@@ -83,6 +168,13 @@ Always respond with valid JSON only, no markdown.`,
     };
   } catch {
     parsed = { transcription: content, soap: {}, icd10_codes: [] };
+  }
+
+  const repaired = await repairTranscript(parsed.transcription, brainBlock, userId);
+  if (repaired.text !== parsed.transcription) {
+    parsed.raw_transcription = parsed.transcription;
+    parsed.transcription = repaired.text;
+    parsed.corrections = repaired.corrections;
   }
   return parsed;
 }
