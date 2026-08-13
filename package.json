@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
-    "build": "vite build",
+    "build": "node scripts/lint-uncapped-queries.mjs && vite build",
     "build:dev": "vite build --mode development",
-    "lint": "eslint .",
+    "lint": "eslint . && node scripts/lint-uncapped-queries.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
