@@ -190,21 +190,34 @@ export default function CRMHub() {
         setLinkedReceipts([]);
       }
     } else {
-      // For clinic/lab/company: match by name in patients and user_assignments
+      // For clinic/lab/company/doctor: match on the real link first, then fall
+      // back to the legacy typed name so nothing disappears mid-migration.
       const entityName = entity.name;
-      const fieldMap: Record<string, string> = { clinic: 'clinic_name', lab: 'lab_name', company: 'company_name', doctor: 'doctor_name' };
-      const field = fieldMap[entity.kind] || 'company_name';
+      const nameFieldMap: Record<string, string> = { clinic: 'clinic_name', lab: 'lab_name', company: 'company_name', doctor: 'doctor_name' };
+      const idFieldMap: Record<string, string> = { clinic: 'clinic_id', lab: 'lab_id', company: 'company_id', doctor: 'doctor_id' };
+      const nameField = nameFieldMap[entity.kind] || 'company_name';
+      const idField = idFieldMap[entity.kind] || 'company_id';
+      const projectCols = 'id, patient_name, created_at, clinic_name, lab_name, company_name, primary_user_id, secondary_user_id';
 
-      const projectsQuery = supabase.from('patients').select('id, patient_name, created_at, clinic_name, lab_name, company_name, primary_user_id, secondary_user_id') as any;
-      const [projects, assignments] = await Promise.all([
-        projectsQuery.eq(field, entityName).order('created_at', { ascending: false }).limit(50),
-        supabase.from('user_assignments').select('*').eq('assignment_type', entity.kind).eq('assignment_value', entityName),
+      const [byId, byName, assignById, assignByName] = await Promise.all([
+        (supabase.from('patients').select(projectCols) as any).eq(idField, entity.id).order('created_at', { ascending: false }).limit(50),
+        (supabase.from('patients').select(projectCols) as any).eq(nameField, entityName).order('created_at', { ascending: false }).limit(50),
+        (supabase.from('user_assignments').select('*') as any).eq('assignment_entity_id', entity.id),
+        (supabase.from('user_assignments').select('*') as any).eq('assignment_type', entity.kind).eq('assignment_value', entityName),
       ]);
-      setLinkedProjects(projects.data || []);
-      setLinkedAssignments(assignments.data || []);
+
+      const dedupe = <T extends { id: string }>(...lists: (T[] | null | undefined)[]) => {
+        const map = new Map<string, T>();
+        lists.forEach(list => (list || []).forEach(row => { if (row?.id) map.set(row.id, row); }));
+        return Array.from(map.values());
+      };
+
+      const projectRows = dedupe<any>(byId.data, byName.data);
+      setLinkedProjects(projectRows);
+      setLinkedAssignments(dedupe<any>(assignById.data, assignByName.data));
 
       // Invoices from linked projects
-      const projectIds = (projects.data || []).map((p: any) => p.id);
+      const projectIds = projectRows.map((p: any) => p.id);
       if (projectIds.length > 0) {
         const { data: invoices } = await supabase.from('invoices').select('id, patient_name, amount_usd, balance_due, status, created_at, invoice_number')
           .eq('is_deleted', false).or(EXCLUDE_ESTIMATES).in('patient_id', projectIds).order('created_at', { ascending: false });
