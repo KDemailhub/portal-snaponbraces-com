@@ -4376,7 +4376,6 @@ export type Database = {
           display_name: string | null
           email: string | null
           is_internal: boolean
-          password_hint: string | null
           thumbnail_url: string | null
           timezone: string
           user_id: string
@@ -4388,7 +4387,6 @@ export type Database = {
           display_name?: string | null
           email?: string | null
           is_internal?: boolean
-          password_hint?: string | null
           thumbnail_url?: string | null
           timezone?: string
           user_id: string
@@ -4400,7 +4398,6 @@ export type Database = {
           display_name?: string | null
           email?: string | null
           is_internal?: boolean
-          password_hint?: string | null
           thumbnail_url?: string | null
           timezone?: string
           user_id?: string
@@ -5411,7 +5408,6 @@ export type Database = {
           display_name: string | null
           email: string | null
           id: string
-          password_hint: string | null
           restored_at: string | null
           restored_by: string | null
           role: string | null
@@ -5425,7 +5421,6 @@ export type Database = {
           display_name?: string | null
           email?: string | null
           id?: string
-          password_hint?: string | null
           restored_at?: string | null
           restored_by?: string | null
           role?: string | null
@@ -5439,7 +5434,6 @@ export type Database = {
           display_name?: string | null
           email?: string | null
           id?: string
-          password_hint?: string | null
           restored_at?: string | null
           restored_by?: string | null
           role?: string | null
