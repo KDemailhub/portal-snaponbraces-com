@@ -3,6 +3,7 @@
  * POST { token, pin?, range_start?, range_end? } -> { provider, slots[], settings, valid }
  */
 import { z } from 'zod';
+import { OPEN_STATUSES } from '@/lib/appointment-status';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import { guardPublicToken, registerFailedPin } from '@/lib/rate-limit.server';
 
@@ -128,7 +129,9 @@ export async function handleBookingLinkResolve(body: z.infer<typeof BodySchema>)
     .eq('provider_id', link.provider_user_id)
     .gte('appointment_date', localDateStr(startTs))
     .lte('appointment_date', localDateStr(endTs))
-    .in('status', ['pending', 'pending_confirmation', 'scheduled', 'confirmed', 'checked_in', 'in_progress']);
+    // Every non-terminal status occupies the slot. ('pending' used to be listed
+    // here and has never existed — see src/lib/appointment-status.ts.)
+    .in('status', OPEN_STATUSES);
 
   const { data: blocks } = await admin
     .from('availability_blocks')

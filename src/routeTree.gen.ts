@@ -58,6 +58,7 @@ import { Route as VIdRouteImport } from './routes/v.$id'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
 import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
 import { Route as ShellAdminAiUsageRouteImport } from './routes/_shell/admin.ai-usage'
+import { Route as ShellAdminAssignmentsRouteImport } from './routes/_shell/admin.assignments'
 import { Route as ShellAdminAutomationRouteImport } from './routes/_shell/admin.automation'
 import { Route as ShellAdminCatalogRouteImport } from './routes/_shell/admin.catalog'
 import { Route as ShellAdminCriticalTransitionsRouteImport } from './routes/_shell/admin.critical-transitions'
@@ -366,6 +367,11 @@ const Char91DotmcpChar93InvokeToolToolRoute =
 const ShellAdminAiUsageRoute = ShellAdminAiUsageRouteImport.update({
   id: '/admin/ai-usage',
   path: '/admin/ai-usage',
+  getParentRoute: () => ShellRoute,
+} as any)
+const ShellAdminAssignmentsRoute = ShellAdminAssignmentsRouteImport.update({
+  id: '/admin/assignments',
+  path: '/admin/assignments',
   getParentRoute: () => ShellRoute,
 } as any)
 const ShellAdminAutomationRoute = ShellAdminAutomationRouteImport.update({
@@ -733,6 +739,7 @@ export interface FileRoutesByFullPath {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/admin/ai-usage': typeof ShellAdminAiUsageRoute
+  '/admin/assignments': typeof ShellAdminAssignmentsRoute
   '/admin/automation': typeof ShellAdminAutomationRoute
   '/admin/catalog': typeof ShellAdminCatalogRoute
   '/admin/critical-transitions': typeof ShellAdminCriticalTransitionsRoute
@@ -844,6 +851,7 @@ export interface FileRoutesByTo {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/admin/ai-usage': typeof ShellAdminAiUsageRoute
+  '/admin/assignments': typeof ShellAdminAssignmentsRoute
   '/admin/automation': typeof ShellAdminAutomationRoute
   '/admin/catalog': typeof ShellAdminCatalogRoute
   '/admin/critical-transitions': typeof ShellAdminCriticalTransitionsRoute
@@ -957,6 +965,7 @@ export interface FileRoutesById {
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/_shell/admin/ai-usage': typeof ShellAdminAiUsageRoute
+  '/_shell/admin/assignments': typeof ShellAdminAssignmentsRoute
   '/_shell/admin/automation': typeof ShellAdminAutomationRoute
   '/_shell/admin/catalog': typeof ShellAdminCatalogRoute
   '/_shell/admin/critical-transitions': typeof ShellAdminCriticalTransitionsRoute
@@ -1070,6 +1079,7 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/admin/ai-usage'
+    | '/admin/assignments'
     | '/admin/automation'
     | '/admin/catalog'
     | '/admin/critical-transitions'
@@ -1181,6 +1191,7 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/admin/ai-usage'
+    | '/admin/assignments'
     | '/admin/automation'
     | '/admin/catalog'
     | '/admin/critical-transitions'
@@ -1293,6 +1304,7 @@ export interface FileRouteTypes {
     | '/.lovable/oauth/consent'
     | '/.mcp/invoke-tool/$tool'
     | '/_shell/admin/ai-usage'
+    | '/_shell/admin/assignments'
     | '/_shell/admin/automation'
     | '/_shell/admin/catalog'
     | '/_shell/admin/critical-transitions'
@@ -1728,6 +1740,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/ai-usage'
       fullPath: '/admin/ai-usage'
       preLoaderRoute: typeof ShellAdminAiUsageRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    '/_shell/admin/assignments': {
+      id: '/_shell/admin/assignments'
+      path: '/admin/assignments'
+      fullPath: '/admin/assignments'
+      preLoaderRoute: typeof ShellAdminAssignmentsRouteImport
       parentRoute: typeof ShellRoute
     }
     '/_shell/admin/automation': {
@@ -2201,6 +2220,7 @@ interface ShellRouteChildren {
   ShellUserDashboardRoute: typeof ShellUserDashboardRoute
   ShellIndexRoute: typeof ShellIndexRoute
   ShellAdminAiUsageRoute: typeof ShellAdminAiUsageRoute
+  ShellAdminAssignmentsRoute: typeof ShellAdminAssignmentsRoute
   ShellAdminAutomationRoute: typeof ShellAdminAutomationRoute
   ShellAdminCatalogRoute: typeof ShellAdminCatalogRoute
   ShellAdminCriticalTransitionsRoute: typeof ShellAdminCriticalTransitionsRoute
@@ -2286,6 +2306,7 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellUserDashboardRoute: ShellUserDashboardRoute,
   ShellIndexRoute: ShellIndexRoute,
   ShellAdminAiUsageRoute: ShellAdminAiUsageRoute,
+  ShellAdminAssignmentsRoute: ShellAdminAssignmentsRoute,
   ShellAdminAutomationRoute: ShellAdminAutomationRoute,
   ShellAdminCatalogRoute: ShellAdminCatalogRoute,
   ShellAdminCriticalTransitionsRoute: ShellAdminCriticalTransitionsRoute,
