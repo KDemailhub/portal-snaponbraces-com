@@ -17,7 +17,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { recordReceipt } from '@/services/billing';
-import { formatMoney, safeNum } from '@/lib/money';
+import { formatMoney, safeNum, round2 } from '@/lib/money';
 import { useRole } from '@/hooks/useRole';
 import { canRecordPayment } from '@/lib/billing-permissions';
 
@@ -69,11 +69,13 @@ export default function RecordPaymentDialog({ open, onOpenChange, invoice, onRec
 
   const submit = async () => {
     if (!allowed) { toast.error('You do not have permission to record payments'); return; }
-    const amt = safeNum(amount);
+    // Receipts and balances are numeric(14,2) in the database — round here so
+    // the recorded receipt and the resulting balance agree to the paisa.
+    const amt = round2(amount);
     if (amt <= 0) { toast.error('Enter a payment amount'); return; }
     setSaving(true);
-    const newBalance = Math.max(0, balance - amt);
-    const overpaid = balance - amt; // negative means credit
+    const newBalance = Math.max(0, round2(balance - amt));
+    const overpaid = round2(balance - amt); // negative means credit
     const finalBalance = overpaid < 0 ? overpaid : newBalance;
     const newStatus = finalBalance <= 0 ? 'paid' : 'partially_paid';
     const res = await recordReceipt({

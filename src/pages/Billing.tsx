@@ -3,7 +3,7 @@ import EntityRail from '@/components/EntityRail';
 import RecordHistoryPanel from '@/components/RecordHistoryPanel';
 import { useState, useEffect, useMemo } from 'react';
 import { usePresetsLive } from '@/hooks/usePresetsLive';
-import { safeNum } from '@/lib/money';
+import { safeNum, round2 } from '@/lib/money';
 import { formatDate } from '@/lib/utils';
 import { useParams, useNavigate, useSearchParams } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
@@ -567,14 +567,17 @@ export default function Billing() {
       totalDiscount += disc;
       totalTax += tax;
     });
-    const taxableAmount = subtotal - totalDiscount;
-    const grandTotal = taxableAmount + totalTax;
-    return { subtotal, totalDiscount, taxableAmount, totalTax, grandTotal };
+    // Money columns are numeric(14,2): round each component before summing so
+    // the displayed grand total matches what the database stores exactly.
+    const s = round2(subtotal), d = round2(totalDiscount), t = round2(totalTax);
+    const taxableAmount = round2(s - d);
+    const grandTotal = round2(taxableAmount + t);
+    return { subtotal: s, totalDiscount: d, taxableAmount, totalTax: t, grandTotal };
   }, [items]);
 
-  const totalPaid = receipts.reduce((s, r) => s + r.amount, 0);
-  const balanceDue = totals.grandTotal - totalPaid;
-  const totalExpenses = expenses.reduce((s, e) => s + e.amount, 0);
+  const totalPaid = round2(receipts.reduce((s, r) => s + safeNum(r.amount), 0));
+  const balanceDue = round2(totals.grandTotal - totalPaid);
+  const totalExpenses = round2(expenses.reduce((s, e) => s + safeNum(e.amount), 0));
 
   const addItem = () => setItems(prev => [...prev, emptyItem()]);
   const removeItem = (i: number) => setItems(prev => prev.filter((_, j) => j !== i));

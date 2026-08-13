@@ -77,8 +77,9 @@ export async function handleAlignerConfirmToken(body: z.infer<typeof BodySchema>
         const path = `${t.patient_id}/aligner-${t.id}-${tok.aligner_number}-${Date.now()}.${ext}`;
         const { error: upErr } = await admin.storage.from('patient-portal-photos').upload(path, bytes, { contentType: mime, upsert: false });
         if (!upErr) {
-          const { data: pub } = admin.storage.from('patient-portal-photos').getPublicUrl(path);
-          photoUrl = pub.publicUrl;
+          // Bucket is private — persist a bucket-qualified storage path; staff
+          // readers resolve it into a short-lived signed URL.
+          photoUrl = `patient-portal-photos/${path}`;
         }
       } catch (e) {
         console.warn('photo upload failed', e);
