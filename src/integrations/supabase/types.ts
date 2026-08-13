@@ -718,6 +718,7 @@ export type Database = {
           checked_in_by: string | null
           created_at: string | null
           created_by: string | null
+          doctor_entity_id: string | null
           duration_minutes: number | null
           end_time: string | null
           id: string
@@ -741,6 +742,7 @@ export type Database = {
           checked_in_by?: string | null
           created_at?: string | null
           created_by?: string | null
+          doctor_entity_id?: string | null
           duration_minutes?: number | null
           end_time?: string | null
           id?: string
@@ -764,6 +766,7 @@ export type Database = {
           checked_in_by?: string | null
           created_at?: string | null
           created_by?: string | null
+          doctor_entity_id?: string | null
           duration_minutes?: number | null
           end_time?: string | null
           id?: string
@@ -781,7 +784,15 @@ export type Database = {
           type?: string | null
           updated_at?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "appointments_doctor_entity_id_fkey"
+            columns: ["doctor_entity_id"]
+            isOneToOne: false
+            referencedRelation: "settings_entities"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       asset_access_policies: {
         Row: {
@@ -1235,6 +1246,7 @@ export type Database = {
           item_code: string | null
           item_name: string
           linked_invoice_id: string | null
+          linked_invoice_line_id: string | null
           linked_invoice_line_idx: number | null
           linked_phase_id: string | null
           notes: string | null
@@ -1258,6 +1270,7 @@ export type Database = {
           item_code?: string | null
           item_name: string
           linked_invoice_id?: string | null
+          linked_invoice_line_id?: string | null
           linked_invoice_line_idx?: number | null
           linked_phase_id?: string | null
           notes?: string | null
@@ -1281,6 +1294,7 @@ export type Database = {
           item_code?: string | null
           item_name?: string
           linked_invoice_id?: string | null
+          linked_invoice_line_id?: string | null
           linked_invoice_line_idx?: number | null
           linked_phase_id?: string | null
           notes?: string | null
@@ -1321,16 +1335,19 @@ export type Database = {
       case_requests: {
         Row: {
           attachments: Json | null
+          clinic_id: string | null
           clinic_name: string | null
           converted_at: string | null
           created_at: string
           display_id: string | null
+          doctor_id: string | null
           doctor_name: string | null
           dynamic_data: Json | null
           history: Json | null
           id: string
           is_deleted: boolean | null
           is_submitted: boolean | null
+          lab_id: string | null
           lab_name: string | null
           notes: string | null
           patient_age: number | null
@@ -1348,16 +1365,19 @@ export type Database = {
         }
         Insert: {
           attachments?: Json | null
+          clinic_id?: string | null
           clinic_name?: string | null
           converted_at?: string | null
           created_at?: string
           display_id?: string | null
+          doctor_id?: string | null
           doctor_name?: string | null
           dynamic_data?: Json | null
           history?: Json | null
           id?: string
           is_deleted?: boolean | null
           is_submitted?: boolean | null
+          lab_id?: string | null
           lab_name?: string | null
           notes?: string | null
           patient_age?: number | null
@@ -1375,16 +1395,19 @@ export type Database = {
         }
         Update: {
           attachments?: Json | null
+          clinic_id?: string | null
           clinic_name?: string | null
           converted_at?: string | null
           created_at?: string
           display_id?: string | null
+          doctor_id?: string | null
           doctor_name?: string | null
           dynamic_data?: Json | null
           history?: Json | null
           id?: string
           is_deleted?: boolean | null
           is_submitted?: boolean | null
+          lab_id?: string | null
           lab_name?: string | null
           notes?: string | null
           patient_age?: number | null
@@ -1400,11 +1423,34 @@ export type Database = {
           user_id?: string
           work_order_type?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "case_requests_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "settings_entities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "case_requests_doctor_id_fkey"
+            columns: ["doctor_id"]
+            isOneToOne: false
+            referencedRelation: "settings_entities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "case_requests_lab_id_fkey"
+            columns: ["lab_id"]
+            isOneToOne: false
+            referencedRelation: "settings_entities"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       case_service_attachments: {
         Row: {
           case_request_id: string
+          case_request_item_id: string | null
           created_at: string
           file_name: string | null
           file_type: string | null
@@ -1416,6 +1462,7 @@ export type Database = {
         }
         Insert: {
           case_request_id: string
+          case_request_item_id?: string | null
           created_at?: string
           file_name?: string | null
           file_type?: string | null
@@ -1427,6 +1474,7 @@ export type Database = {
         }
         Update: {
           case_request_id?: string
+          case_request_item_id?: string | null
           created_at?: string
           file_name?: string | null
           file_type?: string | null
@@ -1442,6 +1490,13 @@ export type Database = {
             columns: ["case_request_id"]
             isOneToOne: false
             referencedRelation: "case_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "case_service_attachments_case_request_item_id_fkey"
+            columns: ["case_request_item_id"]
+            isOneToOne: false
+            referencedRelation: "case_request_items"
             referencedColumns: ["id"]
           },
         ]
@@ -2178,6 +2233,57 @@ export type Database = {
         }
         Relationships: []
       }
+      entity_affiliations: {
+        Row: {
+          clinic_id: string
+          created_at: string
+          doctor_id: string
+          ended_on: string | null
+          id: string
+          is_primary: boolean
+          notes: string | null
+          started_on: string | null
+          updated_at: string
+        }
+        Insert: {
+          clinic_id: string
+          created_at?: string
+          doctor_id: string
+          ended_on?: string | null
+          id?: string
+          is_primary?: boolean
+          notes?: string | null
+          started_on?: string | null
+          updated_at?: string
+        }
+        Update: {
+          clinic_id?: string
+          created_at?: string
+          doctor_id?: string
+          ended_on?: string | null
+          id?: string
+          is_primary?: boolean
+          notes?: string | null
+          started_on?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "entity_affiliations_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "settings_entities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "entity_affiliations_doctor_id_fkey"
+            columns: ["doctor_id"]
+            isOneToOne: false
+            referencedRelation: "settings_entities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       entity_links: {
         Row: {
           created_at: string
@@ -2263,6 +2369,44 @@ export type Database = {
             columns: ["preset_id"]
             isOneToOne: false
             referencedRelation: "presets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      entity_users: {
+        Row: {
+          created_at: string
+          entity_id: string
+          id: string
+          is_primary: boolean
+          role: string | null
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          entity_id: string
+          id?: string
+          is_primary?: boolean
+          role?: string | null
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          entity_id?: string
+          id?: string
+          is_primary?: boolean
+          role?: string | null
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "entity_users_entity_id_fkey"
+            columns: ["entity_id"]
+            isOneToOne: false
+            referencedRelation: "settings_entities"
             referencedColumns: ["id"]
           },
         ]
@@ -2436,6 +2580,114 @@ export type Database = {
           },
         ]
       }
+      identity_backfill_log: {
+        Row: {
+          column_name: string
+          created_at: string
+          id: string
+          matched_on: string | null
+          new_value: string | null
+          old_value: string | null
+          run_id: string
+          source_id: string
+          source_table: string
+        }
+        Insert: {
+          column_name: string
+          created_at?: string
+          id?: string
+          matched_on?: string | null
+          new_value?: string | null
+          old_value?: string | null
+          run_id: string
+          source_id: string
+          source_table: string
+        }
+        Update: {
+          column_name?: string
+          created_at?: string
+          id?: string
+          matched_on?: string | null
+          new_value?: string | null
+          old_value?: string | null
+          run_id?: string
+          source_id?: string
+          source_table?: string
+        }
+        Relationships: []
+      }
+      identity_review_queue: {
+        Row: {
+          candidate_entity_id: string | null
+          created_at: string
+          field: string
+          id: string
+          kind: string
+          notes: string | null
+          raw_value: string | null
+          reason: string
+          resolved_at: string | null
+          resolved_by: string | null
+          resolved_entity_id: string | null
+          source_id: string
+          source_label: string | null
+          source_table: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          candidate_entity_id?: string | null
+          created_at?: string
+          field: string
+          id?: string
+          kind: string
+          notes?: string | null
+          raw_value?: string | null
+          reason: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          resolved_entity_id?: string | null
+          source_id: string
+          source_label?: string | null
+          source_table: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          candidate_entity_id?: string | null
+          created_at?: string
+          field?: string
+          id?: string
+          kind?: string
+          notes?: string | null
+          raw_value?: string | null
+          reason?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          resolved_entity_id?: string | null
+          source_id?: string
+          source_label?: string | null
+          source_table?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "identity_review_queue_candidate_entity_id_fkey"
+            columns: ["candidate_entity_id"]
+            isOneToOne: false
+            referencedRelation: "settings_entities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "identity_review_queue_resolved_entity_id_fkey"
+            columns: ["resolved_entity_id"]
+            isOneToOne: false
+            referencedRelation: "settings_entities"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       inventory_items: {
         Row: {
           category: string | null
@@ -2536,6 +2788,7 @@ export type Database = {
           case_request_id: string | null
           case_request_item_id: string | null
           client_details: Json | null
+          client_entity_id: string | null
           client_selection_locked_at: string | null
           created_at: string
           currency_local: string | null
@@ -2582,6 +2835,7 @@ export type Database = {
           case_request_id?: string | null
           case_request_item_id?: string | null
           client_details?: Json | null
+          client_entity_id?: string | null
           client_selection_locked_at?: string | null
           created_at?: string
           currency_local?: string | null
@@ -2628,6 +2882,7 @@ export type Database = {
           case_request_id?: string | null
           case_request_item_id?: string | null
           client_details?: Json | null
+          client_entity_id?: string | null
           client_selection_locked_at?: string | null
           created_at?: string
           currency_local?: string | null
@@ -2671,6 +2926,13 @@ export type Database = {
             columns: ["appointment_id"]
             isOneToOne: false
             referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoices_client_entity_id_fkey"
+            columns: ["client_entity_id"]
+            isOneToOne: false
+            referencedRelation: "settings_entities"
             referencedColumns: ["id"]
           },
           {
@@ -3105,6 +3367,33 @@ export type Database = {
         }
         Relationships: []
       }
+      organisations: {
+        Row: {
+          created_at: string
+          id: string
+          is_default: boolean
+          name: string
+          slug: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          name: string
+          slug?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_default?: boolean
+          name?: string
+          slug?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       patient_capture_tokens: {
         Row: {
           created_at: string
@@ -3346,15 +3635,19 @@ export type Database = {
       patients: {
         Row: {
           archived_at: string | null
+          clinic_id: string | null
           clinic_name: string | null
           companion_sections: Json
+          company_id: string | null
           company_name: string | null
           contact_email: string | null
           contact_phone: string | null
           country: string | null
           created_at: string
+          doctor_id: string | null
           doctor_name: string | null
           id: string
+          lab_id: string | null
           lab_name: string | null
           legal_hold: boolean
           legal_hold_reason: string | null
@@ -3377,15 +3670,19 @@ export type Database = {
         }
         Insert: {
           archived_at?: string | null
+          clinic_id?: string | null
           clinic_name?: string | null
           companion_sections?: Json
+          company_id?: string | null
           company_name?: string | null
           contact_email?: string | null
           contact_phone?: string | null
           country?: string | null
           created_at?: string
+          doctor_id?: string | null
           doctor_name?: string | null
           id?: string
+          lab_id?: string | null
           lab_name?: string | null
           legal_hold?: boolean
           legal_hold_reason?: string | null
@@ -3408,15 +3705,19 @@ export type Database = {
         }
         Update: {
           archived_at?: string | null
+          clinic_id?: string | null
           clinic_name?: string | null
           companion_sections?: Json
+          company_id?: string | null
           company_name?: string | null
           contact_email?: string | null
           contact_phone?: string | null
           country?: string | null
           created_at?: string
+          doctor_id?: string | null
           doctor_name?: string | null
           id?: string
+          lab_id?: string | null
           lab_name?: string | null
           legal_hold?: boolean
           legal_hold_reason?: string | null
@@ -3437,7 +3738,36 @@ export type Database = {
           updated_at?: string
           user_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "patients_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "settings_entities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patients_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "settings_entities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patients_doctor_id_fkey"
+            columns: ["doctor_id"]
+            isOneToOne: false
+            referencedRelation: "settings_entities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patients_lab_id_fkey"
+            columns: ["lab_id"]
+            isOneToOne: false
+            referencedRelation: "settings_entities"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       permissions: {
         Row: {
@@ -3872,6 +4202,7 @@ export type Database = {
           materials_used: Json | null
           notes: string | null
           patient_id: string
+          performed_by_entity_id: string | null
           preset_id: string | null
           procedure_code: string | null
           procedure_name: string
@@ -3904,6 +4235,7 @@ export type Database = {
           materials_used?: Json | null
           notes?: string | null
           patient_id: string
+          performed_by_entity_id?: string | null
           preset_id?: string | null
           procedure_code?: string | null
           procedure_name: string
@@ -3936,6 +4268,7 @@ export type Database = {
           materials_used?: Json | null
           notes?: string | null
           patient_id?: string
+          performed_by_entity_id?: string | null
           preset_id?: string | null
           procedure_code?: string | null
           procedure_name?: string
@@ -3951,6 +4284,13 @@ export type Database = {
           visit_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "procedure_records_performed_by_entity_id_fkey"
+            columns: ["performed_by_entity_id"]
+            isOneToOne: false
+            referencedRelation: "settings_entities"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "procedure_records_preset_id_fkey"
             columns: ["preset_id"]
@@ -4753,16 +5093,21 @@ export type Database = {
           deleted_at: string | null
           deleted_by: string | null
           email: string | null
+          entity_code: string | null
           entity_name: string
           entity_type: string
           gst_number: string | null
           id: string
           is_deleted: boolean | null
+          is_tenant: boolean
+          is_vendor: boolean
           notes: string | null
+          org_id: string | null
           phone: string | null
           state: string | null
           thumbnail_url: string | null
           timezone: string | null
+          updated_at: string
         }
         Insert: {
           address?: string | null
@@ -4773,16 +5118,21 @@ export type Database = {
           deleted_at?: string | null
           deleted_by?: string | null
           email?: string | null
+          entity_code?: string | null
           entity_name: string
           entity_type: string
           gst_number?: string | null
           id?: string
           is_deleted?: boolean | null
+          is_tenant?: boolean
+          is_vendor?: boolean
           notes?: string | null
+          org_id?: string | null
           phone?: string | null
           state?: string | null
           thumbnail_url?: string | null
           timezone?: string | null
+          updated_at?: string
         }
         Update: {
           address?: string | null
@@ -4793,18 +5143,31 @@ export type Database = {
           deleted_at?: string | null
           deleted_by?: string | null
           email?: string | null
+          entity_code?: string | null
           entity_name?: string
           entity_type?: string
           gst_number?: string | null
           id?: string
           is_deleted?: boolean | null
+          is_tenant?: boolean
+          is_vendor?: boolean
           notes?: string | null
+          org_id?: string | null
           phone?: string | null
           state?: string | null
           thumbnail_url?: string | null
           timezone?: string | null
+          updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "settings_entities_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       share_link_views: {
         Row: {
@@ -5448,6 +5811,7 @@ export type Database = {
       user_assignments: {
         Row: {
           assigned_by: string | null
+          assignment_entity_id: string | null
           assignment_type: string
           assignment_value: string
           created_at: string
@@ -5458,6 +5822,7 @@ export type Database = {
         }
         Insert: {
           assigned_by?: string | null
+          assignment_entity_id?: string | null
           assignment_type: string
           assignment_value: string
           created_at?: string
@@ -5468,6 +5833,7 @@ export type Database = {
         }
         Update: {
           assigned_by?: string | null
+          assignment_entity_id?: string | null
           assignment_type?: string
           assignment_value?: string
           created_at?: string
@@ -5476,7 +5842,15 @@ export type Database = {
           is_primary?: boolean
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "user_assignments_assignment_entity_id_fkey"
+            columns: ["assignment_entity_id"]
+            isOneToOne: false
+            referencedRelation: "settings_entities"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_permission_overrides: {
         Row: {
@@ -5865,6 +6239,18 @@ export type Database = {
     Functions: {
       _portal_care_team: { Args: { _patient_id: string }; Returns: string[] }
       _slugify: { Args: { txt: string }; Returns: string }
+      access_snapshot: {
+        Args: never
+        Returns: {
+          granted: boolean
+          patient_id: string
+          patient_label: string
+          reason: string
+          role: string
+          user_id: string
+          user_label: string
+        }[]
+      }
       acknowledge_lot_receipt: {
         Args: { _lot_id: string; _notes?: string }
         Returns: undefined
@@ -6123,6 +6509,21 @@ export type Database = {
         Returns: string
       }
       hub_search: { Args: { _limit?: number; _q: string }; Returns: Json }
+      identity_health: { Args: never; Returns: Json }
+      identity_match_candidates: {
+        Args: { _kind: string; _raw: string }
+        Returns: {
+          city: string
+          entity_id: string
+          entity_name: string
+          entity_type: string
+        }[]
+      }
+      identity_name_fallback_enabled: { Args: never; Returns: boolean }
+      identity_resolve_review: {
+        Args: { _entity_id: string; _queue_id: string }
+        Returns: undefined
+      }
       is_share_token_valid: {
         Args: { _expires_at: string; _revoked_at: string }
         Returns: boolean
@@ -6167,6 +6568,7 @@ export type Database = {
         Args: { _prefix: string; _year?: number }
         Returns: string
       }
+      norm_entity_name: { Args: { _txt: string }; Returns: string }
       patient_portal_summary: { Args: { _user_id?: string }; Returns: Json }
       plan_aligner_lots: {
         Args: { _batch_size?: number; _treatment_id: string }
@@ -6175,6 +6577,17 @@ export type Database = {
       prune_ai_cache: { Args: never; Returns: number }
       purge_expired_voice_notes: { Args: never; Returns: number }
       purge_old_ai_cache: { Args: never; Returns: number }
+      queue_identity_review: {
+        Args: {
+          _field: string
+          _id: string
+          _kind: string
+          _label: string
+          _raw: string
+          _table: string
+        }
+        Returns: undefined
+      }
       read_email_batch: {
         Args: { batch_size: number; queue_name: string; vt: number }
         Returns: {
@@ -6213,6 +6626,10 @@ export type Database = {
         Returns: undefined
       }
       resolve_capture_token: { Args: { _token: string }; Returns: string }
+      resolve_entity_id: {
+        Args: { _kind: string; _raw: string }
+        Returns: string
+      }
       resolve_event: { Args: { _event_id: string }; Returns: undefined }
       retry_event: { Args: { _event_id: string }; Returns: undefined }
       revoke_booking_token: { Args: { _token: string }; Returns: undefined }
