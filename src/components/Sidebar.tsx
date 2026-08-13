@@ -17,6 +17,8 @@ import { checkAccess, getUserAssignments } from '@/lib/access-control';
 import { usePendingCaptureCount } from '@/hooks/useQuickCaptures';
 import { useNavCounts } from '@/hooks/useNavCounts';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useOrgModules } from '@/hooks/useOrgModules';
+import { permModuleForNav } from '@/lib/org-modules';
 import { canSee } from '@/lib/role-modules';
 
 interface SidebarProps {
@@ -33,6 +35,11 @@ export default function Sidebar({ onClose }: SidebarProps) {
   const { data: pendingCaptureCount = 0 } = usePendingCaptureCount();
   const { messagesUnread, notificationsUnread, casesPending, inboxAllUnread, apptInboxCount, billingOpenCount, awaitingReceptionCount, lowStockCount, pendingSignupRequests } = useNavCounts();
   const { can, loading: permsLoading } = usePermissions();
+  const { isModuleEnabled } = useOrgModules();
+  // Nav visibility = role matrix AND tenant module enablement. Both nav and
+  // route guards read the same resolver (useOrgModules), never a second config.
+  const see = (m: Parameters<typeof permModuleForNav>[0]) =>
+    canSee(role, m) && isModuleEnabled(permModuleForNav(m));
   const [isCasesExpanded, setIsCasesExpanded] = useState(false);
   const [isBillingExpanded, setIsBillingExpanded] = useState(location.pathname.startsWith('/billing'));
   const [requestsPaneOpen, setRequestsPaneOpen] = useState(false);
@@ -177,7 +184,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
     { to: '/submitted-cases', icon: Inbox, label: 'Submitted Cases', show: !isPatient && (isAdmin || isCoordinator || isCustomerAgent || isSales), badge: casesPending, badgeTone: 'warning' as const },
     ...(patients[0] ? [{ to: `/case/${patients[0].id}`, icon: Stethoscope, label: 'Case Graph', show: true }] : []),
     { to: '/network', icon: NetworkIcon, label: 'Workspace Network', show: !isPatient },
-    { to: '/assets', icon: FolderOpen, label: 'Global Assets', show: !isPatient && gate(canSee(role, 'assets'), 'assets') },
+    { to: '/assets', icon: FolderOpen, label: 'Global Assets', show: !isPatient && gate(see('assets'), 'assets') },
   ];
 
   // Schedule
@@ -197,7 +204,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
     { to: '/production', icon: Factory, label: 'Production Board', show: gate(isAdmin || isProduction || isCoordinator || isDesigner, 'production') },
     { to: '/dispatch', icon: Truck, label: 'Dispatch', show: gate(isAdmin || isDispatch || isCoordinator, 'dispatch') },
     { to: '/inventory', icon: Package, label: 'Inventory', show: gate(isAdmin || isProduction || isCoordinator || isAccounts, 'assets'), badge: lowStockCount, badgeTone: 'destructive' as const },
-    { to: '/analytics/vendors', icon: BarChart3, label: 'Vendor Performance', show: canSee(role, 'vendor-performance') },
+    { to: '/analytics/vendors', icon: BarChart3, label: 'Vendor Performance', show: see('vendor-performance') },
   ];
 
   // Finance (Billing has its own expandable below this list)
@@ -230,14 +237,14 @@ export default function Sidebar({ onClose }: SidebarProps) {
       { to: '/admin/visual-guides', icon: ImageIcon, label: 'Visual Guides', show: isAdmin },
     ] },
     { label: 'Knowledge', links: [
-      { to: '/admin/knowledge-base', icon: BookOpen, label: 'Knowledge Base', show: canSee(role, 'knowledge-base') && isAdmin },
+      { to: '/admin/knowledge-base', icon: BookOpen, label: 'Knowledge Base', show: see('knowledge-base') && isAdmin },
       { to: '/agent/ingest', icon: Brain, label: 'Knowledge Engine', show: isAdmin },
     ] },
     { label: 'Monitoring', links: [
       { to: '/admin/health', icon: HeartPulse, label: 'System Health', show: isAdmin },
       { to: '/admin/data-quality', icon: ShieldAlert, label: 'Data Quality', show: isAdmin },
       { to: '/admin/identity', icon: Link2, label: 'Identity Links', show: isAdmin },
-      { to: '/admin/critical-transitions', icon: ShieldAlert, label: 'Critical Transitions', show: canSee(role, 'critical-transitions') },
+      { to: '/admin/critical-transitions', icon: ShieldAlert, label: 'Critical Transitions', show: see('critical-transitions') },
       { to: '/audit-logs', icon: History, label: 'Activity Logs', show: !isPatient && gate(isAdmin || isStaff, 'audit') },
     ] },
     { label: 'Data', links: [
@@ -366,7 +373,7 @@ export default function Sidebar({ onClose }: SidebarProps) {
             )}
 
             {/* Billing expandable section — only for roles that can see invoicing */}
-            {canSee(role, 'billing') && (
+            {see('billing') && (
             <div className="pt-1">
               <button
                 onClick={() => setIsBillingExpanded(!isBillingExpanded)}
@@ -391,8 +398,8 @@ export default function Sidebar({ onClose }: SidebarProps) {
                   {awaitingReceptionCount > 0 && renderNavLink({ to: '/billing?awaiting=1', icon: FileText, label: `Awaiting reception (${awaitingReceptionCount})` })}
                   {renderNavLink({ to: '/billing/expenses', icon: DollarSign, label: 'Expenses' })}
                   {renderNavLink({ to: '/billing/receipts', icon: Receipt, label: 'Receipts' })}
-                  {canSee(role, 'estimates') && renderNavLink({ to: '/billing/estimates', icon: FilePlus, label: 'Estimates' })}
-                  {canSee(role, 'storefront') && renderNavLink({ to: '/storefront', icon: Package, label: 'Storefront' })}
+                  {see('estimates') && renderNavLink({ to: '/billing/estimates', icon: FilePlus, label: 'Estimates' })}
+                  {see('storefront') && renderNavLink({ to: '/storefront', icon: Package, label: 'Storefront' })}
                   {(isAdmin || isAccounts || isCoordinator) && renderNavLink({ to: '/finance', icon: BarChart3, label: 'Financial Ledger' })}
                   {(isAdmin || isAccounts) && renderNavLink({ to: '/finance/ledger', icon: BarChart3, label: 'Contribution Ledger' })}
                   {(isAdmin || isAccounts) && renderNavLink({ to: '/finance/rate-cards', icon: BarChart3, label: 'Rate Cards' })}

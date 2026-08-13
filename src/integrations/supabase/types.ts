@@ -3922,6 +3922,41 @@ export type Database = {
           },
         ]
       }
+      org_modules: {
+        Row: {
+          created_at: string
+          enabled: boolean
+          id: string
+          module: string
+          org_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          enabled?: boolean
+          id?: string
+          module: string
+          org_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          enabled?: boolean
+          id?: string
+          module?: string
+          org_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "org_modules_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       organisations: {
         Row: {
           created_at: string
@@ -6097,6 +6132,33 @@ export type Database = {
         }
         Relationships: []
       }
+      step4_gate_probe: {
+        Row: {
+          action: string | null
+          created_at: string
+          id: number
+          module: string | null
+          note: string
+          result: boolean | null
+        }
+        Insert: {
+          action?: string | null
+          created_at?: string
+          id?: number
+          module?: string | null
+          note: string
+          result?: boolean | null
+        }
+        Update: {
+          action?: string | null
+          created_at?: string
+          id?: number
+          module?: string | null
+          note?: string
+          result?: boolean | null
+        }
+        Relationships: []
+      }
       suppressed_emails: {
         Row: {
           created_at: string
@@ -7264,6 +7326,10 @@ export type Database = {
         Returns: string
       }
       norm_entity_name: { Args: { _txt: string }; Returns: string }
+      org_module_enabled: {
+        Args: { _module: string; _org: string }
+        Returns: boolean
+      }
       patient_portal_summary: { Args: { _user_id?: string }; Returns: Json }
       plan_aligner_lots: {
         Args: { _batch_size?: number; _treatment_id: string }

@@ -19,6 +19,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuthBootstrap } from './useAuthBootstrap';
 import { useAuth } from './useAuth';
 import { useImpersonation } from './useImpersonation';
+import { useOrgModules } from './useOrgModules';
 
 export type PermModule =
   | 'clinical' | 'design' | 'production' | 'dispatch'
@@ -53,6 +54,7 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const { isImpersonating, impersonatedUserId } = useImpersonation();
   const { role, loading: bootstrapLoading } = useAuthBootstrap();
+  const { isModuleEnabled, loading: modulesLoading } = useOrgModules();
   const effectiveUserId = isImpersonating ? impersonatedUserId : user?.id;
   const isAdmin = role === 'admin';
 
@@ -143,6 +145,9 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
 
   const can = useCallback(
     (module: PermModule, action: PermAction, resource?: string) => {
+      // 0. Tenant module enablement — denies BEFORE any grant, including the
+      //    admin short-circuit. Mirrors SQL has_permission step 0.
+      if (!isModuleEnabled(module)) return false;
       if (set.has('*')) return true;
       const moduleKey = `${module}.${action}`;
       if (resource) {
@@ -159,12 +164,12 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
       if (set.has(`!${moduleKey}`)) return false;
       return set.has(moduleKey);
     },
-    [set]
+    [set, isModuleEnabled]
   );
 
   const value = useMemo<PermissionsState>(
-    () => ({ loading, set, can, refresh: load }),
-    [loading, set, can, load]
+    () => ({ loading: loading || modulesLoading, set, can, refresh: load }),
+    [loading, modulesLoading, set, can, load]
   );
 
   return <PermissionsContext.Provider value={value}>{children}</PermissionsContext.Provider>;
