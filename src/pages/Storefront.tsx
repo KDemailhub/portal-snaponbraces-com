@@ -228,6 +228,8 @@ function ProductEditor({ open, productId, categories, onClose, onSaved }: {
     if (!files || files.length === 0) return;
     const urls: string[] = [];
     for (const f of Array.from(files)) {
+      const problem = checkUpload('product-images', f);
+      if (problem) { toast.error(problem); continue; }
       const ext = f.name.split('.').pop() || 'jpg';
       const key = `products/${productId ?? 'new'}/${crypto.randomUUID()}.${ext}`;
       const { error } = await supabase.storage.from('product-images').upload(key, f, { cacheControl: '3600', upsert: false });

@@ -67,6 +67,7 @@ export function splitByModule(guides: VisualGuide[], moduleTag: string) {
 
 /** Upload a single image file to case-files/visual-guides/<uuid>.<ext>. */
 export async function uploadGuideImage(file: File): Promise<string> {
+  assertUpload('case-files', file);
   const ext = file.name.split('.').pop()?.toLowerCase() || 'png';
   const path = `visual-guides/${crypto.randomUUID()}.${ext}`;
   const { error } = await supabase.storage
