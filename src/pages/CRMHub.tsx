@@ -87,6 +87,17 @@ export default function CRMHub() {
     fetchEntities();
   }, []);
 
+  // Deep link: /crm?entity=<id> opens that record straight away, so chips
+  // elsewhere in the app can point at a clinic / doctor / lab / company.
+  useEffect(() => {
+    if (loading || entities.length === 0 || selected) return;
+    const wanted = new URLSearchParams(window.location.search).get('entity');
+    if (!wanted) return;
+    const match = entities.find(e => e.id === wanted);
+    if (match) void selectEntity(match);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, entities]);
+
   const fetchEntities = async () => {
     const allEntities: CRMEntity[] = [];
 
