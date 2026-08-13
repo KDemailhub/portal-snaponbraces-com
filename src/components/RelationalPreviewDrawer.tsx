@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, User, Receipt, FileText, ClipboardList, ExternalLink, Factory } from 'lucide-react';
 import { useRelationalNav, EntityType } from '@/hooks/useRelationalNav';
 import { ENTITY_ROUTES } from '@/components/RelationalChip';
+import { resolveEntityHref } from '@/lib/relational-resolve';
 import { supabase } from '@/integrations/supabase/client';
 import { formatDistanceToNow } from 'date-fns';
 
