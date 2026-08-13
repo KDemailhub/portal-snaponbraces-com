@@ -238,6 +238,22 @@ export default function PatientPortalPublic() {
     setPin('');
   };
 
+  // Patient media lives in a private bucket. Ask the token-gated server
+  // function to sign the stored paths so the companion view can show them.
+  const [signedMedia, setSignedMedia] = useState<Record<string, string>>({});
+  useEffect(() => {
+    const raw = [
+      ...((data?.aligner_photos || []).map((p) => p.url)),
+      ...((data?.photos || []).map((p) => p.url)),
+    ].filter(Boolean) as string[];
+    if (!token || !raw.length) return;
+    let alive = true;
+    portalSignPaths({ data: { token, paths: raw.slice(0, 24) } })
+      .then((res) => { if (alive) setSignedMedia((prev) => ({ ...prev, ...(res?.urls || {}) })); })
+      .catch(() => { /* leave unresolved; the tile simply shows nothing */ });
+    return () => { alive = false; };
+  }, [token, data?.aligner_photos, data?.photos]);
+
   const submitAction = async (
     action_type: 'appointment_request' | 'message' | 'progress_photo'
       | 'aligner_change_confirmed' | 'aligner_backtrack' | 'aligner_concern',
