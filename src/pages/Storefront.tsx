@@ -23,8 +23,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Plus, Trash2, Package, FolderTree, FileText, Upload, ImagePlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
-import {
 import { assertUploadAllowed } from '@/lib/upload-limits';
+import {
   listCategories, upsertCategory, deleteCategory,
   listProducts, upsertProduct, deleteProduct,
   listVariants, upsertVariant, deleteVariant,
