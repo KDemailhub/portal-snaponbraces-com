@@ -21,8 +21,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Building2, Eye, TriangleAlert, Users } from 'lucide-react';
+import { Building2, Eye, TriangleAlert, Users, Wrench } from 'lucide-react';
 import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { ProvisionMemberDialog } from '@/components/organisations/ProvisionMemberDialog';
+import { finishProvisioning } from '@/lib/provision-org-member.functions';
 
 type Org = { id: string; name: string; slug: string | null; kind: string; is_default: boolean; created_at: string };
 type ModuleRow = { module: string; enabled: boolean; updated_at: string | null };
@@ -38,6 +41,11 @@ type Assignment = {
   resolves_to_entity: boolean; projects_granted: number;
 };
 type Audit = { id: string; action: string; target_type: string; target_name: string | null; user_name: string | null; created_at: string; severity: string | null };
+type Reconcile = {
+  stale_invites: Array<{ invite_id: string; email: string; display_name: string | null; status: string; org_role: string; global_role: string; auth_user_id: string | null; created_at: string; last_error: string | null; has_membership: boolean; remedy: string }>;
+  roleless_accounts: Array<{ user_id: string; email: string | null; created_at: string; last_sign_in_at: string | null; reason: string }>;
+  dead_assignments: Array<{ assignment_id: string; user_id: string; display_name: string | null; email: string | null; assignment_type: string; assignment_value: string | null; resolves_to_entity: boolean; reason: string }>;
+};
 
 function fmt(ts: string | null) {
   if (!ts) return '—';
@@ -56,11 +64,13 @@ export default function OrganisationDetail() {
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [finance, setFinance] = useState<{ rates: any[]; terms: any[]; claims: any[] }>({ rates: [], terms: [], claims: [] });
   const [audit, setAudit] = useState<Audit[]>([]);
+  const [recon, setRecon] = useState<Reconcile | null>(null);
+  const [fixing, setFixing] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [o, m, p, a, rates, terms, claims] = await Promise.all([
+    const [o, m, p, a, rates, terms, claims, rc] = await Promise.all([
       supabase.from('organisations').select('id, name, slug, kind, is_default, created_at').eq('id', orgId).maybeSingle(),
       supabase.from('org_modules').select('module, enabled, updated_at').eq('org_id', orgId).order('module'),
       supabase.rpc('org_people_overview', { _org: orgId }),
@@ -68,6 +78,7 @@ export default function OrganisationDetail() {
       supabase.from('fee_schedules').select('id, name, layer, claim_type, currency, effective_from, effective_to, is_active').eq('org_id', orgId).order('name'),
       supabase.from('party_finance_terms').select('id, share_model, flat_percent, payout_cycle, tds_percent, is_active, party_entity_id').eq('org_id', orgId),
       supabase.from('org_claim_types').select('claim_type, is_enabled').eq('org_id', orgId).order('claim_type'),
+      supabase.rpc('provision_reconcile_overview', { _org: orgId, _stale_minutes: 15 }),
     ]);
 
     if (o.error) toast.error(o.error.message);
@@ -78,6 +89,7 @@ export default function OrganisationDetail() {
     if (a.error) toast.error(a.error.message);
     setAssignments((a.data as Assignment[]) ?? []);
     setFinance({ rates: rates.data ?? [], terms: terms.data ?? [], claims: claims.data ?? [] });
+    setRecon((rc.data as unknown as Reconcile) ?? null);
 
     // Activity: audit_logs carries no organisation column. For the default
     // (platform) tenant every entry belongs to it; otherwise scope to the
