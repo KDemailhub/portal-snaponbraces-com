@@ -804,10 +804,10 @@ export default function PatientPortalPublic() {
           {((data.aligner_photos?.length || 0) + (data.photos?.length || 0)) > 0 && (
             <div className="grid grid-cols-3 gap-2 pt-1">
               {(data.aligner_photos || []).slice(0, 6).map((p) => (
-                <WatermarkedImage key={`ap-${p.id}`} src={p.url} alt={`Aligner #${p.stage_no ?? '?'} ${p.arch ?? ''}`} allowDownload={allowDownload} className="aspect-square rounded-md object-cover border w-full" />
+                <WatermarkedImage key={`ap-${p.id}`} src={signedMedia[p.url] || p.url} alt={`Aligner #${p.stage_no ?? '?'} ${p.arch ?? ''}`} allowDownload={allowDownload} className="aspect-square rounded-md object-cover border w-full" />
               ))}
               {(data.photos || []).slice(0, 6).map((p) => (
-                <WatermarkedImage key={`p-${p.id}`} src={p.url} alt={p.note || 'Progress photo'} allowDownload={allowDownload} className="aspect-square rounded-md object-cover border w-full" />
+                <WatermarkedImage key={`p-${p.id}`} src={signedMedia[p.url] || p.url} alt={p.note || 'Progress photo'} allowDownload={allowDownload} className="aspect-square rounded-md object-cover border w-full" />
               ))}
             </div>
           )}
