@@ -17,6 +17,7 @@
  *   - capacity: dedup via existing open agent_alerts on user_capacity ref.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { BOOKED_STATUSES } from '@/lib/appointment-status';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 
 const PRODUCTION_CAPACITY_THRESHOLD = 8; // jobs per assignee
@@ -64,7 +65,8 @@ export async function handleAgentPulseMonitor(): Promise<Record<string, unknown>
       .gte('appointment_date', today.slice(0, 10))
       .lte('appointment_date', tomorrow.slice(0, 10))
       .eq('is_deleted', false)
-      .in('status', ['scheduled', 'confirmed']);
+      // Reminders are for commitments only; pending_confirmation is not one yet.
+      .in('status', BOOKED_STATUSES);
 
     for (const a of appts ?? []) {
       if (!a.provider_id) continue;

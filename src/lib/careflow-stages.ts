@@ -1,6 +1,7 @@
 // CareFlow stage derivation — turns relational data into a unified patient timeline.
 import { supabase } from '@/integrations/supabase/client';
 import { EXCLUDE_ESTIMATES } from '@/lib/invoice-scope';
+import { BOOKED_STATUSES } from '@/lib/appointment-status';
 
 export type StageStatus = 'done' | 'current' | 'blocked' | 'pending';
 
@@ -83,7 +84,8 @@ export async function buildCareFlow(patientId: string): Promise<CareFlowSnapshot
     : { status: 'pending' };
 
   // 2. Consult — first appointment booked or completed
-  const consult = appts?.find((a) => ['scheduled', 'completed', 'checked_in'].includes(a.status || ''));
+  const consult = appts?.find((a) =>
+    [...BOOKED_STATUSES, 'completed'].includes(a.status || ''));
   map.consult = consult
     ? { status: consult.status === 'completed' ? 'done' : 'current', meta: consult.appointment_date }
     : { status: caseReq ? 'pending' : 'pending' };

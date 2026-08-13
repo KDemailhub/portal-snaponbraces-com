@@ -1,6 +1,7 @@
 import { lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
+import { OPEN_STATUSES } from '@/lib/appointment-status';
 import { useRole } from '@/hooks/useRole';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Card } from '@/components/ui/card';
@@ -144,7 +145,7 @@ const checks: Check[] = [
   {
     key: 'appointments_stuck',
     title: 'Past appointments still pending',
-    description: 'Appointments whose date is in the past but status is still scheduled / confirmed / pending.',
+    description: 'Appointments whose date is in the past but whose status is still open (awaiting confirmation, scheduled, confirmed, checked in or in progress).',
     severity: 'warning',
     icon: CalendarX,
     run: async () => {
@@ -153,7 +154,7 @@ const checks: Check[] = [
         .from('appointments')
         .select('id, patient_id, appointment_date, start_time, status, type', { count: 'exact' })
         .lt('appointment_date', today)
-        .in('status', ['scheduled', 'confirmed', 'pending'])
+        .in('status', OPEN_STATUSES)
         .eq('is_deleted', false)
         .order('appointment_date', { ascending: false })
         .limit(5);
@@ -163,6 +164,36 @@ const checks: Check[] = [
           id: a.id,
           label: `${formatProjectDate(a.appointment_date)} ${a.start_time ?? ''} · ${a.type ?? 'visit'} (${a.status})`,
           to: a.patient_id ? `/patient/${a.patient_id}?tab=appointments` : '/schedule',
+        })),
+      };
+    },
+  },
+  {
+    key: 'appointments_possibly_time_shifted',
+    title: 'Possibly time-shifted appointments (source request missing)',
+    description:
+      'Appointments still awaiting confirmation that have no surviving booking request. Before the timezone fix, externally booked times were stored converted to UTC, so these times may be wrong — and without the source request the intended time cannot be recovered. Confirm the time with the patient before treating it as correct.',
+    severity: 'warning',
+    icon: CalendarX,
+    run: async () => {
+      const [{ data: appts, count }, { data: reqs }] = await Promise.all([
+        supabase
+          .from('appointments')
+          .select('id, patient_id, appointment_date, start_time, status', { count: 'exact' })
+          .eq('status', 'pending_confirmation')
+          .eq('is_deleted', false)
+          .order('appointment_date', { ascending: true })
+          .limit(50),
+        supabase.from('booking_requests').select('appointment_id').not('appointment_id', 'is', null).limit(500),
+      ]);
+      const linked = new Set((reqs ?? []).map((r: any) => r.appointment_id));
+      const orphans = (appts ?? []).filter((a: any) => !linked.has(a.id));
+      return {
+        count: orphans.length,
+        samples: orphans.slice(0, 5).map((a: any) => ({
+          id: a.id,
+          label: `${formatProjectDate(a.appointment_date)} ${String(a.start_time ?? '').slice(0, 5)} · possibly time-shifted, source request missing`,
+          to: a.patient_id ? `/patient/${a.patient_id}?tab=appointments` : '/appointments',
         })),
       };
     },

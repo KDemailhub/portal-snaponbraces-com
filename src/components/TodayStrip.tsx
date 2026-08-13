@@ -8,6 +8,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
+import { AWAITING_CONFIRMATION_STATUSES } from '@/lib/appointment-status';
 import { useRole } from '@/hooks/useRole';
 import { Card } from '@/components/ui/card';
 import {
@@ -66,7 +67,7 @@ export default function TodayStrip() {
           key: 'unconfirmed', label: 'Unconfirmed appointments', to: '/appointments',
           icon: <CalendarClock className="h-4 w-4" />, tone: 'warn',
           count: await count(() => supabase.from('appointments').select('id', { count: 'exact', head: true })
-            .gte('appointment_date', day).eq('status', 'scheduled').eq('is_deleted', false)),
+            .gte('appointment_date', day).in('status', AWAITING_CONFIRMATION_STATUSES).eq('is_deleted', false)),
         });
         rows.push({
           key: 'change-requests', label: 'Pending change requests', to: '/appointments',

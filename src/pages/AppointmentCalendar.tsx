@@ -321,7 +321,11 @@ export default function AppointmentCalendar() {
   const updateStatus = async (id: string, status: string, reason?: string) => {
     const appt = appointments.find(a => a.id === id);
     const updates: any = { status, updated_at: new Date().toISOString() };
-    await supabase.from('appointments').update(updates).eq('id', id);
+    const { error: statusError } = await supabase.from('appointments').update(updates).eq('id', id);
+    if (statusError) {
+      toast.error(`Could not update the appointment: ${statusError.message}`);
+      return;
+    }
 
     if (appt && user) {
       const patientName = getPatientName(appt.patient_id);

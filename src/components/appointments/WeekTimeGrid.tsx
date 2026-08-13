@@ -2,8 +2,11 @@
  * WeekTimeGrid — calendar time-grid for Day and Week views.
  *
  * Features:
- * - 30-minute rows from 08:00 to 20:00, scrollable in a fixed-height pane
- *   so the day/week always fits the viewport.
+ * - 30-minute rows, default 08:00 to 20:00, scrollable in a fixed-height pane
+ *   so the day/week always fits the viewport. The range EXPANDS automatically
+ *   to cover any appointment that starts or ends outside it, so an appointment
+ *   can never be invisible because of its time (an early-morning booking used
+ *   to render above the top of the grid and looked like it had vanished).
  * - Each appointment renders as a positioned block (top = start offset,
  *   height = duration) inside its day column.
  * - Click an appointment to open the detail dialog (handled by parent).
@@ -20,11 +23,10 @@ import SlaChip from './SlaChip';
 import ChangeRequestBadge from './ChangeRequestBadge';
 import type { AppointmentLike } from './AppointmentDetailDialog';
 
-const START_HOUR = 8;
-const END_HOUR = 20;
+const DEFAULT_START_HOUR = 8;
+const DEFAULT_END_HOUR = 20;
 const SLOT_MIN = 30;
 const ROW_PX = 28; // height of one 30-min row
-const ROWS = ((END_HOUR - START_HOUR) * 60) / SLOT_MIN;
 
 const STATUS_TONE: Record<string, string> = {
   pending_confirmation: 'bg-warning/10 border-warning/30 text-warning',
@@ -67,6 +69,27 @@ export default function WeekTimeGrid({
   const [hoverCell, setHoverCell] = useState<string | null>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
 
+  // Dynamic hour range: default working hours, widened to include every
+  // appointment in view so none can render outside the visible window.
+  const { START_HOUR, END_HOUR, ROWS, isExtended } = useMemo(() => {
+    let start = DEFAULT_START_HOUR;
+    let end = DEFAULT_END_HOUR;
+    appointments.forEach((a) => {
+      const s = timeToMin(a.start_time || '');
+      const e = s + (a.duration_minutes || 30);
+      start = Math.min(start, Math.floor(s / 60));
+      end = Math.max(end, Math.ceil(e / 60));
+    });
+    start = Math.max(0, start);
+    end = Math.min(24, Math.max(end, start + 1));
+    return {
+      START_HOUR: start,
+      END_HOUR: end,
+      ROWS: ((end - start) * 60) / SLOT_MIN,
+      isExtended: start < DEFAULT_START_HOUR || end > DEFAULT_END_HOUR,
+    };
+  }, [appointments]);
+
   // Auto-scroll close to current time (or 09:00) on mount/day change
   useEffect(() => {
     if (!scrollerRef.current) return;
@@ -99,6 +122,12 @@ export default function WeekTimeGrid({
 
   return (
     <div className="border rounded-lg overflow-hidden bg-card">
+      {isExtended && (
+        <div className="px-3 py-1.5 text-[11px] text-muted-foreground border-b bg-muted/30">
+          Showing {fmtHour(START_HOUR)}–{fmtHour(END_HOUR)} — extended beyond working hours so
+          appointments outside {fmtHour(DEFAULT_START_HOUR)}–{fmtHour(DEFAULT_END_HOUR)} stay visible.
+        </div>
+      )}
       {/* Header strip — day names */}
       <div
         className="grid border-b bg-muted/40"
