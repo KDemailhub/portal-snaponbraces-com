@@ -7315,6 +7315,7 @@ export type Database = {
         Args: { _entity_id: string; _queue_id: string }
         Returns: undefined
       }
+      identity_writes_selftest: { Args: never; Returns: Json }
       is_org_primary: { Args: { _org: string }; Returns: boolean }
       is_platform_only_permission: {
         Args: { _action: string; _module: string }
