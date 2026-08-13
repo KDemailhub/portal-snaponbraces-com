@@ -16,8 +16,11 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as EmailUnsubscribeRouteImport } from './routes/email-unsubscribe'
 import { Route as InstallRouteImport } from './routes/install'
 import { Route as KioskRouteImport } from './routes/kiosk'
+import { Route as McpRouteImport } from './routes/mcp'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
+import { Route as Char91DotmcpChar93ListToolsRouteImport } from './routes/[.mcp]/list-tools'
+import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as ShellIndexRouteImport } from './routes/_shell/index'
 import { Route as ShellAppointmentsRouteImport } from './routes/_shell/appointments'
 import { Route as ShellArchivesRouteImport } from './routes/_shell/archives'
@@ -52,6 +55,8 @@ import { Route as PhaseTokenRouteImport } from './routes/phase.$token'
 import { Route as ReportTokenRouteImport } from './routes/report.$token'
 import { Route as SnapTokenRouteImport } from './routes/snap.$token'
 import { Route as VIdRouteImport } from './routes/v.$id'
+import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
+import { Route as Char91DotmcpChar93InvokeToolToolRouteImport } from './routes/[.mcp]/invoke-tool/$tool'
 import { Route as ShellAdminAiUsageRouteImport } from './routes/_shell/admin.ai-usage'
 import { Route as ShellAdminAutomationRouteImport } from './routes/_shell/admin.automation'
 import { Route as ShellAdminCatalogRouteImport } from './routes/_shell/admin.catalog'
@@ -147,6 +152,11 @@ const KioskRoute = KioskRouteImport.update({
   path: '/kiosk',
   getParentRoute: () => rootRouteImport,
 } as any)
+const McpRoute = McpRouteImport.update({
+  id: '/mcp',
+  path: '/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
@@ -157,6 +167,18 @@ const UnsubscribeRoute = UnsubscribeRouteImport.update({
   path: '/unsubscribe',
   getParentRoute: () => rootRouteImport,
 } as any)
+const Char91DotmcpChar93ListToolsRoute =
+  Char91DotmcpChar93ListToolsRouteImport.update({
+    id: '/.mcp/list-tools',
+    path: '/.mcp/list-tools',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const Char91DotwellKnownChar93OauthProtectedResourceRoute =
+  Char91DotwellKnownChar93OauthProtectedResourceRouteImport.update({
+    id: '/.well-known/oauth-protected-resource',
+    path: '/.well-known/oauth-protected-resource',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ShellIndexRoute = ShellIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -328,6 +350,17 @@ const VIdRoute = VIdRouteImport.update({
   path: '/v/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
+  id: '/.lovable/oauth/consent',
+  path: '/.lovable/oauth/consent',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const Char91DotmcpChar93InvokeToolToolRoute =
+  Char91DotmcpChar93InvokeToolToolRouteImport.update({
+    id: '/.mcp/invoke-tool/$tool',
+    path: '/.mcp/invoke-tool/$tool',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ShellAdminAiUsageRoute = ShellAdminAiUsageRouteImport.update({
   id: '/admin/ai-usage',
   path: '/admin/ai-usage',
@@ -647,8 +680,11 @@ export interface FileRoutesByFullPath {
   '/email-unsubscribe': typeof EmailUnsubscribeRoute
   '/install': typeof InstallRoute
   '/kiosk': typeof KioskRoute
+  '/mcp': typeof McpRoute
   '/reset-password': typeof ResetPasswordRoute
   '/unsubscribe': typeof UnsubscribeRoute
+  '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
+  '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/appointments': typeof ShellAppointmentsRoute
   '/archives': typeof ShellArchivesRoute
   '/assets': typeof ShellAssetsRoute
@@ -682,6 +718,8 @@ export interface FileRoutesByFullPath {
   '/report/$token': typeof ReportTokenRoute
   '/snap/$token': typeof SnapTokenRoute
   '/v/$id': typeof VIdRoute
+  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/admin/ai-usage': typeof ShellAdminAiUsageRoute
   '/admin/automation': typeof ShellAdminAutomationRoute
   '/admin/catalog': typeof ShellAdminCatalogRoute
@@ -750,8 +788,11 @@ export interface FileRoutesByTo {
   '/email-unsubscribe': typeof EmailUnsubscribeRoute
   '/install': typeof InstallRoute
   '/kiosk': typeof KioskRoute
+  '/mcp': typeof McpRoute
   '/reset-password': typeof ResetPasswordRoute
   '/unsubscribe': typeof UnsubscribeRoute
+  '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
+  '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/appointments': typeof ShellAppointmentsRoute
   '/archives': typeof ShellArchivesRoute
   '/assets': typeof ShellAssetsRoute
@@ -786,6 +827,8 @@ export interface FileRoutesByTo {
   '/snap/$token': typeof SnapTokenRoute
   '/v/$id': typeof VIdRoute
   '/': typeof ShellIndexRoute
+  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/admin/ai-usage': typeof ShellAdminAiUsageRoute
   '/admin/automation': typeof ShellAdminAutomationRoute
   '/admin/catalog': typeof ShellAdminCatalogRoute
@@ -856,8 +899,11 @@ export interface FileRoutesById {
   '/email-unsubscribe': typeof EmailUnsubscribeRoute
   '/install': typeof InstallRoute
   '/kiosk': typeof KioskRoute
+  '/mcp': typeof McpRoute
   '/reset-password': typeof ResetPasswordRoute
   '/unsubscribe': typeof UnsubscribeRoute
+  '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
+  '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/_shell/appointments': typeof ShellAppointmentsRoute
   '/_shell/archives': typeof ShellArchivesRoute
   '/_shell/assets': typeof ShellAssetsRoute
@@ -892,6 +938,8 @@ export interface FileRoutesById {
   '/snap/$token': typeof SnapTokenRoute
   '/v/$id': typeof VIdRoute
   '/_shell/': typeof ShellIndexRoute
+  '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/.mcp/invoke-tool/$tool': typeof Char91DotmcpChar93InvokeToolToolRoute
   '/_shell/admin/ai-usage': typeof ShellAdminAiUsageRoute
   '/_shell/admin/automation': typeof ShellAdminAutomationRoute
   '/_shell/admin/catalog': typeof ShellAdminCatalogRoute
@@ -963,8 +1011,11 @@ export interface FileRouteTypes {
     | '/email-unsubscribe'
     | '/install'
     | '/kiosk'
+    | '/mcp'
     | '/reset-password'
     | '/unsubscribe'
+    | '/.mcp/list-tools'
+    | '/.well-known/oauth-protected-resource'
     | '/appointments'
     | '/archives'
     | '/assets'
@@ -998,6 +1049,8 @@ export interface FileRouteTypes {
     | '/report/$token'
     | '/snap/$token'
     | '/v/$id'
+    | '/.lovable/oauth/consent'
+    | '/.mcp/invoke-tool/$tool'
     | '/admin/ai-usage'
     | '/admin/automation'
     | '/admin/catalog'
@@ -1066,8 +1119,11 @@ export interface FileRouteTypes {
     | '/email-unsubscribe'
     | '/install'
     | '/kiosk'
+    | '/mcp'
     | '/reset-password'
     | '/unsubscribe'
+    | '/.mcp/list-tools'
+    | '/.well-known/oauth-protected-resource'
     | '/appointments'
     | '/archives'
     | '/assets'
@@ -1102,6 +1158,8 @@ export interface FileRouteTypes {
     | '/snap/$token'
     | '/v/$id'
     | '/'
+    | '/.lovable/oauth/consent'
+    | '/.mcp/invoke-tool/$tool'
     | '/admin/ai-usage'
     | '/admin/automation'
     | '/admin/catalog'
@@ -1171,8 +1229,11 @@ export interface FileRouteTypes {
     | '/email-unsubscribe'
     | '/install'
     | '/kiosk'
+    | '/mcp'
     | '/reset-password'
     | '/unsubscribe'
+    | '/.mcp/list-tools'
+    | '/.well-known/oauth-protected-resource'
     | '/_shell/appointments'
     | '/_shell/archives'
     | '/_shell/assets'
@@ -1207,6 +1268,8 @@ export interface FileRouteTypes {
     | '/snap/$token'
     | '/v/$id'
     | '/_shell/'
+    | '/.lovable/oauth/consent'
+    | '/.mcp/invoke-tool/$tool'
     | '/_shell/admin/ai-usage'
     | '/_shell/admin/automation'
     | '/_shell/admin/catalog'
@@ -1277,8 +1340,11 @@ export interface RootRouteChildren {
   EmailUnsubscribeRoute: typeof EmailUnsubscribeRoute
   InstallRoute: typeof InstallRoute
   KioskRoute: typeof KioskRoute
+  McpRoute: typeof McpRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   UnsubscribeRoute: typeof UnsubscribeRoute
+  Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
+  Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   BTokenRoute: typeof BTokenRoute
   BookTokenRoute: typeof BookTokenRoute
   EstimateTokenRoute: typeof EstimateTokenRoute
@@ -1288,6 +1354,8 @@ export interface RootRouteChildren {
   ReportTokenRoute: typeof ReportTokenRoute
   SnapTokenRoute: typeof SnapTokenRoute
   VIdRoute: typeof VIdRoute
+  DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
+  Char91DotmcpChar93InvokeToolToolRoute: typeof Char91DotmcpChar93InvokeToolToolRoute
   ApiPublicTasksAgentPulseRoute: typeof ApiPublicTasksAgentPulseRoute
   ApiPublicTasksEventDispatcherRoute: typeof ApiPublicTasksEventDispatcherRoute
   LovableEmailQueueProcessRoute: typeof LovableEmailQueueProcessRoute
@@ -1344,6 +1412,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof KioskRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/mcp': {
+      id: '/mcp'
+      path: '/mcp'
+      fullPath: '/mcp'
+      preLoaderRoute: typeof McpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
@@ -1356,6 +1431,20 @@ declare module '@tanstack/react-router' {
       path: '/unsubscribe'
       fullPath: '/unsubscribe'
       preLoaderRoute: typeof UnsubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.mcp/list-tools': {
+      id: '/.mcp/list-tools'
+      path: '/.mcp/list-tools'
+      fullPath: '/.mcp/list-tools'
+      preLoaderRoute: typeof Char91DotmcpChar93ListToolsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/oauth-protected-resource': {
+      id: '/.well-known/oauth-protected-resource'
+      path: '/.well-known/oauth-protected-resource'
+      fullPath: '/.well-known/oauth-protected-resource'
+      preLoaderRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_shell/': {
@@ -1594,6 +1683,20 @@ declare module '@tanstack/react-router' {
       path: '/v/$id'
       fullPath: '/v/$id'
       preLoaderRoute: typeof VIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.lovable/oauth/consent': {
+      id: '/.lovable/oauth/consent'
+      path: '/.lovable/oauth/consent'
+      fullPath: '/.lovable/oauth/consent'
+      preLoaderRoute: typeof DotlovableOauthConsentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.mcp/invoke-tool/$tool': {
+      id: '/.mcp/invoke-tool/$tool'
+      path: '/.mcp/invoke-tool/$tool'
+      fullPath: '/.mcp/invoke-tool/$tool'
+      preLoaderRoute: typeof Char91DotmcpChar93InvokeToolToolRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_shell/admin/ai-usage': {
@@ -2209,8 +2312,12 @@ const rootRouteChildren: RootRouteChildren = {
   EmailUnsubscribeRoute: EmailUnsubscribeRoute,
   InstallRoute: InstallRoute,
   KioskRoute: KioskRoute,
+  McpRoute: McpRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   UnsubscribeRoute: UnsubscribeRoute,
+  Char91DotmcpChar93ListToolsRoute: Char91DotmcpChar93ListToolsRoute,
+  Char91DotwellKnownChar93OauthProtectedResourceRoute:
+    Char91DotwellKnownChar93OauthProtectedResourceRoute,
   BTokenRoute: BTokenRoute,
   BookTokenRoute: BookTokenRoute,
   EstimateTokenRoute: EstimateTokenRoute,
@@ -2220,6 +2327,8 @@ const rootRouteChildren: RootRouteChildren = {
   ReportTokenRoute: ReportTokenRoute,
   SnapTokenRoute: SnapTokenRoute,
   VIdRoute: VIdRoute,
+  DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
+  Char91DotmcpChar93InvokeToolToolRoute: Char91DotmcpChar93InvokeToolToolRoute,
   ApiPublicTasksAgentPulseRoute: ApiPublicTasksAgentPulseRoute,
   ApiPublicTasksEventDispatcherRoute: ApiPublicTasksEventDispatcherRoute,
   LovableEmailQueueProcessRoute: LovableEmailQueueProcessRoute,
