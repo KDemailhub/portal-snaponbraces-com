@@ -138,6 +138,8 @@ export default function CommandPalette() {
         { id: 'audit', label: 'Audit Logs', path: '/audit-logs', icon: <Activity className="w-4 h-4" /> },
         { id: 'crm', label: 'CRM Hub', path: '/crm', icon: <Users className="w-4 h-4" /> },
         { id: 'finance', label: 'Financial Dashboard', path: '/finance', icon: <BarChart3 className="w-4 h-4" /> },
+        { id: 'contribution-ledger', label: 'Contribution Ledger', path: '/finance/ledger', icon: <BarChart3 className="w-4 h-4" /> },
+        { id: 'rate-cards', label: 'Rate Cards & Settlement Terms', path: '/finance/rate-cards', icon: <BarChart3 className="w-4 h-4" /> },
       );
     }
     if (isAdmin || isProduction || isCoordinator || isDesigner) {

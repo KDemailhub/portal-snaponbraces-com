@@ -8,7 +8,7 @@
  * what the user can already reach.
  */
 import { NavLink, useLocation } from '@/lib/router-compat';
-import { FileText, DollarSign, Receipt, BarChart3, FileSignature } from 'lucide-react';
+import { FileText, DollarSign, Receipt, BarChart3, FileSignature, Percent } from 'lucide-react';
 import { useRole } from '@/hooks/useRole';
 
 type Tab = { to: string; label: string; icon: typeof FileText; show: boolean };
@@ -28,6 +28,7 @@ export default function BillingTabs() {
     { to: '/billing/receipts', label: 'Receipts',  icon: Receipt,     show: true },
     { to: '/finance',          label: 'Ledger',    icon: BarChart3,   show: isAdmin || isAccounts || isCoordinator },
     { to: '/finance/ledger',   label: 'Contribution', icon: BarChart3, show: isAdmin || isAccounts },
+    { to: '/finance/rate-cards', label: 'Rate cards', icon: Percent, show: isAdmin || isAccounts },
   ];
 
   return (

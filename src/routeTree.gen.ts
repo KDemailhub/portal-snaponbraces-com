@@ -84,6 +84,7 @@ import { Route as ShellClinicalNotesPatientIdRouteImport } from './routes/_shell
 import { Route as ShellCommandIndexRouteImport } from './routes/_shell/command.index'
 import { Route as ShellCommandClassicRouteImport } from './routes/_shell/command.classic'
 import { Route as ShellFinanceLedgerRouteImport } from './routes/_shell/finance.ledger'
+import { Route as ShellFinanceRateCardsRouteImport } from './routes/_shell/finance.rate-cards'
 import { Route as ShellGraphIndexRouteImport } from './routes/_shell/graph.index'
 import { Route as ShellGraphPatientIdRouteImport } from './routes/_shell/graph.$patientId'
 import { Route as ShellInboxIndexRouteImport } from './routes/_shell/inbox.index'
@@ -492,6 +493,11 @@ const ShellFinanceLedgerRoute = ShellFinanceLedgerRouteImport.update({
   path: '/ledger',
   getParentRoute: () => ShellFinanceRoute,
 } as any)
+const ShellFinanceRateCardsRoute = ShellFinanceRateCardsRouteImport.update({
+  id: '/rate-cards',
+  path: '/rate-cards',
+  getParentRoute: () => ShellFinanceRoute,
+} as any)
 const ShellGraphIndexRoute = ShellGraphIndexRouteImport.update({
   id: '/graph/',
   path: '/graph/',
@@ -703,6 +709,7 @@ export interface FileRoutesByFullPath {
   '/clinical-notes/$patientId': typeof ShellClinicalNotesPatientIdRoute
   '/command/classic': typeof ShellCommandClassicRoute
   '/finance/ledger': typeof ShellFinanceLedgerRoute
+  '/finance/rate-cards': typeof ShellFinanceRateCardsRoute
   '/graph/$patientId': typeof ShellGraphPatientIdRoute
   '/inbox/all': typeof ShellInboxAllRoute
   '/inbox/next': typeof ShellInboxNextRoute
@@ -806,6 +813,7 @@ export interface FileRoutesByTo {
   '/clinical-notes/$patientId': typeof ShellClinicalNotesPatientIdRoute
   '/command/classic': typeof ShellCommandClassicRoute
   '/finance/ledger': typeof ShellFinanceLedgerRoute
+  '/finance/rate-cards': typeof ShellFinanceRateCardsRoute
   '/graph/$patientId': typeof ShellGraphPatientIdRoute
   '/inbox/all': typeof ShellInboxAllRoute
   '/inbox/next': typeof ShellInboxNextRoute
@@ -911,6 +919,7 @@ export interface FileRoutesById {
   '/_shell/clinical-notes/$patientId': typeof ShellClinicalNotesPatientIdRoute
   '/_shell/command/classic': typeof ShellCommandClassicRoute
   '/_shell/finance/ledger': typeof ShellFinanceLedgerRoute
+  '/_shell/finance/rate-cards': typeof ShellFinanceRateCardsRoute
   '/_shell/graph/$patientId': typeof ShellGraphPatientIdRoute
   '/_shell/inbox/all': typeof ShellInboxAllRoute
   '/_shell/inbox/next': typeof ShellInboxNextRoute
@@ -1016,6 +1025,7 @@ export interface FileRouteTypes {
     | '/clinical-notes/$patientId'
     | '/command/classic'
     | '/finance/ledger'
+    | '/finance/rate-cards'
     | '/graph/$patientId'
     | '/inbox/all'
     | '/inbox/next'
@@ -1119,6 +1129,7 @@ export interface FileRouteTypes {
     | '/clinical-notes/$patientId'
     | '/command/classic'
     | '/finance/ledger'
+    | '/finance/rate-cards'
     | '/graph/$patientId'
     | '/inbox/all'
     | '/inbox/next'
@@ -1223,6 +1234,7 @@ export interface FileRouteTypes {
     | '/_shell/clinical-notes/$patientId'
     | '/_shell/command/classic'
     | '/_shell/finance/ledger'
+    | '/_shell/finance/rate-cards'
     | '/_shell/graph/$patientId'
     | '/_shell/inbox/all'
     | '/_shell/inbox/next'
@@ -1808,6 +1820,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellFinanceLedgerRouteImport
       parentRoute: typeof ShellFinanceRoute
     }
+    '/_shell/finance/rate-cards': {
+      id: '/_shell/finance/rate-cards'
+      path: '/rate-cards'
+      fullPath: '/finance/rate-cards'
+      preLoaderRoute: typeof ShellFinanceRateCardsRouteImport
+      parentRoute: typeof ShellFinanceRoute
+    }
     '/_shell/graph/': {
       id: '/_shell/graph/'
       path: '/graph'
@@ -2002,10 +2021,12 @@ declare module '@tanstack/react-router' {
 
 interface ShellFinanceRouteChildren {
   ShellFinanceLedgerRoute: typeof ShellFinanceLedgerRoute
+  ShellFinanceRateCardsRoute: typeof ShellFinanceRateCardsRoute
 }
 
 const ShellFinanceRouteChildren: ShellFinanceRouteChildren = {
   ShellFinanceLedgerRoute: ShellFinanceLedgerRoute,
+  ShellFinanceRateCardsRoute: ShellFinanceRateCardsRoute,
 }
 
 const ShellFinanceRouteWithChildren = ShellFinanceRoute._addFileChildren(
