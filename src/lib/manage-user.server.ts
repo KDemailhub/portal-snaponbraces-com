@@ -10,7 +10,6 @@ const BodySchema = z.object({
   user_id: z.string().uuid().optional(),
   archive_id: z.string().uuid().optional(),
   display_name: z.string().optional(),
-  password_hint: z.string().nullable().optional(),
   new_password: z.string().min(6).optional(),
   new_role: z.string().optional(),
   country: z.string().nullable().optional(),
