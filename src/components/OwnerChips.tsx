@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Building2, Stethoscope } from 'lucide-react';
 import { Link } from '@/lib/router-compat';
 import { cn } from '@/lib/utils';
+import { useEntityDirectory } from '@/hooks/useEntityDirectory';
 
 interface Props {
   clinicName?: string | null;
@@ -23,9 +24,12 @@ interface Props {
 }
 
 export function OwnerChips({ clinicName, doctorName, clinicId, doctorId, size = 'xs', className }: Props) {
+  const { idFor } = useEntityDirectory();
   const c = (clinicName || '').trim();
   const d = (doctorName || '').trim();
   if (!c && !d) return null;
+  const resolvedClinicId = clinicId ?? idFor('clinic', c);
+  const resolvedDoctorId = doctorId ?? idFor('doctor', d);
   const textCls = size === 'xs' ? 'text-[10px] h-5 px-1.5' : 'text-xs h-6 px-2';
   const iconCls = size === 'xs' ? 'w-2.5 h-2.5' : 'w-3 h-3';
 
@@ -59,8 +63,8 @@ export function OwnerChips({ clinicName, doctorName, clinicId, doctorId, size = 
 
   return (
     <div className={cn('flex items-center gap-1 flex-wrap', className)}>
-      {c && chip(c, clinicId, Building2, 'Clinic')}
-      {d && chip(d, doctorId, Stethoscope, 'Doctor')}
+      {c && chip(c, resolvedClinicId, Building2, 'Clinic')}
+      {d && chip(d, resolvedDoctorId, Stethoscope, 'Doctor')}
     </div>
   );
 }
