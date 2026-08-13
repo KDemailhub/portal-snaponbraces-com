@@ -83,6 +83,7 @@ import { Route as ShellClinicalNotesIndexRouteImport } from './routes/_shell/cli
 import { Route as ShellClinicalNotesPatientIdRouteImport } from './routes/_shell/clinical-notes.$patientId'
 import { Route as ShellCommandIndexRouteImport } from './routes/_shell/command.index'
 import { Route as ShellCommandClassicRouteImport } from './routes/_shell/command.classic'
+import { Route as ShellFinanceLedgerRouteImport } from './routes/_shell/finance.ledger'
 import { Route as ShellGraphIndexRouteImport } from './routes/_shell/graph.index'
 import { Route as ShellGraphPatientIdRouteImport } from './routes/_shell/graph.$patientId'
 import { Route as ShellInboxIndexRouteImport } from './routes/_shell/inbox.index'
@@ -486,6 +487,11 @@ const ShellCommandClassicRoute = ShellCommandClassicRouteImport.update({
   path: '/command/classic',
   getParentRoute: () => ShellRoute,
 } as any)
+const ShellFinanceLedgerRoute = ShellFinanceLedgerRouteImport.update({
+  id: '/ledger',
+  path: '/ledger',
+  getParentRoute: () => ShellFinanceRoute,
+} as any)
 const ShellGraphIndexRoute = ShellGraphIndexRouteImport.update({
   id: '/graph/',
   path: '/graph/',
@@ -647,7 +653,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof ShellDashboardRoute
   '/dispatch': typeof ShellDispatchRoute
   '/doctor-dashboard': typeof ShellDoctorDashboardRoute
-  '/finance': typeof ShellFinanceRoute
+  '/finance': typeof ShellFinanceRouteWithChildren
   '/home': typeof ShellHomeRoute
   '/inventory': typeof ShellInventoryRoute
   '/messages': typeof ShellMessagesRoute
@@ -696,6 +702,7 @@ export interface FileRoutesByFullPath {
   '/case/$patientId': typeof ShellCasePatientIdRoute
   '/clinical-notes/$patientId': typeof ShellClinicalNotesPatientIdRoute
   '/command/classic': typeof ShellCommandClassicRoute
+  '/finance/ledger': typeof ShellFinanceLedgerRoute
   '/graph/$patientId': typeof ShellGraphPatientIdRoute
   '/inbox/all': typeof ShellInboxAllRoute
   '/inbox/next': typeof ShellInboxNextRoute
@@ -748,7 +755,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof ShellDashboardRoute
   '/dispatch': typeof ShellDispatchRoute
   '/doctor-dashboard': typeof ShellDoctorDashboardRoute
-  '/finance': typeof ShellFinanceRoute
+  '/finance': typeof ShellFinanceRouteWithChildren
   '/home': typeof ShellHomeRoute
   '/inventory': typeof ShellInventoryRoute
   '/messages': typeof ShellMessagesRoute
@@ -798,6 +805,7 @@ export interface FileRoutesByTo {
   '/case/$patientId': typeof ShellCasePatientIdRoute
   '/clinical-notes/$patientId': typeof ShellClinicalNotesPatientIdRoute
   '/command/classic': typeof ShellCommandClassicRoute
+  '/finance/ledger': typeof ShellFinanceLedgerRoute
   '/graph/$patientId': typeof ShellGraphPatientIdRoute
   '/inbox/all': typeof ShellInboxAllRoute
   '/inbox/next': typeof ShellInboxNextRoute
@@ -852,7 +860,7 @@ export interface FileRoutesById {
   '/_shell/dashboard': typeof ShellDashboardRoute
   '/_shell/dispatch': typeof ShellDispatchRoute
   '/_shell/doctor-dashboard': typeof ShellDoctorDashboardRoute
-  '/_shell/finance': typeof ShellFinanceRoute
+  '/_shell/finance': typeof ShellFinanceRouteWithChildren
   '/_shell/home': typeof ShellHomeRoute
   '/_shell/inventory': typeof ShellInventoryRoute
   '/_shell/messages': typeof ShellMessagesRoute
@@ -902,6 +910,7 @@ export interface FileRoutesById {
   '/_shell/case/$patientId': typeof ShellCasePatientIdRoute
   '/_shell/clinical-notes/$patientId': typeof ShellClinicalNotesPatientIdRoute
   '/_shell/command/classic': typeof ShellCommandClassicRoute
+  '/_shell/finance/ledger': typeof ShellFinanceLedgerRoute
   '/_shell/graph/$patientId': typeof ShellGraphPatientIdRoute
   '/_shell/inbox/all': typeof ShellInboxAllRoute
   '/_shell/inbox/next': typeof ShellInboxNextRoute
@@ -1006,6 +1015,7 @@ export interface FileRouteTypes {
     | '/case/$patientId'
     | '/clinical-notes/$patientId'
     | '/command/classic'
+    | '/finance/ledger'
     | '/graph/$patientId'
     | '/inbox/all'
     | '/inbox/next'
@@ -1108,6 +1118,7 @@ export interface FileRouteTypes {
     | '/case/$patientId'
     | '/clinical-notes/$patientId'
     | '/command/classic'
+    | '/finance/ledger'
     | '/graph/$patientId'
     | '/inbox/all'
     | '/inbox/next'
@@ -1211,6 +1222,7 @@ export interface FileRouteTypes {
     | '/_shell/case/$patientId'
     | '/_shell/clinical-notes/$patientId'
     | '/_shell/command/classic'
+    | '/_shell/finance/ledger'
     | '/_shell/graph/$patientId'
     | '/_shell/inbox/all'
     | '/_shell/inbox/next'
@@ -1789,6 +1801,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellCommandClassicRouteImport
       parentRoute: typeof ShellRoute
     }
+    '/_shell/finance/ledger': {
+      id: '/_shell/finance/ledger'
+      path: '/ledger'
+      fullPath: '/finance/ledger'
+      preLoaderRoute: typeof ShellFinanceLedgerRouteImport
+      parentRoute: typeof ShellFinanceRoute
+    }
     '/_shell/graph/': {
       id: '/_shell/graph/'
       path: '/graph'
@@ -1981,6 +2000,18 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface ShellFinanceRouteChildren {
+  ShellFinanceLedgerRoute: typeof ShellFinanceLedgerRoute
+}
+
+const ShellFinanceRouteChildren: ShellFinanceRouteChildren = {
+  ShellFinanceLedgerRoute: ShellFinanceLedgerRoute,
+}
+
+const ShellFinanceRouteWithChildren = ShellFinanceRoute._addFileChildren(
+  ShellFinanceRouteChildren,
+)
+
 interface ShellRouteChildren {
   ShellAppointmentsRoute: typeof ShellAppointmentsRoute
   ShellArchivesRoute: typeof ShellArchivesRoute
@@ -1992,7 +2023,7 @@ interface ShellRouteChildren {
   ShellDashboardRoute: typeof ShellDashboardRoute
   ShellDispatchRoute: typeof ShellDispatchRoute
   ShellDoctorDashboardRoute: typeof ShellDoctorDashboardRoute
-  ShellFinanceRoute: typeof ShellFinanceRoute
+  ShellFinanceRoute: typeof ShellFinanceRouteWithChildren
   ShellHomeRoute: typeof ShellHomeRoute
   ShellInventoryRoute: typeof ShellInventoryRoute
   ShellMessagesRoute: typeof ShellMessagesRoute
@@ -2075,7 +2106,7 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellDashboardRoute: ShellDashboardRoute,
   ShellDispatchRoute: ShellDispatchRoute,
   ShellDoctorDashboardRoute: ShellDoctorDashboardRoute,
-  ShellFinanceRoute: ShellFinanceRoute,
+  ShellFinanceRoute: ShellFinanceRouteWithChildren,
   ShellHomeRoute: ShellHomeRoute,
   ShellInventoryRoute: ShellInventoryRoute,
   ShellMessagesRoute: ShellMessagesRoute,

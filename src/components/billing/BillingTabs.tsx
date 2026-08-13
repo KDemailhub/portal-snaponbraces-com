@@ -27,6 +27,7 @@ export default function BillingTabs() {
     { to: '/billing/expenses', label: 'Expenses',  icon: DollarSign,  show: isAdmin || isAccounts || isCoordinator },
     { to: '/billing/receipts', label: 'Receipts',  icon: Receipt,     show: true },
     { to: '/finance',          label: 'Ledger',    icon: BarChart3,   show: isAdmin || isAccounts || isCoordinator },
+    { to: '/finance/ledger',   label: 'Contribution', icon: BarChart3, show: isAdmin || isAccounts },
   ];
 
   return (
