@@ -3,43 +3,52 @@ import { Wifi, WifiOff } from 'lucide-react';
 import { useConnectionStatus } from '@/hooks/useConnectionStatus';
 import { cn } from '@/lib/utils';
 
+/**
+ * Connectivity indicator. Sits at the TOP centre, is click-through so it can
+ * never block toolbars or dialogs underneath, and collapses to a small icon
+ * after a few seconds so a long offline stretch is not a permanent banner.
+ */
 export default function ConnectionPill() {
   const online = useConnectionStatus();
-  const [showOnline, setShowOnline] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const wasOfflineRef = useRef(false);
 
   useEffect(() => {
     if (!online) {
-      // Went offline — show persistent pill and remember we were offline
       wasOfflineRef.current = true;
-      setShowOnline(true);
-      return;
+      setVisible(true);
+      setCollapsed(false);
+      const t = setTimeout(() => setCollapsed(true), 6000);
+      return () => clearTimeout(t);
     }
-    // Online: only flash "Back online" if we were previously offline (skip initial mount)
     if (wasOfflineRef.current) {
-      setShowOnline(true);
-      const t = setTimeout(() => setShowOnline(false), 2500);
+      setVisible(true);
+      setCollapsed(false);
+      const t = setTimeout(() => setVisible(false), 2500);
       return () => clearTimeout(t);
     }
   }, [online]);
 
-  if (online && !showOnline) return null;
+  if (!visible) return null;
 
   return (
     <div
       className={cn(
-        'fixed bottom-20 md:bottom-4 left-1/2 -translate-x-1/2 z-[60]',
-        'flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium shadow-lg border',
+        'fixed top-2 left-1/2 -translate-x-1/2 z-[60] pointer-events-none',
+        'flex items-center gap-1.5 rounded-full text-[11px] font-medium shadow-md border',
         'transition-all duration-300',
+        collapsed ? 'px-2 py-1' : 'px-2.5 py-1',
         online
           ? 'bg-primary/10 text-primary border-primary/30'
-          : 'bg-destructive text-destructive-foreground border-destructive'
+          : 'bg-destructive/90 text-destructive-foreground border-destructive'
       )}
       role="status"
       aria-live="polite"
+      title={online ? 'Back online' : 'Offline — changes will sync when reconnected'}
     >
-      {online ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
-      {online ? 'Back online' : 'Offline — changes will sync when reconnected'}
+      {online ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
+      {!collapsed && (online ? 'Back online' : 'Offline — changes sync on reconnect')}
     </div>
   );
 }
