@@ -3812,6 +3812,74 @@ export type Database = {
         }
         Relationships: []
       }
+      member_invites: {
+        Row: {
+          approved_by: string | null
+          assignment_entity_id: string | null
+          assignment_type: string | null
+          assignment_value: string | null
+          auth_user_id: string | null
+          completed_at: string | null
+          created_at: string
+          display_name: string | null
+          email: string
+          global_role: string
+          id: string
+          invited_by: string | null
+          last_error: string | null
+          org_id: string
+          org_role: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          approved_by?: string | null
+          assignment_entity_id?: string | null
+          assignment_type?: string | null
+          assignment_value?: string | null
+          auth_user_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          display_name?: string | null
+          email: string
+          global_role?: string
+          id?: string
+          invited_by?: string | null
+          last_error?: string | null
+          org_id: string
+          org_role?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          approved_by?: string | null
+          assignment_entity_id?: string | null
+          assignment_type?: string | null
+          assignment_value?: string | null
+          auth_user_id?: string | null
+          completed_at?: string | null
+          created_at?: string
+          display_name?: string | null
+          email?: string
+          global_role?: string
+          id?: string
+          invited_by?: string | null
+          last_error?: string | null
+          org_id?: string
+          org_role?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "member_invites_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notification_templates: {
         Row: {
           body_template: string
@@ -7036,6 +7104,10 @@ export type Database = {
         Args: { _action: string; _is_owner: boolean; _user_id: string }
         Returns: boolean
       }
+      can_invite_to_org: {
+        Args: { _org: string; _user: string }
+        Returns: boolean
+      }
       can_use_tool: {
         Args: { _tool_slug: string; _user_id: string }
         Returns: boolean
@@ -7114,6 +7186,7 @@ export type Database = {
         Args: { message_id: number; queue_name: string }
         Returns: boolean
       }
+      effective_project_count: { Args: { _user: string }; Returns: number }
       email_queue_dispatch: { Args: never; Returns: undefined }
       emit_capacity_overload: {
         Args: { p_threshold?: number }
@@ -7344,10 +7417,102 @@ export type Database = {
           user_id: string
         }[]
       }
+      org_role_of: { Args: { _org: string; _user: string }; Returns: string }
       patient_portal_summary: { Args: { _user_id?: string }; Returns: Json }
       plan_aligner_lots: {
         Args: { _batch_size?: number; _treatment_id: string }
         Returns: number
+      }
+      provision_approve_invite: {
+        Args: { _invite: string }
+        Returns: {
+          approved_by: string | null
+          assignment_entity_id: string | null
+          assignment_type: string | null
+          assignment_value: string | null
+          auth_user_id: string | null
+          completed_at: string | null
+          created_at: string
+          display_name: string | null
+          email: string
+          global_role: string
+          id: string
+          invited_by: string | null
+          last_error: string | null
+          org_id: string
+          org_role: string
+          status: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "member_invites"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      provision_attach_auth_user: {
+        Args: { _auth_user: string; _invite: string }
+        Returns: undefined
+      }
+      provision_cancel_invite: { Args: { _invite: string }; Returns: undefined }
+      provision_commit: {
+        Args: { _auth_user: string; _invite: string }
+        Returns: Json
+      }
+      provision_invite: {
+        Args: {
+          _assignment_entity_id?: string
+          _assignment_type?: string
+          _assignment_value?: string
+          _display_name?: string
+          _email: string
+          _global_role?: string
+          _org: string
+          _org_role?: string
+        }
+        Returns: {
+          approved_by: string | null
+          assignment_entity_id: string | null
+          assignment_type: string | null
+          assignment_value: string | null
+          auth_user_id: string | null
+          completed_at: string | null
+          created_at: string
+          display_name: string | null
+          email: string
+          global_role: string
+          id: string
+          invited_by: string | null
+          last_error: string | null
+          org_id: string
+          org_role: string
+          status: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "member_invites"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      provision_preview_access: {
+        Args: {
+          _assignment_entity_id: string
+          _assignment_type: string
+          _assignment_value: string
+          _global_role: string
+        }
+        Returns: number
+      }
+      provision_reconcile_overview: {
+        Args: { _org: string; _stale_minutes?: number }
+        Returns: Json
+      }
+      provision_record_error: {
+        Args: { _error: string; _invite: string }
+        Returns: undefined
       }
       prune_ai_cache: { Args: never; Returns: number }
       purge_expired_voice_notes: { Args: never; Returns: number }

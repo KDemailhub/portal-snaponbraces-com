@@ -21,8 +21,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Building2, Eye, TriangleAlert, Users } from 'lucide-react';
+import { Building2, Eye, TriangleAlert, Users, Wrench } from 'lucide-react';
 import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { ProvisionMemberDialog } from '@/components/organisations/ProvisionMemberDialog';
+import { finishProvisioning } from '@/lib/provision-org-member.functions';
 
 type Org = { id: string; name: string; slug: string | null; kind: string; is_default: boolean; created_at: string };
 type ModuleRow = { module: string; enabled: boolean; updated_at: string | null };
@@ -38,6 +41,11 @@ type Assignment = {
   resolves_to_entity: boolean; projects_granted: number;
 };
 type Audit = { id: string; action: string; target_type: string; target_name: string | null; user_name: string | null; created_at: string; severity: string | null };
+type Reconcile = {
+  stale_invites: Array<{ invite_id: string; email: string; display_name: string | null; status: string; org_role: string; global_role: string; auth_user_id: string | null; created_at: string; last_error: string | null; has_membership: boolean; remedy: string }>;
+  roleless_accounts: Array<{ user_id: string; email: string | null; created_at: string; last_sign_in_at: string | null; reason: string }>;
+  dead_assignments: Array<{ assignment_id: string; user_id: string; display_name: string | null; email: string | null; assignment_type: string; assignment_value: string | null; resolves_to_entity: boolean; reason: string }>;
+};
 
 function fmt(ts: string | null) {
   if (!ts) return '—';
@@ -56,11 +64,13 @@ export default function OrganisationDetail() {
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [finance, setFinance] = useState<{ rates: any[]; terms: any[]; claims: any[] }>({ rates: [], terms: [], claims: [] });
   const [audit, setAudit] = useState<Audit[]>([]);
+  const [recon, setRecon] = useState<Reconcile | null>(null);
+  const [fixing, setFixing] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     setLoading(true);
-    const [o, m, p, a, rates, terms, claims] = await Promise.all([
+    const [o, m, p, a, rates, terms, claims, rc] = await Promise.all([
       supabase.from('organisations').select('id, name, slug, kind, is_default, created_at').eq('id', orgId).maybeSingle(),
       supabase.from('org_modules').select('module, enabled, updated_at').eq('org_id', orgId).order('module'),
       supabase.rpc('org_people_overview', { _org: orgId }),
@@ -68,6 +78,7 @@ export default function OrganisationDetail() {
       supabase.from('fee_schedules').select('id, name, layer, claim_type, currency, effective_from, effective_to, is_active').eq('org_id', orgId).order('name'),
       supabase.from('party_finance_terms').select('id, share_model, flat_percent, payout_cycle, tds_percent, is_active, party_entity_id').eq('org_id', orgId),
       supabase.from('org_claim_types').select('claim_type, is_enabled').eq('org_id', orgId).order('claim_type'),
+      supabase.rpc('provision_reconcile_overview', { _org: orgId, _stale_minutes: 15 }),
     ]);
 
     if (o.error) toast.error(o.error.message);
@@ -78,6 +89,7 @@ export default function OrganisationDetail() {
     if (a.error) toast.error(a.error.message);
     setAssignments((a.data as Assignment[]) ?? []);
     setFinance({ rates: rates.data ?? [], terms: terms.data ?? [], claims: claims.data ?? [] });
+    setRecon((rc.data as unknown as Reconcile) ?? null);
 
     // Activity: audit_logs carries no organisation column. For the default
     // (platform) tenant every entry belongs to it; otherwise scope to the
@@ -117,6 +129,35 @@ export default function OrganisationDetail() {
   }
 
   const deadAssignments = assignments.filter((x) => x.projects_granted === 0);
+  const needsAttention =
+    (recon?.stale_invites.length ?? 0) + (recon?.roleless_accounts.length ?? 0) + (recon?.dead_assignments.length ?? 0);
+
+  const finish = async (inviteId: string) => {
+    setFixing(inviteId);
+    try {
+      const res: any = await finishProvisioning({ data: { invite_id: inviteId } });
+      toast.success(res?.idempotent ? 'Already provisioned.' : `Provisioning finished — ${res?.projects_visible ?? 0} projects visible.`);
+      await load();
+    } catch (e: any) {
+      toast.error(e?.message ?? 'Could not finish provisioning');
+    } finally {
+      setFixing(null);
+    }
+  };
+
+  const cancelInvite = async (inviteId: string) => {
+    setFixing(inviteId);
+    try {
+      const { error } = await supabase.rpc('provision_cancel_invite', { _invite: inviteId });
+      if (error) throw new Error(error.message);
+      toast.success('Invitation cancelled.');
+      await load();
+    } catch (e: any) {
+      toast.error(e?.message ?? 'Could not cancel');
+    } finally {
+      setFixing(null);
+    }
+  };
 
   return (
     <div className="p-4 md:p-6 max-w-6xl mx-auto">
@@ -154,7 +195,10 @@ export default function OrganisationDetail() {
         <TabsContent value="people" className="mt-4">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">People</CardTitle>
+              <div className="flex items-start justify-between gap-3">
+                <CardTitle className="text-base">People</CardTitle>
+                <ProvisionMemberDialog orgId={orgId} onDone={() => void load()} />
+              </div>
               <p className="text-sm text-muted-foreground">
                 "Projects visible" is computed with the same access function the database uses. A person showing 0 can sign in but sees nothing.
               </p>
@@ -348,6 +392,100 @@ export default function OrganisationDetail() {
         </TabsContent>
 
         <TabsContent value="activity" className="mt-4">
+          <Card className="mb-4">
+            <CardHeader>
+              <div className="flex items-center justify-between gap-2">
+                <CardTitle className="text-base">Needs attention</CardTitle>
+                {needsAttention > 0
+                  ? <Badge variant="destructive">{needsAttention}</Badge>
+                  : <Badge variant="secondary">clear</Badge>}
+              </div>
+              <p className="text-sm text-muted-foreground">
+                Half-finished provisioning, accounts with no role, and assignments that grant nothing. Nothing here is fixed automatically — you decide.
+              </p>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div>
+                <div className="text-sm font-medium mb-2">Stalled invitations</div>
+                {(recon?.stale_invites.length ?? 0) === 0 ? (
+                  <p className="text-sm text-muted-foreground">None.</p>
+                ) : (
+                  <Table>
+                    <TableHeader><TableRow><TableHead>Person</TableHead><TableHead>Status</TableHead><TableHead>Login</TableHead><TableHead>Started</TableHead><TableHead>Last error</TableHead><TableHead className="text-right">Action</TableHead></TableRow></TableHeader>
+                    <TableBody>
+                      {recon!.stale_invites.map((i) => (
+                        <TableRow key={i.invite_id}>
+                          <TableCell>
+                            <div className="font-medium">{i.display_name || i.email}</div>
+                            <div className="text-xs text-muted-foreground">{i.global_role} · {i.org_role}</div>
+                          </TableCell>
+                          <TableCell><Badge variant="outline">{i.status.replace(/_/g, ' ')}</Badge></TableCell>
+                          <TableCell>{i.auth_user_id ? <Badge variant="secondary">exists</Badge> : <Badge variant="outline">none</Badge>}</TableCell>
+                          <TableCell className="text-sm">{fmt(i.created_at)}</TableCell>
+                          <TableCell className="text-xs text-muted-foreground max-w-[18rem] truncate">{i.last_error || '—'}</TableCell>
+                          <TableCell className="text-right">
+                            {i.remedy === 'finish' && (
+                              <Button size="sm" className="gap-1" disabled={fixing === i.invite_id} onClick={() => void finish(i.invite_id)}>
+                                <Wrench className="h-3 w-3" /> Finish provisioning
+                              </Button>
+                            )}
+                            {i.remedy === 'cancel' && (
+                              <Button size="sm" variant="outline" disabled={fixing === i.invite_id} onClick={() => void cancelInvite(i.invite_id)}>
+                                Cancel invite
+                              </Button>
+                            )}
+                            {i.remedy === 'approve' && <Badge variant="outline">awaiting platform admin</Badge>}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </div>
+
+              <div>
+                <div className="text-sm font-medium mb-2">Accounts with no role</div>
+                {(recon?.roleless_accounts.length ?? 0) === 0 ? (
+                  <p className="text-sm text-muted-foreground">None.</p>
+                ) : (
+                  <Table>
+                    <TableHeader><TableRow><TableHead>Email</TableHead><TableHead>Created</TableHead><TableHead>Last sign-in</TableHead><TableHead>Why it is flagged</TableHead></TableRow></TableHeader>
+                    <TableBody>
+                      {recon!.roleless_accounts.map((r) => (
+                        <TableRow key={r.user_id}>
+                          <TableCell className="text-sm">{r.email || r.user_id.slice(0, 8)}</TableCell>
+                          <TableCell className="text-sm">{fmt(r.created_at)}</TableCell>
+                          <TableCell className="text-sm">{fmt(r.last_sign_in_at)}</TableCell>
+                          <TableCell className="text-xs text-muted-foreground">{r.reason}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </div>
+
+              <div>
+                <div className="text-sm font-medium mb-2">Assignments granting nothing</div>
+                {(recon?.dead_assignments.length ?? 0) === 0 ? (
+                  <p className="text-sm text-muted-foreground">None.</p>
+                ) : (
+                  <Table>
+                    <TableHeader><TableRow><TableHead>Person</TableHead><TableHead>Assignment</TableHead><TableHead>Why it is dead</TableHead></TableRow></TableHeader>
+                    <TableBody>
+                      {recon!.dead_assignments.map((d) => (
+                        <TableRow key={d.assignment_id}>
+                          <TableCell className="text-sm">{d.display_name || d.email || d.user_id.slice(0, 8)}</TableCell>
+                          <TableCell className="text-sm capitalize">{d.assignment_type}: {d.assignment_value || '—'}</TableCell>
+                          <TableCell className="text-xs text-muted-foreground">{d.reason}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader><CardTitle className="text-base">Recent activity</CardTitle></CardHeader>
             <CardContent>
