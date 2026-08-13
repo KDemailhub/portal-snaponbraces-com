@@ -261,6 +261,9 @@ function ToolForm({ tool, onSaved, onCancel, categories }: {
         if (!ALLOWED_EXT.includes(ext)) {
           throw new Error(`Unsupported file type .${ext}. Allowed: ${ALLOWED_EXT.join(', ')}`);
         }
+        if (file.size > TOOL_MAX_BYTES) {
+          throw new Error(`“${file.name}” is too large — the limit for a tool file is 25 MB.`);
+        }
         const folder = `${slug}/v${version}`;
         const filename = kind === 'app' && ext === 'html' ? (entryFile || 'index.html') : `file.${ext}`;
         storagePath = folder;

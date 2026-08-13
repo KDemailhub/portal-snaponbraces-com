@@ -51,6 +51,8 @@ export default function AgentIngest() {
       let file_url: string | undefined;
       let mime_type: string | undefined;
       if (file) {
+        const problem = checkUpload('kb-assets', file);
+        if (problem) throw new Error(problem);
         const path = `${user.id}/${Date.now()}-${file.name}`;
         const up = await supabase.storage.from('kb-assets').upload(path, file, { upsert: false });
         if (up.error) throw up.error;
