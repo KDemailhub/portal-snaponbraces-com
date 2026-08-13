@@ -3962,6 +3962,7 @@ export type Database = {
           created_at: string
           id: string
           is_default: boolean
+          kind: string
           name: string
           slug: string | null
           updated_at: string
@@ -3970,6 +3971,7 @@ export type Database = {
           created_at?: string
           id?: string
           is_default?: boolean
+          kind?: string
           name: string
           slug?: string | null
           updated_at?: string
@@ -3978,6 +3980,7 @@ export type Database = {
           created_at?: string
           id?: string
           is_default?: boolean
+          kind?: string
           name?: string
           slug?: string | null
           updated_at?: string
@@ -6132,33 +6135,6 @@ export type Database = {
         }
         Relationships: []
       }
-      step4_gate_probe: {
-        Row: {
-          action: string | null
-          created_at: string
-          id: number
-          module: string | null
-          note: string
-          result: boolean | null
-        }
-        Insert: {
-          action?: string | null
-          created_at?: string
-          id?: number
-          module?: string | null
-          note: string
-          result?: boolean | null
-        }
-        Update: {
-          action?: string | null
-          created_at?: string
-          id?: number
-          module?: string | null
-          note?: string
-          result?: boolean | null
-        }
-        Relationships: []
-      }
       suppressed_emails: {
         Row: {
           created_at: string
@@ -7326,10 +7302,19 @@ export type Database = {
         Returns: string
       }
       norm_entity_name: { Args: { _txt: string }; Returns: string }
-      org_module_enabled: {
-        Args: { _module: string; _org: string }
-        Returns: boolean
+      org_default_modules: {
+        Args: { _kind: string }
+        Returns: {
+          enabled: boolean
+          module: string
+        }[]
       }
+      org_module_enabled:
+        | { Args: { _module: string; _org: string }; Returns: boolean }
+        | {
+            Args: { _module: string; _org: string; _user?: string }
+            Returns: boolean
+          }
       patient_portal_summary: { Args: { _user_id?: string }; Returns: Json }
       plan_aligner_lots: {
         Args: { _batch_size?: number; _treatment_id: string }
@@ -7449,6 +7434,7 @@ export type Database = {
         Args: { _roles: string[]; _user_id: string }
         Returns: boolean
       }
+      user_org_ids: { Args: { _user: string }; Returns: string[] }
       verify_signed_consent: { Args: { _id: string }; Returns: Json }
     }
     Enums: {
