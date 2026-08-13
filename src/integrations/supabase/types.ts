@@ -7235,6 +7235,16 @@ export type Database = {
         Returns: undefined
       }
       resolve_capture_token: { Args: { _token: string }; Returns: string }
+      resolve_contribution_rate: {
+        Args: { _claim_type: string; _on: string; _org: string; _party: string }
+        Returns: {
+          amount: number
+          basis: string
+          line_id: string
+          percent: number
+          schedule_id: string
+        }[]
+      }
       resolve_entity_id: {
         Args: { _kind: string; _raw: string }
         Returns: string
@@ -7250,6 +7260,7 @@ export type Database = {
         Args: { _id: string; _pin: string; _target: string }
         Returns: undefined
       }
+      shadow_sync_invoice: { Args: { _invoice_id: string }; Returns: undefined }
       submit_patient_portal_action: {
         Args: { _action_type: string; _payload: Json; _token: string }
         Returns: Json
