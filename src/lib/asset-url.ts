@@ -20,7 +20,21 @@ interface CacheEntry {
 const cache = new Map<string, CacheEntry>();
 const inflight = new Map<string, Promise<string | null>>();
 
-const PUBLIC_PATH_RE = /\/object\/(?:public|sign)\/case-files\/([^?]+)/i;
+/**
+ * Buckets this resolver can sign. `case-files` is the historic default, so a
+ * bare path with no bucket prefix still resolves against it. Patient-supplied
+ * media lives in `patient-portal-photos`, which is now private too, so those
+ * paths are stored bucket-qualified (`patient-portal-photos/<uuid>/<file>`).
+ */
+const SIGNABLE_BUCKETS = ['case-files', 'patient-portal-photos'] as const;
+const DEFAULT_BUCKET = 'case-files';
+
+const OBJECT_URL_RE = new RegExp(
+  `/object/(?:public|sign)/(${SIGNABLE_BUCKETS.join('|')})/([^?]+)`,
+  'i',
+);
+
+export interface AssetRef { bucket: string; path: string }
 
 function signedUrlStillLive(input: string): boolean {
   try {
@@ -36,19 +50,29 @@ function signedUrlStillLive(input: string): boolean {
   }
 }
 
-/** Pull the storage path out of a Supabase public/signed URL. */
-export function extractCaseFilesPath(url: string | null | undefined): string | null {
+/** Resolve any stored reference into { bucket, path }. */
+export function extractAssetRef(url: string | null | undefined): AssetRef | null {
   if (!url) return null;
   if (url.startsWith('blob:') || url.startsWith('data:')) return null;
-  // Already a bare path
-  if (!/^https?:\/\//i.test(url)) return url.replace(/^\/+/, '');
-  const m = url.match(PUBLIC_PATH_RE);
-  if (!m) return null;
-  try {
-    return decodeURIComponent(m[1]);
-  } catch {
-    return m[1];
+  if (!/^https?:\/\//i.test(url)) {
+    const clean = url.replace(/^\/+/, '');
+    const bucket = SIGNABLE_BUCKETS.find((b) => clean.startsWith(`${b}/`));
+    return bucket
+      ? { bucket, path: clean.slice(bucket.length + 1) }
+      : { bucket: DEFAULT_BUCKET, path: clean };
   }
+  const m = url.match(OBJECT_URL_RE);
+  if (!m) return null;
+  let path = m[2];
+  try { path = decodeURIComponent(path); } catch { /* keep raw */ }
+  return { bucket: m[1].toLowerCase(), path };
+}
+
+/** Back-compat: path only (bucket-qualified when not the default bucket). */
+export function extractCaseFilesPath(url: string | null | undefined): string | null {
+  const ref = extractAssetRef(url);
+  if (!ref) return null;
+  return ref.bucket === DEFAULT_BUCKET ? ref.path : `${ref.bucket}/${ref.path}`;
 }
 
 /** Resolve a storage path or legacy public/signed URL to a fresh signed URL. */
@@ -61,40 +85,42 @@ export async function getAssetUrl(input: string | null | undefined, ttl = 300): 
   // the editor shows an empty PDF/image/video preview before Save.
   if (input.startsWith('blob:') || input.startsWith('data:')) return input;
 
-  const path = extractCaseFilesPath(input);
-  if (!path) {
+  const ref = extractAssetRef(input);
+  if (!ref) {
     // Not a case-files URL — return as-is (could be an external image, blob:, etc.)
     return /^https?:\/\//i.test(input) || input.startsWith('blob:') || input.startsWith('data:')
       ? input
       : null;
   }
+  const { bucket } = ref;
+  const cacheKey = `${bucket}/${ref.path}`;
 
   const now = Date.now();
-  const cached = cache.get(path);
+  const cached = cache.get(cacheKey);
   if (cached && cached.expiresAt - 30_000 > now) return cached.url;
 
-  if (inflight.has(path)) return inflight.get(path)!;
+  if (inflight.has(cacheKey)) return inflight.get(cacheKey)!;
 
   const p = (async () => {
-    const { data, error } = await supabase.storage.from('case-files').createSignedUrl(path, ttl);
+    const { data, error } = await supabase.storage.from(bucket).createSignedUrl(ref.path, ttl);
     if (error || !data?.signedUrl) {
-      inflight.delete(path);
+      inflight.delete(cacheKey);
       if (import.meta.env?.DEV) {
         // Surface the exact failing path so we can pinpoint RLS/URL-shape gaps.
         // eslint-disable-next-line no-console
-        console.warn('[asset-url] createSignedUrl failed', { path, error: error?.message, input });
+        console.warn('[asset-url] createSignedUrl failed', { bucket, path: ref.path, error: error?.message, input });
       }
       // Anonymous shared pages cannot call storage directly; they receive a
       // fresh signed URL from the edge function. Preserve only still-live
       // signed URLs; never pass through expired persisted asset URLs.
       return /^https?:\/\//i.test(input) && /[?&]token=/.test(input) && signedUrlStillLive(input) ? input : null;
     }
-    cache.set(path, { url: data.signedUrl, expiresAt: now + ttl * 1000 });
-    inflight.delete(path);
+    cache.set(cacheKey, { url: data.signedUrl, expiresAt: now + ttl * 1000 });
+    inflight.delete(cacheKey);
     return data.signedUrl;
   })();
 
-  inflight.set(path, p);
+  inflight.set(cacheKey, p);
   return p;
 }
 
@@ -105,6 +131,6 @@ export async function getAssetUrls(inputs: Array<string | null | undefined>, ttl
 
 /** Force-refresh on demand (e.g. after re-upload to the same path). */
 export function invalidateAssetUrl(input: string | null | undefined) {
-  const path = extractCaseFilesPath(input);
-  if (path) cache.delete(path);
+  const ref = extractAssetRef(input);
+  if (ref) cache.delete(`${ref.bucket}/${ref.path}`);
 }
