@@ -3,6 +3,7 @@
  * Ported from supabase/functions/estimate-resolve/index.ts.
  */
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
+import { guardPublicToken, registerFailedPin } from '@/lib/rate-limit.server';
 import { getRequest } from '@tanstack/react-start/server';
 import { verifySharePin, hashSharePin, isHashedSharePin } from '@/lib/share-pin';
 
