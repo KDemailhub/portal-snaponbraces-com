@@ -44,7 +44,8 @@ const ROUTES: Record<EntityType, (id: string) => string> = {
   remark: (id) => `/inbox/all?remark=${id}`,
   production_job: (id) => `/production/job/${id}`,
   finding: (id) => `/clinical-notes?finding=${id}`,
-  treatment_option: (id) => `/plan/${id}`,
+  // Plan options belong to a patient, not a plan — never build /plan/<optionId>.
+  treatment_option: (id) => `/clinical-notes?option=${id}`,
 };
 
 export interface RelationalChipProps {
@@ -73,8 +74,16 @@ export function RelationalChip({
   const longPressedRef = useRef(false);
 
   const openInNewTab = useCallback(() => {
-    const url = ROUTES[type]?.(id);
-    if (url) window.open(url, '_blank', 'noopener,noreferrer');
+    // Open the tab synchronously (pop-up blockers reject async window.open),
+    // then point it at the resolved parent route once the lookup returns.
+    const win = window.open('about:blank', '_blank', 'noopener,noreferrer');
+    void (async () => {
+      const { resolveEntityHref } = await import('@/lib/relational-resolve');
+      const url = (await resolveEntityHref(type, id)) ?? ROUTES[type]?.(id);
+      if (!url) { win?.close(); return; }
+      if (win) win.location.replace(url);
+      else window.open(url, '_blank', 'noopener,noreferrer');
+    })();
   }, [type, id]);
 
   const handleClick = useCallback((e: React.MouseEvent) => {

@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, User, Receipt, FileText, ClipboardList, ExternalLink, Factory } from 'lucide-react';
 import { useRelationalNav, EntityType } from '@/hooks/useRelationalNav';
 import { ENTITY_ROUTES } from '@/components/RelationalChip';
+import { resolveEntityHref } from '@/lib/relational-resolve';
 import { supabase } from '@/integrations/supabase/client';
 import { formatDistanceToNow } from 'date-fns';
 
@@ -66,6 +67,20 @@ export default function RelationalPreviewDrawer() {
       } else if (entityType === 'production_job') {
         const { data: job } = await supabase.from('production_jobs').select('*, case_requests(patient_name, display_id), patients(patient_name)').eq('id', entityId).single();
         result = job;
+      } else if (entityType === 'finding') {
+        const { data: f } = await supabase
+          .from('clinical_findings')
+          .select('*, patients(patient_name)')
+          .eq('id', entityId)
+          .maybeSingle();
+        result = f;
+      } else if (entityType === 'treatment_option') {
+        const { data: o } = await supabase
+          .from('treatment_plan_options')
+          .select('*, patients(patient_name)')
+          .eq('id', entityId)
+          .maybeSingle();
+        result = o;
       }
 
       setData(result);
@@ -77,19 +92,26 @@ export default function RelationalPreviewDrawer() {
 
   const Icon = previewState.entityType ? entityIcons[previewState.entityType] : User;
 
-  const handleOpenFull = () => {
+  const handleOpenFull = async () => {
     if (!previewState.entityType || !previewState.entityId) return;
-    const route = ENTITY_ROUTES[previewState.entityType]?.(previewState.entityId);
+    const route =
+      (await resolveEntityHref(previewState.entityType, previewState.entityId)) ??
+      ENTITY_ROUTES[previewState.entityType]?.(previewState.entityId);
     if (route) {
       closePreview();
       navigate(route);
     }
   };
 
-  const handleOpenNewTab = () => {
+  const handleOpenNewTab = async () => {
     if (!previewState.entityType || !previewState.entityId) return;
-    const route = ENTITY_ROUTES[previewState.entityType]?.(previewState.entityId);
-    if (route) window.open(route, '_blank', 'noopener,noreferrer');
+    const win = window.open('about:blank', '_blank', 'noopener,noreferrer');
+    const route =
+      (await resolveEntityHref(previewState.entityType, previewState.entityId)) ??
+      ENTITY_ROUTES[previewState.entityType]?.(previewState.entityId);
+    if (!route) { win?.close(); return; }
+    if (win) win.location.replace(route);
+    else window.open(route, '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -330,9 +352,61 @@ export default function RelationalPreviewDrawer() {
                 {data.material && <div><span className="text-muted-foreground">Material</span><p className="font-medium">{data.material}</p></div>}
               </div>
 
-              <Button className="w-full" onClick={() => { closePreview(); navigate(`/production/${data.id}`); }}>
+              <Button className="w-full" onClick={() => { closePreview(); navigate(`/production/job/${data.id}`); }}>
                 Open Job <ExternalLink className="h-3 w-3 ml-2" />
               </Button>
+            </>
+          )}
+
+          {/* CLINICAL FINDING */}
+          {!loading && data && previewState.entityType === 'finding' && (
+            <>
+              <div>
+                <h2 className="text-lg font-semibold">Clinical Finding</h2>
+                <p className="text-sm mt-1">{data.finding_description}</p>
+                <div className="flex gap-2 mt-2 flex-wrap">
+                  {data.severity && <Badge variant="secondary" className="text-xs capitalize">{data.severity}</Badge>}
+                  {data.status && <Badge variant="outline" className="text-xs capitalize">{data.status}</Badge>}
+                  {Array.isArray(data.tooth_numbers) && data.tooth_numbers.length > 0 && (
+                    <Badge variant="outline" className="text-xs">🦷 {data.tooth_numbers.join(', ')}</Badge>
+                  )}
+                </div>
+              </div>
+              {data.patients?.patient_name && (
+                <Badge variant="outline" className="cursor-pointer" onClick={() => data.patient_id && openPreview('patient', data.patient_id as string)}>
+                  👤 {data.patients.patient_name}
+                </Badge>
+              )}
+              <p className="text-xs text-muted-foreground">
+                Recorded {formatDistanceToNow(new Date(data.created_at), { addSuffix: true })}
+              </p>
+            </>
+          )}
+
+          {/* TREATMENT PLAN OPTION */}
+          {!loading && data && previewState.entityType === 'treatment_option' && (
+            <>
+              <div>
+                <h2 className="text-lg font-semibold">{data.option_name || 'Plan Option'}</h2>
+                {data.description && <p className="text-sm mt-1 line-clamp-4">{data.description}</p>}
+                <div className="flex gap-2 mt-2 flex-wrap">
+                  {data.status && <Badge variant="outline" className="text-xs capitalize">{data.status}</Badge>}
+                  {data.total_estimate != null && (
+                    <Badge variant="secondary" className="text-xs">₹{Number(data.total_estimate).toLocaleString('en-IN')}</Badge>
+                  )}
+                  {Array.isArray(data.procedures) && (
+                    <Badge variant="outline" className="text-xs">{data.procedures.length} procedures</Badge>
+                  )}
+                </div>
+              </div>
+              {data.patients?.patient_name && (
+                <Badge variant="outline" className="cursor-pointer" onClick={() => data.patient_id && openPreview('patient', data.patient_id as string)}>
+                  👤 {data.patients.patient_name}
+                </Badge>
+              )}
+              <p className="text-xs text-muted-foreground">
+                Created {formatDistanceToNow(new Date(data.created_at), { addSuffix: true })}
+              </p>
             </>
           )}
         </div>
