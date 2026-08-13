@@ -99,6 +99,30 @@ const DATASETS: DatasetSpec[] = [
 
 const PAGE_SIZE = 1000;
 
+/**
+ * Secrets never leave the database in a backup ZIP. Any column whose name
+ * matches one of these fragments is replaced with null before the rows are
+ * written out — password hints, PIN hashes, share/consent tokens and API
+ * secrets have no business sitting in a file on someone's laptop.
+ */
+const SENSITIVE_KEY_FRAGMENTS = [
+  'password', 'hint', 'pin_hash', 'secret', 'api_key', 'token_hash', 'access_token', 'refresh_token',
+];
+
+function isSensitiveKey(key: string): boolean {
+  const k = key.toLowerCase();
+  return SENSITIVE_KEY_FRAGMENTS.some((f) => k.includes(f));
+}
+
+function redactRow(row: unknown): unknown {
+  if (!row || typeof row !== 'object') return row;
+  const out: Record<string, unknown> = { ...(row as Record<string, unknown>) };
+  for (const key of Object.keys(out)) {
+    if (isSensitiveKey(key)) out[key] = null;
+  }
+  return out;
+}
+
 async function fetchAll(table: TableName): Promise<unknown[]> {
   const all: unknown[] = [];
   let from = 0;
@@ -110,7 +134,7 @@ async function fetchAll(table: TableName): Promise<unknown[]> {
       .range(from, from + PAGE_SIZE - 1);
     if (error) throw new Error(`${table}: ${error.message}`);
     const batch = data ?? [];
-    all.push(...batch);
+    all.push(...batch.map(redactRow));
     if (batch.length < PAGE_SIZE) break;
     from += PAGE_SIZE;
   }
