@@ -352,9 +352,61 @@ export default function RelationalPreviewDrawer() {
                 {data.material && <div><span className="text-muted-foreground">Material</span><p className="font-medium">{data.material}</p></div>}
               </div>
 
-              <Button className="w-full" onClick={() => { closePreview(); navigate(`/production/${data.id}`); }}>
+              <Button className="w-full" onClick={() => { closePreview(); navigate(`/production/job/${data.id}`); }}>
                 Open Job <ExternalLink className="h-3 w-3 ml-2" />
               </Button>
+            </>
+          )}
+
+          {/* CLINICAL FINDING */}
+          {!loading && data && previewState.entityType === 'finding' && (
+            <>
+              <div>
+                <h2 className="text-lg font-semibold">Clinical Finding</h2>
+                <p className="text-sm mt-1">{data.finding_description}</p>
+                <div className="flex gap-2 mt-2 flex-wrap">
+                  {data.severity && <Badge variant="secondary" className="text-xs capitalize">{data.severity}</Badge>}
+                  {data.status && <Badge variant="outline" className="text-xs capitalize">{data.status}</Badge>}
+                  {Array.isArray(data.tooth_numbers) && data.tooth_numbers.length > 0 && (
+                    <Badge variant="outline" className="text-xs">🦷 {data.tooth_numbers.join(', ')}</Badge>
+                  )}
+                </div>
+              </div>
+              {data.patients?.patient_name && (
+                <Badge variant="outline" className="cursor-pointer" onClick={() => data.patient_id && openPreview('patient', data.patient_id as string)}>
+                  👤 {data.patients.patient_name}
+                </Badge>
+              )}
+              <p className="text-xs text-muted-foreground">
+                Recorded {formatDistanceToNow(new Date(data.created_at), { addSuffix: true })}
+              </p>
+            </>
+          )}
+
+          {/* TREATMENT PLAN OPTION */}
+          {!loading && data && previewState.entityType === 'treatment_option' && (
+            <>
+              <div>
+                <h2 className="text-lg font-semibold">{data.option_name || 'Plan Option'}</h2>
+                {data.description && <p className="text-sm mt-1 line-clamp-4">{data.description}</p>}
+                <div className="flex gap-2 mt-2 flex-wrap">
+                  {data.status && <Badge variant="outline" className="text-xs capitalize">{data.status}</Badge>}
+                  {data.total_estimate != null && (
+                    <Badge variant="secondary" className="text-xs">₹{Number(data.total_estimate).toLocaleString('en-IN')}</Badge>
+                  )}
+                  {Array.isArray(data.procedures) && (
+                    <Badge variant="outline" className="text-xs">{data.procedures.length} procedures</Badge>
+                  )}
+                </div>
+              </div>
+              {data.patients?.patient_name && (
+                <Badge variant="outline" className="cursor-pointer" onClick={() => data.patient_id && openPreview('patient', data.patient_id as string)}>
+                  👤 {data.patients.patient_name}
+                </Badge>
+              )}
+              <p className="text-xs text-muted-foreground">
+                Created {formatDistanceToNow(new Date(data.created_at), { addSuffix: true })}
+              </p>
             </>
           )}
         </div>
