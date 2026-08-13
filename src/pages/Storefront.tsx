@@ -24,6 +24,7 @@ import { Plus, Trash2, Package, FolderTree, FileText, Upload, ImagePlus } from '
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import {
+import { assertUploadAllowed } from '@/lib/upload-limits';
   listCategories, upsertCategory, deleteCategory,
   listProducts, upsertProduct, deleteProduct,
   listVariants, upsertVariant, deleteVariant,
@@ -230,6 +231,7 @@ function ProductEditor({ open, productId, categories, onClose, onSaved }: {
     for (const f of Array.from(files)) {
       const ext = f.name.split('.').pop() || 'jpg';
       const key = `products/${productId ?? 'new'}/${crypto.randomUUID()}.${ext}`;
+      try { assertUploadAllowed('product-images', f); } catch (e: any) { toast.error(e.message); continue; }
       const { error } = await supabase.storage.from('product-images').upload(key, f, { cacheControl: '3600', upsert: false });
       if (error) { toast.error(error.message); continue; }
       const { data } = supabase.storage.from('product-images').getPublicUrl(key);
