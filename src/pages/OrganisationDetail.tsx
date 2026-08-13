@@ -1,0 +1,375 @@
+/**
+ * OrganisationDetail — READ-ONLY view of one tenant (platform admin only).
+ *
+ * Every tab is SELECT-only. Tables/functions touched, all reads:
+ *   organisations, org_modules, entity_users (via org_people_overview),
+ *   user_assignments (via org_assignment_overview), fee_schedules,
+ *   party_finance_terms, org_claim_types, audit_logs, settings_entities.
+ *
+ * The People tab's "Projects visible" column comes from
+ * public.can_access_patient — the same function the row-level rules use — so an
+ * assignment that grants nothing shows as 0 instead of being discovered by a
+ * confused user.
+ */
+import { useCallback, useEffect, useState } from 'react';
+import { useParams } from '@/lib/router-compat';
+import { supabase } from '@/integrations/supabase/client';
+import { PageHeader } from '@/components/layout/PageHeader';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Building2, Eye, TriangleAlert, Users } from 'lucide-react';
+import { toast } from 'sonner';
+
+type Org = { id: string; name: string; slug: string | null; kind: string; is_default: boolean; created_at: string };
+type ModuleRow = { module: string; enabled: boolean; updated_at: string | null };
+type Person = {
+  user_id: string; display_name: string | null; email: string | null;
+  global_role: string | null; org_role: string | null; is_primary: boolean | null;
+  linked_via: string | null; linked_entity_name: string | null; projects_visible: number;
+};
+type Assignment = {
+  assignment_id: string; user_id: string; display_name: string | null; email: string | null;
+  assignment_type: string; assignment_value: string | null; assignment_entity_id: string | null;
+  entity_name: string | null; entity_org_id: string | null; expires_at: string | null;
+  resolves_to_entity: boolean; projects_granted: number;
+};
+type Audit = { id: string; action: string; target_type: string; target_name: string | null; user_name: string | null; created_at: string; severity: string | null };
+
+function fmt(ts: string | null) {
+  if (!ts) return '—';
+  const d = new Date(ts);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+export default function OrganisationDetail() {
+  const { id } = useParams<{ id: string }>();
+  const orgId = id as string;
+
+  const [org, setOrg] = useState<Org | null>(null);
+  const [modules, setModules] = useState<ModuleRow[]>([]);
+  const [people, setPeople] = useState<Person[]>([]);
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [finance, setFinance] = useState<{ rates: any[]; terms: any[]; claims: any[] }>({ rates: [], terms: [], claims: [] });
+  const [audit, setAudit] = useState<Audit[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const [o, m, p, a, rates, terms, claims] = await Promise.all([
+      supabase.from('organisations').select('id, name, slug, kind, is_default, created_at').eq('id', orgId).maybeSingle(),
+      supabase.from('org_modules').select('module, enabled, updated_at').eq('org_id', orgId).order('module'),
+      supabase.rpc('org_people_overview', { _org: orgId }),
+      supabase.rpc('org_assignment_overview', { _org: orgId }),
+      supabase.from('fee_schedules').select('id, name, layer, claim_type, currency, effective_from, effective_to, is_active').eq('org_id', orgId).order('name'),
+      supabase.from('party_finance_terms').select('id, share_model, flat_percent, payout_cycle, tds_percent, is_active, party_entity_id').eq('org_id', orgId),
+      supabase.from('org_claim_types').select('claim_type, is_enabled').eq('org_id', orgId).order('claim_type'),
+    ]);
+
+    if (o.error) toast.error(o.error.message);
+    setOrg((o.data as Org) ?? null);
+    setModules((m.data as ModuleRow[]) ?? []);
+    if (p.error) toast.error(p.error.message);
+    setPeople((p.data as Person[]) ?? []);
+    if (a.error) toast.error(a.error.message);
+    setAssignments((a.data as Assignment[]) ?? []);
+    setFinance({ rates: rates.data ?? [], terms: terms.data ?? [], claims: claims.data ?? [] });
+
+    // Activity: audit_logs carries no organisation column. For the default
+    // (platform) tenant every entry belongs to it; otherwise scope to the
+    // organisation's own members.
+    const memberIds = ((p.data as Person[]) ?? []).map((x) => x.user_id);
+    let q = supabase.from('audit_logs').select('id, action, target_type, target_name, user_name, created_at, severity').order('created_at', { ascending: false }).limit(50);
+    if (!(o.data as Org | null)?.is_default) {
+      if (memberIds.length === 0) {
+        setAudit([]);
+        setLoading(false);
+        return;
+      }
+      q = q.in('user_id', memberIds);
+    }
+    const ev = await q;
+    setAudit((ev.data as Audit[]) ?? []);
+    setLoading(false);
+  }, [orgId]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  if (loading) {
+    return (
+      <div className="p-4 md:p-6 max-w-6xl mx-auto space-y-3">
+        <Skeleton className="h-12 w-64" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
+  }
+
+  if (!org) {
+    return (
+      <div className="p-4 md:p-6 max-w-6xl mx-auto">
+        <EmptyState icon={Building2} title="Organisation not found" description="This tenant does not exist or has been removed." />
+      </div>
+    );
+  }
+
+  const deadAssignments = assignments.filter((x) => x.projects_granted === 0);
+
+  return (
+    <div className="p-4 md:p-6 max-w-6xl mx-auto">
+      <PageHeader
+        title={org.name}
+        description={<span className="capitalize">{org.kind} tenant{org.is_default ? ' · default' : ''} · created {fmt(org.created_at)}</span>}
+        breadcrumbs={[{ label: 'Admin' }, { label: 'Organisations', to: '/organisations' }, { label: org.name }]}
+        actions={<Badge variant="outline" className="gap-1"><Eye className="h-3 w-3" /> Read-only</Badge>}
+      />
+
+      <Tabs defaultValue="profile">
+        <TabsList className="flex-wrap">
+          <TabsTrigger value="profile">Profile</TabsTrigger>
+          <TabsTrigger value="people">People</TabsTrigger>
+          <TabsTrigger value="access">Access</TabsTrigger>
+          <TabsTrigger value="finance">Finance</TabsTrigger>
+          <TabsTrigger value="modules">Modules</TabsTrigger>
+          <TabsTrigger value="activity">Activity</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="profile" className="mt-4">
+          <Card>
+            <CardHeader><CardTitle className="text-base">Profile</CardTitle></CardHeader>
+            <CardContent className="grid gap-3 sm:grid-cols-2 text-sm">
+              <div><div className="text-muted-foreground text-xs">Name</div>{org.name}</div>
+              <div><div className="text-muted-foreground text-xs">Slug</div>{org.slug || '—'}</div>
+              <div><div className="text-muted-foreground text-xs">Kind</div><span className="capitalize">{org.kind}</span></div>
+              <div><div className="text-muted-foreground text-xs">Default tenant</div>{org.is_default ? 'Yes' : 'No'}</div>
+              <div><div className="text-muted-foreground text-xs">People linked</div>{people.length}</div>
+              <div><div className="text-muted-foreground text-xs">Modules enabled</div>{modules.filter((m) => m.enabled).length} of {modules.length}</div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="people" className="mt-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">People</CardTitle>
+              <p className="text-sm text-muted-foreground">
+                "Projects visible" is computed with the same access function the database uses. A person showing 0 can sign in but sees nothing.
+              </p>
+            </CardHeader>
+            <CardContent>
+              {people.length === 0 ? (
+                <EmptyState
+                  icon={Users}
+                  title="No one is linked to this organisation"
+                  description="Membership records do not exist yet, so nobody resolves through this tenant. Linking people arrives with provisioning in a later step."
+                />
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Person</TableHead>
+                      <TableHead>Global role</TableHead>
+                      <TableHead>Org role</TableHead>
+                      <TableHead>Primary</TableHead>
+                      <TableHead>Linked via</TableHead>
+                      <TableHead className="text-right">Projects visible</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {people.map((x) => (
+                      <TableRow key={`${x.user_id}-${x.linked_entity_name}`}>
+                        <TableCell>
+                          <div className="font-medium">{x.display_name || x.email || x.user_id.slice(0, 8)}</div>
+                          {x.email && <div className="text-xs text-muted-foreground">{x.email}</div>}
+                        </TableCell>
+                        <TableCell>{x.global_role ? <Badge variant="secondary">{x.global_role}</Badge> : <Badge variant="outline">none</Badge>}</TableCell>
+                        <TableCell>{x.org_role || '—'}</TableCell>
+                        <TableCell>{x.is_primary ? 'Yes' : 'No'}</TableCell>
+                        <TableCell className="text-sm">{x.linked_entity_name || '—'}<div className="text-xs text-muted-foreground">{x.linked_via}</div></TableCell>
+                        <TableCell className="text-right">
+                          {x.projects_visible === 0 ? (
+                            <Badge variant="destructive" className="gap-1"><TriangleAlert className="h-3 w-3" />0</Badge>
+                          ) : (
+                            <span className="font-medium">{x.projects_visible}</span>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="access" className="mt-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Access</CardTitle>
+              <p className="text-sm text-muted-foreground">
+                Assignments that back this organisation. {deadAssignments.length > 0 && `${deadAssignments.length} grant no projects at all.`}
+              </p>
+            </CardHeader>
+            <CardContent>
+              {assignments.length === 0 ? (
+                <EmptyState icon={Users} title="No assignments" description="Nothing is assigned against this organisation's records." />
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Person</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Target</TableHead>
+                      <TableHead>Resolves</TableHead>
+                      <TableHead>Expires</TableHead>
+                      <TableHead className="text-right">Projects granted</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {assignments.map((x) => (
+                      <TableRow key={x.assignment_id}>
+                        <TableCell>{x.display_name || x.email || x.user_id.slice(0, 8)}</TableCell>
+                        <TableCell className="capitalize">{x.assignment_type}</TableCell>
+                        <TableCell className="text-sm">{x.entity_name || x.assignment_value || '—'}</TableCell>
+                        <TableCell>
+                          {x.resolves_to_entity
+                            ? <Badge variant="secondary">record</Badge>
+                            : <Badge variant="outline" className="gap-1"><TriangleAlert className="h-3 w-3" />name only</Badge>}
+                        </TableCell>
+                        <TableCell className="text-sm">{fmt(x.expires_at)}</TableCell>
+                        <TableCell className="text-right">
+                          {x.projects_granted === 0 ? (
+                            <Badge variant="destructive" className="gap-1"><TriangleAlert className="h-3 w-3" />0</Badge>
+                          ) : (
+                            <span className="font-medium">{x.projects_granted}</span>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="finance" className="mt-4 space-y-4">
+          <Card>
+            <CardHeader><CardTitle className="text-base">Rate cards</CardTitle></CardHeader>
+            <CardContent>
+              {finance.rates.length === 0 ? <p className="text-sm text-muted-foreground">No rate cards for this organisation.</p> : (
+                <Table>
+                  <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Layer</TableHead><TableHead>Claim type</TableHead><TableHead>Currency</TableHead><TableHead>Active</TableHead></TableRow></TableHeader>
+                  <TableBody>
+                    {finance.rates.map((r: any) => (
+                      <TableRow key={r.id}>
+                        <TableCell>{r.name}</TableCell>
+                        <TableCell>{r.layer}</TableCell>
+                        <TableCell>{r.claim_type || '—'}</TableCell>
+                        <TableCell>{r.currency}</TableCell>
+                        <TableCell>{r.is_active ? 'Yes' : 'No'}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader><CardTitle className="text-base">Settlement terms</CardTitle></CardHeader>
+            <CardContent>
+              {finance.terms.length === 0 ? <p className="text-sm text-muted-foreground">No settlement terms recorded.</p> : (
+                <Table>
+                  <TableHeader><TableRow><TableHead>Share model</TableHead><TableHead>Percent</TableHead><TableHead>Payout cycle</TableHead><TableHead>TDS %</TableHead><TableHead>Active</TableHead></TableRow></TableHeader>
+                  <TableBody>
+                    {finance.terms.map((t: any) => (
+                      <TableRow key={t.id}>
+                        <TableCell>{t.share_model || '—'}</TableCell>
+                        <TableCell>{t.flat_percent ?? '—'}</TableCell>
+                        <TableCell>{t.payout_cycle || '—'}</TableCell>
+                        <TableCell>{t.tds_percent ?? '—'}</TableCell>
+                        <TableCell>{t.is_active ? 'Yes' : 'No'}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Claim types</CardTitle>
+              <p className="text-sm text-muted-foreground">
+                Configuration inside the Finance module. If Finance is disabled these are hidden without being changed, so re-enabling restores them exactly.
+              </p>
+            </CardHeader>
+            <CardContent>
+              {finance.claims.length === 0 ? <p className="text-sm text-muted-foreground">No claim types configured.</p> : (
+                <div className="flex flex-wrap gap-2">
+                  {finance.claims.map((c: any) => (
+                    <Badge key={c.claim_type} variant={c.is_enabled ? 'secondary' : 'outline'}>{c.claim_type}</Badge>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="modules" className="mt-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Modules</CardTitle>
+              <p className="text-sm text-muted-foreground">
+                Read-only this step. Toggling arrives in a later step; a disabled module denies access before any permission is consulted, including by direct URL.
+              </p>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader><TableRow><TableHead>Module</TableHead><TableHead>State</TableHead><TableHead>Last changed</TableHead></TableRow></TableHeader>
+                <TableBody>
+                  {modules.map((m) => (
+                    <TableRow key={m.module}>
+                      <TableCell className="capitalize">{m.module.replace(/_/g, ' ')}</TableCell>
+                      <TableCell>
+                        {m.module === 'settings'
+                          ? <Badge variant="outline">always on</Badge>
+                          : m.enabled ? <Badge variant="secondary">enabled</Badge> : <Badge variant="destructive">disabled</Badge>}
+                      </TableCell>
+                      <TableCell className="text-sm text-muted-foreground">{fmt(m.updated_at)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="activity" className="mt-4">
+          <Card>
+            <CardHeader><CardTitle className="text-base">Recent activity</CardTitle></CardHeader>
+            <CardContent>
+              {audit.length === 0 ? <p className="text-sm text-muted-foreground">No recent audit entries for this organisation.</p> : (
+                <Table>
+                  <TableHeader><TableRow><TableHead>When</TableHead><TableHead>Action</TableHead><TableHead>Target</TableHead><TableHead>By</TableHead></TableRow></TableHeader>
+                  <TableBody>
+                    {audit.map((e) => (
+                      <TableRow key={e.id}>
+                        <TableCell className="text-sm">{fmt(e.created_at)}</TableCell>
+                        <TableCell className="text-sm">{e.action}</TableCell>
+                        <TableCell className="text-sm">{e.target_name || e.target_type}</TableCell>
+                        <TableCell className="text-sm">{e.user_name || '—'}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

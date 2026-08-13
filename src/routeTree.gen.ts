@@ -100,6 +100,8 @@ import { Route as ShellKanbanBoardRouteImport } from './routes/_shell/kanban.boa
 import { Route as ShellNetworkIndexRouteImport } from './routes/_shell/network.index'
 import { Route as ShellNetworkPatientIdRouteImport } from './routes/_shell/network.$patientId'
 import { Route as ShellNetworkBrowseRouteImport } from './routes/_shell/network.browse'
+import { Route as ShellOrganisationsIndexRouteImport } from './routes/_shell/organisations.index'
+import { Route as ShellOrganisationsIdRouteImport } from './routes/_shell/organisations.$id'
 import { Route as ShellPatientIdRouteImport } from './routes/_shell/patient.$id'
 import { Route as ShellPlanIdRouteImport } from './routes/_shell/plan.$id'
 import { Route as ShellProceduresPatientIdRouteImport } from './routes/_shell/procedures.$patientId'
@@ -581,6 +583,16 @@ const ShellNetworkBrowseRoute = ShellNetworkBrowseRouteImport.update({
   path: '/network/browse',
   getParentRoute: () => ShellRoute,
 } as any)
+const ShellOrganisationsIndexRoute = ShellOrganisationsIndexRouteImport.update({
+  id: '/organisations/',
+  path: '/organisations/',
+  getParentRoute: () => ShellRoute,
+} as any)
+const ShellOrganisationsIdRoute = ShellOrganisationsIdRouteImport.update({
+  id: '/organisations/$id',
+  path: '/organisations/$id',
+  getParentRoute: () => ShellRoute,
+} as any)
 const ShellPatientIdRoute = ShellPatientIdRouteImport.update({
   id: '/patient/$id',
   path: '/patient/$id',
@@ -754,6 +766,7 @@ export interface FileRoutesByFullPath {
   '/kanban/board': typeof ShellKanbanBoardRoute
   '/network/$patientId': typeof ShellNetworkPatientIdRoute
   '/network/browse': typeof ShellNetworkBrowseRoute
+  '/organisations/$id': typeof ShellOrganisationsIdRoute
   '/patient/$id': typeof ShellPatientIdRoute
   '/plan/$id': typeof ShellPlanIdRoute
   '/procedures/$patientId': typeof ShellProceduresPatientIdRoute
@@ -772,6 +785,7 @@ export interface FileRoutesByFullPath {
   '/inbox/': typeof ShellInboxIndexRoute
   '/kanban/': typeof ShellKanbanIndexRoute
   '/network/': typeof ShellNetworkIndexRoute
+  '/organisations/': typeof ShellOrganisationsIndexRoute
   '/production/': typeof ShellProductionIndexRoute
   '/tools/': typeof ShellToolsIndexRoute
   '/billing/estimate/$estimateId': typeof ShellBillingEstimateEstimateIdRoute
@@ -863,6 +877,7 @@ export interface FileRoutesByTo {
   '/kanban/board': typeof ShellKanbanBoardRoute
   '/network/$patientId': typeof ShellNetworkPatientIdRoute
   '/network/browse': typeof ShellNetworkBrowseRoute
+  '/organisations/$id': typeof ShellOrganisationsIdRoute
   '/patient/$id': typeof ShellPatientIdRoute
   '/plan/$id': typeof ShellPlanIdRoute
   '/procedures/$patientId': typeof ShellProceduresPatientIdRoute
@@ -881,6 +896,7 @@ export interface FileRoutesByTo {
   '/inbox': typeof ShellInboxIndexRoute
   '/kanban': typeof ShellKanbanIndexRoute
   '/network': typeof ShellNetworkIndexRoute
+  '/organisations': typeof ShellOrganisationsIndexRoute
   '/production': typeof ShellProductionIndexRoute
   '/tools': typeof ShellToolsIndexRoute
   '/billing/estimate/$estimateId': typeof ShellBillingEstimateEstimateIdRoute
@@ -974,6 +990,7 @@ export interface FileRoutesById {
   '/_shell/kanban/board': typeof ShellKanbanBoardRoute
   '/_shell/network/$patientId': typeof ShellNetworkPatientIdRoute
   '/_shell/network/browse': typeof ShellNetworkBrowseRoute
+  '/_shell/organisations/$id': typeof ShellOrganisationsIdRoute
   '/_shell/patient/$id': typeof ShellPatientIdRoute
   '/_shell/plan/$id': typeof ShellPlanIdRoute
   '/_shell/procedures/$patientId': typeof ShellProceduresPatientIdRoute
@@ -992,6 +1009,7 @@ export interface FileRoutesById {
   '/_shell/inbox/': typeof ShellInboxIndexRoute
   '/_shell/kanban/': typeof ShellKanbanIndexRoute
   '/_shell/network/': typeof ShellNetworkIndexRoute
+  '/_shell/organisations/': typeof ShellOrganisationsIndexRoute
   '/_shell/production/': typeof ShellProductionIndexRoute
   '/_shell/tools/': typeof ShellToolsIndexRoute
   '/_shell/billing/estimate/$estimateId': typeof ShellBillingEstimateEstimateIdRoute
@@ -1085,6 +1103,7 @@ export interface FileRouteTypes {
     | '/kanban/board'
     | '/network/$patientId'
     | '/network/browse'
+    | '/organisations/$id'
     | '/patient/$id'
     | '/plan/$id'
     | '/procedures/$patientId'
@@ -1103,6 +1122,7 @@ export interface FileRouteTypes {
     | '/inbox/'
     | '/kanban/'
     | '/network/'
+    | '/organisations/'
     | '/production/'
     | '/tools/'
     | '/billing/estimate/$estimateId'
@@ -1194,6 +1214,7 @@ export interface FileRouteTypes {
     | '/kanban/board'
     | '/network/$patientId'
     | '/network/browse'
+    | '/organisations/$id'
     | '/patient/$id'
     | '/plan/$id'
     | '/procedures/$patientId'
@@ -1212,6 +1233,7 @@ export interface FileRouteTypes {
     | '/inbox'
     | '/kanban'
     | '/network'
+    | '/organisations'
     | '/production'
     | '/tools'
     | '/billing/estimate/$estimateId'
@@ -1304,6 +1326,7 @@ export interface FileRouteTypes {
     | '/_shell/kanban/board'
     | '/_shell/network/$patientId'
     | '/_shell/network/browse'
+    | '/_shell/organisations/$id'
     | '/_shell/patient/$id'
     | '/_shell/plan/$id'
     | '/_shell/procedures/$patientId'
@@ -1322,6 +1345,7 @@ export interface FileRouteTypes {
     | '/_shell/inbox/'
     | '/_shell/kanban/'
     | '/_shell/network/'
+    | '/_shell/organisations/'
     | '/_shell/production/'
     | '/_shell/tools/'
     | '/_shell/billing/estimate/$estimateId'
@@ -2000,6 +2024,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShellNetworkBrowseRouteImport
       parentRoute: typeof ShellRoute
     }
+    '/_shell/organisations/': {
+      id: '/_shell/organisations/'
+      path: '/organisations'
+      fullPath: '/organisations/'
+      preLoaderRoute: typeof ShellOrganisationsIndexRouteImport
+      parentRoute: typeof ShellRoute
+    }
+    '/_shell/organisations/$id': {
+      id: '/_shell/organisations/$id'
+      path: '/organisations/$id'
+      fullPath: '/organisations/$id'
+      preLoaderRoute: typeof ShellOrganisationsIdRouteImport
+      parentRoute: typeof ShellRoute
+    }
     '/_shell/patient/$id': {
       id: '/_shell/patient/$id'
       path: '/patient/$id'
@@ -2194,6 +2232,7 @@ interface ShellRouteChildren {
   ShellKanbanBoardRoute: typeof ShellKanbanBoardRoute
   ShellNetworkPatientIdRoute: typeof ShellNetworkPatientIdRoute
   ShellNetworkBrowseRoute: typeof ShellNetworkBrowseRoute
+  ShellOrganisationsIdRoute: typeof ShellOrganisationsIdRoute
   ShellPatientIdRoute: typeof ShellPatientIdRoute
   ShellPlanIdRoute: typeof ShellPlanIdRoute
   ShellProceduresPatientIdRoute: typeof ShellProceduresPatientIdRoute
@@ -2212,6 +2251,7 @@ interface ShellRouteChildren {
   ShellInboxIndexRoute: typeof ShellInboxIndexRoute
   ShellKanbanIndexRoute: typeof ShellKanbanIndexRoute
   ShellNetworkIndexRoute: typeof ShellNetworkIndexRoute
+  ShellOrganisationsIndexRoute: typeof ShellOrganisationsIndexRoute
   ShellProductionIndexRoute: typeof ShellProductionIndexRoute
   ShellToolsIndexRoute: typeof ShellToolsIndexRoute
   ShellBillingEstimateEstimateIdRoute: typeof ShellBillingEstimateEstimateIdRoute
@@ -2277,6 +2317,7 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellKanbanBoardRoute: ShellKanbanBoardRoute,
   ShellNetworkPatientIdRoute: ShellNetworkPatientIdRoute,
   ShellNetworkBrowseRoute: ShellNetworkBrowseRoute,
+  ShellOrganisationsIdRoute: ShellOrganisationsIdRoute,
   ShellPatientIdRoute: ShellPatientIdRoute,
   ShellPlanIdRoute: ShellPlanIdRoute,
   ShellProceduresPatientIdRoute: ShellProceduresPatientIdRoute,
@@ -2295,6 +2336,7 @@ const ShellRouteChildren: ShellRouteChildren = {
   ShellInboxIndexRoute: ShellInboxIndexRoute,
   ShellKanbanIndexRoute: ShellKanbanIndexRoute,
   ShellNetworkIndexRoute: ShellNetworkIndexRoute,
+  ShellOrganisationsIndexRoute: ShellOrganisationsIndexRoute,
   ShellProductionIndexRoute: ShellProductionIndexRoute,
   ShellToolsIndexRoute: ShellToolsIndexRoute,
   ShellBillingEstimateEstimateIdRoute: ShellBillingEstimateEstimateIdRoute,
