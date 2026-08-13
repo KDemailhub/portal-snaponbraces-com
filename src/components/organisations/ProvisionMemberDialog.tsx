@@ -59,7 +59,7 @@ export function ProvisionMemberDialog({ orgId, onDone }: { orgId: string; onDone
       _assignment_type: entityId ? assignmentType : null,
       _assignment_value: entities.find((e) => e.id === entityId)?.entity_name ?? null,
       _assignment_entity_id: entityId || null,
-    });
+    } as any);
     setPreview(typeof data === 'number' ? data : null);
   }, [globalRole, assignmentType, entityId, entities]);
 
