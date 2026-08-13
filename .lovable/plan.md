@@ -1,58 +1,50 @@
-# Verified findings + fix plan (4 items + upload caps)
+# Close email delivery in this workspace
 
-## What I checked against the live database, not the changelog
+## Verified findings
 
-| Claim | Reality |
-|---|---|
-| 1. Two rival "last updated" trigger functions (`touch_updated_at` + `update_updated_at_column`) | **Already one.** `touch_updated_at` does not exist in the database at all. There are 27 triggers, all on `update_updated_at_column`: 26 on our own tables, 1 on Supabase's internal storage table (not ours to touch). Nothing to consolidate. |
-| 2. Four email queue functions missing `search_path` | **Already fixed.** `enqueue_email`, `delete_email`, `move_to_dlq`, `read_email_batch` all carry `search_path = public, pgmq`. |
-| 3. No storage bucket has a size limit or file-type allow-list | **True.** All six buckets (`case-files`, `patient-portal-photos`, `product-images`, `branding`, `kb-assets`, `tools`) are unrestricted. |
-| 4. Anonymous companion-link photo upload broken by `ppp_staff_write` | **Not broken.** The companion page no longer writes to storage directly. `src/pages/PatientPortalPublic.tsx` posts the image to the server function `portalPhotoUpload` (`src/lib/portal-photo-upload.functions.ts` → `.server.ts`), which validates the share token (not revoked, not expired), rate limits (20 uploads / 10 min per link), checks type and 8 MB size, then stores with the service role — which bypasses the policy. Staff then read it back through a signed URL. The aligner-confirm link works the same way. The only other anonymous-looking page, `/snap/:token`, deliberately requires login before writing. |
-| Uncapped list queries "257" | Our own linter counts **281** today. Rising, yes. |
+### What people experience today
 
-So items 1, 2 and 4 need **no change**. Items 3 and the two upload caps are real work.
+When the app says a notification was sent, the **in-app notification can still appear**, but that does not prove an email reached anyone. A patient or clinic may see nothing in their inbox even though staff believe the notice was sent. Historical records confirm 21 accepted sends, but the workspace currently has no configured email sender domain, so new app emails are not in a dependable, finished state.
 
----
+### What the live system actually contains
 
-## Item 3 — Storage limits
+- The 31 `pending` records are **not 31 emails currently waiting to send**. They are the first log entry for 31 historical attempts: 19 were later sent, 10 expired into dead letter, and 2 bounced. The active queues and dead-letter queues are now empty.
+- The displayed 21 `sent` records are historical accepted sends. Two of those message histories later recorded bounces, which is why the latest final-state view shows 19 sent and 2 bounced.
+- Three scheduled jobs are live: two maintenance jobs and the event dispatcher. No permanent email job is listed while the queues are empty.
+- The database does contain on-demand email wake-up triggers. A new queued email is intended to start `process-email-queue` automatically, and the job removes itself after both queues empty. Therefore, an absent idle email job is not by itself a defect.
+- The original email job was **explicitly removed on 1 June**, before the TanStack migration, by a migration saying sends had moved directly to Resend. The TanStack migration did not cause that removal. Later work restored Lovable's on-demand queue functions and triggers.
+- The May sender mismatch was real historical configuration drift. Current auth and app-email code consistently use `info.inkd.snaponbraces.com`; the obsolete `notify.portal.snaponbraces.in` sender is no longer present in active email code.
+- The blocking configuration gap is this workspace: **no email domain is configured here**. Having `inkd.snaponbraces.com` attached as the website domain does not automatically verify `info.inkd.snaponbraces.com` as an email-sending domain.
 
-1. WHAT CHANGES — Each file store gets a maximum file size and a list of allowed file types, so nobody can upload a 2 GB video or an executable into a patient folder.
-2. WHO NOTICES — Anyone uploading: staff on the project Files/Assets tab, product photos in Storefront, admin branding/knowledge-base uploads, and patients on a companion link. An oversized or wrong-type file is refused with a clear message instead of silently succeeding.
-3. WHAT BREAKS IF WRONG — If a limit is set too low or a legitimate type is left off the list, a genuine upload (a large scan, a DICOM-ish export, a HEIC phone photo) gets rejected and the person thinks the app is broken. No existing file is affected.
-4. REVERSIBLE? — Yes, immediately. It is one setting per bucket; raising a limit or adding a type takes seconds and applies to the next upload.
-5. WHAT IT COSTS ME LATER — Small: when a new file type becomes part of your workflow, someone must add it to the list once.
-6. YOUR RECOMMENDATION — Do it. Proposed: patient photos 15 MB (images only), case files 50 MB (images, PDF, ZIP, plain docs, STL/PLY), product images 10 MB, branding 5 MB, knowledge-base 25 MB, tools 25 MB. Existing files untouched.
+## Decision on old messages
 
-## Item 4' — 100 MB total per project, and per shared link
+**Selected: start clean.**
 
-1. WHAT CHANGES — Each project gets a 100 MB total storage budget across all its files; the same 100 MB cap applies to everything uploaded through a shareable/companion link for that project. Once full, further uploads are refused with the current usage shown.
-2. WHO NOTICES — Staff on the project Files tab and patients on the companion link see remaining space, and a clear "project storage full (100 MB)" refusal at the limit.
-3. WHAT BREAKS IF WRONG — A busy real case (many photos plus scans) hits the ceiling mid-treatment and staff cannot attach a needed record until someone deletes files or raises the cap. That is a workflow stall, not data loss.
-4. REVERSIBLE? — Yes. The number lives in one place per project and there is a global default; raising it is instant and retroactive.
-5. WHAT IT COSTS ME LATER — You will occasionally need to grant exceptions for heavy cases, and someone should watch which projects sit near the limit.
-6. YOUR RECOMMENDATION — Do it, but as a **100 MB soft default with an admin override per project**, and warn at 80%. A hard, unraisable cap on a clinical record is the kind of rule that eventually blocks care.
+- No patient or clinic will receive a delayed notice reconstructed from May–August history.
+- This avoids obsolete approvals, reminders, billing notices, or links arriving months late and contradicting the current project state.
+- Keep the historical log as an audit record; do not present its old `pending` rows as a current backlog.
+- Future emails begin only after the sender domain and queue are verified end to end.
 
-## Guard against new uncapped queries
+## Minimal completion steps
 
-1. WHAT CHANGES — A check runs on every build that counts unlimited "fetch the whole table" queries and fails if the number goes **up**. The existing 281 stay allowed for now and can be paid down gradually.
-2. WHO NOTICES — Nobody using the app. Only whoever is building it, at build time.
-3. WHAT BREAKS IF WRONG — A false alarm blocks a build until the number is corrected — minutes, and the baseline can be nudged.
-4. REVERSIBLE? — Yes, delete one line from the build config.
-5. WHAT IT COSTS ME LATER — Almost nothing, and it stops the backlog growing while we shrink it.
-6. YOUR RECOMMENDATION — Do it now, before touching the 281. A leaking bucket should be plugged before bailing.
+1. **Configure `info.inkd.snaponbraces.com` in this workspace.** Use the managed email-domain setup and add the exact DNS delegation values it provides. Do not reuse remembered DNS values or configure Resend on the same subdomain.
+2. **Provision the managed queue for this workspace.** Refresh the queue processor, its protected credential, wake-up triggers, and on-demand scheduler against the TanStack route already present at `/lovable/email/queue/process`.
+3. **Reconcile the existing branded templates.** Preserve the current auth and transactional template designs, but re-scaffold their delivery wiring where necessary so both paths use the configured `info.inkd.snaponbraces.com` sender and the same managed queue. Remove no templates merely because older edge copies remain as rollback/history unless they are proven active duplicates.
+4. **Publish once after setup.** Publishing is required to provision the live environment's queue credential and scheduler; repairing only the test workspace does not prove the public app can send.
+5. **Run two fresh, harmless tests.** Send one authentication test to an internal address and trigger one ordinary app notification to an internal address. Confirm: the app action succeeds, the inbox receives the email, and the latest delivery log moves from pending to sent for the same message ID.
+6. **Verify idle and failure behaviour.** After the queue drains, confirm that no permanent email job is expected; enqueue one more controlled test and confirm the wake-up trigger recreates processing. Also confirm a deliberate invalid-recipient test records a clear final failure without blocking later messages.
+7. **Close with a concise operational record.** Record the verified sender domain, test timestamps, final states, and that historical messages were intentionally not replayed. Treat future `pending` counts by latest status per message, not raw log rows.
 
----
+## Acceptance criteria
 
-## Technical steps
+- `info.inkd.snaponbraces.com` is active in this workspace.
+- Both auth and app notifications use that sender domain; no active Resend path or old portal sender remains.
+- A fresh auth email and a fresh app email reach controlled inboxes from the published app.
+- Each test has one deduplicated final delivery state correlated by message ID.
+- A newly queued message wakes processing even when no email cron job was visible beforehand.
+- The 31 historical attempts are retained for audit but none are resent.
+- Staff wording does not imply email delivery merely because an in-app notification was created; delivery status comes from the final email log state.
 
-**Storage limits (one migration)** — `update storage.buckets set file_size_limit = …, allowed_mime_types = …` per bucket, with the values above. Applies to future uploads only.
+## Practical advice
 
-**Per-project 100 MB quota**
-- `assets.file_size` already records bytes, so usage is a `sum(file_size)` per `patient_id`; companion uploads insert through the same path.
-- Add `public.project_storage_limit_bytes` app setting (default 104857600) plus an optional `patients.storage_limit_bytes` override, and a `public.project_storage_usage(_patient_id)` SQL function.
-- Enforce in two places: `src/services/assets.ts` (staff uploads) and `src/lib/portal-photo-upload.server.ts` (anonymous link uploads, which is the only path that can bypass client checks), both refusing with a typed `quota_exceeded` error.
-- UI: usage bar + remaining space on the project Files tab and on the companion upload card; 80% warning toast.
-
-**Uncapped-query ratchet** — add `scripts/lint-uncapped-queries.mjs --max=<baseline>` support, commit the current count as the baseline, and call it from the build script so any increase fails.
-
-No changes to triggers or the email queue functions — both are already in the desired state.
+Do not use the raw count of `pending` log rows as the queue size: each email keeps its earlier pending row and gains a later final row. Monitoring must always show only the newest row for each message. The fastest safe closure is to configure the domain now, provision the queue, publish, and prove two fresh deliveries—without replaying old clinical or billing communications.
