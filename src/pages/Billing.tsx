@@ -44,6 +44,10 @@ import RelationalChip from '@/components/RelationalChip';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
 import { normalizeInvoiceLines } from '@/lib/invoice-lines';
 import CreditNotePanel from '@/components/billing/CreditNotePanel';
+import { useRole } from '@/hooks/useRole';
+import { canRecordPayment } from '@/lib/billing-permissions';
+import { SubmitButton } from '@/components/ui/submit-button';
+import { useSubmitGuard, useIdempotencyKey } from '@/lib/submit-guard';
 
 const CURRENCIES = [
   { code: 'INR', symbol: '₹', name: 'Indian Rupee' },
@@ -103,6 +107,7 @@ export default function Billing() {
   const [searchParams] = useSearchParams();
   const { user } = useAuth();
   const { isAdmin, canAccessPatient, loading: scopeLoading } = useUserScope();
+  const { role } = useRole();
   const navigate = useNavigate();
   const { openPreview } = useRelationalNav();
   const isNew = !invoiceId;
@@ -121,6 +126,11 @@ export default function Billing() {
   const [rightTab, setRightTab] = useState('payments');
   const viewOnly = !isNew && searchParams.get('edit') !== 'true';
   const [forceView, setForceView] = useState(viewOnly);
+  // Recording a payment is NOT editing the invoice: it is allowed on a
+  // read-only / locked / non-draft document, and is gated by role only.
+  const mayRecordPayment = !isNew && (isAdmin || canRecordPayment(role));
+  const { busy: savingReceipt, stage: receiptStage, run: runReceipt } = useSubmitGuard();
+  const { key: receiptIdemKey, rotate: rotateReceiptKey } = useIdempotencyKey(invoiceId);
   // Bumped when realtime detects another user updated this invoice / its
   // receipts / its expenses. Forces the main loader to re-run so two
   // accountants on the same invoice see each other's changes within ~1s.
@@ -687,9 +697,10 @@ export default function Billing() {
 
   const recordReceipt = async () => {
     if (!invoiceId || !receiptAmount) return;
-    const amount = parseFloat(receiptAmount);
+    if (!mayRecordPayment) { toast.error('You do not have permission to record payments'); return; }
+    const amount = round2(receiptAmount);
     if (amount <= 0) { toast.error('Amount must be greater than 0'); return; }
-
+    await runReceipt(async () => {
     const newTotalPaid = totalPaid + amount;
     const newBalance = totals.grandTotal - newTotalPaid;
     let newStatus = status;
@@ -705,6 +716,7 @@ export default function Billing() {
       paymentMethod: receiptMethod,
       referenceNumber: receiptRef || null,
       notes: receiptNotes || null,
+      idempotencyKey: receiptIdemKey,
       invoiceUpdate: {
         status: newStatus,
         balance_due: Math.max(newBalance, 0),
@@ -715,6 +727,7 @@ export default function Billing() {
     });
 
     if (!res.saved) { toast.error(res.error || 'Failed to record payment'); return; }
+    rotateReceiptKey();
 
     setReceipts(prev => [...prev, res.data as unknown as Receipt]);
     setStatus(newStatus);
@@ -740,6 +753,7 @@ export default function Billing() {
     } else {
       toast.success(`Payment recorded. Balance: ${currencySymbol}${safeNum(newBalance).toFixed(2)}`);
     }
+    });
   };
 
   const addExpense = async () => {
@@ -1167,14 +1181,19 @@ export default function Billing() {
                       </div>
                     ))}
 
-                    {!isNew && !showReceiptForm && isAdmin && (
+                    {mayRecordPayment && !showReceiptForm && (
                       <Button variant="outline" size="sm" className="w-full text-xs" onClick={() => { setShowReceiptForm(true); setReceiptAmount(String(balanceDue > 0 ? safeNum(balanceDue).toFixed(2) : '')); }}>
                         <Plus className="w-3 h-3 mr-1" /> Record Payment
                       </Button>
                     )}
 
-                    {showReceiptForm && (
+                    {showReceiptForm && mayRecordPayment && (
                       <div className="space-y-2 border rounded-lg p-3">
+                        {forceView && (
+                          <p className="text-[10px] text-muted-foreground">
+                            Payments can be recorded without switching the invoice to edit mode.
+                          </p>
+                        )}
                         <div><Label className="text-xs">Amount</Label><Input type="number" value={receiptAmount} onChange={e => setReceiptAmount(e.target.value)} /></div>
                         <div><Label className="text-xs">Date</Label><Input type="date" value={receiptDate} onChange={e => setReceiptDate(e.target.value)} /></div>
                         <div>
@@ -1194,8 +1213,8 @@ export default function Billing() {
                         <div><Label className="text-xs">Reference #</Label><Input value={receiptRef} onChange={e => setReceiptRef(e.target.value)} placeholder="Txn ID / Cheque #" /></div>
                         <div><Label className="text-xs">Notes</Label><Textarea rows={2} value={receiptNotes} onChange={e => setReceiptNotes(e.target.value)} /></div>
                         <div className="flex gap-2">
-                          <Button size="sm" className="text-xs" onClick={recordReceipt}>Save Receipt</Button>
-                          <Button size="sm" variant="ghost" className="text-xs" onClick={() => setShowReceiptForm(false)}>Cancel</Button>
+                          <SubmitButton size="sm" className="text-xs" busy={savingReceipt} stage={receiptStage} onClick={recordReceipt} disabled={!receiptAmount}>Save Receipt</SubmitButton>
+                          <Button size="sm" variant="ghost" className="text-xs" disabled={savingReceipt} onClick={() => setShowReceiptForm(false)}>Cancel</Button>
                         </div>
                       </div>
                     )}
